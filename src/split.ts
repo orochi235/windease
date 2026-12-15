@@ -35,6 +35,7 @@ import {
 import type { SplitInput, SplitStrict } from './split-types.js';
 import { assertStructuralChange, runStructuralChange, type StoreCore } from './store/core.js';
 import { type MutateOptions, STACK_STRATEGY_ID, type Store } from './store/index.js';
+import { discardProvisionalWrapper } from './store/lifecycle.js';
 import {
   APPLY_DOCK_METADATA,
   type GroupReplacementMoveOptions,
@@ -736,8 +737,8 @@ export function splitNode(store: Store, id: NodeId, input: SplitInput): void {
     // Begin listeners can change locks or layout constraints before any writes.
     const mode = preflightSplit(store, id, input);
     store.withLocksSuspended(() => {
-      if (mode !== 'reconfigure') applyStrictFloor(store, id, input.strict);
       if (mode === 'flatten') {
+        applyStrictFloor(store, id, input.strict);
         applyFlatten(store, id, input);
       } else if (mode === 'wrap') {
         applyWrap(store, id, input);
@@ -824,7 +825,15 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
     placement,
     ...(outerHints ? { hints: outerHints } : {}),
   });
-  store.showNode(groupId);
+  try {
+    store.showNode(groupId);
+    if (input.strict) assertSplitFits(store, id, input, 'wrap', input.strict);
+    floating.replaceSlot?.();
+  } catch (error) {
+    discardProvisionalWrapper(store, groupId);
+    throw error;
+  }
+  applyStrictFloor(store, id, input.strict);
   // Hand off the selected slot before the pane moves, so a departure
   // listener can pick a different selection without this wrap replaying it.
   const stillSelected = selectedSlot(store, parentId, id);
@@ -835,7 +844,6 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
     selection.filter((key) => stillSelected.includes(key)),
   );
   const hints = strictHints(input.strict);
-  floating.replaceSlot?.();
 
   if (input.direction === 'both') {
     buildColumns(

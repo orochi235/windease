@@ -207,6 +207,13 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
   }, 'unregisterNode');
 }
 
+export function discardProvisionalWrapper(store: StoreCore['store'], id: NodeId): void {
+  if (store.getNodeTruth(id)) {
+    const cleanup: BindingRehomeOptions = { force: true, [DEFER_PARENT_COALESCENCE]: () => {} };
+    store.unregisterNode(id, cleanup);
+  }
+}
+
 /** Register a replacement before moving its panes, and remove a rejected provisional wrapper. */
 export function registerVisibleWrapper(c: StoreCore, wrapper: Node, operation: string): () => void {
   const { id, lifecycle, membership } = wrapper;
