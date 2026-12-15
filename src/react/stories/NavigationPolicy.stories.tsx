@@ -142,8 +142,9 @@ export const WrappingAtTheEnds: Story = () => {
           anyone else".
         </p>
         <p>
-          The id a policy returns has to name a focusable, visible node. One that names something
-          else, or throws, is traced on the <code>workspace</code> category and treated as{' '}
+          The id a policy returns has to name a focusable, visible node with a usable rectangle in
+          the current navigation frame. A missing or zero-size rectangle, an invalid id, or a thrown
+          error is traced on the <code>workspace</code> category and treated as{' '}
           <code>undefined</code>, so a broken policy degrades to the built-in rather than trapping
           the caret.
         </p>
