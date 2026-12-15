@@ -82,6 +82,7 @@ export function requestedArea(
   clipCells: boolean | 'compact' = false,
 ): number {
   let sum = 0;
+  const claimed = clipCells === true ? new Set<string>() : undefined;
   for (const item of items) {
     const span = placementOf(item).span;
     const at = clipCells ? explicitCell(item) : undefined;
@@ -91,6 +92,11 @@ export function requestedArea(
         ? undefined
         : Math.max(0, rowCap - (clipCells === 'compact' ? 0 : (at?.row ?? 0)));
     if (width === 0 || height === 0) continue;
+    if (claimed && at) {
+      const key = `${at.col},${at.row}`;
+      if (claimed.has(key)) continue;
+      claimed.add(key);
+    }
     sum +=
       wholeSpan(span?.cols, width, item.id, 'cols') *
       wholeSpan(span?.rows, height, item.id, 'rows');
