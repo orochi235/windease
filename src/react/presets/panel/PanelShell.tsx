@@ -1,4 +1,4 @@
-import { type CSSProperties, useRef, useState } from 'react';
+import { type CSSProperties, useMemo, useRef, useState } from 'react';
 import type { NodeId } from '../../../index.js';
 import { toLayoutScroll } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
@@ -18,6 +18,7 @@ import {
   useOverflowOrigin,
   useScrollOffset,
 } from '../../useContainerLayout.js';
+import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
 import { usePresetFlowOrder } from '../layout-hooks.js';
@@ -55,7 +56,15 @@ export function PanelShell(props: PanelShellProps) {
     hostsLayout,
     ref,
   );
-  usePublishGeometry(props.id, ref, layout, props.scrollRef, hostsLayout);
+  const children = useChildren(props.id);
+  const geometry = useMemo(() => {
+    const undrawn = children.filter((node) => !hasJSXOwner(store, node)).map((node) => node.id);
+    if (undrawn.length === 0) return layout;
+    const placements = new Map(layout.placements);
+    for (const id of undrawn) placements.delete(id);
+    return { ...layout, placements, unplaced: [...new Set([...layout.unplaced, ...undrawn])] };
+  }, [children, layout, store]);
+  usePublishGeometry(props.id, ref, geometry, props.scrollRef, hostsLayout);
   useScrollOffset(props.scrollRef, layout.observeScroll);
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
     props.settleMs ?? DEFAULT_SETTLE_MS,
@@ -72,7 +81,7 @@ export function PanelShell(props: PanelShellProps) {
     mode: layout.mode,
     preserveChildBoxes: true,
   };
-  const flowOrder = usePresetFlowOrder(props.id, layout.mode === 'flow', useChildren(props.id));
+  const flowOrder = usePresetFlowOrder(props.id, layout.mode === 'flow', children);
   if (flowOrder) layoutInfo.flowOrder = flowOrder;
   if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;

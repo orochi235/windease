@@ -422,7 +422,9 @@ export function AffordanceHandle({
       if (e.key === back) delta = -step;
       else if (e.key === fwd) delta = step;
       else if (e.key === 'Home') delta = bounds.valueMin - bounds.valueNow;
-      else if (e.key === 'End') delta = bounds.valueMax - bounds.valueNow;
+      else if (e.key === 'End' && Number.isFinite(bounds.valueMax)) {
+        delta = bounds.valueMax - bounds.valueNow;
+      }
       // Anything else — including the perpendicular arrows — bubbles, so pane
       // navigation still works while a gutter holds focus.
       else return;
@@ -505,7 +507,9 @@ export function AffordanceHandle({
         }
         aria-valuenow={bounds ? Math.round(bounds.valueNow) : undefined}
         aria-valuemin={bounds ? Math.round(bounds.valueMin) : undefined}
-        aria-valuemax={bounds ? Math.round(bounds.valueMax) : undefined}
+        aria-valuemax={
+          bounds && Number.isFinite(bounds.valueMax) ? Math.round(bounds.valueMax) : undefined
+        }
         aria-label={bounds || travel ? label : undefined}
         aria-disabled={rangeless ? true : undefined}
       >

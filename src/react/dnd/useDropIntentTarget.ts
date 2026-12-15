@@ -372,11 +372,15 @@ export function useDropIntentTarget(
                 };
               })
             : baselineChildren;
-          const rects = flowOrder
+          const placedOrder =
+            !isFlow && !dropIntent && strategyId !== 'strip'
+              ? new Map(members.map((id, index) => [id, index]))
+              : undefined;
+          const order = flowOrder ?? placedOrder;
+          const rects = order
             ? [...measured].sort(
                 (a, b) =>
-                  (flowOrder.get(a.id as NodeId) ?? Infinity) -
-                  (flowOrder.get(b.id as NodeId) ?? Infinity),
+                  (order.get(a.id as NodeId) ?? Infinity) - (order.get(b.id as NodeId) ?? Infinity),
               )
             : measured;
           const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;

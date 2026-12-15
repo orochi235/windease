@@ -24,15 +24,11 @@ section below.
 
 ### Fixed
 
-- Desktop title controls fit beside bottom resize corners on short windows.
-  Composite config diagnostics follow class-backed inner options.
-- Desktop gestures accumulate through throttled publication and preserve
-  move-locked cascade positions. Shaded icon fallbacks keep their display mode.
-- Drop acceptance accounts for dissolving groups. Tear-enabled stack wraps
-  clear former floating placement and restore the pane's saved size.
-- Tilted windows stay under their resize corner and remain recoverable
-  above the desktop. Swell keeps strip dividers under the pointer, and
-  warped strips preserve zoom and capacity limits for keyboard focus.
+- Strip seam drags stop when the next panes cannot give up width, snap to
+  the nearest stepped position in overlap rows, and preserve content-sized
+  siblings that did not resize. Scroll panes with no maximum can grow past
+  the viewport.
+
 - Strips keep rotated pane sizing through upright, report overflow from
   negative gaps, and keep proportional panes free of fixed toolbar defaults.
 - Unplaced strips admit panes within the pixel tolerance and refuse drag
@@ -182,6 +178,15 @@ section below.
   leaving its automatic column layout available.
 
 
+- Desktop title controls fit beside bottom resize corners on short windows.
+  Composite config diagnostics follow class-backed inner options.
+- Desktop gestures accumulate through throttled publication and preserve
+  move-locked cascade positions. Shaded icon fallbacks keep their display mode.
+- Drop acceptance accounts for dissolving groups. Tear-enabled stack wraps
+  clear former floating placement and restore the pane's saved size.
+- Tilted windows stay under their resize corner and remain recoverable
+  above the desktop. Swell keeps strip dividers under the pointer, and
+  warped strips preserve zoom and capacity limits for keyboard focus.
 - Desktop resizing keeps the opposite edge anchored and uses the visible
   cascade position when shaded windows share the desktop. Minimized icons
   keep their assigned cells and get a visible restore control in a strip.
