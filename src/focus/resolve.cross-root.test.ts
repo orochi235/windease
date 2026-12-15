@@ -53,6 +53,32 @@ describe('resolveNavigation — across root containers', () => {
     );
   });
 
+  it('moves down to the lower root ahead of a pane mostly to the side', () => {
+    const { store } = twoRoots();
+    const positions: Record<string, [number, number]> = {
+      lTop: [402.5, 253],
+      lBottom: [148, 342.5],
+      rTop: [246.5, 497],
+      rBottom: [649.5, 497],
+    };
+    const geometry: GeometrySource = {
+      rectOf(nid) {
+        const position = positions[nid];
+        if (!position) return null;
+        const [x, y] = position;
+        return { x, y, z: 0, w: 10, h: 10 };
+      },
+    };
+    expect(resolveNavigation({ store, from: id('lTop'), intent: 'down', geometry })).toBe(
+      id('rTop'),
+    );
+    store.hideNode(id('rTop'));
+    store.hideNode(id('rBottom'));
+    expect(resolveNavigation({ store, from: id('lTop'), intent: 'down', geometry })).toBe(
+      id('lBottom'),
+    );
+  });
+
   it('returns null past the outer edge of the last root', () => {
     const { store, geometry } = twoRoots();
     expect(resolveNavigation({ store, from: id('rBottom'), intent: 'right', geometry })).toBeNull();

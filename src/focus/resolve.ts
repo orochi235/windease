@@ -59,7 +59,8 @@ function directional(
       cross = Math.abs(dx);
     }
 
-    const score = primary + CROSS_AXIS_PENALTY * cross;
+    // Prefer travel in the requested direction over a nearly sideways move.
+    const score = primary + CROSS_AXIS_PENALTY * cross + Math.max(0, cross - primary);
     if (!best || score < best.score) best = { id: candidate, score };
   }
   return best ? best.id : null;

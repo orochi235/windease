@@ -33,11 +33,10 @@ wrap; the four directions resolve geometrically.
 
 ## A strategy that knows better
 
-The geometric search scores a pixel of cross-axis drift at half the cost of
-a pixel of forward travel. The nearest pane directly ahead wins when the
-extra forward travel costs less than the drift to another pane. A strategy can
-override this search for its own children. CSS-flow containers use the
-measured geometry.
+The geometric search scores candidates by their forward distance plus half
+their cross-axis drift. When the drift exceeds the forward distance, it adds
+the excess to discourage nearly sideways moves. A strategy can override this
+search for its own children. CSS-flow containers use the measured geometry.
 
 ```ts
 navigate({ items, from, direction, options }) {
