@@ -1,0 +1,373 @@
+{
+ "run": 152,
+ "areas": [
+  {
+   "area": "react.stories.board-cards",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 9,
+   "batches": [
+    {
+     "n": 1,
+     "on": "1c5f3f11df3b92f2baf193e7164f9cb603c71e6d",
+     "defects": [
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/words.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/words.ts"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/generators.ts"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": true,
+       "files": [
+        "src/react/stories/board-cards/generators.ts",
+        "src/react/stories/board-cards/words.ts"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/expansions.ts"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/expansions.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-art.ts"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/pool.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/exotic-board.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed d11ab41e9f (guided)",
+       "sha": "d11ab41e9f"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed d11ab41e9f (guided)",
+       "sha": "d11ab41e9f"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed d11ab41e9f (guided)",
+       "sha": "d11ab41e9f"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] (scour): fixed d11ab41e9f (guided)",
+       "sha": "d11ab41e9f"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed d11ab41e9f (guided)",
+       "sha": "d11ab41e9f"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed d11ab41e9f (guided)",
+       "sha": "d11ab41e9f"
+      },
+      {
+       "id": "D16",
+       "verdict": "not fixed",
+       "line": "[D16] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] (scour): fixed d11ab41e9f (guided)",
+       "sha": "d11ab41e9f"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed d11ab41e9f (guided)",
+       "sha": "d11ab41e9f"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour152-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 61,
+       "total": 61
+      },
+      "tip": "bfb07a78caf199f873d2bda15c80fd5cd6a39a96"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 10.752616666666666,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "react.presets-hooks",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 5,
+   "batches": [
+    {
+     "n": 1,
+     "on": "1c5f3f11df3b92f2baf193e7164f9cb603c71e6d",
+     "defects": [
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.root-origin.test.tsx"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/react/measure.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] (scour): fixed 52e6c0b276 (guided)",
+       "sha": "52e6c0b276"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] (scour): fixed 52e6c0b276 (guided)",
+       "sha": "52e6c0b276"
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] (scour): fixed 52e6c0b276 (guided)",
+       "sha": "52e6c0b276"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] (scour): fixed 52e6c0b276 (guided)",
+       "sha": "52e6c0b276"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] (scour): fixed 52e6c0b276 (guided)",
+       "sha": "52e6c0b276"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour152-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 61,
+       "total": 61
+      },
+      "tip": "bfb07a78caf199f873d2bda15c80fd5cd6a39a96"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 10.752766666666666,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "react.gesture-binding",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 1,
+   "batches": [
+    {
+     "n": 1,
+     "on": "1c5f3f11df3b92f2baf193e7164f9cb603c71e6d",
+     "defects": [
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts",
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] (scour): fixed 5597cdb6f4 (guided)",
+       "sha": "5597cdb6f4"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour152-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 61,
+       "total": 61
+      },
+      "tip": "bfb07a78caf199f873d2bda15c80fd5cd6a39a96"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 10.7529,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "react.workspace-focus",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 3,
+   "batches": [
+    {
+     "n": 1,
+     "on": "1c5f3f11df3b92f2baf193e7164f9cb603c71e6d",
+     "defects": [
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/react/styles.css",
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] (scour): fixed 2eb8da30c2 (guided)",
+       "sha": "2eb8da30c2"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] (scour): fixed 2eb8da30c2 (guided)",
+       "sha": "2eb8da30c2"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] (scour): fixed 2eb8da30c2 (guided)",
+       "sha": "2eb8da30c2"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour152-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 61,
+       "total": 61
+      },
+      "tip": "bfb07a78caf199f873d2bda15c80fd5cd6a39a96"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 10.753033333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "1c5f3f11df3b92f2baf193e7164f9cb603c71e6d",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T23:58:43.624Z"
+}

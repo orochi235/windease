@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.presets-hooks` (5 files, 1571 lines) a
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.30, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.11. `skulkr scour report react.presets-hooks` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
+Stopped: the next occasion's chance of a new finding is under 20% (19.6%). The next defect should cost about $0.14. `skulkr scour report react.presets-hooks` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -29,6 +29,9 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  12 | codex  |        3 |   1 |       73 |  27 |  27 |       85.4 |   12.4 |    16.1% | $0.40 |    $0.08 |     2.2 |
 |  13 | codex  |        3 |   2 |       75 |  29 |  26 |       89.9 |   14.9 |    17.4% | $0.39 |    $0.08 |     2.3 |
 |  14 | codex  |        3 |   3 |       78 |  32 |  26 |       96.3 |   18.3 |    19.2% | $0.38 |    $0.08 |     2.2 |
+|  15 | codex  |        2 |   1 |       79 |  32 |  27 |       96.7 |   17.7 |    19.0% | $0.42 |    $0.09 |     2.0 |
+|  16 | codex  |        4 |   2 |       81 |  33 |  27 |       99.9 |   18.9 |    19.3% | $0.40 |    $0.09 |     2.0 |
+|  17 | codex  |        3 |   2 |       83 |  34 |  28 |      102.4 |   19.4 |    19.6% | $0.38 |    $0.09 |     1.9 |
 
 ## Estimates
 
@@ -37,7 +40,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        14 |       78 |       14.0 |   18.3 |    19.2% |       – |
+| codex       | Chao2     |         3 |        7 |       11.2 |    4.2 |    39.7% |       – |
+| all sources | Chao2     |        17 |       83 |       17.0 |   19.4 |    19.6% |       – |
 
 ## Defects
 
@@ -83,7 +87,7 @@ Each source's column counts the occasions that found the defect.
 | D36 | A root Zone silently ignores a forbidden pinned key in placement instead of rejecting it                                                                                                                             | src/react/presets.tsx:791 (makeReconciler)                                                                            |     4 |     2 | low      |
 | D37 | Scrolling a CSS-flow Zone leaves its children's focus geometry at the old positions                                                                                                                                  | src/react/presets.tsx:928 (PresetShell)                                                                               |     4 |     2 | medium   |
 | D38 | An imperative pane lacks the warning that releasing its armed seam will close it                                                                                                                                     | src/react/presets.tsx:1168 (AbsoluteWrapper)                                                                          |     4 |     3 | medium   |
-| D39 | Unmounting one of two root renderers erases the surviving renderer's published origin                                                                                                                                | src/react/focus/usePublishGeometry.ts:86 (usePublishGeometry)                                                         |     4 |     1 | medium   |
+| D39 | Unmounting one of two root renderers erases the surviving renderer's published origin                                                                                                                                | src/react/focus/usePublishGeometry.ts:86 (usePublishGeometry)                                                         |     4 |     2 | medium   |
 | D40 | A root's resize observer stays attached to a detached shell after a frame is added                                                                                                                                   | src/react/focus/usePublishGeometry.ts:126 (usePublishGeometry)                                                        |     4 |     2 | medium   |
 | D41 | useNodeSelector's docs understate what an unstable selector snapshot does                                                                                                                                            | src/react/hooks.ts:58 (useNodeSelector)                                                                               |     4 |     3 | medium   |
 | D42 | A content-sized preset Panel measures without its own border and loses that space                                                                                                                                    | src/react/measure.tsx:31 (MeasuredContent)                                                                            |     4 |     1 | low      |
@@ -121,5 +125,10 @@ Each source's column counts the occasions that found the defect.
 | D74 | Nested rotations inflate and shift the published rectangles used for directional focus navigation                                                                                                                    | src/react/focus/usePublishGeometry.ts:226 (usePublishGeometry)                                                        |    13 |     1 | medium   |
 | D75 | Unmounting one of two nested renderers erases the child geometry published by the surviving renderer                                                                                                                 | src/react/focus/usePublishGeometry.ts:124 (usePublishGeometry)                                                        |    13 |     1 | low      |
 | D76 | A throttled move drops published focus geometry for a pane that is still rendered in its source container                                                                                                            | src/react/focus/usePublishGeometry.ts:224 (usePublishGeometry)                                                        |    14 |     1 | medium   |
-| D77 | Scrolling inside a placed container leaves its descendants' published focus geometry stale                                                                                                                           | src/react/focus/usePublishGeometry.ts:80 (usePublishGeometry)                                                         |    14 |     1 | low      |
+| D77 | Scrolling inside a placed container leaves its descendants' published focus geometry stale                                                                                                                           | src/react/focus/usePublishGeometry.ts:80 (usePublishGeometry)                                                         |    14 |     3 | medium   |
 | D78 | A content-sized pane measures floated content as zero height                                                                                                                                                         | src/react/measure.tsx:37 (MeasuredContent)                                                                            |    14 |     1 | low      |
+| D79 | Dropping a placement clears published focus geometry that another renderer still owns                                                                                                                                | src/react/focus/usePublishGeometry.ts:261 (usePublishGeometry)                                                        |    15 |     2 | low      |
+| D80 | A duplicate renderer that stops drawing a child leaves that child's published focus geometry in place, so it goes stale                                                                                              | src/react/focus/usePublishGeometry.ts:261 (usePublishGeometry)                                                        |    16 |     1 | low      |
+| D81 | A hidden root with a fixed viewport still publishes focus geometry for panes it does not draw                                                                                                                        | src/react/focus/usePublishGeometry.ts:166 (usePublishGeometry)                                                        |    16 |     1 | low      |
+| D82 | A scroll extent that spans only one axis can have zero area                                                                                                                                                          | src/react/measure.tsx:55 (ScrollExtent)                                                                               |    17 |     1 | low      |
+| D83 | A statically positioned scroller shifts the reported focus-geometry position of panes it does not actually scroll                                                                                                    | src/react/focus/usePublishGeometry.ts:211 (usePublishGeometry)                                                        |    17 |     1 | low      |

@@ -161,6 +161,39 @@
    "at": "2026-12-14T21:09:38.694Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4183453,
+   "minutes": 2.0166333333333335,
+   "at": "2026-12-14T22:48:04.624Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.40198569999999995,
+   "minutes": 2.0136333333333334,
+   "at": "2026-12-14T22:50:05.611Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.3810872,
+   "minutes": 1.9359000000000002,
+   "at": "2026-12-14T22:52:01.911Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -1155,11 +1188,13 @@
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4
+    4,
+    16
    ],
    "sources": {
     "codex": [
-     4
+     4,
+     16
     ]
    }
   },
@@ -2035,20 +2070,27 @@
    "id": "D77",
    "claim": "Scrolling inside a placed container leaves its descendants' published focus geometry stale",
    "where": "src/react/focus/usePublishGeometry.ts:80 (usePublishGeometry)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Use the nested scroller arrangement from `src/react/Container.root-origin.test.tsx`, with a scroller between the outer layout shell and the inner container's placement wrapper. Scroll it by 40 pixels. The root's capture listener republishes only the outer layout, whose own bounds and placement rects are unchanged. The nested container has no scroll listener and receives no origin change, so `useGeometrySource().rectOf(pane)` keeps the old Y coordinate until another render or an explicit geometry refresh. The published position should follow the scrolled pane.",
    "size": "function",
    "cause": "viewport events refresh only root publishers",
    "confidence": "sure",
    "firstOccasion": 14,
    "sightings": [
-    14
+    14,
+    15,
+    16
    ],
    "sources": {
     "codex": [
-     14
+     14,
+     15,
+     16
     ]
-   }
+   },
+   "fix": [
+    "src/react/Container.root-origin.test.tsx"
+   ]
   },
   {
    "id": "D78",
@@ -2071,12 +2113,112 @@
      14
     ]
    }
+  },
+  {
+   "id": "D79",
+   "claim": "Dropping a placement clears published focus geometry that another renderer still owns",
+   "where": "src/react/focus/usePublishGeometry.ts:261 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "Mount two renderers for the same nested container under one GeometryProvider, as in the surviving nested renderer test. Give the renderer mounted last a conditional Container chrome map, then remove that child's chrome handler while keeping both containers mounted. The renderer drops its placement and deletes the child's registry entry. The other renderer stays mounted with the same own origin and receives no snapshot change, so consumers can read a missing rect for its still-rendered child until a later refresh. Removing the duplicate renderer entirely already schedules a recovery refresh, and dropping only its placement needs equivalent recovery.",
+   "fix": [
+    "src/react/Container.root-origin.test.tsx"
+   ],
+   "size": "function",
+   "cause": "surviving publisher recovery runs only on hook cleanup",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    17
+   ],
+   "sources": {
+    "codex": [
+     15,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "A duplicate renderer that stops drawing a child leaves that child's published focus geometry in place, so it goes stale",
+   "where": "src/react/focus/usePublishGeometry.ts:261 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "Render the same root twice at different screen positions. The second Container wins publication for a child. Change its chrome map to stop rendering that child while it stays mounted and the first Container keeps rendering the child. The second publisher deletes the child entry, but the first subscribes only to the root entry and no surviving-renderer refresh is scheduled. rectOf(child) returns null despite the first renderer still placing it.",
+   "size": "function",
+   "cause": "losing a placement skips the surviving-renderer refresh",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "A hidden root with a fixed viewport still publishes focus geometry for panes it does not draw",
+   "where": "src/react/focus/usePublishGeometry.ts:166 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "Render a strategy-backed root Zone with a fixed viewport and a visible Panel, then toggle the Zone's hidden prop. PresetShell hides the root box and preserves the children. The layout host keeps its fixed viewport and the panel's placement. The geometry hook writes a zero-sized root rect and continues publishing a positive-sized panel rect even though the panel has no rendered box. A caller of useGeometrySource().rectOf(panelId) still gets coordinates for the hidden panel.",
+   "size": "function",
+   "cause": "publication ignores the root's hidden lifecycle",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "A scroll extent that spans only one axis can have zero area",
+   "where": "src/react/measure.tsx:55 (ScrollExtent)",
+   "severity": "low",
+   "scenario": "Put a fixed-height, self-measured Zone inside an overflow:auto wrapper, with a vertical strip using overflowMode: 'scroll' and padding. The strategy reports only height overflow and includes the trailing padding. ScrollExtent renders an empty absolutely positioned box with a height and no width, so its shrink-to-fit width is zero. A zero-area border box does not contribute to scrollable overflow, leaving the wrapper to scroll only to the last pane’s edge and losing the trailing padding the strategy reserved. Horizontal overflow has the same problem with an auto height of zero.",
+   "size": "line",
+   "cause": "unset cross-axis extent on an empty absolute box",
+   "confidence": "likely",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "A statically positioned scroller shifts the reported focus-geometry position of panes it does not actually scroll",
+   "where": "src/react/focus/usePublishGeometry.ts:211 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "In a placed Zone, wrap a nested Panel with its own layout in a normal-flow div with overflow:auto and static positioning. Give that div enough in-flow content to scroll. The Panel’s absolute placement box still uses the positioned Zone as its containing block, so the intermediate div scrolls its in-flow content without moving the Panel. After a 40px scroll the slot and Panel measurements stay put, but the ancestor walk subtracts 40px from the Panel’s children in the geometry registry. Directional navigation should compare the unchanged positions.",
+   "size": "function",
+   "cause": "DOM ancestry mistaken for scroll containment",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1571,
- "reviewAt": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+ "reviewAt": "c687904fc3513dfba9fa4944455c4529a3b35fc1",
  "fixMoves": [
   {
    "run": 4,
@@ -2111,6 +2253,13 @@
    "after": 14,
    "from": "2af46dfe04426bb98a2bdd86925eeb88330cd9a2",
    "to": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+   "changed": true
+  },
+  {
+   "run": 132,
+   "after": 14,
+   "from": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+   "to": "c687904fc3513dfba9fa4944455c4529a3b35fc1",
    "changed": true
   }
  ],
