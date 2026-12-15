@@ -93,9 +93,10 @@ export function tick(c: StoreCore, now: number): boolean {
     try {
       angle = easedAngle(t, elapsed);
     } catch (error) {
+      const failedGeneration = c.turnTickGeneration;
       trace('store', `turn: ${id} stopped because its easing callback threw`, error);
-      if (c.turning.get(id) === t) {
-        commitTurn(c, id, t, c.nodes.get(id)?.hints?.turn, c.turnTickGeneration);
+      if (failedGeneration === c.turnTickGeneration && c.turning.get(id) === t) {
+        commitTurn(c, id, t, c.nodes.get(id)?.hints?.turn, failedGeneration);
       }
       continue;
     }
