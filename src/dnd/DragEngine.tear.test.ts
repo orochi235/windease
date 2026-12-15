@@ -396,6 +396,25 @@ describe('DragEngine — docking back', () => {
     expect('floating' in s.getPlacement(id('a'))).toBe(false);
   });
 
+  it('revalidates an existing tear stack after transaction.begin changes its strategy', () => {
+    const { s, e } = torn();
+    const source = id('a');
+    e.addDropTarget(STACK, {
+      bounds: () => STACK_BOX,
+      getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
+    });
+    expect(e.tryBegin(source)).toBe(true);
+    e.updateHoverByPoint(150, 100);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    s.events.on('transaction.begin', ({ label }) => {
+      if (label === 'dockStack') s.setStrategy(STACK, 'strip');
+    });
+    e.drop();
+    expect(s.getParent(source)?.id).toBe(ROOT);
+    expect(s.getPlacement(source).floating).toBe(true);
+    expect(s.getNodeTruth(STACK)?.container?.strategyId).toBe('strip');
+  });
+
   it('refuses docking into a controlled tear stack without emitting an order change', () => {
     const { s, e } = torn();
     const commit = vi.fn();

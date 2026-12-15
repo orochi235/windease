@@ -1,6 +1,6 @@
 import type { NodeId } from '../../../node.js';
 import type { Store } from '../../../store/index.js';
-import { stackKeepsDestination } from '../../../store/wrap.js';
+import { stackDestinationGuard } from '../../../store/wrap.js';
 import { dockNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { commitControlled } from '../../controlledOrder.js';
@@ -51,8 +51,11 @@ export function commitDrop(
     const from = dockingFromFor(world, draggingId, parent, newStack);
     if (!newStack && from) {
       try {
+        const assertDestination = stackDestinationGuard(store, draggingId, ontoId, parent);
+        assertDestination();
         store.transact(() => {
-          if (!stackKeepsDestination(store, draggingId, parent)) return;
+          assertDestination();
+          if (!dockingFromFor(world, draggingId, parent)) return;
           dockNode(store, draggingId, parent, { from });
           store.setActiveChild(parent, draggingId);
         }, 'dockStack');

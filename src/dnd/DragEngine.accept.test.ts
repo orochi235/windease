@@ -790,12 +790,16 @@ describe('DragEngine — lock.arrange', () => {
     s.registerNode(
       createNode({ kind: 'panel', focus: true, id: asNodeId('q'), parentId: asNodeId('z1') }),
     );
+    s.showNode(asNodeId('p'));
+    s.showNode(asNodeId('q'));
     s.setLock(asNodeId('z1'), { arrange: true });
     const e = new DragEngine(s);
     e.addDropTarget(asNodeId('z1'), at(SQUARE, { getInsertionIndex: () => 1 }));
     e.tryBegin(asNodeId('p'));
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getNodeTruth(asNodeId('z1'))?.container?.childOrder).toEqual(['q', 'p']);
   });
 
   it('still lets the source leave an arrange-locked parent', () => {
