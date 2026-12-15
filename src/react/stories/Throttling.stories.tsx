@@ -129,7 +129,7 @@ function useDrainStoryStore(store: Store) {
   useEffect(() => () => store.flushNow(), [store]);
 }
 
-function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) {
+function BounceDemo({ store, throttled, dwellMs }: BounceArgs & { store: Store }) {
   const renders = useRef(0);
   renders.current += 1;
 
@@ -192,7 +192,7 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
   useDrainStoryStore(store);
 
   const bounce = useCallback(() => {
-    if (timer.current !== null) return;
+    if (timer.current !== null || store.getPending(BOUNCE_PANEL)) return;
     const afterBeat = (next: () => void) => {
       timer.current = setTimeout(() => {
         timer.current = null;
@@ -228,10 +228,18 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
       <p className="throttling-caption">
         Click <strong>Bounce</strong>: the panel is shown, hidden, and shown again within ~80ms. A
         replay first hides the visible panel for one beat, giving four truth transitions instead of
-        three. With dwell at 150ms, only the final <code>visible</code> row reaches the published
-        view. Earlier transitions are marked <em>suppressed</em>. The row that did land reports how
-        long it was held and how many earlier rows were suppressed. Set <strong>dwellMs</strong> to
-        0 and click <strong>Bounce</strong> again: now every truth transition publishes on its own.
+        three.{' '}
+        {!throttled ? (
+          <>With throttling off, every truth transition publishes immediately.</>
+        ) : dwellMs === 0 ? (
+          <>With dwell at zero, every truth transition publishes on its own.</>
+        ) : (
+          <>
+            A new transition can replace one still waiting for dwell. At 150ms, only the final{' '}
+            <code>visible</code> row publishes. The log marks the earlier rows as{' '}
+            <em>suppressed</em> and reports how long the final row was held.
+          </>
+        )}
       </p>
       <p className="throttling-caption">
         The two knobs are not the same lever. <strong>dwellMs</strong> at 0 keeps the throttle
@@ -243,7 +251,7 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
         which is why the withheld banner below never appears in that mode.
       </p>
       <div className="throttling-toolbar">
-        <button type="button" onClick={bounce} disabled={running || withheld}>
+        <button type="button" onClick={bounce} aria-disabled={running || withheld}>
           Bounce (show → hide → show, ~40ms apart)
         </button>
         <button type="button" onClick={clearLog} disabled={running || withheld}>
@@ -299,15 +307,19 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
 }
 
 export const Bounce: Story<BounceArgs> = ({ throttled, dwellMs }) => {
-  const store = useMemo(() => buildBounceStore(throttled, dwellMs), [throttled, dwellMs]);
+  const activeDwellMs = throttled ? dwellMs : 0;
+  const store = useMemo(
+    () => buildBounceStore(throttled, activeDwellMs),
+    [throttled, activeDwellMs],
+  );
   // Provider only picks up its `store` prop on first mount (documented in
   // Provider.tsx) — key the subtree on the same deps as the store's useMemo
   // so a control change actually remounts with the new store instead of
   // silently rendering the old one.
   return (
-    <Provider key={`${throttled}:${dwellMs}`} store={store}>
+    <Provider key={`${throttled}:${activeDwellMs}`} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <BounceDemo store={store} throttled={throttled} />
+        <BounceDemo store={store} throttled={throttled} dwellMs={activeDwellMs} />
       </StrategyRegistryProvider>
     </Provider>
   );
@@ -361,7 +373,7 @@ function buildFloodStore(
   return store;
 }
 
-function FloodDemo({ store }: { store: Store }) {
+function FloodDemo({ store, throttled }: { store: Store; throttled: boolean }) {
   const renders = useRef(0);
   renders.current += 1;
 
@@ -397,10 +409,17 @@ function FloodDemo({ store }: { store: Store }) {
   return (
     <div className="throttling-demo">
       <p className="throttling-caption">
-        Click <strong>Register 24 panels</strong>: registration bypasses dwell, so what gates the
-        reveal is <strong>notifyMs</strong> coalescing plus the stagger wave budget. Watch{' '}
-        <em>published visible</em> — with a small stagger batch it climbs in visible steps instead
-        of jumping straight to 24/24.
+        Click <strong>Register 24 panels</strong> and watch <em>published visible</em>.{' '}
+        {throttled ? (
+          <>
+            Registration bypasses dwell. <strong>notifyMs</strong> groups updates and the stagger
+            batch limits how many records publish per wave. The parent zone uses one slot in the
+            first wave, so a batch of 24 reveals 23 panels first. Use 25 to reveal them all in one
+            wave.
+          </>
+        ) : (
+          <>With throttling off, all 24 panels publish immediately.</>
+        )}
       </p>
       <div className="throttling-toolbar">
         <button type="button" onClick={flood}>
@@ -432,14 +451,20 @@ export const ColdStartFlood: Story<FloodArgs> = ({
   staggerBatch,
   staggerMs,
 }) => {
+  const activeNotifyMs = throttled ? notifyMs : 0;
+  const activeStaggerBatch = throttled ? staggerBatch : 0;
+  const activeStaggerMs = throttled ? staggerMs : 0;
   const store = useMemo(
-    () => buildFloodStore(throttled, notifyMs, staggerBatch, staggerMs),
-    [throttled, notifyMs, staggerBatch, staggerMs],
+    () => buildFloodStore(throttled, activeNotifyMs, activeStaggerBatch, activeStaggerMs),
+    [throttled, activeNotifyMs, activeStaggerBatch, activeStaggerMs],
   );
   return (
-    <Provider key={`${throttled}:${notifyMs}:${staggerBatch}:${staggerMs}`} store={store}>
+    <Provider
+      key={`${throttled}:${activeNotifyMs}:${activeStaggerBatch}:${activeStaggerMs}`}
+      store={store}
+    >
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <FloodDemo store={store} />
+        <FloodDemo store={store} throttled={throttled} />
       </StrategyRegistryProvider>
     </Provider>
   );
@@ -599,12 +624,14 @@ function TvpDemo({ store, churnMs }: { store: Store; churnMs: number }) {
 }
 
 export const TruthVsPublished: Story<TvpArgs> = ({ throttled, notifyMs, dwellMs, churnMs }) => {
+  const activeNotifyMs = throttled ? notifyMs : 0;
+  const activeDwellMs = throttled ? dwellMs : 0;
   const store = useMemo(
-    () => buildTvpStore(throttled, notifyMs, dwellMs),
-    [throttled, notifyMs, dwellMs],
+    () => buildTvpStore(throttled, activeNotifyMs, activeDwellMs),
+    [throttled, activeNotifyMs, activeDwellMs],
   );
   return (
-    <Provider key={`${throttled}:${notifyMs}:${dwellMs}`} store={store}>
+    <Provider key={`${throttled}:${activeNotifyMs}:${activeDwellMs}`} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <TvpDemo store={store} churnMs={churnMs} />
       </StrategyRegistryProvider>
