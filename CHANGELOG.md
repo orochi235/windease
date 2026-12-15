@@ -160,6 +160,8 @@ section below.
 - Controlled drops report the child order after pruning or unsplitting groups.
   A registered drop intent resolver controls whether the drop uses a seam.
 - Split docks size a new tab wrapper from the pane's restored docked hints.
+- Floating and docking recheck current container state and use measured items
+  when seeding placement. Docking carries a newer explicit resize with the pane.
 
 - Desktop windows sit above the icon layer's resize handles. Window
   `rect.z` starts at 2 or higher when the desktop passes through icon handles.

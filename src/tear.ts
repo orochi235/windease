@@ -1,3 +1,4 @@
+import { resolveLiveCollapse } from './collapse.js';
 import {
   CapabilityMissingError,
   CycleError,
@@ -12,7 +13,7 @@ import {
 } from './layout/float-size-record.js';
 import { nodeToLayoutItem } from './layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, Size } from './layout-types.js';
-import type { NodeHints, NodeId } from './node.js';
+import type { Node, NodeHints, NodeId } from './node.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { APPLY_DOCK_METADATA } from './store/options.js';
 import { ASSERT_STRUCTURAL_CHANGE } from './store-structure.js';
@@ -29,16 +30,28 @@ export function containerStateFor(
 ): unknown {
   const persisted = store.getContainerState(parentId);
   if (persisted !== undefined || !strategy.initialState) return persisted;
-  const items =
-    seed?.items ??
-    store
-      .getChildrenTruth(parentId)
-      .filter((c) => c.lifecycle.state === 'visible')
-      .map(nodeToLayoutItem);
+  const items = seed?.items ?? projectFloatItems(store, store.getChildrenTruth(parentId));
   const options =
     seed?.options ??
     ((store.getNodeTruth(parentId)?.container?.config ?? {}) as Record<string, unknown>);
   return strategy.initialState(items, options);
+}
+
+function projectFloatItems(
+  store: Store,
+  children: readonly Node[],
+  naturalSizeOf?: (id: NodeId) => Size | undefined,
+): LayoutItem[] {
+  return children
+    .filter((child) => child.lifecycle.state === 'visible')
+    .map((child) => {
+      const item = nodeToLayoutItem(child);
+      const collapse = resolveLiveCollapse({ store, id: child.id });
+      if (collapse) item.collapse = collapse;
+      const natural = child.hints?.sizing ? naturalSizeOf?.(child.id) : undefined;
+      if (natural) item.natural = { ...natural };
+      return item;
+    });
 }
 
 /**
@@ -68,6 +81,8 @@ export interface FloatInput {
   size?: Size;
   container?: Size;
   items?: LayoutItem[];
+  /** @internal Use current host measurements when projecting the destination's children. */
+  naturalSizeOf?: (id: NodeId) => Size | undefined;
   /** The previous parent's strategy, so a transfer releases its old state. */
   from?: AnyStrategy;
 }
@@ -89,7 +104,6 @@ function prepareRelease(
   const before = store.getContainerState(source);
   const state = containerStateFor(store, source, strategy);
   const released = release({ id, state });
-  if (released === state) return undefined;
   return () => {
     const live = store.getNodeTruth(source);
     if (
@@ -102,7 +116,9 @@ function prepareRelease(
     const remaining = store.getContainerState(source);
     const next =
       remaining === before
-        ? released
+        ? released === state
+          ? before
+          : released
         : remaining === undefined
           ? undefined
           : release({ id, state: remaining });
@@ -155,16 +171,25 @@ export function floatNode(
         if (store.isLocked(gid, axis)) throw new LockedError(gid, axis, 'floatNode');
       }
     }
-    return { node, parent, sourceId, source: store.getNodeTruth(sourceId) };
+    const children = store.getChildrenTruth(parentId);
+    const projected = projectFloatItems(store, children, input.naturalSizeOf);
+    return { node, parent, sourceId, source: store.getNodeTruth(sourceId), children, projected };
   };
-  const prepare = (sourceId: NodeId) => {
-    const placement = floatPlacementFor(store, strategy, id, parentId, input);
+  const prepare = (context: ReturnType<typeof validate>) => {
+    const placement = evaluateFloatPlacement(
+      store,
+      strategy,
+      id,
+      parentId,
+      input,
+      context.projected,
+    );
     store.assertPlacementPatch(id, placement.patch, opts);
-    const release = prepareRelease(store, id, sourceId, parentId, input.from, opts);
+    const release = prepareRelease(store, id, context.sourceId, parentId, input.from, opts);
     return { ...placement, release };
   };
   const before = validate();
-  const planned = prepare(before.sourceId);
+  const planned = prepare(before);
 
   store.transact(() => {
     // Synchronous transaction.begin listeners may affect the move before its first write.
@@ -179,12 +204,34 @@ export function floatNode(
         { parentId, id },
       );
     }
+    if (
+      input.from?.float &&
+      (current.sourceId !== before.sourceId ||
+        current.source?.lifecycle !== before.source?.lifecycle ||
+        current.source?.container?.strategyId !== before.source?.container?.strategyId)
+    ) {
+      throw new InvariantViolationError(
+        'float-source-changed',
+        `floatNode: source container of ${id} changed before placement`,
+        { id, sourceId: before.sourceId },
+      );
+    }
     const { patch, state, release } =
       current.node === before.node &&
       current.parent === before.parent &&
-      current.source === before.source
+      current.source === before.source &&
+      current.children.length === before.children.length &&
+      current.children.every((child, index) => child === before.children[index]) &&
+      current.projected.every((item, index) => {
+        const previous = before.projected[index];
+        return (
+          item.collapse?.extent === previous?.collapse?.extent &&
+          item.natural?.w === previous?.natural?.w &&
+          item.natural?.h === previous?.natural?.h
+        );
+      })
         ? planned
-        : prepare(current.sourceId);
+        : prepare(current);
     store.assertPlacementPatch(id, patch, opts);
     if (input.size) store.setHints(id, { preferredSize: input.size });
     if (state !== undefined) store.setContainerState(parentId, state, opts);
@@ -205,25 +252,38 @@ export function floatPlacementFor(
   parentId: NodeId,
   input: FloatInput,
 ): { patch: Record<string, unknown>; state?: unknown } {
+  const projected = projectFloatItems(store, store.getChildrenTruth(parentId), input.naturalSizeOf);
+  return evaluateFloatPlacement(store, strategy, id, parentId, input, projected);
+}
+
+function evaluateFloatPlacement(
+  store: Store,
+  strategy: AnyStrategy,
+  id: NodeId,
+  parentId: NodeId,
+  input: FloatInput,
+  projected: LayoutItem[],
+): { patch: Record<string, unknown>; state?: unknown } {
   const options = (store.getNodeTruth(parentId)?.container?.config ?? {}) as Record<
     string,
     unknown
   >;
-  const state = containerStateFor(store, parentId, strategy);
   const node = store.getNodeTruth(id);
-  const items =
-    input.items ??
-    store
-      .getChildrenTruth(parentId)
-      .filter((child) => child.id !== id && child.lifecycle.state === 'visible')
-      .map(nodeToLayoutItem);
+  const incumbent = projected.find((item) => item.id === id);
+  const items = input.items ?? projected.filter((item) => item !== incumbent);
+  const state = containerStateFor(store, parentId, strategy, {
+    items: input.items ?? projected,
+    options,
+  });
   const placed = strategy.float?.place({
     id,
     at: input.at,
     state,
     options,
     items,
-    ...(node?.membership?.parentId === parentId ? { incumbent: nodeToLayoutItem(node) } : {}),
+    ...(node?.membership?.parentId === parentId
+      ? { incumbent: incumbent ?? nodeToLayoutItem(node) }
+      : {}),
     ...(input.container ? { container: input.container } : {}),
   });
 
@@ -286,8 +346,14 @@ export function dockPlacementFor(
   const hook = from?.float;
   const placement = store.getNodeTruth(id)?.membership?.placement ?? {};
   const patch: Record<string, unknown> = {};
-  for (const key of hook?.keys ?? []) if (key in placement) patch[key] = undefined;
   const saved = hook ? readFloatSizeRecord(placement) : undefined;
+  for (const key of hook?.keys ?? []) {
+    // A sized tear cleared the former placement size. Any current size was
+    // written later and comes along when docking.
+    if (key in placement && !(key === 'size' && saved && placement.size !== undefined)) {
+      patch[key] = undefined;
+    }
+  }
   if (saved) {
     patch[saved.key] = undefined;
     if (placement.size === undefined && saved.record.priorPlacementSize !== undefined) {
@@ -361,6 +427,7 @@ export function prepareDock(
 } {
   const source = store.getNodeTruth(id);
   const sourceParent = source?.membership?.parentId;
+  const parent = sourceParent === undefined ? undefined : store.getNodeTruth(sourceParent);
   const prepare = (destination: NodeId) => {
     const { patch, record } = dockPlacementFor(store, id, from);
     if (Object.keys(patch).length > 0) store.assertPlacementPatch(id, patch, opts);
@@ -384,8 +451,22 @@ export function prepareDock(
           { id },
         );
       }
-      if (destination !== stackId || live !== source) plan = prepare(destination);
-      else if (Object.keys(plan.patch).length > 0) store.assertPlacementPatch(id, plan.patch, opts);
+      const liveParent = sourceParent === undefined ? undefined : store.getNodeTruth(sourceParent);
+      if (
+        from?.float &&
+        (liveParent?.lifecycle !== parent?.lifecycle ||
+          liveParent?.container?.strategyId !== parent?.container?.strategyId)
+      ) {
+        throw new InvariantViolationError(
+          'dock-source-strategy-changed',
+          `dock: strategy of source container ${sourceParent} changed before docking`,
+          { id, sourceParent },
+        );
+      }
+      if (destination !== stackId || live !== source || liveParent !== parent) {
+        plan = prepare(destination);
+      } else if (Object.keys(plan.patch).length > 0)
+        store.assertPlacementPatch(id, plan.patch, opts);
     },
     applyMetadata(moved) {
       if (moved !== id) return;

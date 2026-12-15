@@ -25,6 +25,7 @@ export class FakeClock implements Clock {
   private t = 0;
   private seq = 0;
   private advanceDepth = 0;
+  private queuedThrough = 0;
   private fires = 0;
   private lastFired: number | undefined;
   private readonly timers = new Map<number, Entry>();
@@ -56,6 +57,7 @@ export class FakeClock implements Clock {
       );
     }
     if (this.advanceDepth === 0) {
+      this.queuedThrough = this.seq;
       this.fires = 0;
       this.lastFired = undefined;
     }
@@ -73,8 +75,12 @@ export class FakeClock implements Clock {
         }
         if (!next) break;
         const due = Math.max(this.t, next.at);
-        this.fires = due === this.lastFired ? this.fires + 1 : 1;
-        this.lastFired = due;
+        if (due !== this.lastFired) {
+          this.lastFired = due;
+          this.fires = 0;
+        }
+        // Timers queued before this advance cannot keep it running by themselves.
+        if (next.seq > this.queuedThrough) this.fires++;
         if (this.fires > MAX_SAME_TIME_FIRES) {
           throw new Error(
             `FakeClock.advance(${ms}) exceeded ${MAX_SAME_TIME_FIRES} timer fires at t=${due}. Check for a callback that keeps scheduling timers without advancing time.`,
