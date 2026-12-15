@@ -43,7 +43,7 @@ function makeBoard(): Store {
         config: {
           pages: 2,
           bar: 28,
-          drop: { cell: true },
+          drop: { cell: true, fit: 'refuse' },
           inner: { maxCols: 3, maxRows: 2, fill: false, gap: 8, padding: 8 },
         },
       },
@@ -99,7 +99,7 @@ export const CellDrop: Story = () => {
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
           <GeometryProvider>
-            <div className="pages-row">
+            <div className="pages-row pages-row--cell-drop">
               <section className="pages-inbox">
                 <Container parentId={INBOX} chrome={chrome} className="pages-fill" />
               </section>

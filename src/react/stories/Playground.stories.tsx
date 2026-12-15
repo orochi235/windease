@@ -29,7 +29,6 @@ import './playground.css';
 
 const STRATEGIES = {
   grid: gridStrategy as never,
-  stack: stripStrategy as never,
   strip: stripStrategy as never,
 };
 
@@ -40,6 +39,8 @@ const DOCK = asNodeId('dock');
 const MAIN_DOCK_GROUP = asNodeId('main-dock');
 /** Room for the controls and a drop area below them. */
 const MAIN_MIN_HEIGHT = 300;
+const DOCK_MIN_HEIGHT = 80;
+const MAIN_DOCK_GAP = 6;
 
 function sidebarFull(store: Store): boolean {
   const config = store.getNodeTruth(SIDEBAR)?.container?.config as
@@ -78,11 +79,17 @@ function makeStore(): Store {
   s.showNode(MAIN);
 
   s.split(ROOT, { direction: 'x', newIds: [SIDEBAR] });
-  s.ensureContainer(SIDEBAR, 'stack', { axis: 'y', fill: true, gap: 6, padding: 6 });
+  s.ensureContainer(SIDEBAR, 'strip', { axis: 'y', fill: true, gap: 6, padding: 6 });
   s.setMeta(SIDEBAR, { title: 'Sidebar' });
 
-  s.split(MAIN, { direction: 'y', groupId: MAIN_DOCK_GROUP, newIds: [DOCK], config: { gap: 6 } });
+  s.split(MAIN, {
+    direction: 'y',
+    groupId: MAIN_DOCK_GROUP,
+    newIds: [DOCK],
+    config: { gap: MAIN_DOCK_GAP },
+  });
   s.ensureContainer(DOCK, 'strip', { axis: 'x', gap: 6, padding: 6, fill: true });
+  s.setHints(DOCK, { minSize: { w: 0, h: DOCK_MIN_HEIGHT } });
   s.setMeta(DOCK, { title: 'Dock' });
 
   s.setLock(ROOT, { accept: true });
@@ -129,7 +136,7 @@ function ZoneShell({ store, zoneId, chrome }: { store: Store; zoneId: NodeId; ch
         store={store}
         zoneId={zoneId}
         title={title}
-        variant={zoneId === MAIN ? 'grid' : zoneId === SIDEBAR ? 'stack' : 'none'}
+        variant={zoneId === MAIN ? 'grid' : zoneId === SIDEBAR ? 'sidebar' : 'none'}
       />
       <Container parentId={zoneId} chrome={chrome} className="pg-zone-inner" affordances />
     </div>
@@ -282,7 +289,10 @@ export const Playground: Story = () => {
                     Snapshot
                   </button>
                 </div>
-                <div className="pg-canvas">
+                <div
+                  className="pg-canvas"
+                  style={{ minHeight: MAIN_MIN_HEIGHT + MAIN_DOCK_GAP + DOCK_MIN_HEIGHT }}
+                >
                   <Container
                     parentId={ROOT}
                     chrome={chrome}
@@ -316,7 +326,7 @@ function ZoneControls({
   store: Store;
   zoneId: ReturnType<typeof asNodeId>;
   title: string;
-  variant: 'grid' | 'stack' | 'none';
+  variant: 'grid' | 'sidebar' | 'none';
 }) {
   // Subscribe to changes on this zone so checkboxes/inputs reflect current state.
   const [, force] = useState(0);
@@ -434,7 +444,7 @@ function ZoneControls({
           </label>
         </div>
       )}
-      {variant === 'stack' && (
+      {variant === 'sidebar' && (
         <div className="pg-zone-controls__grid">
           <label>
             maxItems

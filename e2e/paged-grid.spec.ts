@@ -26,6 +26,60 @@ async function cellCenter(page: Page, col: number, row: number) {
 }
 
 test.describe('paged grid — drops', () => {
+  test('an occupied cell, gutter, and page switcher refuse an incoming card', async ({ page }) => {
+    await openStory(page, STORY);
+    const switcher = page.getByRole('button', { name: 'Page 2 of 2' });
+    await switcher.click();
+    const room = await settledBox(card(page, 'room-1'));
+    const sources = [
+      centerOf(room),
+      { x: room.x + room.w + 4, y: room.y + room.h / 2 },
+      centerOf(await settledBox(switcher)),
+    ];
+    for (const to of sources) {
+      const from = centerOf(await settledBox(card(page, 'new-1').locator('.pages-window__bar')));
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 12 });
+      await expect(page.locator('[data-drop-rejected]')).not.toHaveCount(0);
+      await page.mouse.up();
+      await expect.poll(() => shown(page, 'board')).toEqual(['room-1', 'room-2']);
+    }
+  });
+
+  test('a phone can drag from the inbox to the rightmost column', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Touch swipes use the Chromium DevTools protocol.');
+    await page.setViewportSize({ width: 375, height: 760 });
+    await openStory(page, `${STORY}&mode=preview`);
+    await page.getByRole('button', { name: 'Page 2 of 2' }).click();
+    const from = centerOf(await settledBox(card(page, 'new-1').locator('.pages-window__bar')));
+    const to = await cellCenter(page, 2, 0);
+    expect(to.x).toBeLessThan(375);
+    expect(to.y).toBeGreaterThan(from.y);
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    try {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+      for (let step = 1; step <= 12; step++) {
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [
+            {
+              x: from.x + ((to.x - from.x) * step) / 12,
+              y: from.y + ((to.y - from.y) * step) / 12,
+            },
+          ],
+        });
+      }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect.poll(() => shown(page, 'board')).toContain('new-1');
+      const placed = centerOf(await settledBox(card(page, 'new-1')));
+      expect(Math.abs(placed.x - to.x)).toBeLessThan(12);
+    } finally {
+      await touch.detach();
+    }
+  });
+
   test('a full page refuses a drop', async ({ page }) => {
     await openStory(page, STORY);
     await expect.poll(() => shown(page, 'board')).toHaveLength(6);

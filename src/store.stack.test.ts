@@ -292,6 +292,44 @@ describe('Store.stackNodes', () => {
     expect(s.getContainerView(stack)?.config).toMatchObject({ activeId: b });
   });
 
+  it.each([undefined, 'dropped'])(
+    'keeps a selection made by a node.moved observer (show %s)',
+    (show) => {
+      const { s, a, b, c } = seeded();
+      const stack = id('stack');
+      s.stackNodes(a, b, { id: stack, config: { show } });
+      s.events.on('node.moved', ({ id: moved, toParentId }) => {
+        if (moved === c && toParentId === stack) s.setActiveChild(stack, b);
+      });
+
+      s.stackNodes(c, a, { id: id('unused') });
+
+      expect(s.getContainerView(stack)?.config).toMatchObject({ activeId: b });
+    },
+  );
+
+  it('keeps the tab a node.moved observer selects in the new stack', () => {
+    const { s, a, b } = seeded();
+    const stack = id('stack');
+    s.events.on('node.moved', ({ id: moved, toParentId }) => {
+      if (moved === a && toParentId === stack) s.setActiveChild(stack, b);
+    });
+
+    s.stackNodes(a, b, { id: stack, config: { show: 'dropped' } });
+
+    expect(s.getContainerView(stack)?.config).toMatchObject({ activeId: b });
+  });
+
+  it('keeps the visible active tab when a source starts hidden', () => {
+    const { s, a, b, c } = seeded();
+    const stack = id('stack');
+    s.stackNodes(b, a, { id: stack });
+    s.hideNode(c);
+    s.stackNodes(c, a, { id: id('unused') });
+
+    expect(s.getContainerView(stack)?.config).toMatchObject({ activeId: b });
+  });
+
   it('is one transaction, so one undo step', () => {
     const { s, a, b } = seeded();
     const rec = recordEvents(s, 'transaction.begin', 'transaction.end');

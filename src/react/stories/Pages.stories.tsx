@@ -1,7 +1,8 @@
 export default { title: 'Pages' };
 
 import type { Story } from '@ladle/react';
-import { useEffect, useMemo, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { seamOfOrderIndex } from '../../dnd/seamIndex.js';
 import {
   asNodeId,
   createNode,
@@ -9,6 +10,7 @@ import {
   desktopStrategy,
   gridStrategy,
   type NodeId,
+  type PageAffordanceMeta,
   pageStrategy,
   Store,
   stripStrategy,
@@ -44,23 +46,36 @@ const INBOX = asNodeId('inbox');
 const TILES = asNodeId('tiles');
 
 /** The switcher's dots, and Page Up / Page Down to flip pages. */
-function PageBar({ layout }: { layout: OverlayContext }) {
+function PageBar({
+  layout,
+  scope,
+}: {
+  layout: OverlayContext;
+  scope: RefObject<HTMLElement | null>;
+}) {
+  const current = layout.affordances
+    .filter(({ id }) => id.startsWith('page:'))
+    .map(({ meta }) => meta as PageAffordanceMeta)
+    .find(({ current }) => current);
   const { command } = layout;
+  const page = current?.page;
+  const count = current?.count;
   const drag = useDragController();
-  // Page Up / Page Down flip pages from anywhere but a form control, which has
-  // its own use for them.
   useEffect(() => {
+    const story = scope.current;
+    if (!story || page === undefined || count === undefined) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       if ((e.target as Element | null)?.closest?.('select, input, textarea')) return;
       const type = e.key === 'PageDown' ? 'next' : e.key === 'PageUp' ? 'prev' : undefined;
-      if (!type) return;
+      if (!type || (type === 'prev' ? page === 0 : page + 1 >= count)) return;
       e.preventDefault();
       drag.cancel();
       command({ type });
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [command, drag]);
+    story.addEventListener('keydown', onKey);
+    return () => story.removeEventListener('keydown', onKey);
+  }, [command, count, drag, page, scope]);
   return <PageDots layout={layout} />;
 }
 
@@ -90,7 +105,7 @@ function makeDesktops(): Store {
     createNode({
       kind: 'zone',
       id: DESK,
-      container: { strategyId: 'desktops', config: { pages: PAGES, bar: BAR } },
+      container: { strategyId: 'desktops', config: { pages: PAGES, bar: BAR, raise: 'click' } },
     }),
   );
   s.showNode(DESK);
@@ -129,6 +144,7 @@ function makeDesktops(): Store {
  *  it lands on the desktop shown. */
 export const Desktops: Story = () => {
   const store = useMemo(() => makeDesktops(), []);
+  const scope = useRef<HTMLElement>(null);
   const chrome: ChromeMap = useMemo(
     () => ({
       window: ({ node }) => (
@@ -154,7 +170,13 @@ export const Desktops: Story = () => {
         <DragProvider>
           <GeometryProvider>
             <FocusProvider>
-              <div className="pages-row">
+              <section
+                ref={scope}
+                className="pages-row"
+                aria-label="Virtual desktops"
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: The demo has scoped Page Up and Page Down shortcuts.
+                tabIndex={0}
+              >
                 <section className="pages-inbox">
                   <Container parentId={INBOX} chrome={chrome} className="pages-fill" />
                 </section>
@@ -164,10 +186,10 @@ export const Desktops: Story = () => {
                     chrome={chrome}
                     className="pages-fill"
                     affordances
-                    overlay={(layout) => <PageBar layout={layout} />}
+                    overlay={(layout) => <PageBar layout={layout} scope={scope} />}
                   />
                 </section>
-              </div>
+              </section>
               <p className="pages-hint">
                 Click a page number, or press <kbd>Page Up</kbd> / <kbd>Page Down</kbd>, to switch
                 desktops. Each window's menu moves it to another desktop. A window dragged in from
@@ -206,8 +228,16 @@ function addTile(s: Store, n: number): void {
 
 /** A launcher drops a tile before the one under the cursor, reading rows and
  *  then columns; the built-in resolver reads one axis only. */
-function beforeTileUnder({ rects, point, visibleIndex }: DropIntentContext): DropIntent {
-  if (rects.length === 0) return { kind: 'reject' };
+function beforeTileUnder(
+  store: Store,
+  { rects, point, visibleIndex, sourceId }: DropIntentContext,
+): DropIntent {
+  if (rects.length === 0) {
+    const index = store.getNodeTruth(TILES)?.container?.childOrder.indexOf(sourceId) ?? -1;
+    return index < 0
+      ? { kind: 'reject' }
+      : { kind: 'insert', index: seamOfOrderIndex(store, TILES, sourceId, index) };
+  }
   const seam = rects.filter(
     ({ rect: r }) => r.y + r.h <= point.y || (r.y <= point.y && r.x + r.w <= point.x),
   ).length;
@@ -218,6 +248,7 @@ function beforeTileUnder({ rects, point, visibleIndex }: DropIntentContext): Dro
 export const Flowed: Story = () => {
   const [store] = useState(() => makeTiles(23));
   const [next, setNext] = useState(24);
+  const scope = useRef<HTMLElement>(null);
   const chrome: ChromeMap = useMemo(
     () => ({
       tile: ({ node }) => (
@@ -233,16 +264,22 @@ export const Flowed: Story = () => {
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
           <GeometryProvider>
-            <div className="pages-tiles">
+            <section
+              ref={scope}
+              className="pages-tiles"
+              aria-label="Paged tiles"
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: The demo has scoped Page Up and Page Down shortcuts.
+              tabIndex={0}
+            >
               <Container
                 parentId={TILES}
                 chrome={chrome}
                 className="pages-fill"
                 affordances
-                dropIntent={beforeTileUnder}
-                overlay={(layout) => <PageBar layout={layout} />}
+                dropIntent={(context) => beforeTileUnder(store, context)}
+                overlay={(layout) => <PageBar layout={layout} scope={scope} />}
               />
-            </div>
+            </section>
           </GeometryProvider>
         </DragProvider>
         <button

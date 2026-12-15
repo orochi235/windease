@@ -38,11 +38,25 @@ test.describe('pages — desktops', () => {
 
   test('page up and down step through desktops and stop at the ends', async ({ page }) => {
     await openStory(page, DESKTOPS);
+    await page.getByRole('region', { name: 'Virtual desktops' }).focus();
     await page.keyboard.press('PageUp');
     await expect.poll(() => shown(page, 'desk')).toEqual(['mail', 'editor']);
     await page.keyboard.press('PageDown');
     await page.keyboard.press('PageDown');
     await expect.poll(() => shown(page, 'desk')).toEqual(['notes']);
+  });
+
+  test('page shortcuts leave focus outside the story alone', async ({ page }) => {
+    await openStory(page, DESKTOPS);
+    await page.evaluate(() => {
+      const link = document.createElement('a');
+      link.href = '#';
+      link.textContent = 'Outside the desktop demo';
+      document.body.append(link);
+      link.focus();
+    });
+    await page.keyboard.press('PageDown');
+    await expect(pageButton(page, 1, 4)).toHaveAttribute('aria-current', 'page');
   });
 
   test("a window's menu sends it to another desktop", async ({ page }) => {
@@ -66,6 +80,31 @@ test.describe('pages — desktops', () => {
     await expect.poll(() => shown(page, 'desk')).toContain('photos');
     await pageButton(page, 1, 4).click();
     await expect.poll(() => shown(page, 'desk')).toEqual(['mail', 'editor']);
+  });
+
+  test('clicking an exposed window recovers its page menu after a new arrival', async ({
+    page,
+  }) => {
+    await openStory(page, DESKTOPS);
+    const mail = node(page, 'mail');
+    const photos = node(page, 'photos').locator('.pages-window__bar');
+    const desk = await settledBox(page.locator('[data-node-container="desk"]'));
+    await dragMouse(page, centerOf(await settledBox(photos)), {
+      x: desk.x + desk.w - 40,
+      y: desk.y + desk.h - 48,
+    });
+    const menu = page.getByTestId('move-mail');
+    const menuIsExposed = () =>
+      menu.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return document.elementFromPoint(x + width / 2, y + height / 2) === el;
+      });
+    await expect.poll(menuIsExposed).toBe(false);
+    const { x, y, w } = await settledBox(mail);
+    await page.mouse.click(x + w - 6, y + 9);
+    await expect.poll(menuIsExposed).toBe(true);
+    await menu.selectOption('3');
+    await expect.poll(() => shown(page, 'desk')).not.toContain('mail');
   });
 });
 
@@ -95,11 +134,16 @@ test.describe('pages — flowed', () => {
     await pageButton(page, 3, 3).click();
     const last = `tile-${perPage * 2 + 1}`;
     const tile = await settledBox(node(page, last));
-    await dragMouse(
-      page,
-      centerOf(tile),
-      dropAt({ x: tile.x + tile.w * 2, y: tile.y + tile.h / 2 }),
+    const from = centerOf(tile);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(tile.x + tile.w * 2, from.y, { steps: 10 });
+    await expect(page.locator('[data-node-container="tiles"]')).toHaveAttribute(
+      'data-preview',
+      'true',
     );
+    await expect(page.locator('[data-drop-rejected]')).toHaveCount(0);
+    await page.mouse.up();
     await expect.poll(() => shown(page, 'tiles')).toEqual([last]);
     await pageButton(page, 1, 3).click();
     await expect.poll(async () => (await shown(page, 'tiles'))[0]).toBe('tile-1');
@@ -113,6 +157,7 @@ test.describe('pages — flowed', () => {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 10 });
+    await page.getByRole('region', { name: 'Paged tiles' }).focus();
     await expect(page.locator('[data-node-container="tiles"]')).toHaveAttribute(
       'data-preview',
       'true',
@@ -122,6 +167,22 @@ test.describe('pages — flowed', () => {
     await page.mouse.up();
     await pageButton(page, 1, 2).click();
     await expect.poll(() => shown(page, 'tiles')).toEqual(first);
+  });
+
+  test('Page Up on the first page leaves the active drag intact', async ({ page }) => {
+    await openStory(page, FLOWED);
+    const from = centerOf(await settledBox(node(page, 'tile-1')));
+    const to = centerOf(await settledBox(node(page, 'tile-3')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+    await page.getByRole('region', { name: 'Paged tiles' }).focus();
+    const tiles = page.locator('[data-node-container="tiles"]');
+    await expect(tiles).toHaveAttribute('data-preview', 'true');
+    await page.keyboard.press('PageUp');
+    await expect(tiles).toHaveAttribute('data-preview', 'true');
+    await page.mouse.up();
+    await expect.poll(async () => (await shown(page, 'tiles'))[0]).toBe('tile-2');
   });
 
   test('a tile dropped on page 2 lands before the tile it was dropped on', async ({ page }) => {

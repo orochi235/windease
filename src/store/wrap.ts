@@ -11,6 +11,7 @@ import { placeRespectingPins } from '../pinning.js';
 import { applyStrictFloor, assertSplitIntoFits } from '../split.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
+import { prepareFloatWrap } from '../tear.js';
 import { trace } from '../trace.js';
 import {
   assertStructuralChange,
@@ -21,6 +22,7 @@ import {
   runStructuralChange,
   type StoreCore,
 } from './core.js';
+import { registerVisibleWrapper } from './lifecycle.js';
 import { assertMoveUnlocked } from './move/move-node.js';
 import { emitOrderChanges, stageChildOrder } from './move/order.js';
 import { reorderInParent } from './move/reorder.js';
@@ -216,25 +218,40 @@ export function stackNodes(
           operation,
           opts,
         );
-        store.registerNode(
+        const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, false);
+        const hints = replacementSizingHints(live.onto);
+        if (floating.recordKey) delete placement[floating.recordKey];
+        registerVisibleWrapper(
+          c,
           createNode({
             id: opts.id,
             kind: 'group',
             parentId,
             placement,
-            hints: replacementSizingHints(live.onto),
+            hints: floating.size ? { ...hints, preferredSize: floating.size } : hints,
             container: {
               strategyId: STACK_STRATEGY_ID,
               autoUnsplit: true,
               config,
             },
           }),
+          operation,
         );
-        store.showNode(opts.id);
         if (pinned === null) reorderInParent(c, opts.id, at, force, true);
         transferWrappedSelection(store, live.parent, ontoId, opts.id);
-        const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, 'end', fill);
-        showArrival(c, opts.id, sourceId, 'moved', true);
+        const previousSelection = configKey(c.nodes.get(opts.id)?.container?.config, 'activeId');
+        floating.replaceSlot?.();
+        const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, 'end', {
+          ...fill,
+          [APPLY_DOCK_METADATA]: (id) => {
+            fill[APPLY_DOCK_METADATA]?.(id);
+            floating.applyMetadata(id);
+          },
+        });
+        floating.release();
+        if (configKey(c.nodes.get(opts.id)?.container?.config, 'activeId') === previousSelection) {
+          showArrival(c, opts.id, sourceId, 'moved', true);
+        }
         restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned, promoted);
         trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${at}`);
       }),
@@ -311,7 +328,16 @@ function splitPlan(
     if ('size' in p || 'share' in p) assertUnlocked(c, n.id, 'resize', 'splitInto', opts);
   }
   if (opts.strict) {
-    assertSplitIntoFits(store, sourceId, ontoId, opts.axis, opts.edge, opts.config, opts.strict);
+    assertSplitIntoFits(
+      store,
+      sourceId,
+      ontoId,
+      opts.id,
+      opts.axis,
+      opts.edge,
+      opts.config,
+      opts.strict,
+    );
   }
   return captureWrapSlot(c, t, originalOrder);
 }
@@ -341,26 +367,35 @@ export function splitInto(
       runStructuralChange(c, operation, () => {
         const live = liveWrapTargets(c, t, operation);
         const { at, originalOrder, pinned, placement } = splitPlan(c, sourceId, ontoId, opts, live);
-        store.registerNode(
+        const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, true);
+        const hints = replacementSizingHints(live.onto);
+        if (floating.recordKey) delete placement[floating.recordKey];
+        registerVisibleWrapper(
+          c,
           createNode({
             id: opts.id,
             kind: 'group',
             parentId,
             placement,
-            hints: replacementSizingHints(live.onto),
+            hints: floating.size ? { ...hints, preferredSize: floating.size } : hints,
             container: {
               strategyId: SPLIT_STRATEGY_ID,
               autoUnsplit: true,
               config: { fill: true, ...opts.config, axis: opts.axis },
             },
           }),
+          operation,
         );
-        store.showNode(opts.id);
         if (pinned === null) reorderInParent(c, opts.id, at, force, true);
         applyStrictFloor(store, sourceId, opts.strict);
         applyStrictFloor(store, ontoId, opts.strict);
         transferWrappedSelection(store, live.parent, ontoId, opts.id);
-        const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, opts.edge, fill);
+        floating.replaceSlot?.();
+        const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, opts.edge, {
+          ...fill,
+          [APPLY_DOCK_METADATA]: floating.applyMetadata,
+        });
+        floating.release();
         restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned, promoted);
         trace(
           'store',
@@ -429,20 +464,14 @@ function transferWrappedSelection(
   ) {
     return;
   }
-  const config = parent.container?.config;
   const patch: Record<string, unknown> = {};
   if (
     (strategy === 'strip' || strategy === STACK_STRATEGY_ID) &&
-    configKey(config, 'zoom') === ontoId &&
     configKey(live.config, 'zoom') === ontoId
   ) {
     patch.zoom = wrapperId;
   }
-  if (
-    strategy === STACK_STRATEGY_ID &&
-    configKey(config, 'activeId') === ontoId &&
-    configKey(live.config, 'activeId') === ontoId
-  ) {
+  if (strategy === STACK_STRATEGY_ID && configKey(live.config, 'activeId') === ontoId) {
     patch.activeId = wrapperId;
   }
   if (Object.keys(patch).length) store.updateContainerConfig(parent.id, patch, { force: true });

@@ -20,6 +20,22 @@
   background: #334155;
 }
 
+@media (max-width: 760px) {
+  .pages-row--cell-drop {
+    flex-direction: column;
+    width: 100%;
+    height: auto;
+  }
+
+  .pages-row--cell-drop .pages-inbox {
+    flex: 0 0 144px;
+  }
+
+  .pages-row--cell-drop .pages-desk {
+    flex: 0 0 296px;
+  }
+}
+
 .pages-tiles {
   width: 440px;
   height: 300px;

@@ -23,6 +23,8 @@ export interface CollapseInput {
   store: Store;
   /** The empty container being asked about. */
   id: NodeId;
+  /** The parent whose layout is being evaluated, including a prospective parent. */
+  parentId?: NodeId;
   drag?: CollapseDrag;
 }
 
@@ -96,7 +98,8 @@ function resolveCollapseFor(
 ): CollapseAnswer | null {
   const { store, id } = input;
   const policy = store.collapsePolicy;
-  if (!policy || !read(id)?.membership || !emptyContainer(read, id, departing)) {
+  const parentId = input.parentId ?? read(id)?.membership?.parentId;
+  if (!policy || parentId === undefined || !emptyContainer(read, id, departing)) {
     return null;
   }
 
@@ -109,7 +112,7 @@ function resolveCollapseFor(
   active.add(id);
   let chosen: CollapseAnswer | null | undefined;
   try {
-    chosen = policy(input);
+    chosen = policy({ ...input, parentId });
   } catch (err) {
     trace('layout', `collapse policy threw for ${id}, leaving it open: ${err}`);
     chosen = undefined;

@@ -149,6 +149,19 @@ test.describe('the Pack story drives the packers from config', () => {
     await expect.poll(xs).toEqual([0, 243, 485]);
   });
 
+  test('limits the column count when the requested gaps would consume the width', async ({
+    page,
+  }) => {
+    await openStory(
+      page,
+      `${STORY}&arg-strategy=column&arg-columnSizing=count&arg-width=160&arg-gap=8&arg-columnSize=30`,
+    );
+    await expect(page.getByRole('status')).toHaveText(
+      'Only 18 of the requested 30 columns fit at this width and gap.',
+    );
+    expect((await placed(page)).length).toBeGreaterThan(0);
+  });
+
   test('justify places fixed-width columns in the width they leave', async ({ page }) => {
     const left = async () => Math.min(...(await placed(page)).map((b) => b.x));
     const base = `${STORY}&arg-strategy=column&arg-columnSizing=width&arg-columnSize=100`;
@@ -168,6 +181,8 @@ test('the Pocket story fits the full dimension label inside its smallest boxes',
   await openStory(page, 'pack--pocket');
   const label = page.getByTestId('pocket-box').getByText('20×20', { exact: true });
   await expect(label).toBeVisible();
+  await expect(page.getByTestId('pocket-readout')).toContainText('pocketed (dashed outline)');
+  await expect(page.getByTestId('pack-pocket')).toBeEmpty();
   expect(
     await label.evaluate((element) => {
       const box = element.getBoundingClientRect();

@@ -65,10 +65,16 @@ export function childToLayoutItem(
   drag?: CollapseDrag,
   natural?: ReadonlyMap<string, Size>,
   departing?: ReadonlySet<NodeId>,
+  parentId = child.membership?.parentId,
 ): LayoutItem {
   const item = nodeToLayoutItem(child);
   const held = resolveCollapse(
-    drag ? { store, id: child.id, drag } : { store, id: child.id },
+    {
+      store,
+      id: child.id,
+      ...(parentId !== undefined ? { parentId } : {}),
+      ...(drag ? { drag } : {}),
+    },
     departing,
   );
   if (held) item.collapse = held;
@@ -261,7 +267,14 @@ function projectDropChildren(
       continue;
     }
     const losesChild = child.container?.childOrder.some((childId) => removed.has(childId));
-    const item = childToLayoutItem(store, child, losesChild ? undefined : drag, natural, removed);
+    const item = childToLayoutItem(
+      store,
+      child,
+      losesChild ? undefined : drag,
+      natural,
+      removed,
+      parentId,
+    );
     // The survivor supplies the eventual geometry. The host still renders the
     // current group until the drop is committed.
     item.id = id;
@@ -403,7 +416,7 @@ export function runStrategyForContainer<TState>(
     const { insertId } = resolvedPreview;
     const before = items.findIndex((item) => item.id === insertId);
     if (source && before === -1 && !resolvedPreview.insertItem) {
-      const insertItem = childToLayoutItem(store, source, drag, natural);
+      const insertItem = childToLayoutItem(store, source, drag, natural, undefined, parentId);
       if (insertItem.placement) delete insertItem.placement.cell;
       resolvedPreview = { ...resolvedPreview, insertItem };
     }
