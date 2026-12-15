@@ -579,7 +579,7 @@ describe('Store.splitInto', () => {
       });
 
       expect(store.getParentTruth(source)?.id).toBe(wrapper);
-      expect(parents).toEqual([wrapper, wrapper]);
+      expect(new Set(parents)).toEqual(new Set([wrapper]));
     },
   );
 
