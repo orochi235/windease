@@ -329,6 +329,24 @@ test.describe('Windows 10 Start tiles', () => {
     await expect.poll(() => size('groove')).toBeCloseTo(before);
   });
 
+  test('scrolls a Start group to reach every incoming tile after it gains rows', async ({
+    page,
+  }) => {
+    await pick(page, 'win10-start-6', 'groove');
+    const incoming = ['groove', 'edge', 'photos', 'movies'];
+    for (const id of incoming) {
+      await dragOnto(page, id, { frame: 'productivity' }, 'productivity', 'accept');
+      await expect.poll(() => order(page, 'productivity')).toContain(id);
+    }
+    const group = frame(page, 'productivity').locator('.xg-group__body');
+    expect(await group.evaluate((body) => body.scrollHeight > body.clientHeight)).toBe(true);
+    for (const id of incoming) {
+      const tile = group.locator(`[data-node="${id}"]`);
+      await tile.scrollIntoViewIfNeeded();
+      await expect(tile).toBeInViewport();
+    }
+  });
+
   test('a tile dragged into another group lands there', async ({ page }) => {
     await pick(page, 'win10-start-6', 'groove');
 

@@ -70,14 +70,21 @@ function GroupFrame({ node }: { node: Node }) {
   const className = useVerdictClass(node.id, withMetaClass('xg-group xg-frame', node));
   const store = useStore();
   const onChildOrderChange = useMemo(() => pixelPageOrder(store), [store]);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const options = node.container?.config as { overflowMode?: string } | undefined;
+  const scrolls = options?.overflowMode === 'scroll';
   return (
     <section className={className} data-testid={`frame-${node.id}`}>
       <header className="xg-group__title">{titleOf(node)}</header>
-      <div className="xg-group__body">
+      <div
+        className={scrolls ? 'xg-group__body xg-group__body--scroll' : 'xg-group__body'}
+        ref={scrollRef}
+      >
         <Container
           parentId={node.id}
           chrome={chrome}
           affordances
+          {...(scrolls ? { scrollRef } : {})}
           {...(node.meta?.fixedPixelIconSlots === true ? { onChildOrderChange } : {})}
           {...(node.id === 'ios-dock' || node.id === 'mac-dock'
             ? { dropIntent: dockDropIntent }
