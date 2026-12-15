@@ -276,11 +276,12 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
   if (c.turning.delete(id)) trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
   c.lifecycleSubscriptions.get(id)?.();
   c.lifecycleSubscriptions.delete(id);
-  c.nodes.delete(id);
   if (c.focusedId === id) c.focusedId = null;
+  // Release observers still read the departing node and its former membership.
   if (from !== 'destroyed' && runStoreCallback(c, () => node.lifecycle.send('destroy'))) {
     c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to: 'destroyed' });
   }
+  c.nodes.delete(id);
   if (node.focus?.state === 'focused') {
     const focus = node.focus;
     if (runStoreCallback(c, () => focus.send('blur'))) {
