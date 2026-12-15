@@ -1,0 +1,285 @@
+{
+ "run": 180,
+ "areas": [
+  {
+   "area": "layout.grid_1",
+   "ledgerCommit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+   "size": 15,
+   "batches": [
+    {
+     "n": 1,
+     "on": "302adc7e49a4702c505e7e01affabe838bfe150f",
+     "defects": [
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/geometry.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/layout.ts",
+        "src/layout/grid/geometry.ts"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/config.ts",
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/axis.ts"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/axis.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/tiling.ts",
+        "src/layout/grid/grid.test.ts"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/dims.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/tiling.test.ts"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/cell-drop.test.ts"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/justify.test.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] (scour): fixed 68266cae25 (guided)",
+       "sha": "68266cae25"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] (scour): fixed 68266cae25 (guided)",
+       "sha": "68266cae25"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] (scour): fixed 68266cae25 (guided)",
+       "sha": "68266cae25"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] (scour): fixed 68266cae25 (guided)",
+       "sha": "68266cae25"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] (scour): fixed 68266cae25 (guided)",
+       "sha": "68266cae25"
+      },
+      {
+       "id": "D43",
+       "verdict": "not fixed",
+       "line": "[D43] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] (scour): fixed e128644a65 (guided)",
+       "sha": "e128644a65"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] (scour): fixed 68266cae25 (guided)",
+       "sha": "68266cae25"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] (scour): fixed 68266cae25 (guided)",
+       "sha": "68266cae25"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] (scour): fixed 68266cae25 (guided)",
+       "sha": "68266cae25"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] (scour): fixed 68266cae25 (guided)",
+       "sha": "68266cae25"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] (scour): fixed 68266cae25 (guided)",
+       "sha": "68266cae25"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed 68266cae25 (guided)",
+       "sha": "68266cae25"
+      },
+      {
+       "id": "D30",
+       "verdict": "not fixed",
+       "line": "[D30] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] (scour): fixed 68266cae25 (guided)",
+       "sha": "68266cae25"
+      }
+     ],
+     "commits": 27,
+     "branch": "scour180-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 16,
+      "testFiles": {
+       "failed": 0,
+       "passed": 179,
+       "total": 179
+      },
+      "tip": "1e88e536c83c35498980664114317538c6e0f67b"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 12.5654,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "store_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 1,
+   "batches": [
+    {
+     "n": 1,
+     "on": "302adc7e49a4702c505e7e01affabe838bfe150f",
+     "defects": [
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-nodes.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "[D93] (scour): fixed 3b38904792 (guided)",
+       "sha": "3b38904792"
+      }
+     ],
+     "commits": 27,
+     "branch": "scour180-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 16,
+      "testFiles": {
+       "failed": 0,
+       "passed": 179,
+       "total": 179
+      },
+      "tip": "1e88e536c83c35498980664114317538c6e0f67b"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 12.565616666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "302adc7e49a4702c505e7e01affabe838bfe150f",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-15T05:37:25.421Z"
+}

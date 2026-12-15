@@ -5,7 +5,7 @@ Repeated blind reviews of the area `store_2` (8 files, 1509 lines) at the frozen
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.16. `skulkr scour report store_2` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.17. `skulkr scour report store_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -132,3 +132,5 @@ Each source's column counts the occasions that found the defect.
 | D90 | A destruction observer can schedule a turn that then rotates the replacement node                                                            | src/store/turn.ts:41 (turnTo)                                                                 |     9 |     1 | medium   |
 | D91 | Explicit unsplit throws after a reorder observer removes its survivor, leaving a partial unsplit                                             | src/store/store.ts:633 (unsplit)                                                              |     9 |     1 | medium   |
 | D92 | restoreWrappedSlot carries an inner pin into a wrapper slot that was not pinned                                                              | src/store/wrap.ts:539 (restoreWrappedSlot)                                                    |     9 |     1 | medium   |
+| D93 | A reorder publishes the new child order while the grid cell placement is still the old one                                                   | src/store/move/reorder.ts:78 (applyReorder)                                                   |     – |     0 | medium   |
+| D94 | Moving an already-hidden tab into a stack can switch the stack away from its visible active tab                                              | src/store/move/move-node.ts:133 (moveOne)                                                     |     – |     0 | medium   |
