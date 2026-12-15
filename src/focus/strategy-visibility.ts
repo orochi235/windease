@@ -50,12 +50,35 @@ function focusHost(store: Store, parentId: NodeId): AttachedHost | undefined {
   return hosts && [...hosts].at(-1);
 }
 
+const nonStackStrategies = new Set([
+  SPLIT_STRATEGY_ID,
+  'grid',
+  'desktop',
+  'floating',
+  'shelf',
+  'skyline',
+  'column',
+  'justified',
+  'page',
+]);
+
 /** Recognize a stack registered under a host-specific strategy ID. */
 export function usesStackStrategy(store: Store, node: Node): boolean {
-  const id = node.container?.strategyId;
-  if (id === undefined) return false;
-  const strategy = focusHost(store, node.id)?.registry.get(id);
-  return strategy ? strategy.name === stackStrategy.name : id === STACK_STRATEGY_ID;
+  const container = node.container;
+  if (!container) return false;
+  const { strategyId, config } = container;
+  const strategy = focusHost(store, node.id)?.registry.get(strategyId);
+  if (strategy) return strategy.name === stackStrategy.name;
+  if (strategyId === STACK_STRATEGY_ID) return true;
+  if (nonStackStrategies.has(strategyId) || !isRecord(config)) return false;
+  // A headless host can pass an aliased strategy directly to layout. With
+  // no binding to resolve its name, explicit stack policy opts that alias in.
+  return (
+    config.show === 'dropped' ||
+    config.fallback === 'next' ||
+    config.fallback === 'prev' ||
+    config.fallback === 'first'
+  );
 }
 
 /** The intrinsic measurements used by the attached layout for this container. */
