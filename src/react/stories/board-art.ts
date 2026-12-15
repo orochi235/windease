@@ -65,7 +65,7 @@ export const MOTIFS: Record<string, Motif> = {
   hook: {
     ink: [
       'M 36 12 L 64 12 L 64 30 L 36 30 Z',
-      'M 46 30 L 54 30 L 54 62 Q 54 80 38 80 Q 26 80 26 66 L 34 66 Q 34 72 39 72 Q 46 72 46 62 Z',
+      'M 46 30 L 54 30 L 54 82 Q 54 100 38 100 Q 26 100 26 86 L 34 86 Q 34 92 39 92 Q 46 92 46 82 Z',
     ],
     cut: ['M 42 17 L 48 17 L 48 24 L 42 24 Z M 53 17 L 59 17 L 59 24 L 53 24 Z'],
   },
@@ -556,7 +556,7 @@ export const MOTIFS: Record<string, Motif> = {
     ink: [
       'M 50 46 Q 78 46 78 70 Q 78 96 50 96 Q 22 96 22 70 Q 22 46 50 46 Z',
       'M 46 46 Q 28 30 14 34 Q 22 12 46 34 Z M 54 46 Q 72 28 88 32 Q 78 10 54 34 Z',
-      'M 46 44 L 54 44 L 54 18 L 46 18 Z',
+      'M 46 52 L 54 52 L 54 18 L 46 18 Z',
     ],
     cut: ['M 34 62 Q 38 78 48 86 L 40 88 Q 30 78 28 64 Z'],
   },
@@ -635,6 +635,8 @@ export const NOUN_ART: Record<string, string> = {
   'Drying Rack': 'rack',
   Pillowcase: 'cloth',
   'Hot Water Bottle': 'bottle',
+  Bottle: 'bottle',
+  Bucket: 'bucket',
   'Radiator Key': 'key',
   'Rolling Pin': 'pin',
   'Casserole Dish': 'dish',
