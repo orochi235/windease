@@ -4,8 +4,8 @@ Repeated blind reviews of the area `core.split-snapshot` (4 files, 1531 lines) a
 `47810625ac`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.30, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (12.4%). The next defect should cost about $0.18. `skulkr scour report core.split-snapshot` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.16. `skulkr scour report core.split-snapshot` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -26,6 +26,8 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   9 | codex  |        9 |   5 |       48 |  19 |   9 |       65.8 |   17.8 |    15.0% | $0.45 |    $0.09 |     2.7 |
 |  10 | codex  |        9 |   4 |       52 |  21 |  11 |       70.0 |   18.0 |    15.3% | $0.45 |    $0.09 |     2.8 |
 |  11 | codex  |       12 |   2 |       54 |  19 |  13 |       66.6 |   12.6 |    12.4% | $0.45 |    $0.10 |     2.7 |
+|  12 | codex  |        6 |   3 |       57 |  22 |  12 |       75.5 |   18.5 |    14.2% | $0.46 |    $0.10 |     3.0 |
+|  13 | codex  |        7 |   4 |       61 |  24 |  14 |       80.0 |   19.0 |    14.8% | $0.42 |    $0.10 |     2.2 |
 
 ## Estimates
 
@@ -34,8 +36,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |       16 |       18.4 |    2.4 |    10.6% |       – |
-| all sources | Chao2     |        11 |       54 |       11.0 |   12.6 |    12.4% |       – |
+| all sources | Chao2     |        13 |       61 |       13.0 |   19.0 |    14.8% |       – |
 
 ## Defects
 
@@ -45,14 +46,14 @@ Each source's column counts the occasions that found the defect.
 |-----|----------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------|------:|------:|----------|
 | D1  | Indexed graft leaves a locked subtree attached after throwing                                                                          | src/snapshot.ts:244 (graft)                                    |     1 |     3 | medium   |
 | D2  | Wrapping a grid pane clears the cell that the replacement group should inherit                                                         | src/split.ts:429 (applyWrap)                                   |     1 |     3 | medium   |
-| D3  | Unsplit can pin a surviving pane in a different slot from its group                                                                    | src/split.ts:549 (unsplitNode)                                 |     1 |     7 | medium   |
+| D3  | Unsplit can pin a surviving pane in a different slot from its group                                                                    | src/split.ts:549 (unsplitNode)                                 |     1 |     8 | medium   |
 | D4  | Strict grid split checks a different column count from the grid it creates                                                             | src/split.ts:299 (assertSplitFits)                             |     1 |     3 | medium   |
-| D5  | Strict root split ignores the retained spacing and existing panes                                                                      | src/split.ts:285 (assertSplitFits)                             |     1 |     3 | medium   |
+| D5  | Strict root split ignores the retained spacing and existing panes                                                                      | src/split.ts:285 (assertSplitFits)                             |     1 |     4 | medium   |
 | D6  | Strict split checks the requested axis even when config overrides it                                                                   | src/split.ts:314 (assertSplitFits)                             |     1 |     3 | medium   |
 | D7  | Flattening multiple panes reverses their order after a pin                                                                             | src/split.ts:378 (applyFlatten)                                |     1 |     3 | medium   |
 | D8  | Strict two-axis split accepts columns too narrow for their panes                                                                       | src/split-fit.ts:61 (columnsShortfall)                         |     1 |     9 | medium   |
 | D9  | A two-axis split of an empty root creates an empty visible column                                                                      | src/split.ts:470 (applyReconfigure)                            |     1 |     1 | medium   |
-| D10 | Wrapping the sole pinned child of an auto-unsplit group can throw after restructuring the tree                                         | src/split.ts:457 (applyWrap)                                   |     1 |     4 | medium   |
+| D10 | Wrapping the sole pinned child of an auto-unsplit group can throw after restructuring the tree                                         | src/split.ts:457 (applyWrap)                                   |     1 |     5 | medium   |
 | D11 | Indexed graft drops the saved grid cell while append preserves it                                                                      | src/snapshot.ts:244 (graft)                                    |     1 |     3 | medium   |
 | D12 | Legacy split migration keeps pins in the old parent's index space                                                                      | src/snapshot.ts:509 (migrateToV5)                              |     1 |     3 | medium   |
 | D13 | A grid split applies the original pane's span to both the wrapper and the inner pane                                                   | src/split.ts:443 (applyWrap)                                   |     1 |     3 | medium   |
@@ -94,6 +95,13 @@ Each source's column counts the occasions that found the defect.
 | D49 | Dissolving a group that holds a zoomed stack tab loses the stack's zoom                                                                | src/split.ts:678 (selectedSlot)                                |    10 |     2 | medium   |
 | D50 | Strict grid split assumes every tiled pane survives the grid's pixel row cap, so it accepts panes that the cap then drops              | src/split.ts:448 (assertSplitFits)                             |    10 |     1 | medium   |
 | D51 | Strict root strip split budgets fixed panes at their full size, so it rejects splits that would fit once the strip shrinks those panes | src/split.ts:349 (retainedFloors)                              |    10 |     2 | medium   |
-| D52 | Unsplit can leave the sole surviving pane on the wrong page                                                                            | src/split.ts:794 (unsplitNode)                                 |    10 |     2 | medium   |
+| D52 | Unsplit can leave the sole surviving pane on the wrong page                                                                            | src/split.ts:794 (unsplitNode)                                 |    10 |     3 | medium   |
 | D53 | Flatten silently ignores the split config the caller supplies                                                                          | src/split-types.ts:32 (SplitInput)                             |    11 |     1 | low      |
 | D54 | Switching a capped root strip to a row-capped grid can install an invalid layout                                                       | src/split.ts:195 (becomeContainer)                             |    11 |     1 | medium   |
+| D55 | Strict grid split's shortfall check rejects panes that would fit the grid's configured track sizes                                     | src/split-fit.ts:122 (gridShortfall)                           |    12 |     2 | medium   |
+| D56 | Strict grid split accepts configured tracks whose total extends beyond the split slot                                                  | src/split.ts:533 (assertSplitFits)                             |    12 |     2 | medium   |
+| D57 | Strict flatten admits a new pane whose height in the parent row falls below its floor                                                  | src/split.ts:567 (assertSplitFits)                             |    12 |     1 | medium   |
+| D58 | Strict scroll-strip split admits panes whose placement extends beyond the available slot                                               | src/split.ts:417 (stripPlacementShortfall)                     |    13 |     1 | medium   |
+| D59 | Strict nested-column reconfiguration ignores the retained panes' actual geometry when checking fit                                     | src/split.ts:493 (assertSplitFits)                             |    13 |     1 | medium   |
+| D60 | Strict split trial layout omits collapsed panes' extents, so fit is judged on the wrong geometry                                       | src/split.ts:395 (proposedPane)                                |    13 |     1 | medium   |
+| D61 | A transaction-begin listener can change state after split validation, leaving a partially applied split                                | src/split.ts:634 (splitNode)                                   |    13 |     1 | medium   |

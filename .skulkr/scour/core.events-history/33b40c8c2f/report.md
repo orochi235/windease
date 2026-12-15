@@ -4,8 +4,8 @@ Repeated blind reviews of the area `core.events-history` (12 files, 1359 lines) 
 `33b40c8c2f`, with no fixes between them, from `claude`, `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.30, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (19.0%). The next defect should cost about $0.17. `skulkr scour report core.events-history` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.17. `skulkr scour report core.events-history` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -44,7 +44,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over           | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |----------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex          | Chao2     |         3 |       13 |       16.0 |    3.0 |    15.7% |       – |
 | all sources    | Chao2     |        21 |       91 |       21.0 |   40.0 |    19.0% |       – |
 | claude × codex | Chapman   |         – |       91 |       91.0 |    0.0 |        – |       2 |
 
