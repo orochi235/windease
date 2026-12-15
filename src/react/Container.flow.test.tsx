@@ -395,7 +395,15 @@ describe('<Container> — switching between empty, flow, and placed', () => {
     act(() => {
       for (const observer of observers.get(element) ?? []) {
         observer.notify(
-          [{ target: element, contentRect: new DOMRect(0, 0, 240, 120) } as ResizeObserverEntry],
+          [
+            {
+              target: element,
+              contentRect: new DOMRect(0, 0, 240, 120),
+              borderBoxSize: [],
+              contentBoxSize: [],
+              devicePixelContentBoxSize: [],
+            },
+          ],
           observer as unknown as ResizeObserver,
         );
       }

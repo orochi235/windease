@@ -84,6 +84,10 @@ section below.
 - Layout hooks accept viewport and pointer elements from callback refs after
   mount. Zoomed scroll frames include CSS margins, and drop previews follow
   the pointer when an ancestor scrolls during a drag.
+- Drop targets follow replacement elements and preserve registration priority
+  as callbacks change. Imperative iframe drags render their overlay in the
+  correct document, and nested stacks keep the selected tab during an outer
+  preview.
 
 - Strip seam drags stop when the next panes cannot give up width, snap to
   the nearest stepped position in overlap rows, and preserve content-sized
