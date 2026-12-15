@@ -129,6 +129,46 @@ describe('Store mutation and publication event order', () => {
     },
   );
 
+  it.each(['reorder', 'batch'] as const)(
+    'publishes a grid %s together with the cleared cell',
+    (method) => {
+      const clock = new FakeClock();
+      const store = new Store({
+        clock,
+        throttle: { notifyMs: 10, dwell: { focus: 100 }, stagger: { batch: 1, ms: 20 } },
+      });
+      const root = nid('root');
+      const first = nid('first');
+      const second = nid('second');
+      const cell = { col: 0, row: 0 };
+      store.registerNode(zone(root));
+      store.registerNode(panel(first, root));
+      store.registerNode(panel(second, root));
+      store.showNode(first);
+      store.showNode(second);
+      store.patchPlacement(first, { cell });
+      store.flushNow();
+      if (method === 'reorder') store.focusNode(first);
+
+      const snapshots: { order: readonly NodeId[] | undefined; cell: unknown }[] = [];
+      const read = () => ({
+        order: store.getContainerView(root)?.childOrder,
+        cell: store.getNode(first)?.membership?.placement.cell,
+      });
+      store.events.on('throttle.published', () => snapshots.push(read()));
+      if (method === 'reorder') store.reorderInParent(first, 1);
+      else store.moveNodes([first], root, 1);
+
+      clock.advance(10);
+      clock.advance(200);
+      expect(snapshots.length).toBeGreaterThan(0);
+      for (const snapshot of snapshots) {
+        expect(snapshot.cell).toEqual(snapshot.order?.[0] === first ? cell : undefined);
+      }
+      expect(read()).toEqual({ order: [second, first], cell: undefined });
+    },
+  );
+
   it('reports a hide before a pending observer reopens the pane', () => {
     const store = new Store({
       throttle: { notifyMs: 32, dwell: { lifecycle: 100 } },
