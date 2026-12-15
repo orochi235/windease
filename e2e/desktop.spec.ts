@@ -195,7 +195,7 @@ test.describe('desktop behavior keys', () => {
     const scroller = page.getByTestId('desktop-scroller');
     const drag = page.locator('[data-affordance-hit="desktop:drag:win-1"]');
     await scroller.evaluate((el) => {
-      el.dir = 'rtl';
+      el.setAttribute('dir', 'rtl');
     });
     await drag.focus();
     await scroller.evaluate((el) => {
