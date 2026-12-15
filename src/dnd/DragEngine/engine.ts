@@ -443,6 +443,7 @@ export class DragEngine {
 
   private clear(): void {
     this.samples.clear();
+    this.world.rejectTraces.clear();
     this.refreshGeometry = false;
     this.unbindSource?.();
     this.unbindSource = undefined;
