@@ -22,7 +22,7 @@ export interface StoreCore {
   /** The facade, for calls that must go through public methods (and any spy on them). */
   readonly store: Store;
   readonly nodes: Map<NodeId, Node>;
-  readonly rootIds: NodeId[];
+  rootIds: readonly NodeId[];
   focusedId: NodeId | null;
   /** Keep reentrant focus notifications in transition order across machines. */
   focusNotifications: (() => void)[] | null;

@@ -32,6 +32,63 @@ function panel(store: Store, key: string, parentId?: NodeId) {
 }
 
 describe('Store structural observers', () => {
+  it.each(['hide', 'moveNode', 'moveNodes'] as const)(
+    'keeps the next tab selected when %s removes the implicitly active tab',
+    (method) => {
+      const store = new Store();
+      const source = id('source');
+      const destination = id('destination');
+      store.registerNode(zone(source, { fallback: 'next' }));
+      store.registerNode(zone(destination));
+      const departing = panel(store, 'a', source).id;
+      const next = panel(store, 'b', source).id;
+
+      if (method === 'hide') {
+        store.hideNode(departing);
+        store.showNode(departing);
+      } else if (method === 'moveNode') store.moveNode(departing, destination);
+      else store.moveNodes([departing], destination);
+
+      expect(store.getContainerView(source)?.config).toMatchObject({ activeId: next });
+    },
+  );
+
+  it('keeps the active tab when an arrival observer destroys the dropped tab', () => {
+    const store = new Store();
+    const source = id('source');
+    const destination = id('destination');
+    store.registerNode(zone(source));
+    store.registerNode(zone(destination, { activeId: 'b', show: 'dropped' }));
+    panel(store, 'a', destination);
+    panel(store, 'b', destination);
+    const arriving = panel(store, 'arriving', source);
+    store.events.on('node.moved', ({ id: moved }) => {
+      if (moved === arriving.id) arriving.lifecycle.send('destroy');
+    });
+
+    store.moveNode(arriving.id, destination);
+
+    expect(store.getNodeTruth(arriving.id)?.lifecycle.state).toBe('destroyed');
+    expect(store.getContainerView(destination)?.config).toMatchObject({ activeId: 'b' });
+  });
+
+  it('keeps published root list snapshots stable across registration and removal', () => {
+    const store = new Store();
+    const empty = store.rootIds;
+    const a = panel(store, 'a').id;
+    const first = store.rootIds;
+    const b = panel(store, 'b').id;
+    const both = store.rootIds;
+
+    store.unregisterNode(a);
+
+    expect(empty).toEqual([]);
+    expect(first).toEqual([a]);
+    expect(both).toEqual([a, b]);
+    expect(store.rootIds).toEqual([b]);
+    expect(store.rootIds).toBe(store.rootIds);
+  });
+
   it.each([
     ['moveNode', 'beginClaim', 'claiming'],
     ['moveNode', 'beginRelease', 'releasing'],

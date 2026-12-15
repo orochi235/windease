@@ -185,15 +185,23 @@ export function fallback(
   id: NodeId,
   siblings: readonly NodeId[],
   reason: 'unregistered' | 'hidden' | 'moved',
+  wasVisible = c.nodes.get(id)?.lifecycle.state === 'visible',
 ): void {
   const container = c.nodes.get(parentId)?.container;
-  if (!container || configKey(container.config, 'activeId') !== id) return;
+  if (!container) return;
+  const active = configKey(container.config, 'activeId');
+  if (active !== id && (active !== undefined || container.strategyId !== 'stack' || !wasVisible))
+    return;
   const visible = new Set(
     container.childOrder.filter(
       (cid) => !c.focusDepartures.includes(cid) && c.nodes.get(cid)?.lifecycle.state === 'visible',
     ),
   );
-  const selection = stackFallback(container.config, id, siblings, visible);
+  const defaultActive =
+    active === undefined
+      ? siblings.find((sibling) => sibling === id || visible.has(sibling))
+      : undefined;
+  const selection = stackFallback(container.config, id, siblings, visible, defaultActive);
   if (!selection) return;
   const { activeId, mode } = selection;
   c.store.updateContainerConfig(parentId, { activeId }, { force: true });
@@ -215,7 +223,12 @@ export function showArrival(
   how: 'moved' | 'registered' = 'moved',
 ): void {
   const child = c.nodes.get(id);
-  if (child?.membership?.parentId !== parentId || child.lifecycle.state === 'hidden') return;
+  if (
+    child?.membership?.parentId !== parentId ||
+    child.lifecycle.state === 'hidden' ||
+    child.lifecycle.state === 'destroyed'
+  )
+    return;
   const container = c.nodes.get(parentId)?.container;
   const config = container && arrivalConfig(container, id);
   if (!config) return;

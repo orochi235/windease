@@ -89,7 +89,7 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
     });
   } else {
     c.nodes.set(node.id, node);
-    c.rootIds.push(node.id);
+    c.rootIds = [...c.rootIds, node.id];
   }
   if (node.container) markPopulating(c, node.id);
   const { id, lifecycle, focus } = node;
@@ -110,7 +110,14 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
       const parentId = current.membership?.parentId;
       if (parentId !== undefined) {
         const siblings = c.nodes.get(parentId)?.container?.childOrder ?? [];
-        fallback(c, parentId, id, siblings, to === 'hidden' ? 'hidden' : 'unregistered');
+        fallback(
+          c,
+          parentId,
+          id,
+          siblings,
+          to === 'hidden' ? 'hidden' : 'unregistered',
+          from === 'visible',
+        );
       }
       if (c.nodes.get(id)?.lifecycle === lifecycle && lifecycle.state === to) {
         succeedFocusLeaving(c, id, to);
@@ -304,7 +311,7 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
     }
   } else {
     const idx = c.rootIds.indexOf(id);
-    if (idx >= 0) c.rootIds.splice(idx, 1);
+    if (idx >= 0) c.rootIds = [...c.rootIds.slice(0, idx), ...c.rootIds.slice(idx + 1)];
   }
   if (c.turning.delete(id)) trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
   if (c.focusedId === id) c.focusedId = null;
