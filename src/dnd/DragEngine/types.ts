@@ -55,9 +55,11 @@ export interface DragState {
 
 export type AcceptItem = LayoutItem & { id: NodeId };
 
-type ReadonlyPolicyData<T> = T extends object
-  ? { readonly [Key in keyof T]: ReadonlyPolicyData<T[Key]> }
-  : T;
+type ReadonlyPolicyData<T> = T extends string | number | boolean | bigint | symbol
+  ? T
+  : T extends object
+    ? { readonly [Key in keyof T]: ReadonlyPolicyData<T[Key]> }
+    : T;
 
 /** What a drop target's `acceptPolicy` is asked about: the child list
  *  `strategy.canAccept` would see for this drop, plus who is being dropped.

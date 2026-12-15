@@ -487,7 +487,7 @@ describe('resolveMove — across parents', () => {
     let capacity = 3;
     const acceptPolicyFor =
       (parentId: NodeId) =>
-      ({ items }: { items: unknown[] }) =>
+      ({ items }: { items: readonly unknown[] }) =>
         parentId === id('z2') && items.length > capacity ? false : undefined;
     const input = { store, from: id('b'), direction: 'right' as const, geometry, acceptPolicyFor };
     const plan = resolveMove(input);
@@ -504,7 +504,7 @@ describe('resolveMove — across parents', () => {
     const { store, geometry } = twoZones();
     const acceptPolicyFor =
       () =>
-      ({ items }: { items: { id: NodeId }[] }) =>
+      ({ items }: { items: readonly { id: NodeId }[] }) =>
         items.at(-1)?.id === id('d');
     const plan = resolveMove({
       store,
@@ -526,7 +526,7 @@ describe('resolveMove — across parents', () => {
       naturalSizeOf: () => ({ w: width, h: 50 }),
       acceptPolicyFor:
         () =>
-        ({ items }: { items: { id: string; natural?: { w: number } }[] }) =>
+        ({ items }: { items: readonly { id: string; natural?: { w: number } }[] }) =>
           (items.find(({ id }) => id === 'b')?.natural?.w ?? Infinity) <= 100,
     };
     const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry, ...acceptance });

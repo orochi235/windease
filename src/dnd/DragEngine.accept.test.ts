@@ -777,7 +777,7 @@ describe('DragEngine — the items canAccept sees', () => {
     s.setHints(survivor, { preferredSize: { w: 90, h: 70 } });
     if (hidden) s.hideNode(survivor);
     s.updateContainerConfig(destination, { accepts: { max: hidden ? 1 : 2 } });
-    const seen: LayoutItem[][] = [];
+    const seen: AcceptContext['items'][] = [];
     const e = engineWith(s, {
       acceptPolicy: ({ items }) => {
         seen.push(items);
