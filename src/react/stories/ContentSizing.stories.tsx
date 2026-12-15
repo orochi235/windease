@@ -6,10 +6,12 @@ import { asNodeId, createNode, type Node, type NodeId, Store, stripStrategy } fr
 import {
   type ChromeMap,
   Container,
+  Panel,
   Provider,
   StrategyRegistryProvider,
   useNode,
   useStore,
+  Zone,
 } from '../index.js';
 import '../styles.css';
 import './content-sizing.css';
@@ -112,6 +114,31 @@ export const ContentSizedDock: Story = () => {
             className="windease-zone"
           />
         </div>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
+export const GridStyledPanel: Story = () => {
+  const store = useMemo(() => new Store(), []);
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <Zone
+          id={DOCK}
+          strategyId="strip"
+          config={{ axis: 'y', defaultItemSize: 100 }}
+          viewport={{ w: 200, h: 200 }}
+          settleMs={0}
+        >
+          <Panel
+            id={asNodeId('grid-palette')}
+            hints={{ sizing: { h: 'content' } }}
+            style={{ display: 'grid', border: 0 }}
+          >
+            <div style={{ height: 24 }}>Grid panel content</div>
+          </Panel>
+        </Zone>
       </StrategyRegistryProvider>
     </Provider>
   );

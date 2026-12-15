@@ -70,6 +70,7 @@ export class Publisher {
   /** Link a registration and its parent before emitting the registration event. */
   stageRegistration(id: NodeId, parentId: NodeId | undefined): () => void {
     const state = this.state;
+    state.registrationOrder?.set(id, state.nextRegistration++);
     const reportChild = this.stageDirty(id, { bypass: true });
     if (parentId === undefined) {
       markGlobals(state);

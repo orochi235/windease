@@ -34,7 +34,9 @@ export interface ThrottlePolicy {
    */
   maxWaitMs?: number;
   /**
-   * Publish at most `batch` newly-eligible nodes every `ms`. `batch` must
+   * Start new publication groups while fewer than `batch` nodes have
+   * published in the current `ms`-spaced wave. The final group can carry
+   * the wave past that count to publish linked records together. `batch` must
    * be a finite integer \>= 1 — an explicit `0` (or any value below 1)
    * would silently starve every dwelling node forever, so it is rejected
    * at construction rather than papered over. `ms` must be a finite

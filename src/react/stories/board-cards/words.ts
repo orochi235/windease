@@ -213,12 +213,20 @@ export const FARM_LINES = [
   'Counts toward the herd total, for better or worse.',
   'Deals 1 damage to anything in the top field.',
   'Blocks only on the near side of the ditch.',
-  'You may pay one to lime the back forty instead.',
+  'The back forty needs lime before the next rain.',
   'Yields two if it rained in the previous turn.',
   'Somebody has to be up at four for this.',
   'Spoils if it is not turned by the weekend.',
   'Attracts crows. This is not optional.',
   'The fence was supposed to be temporary.',
+];
+
+/** One-shot effects that resolve when played. */
+export const SPELL_LINES = [
+  'Draw a card.',
+  'Deal 1 damage to a unit in the top field.',
+  'Turn a unit in the near field.',
+  'Return a unit from the field to its owner’s hand.',
 ];
 
 /** Flavor for lands. The only game instruction is their one-mana turn. */

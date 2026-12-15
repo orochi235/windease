@@ -35,24 +35,21 @@ export interface PendingPublish {
   /** Structural change (register/unregister/move); skips dwell entirely. */
   bypass: boolean;
   /**
-   * Internal dirty-marks after the first one in this episode. **Not** a
-   * count of store operations — a single call like `showNode` marks the
-   * node more than once (the record swap and the FSM transition are
-   * separate marks), so read this as a churn indicator, not a change
-   * tally.
+   * Dirty marks added to this episode after the first. A transition can
+   * create one mark and report zero here. Use this as a measure of how
+   * many updates were joined before publication.
    */
   coalesced: number;
   /**
-   * Earliest the gate opens — **not** when the node will publish.
+   * Earliest the dwell gates open for this node and all records linked
+   * to its publication.
    * `notifyMs` coalescing and stagger waves can both defer the actual
    * flush past this moment. Expressed in the domain of the clock the
    * store was constructed with (monotonic epoch milliseconds by default).
    *
-   * Which gate is binding, in precedence order: `bypass` releases the
-   * node immediately and outranks everything below it; otherwise, when
-   * `eligibleAt` is less than `touched + dwellMs`, the `maxWaitMs`
-   * starvation cap is what will release this node rather than the dwell
-   * debounce.
+   * Each record's gate opens immediately on `bypass`, or when its dwell
+   * or `maxWaitMs` expires. `eligibleAt` is the latest of those times.
+   * Other fields describe this node's own episode.
    */
   eligibleAt: number;
 }
@@ -62,18 +59,14 @@ export interface PendingPublish {
  * dirty and starts being withheld. Fires once per pending episode, not
  * once per change — see `throttle.published` for the other end.
  *
- * Carries only what is settled at emit time. The dwell gate is not: one
- * store mutation marks a node several times, and the mark that creates
- * the entry is typically the untagged one from `replaceNode`, so
- * `dwellMs` is still `0` here and is raised immediately afterwards. Read
- * {@link Store.getPending} for the settled gate.
+ * The first dirty mark may already carry a dwell gate. Read
+ * {@link Store.getPending} for the current gate, which can change as
+ * subsequent marks or linked records join the episode.
  *
  * Never emitted by an un-throttled store.
  *
- * Fires mid-mutation, from inside `markDirty`, so a handler that walks the
- * node tree may observe a half-applied change — e.g. during `moveNode` it
- * lands after the old parent's `removeChild` but before the new parent's
- * `addChild`. Consistent with how `node.transitioned` already behaves.
+ * Fires synchronously. Compound operations can still have callbacks
+ * or follow-up work after the event.
  *
  * @group Store
  */

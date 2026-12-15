@@ -749,6 +749,74 @@ describe('Store dwell', () => {
 });
 
 describe('Store stagger', () => {
+  it('ranks a replacement registration after a new root registered at the same time', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } }, clock });
+    store.registerNode(zone('a'));
+    store.flushNow();
+    store.unregisterNode(nid('a'));
+    store.registerNode(zone('b'));
+    store.registerNode(zone('a'));
+    const events = recordEvents(store, 'throttle.published');
+
+    clock.advance(10);
+    expect(events.of('throttle.published').map(({ id }) => id)).toEqual([nid('b')]);
+    clock.advance(40);
+    expect(events.of('throttle.published').map(({ id }) => id)).toEqual([nid('b'), nid('a')]);
+  });
+
+  it('includes the other focus record when reporting the eligible time', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { dwell: { focus: 100, lifecycle: 500 } }, clock });
+    for (const id of ['a', 'b']) {
+      store.registerNode(createNode({ id: nid(id), focus: true }));
+      store.showNode(nid(id));
+    }
+    store.focusNode(nid('a'));
+    store.flushNow();
+    store.hideNode(nid('a'));
+    expect(store.focusedIdTruth).toBe(nid('b'));
+    expect(store.getPending(nid('b'))).toMatchObject({ dwellMs: 100, eligibleAt: 500 });
+  });
+
+  it('includes structural dependencies added to a pending node during a full flush', () => {
+    const store = new Store({ throttle: { notifyMs: 10 }, clock: new FakeClock() });
+    for (const id of ['a', 'from', 'to']) store.registerNode(zone(id));
+    store.registerNode(panel('b', 'from'));
+    store.flushNow();
+    store.setMeta(nid('a'), { updated: true });
+    store.setMeta(nid('b'), { updated: true });
+    store.events.on('throttle.published', ({ id }) => {
+      if (id === nid('a')) store.moveNode(nid('b'), nid('to'));
+    });
+
+    store.flushNow();
+    expect(store.getNode(nid('b'))?.meta).toEqual({ updated: true });
+    expect(store.getNode(nid('b'))?.membership?.parentId).toBe(nid('to'));
+    expect(store.getNode(nid('from'))?.container?.childOrder).toEqual([]);
+    expect(store.getNode(nid('to'))?.container?.childOrder).toEqual([nid('b')]);
+  });
+
+  it('timestamps each publication when its group is copied', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 1000, dwell: { lifecycle: 50 } }, clock });
+    store.registerNode(zone('a'));
+    store.registerNode(zone('b'));
+    store.flushNow();
+    store.showNode(nid('a'));
+    store.showNode(nid('b'));
+    const events = recordEvents(store, 'throttle.published');
+    store.events.on('throttle.published', ({ id }) => {
+      if (id === nid('a')) clock.advance(80);
+    });
+
+    store.flushNow();
+    expect(events.of('throttle.published')).toEqual([
+      { id: nid('a'), heldMs: 0, forced: true, coalesced: 0 },
+      { id: nid('b'), heldMs: 80, forced: false, coalesced: 0 },
+    ]);
+  });
+
   it('reveals a cold-start flood in waves', () => {
     const clock = new FakeClock();
     const store = new Store({
@@ -1150,11 +1218,15 @@ describe('Store throttle.pending event', () => {
     const store = new Store({ throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } }, clock });
     store.registerNode(zone('z'));
     store.flushNow();
+    const events = recordEvents(store, 'throttle.published');
     store.updateContainerConfig(nid('z'), { cols: 4 });
     store.registerNode(panel('p', 'z'));
     clock.advance(10);
     expect(store.getNode(nid('z'))?.container?.childOrder).toEqual([nid('p')]);
     expect(store.getNode(nid('p'))?.membership?.parentId).toBe(nid('z'));
+    expect(events.of('throttle.published').map(({ id }) => id)).toEqual(
+      expect.arrayContaining([nid('p'), nid('z')]),
+    );
   });
   it('is emitted on store.events when a node is withheld', () => {
     const clock = new FakeClock();
@@ -1169,18 +1241,31 @@ describe('Store throttle.pending event', () => {
     // its `since` must agree with the payload. Capture both and compare
     // after the mutation returns — see recordEvents' doc for why an
     // `expect` in here could never fail.
-    const readInsideHandler: { payloadSince: number; entrySince: number | undefined }[] = [];
+    const readInsideHandler: {
+      payloadSince: number;
+      entrySince: number | undefined;
+      dwellMs: number | undefined;
+      coalesced: number | undefined;
+    }[] = [];
     store.events.on('throttle.pending', (p) => {
-      readInsideHandler.push({ payloadSince: p.since, entrySince: store.getPending(p.id)?.since });
+      const pending = store.getPending(p.id);
+      readInsideHandler.push({
+        payloadSince: p.since,
+        entrySince: pending?.since,
+        dwellMs: pending?.dwellMs,
+        coalesced: pending?.coalesced,
+      });
     });
 
     store.showNode(nid('p'));
-    // One event, even though showNode marks the node twice.
+    // The lifecycle transition reports a single dwell-tagged mark.
     expect(rec.of('throttle.pending').map((p) => p.id)).toEqual([nid('p')]);
     // The FakeClock has not advanced, so both reads are pinned to 0 —
     // asserting the shared value rather than `a === b` keeps a pair of
     // undefineds from passing vacuously.
-    expect(readInsideHandler).toEqual([{ payloadSince: 0, entrySince: 0 }]);
+    expect(readInsideHandler).toEqual([
+      { payloadSince: 0, entrySince: 0, dwellMs: 150, coalesced: 0 },
+    ]);
     // The settled gate comes from the point read, not from the event.
     expect(store.getPending(nid('p'))?.dwellMs).toBe(150);
   });

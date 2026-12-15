@@ -1,5 +1,14 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
-import { type RefObject, StrictMode, Suspense, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type RefObject,
+  StrictMode,
+  Suspense,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GeometrySource } from '../index.js';
 import { asNodeId, createNode, type NodeId, type Rect, Store, stripStrategy } from '../index.js';
@@ -14,6 +23,8 @@ import {
 import { usePublishGeometry } from './focus/usePublishGeometry.js';
 import { LayoutScope } from './LayoutContext.js';
 import { Provider } from './Provider.js';
+import { Panel } from './presets/panel/Panel.js';
+import { Zone } from './presets/zone/Zone.js';
 import { StrategyRegistryProvider } from './strategies.js';
 import { scrollExtentStyle, useContainerLayout } from './useContainerLayout.js';
 
@@ -42,7 +53,7 @@ function stubRects(next: Record<string, Box | Box[]>) {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
-    const id = this.getAttribute('data-node-container') ?? '';
+    const id = this.getAttribute('data-node-container') ?? this.getAttribute('data-node') ?? '';
     if (id) {
       measures[id] = (measures[id] ?? 0) + 1;
       if (measures[id] > RUNAWAY_MEASURES) throw new Error(`runaway measurement of ${id}`);
@@ -114,7 +125,12 @@ interface Mounted {
 function mountStore(
   store: Store,
   containerIds: string[],
-  opts: { strict?: boolean; withoutChrome?: boolean } = {},
+  opts: {
+    strict?: boolean;
+    withoutChrome?: boolean;
+    container?: HTMLElement;
+    style?: CSSProperties;
+  } = {},
 ): Mounted {
   let geometry: GeometrySource | null = null;
   // Ids can repeat — one root rendered twice is a case under test — so a key
@@ -130,6 +146,7 @@ function mountStore(
                 key={entry.key}
                 parentId={asNodeId(entry.id)}
                 {...(opts.withoutChrome ? {} : { chrome: () => null })}
+                {...(opts.style === undefined ? {} : { style: opts.style })}
                 viewport={{ w: 100, h: 200 }}
               />
             ))}
@@ -144,7 +161,7 @@ function mountStore(
     );
     return opts.strict ? <StrictMode>{inner}</StrictMode> : inner;
   };
-  const view = render(tree());
+  const view = render(tree(), opts.container ? { container: opts.container } : undefined);
   if (!geometry) throw new Error('Probe never rendered');
   return {
     geometry: geometry as GeometrySource,
@@ -268,6 +285,43 @@ describe('root container origins', () => {
     expect(geometry.rectOf(asNodeId('left'))).toBeNull();
   });
 
+  it('publishes an explicitly reparented preset from its measured shell', async () => {
+    const store = new Store();
+    const outer = asNodeId('outer');
+    const parent = asNodeId('unrendered-parent');
+    const nested = asNodeId('nested');
+    const panel = asNodeId('panel');
+    store.registerNode(
+      createNode({ id: parent, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(parent);
+    stubRects({
+      outer: { x: 40, y: 10, w: 100, h: 200 },
+      nested: { x: 70, y: 30, w: 100, h: 200 },
+    });
+    let geometry: GeometrySource | undefined;
+    render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <Zone id={outer} strategyId="strip" viewport={{ w: 100, h: 200 }}>
+              <Zone id={nested} parentId={parent} strategyId="strip" viewport={{ w: 100, h: 200 }}>
+                <Panel id={panel} />
+              </Zone>
+            </Zone>
+            <Probe
+              onSource={(source) => {
+                geometry = source;
+              }}
+            />
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(store.getNodeTruth(nested)?.membership?.parentId).toBe(parent);
+    await waitFor(() => expect(geometry?.rectOf(panel)).toMatchObject({ x: 70, y: 30 }));
+  });
+
   it('re-measures a root on a page scroll', async () => {
     stubRects({ left: { x: 40, y: 10, w: 100, h: 200 } });
     const { geometry } = mount(['left']);
@@ -308,20 +362,26 @@ describe('root container origins', () => {
     expect(geometry.rectOf(pane)?.x).toBe(56);
   });
 
-  it('includes a left-side scrollbar in the child placement origin', async () => {
-    stubRects({ left: { x: 40, y: 10, w: 100, h: 200 } });
-    const { geometry } = mount(['left']);
-    const root = document.querySelector<HTMLElement>('[data-node-container="left"]')!;
-    root.style.direction = 'rtl';
-    root.style.borderLeft = '3px solid';
-    root.style.borderTop = '2px solid';
-    Object.defineProperties(root, {
-      clientLeft: { value: 19 },
-      clientTop: { value: 2 },
-    });
-    await inFrame(() => window.dispatchEvent(new Event('resize')));
-    expect(geometry.rectOf(asNodeId('left-a'))).toMatchObject({ x: 59, y: 12 });
-  });
+  it.each([
+    { scrollbar: 0, x: 41.5 },
+    { scrollbar: 16, x: 57.5 },
+  ])(
+    'preserves fractional borders with a $scrollbar px left-side scrollbar',
+    async ({ scrollbar, x }) => {
+      stubRects({ left: { x: 40, y: 10, w: 100, h: 200 } });
+      const { geometry } = mount(['left']);
+      const root = document.querySelector<HTMLElement>('[data-node-container="left"]')!;
+      root.style.direction = 'rtl';
+      root.style.borderLeft = '1.5px solid';
+      root.style.borderTop = '1.5px solid';
+      Object.defineProperties(root, {
+        clientLeft: { value: 2 + scrollbar },
+        clientTop: { value: 2 },
+      });
+      await inFrame(() => window.dispatchEvent(new Event('resize')));
+      expect(geometry.rectOf(asNodeId('left-a'))).toMatchObject({ x, y: 11.5 });
+    },
+  );
 
   it('does not offer child focus geometry from a layout-only Container', () => {
     stubRects({ left: { x: 40, y: 10, w: 100, h: 200 } });
@@ -362,6 +422,64 @@ describe('root container origins', () => {
     });
 
     expect(geometry.rectOf(asNodeId('left'))).toEqual({ x: 40, y: 10, z: 0, w: 100, h: 150 });
+  });
+
+  it('republishes a flow root and its panes when an ancestor scrolls', async () => {
+    const store = makeStore(['left']);
+    store.setHints(asNodeId('left'), { render: 'flow' });
+    const scroller = document.body.appendChild(document.createElement('div'));
+    const target = scroller.appendChild(document.createElement('div'));
+    const root = { x: 40, y: 100, w: 100, h: 200 };
+    const pane = { x: 50, y: 120, w: 60, h: 40 };
+    stubRects({ left: root, 'left-a': pane });
+    const { geometry, unmount } = mountStore(store, ['left'], { container: target });
+    try {
+      expect(geometry.rectOf(asNodeId('left-a'))).toMatchObject({ y: 120 });
+      scroller.scrollTop = 30;
+      stubRects({ left: { ...root, y: 70 }, 'left-a': { ...pane, y: 90 } });
+      await inFrame(() => scroller.dispatchEvent(new Event('scroll')));
+      expect(geometry.rectOf(asNodeId('left'))).toMatchObject({ y: 70 });
+      expect(geometry.rectOf(asNodeId('left-a'))).toMatchObject({ y: 90 });
+    } finally {
+      unmount();
+      scroller.remove();
+    }
+  });
+
+  it('republishes a root after a scroll in an enclosing shadow root', async () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const enclosing = host.attachShadow({ mode: 'open' });
+    const scroller = enclosing.appendChild(document.createElement('div'));
+    const innerHost = scroller.appendChild(document.createElement('div'));
+    const target = innerHost
+      .attachShadow({ mode: 'open' })
+      .appendChild(document.createElement('div'));
+    const root = { x: 40, y: 100, w: 100, h: 200 };
+    stubRects({ left: root });
+    const { geometry, unmount } = mountStore(makeStore(['left']), ['left'], { container: target });
+    try {
+      expect(geometry.rectOf(asNodeId('left-a'))).toMatchObject({ y: 100 });
+      scroller.scrollTop = 30;
+      stubRects({ left: { ...root, y: 70 } });
+      await inFrame(() => scroller.dispatchEvent(new Event('scroll')));
+      expect(geometry.rectOf(asNodeId('left-a'))).toMatchObject({ y: 70 });
+    } finally {
+      unmount();
+      host.remove();
+    }
+  });
+
+  it('subtracts native placement shell scroll without a scroll ref', async () => {
+    const store = makeStore(['left']);
+    stubRects({ left: { x: 40, y: 10, w: 100, h: 100 } });
+    const { geometry } = mountStore(store, ['left'], {
+      style: { maxHeight: 100, overflow: 'auto' },
+    });
+    const shell = document.querySelector<HTMLElement>('[data-node-container="left"]')!;
+    expect(geometry.rectOf(asNodeId('left-b'))).toMatchObject({ y: 110 });
+    shell.scrollTop = 35;
+    await inFrame(() => shell.dispatchEvent(new Event('scroll')));
+    expect(geometry.rectOf(asNodeId('left-b'))).toMatchObject({ y: 75 });
   });
 
   it('measures once for a burst of scroll events', async () => {
@@ -717,7 +835,7 @@ it('keeps fractional updates and rejects foreign drag-preview geometry', () => {
   expect(geometry!.rectOf(pane)).toEqual(changed);
 });
 
-it.each(['document', 'shadow root'] as const)(
+it.each(['document', 'shadow root', 'placed slot with a shadow portal'] as const)(
   'refreshes nested geometry for inset and scroll changes in a %s',
   async (boundary) => {
     const outer = asNodeId('outer');
@@ -745,6 +863,11 @@ it.each(['document', 'shadow root'] as const)(
       [inner, innerPlacement],
       [peer, { ...panePlacement, y: 150 }],
     ]);
+    const portalHost = document.createElement('div');
+    const portalRoot =
+      boundary === 'placed slot with a shadow portal'
+        ? portalHost.attachShadow({ mode: 'open' })
+        : null;
     let registry: GeometryRegistry | undefined;
 
     function Inner() {
@@ -766,8 +889,14 @@ it.each(['document', 'shadow root'] as const)(
             value={{ placements: outerPlacements, mode: 'placed', unplaced: [], settleMs: 0 }}
           >
             <div data-testid="inner-scroll">
-              <div data-node-container="inner-slot" data-placement-box={inner}>
-                <Inner />
+              <div
+                data-node-container="inner-slot"
+                data-placement-box={inner}
+                ref={(el) => {
+                  if (portalRoot) el?.appendChild(portalHost);
+                }}
+              >
+                {portalRoot ? createPortal(<Inner />, portalRoot) : <Inner />}
               </div>
               <div data-placement-box={peer} />
             </div>

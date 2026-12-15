@@ -1,5 +1,6 @@
 import { createContext, createElement, type ReactNode, useContext, useMemo, useRef } from 'react';
 import type { GeometrySource, NodeId, PlacedRect, Rect } from '../../index.js';
+import { composedParent } from '../../view-dom.js';
 import { Context as StoreContext } from '../Provider.js';
 
 /**
@@ -42,10 +43,9 @@ export function registerElementMeasurement(
 
 function measurementDepth(measure: () => void): number {
   let depth = 0;
-  let element = measurementElements.get(measure);
-  while (element?.parentElement) {
+  const element = measurementElements.get(measure);
+  for (let parent = element && composedParent(element); parent; parent = composedParent(parent)) {
     depth += 1;
-    element = element.parentElement;
   }
   return depth;
 }

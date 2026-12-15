@@ -12,6 +12,7 @@ import {
   LAND_FLAVOR_LINES,
   LAND_NAMES,
   MUNDANE_LINES,
+  SPELL_LINES,
   TYPES,
 } from './words.js';
 
@@ -63,8 +64,9 @@ export function nameOf(r: () => number): string {
   }
 }
 
-export function textOf(r: () => number): string {
+function textOf(r: () => number, kind: CardKind): string {
   const roll = r();
+  if (kind === 'spell') return pick(r, SPELL_LINES);
   if (roll < 0.4) return pick(r, FARM_LINES);
   if (roll < 0.72) return pick(r, MUNDANE_LINES);
   return pick(r, ABSURD_LINES);
@@ -158,6 +160,6 @@ export function textFor(r: () => number, kind: CardKind): string {
     case 'artifact':
       return r() < 0.6 ? pick(r, MUNDANE_LINES) : pick(r, ABSURD_LINES);
     default:
-      return textOf(r);
+      return textOf(r, kind);
   }
 }

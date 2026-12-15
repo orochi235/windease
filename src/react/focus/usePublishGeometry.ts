@@ -10,11 +10,17 @@ import {
   trace,
   type View,
 } from '../../index.js';
-import { elementTransform, transformedPlacementBounds } from '../../view-dom.js';
+import {
+  clientInsets,
+  composedParent,
+  elementTransform,
+  transformedPlacementBounds,
+} from '../../view-dom.js';
 import { useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
+import { closestInComposedTree } from './domFocusAdapter.js';
 import { placementScroll } from './placement-scroll.js';
 import { registerElementMeasurement, useGeometryRegistry } from './useGeometrySource.js';
 
@@ -79,9 +85,12 @@ export function usePublishGeometry(
   const registry = useGeometryRegistry();
   const node = useNode(nodeId);
   const store = useStore();
-  const { mode: parentMode } = useLayoutContext();
+  const parentLayout = useLayoutContext();
   const publishes =
-    enabled && node?.lifecycle.state !== 'hidden' && node?.lifecycle.state !== 'destroyed';
+    enabled &&
+    !parentLayout.unplaced.includes(nodeId) &&
+    node?.lifecycle.state !== 'hidden' &&
+    node?.lifecycle.state !== 'destroyed';
   const getOrigin = () => (publishes ? registry?.rects.get(String(nodeId)) : undefined);
   useSyncExternalStore(
     publishes ? (registry?.subscribe ?? NO_SUBSCRIPTION) : NO_SUBSCRIPTION,
@@ -90,6 +99,8 @@ export function usePublishGeometry(
   );
   const isRoot =
     publishes && registry !== null && node !== undefined && node.membership === undefined;
+  const placedByParent =
+    !isRoot && parentLayout.mode === 'placed' && parentLayout.placements.has(nodeId);
   // Guarding against the registry instead would let two containers sharing one
   // id answer each other's writes forever.
   const written = useRef<PlacedRect | null>(null);
@@ -104,6 +115,13 @@ export function usePublishGeometry(
       const unregister = registerElementMeasurement(registry, el, () => publish.current());
       const win = el.ownerDocument.defaultView;
       if (!isRoot || !win) return unregister;
+      const ancestors = new Set<EventTarget>();
+      const boundaries = new Set<Node>();
+      for (let current: Element | null = el; current; current = composedParent(current)) {
+        ancestors.add(current);
+        const boundary = current.getRootNode();
+        if (boundary !== el.ownerDocument) boundaries.add(boundary);
+      }
       let frame: number | null = null;
       let refreshDescendants = false;
       const refresh = () => {
@@ -124,18 +142,19 @@ export function usePublishGeometry(
         });
       };
       const onScroll = (event: Event) => {
-        if (event.target instanceof win.Node && el.contains(event.target))
+        const target = event.target;
+        if (target instanceof win.Node && (el.contains(target) || ancestors.has(target))) {
           refreshDescendants = true;
+        }
         onViewportChange();
       };
       const onResize = () => {
         refreshDescendants = true;
         onViewportChange();
       };
-      const boundary = el.getRootNode();
       win.addEventListener('resize', onResize, { passive: true });
       win.addEventListener('scroll', onScroll, { passive: true, capture: true });
-      if (boundary !== el.ownerDocument) {
+      for (const boundary of boundaries) {
         boundary.addEventListener('scroll', onScroll, { passive: true, capture: true });
       }
       const observer = win.ResizeObserver && new win.ResizeObserver(onViewportChange);
@@ -145,7 +164,7 @@ export function usePublishGeometry(
         observer?.disconnect();
         win.removeEventListener('resize', onResize);
         win.removeEventListener('scroll', onScroll, { capture: true });
-        if (boundary !== el.ownerDocument) {
+        for (const boundary of boundaries) {
           boundary.removeEventListener('scroll', onScroll, { capture: true });
         }
         if (frame !== null) win.cancelAnimationFrame(frame);
@@ -235,16 +254,14 @@ export function usePublishGeometry(
       const ownsRoot = !isRoot || registry.rects.get(String(nodeId)) === written.current;
       const selfRect = getOrigin();
       const project = el ? elementTransform(el, measured) : { a: 1, b: 0, c: 0, d: 1, x: 0, y: 0 };
-      const placedByParent = !isRoot && parentMode === 'placed';
       const scroller = scrollRef?.current;
       const measuredScroll = el && scroller && scroller !== el && scroller.contains(el);
       const addScroll = measuredScroll ? 0 : 1 / view.scale;
-      const style = el && win?.getComputedStyle(el);
-      const left = el?.clientLeft || Number.parseFloat(style?.borderLeftWidth ?? '') || 0;
-      const top = el?.clientTop || Number.parseFloat(style?.borderTopWidth ?? '') || 0;
+      const { x: left, y: top } = el ? clientInsets(el) : { x: 0, y: 0 };
       const slot =
         placedByParent && el
-          ? el.parentElement?.closest(
+          ? closestInComposedTree(
+              composedParent(el),
               `[data-placement-box="${CSS.escape(nodeId)}"], [data-node="${CSS.escape(nodeId)}"]`,
             )
           : undefined;

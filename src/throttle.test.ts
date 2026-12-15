@@ -1425,18 +1425,18 @@ describe('Publisher — reset drains pending', () => {
     expect(seenInPublished).toBe(true);
   });
 
-  it('stamps every drained entry with a single clock read', () => {
+  it('stamps each drained record after callbacks for earlier records', () => {
     const truth = new Map<NodeId, Node>();
     const clock = new FakeClock();
-    const held: number[] = [];
+    const published: Array<{ held: number; forced: boolean }> = [];
     const pub: Publisher = new Publisher({
       truth,
-      policy: { notifyMs: 1000, dwell: { lifecycle: 150 } },
+      policy: { notifyMs: 1000, dwell: { lifecycle: 100 } },
       clock,
       readGlobals: () => ({ rootIds: [], focusedId: null }),
       notify: () => {},
       onPublished: (p) => {
-        held.push(p.heldMs);
+        published.push({ held: p.heldMs, forced: p.forced });
         clock.advance(100);
       },
     });
@@ -1448,9 +1448,10 @@ describe('Publisher — reset drains pending', () => {
     clock.advance(30);
     pub.reset();
 
-    // A listener burning clock time must not inflate later entries —
-    // the drain reads the clock once, up front.
-    expect(held).toEqual([30, 30]);
+    expect(published).toEqual([
+      { held: 30, forced: true },
+      { held: 130, forced: false },
+    ]);
   });
 
   it('publishes a truth change a listener makes during the drain', () => {
