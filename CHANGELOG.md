@@ -163,6 +163,7 @@ section below.
 - Floating panes snap to the pane under the pointer when dragged away from a
   scrolled sticky pane. Sticky drag events can provide
   `LayoutEvent.payload.rawPoint` before the pointer is adjusted to the track.
+  Floating windows preserve the pointer's grab position when leaving a fill.
 
 ## 2.6.0
 

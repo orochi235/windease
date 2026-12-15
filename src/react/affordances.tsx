@@ -268,6 +268,9 @@ export function AffordanceLayer({
           }
         }
         const onBuryArmChange = (victim: NodeId | null) => reportArm(aff.id, victim);
+        const childId = aff.childId;
+        const child = childId === undefined ? undefined : placements?.get(childId as NodeId);
+        const childInset = childId === undefined ? undefined : sticky?.get(childId as NodeId);
         return typeof render === 'function' ? (
           <Fragment key={key}>
             {render({
@@ -323,9 +326,7 @@ export function AffordanceLayer({
             canBury={permitsBury}
             clipHitArea={clipHitArea}
             writePlacement={writePlacement}
-            childRect={
-              aff.childId === undefined ? undefined : placements?.get(aff.childId as NodeId)
-            }
+            childRect={child && stuckRect(child, childInset, scroll, viewport)}
           />
         );
       })}
