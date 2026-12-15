@@ -1,4 +1,5 @@
 import { withPlacement } from '../layout/placement-of.js';
+import { buryOf } from '../layout/seam-bury.js';
 import {
   childToLayoutItem,
   nodeToLayoutItem,
@@ -106,7 +107,7 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
 }
 
 /** A held handle can outlive the publication that offered it. */
-export function hasLiveReveal(s: HostState, held: Affordance): boolean {
+function liveAffordance(s: HostState, held: Affordance): Affordance | undefined {
   const node = s.store.getNodeTruth(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
@@ -115,12 +116,11 @@ export function hasLiveReveal(s: HostState, held: Affordance): boolean {
     !container ||
     !viewport ||
     node.hints?.render === 'flow' ||
-    s.store.isLocked(s.parentId, 'arrange') ||
-    !held.reveal
+    s.store.isLocked(s.parentId, 'arrange')
   )
-    return false;
+    return undefined;
   const strategy = s.registry.get(container.strategyId);
-  if (!strategy) return false;
+  if (!strategy) return undefined;
   const { items, hidden } = projectLayoutChildren(
     s.store,
     renderedChildren(s),
@@ -136,14 +136,31 @@ export function hasLiveReveal(s: HostState, held: Affordance): boolean {
     ...(hidden.length ? { hidden } : {}),
     ...(s.pointer ? { pointer: s.pointer } : {}),
   });
-  const reveal = held.reveal;
-  return layout.affordances.some(
+  return layout.affordances.find(
     (live) =>
-      live.id === held.id &&
-      live.kind === held.kind &&
-      live.reveal?.id === reveal.id &&
-      live.reveal.direction === reveal.direction &&
-      !affectsResizeLocked(s.store, live.affects),
+      live.id === held.id && live.kind === held.kind && !affectsResizeLocked(s.store, live.affects),
+  );
+}
+
+export function hasLiveReveal(s: HostState, held: Affordance): boolean {
+  const reveal = held.reveal;
+  if (!reveal) return false;
+  const live = liveAffordance(s, held);
+  return live?.reveal?.id === reveal.id && live.reveal.direction === reveal.direction;
+}
+
+export function hasLiveBury(s: HostState, held: Affordance, victim: NodeId): boolean {
+  const expected = buryOf(held);
+  if (!expected) return false;
+  const live = liveAffordance(s, held);
+  if (!live?.bounds) return false;
+  const bury = buryOf(live);
+  if (!bury || (bury.action ?? 'destroy') !== (expected.action ?? 'destroy')) return false;
+  const { atMin, atMax } = live.bounds;
+  if (atMin && atMax) return false;
+  return (
+    (atMin && expected.atMin === victim && bury.atMin === victim) ||
+    (atMax && expected.atMax === victim && bury.atMax === victim)
   );
 }
 
@@ -179,6 +196,7 @@ export function dispatchAffordance(
   input: LayoutEvent,
   written?: Set<NodeId>,
   held?: Set<NodeId>,
+  permits?: (live: Affordance | undefined) => boolean,
 ): void {
   if (s.destroyed) return;
   const event = s.pointer ? { ...input, layoutPointer: s.pointer } : input;
@@ -209,7 +227,7 @@ export function dispatchAffordance(
     ...(s.pointer ? { pointer: s.pointer } : {}),
   }) as LayoutResult<NodeId, unknown>;
   const aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
-  if (!aff || s.destroyed) return;
+  if (s.destroyed || (permits && !permits(aff)) || !aff) return;
   if (affectsResizeLocked(s.store, aff.affects)) {
     trace('layout', `dispatchAffordance ${event.affordanceId}: REJECTED (pane lock.resize)`);
     return;

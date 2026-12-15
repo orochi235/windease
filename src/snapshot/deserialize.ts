@@ -41,18 +41,6 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
 
   const store = target ?? new Store();
 
-  if (target) {
-    // Wholesale replacement: drop every existing node (cascading from each
-    // root) before repopulating from the snapshot. Truth reads only — the
-    // published view is meaningless mid-hydrate and gets resynced below.
-    // Suspend locks so a destroy-locked root doesn't abort the restore.
-    target.withLocksSuspended(() => {
-      for (const rootId of [...target.rootIdsTruth]) {
-        target.unregisterNode(rootId);
-      }
-    });
-  }
-
   // Visit nodes in tree order: each root, then DFS through its childOrder,
   // which preserves both insertion order and the snapshot's intended child
   // ordering. Building containers with empty childOrder at register time lets
@@ -67,17 +55,33 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
     }
   };
 
-  for (const id of roots) visit(id);
+  const restore = () => {
+    if (target) {
+      // Wholesale replacement: drop every existing node (cascading from each
+      // root) before repopulating from the snapshot. Truth reads only — the
+      // published view is meaningless mid-hydrate and gets resynced below.
+      // Suspend locks so a destroy-locked root doesn't abort the restore.
+      target.withLocksSuspended(() => {
+        for (const rootId of [...target.rootIdsTruth]) {
+          target.unregisterNode(rootId);
+        }
+      });
+    }
 
-  if (snap.focusedId !== null) {
-    const id = asNodeId(snap.focusedId);
-    if (store.getNodeTruth(id)?.focus) store.restoreFocus(id);
-  }
+    for (const id of roots) visit(id);
 
-  // Hydration is a wholesale replacement, not an incremental change — the
-  // published view must match immediately and any in-flight timers from the
-  // pre-hydrate store are meaningless.
-  store.resetPublished();
+    if (snap.focusedId !== null) {
+      const id = asNodeId(snap.focusedId);
+      if (store.getNodeTruth(id)?.focus) store.restoreFocus(id);
+    }
+
+    // Hydration is a wholesale replacement, not an incremental change — the
+    // published view must match immediately and any in-flight timers from the
+    // pre-hydrate store are meaningless.
+    store.resetPublished();
+  };
+  if (target) target.transact(restore, 'deserialize');
+  else restore();
 
   return store;
 }

@@ -69,6 +69,61 @@
    "at": "2026-12-15T04:56:13.699Z",
    "matcher": "claude-opus-5-5",
    "findings": 14
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.43868080000000004,
+   "minutes": 2.498683333333333,
+   "at": "2026-12-15T11:24:59.264Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.5750019000000001,
+   "minutes": 2.87195,
+   "at": "2026-12-15T11:27:51.870Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.5056224,
+   "minutes": 2.7492666666666667,
+   "at": "2026-12-15T11:30:37.317Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5495236,
+   "minutes": 2.903966666666667,
+   "at": "2026-12-15T11:33:31.798Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.49883560000000005,
+   "minutes": 3.0248,
+   "at": "2026-12-15T11:36:33.807Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -697,6 +752,353 @@
      4
     ]
    }
+  },
+  {
+   "id": "D26",
+   "claim": "A graft ignores destination locks that were set when the transaction began",
+   "where": "src/snapshot/graft.ts:93 (graft)",
+   "severity": "medium",
+   "scenario": "A transaction.begin listener sets lock.accept on the destination, as the listener in src/tear.test.ts does for a tear. Graft checks the old lock before transact, then snapshot registration attaches the subtree even though the parent now refuses arrivals. An indexed graft likewise bypasses a newly set arrange lock. Graft should recheck the destination after the begin event and before attaching anything.",
+   "fix": [
+    "src/snapshot/graft.ts"
+   ],
+   "size": "function",
+   "cause": "destination preflight precedes synchronous transaction.begin",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "After an indexed graft's root moves, the graft can reorder the children of a different parent",
+   "where": "src/snapshot/graft.ts:103 (graft)",
+   "severity": "medium",
+   "scenario": "A node.registered listener routes the incoming root to a different container with moveNode. Graft then applies the original destination's at index to that second parent using forced reorder, even if that parent has lock.arrange. If the listener removes the incoming leaf instead, the same call throws NodeNotFoundError after registration. The requested slot should only apply to the same root while it remains in the original destination.",
+   "fix": [
+    "src/snapshot/graft.ts"
+   ],
+   "size": "function",
+   "cause": "forced post-registration reorder lacks a live identity and parent check",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Hydration can wipe the old store and then abort while it restores children, so the store is left erased",
+   "where": "src/snapshot/deserialize.ts:64 (hydrate)",
+   "severity": "medium",
+   "scenario": "Restore a saved container with children into a live store whose node.registered listener removes the container capability from that ID. removeContainer succeeds because hydration registers the parent with an empty childOrder. The next child registration throws parent-not-container after the old tree has been wiped. The replacement needs to establish its parent-child links before registration callbacks can invalidate those links.",
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "synchronous registration events expose unpopulated parents during wholesale replacement",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "The v4 migration keeps the obsolete placement.locked key on panes that are explicitly unlocked",
+   "where": "src/snapshot/migrate/v4.ts:11 (foldLegacyPlacementLock)",
+   "severity": "low",
+   "scenario": "Hydrate a v3 pane with placement.locked set to false, a value used by the old nodeToLayoutItem fixture visible in commit 2248655b. The pane remains unlocked, but its old key survives in placement and in subsequent v5 saves. CLAUDE.md says hydration drops that key. Legacy subtree grafts retain the same stale key in rootPlacement.",
+   "fix": [
+    "src/snapshot/migrate/v4.ts"
+   ],
+   "size": "line",
+   "cause": "obsolete key deletion is conditional on creating a lock",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Migrating a strict split can hide panes that the old layout displayed",
+   "where": "src/snapshot/migrate/v5.ts:44 (stripConfigFor)",
+   "severity": "medium",
+   "scenario": "A legacy container with recursive: false has three shown panes registered by the host and no persisted split state. The old split strategy applied its pair restriction in canAccept and still built a tree and placed all three panes from initialState. Migration falls back to a flat strip with maxItems: 2, which leaves one already saved pane unplaced. Preserve the distinction between refusing incoming drops and rendering children already in the tree.",
+   "fix": [
+    "src/snapshot/migrate/v5.ts",
+    "src/layout/strip/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "drop admission rule converted to a placement cap",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A graft can throw partway through registering the snapshot when a listener removes a container, leaving the graft half-applied",
+   "where": "src/snapshot/graft.ts:99 (graft)",
+   "severity": "medium",
+   "scenario": "A snapshot contains a group with two children. A node.registered listener removes the group's still-empty container to enforce the host's current layout policy. The first child registration throws because its parent no longer has a container, after the group was already added. In-place deserialize has the same walk and can also lose the old tree before this throw. Registration needs to complete the group before announcing it, or account for the observer invalidating the record.",
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "traversal assumes registered parents survive synchronous registration observers",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Migrating a nested split loses pane size limits at the outer seam",
+   "where": "src/snapshot/migrate/v5.ts:198 (convert)",
+   "severity": "medium",
+   "scenario": "A horizontal legacy split has a vertical split on its left, with both left panes declaring hints.minSize.w of 200. The old outer seam respected the 200px floor through subtreeMin. The migrated outer strip sees an unhindered group and can resize it below 200px. The inner vertical strip stretches both panes across that narrower group, so the limit is lost even though both original hints survive.",
+   "size": "function",
+   "cause": "generated groups do not carry subtree sizing constraints",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Split migration drops the configured gutter travel limits",
+   "where": "src/snapshot/migrate/v5.ts:44 (stripConfigFor)",
+   "severity": "low",
+   "scenario": "A saved two-pane split configured with minRatio: 0.25 and maxRatio: 0.75 opens as a strip. The new seam can be dragged past either quarter-width boundary, which the old reducer enforced on every drag. These are bounds on future gestures, independent of resetting the saved pane ratio.",
+   "fix": [
+    "src/layout/strip/config.ts",
+    "src/layout/strip/drag/travel.ts",
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "size": "design",
+   "cause": "migration has no representation for proportional seam bounds",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "In-place hydrate records the teardown of the old tree as separate history steps instead of one",
+   "where": "src/snapshot/deserialize.ts:49 (hydrate)",
+   "severity": "medium",
+   "scenario": "Use the history wiring from src/history.test.ts that captures a snapshot on transaction.end and on store subscription. Load another saved workspace directly with deserialize(store, snap) as in the README. Each old root's unregister transaction commits an intermediate history entry, including an empty tree, before subscriptions capture the restored tree. The first undo after a load restores the empty tree instead of the previous workspace.",
+   "size": "function",
+   "cause": "teardown transactions close before snapshot registration",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A graft checks node IDs before transaction listeners run, so it can fail after it has already added nodes",
+   "where": "src/snapshot/graft.ts:69 (graft)",
+   "severity": "medium",
+   "scenario": "Graft a root with a child whose ID is initially free. A transaction.begin listener registers a node with that child ID before the graft callback runs. The graft registers its root, then throws DuplicateNodeError at the child. The documented collision guarantee requires rejection before any graft node is attached.",
+   "size": "function",
+   "cause": "ID validation and registration are separated by a synchronous callback boundary",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A saved pin can point past the end of the saved child order",
+   "where": "src/snapshot/serialize.ts:42 (serializeNode)",
+   "severity": "low",
+   "scenario": "Set a pin on B at index 1 in a parent ordered [A, B], then invoke A's lifecycle destroy transition as in src/snapshot.test.ts. serialize filters A from the parent's order but copies B's pin as 1. The output has only B at index 0 and disagrees with the deserialized store, which restores B's pin at 0.",
+   "size": "function",
+   "cause": "pin slots are copied before accounting for omitted siblings",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Migrated split groups keep an inherited resize lock after the pane it came from is unlocked",
+   "where": "src/snapshot/migrate/v5.ts:204 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Restore a legacy split whose nested pair contains a resize-locked panel. After migration, unlock that panel with store.setLock(panelId, {}). The generated group still has its own resize lock, so its parent's seam continues treating the group as locked despite all original panes now being unlocked.",
+   "size": "design",
+   "cause": "a descendant's resize lock is copied into independent persistent state",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A migrated strict split accepts a single pane into an empty container",
+   "where": "src/snapshot/migrate/v5.ts:53 (stripConfigFor)",
+   "severity": "low",
+   "scenario": "Restore an empty legacy split with recursive: false, or empty a restored strict split by removing its panes. The old strategy's canAccept required exactly two items. The migrated strip uses maxItems: 2, so it accepts a drop of one pane into the empty container.",
+   "fix": [
+    "src/layout/strip/config.ts",
+    "src/layout/strip/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "an exact-count admission rule is translated into an upper bound",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "An indexed graft throws partway through when a registration listener removes the node being grafted, leaving the graft half-applied",
+   "where": "src/snapshot/graft.ts:103 (graft)",
+   "severity": "medium",
+   "scenario": "A host handling node.registered rejects the newly attached leaf and unregisters it, as structural observers can do. An indexed graft still calls ORDER_GRAFT_ROOT and throws NodeNotFoundError after the registration and removal. With a subtree, continuing the walk under a removed root can throw on a missing parent or attach a child to a replacement with the same ID.",
+   "size": "function",
+   "cause": "traversal and final reorder assume registrations survive synchronous observers",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Split migration leaves nested seams unlocked when the legacy layout's arrangement was locked",
+   "where": "src/snapshot/migrate/v5.ts:199 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save a v4 recursive split containing three visible panes with lock.arrange on its container. Before migration every seam belongs to that container, so the lock prevents resizing from any seam. Migration keeps the lock on the outer strip but gives its synthetic inner strip only a possible resize lock. The inner seam now dispatches against an unlocked container and can write pane sizes.",
+   "size": "function",
+   "cause": "generated groups inherit descendant resize restrictions but omit the source arrange restriction",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -779,13 +1181,20 @@
    "changed": false
   }
  ],
- "reviewAt": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
+ "reviewAt": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
  "fixMoves": [
   {
    "run": 176,
    "after": 5,
    "from": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
    "to": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
+   "changed": true
+  },
+  {
+   "run": 184,
+   "after": 5,
+   "from": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
+   "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "changed": true
   }
  ]

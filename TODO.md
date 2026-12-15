@@ -172,6 +172,17 @@ Still open:
   of the outcome: the `GESTURE_DESCRIPTORS` shape, one table every consumer
   reflects off, so adding an entry updates the matcher and the UI together.
 
+- **Under flow with `raise`, on-screen order and paint depth share `childOrder`.**
+  A raise moves the pane last in the store, and the on-screen order survives
+  only in `StoreContainer`'s `firstSeen` ref (`src/react/Container.tsx`). A
+  reorder drop is computed as a store index, so after a raise, dropping a pane
+  at the on-screen seam before the raised one can name the index it already
+  holds: no `node.reordered` fires and the row doesn't change. The ref isn't in
+  a snapshot either, so a reload paints the panes in depth order. Choose where
+  one of the two orders lives (a placement key for the on-screen slot, or a
+  paint rank kept apart from `childOrder`), then route the drop index and the
+  CSS order through it. [MED] (scour react.container D84)
+
 ## Focus bookkeeping
 
 Nothing open. `strategy.navigate`'s answer is validated now — an id naming a
@@ -255,6 +266,7 @@ for `inner.layout` (2026-11-12). Still open:
   `presets-dnd`'s `:scope > div[data-windease-drag-handle]` and would break
   consumer `.windease-panel > x` selectors, so it was left (2026-10-31).
 - [ ] P3: Strict flatten splits judge fit inside the original slot alone, so a pane sized by a whole-row share (`size: 0.25`) or a row with automatic siblings is refused or admitted wrongly (scour core.split-snapshot D86). A correct check needs the parent row's extent in `SplitStrict` and a simulation of the whole row. (scour core.split-snapshot D86)
+- [ ] P2: **A width-content pane can't both report its natural width and wrap at the width layout gives it.** `.windease-measure--w` is `width: max-content`, so once `hints.maxSize.w` or a gutter drag narrows a `sizing.w: 'content'` pane, its text stays on one unwrapped line and overflows into its neighbor or is clipped, and its content height is measured at that unwrapped width too. Capping the measure box at the pane's width doesn't work: the capped width is reported as natural and the pane never grows back. A fix reads the intrinsic width apart from the box that draws the content (e.g. `observeNatural` takes the max-content width from a probe and the height from the wrapped visible box), across `measure.tsx`, `styles.css`, and `container-host/dom.ts`. (scour react.presets-hooks D98, D104)
 
 ## API vocabulary
 
