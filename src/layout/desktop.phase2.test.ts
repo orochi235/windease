@@ -161,6 +161,58 @@ describe('desktop window depth', () => {
     expect(placementOf(s, 'front')).toMatchObject({ minimized: true, cell });
   });
 
+  it('keeps pinned and unpinned shelf icons in their cells when changing window depth', () => {
+    const { click, layoutOf } = harness(shelfStrategy as Inner);
+    const s = desktop({ controls: ['depth'] }, [
+      { id: 'back' },
+      { id: 'pinned-icon', placement: { icon: true } },
+      { id: 'icon', placement: { icon: true } },
+      { id: 'front' },
+    ]);
+    s.setAllowsPinning(Z, true);
+    s.setPinned(asNodeId('pinned-icon'), 1);
+    const before = layoutOf(s).placements;
+    expect(before.get('pinned-icon')).toBeDefined();
+    expect(before.get('icon')).toBeDefined();
+
+    click(s, 'desktop:depth:back');
+    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual([
+      'front',
+      'pinned-icon',
+      'icon',
+      'back',
+    ]);
+    const after = layoutOf(s).placements;
+    expect(after.get('pinned-icon')).toEqual(before.get('pinned-icon'));
+    expect(after.get('icon')).toEqual(before.get('icon'));
+    expect(s.getPinnedIndex(asNodeId('pinned-icon'))).toBe(1);
+  });
+
+  it('toggles depth from the live order with the same published geometry', () => {
+    const { strategy, affordance } = harness();
+    const options = { controls: ['depth'] };
+    const s = desktop(
+      options,
+      [{ id: 'back' }, { id: 'front' }],
+      new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() }),
+    );
+    s.flushNow();
+    const affordanceId = 'desktop:depth:front';
+    const input = {
+      event: { affordanceId, kind: 'click', payload: {} } as const,
+      affordance: affordance(s, affordanceId),
+      store: s,
+      parentId: Z,
+      container: CONTAINER,
+      options,
+      items: s.getChildren(Z).map(nodeToLayoutItem),
+    };
+    dispatchStrategyAffordance(strategy, input);
+    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['front', 'back']);
+    dispatchStrategyAffordance(strategy, input);
+    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['back', 'front']);
+  });
+
   it('preserves move-locked cascade positions while changing stacking order', () => {
     const { strategy } = harness();
     const s = desktop({ controls: ['depth'] }, [
@@ -246,6 +298,41 @@ describe('desktop window depth', () => {
 });
 
 describe('desktop gesture placement', () => {
+  it('does not expose a title move handle for a move-locked window', () => {
+    const { layoutOf } = harness();
+    const s = desktop({ drag: true }, [{ id: 'locked' }, { id: 'open' }]);
+    s.setLock(asNodeId('locked'), { move: true });
+    const handles = layoutOf(s).affordances.map(({ id }) => id);
+    expect(handles).toContain('desktop:drag:open');
+    expect(handles).not.toContain('desktop:drag:locked');
+  });
+
+  it('respects a new drag override when a stale title affordance dispatches', () => {
+    const { strategy } = harness();
+    const a = asNodeId('a');
+    const s = desktop(
+      { drag: true },
+      [{ id: a, placement: { x: 20, y: 30 } }],
+      new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() }),
+    );
+    s.flushNow();
+    const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    host.layout();
+    const event = {
+      affordanceId: 'desktop:drag:a',
+      kind: 'drag',
+      payload: { dx: 15, dy: 25 },
+    } as const;
+    s.setPlacement(a, 'drag', false);
+    host.dispatchAffordance(event);
+    expect(s.getPlacement(a)).toMatchObject({ x: 20, y: 30 });
+    s.setPlacement(a, 'drag', 'y');
+    host.dispatchAffordance(event);
+    expect(s.getPlacement(a)).toMatchObject({ x: 20, y: 55 });
+    host.destroy();
+  });
+
   it.each(['desktop:drag:a', 'desktop:resize:e:a'])(
     'holds a cascaded move-locked peer after %s',
     (affordanceId) => {
@@ -1354,6 +1441,25 @@ describe('desktop resize and icon frame regressions', () => {
     expect(layoutOf(store, viewport).placements.get('b')).toMatchObject({ x: 0, y: 0, w: 290 });
     drag(store, 'desktop:resize:e:b', -20, 0, viewport);
     expect(layoutOf(store, viewport).placements.get('b')).toMatchObject({ x: 0, y: 0, w: 270 });
+  });
+
+  it('keeps both move-locked windows in place while resizing a wrapped cascade slot', () => {
+    const { layoutOf, drag } = harness();
+    const s = desktop({ wrap: true, resizable: true }, [
+      { id: 'a', w: 100 },
+      { id: 'b', w: 290 },
+      { id: 'c', w: 100 },
+    ]);
+    s.setLock(asNodeId('b'), { move: true });
+    s.setLock(asNodeId('c'), { move: true });
+    const viewport = { w: 300, h: 300 };
+    const before = layoutOf(s, viewport).placements;
+    expect(before.get('b')).toMatchObject({ x: 0, y: 0, w: 290 });
+    expect(before.get('c')).toMatchObject({ x: 24, y: 24 });
+    drag(s, 'desktop:resize:e:b', -20, 0, viewport);
+    const after = layoutOf(s, viewport).placements;
+    expect(after.get('b')).toMatchObject({ x: 0, y: 0, w: 270 });
+    expect(after.get('c')).toEqual(before.get('c'));
   });
 
   it('leaves the clamped source coordinates of a move-locked window unchanged', () => {
