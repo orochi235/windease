@@ -50,6 +50,23 @@ const widths = (host: ContainerHost) => [
 const dragging = (taken: boolean): CollapseDrag => ({ ids: [DOC], accepts: () => taken });
 
 describe('ContainerHost with a collapse policy', () => {
+  it('reattaches without the destroyed binding’s preview or drag', () => {
+    const { store, host } = scene(collapse({ to: 24, dragTo: 140 }));
+    store.moveNode(TOOL, MAIN);
+    host.setDrag(dragging(true));
+    host.setPreview({ insertId: DOC, insertIndex: 1, cursor: { x: 100, y: 20 } });
+    expect(host.layout().placements.has(DOC)).toBe(true);
+    expect(widths(host)[0]).toBe(140);
+
+    host.destroy();
+    host.attach();
+
+    expect(host.layout().placements.has(DOC)).toBe(false);
+    expect(host.layout().isPreview).toBe(false);
+    expect(widths(host)).toEqual([24, 976]);
+    host.destroy();
+  });
+
   it('previews an incoming empty group at the same collapsed extent as the drop', () => {
     const { store, host } = scene(collapse({ to: 24 }));
     const other = asNodeId('other');

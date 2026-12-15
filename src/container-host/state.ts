@@ -12,7 +12,7 @@ import type {
   Size,
   StrategyRegistry,
 } from '../layout-types.js';
-import type { ContainerCap, NodeId } from '../node.js';
+import type { ContainerCap, Node, NodeId } from '../node.js';
 import { SPLIT_STRATEGY_ID, type Store } from '../store/index.js';
 import { containerStateFor } from '../tear.js';
 import { IDENTITY_VIEW, type View } from '../view.js';
@@ -103,8 +103,11 @@ export function republish(s: HostState): void {
   invalidate(s);
 }
 
-export function visibleItems(s: HostState): LayoutItem[] {
-  return getPublishedChildren(s.store, s.parentId)
+export function visibleItems(
+  s: HostState,
+  children: readonly Node[] = getPublishedChildren(s.store, s.parentId),
+): LayoutItem[] {
+  return children
     .filter((child) => child.lifecycle.state === 'visible')
     .map((child) => childToLayoutItem(s.store, child, s.drag ?? undefined, s.natural));
 }

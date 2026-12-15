@@ -15,6 +15,7 @@ import { useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
+import { placementScroll } from './placement-scroll.js';
 import { registerElementMeasurement, useGeometryRegistry } from './useGeometrySource.js';
 
 const NO_SUBSCRIPTION = () => () => {};
@@ -221,34 +222,7 @@ export function usePublishGeometry(
             )
           : undefined;
       const placedBox = slot?.getBoundingClientRect();
-      const parentId = node?.membership?.parentId;
-      const parentShell =
-        parentId !== undefined &&
-        slot?.parentElement?.closest(
-          `[data-node="${CSS.escape(parentId)}"], [data-node-container="${CSS.escape(parentId)}"]`,
-        );
-      const slotPosition = slot && win?.getComputedStyle(slot).position;
-      const containingBlock =
-        slot && 'offsetParent' in slot && (slotPosition === 'absolute' || slotPosition === 'fixed')
-          ? (slot as HTMLElement).offsetParent
-          : null;
-      let scrollXInsideParent = 0;
-      let scrollYInsideParent = 0;
-      if (parentShell) {
-        for (
-          let ancestor = slot?.parentElement;
-          ancestor && ancestor !== parentShell;
-          ancestor = ancestor.parentElement
-        ) {
-          // An out-of-flow slot skips scrollers between it and its containing block.
-          if (containingBlock && !ancestor.contains(containingBlock)) continue;
-          const { scrollLeft, scrollTop } = ancestor;
-          if (scrollLeft === 0 && scrollTop === 0) continue;
-          const { a, b, c, d } = elementTransform(ancestor);
-          scrollXInsideParent += a * scrollLeft + c * scrollTop;
-          scrollYInsideParent += b * scrollLeft + d * scrollTop;
-        }
-      }
+      const slotScroll = slot ? placementScroll(slot, node?.membership?.parentId) : null;
       // A measured origin already contains the view and any scroll above the
       // shell. An origin provided by a placing parent can be ahead of a CSS
       // transition; keep its slot position and add the shell's actual inset.
@@ -260,10 +234,10 @@ export function usePublishGeometry(
         const followSlot = selfRect && placedBox && (placedBox.width > 0 || placedBox.height > 0);
         originX =
           project.x +
-          (followSlot ? selfRect.x - placedBox.x - scrollXInsideParent : (win?.scrollX ?? 0));
+          (followSlot ? selfRect.x - placedBox.x - (slotScroll?.x ?? 0) : (win?.scrollX ?? 0));
         originY =
           project.y +
-          (followSlot ? selfRect.y - placedBox.y - scrollYInsideParent : (win?.scrollY ?? 0));
+          (followSlot ? selfRect.y - placedBox.y - (slotScroll?.y ?? 0) : (win?.scrollY ?? 0));
       }
       const localX = left - layout.scroll.x * addScroll;
       const localY = top - layout.scroll.y * addScroll;

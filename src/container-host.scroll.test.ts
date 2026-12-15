@@ -26,6 +26,25 @@ function seeded() {
 }
 
 describe('ContainerHost — scroll', () => {
+  it('copies a reused scroll point and publishes the next offset separately', () => {
+    const { host } = seeded();
+    const point = { x: 10, y: 20 };
+    host.setScroll(point);
+    const first = host.layout();
+    const updates: unknown[] = [];
+    const unsubscribe = host.subscribe(() => updates.push(host.layout().scroll));
+
+    point.x = 30;
+    expect(first.scroll).toEqual({ x: 10, y: 20 });
+    host.setScroll(point);
+
+    expect(host.layout()).not.toBe(first);
+    expect(updates).toEqual([{ x: 30, y: 20 }]);
+    expect(first.scroll).toEqual({ x: 10, y: 20 });
+    unsubscribe();
+    host.destroy();
+  });
+
   it('reports no scroll until told otherwise', () => {
     const { host } = seeded();
     expect(host.layout().scroll).toEqual({ x: 0, y: 0 });
