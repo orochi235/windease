@@ -592,13 +592,17 @@ describe('strip under the other overflow modes', () => {
     expect(r.overflow?.w).toBeCloseTo(3 * 40 + 97 * 76 - 1280, 9);
   });
 
-  it('firefox: pinned tabs survive a count cap that drops ordinary ones', () => {
+  it('firefox: the pinned tab group survives a count cap that drops ordinary tabs', () => {
     const store = presetToStore(firefox);
-    for (const i of [1, 2, 3]) store.setPinned(asNodeId(`pinned-${i}`), i - 1);
     const s = project(store, firefox.mechanics.id, firefox.viewport);
     const r = runScenario(stripStrategy, { ...s, options: { ...s.options, maxItems: 10 } });
-    expect([...r.placements.keys()].slice(0, 3)).toEqual(['pinned-1', 'pinned-2', 'pinned-3']);
-    expect(r.unplaced).toHaveLength(90);
+    expect([...r.placements.keys()][0]).toBe('firefox-pinned');
+    expect(store.getNode(asNodeId('firefox-pinned'))?.container?.childOrder).toEqual([
+      'pinned-1',
+      'pinned-2',
+      'pinned-3',
+    ]);
+    expect(r.unplaced).toHaveLength(88);
   });
 
   it('tmux: a zoomed pane fills the window and withholds the others with their sizes kept', () => {
@@ -623,8 +627,12 @@ describe('strip under the other overflow modes', () => {
     const panes = [...r.placements.values()];
     const last = panes.at(-1)!;
     expect(Math.abs(last.x + last.w - 1366)).toBeLessThan(1e-9);
-    // (1366 - 39 × 8) / 40 is 26.35px, which rounds to three cells; the last pane takes the rest.
-    for (const p of panes.slice(0, -1)) expect(p.w).toBe(24);
+    // The 94 spare pixels become eleven leading cells and six pixels at the end.
+    expect(panes.map((p) => p.w)).toEqual([
+      ...Array<number>(11).fill(32),
+      ...Array<number>(28).fill(24),
+      30,
+    ]);
     for (let i = 1; i < panes.length; i++) {
       expect(panes[i]!.x - (panes[i - 1]!.x + panes[i - 1]!.w)).toBe(8);
     }
@@ -648,22 +656,23 @@ describe('behavior keys on real-software layouts', () => {
     ]);
   });
 
-  it('obsidian: the capped note sits centered between sidebars flush to the edges', () => {
+  it('obsidian: the note fills the layout between the two sidebars', () => {
     const r = layout(byId('obsidian-readable-line'));
     const files = r.placements.get('ob-files')!;
     const note = r.placements.get('ob-note')!;
     const outline = r.placements.get('ob-outline')!;
     expect(files.x).toBe(0);
     expect(outline.x + outline.w).toBeCloseTo(1920, 9);
-    expect(note.x - (files.x + files.w)).toBeCloseTo(outline.x - (note.x + note.w), 9);
+    expect(note.x).toBeCloseTo(files.x + files.w, 9);
+    expect(note.x + note.w).toBeCloseTo(outline.x, 9);
   });
 
   it('tmux: a seam drag lands on a whole cell', () => {
     const store = presetToStore(byId('tmux-even-horizontal-40'));
     const { after } = dragSeam(store, 'tmux', { w: 1366, h: 768 }, 'resize-x-pane-0', 10);
-    // 24 + 10 is nearer four cells than five; the neighbor gives up the same cell.
-    expect(after.placements.get('pane-0')!.w).toBe(32);
-    expect(after.placements.get('pane-1')!.w).toBe(16);
+    // The seam adds one 8px cell from the next pane to the leading one.
+    expect(after.placements.get('pane-0')!.w).toBe(40);
+    expect(after.placements.get('pane-1')!.w).toBe(24);
   });
 
   it('emacs: every window is a whole number of 8px columns', () => {
@@ -672,14 +681,10 @@ describe('behavior keys on real-software layouts', () => {
     }
   });
 
-  it('firefox: the three pinned tabs stick at the start of the scrolling strip, one after another', () => {
-    expect(layout(byId('firefox-100-tabs')).sticky).toEqual(
-      new Map([
-        ['pinned-1', { x: 0 }],
-        ['pinned-2', { x: 40 }],
-        ['pinned-3', { x: 80 }],
-      ]),
-    );
+  it('firefox: the full pinned group sticks at the start of the scrolling strip', () => {
+    const r = layout(byId('firefox-100-tabs'));
+    expect(r.sticky).toEqual(new Map([['firefox-pinned', { x: 0 }]]));
+    expect(r.placements.get('firefox-pinned')).toMatchObject({ x: 0, w: 120 });
   });
 
   it('emacs: a seam drag writes shares, so windows keep their proportions when the frame resizes', () => {

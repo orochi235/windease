@@ -45,7 +45,7 @@ export const ACME_PRESETS: Preset[] = [
       mechanics: {
         id: 'acme',
         strategy: 'strip',
-        config: { axis: 'y', gap: 1, resizeMode: 'neighbor' },
+        config: { axis: 'y', gap: 1, resizeMode: 'neighbor', reorder: 'handle' },
         item: { hints: { minSize: h(ACME_TAG) } },
       },
       data: {

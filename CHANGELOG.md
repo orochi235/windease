@@ -42,6 +42,8 @@ section below.
   siblings that did not resize. Scroll panes with no maximum can grow past
   the viewport.
 - Strip seam bounds stop before an unplaced pane would replace a displayed one.
+- Stepped Strip layouts distribute spare whole cells among the leading flexible
+  panes and put the final partial cell at the end of the run.
 - Grid seam handles stay aligned with visible tracks and clamp spans to places
   the pane can reach. Compact grid previews check the span at its landing row.
   Shelf packing favors an upright item on the next shelf when rotating it
