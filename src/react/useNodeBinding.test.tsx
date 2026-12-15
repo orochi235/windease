@@ -223,6 +223,7 @@ describe('useNodeBinding', () => {
           <Panel
             id={panel}
             parentId={parentId}
+            lock={{ resize: true }}
             {...(hostsChildren ? { container: { strategyId: 'strip' } } : {})}
           />
         </Provider>
@@ -236,6 +237,7 @@ describe('useNodeBinding', () => {
       expect(store.getNodeTruth(panel)?.meta?.__windease_jsxOwner).toBe(owner);
       expect(store.getNodeTruth(panel)?.lifecycle.state).toBe('visible');
       expect(store.getNodeTruth(panel)?.container !== undefined).toBe(hostsChildren);
+      expect(store.isLocked(panel, 'resize')).toBe(true);
     },
   );
 

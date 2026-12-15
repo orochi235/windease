@@ -541,19 +541,25 @@ describe('lock — declarative `pinned` reconcile skips under lock.arrange', () 
 
   it('an imperative unlock re-runs the pending `pinned` reconcile with no other render trigger', () => {
     const store = new Store();
-    render(
+    const view = (arrange: boolean) => (
       <Provider store={store}>
-        <Zone id={asNodeId('z')} strategyId="grid" config={{ cols: 1 }} lock={{ arrange: true }}>
+        <Zone id={asNodeId('z')} strategyId="grid" config={{ cols: 1 }} lock={{ arrange }}>
           <Panel id={asNodeId('a')} />
           <Panel id={asNodeId('p')} pinned={0} />
         </Zone>
-      </Provider>,
+      </Provider>
     );
+    const { rerender } = render(view(true));
     expect(store.getPinnedIndex(asNodeId('p'))).toBeNull();
     act(() => {
       store.setLock(asNodeId('z'), { arrange: false });
     });
     expect(store.getPinnedIndex(asNodeId('p'))).toBe(0);
     expect(store.getContainerView(asNodeId('z'))?.childOrder?.[0]).toBe(asNodeId('p'));
+    rerender(view(true));
+    expect(store.isLocked(asNodeId('z'), 'arrange')).toBe(false);
+    rerender(view(false));
+    rerender(view(true));
+    expect(store.isLocked(asNodeId('z'), 'arrange')).toBe(true);
   });
 });

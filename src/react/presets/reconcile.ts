@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { NodeId, Store } from '../../index.js';
+import type { Node, NodeId, Store } from '../../index.js';
 import { reconcileHints, reconcilePlacement } from '../../index.js';
+import { type LockSet, resolveLock } from '../../lock.js';
 import { assertPlacementProp } from '../../reconcile.js';
+import { sameConfig } from '../../same-config.js';
 import { notifyOrHold } from '../renderWrites.js';
 import { JSX_OWNER_META_KEY } from '../useNodeBinding.js';
 import type { CommonBindingProps } from './props.js';
@@ -30,15 +32,26 @@ export function reconcileStrategy(store: Store, id: NodeId, next: string, prev: 
 }
 
 export function usePresetReconciler(props: CommonBindingProps, controlledPlacement = false) {
-  const declaredLock = useRef(false);
+  const declaredLock = useRef<
+    { lifecycle: Node['lifecycle']; lock: LockSet | undefined } | undefined
+  >(undefined);
   const declaredRender = useRef(props.hints?.render);
   const declaredPlacement = useRef<{ store: Store; id: NodeId; keys: string[] } | undefined>(
     undefined,
   );
   const reconcileLock = (store: Store, id: NodeId) => {
-    if (props.lock !== undefined) store.setLock(id, props.lock);
-    else if (declaredLock.current) store.setLock(id, false);
-    declaredLock.current = props.lock !== undefined;
+    const node = store.getNodeTruth(id);
+    if (!node) return;
+    const lock = props.lock === undefined ? undefined : resolveLock(node, props.lock);
+    const before = declaredLock.current;
+    const sameNode = before?.lifecycle === node.lifecycle;
+    // An imperative lock change can cause a preset render and unblock a pin.
+    // Reapply the declaration only when it changes or a record is registered again.
+    if (sameNode && sameConfig(before.lock, lock)) return;
+    declaredLock.current = { lifecycle: node.lifecycle, lock };
+    if (lock !== undefined || (sameNode && before.lock !== undefined)) {
+      store.setLock(id, lock ?? false);
+    }
   };
   const reconcile = (store: Store, id: NodeId) => {
     assertPlacementProp(id, props.placement);
