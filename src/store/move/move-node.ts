@@ -5,6 +5,7 @@ import { trace } from '../../trace.js';
 import {
   assertUnlocked,
   clampIndex,
+  configKey,
   isDescendantOf,
   requireNode,
   type StoreCore,
@@ -79,9 +80,15 @@ function moveOne(
   if (fromParentId === newParentId) {
     // Same-parent moves keep their existing move permissions.
     const index = at ?? fromContainer.childOrder.length - 1;
+    const previousSelection = configKey(fromContainer.config, 'activeId');
     reorderInParent(c, id, index, { ...opts, force: true });
     opts?.[APPLY_DOCK_METADATA]?.(id);
-    if (opts?.[STACK_ARRIVAL] === true) showArrival(c, newParentId, id, 'moved', true);
+    if (
+      opts?.[STACK_ARRIVAL] === true &&
+      configKey(c.nodes.get(newParentId)?.container?.config, 'activeId') === previousSelection
+    ) {
+      showArrival(c, newParentId, id, 'moved', true);
+    }
     return;
   }
   const events = c.store.events;
@@ -118,6 +125,7 @@ function moveOne(
   if (arrival) applyPlacementPatch(c, id, arrival);
   opts?.[APPLY_DOCK_METADATA]?.(id);
 
+  const previousSelection = configKey(c.nodes.get(newParentId)?.container?.config, 'activeId');
   const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
   events.emit('node.moved', { id, fromParentId, toParentId: newParentId, fromIndex, toIndex });
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
@@ -131,7 +139,11 @@ function moveOne(
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });
-  if (opts?.[STACK_ARRIVAL] !== false) {
+  if (
+    opts?.[STACK_ARRIVAL] !== false &&
+    (opts?.[STACK_ARRIVAL] !== true ||
+      configKey(c.nodes.get(newParentId)?.container?.config, 'activeId') === previousSelection)
+  ) {
     showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);
   }
 }

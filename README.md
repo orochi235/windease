@@ -473,7 +473,9 @@ The policy is asked about a child each time its parent is laid out, and only
 about a child that is a container with nothing to lay out: no children, or
 every child hidden. It returns `{ extent }` to hold the container at that many
 main-axis pixels, `null` to leave it as it is, or `undefined` to defer to the
-built-in, which leaves it as it is too.
+built-in, which leaves it as it is too. Use `input.parentId` for rules tied to
+a parent. During previews and strict splits it identifies the proposed parent
+before the Store has moved the pane.
 
 The two built-ins are policies themselves:
 

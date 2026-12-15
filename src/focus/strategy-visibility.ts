@@ -89,7 +89,7 @@ export function shownChildren(
     if (settlePins && typeof item.placement?.pinned === 'number') item.placement.pinned = index;
     const measured = natural?.get(id);
     if (measured && item.hints?.sizing) item.natural = measured;
-    const held = resolveLiveCollapse({ store, id }, omitted);
+    const held = resolveLiveCollapse({ store, id, parentId: parent.id }, omitted);
     if (held) item.collapse = held;
     return [item];
   });

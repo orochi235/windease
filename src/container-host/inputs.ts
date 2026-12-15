@@ -104,7 +104,7 @@ export function collapseKey(s: HostState): string {
   const drag = s.drag;
   const heldChildren: [string, number][] = [];
   for (const child of s.store.getChildrenTruth(s.parentId)) {
-    const input = { store: s.store, id: child.id };
+    const input = { store: s.store, id: child.id, parentId: s.parentId };
     const held = resolveCollapse(drag ? { ...input, drag } : input);
     if (held) heldChildren.push([child.id, held.extent]);
   }

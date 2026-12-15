@@ -739,4 +739,13 @@ export interface FloatHook<TState = unknown> {
   /** The container's next state once child `id` docks out of it, for a
    *  strategy that keeps positions there. Pure. */
   release?(input: { id: string; state: TState }): TState;
+  /** Relabel a floating slot when a wrapper replaces its pane in the same
+   *  parent. A strategy with anchored slots can keep the anchor as well as
+   *  its current position. Undefined leaves the state unchanged. */
+  replace?(input: {
+    id: string;
+    incumbent: LayoutItem;
+    state: TState;
+    options: Record<string, unknown>;
+  }): TState | undefined;
 }

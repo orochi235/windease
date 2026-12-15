@@ -127,7 +127,14 @@ export function currentState(
 export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undefined {
   const node = s.store.getNodeTruth(id);
   if (!node || node.membership?.parentId === s.parentId) return undefined;
-  const item = childToLayoutItem(s.store, node, s.drag ?? undefined, s.natural);
+  const item = childToLayoutItem(
+    s.store,
+    node,
+    s.drag ?? undefined,
+    s.natural,
+    undefined,
+    s.parentId,
+  );
   if (item.placement) delete item.placement.cell;
   return item;
 }
