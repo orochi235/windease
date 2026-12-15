@@ -152,16 +152,18 @@ describe('keymap', () => {
     const id = asNodeId('flow');
     const { getByRole } = render(
       <Provider store={store}>
-        <GeometryProvider>
-          <FocusProvider>
-            <Zone
-              id={id}
-              hints={{ render: 'flow' }}
-              style={{ display: 'flex' }}
-              renderImperative={(node) => node.id}
-            />
-          </FocusProvider>
-        </GeometryProvider>
+        <StrategyRegistryProvider strategies={{}}>
+          <GeometryProvider>
+            <FocusProvider>
+              <Zone
+                id={id}
+                hints={{ render: 'flow' }}
+                style={{ display: 'flex' }}
+                renderImperative={(node) => node.id}
+              />
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
       </Provider>,
     );
     await act(async () => {
