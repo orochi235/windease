@@ -92,6 +92,97 @@ describe('Store — moveNodes', () => {
     },
   );
 
+  it.each(['single', 'batch'] as const)('rejects a %s move into a destroyed parent', (mode) => {
+    const s = seeded();
+    const child = id('a');
+    const destination = id('dst');
+    s.getNodeTruth(destination)!.lifecycle.send('destroy');
+    const move = () =>
+      mode === 'single' ? s.moveNode(child, destination) : s.moveNodes([child], destination);
+
+    expect(move).toThrow('target dst is destroyed');
+    expect(s.getParentTruth(child)?.id).toBe(id('src'));
+    expect(order(s, id('src'))).toEqual(['a', 'b', 'c', 'd']);
+    expect(s.getNodeTruth(child)?.membership?.transit.state).toBe('idle');
+  });
+
+  it.each(['single', 'batch'] as const)(
+    'preserves a cell assigned during the claiming transition of a %s move',
+    (mode) => {
+      const s = seeded();
+      const child = id('a');
+      const destination = id('dst');
+      const assignedCell = { col: 1, row: 0 };
+      s.patchPlacement(child, { cell: { col: 5, row: 1 } });
+      let claimingParent: NodeId | undefined;
+      s.events.on('node.transitioned', ({ id, machine, to }) => {
+        if (id === child && machine === 'transit' && to === 'claiming') {
+          claimingParent = s.getParentTruth(child)?.id;
+          s.patchPlacement(child, { cell: assignedCell });
+        }
+      });
+
+      if (mode === 'single') s.moveNode(child, destination);
+      else s.moveNodes([child, id('b')], destination);
+
+      expect(claimingParent).toBe(destination);
+      expect(s.getPlacement(child).cell).toEqual(assignedCell);
+    },
+  );
+
+  it('stops reporting the original reorder after a listener changes the batch order', () => {
+    const s = seeded();
+    const src = id('src');
+    const a = id('a');
+    const b = id('b');
+    const events: string[] = [];
+    s.events.on('node.reordered', ({ id, fromIndex, toIndex }) => {
+      events.push(`${id}: ${fromIndex} → ${toIndex}`);
+      if (id === a && fromIndex === 0) s.setChildOrder(src, ['c', 'd', 'b', 'a'].map(asNodeId));
+    });
+
+    s.moveNodes([a, b], src, 2);
+
+    expect(order(s, src)).toEqual(['c', 'd', 'b', 'a']);
+    expect(events).toEqual(['a: 0 → 2', 'b: 3 → 2', 'a: 2 → 3']);
+  });
+
+  it.each(['hidden', 'destroyed'] as const)(
+    'keeps the stack selected when only a %s arrival remains',
+    (state) => {
+      const s = seeded();
+      const destination = id('dst');
+      const first = id('a');
+      s.setStrategy(destination, 'stack');
+      s.updateContainerConfig(destination, { show: 'dropped', activeId: 'y' });
+      if (state === 'hidden') s.hideNode(first);
+      else
+        s.events.on('node.moved', ({ id }) => {
+          if (id === first) s.getNodeTruth(first)?.lifecycle.send('destroy');
+        });
+
+      s.moveNodes([first], destination);
+
+      expect(s.getNodeTruth(first)?.lifecycle.state).toBe(state);
+      expect(s.getNodeTruth(destination)?.container?.config).toMatchObject({ activeId: 'y' });
+    },
+  );
+
+  it('selects a later visible batch arrival after a hidden one', () => {
+    const s = seeded();
+    const destination = id('dst');
+    const first = id('a');
+    const second = id('b');
+    s.setStrategy(destination, 'stack');
+    s.updateContainerConfig(destination, { show: 'dropped', activeId: 'y' });
+    s.hideNode(first);
+
+    s.moveNodes([first, second], destination);
+
+    expect(s.getNodeTruth(first)?.lifecycle.state).toBe('hidden');
+    expect(s.getNodeTruth(destination)?.container?.config).toMatchObject({ activeId: second });
+  });
+
   it('finishes a pinned reorder when an observer starts a resize lock', () => {
     const store = new Store();
     const parent = asNodeId('parent');

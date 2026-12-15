@@ -1,5 +1,5 @@
 import { CycleError, InvariantViolationError } from '../../errors.js';
-import type { NodeId } from '../../node.js';
+import type { Node, NodeId } from '../../node.js';
 import { placeRespectingPins } from '../../pinning.js';
 import { trace } from '../../trace.js';
 import {
@@ -58,13 +58,7 @@ function moveOne(
   if (id === newParentId || isDescendantOf(c, newParentId, id)) {
     throw new CycleError(id, newParentId);
   }
-  if (!newParent.container) {
-    throw new InvariantViolationError(
-      'parent-not-container',
-      `target ${newParentId} has no container capability`,
-      { newParentId, id },
-    );
-  }
+  assertMoveTarget(newParent, id);
 
   const fromParentId = node.membership.parentId;
   const fromContainer = c.nodes.get(fromParentId)?.container;
@@ -99,6 +93,7 @@ function moveOne(
 
   const sourceOrder = c.nodes.get(fromParentId)?.container?.childOrder ?? fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
+  const carriedCell = c.nodes.get(id)?.membership?.placement.cell;
   // Remove from old parent
   const reportSource = stageChildOrder(
     c,
@@ -121,7 +116,12 @@ function moveOne(
 
   advanceTransit(c, transit, 'beginClaim');
 
-  if (!(arrival && 'cell' in arrival)) releaseCell(c, id);
+  if (
+    !(arrival && 'cell' in arrival) &&
+    c.nodes.get(id)?.membership?.placement.cell === carriedCell
+  ) {
+    releaseCell(c, id);
+  }
   if (arrival) applyPlacementPatch(c, id, arrival);
   opts?.[APPLY_DOCK_METADATA]?.(id);
 
@@ -145,6 +145,25 @@ function moveOne(
       configKey(c.nodes.get(newParentId)?.container?.config, 'activeId') === previousSelection)
   ) {
     showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);
+  }
+}
+
+/** Match the destination requirements of child registration and rehome. */
+export function assertMoveTarget(target: Node, sourceId?: NodeId): void {
+  const context = { newParentId: target.id, ...(sourceId === undefined ? {} : { id: sourceId }) };
+  if (!target.container) {
+    throw new InvariantViolationError(
+      'parent-not-container',
+      `target ${target.id} has no container capability`,
+      context,
+    );
+  }
+  if (target.lifecycle.state === 'destroyed') {
+    throw new InvariantViolationError(
+      'move-destroyed-parent',
+      `target ${target.id} is destroyed`,
+      context,
+    );
   }
 }
 

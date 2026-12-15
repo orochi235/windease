@@ -222,21 +222,22 @@ export function showArrival(
   id: NodeId,
   how: 'moved' | 'registered' = 'moved',
   stacked = false,
-): void {
+): boolean {
   const child = c.nodes.get(id);
   if (
     child?.membership?.parentId !== parentId ||
     child.lifecycle.state === 'hidden' ||
     child.lifecycle.state === 'destroyed'
   )
-    return;
+    return false;
   const container = c.nodes.get(parentId)?.container;
   const config = container && arrivalConfig(container, id, stacked);
-  if (!config) return;
+  if (!config) return false;
   if (how === 'registered' && c.populating.has(parentId)) {
     trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
-    return;
+    return false;
   }
   c.store.updateContainerConfig(parentId, config, { force: true });
   trace('store', `show: ${id} in ${parentId} (dropped)`);
+  return true;
 }
