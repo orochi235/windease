@@ -296,7 +296,8 @@ describe('focus successor', () => {
     store.setStrategy(root, 'floating-pages');
     store.updateContainerConfig(root, { inner: { pages: 2, inner: { cols: 2 } } });
     store.patchPlacement(id('logs'), { page: 1 });
-    store.patchPlacement(id('palette'), { floating: true, size: { w: 80, h: 40 } });
+    store.patchPlacement(id('palette'), { floating: true });
+    store.setHints(id('palette'), { preferredSize: { w: 80, h: 40 } });
     const strategy = floatingStrategy(pageStrategy(gridStrategy));
     const host = new ContainerHost(store, root, new Map([['floating-pages', strategy as never]]));
     host.setViewport({ w: 320, h: 100 });
@@ -351,7 +352,14 @@ describe('focus successor', () => {
       }),
     );
     store.registerNode(createNode({ id: editor, parentId: group, focus: true }));
-    store.registerNode(createNode({ id: logs, parentId: root, focus: true }));
+    store.registerNode(
+      createNode({
+        id: logs,
+        parentId: root,
+        focus: true,
+        hints: { preferredSize: { w: 80, h: 40 } },
+      }),
+    );
     for (const id of [group, editor, logs]) store.showNode(id);
     const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
     host.setViewport({ w: 320, h: 100 });
