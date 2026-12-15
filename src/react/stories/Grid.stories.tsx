@@ -4,6 +4,8 @@ import type { Story } from '@ladle/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LayoutItem, NodeId } from '../../index.js';
 import { asNodeId, createNode, gridStrategy, gridTiling, Store } from '../../index.js';
+import { gridGeometry } from '../../layout/grid/geometry.js';
+import { projectContainerChildren } from '../../layout-node-adapter.js';
 import {
   type ChromeMap,
   Container,
@@ -262,13 +264,16 @@ const ELEMENTS: readonly [string, number, number][] = [
 
 const TABLE = asNodeId('periodic-table');
 const LAST_PERIOD_ROW = 2;
+const TABLE_VIEWPORT = { w: 760, h: 150 };
+const TABLE_CONFIG = { cols: 18, gap: 4, padding: 8 };
+const DEFAULT_CELL = { target: asNodeId('ne'), col: '17', row: '1' };
 
 function periodicStore(): Store {
   const s = new Store();
   s.registerNode(
     createNode({
       kind: 'zone',
-      container: { strategyId: 'grid', config: { cols: 18, gap: 4, padding: 8 } },
+      container: { strategyId: 'grid', config: TABLE_CONFIG },
       id: TABLE,
     }),
   );
@@ -329,9 +334,9 @@ export const PeriodicTable: Story = () => {
     void generation;
     return periodicStore();
   }, [generation]);
-  const [target, setTarget] = useState(asNodeId('ne'));
-  const [col, setCol] = useState(17);
-  const [row, setRow] = useState(0);
+  const [target, setTarget] = useState(DEFAULT_CELL.target);
+  const [colSelection, setCol] = useState(DEFAULT_CELL.col);
+  const [rowSelection, setRow] = useState(DEFAULT_CELL.row);
 
   return (
     <Provider key={generation} store={store}>
@@ -341,21 +346,24 @@ export const PeriodicTable: Story = () => {
             className="gc-controls"
             onSubmit={(e) => {
               e.preventDefault();
+              if (colSelection === '' || rowSelection === '') return;
+              const col = Number(colSelection);
+              const row = Number(rowSelection);
               const children = store.getChildren(TABLE);
-              const previous = store.getNode(target)?.membership?.placement.cell as
-                | { col: number; row: number }
-                | undefined;
-              const changingCell = previous?.col !== col || previous.row !== row;
-              const occupied = children.some((child) => {
-                const cell = child.membership?.placement.cell as
-                  | { col: number; row: number }
-                  | undefined;
-                return child.id !== target && cell?.col === col && cell.row === row;
-              });
+              const { items } = projectContainerChildren(store, TABLE);
+              const { cells } = gridGeometry(items, TABLE_VIEWPORT, TABLE_CONFIG);
+              const occupant = [...cells].find(
+                ([id, cell]) => id !== target && cell.col === col && cell.row === row,
+              );
               store.transact(() => {
-                // Explicit cells reserve in child order. Give an existing
-                // occupant priority over an element arriving at its cell.
-                if (changingCell && occupied) store.reorderInParent(target, children.length - 1);
+                if (occupant) {
+                  // Keep the occupant's rendered cell even if it arrived by flow.
+                  const incumbent = asNodeId(occupant[0]);
+                  if (!store.getPlacement(incumbent)?.cell) {
+                    store.patchPlacement(incumbent, { cell: { col, row } });
+                  }
+                  store.reorderInParent(target, children.length - 1);
+                }
                 store.patchPlacement(target, { cell: { col, row } });
               }, 'place element');
             }}
@@ -380,8 +388,9 @@ export const PeriodicTable: Story = () => {
                 data-testid="cell-col"
                 type="number"
                 min={0}
-                value={col}
-                onChange={(e) => setCol(Number(e.target.value))}
+                required
+                value={colSelection}
+                onChange={(e) => setCol(e.target.value)}
               />
             </label>
             <label>
@@ -391,12 +400,21 @@ export const PeriodicTable: Story = () => {
                 type="number"
                 min={0}
                 max={LAST_PERIOD_ROW}
-                value={row}
-                onChange={(e) => setRow(Number(e.target.value))}
+                required
+                value={rowSelection}
+                onChange={(e) => setRow(e.target.value)}
               />
             </label>
             <button type="submit">Place</button>
-            <button type="button" onClick={() => setGeneration((g) => g + 1)}>
+            <button
+              type="button"
+              onClick={() => {
+                setTarget(DEFAULT_CELL.target);
+                setCol(DEFAULT_CELL.col);
+                setRow(DEFAULT_CELL.row);
+                setGeneration((g) => g + 1);
+              }}
+            >
               Reset
             </button>
             <CellDropToggle store={store} />
@@ -405,7 +423,7 @@ export const PeriodicTable: Story = () => {
             <Container
               parentId={TABLE}
               chrome={elementChrome}
-              viewport={{ w: 760, h: 150 }}
+              viewport={TABLE_VIEWPORT}
               className="windease-zone windease-zone--unclipped"
               overlay={({ unplaced }) => (
                 <p className="gc-unplaced" data-testid="unplaced" role="status">
@@ -605,6 +623,8 @@ export const Spreadsheet: Story = () => {
 };
 
 const BOARD = asNodeId('dashboard');
+const BOARD_VIEWPORT = { w: 640, h: 480 };
+const BOARD_CONFIG = { cols: 12, cell: { h: 30 }, gap: 8, padding: 8, resizable: true };
 /** [id, title, col, row, cols, rows] on a 12-column board. Load and Uptime are
  *  stated lower than anything above them, so gravity lifts them. */
 const PANELS: readonly [string, string, number, number, number, number][] = [
@@ -623,7 +643,7 @@ function boardStore(): Store {
       kind: 'zone',
       container: {
         strategyId: 'grid',
-        config: { cols: 12, cell: { h: 30 }, gap: 8, padding: 8, resizable: true, compact: 'up' },
+        config: { ...BOARD_CONFIG, compact: 'up' },
       },
       id: BOARD,
     }),
@@ -655,9 +675,21 @@ function CompactToggle({ store }: { store: Store }) {
         type="checkbox"
         data-testid="compact-toggle"
         checked={on === 'up'}
-        onChange={(e) =>
-          store.updateContainerConfig(BOARD, { compact: e.target.checked ? 'up' : undefined })
-        }
+        onChange={(e) => {
+          const compact = e.currentTarget.checked ? 'up' : undefined;
+          store.transact(() => {
+            if (!compact) {
+              const { items } = projectContainerChildren(store, BOARD);
+              const { unplaced } = gridGeometry(items, BOARD_VIEWPORT, BOARD_CONFIG);
+              if (unplaced.length > 0) {
+                for (const [id, , , , cols, rows] of PANELS) {
+                  store.patchPlacement(asNodeId(id), { span: { cols, rows } });
+                }
+              }
+            }
+            store.updateContainerConfig(BOARD, { compact });
+          }, 'toggle dashboard compaction');
+        }}
       />
       compact: 'up'
     </label>
@@ -668,7 +700,8 @@ function CompactToggle({ store }: { store: Store }) {
  *  rows above it, so Load and Uptime sit right under the panels over them
  *  although their cells say rows 5 and 9. Drag a panel's bottom edge: growing
  *  Disk pushes Network down instead of stopping at it. Untick the box to see
- *  the rows the cells state, where Disk can no longer grow into Network. */
+ *  the rows the cells state. If the new sizes overlap those cells, the
+ *  original spans return so every panel remains visible. */
 export const Dashboard: Story = () => {
   const store = useMemo(boardStore, []);
   return (
@@ -679,7 +712,7 @@ export const Dashboard: Story = () => {
           <Container
             parentId={BOARD}
             chrome={boardChrome}
-            viewport={{ w: 640, h: 480 }}
+            viewport={BOARD_VIEWPORT}
             className="windease-zone"
             affordances
           />
@@ -867,8 +900,8 @@ const frozenChrome: ChromeMap = {
 
 /**
  * A spreadsheet with its headings frozen, as Excel's Freeze Panes does. Row 1
- * sets `placement.sticky: 'y'` and holds at the top, column A sets `'x'` and
- * holds at the left, and the corner sets `true` and holds at both.
+ * sets `placement.sticky: 'y'` and holds at the top, the row-number gutter sets
+ * `'x'` and holds at the left, and the corner sets `true` and holds at both.
  */
 export const FrozenHeaders: Story = () => {
   const store = useMemo(makeFrozenStore, []);

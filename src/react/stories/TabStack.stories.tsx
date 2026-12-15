@@ -190,8 +190,9 @@ export const StackOnDrop: Story = () => {
               beside it, as it always did.
             </p>
             <p>
-              Click a tab to switch, or focus one and use <kbd>←</kbd> <kbd>→</kbd>. Drag the last
-              tab back out and the stack dissolves, lifting the survivor into the row.
+              Click a tab to switch, or focus one and use <kbd>←</kbd> <kbd>→</kbd>. Drag the active
+              pane by its header below the tabs and the two-pane stack dissolves, lifting the
+              survivor into the row.
             </p>
           </div>
         </DragProvider>
@@ -318,7 +319,7 @@ export const ShowAndFallback: Story<{ fallback: Fallback }> = ({ fallback }) => 
   );
 
   return (
-    <Provider store={store}>
+    <Provider key={fallback} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
           <div className="ts-frame">
@@ -416,9 +417,10 @@ const rectVars = ({ x, y, w, h }: Rect) =>
 function BandTabs({ id }: { id: NodeId }) {
   const { tabs, activeId, activate, band } = useStack(id);
   const config = useNode(id)?.container?.config as { side?: Side } | undefined;
-  const vertical = config?.side === 'left' || config?.side === 'right';
   if (!band) return null;
   const stacked = tabs.some((t) => t.bar);
+  const sideEdge = config?.side === 'left' || config?.side === 'right';
+  const vertical = stacked !== sideEdge;
   const keyboard = {
     'aria-orientation': vertical ? ('vertical' as const) : ('horizontal' as const),
     onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) =>
@@ -435,6 +437,7 @@ function BandTabs({ id }: { id: NodeId }) {
       aria-selected={tab.id === activeId}
       tabIndex={tab.id === activeId ? 0 : -1}
       className={stacked ? 'ts-tab ts-bar' : 'ts-tab'}
+      data-sideways={stacked && sideEdge ? true : undefined}
       style={style}
       onClick={() => activate(tab.id)}
     >
@@ -453,7 +456,7 @@ function BandTabs({ id }: { id: NodeId }) {
       role="tablist"
       data-testid="ts-band"
       className="ts-band"
-      data-vertical={vertical || undefined}
+      data-vertical={sideEdge || undefined}
       style={rectVars(band)}
       {...keyboard}
     >
