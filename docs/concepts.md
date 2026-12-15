@@ -498,8 +498,9 @@ Built-ins:
   `unplaced`, and every child's page comes back as the `page` channel. Config:
   `mode`, `pages`, `bar`, `barSide`, and `inner`'s own config nested under
   `inner` rather than beside page's keys. An assigned pager owns placement
-  `page` for its container. A directly nested pager flows its children so
-  arrivals keep the outer page assignment.
+  `page` for its container. Nested pagers flow their children, including
+  through a floating, desktop, or Warp wrapper, so arrivals keep the outer
+  page assignment.
 - **`shelfStrategy`**, **`columnStrategy`**, **`skylineStrategy`** — pack items
   at their own size (`natural`, else `hints.preferredSize`) into the container's
   width, in rows, masonry columns, or the lowest free spot. They grow downward;

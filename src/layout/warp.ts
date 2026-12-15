@@ -36,6 +36,7 @@ import {
   unscopedAffordanceId,
 } from './forward.js';
 import { GRID_SEAM_BANDS, GRID_SEAM_NEIGHBORS, type GridSeam } from './grid/seams.js';
+import { withInnerStrategy } from './inner-config.js';
 
 /** A point in a container's coordinate space. */
 export interface Point {
@@ -1278,5 +1279,5 @@ export function warp<TState, TMeta = unknown>(
     };
   }
 
-  return composed;
+  return withInnerStrategy(composed, strategy, 'shared');
 }
