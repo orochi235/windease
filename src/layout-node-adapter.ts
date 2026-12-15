@@ -432,7 +432,8 @@ export function runStrategyForContainer<TState>(
   );
   const children = [preview.insertId, ontoId].flatMap((id) => {
     if (id === preview.insertId) {
-      if (source && wrap) return [{ id, hints: splitWrapperHints(source.hints) }];
+      if (source && wrap)
+        return [{ id, hints: splitWrapperHints(preview.insertItem?.hints ?? source.hints) }];
       if (preview.insertItem) return [{ ...preview.insertItem, id }];
     }
     const node = store.getNodeTruth(id as NodeId);

@@ -1,7 +1,9 @@
+import { splitDockingFrom } from '../dnd/DragEngine/tree.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import { insertionDissolvesTarget, projectContainerChildren } from '../layout-node-adapter.js';
 import type { Affordance, LayoutStrategy, PlacedRect, StickyInset } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { dockedWrapperHints } from '../tear.js';
 import { trace } from '../trace.js';
 import { IDENTITY_VIEW } from '../view.js';
 import { collapseKey } from './inputs.js';
@@ -73,10 +75,21 @@ export function compute(s: HostState): ContainerLayout {
   checkConfig(s, strategy, container.config);
 
   const projected = s.preview;
-  const incoming =
-    projected && !projected.split
-      ? (projected.insertItem ?? incomingLayoutItem(s, projected.insertId as NodeId))
-      : undefined;
+  let incoming = projected?.insertItem;
+  if (projected) {
+    const id = projected.insertId as NodeId;
+    if (projected.split) {
+      const world = {
+        store: s.store,
+        getStrategy: (strategyId: string) => s.registry.get(strategyId),
+      };
+      const from = splitDockingFrom(world, id, s.parentId);
+      if (from) {
+        const hints = dockedWrapperHints(s.store, id, from);
+        incoming = { id, ...(hints ? { hints } : {}) };
+      }
+    } else incoming ??= incomingLayoutItem(s, id);
+  }
   const preview = projected && incoming ? { ...projected, insertItem: incoming } : projected;
   const { items, hidden } = projectContainerChildren(
     s.store,

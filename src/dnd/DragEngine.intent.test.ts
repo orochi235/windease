@@ -47,6 +47,47 @@ function engineWith(s: Store, extra: Partial<DragEngineOptions> = {}): DragEngin
 }
 
 describe('DragEngine — drop intent', () => {
+  it('appends when a registered intent resolver leaves the point unclaimed', () => {
+    const store = buildStore();
+    const engine = engineWith(store);
+    const legacy = vi.fn(() => 0);
+    engine.addDropTarget(asNodeId('z'), target(undefined, { getInsertionIndex: legacy }));
+    engine.tryBegin(asNodeId('p'));
+    engine.updateHoverByPoint(50, 50);
+    engine.drop();
+    expect(legacy).not.toHaveBeenCalled();
+    expect(order(store, 'z')).toEqual(['a', 'b', 'p']);
+  });
+
+  it('omits a departing group from the controlled destination order', () => {
+    const store = buildStore();
+    const parent = asNodeId('z');
+    const group = asNodeId('prunable');
+    const source = asNodeId('p');
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: parent,
+        container: { strategyId: 'strip', config: {}, autoPrune: true },
+      }),
+    );
+    store.showNode(group);
+    store.moveNode(source, group);
+    const commit = vi.fn();
+    const engine = engineWith(store);
+    engine.addDropTarget(parent, target({ kind: 'insert', index: 1 }));
+    engine.registerOrderControl(parent, commit);
+    engine.tryBegin(source);
+    engine.updateHoverByPoint(50, 50);
+    engine.drop();
+
+    expect(commit).toHaveBeenCalledWith(
+      ['a', 'p', 'b'],
+      expect.objectContaining({ movedId: source }),
+    );
+    store.moveNode(source, parent, 1);
+    expect(order(store, 'z')).toEqual(commit.mock.calls[0]?.[0]);
+  });
   it('accepts a floating panel whose only size comes from its source host', () => {
     const store = buildStore();
     const source = asNodeId('p');

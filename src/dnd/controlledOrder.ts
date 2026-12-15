@@ -1,3 +1,4 @@
+import { projectDeparture } from '../drop-departure.js';
 import type { NodeId } from '../node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from '../pinning.js';
 import type { Store } from '../store/index.js';
@@ -70,7 +71,19 @@ export function commitControlled(
     spliced.splice(at, 0, movedId);
     // Same helper the store uses, so a controlled parent and an uncontrolled
     // one resolve a pinned prefix identically.
-    toCommit(placeRespectingPins(spliced, movedId, at, pinnedIndexOf), change);
+    const ordered = placeRespectingPins(spliced, movedId, at, pinnedIndexOf);
+    const departure =
+      fromParentId === toParentId ? undefined : projectDeparture(store, movedId, toParentId);
+    const replacement = departure?.replacement;
+    const retained = ordered.filter((id) => id === movedId || !departure?.removed.has(id));
+    const settled =
+      retained.length === ordered.length
+        ? retained
+        : preservePinsAfterRemoval(retained, pinnedIndexOf);
+    toCommit(
+      settled.map((id) => (id === replacement?.group.id ? replacement.survivor.id : id)),
+      change,
+    );
   }
   if (sourceOrder) fromCommit?.(sourceOrder, change);
   trace(

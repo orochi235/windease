@@ -6,7 +6,7 @@ import {
 } from './errors.js';
 import { nodeToLayoutItem } from './layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, Size } from './layout-types.js';
-import type { NodeId } from './node.js';
+import type { NodeHints, NodeId } from './node.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { APPLY_DOCK_METADATA } from './store/options.js';
 import { trace } from './trace.js';
@@ -281,6 +281,21 @@ export function dockPreferredSize(
   return record && sameSize(store.getNodeTruth(id)?.hints?.preferredSize, record.wrote)
     ? record.prior
     : undefined;
+}
+
+/** The source hints a wrapper should inherit when the source docks inside it. */
+export function dockedWrapperHints(
+  store: Store,
+  id: NodeId,
+  from?: AnyStrategy,
+): NodeHints | undefined {
+  const hints = store.getNodeTruth(id)?.hints;
+  if (!from?.float) return hints;
+  const { record } = dockPlacementFor(store, id, from);
+  const restored = dockPreferredSize(store, id, record);
+  if (restored === undefined) return hints;
+  const { preferredSize: _floated, ...rest } = hints ?? {};
+  return restored === null ? rest : { ...rest, preferredSize: restored };
 }
 
 /**

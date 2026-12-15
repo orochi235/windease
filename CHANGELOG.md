@@ -98,6 +98,9 @@ section below.
 
 - Batch moves apply `arrivalPlacement` to every moved pane before arrival
   hooks run. Supplying a cell places every pane in the batch on that cell.
+- Controlled drops report the child order after pruning or unsplitting groups.
+  A registered drop intent resolver controls whether the drop uses a seam.
+- Split docks size a new tab wrapper from the pane's restored docked hints.
 
 - Desktop windows sit above the icon layer's resize handles. Window
   `rect.z` starts at 2 or higher when the desktop passes through icon handles.
