@@ -255,6 +255,7 @@ for `inner.layout` (2026-11-12). Still open:
   `presets-dnd`'s `:scope > div[data-windease-drag-handle]` and would break
   consumer `.windease-panel > x` selectors, so it was left (2026-10-31).
 - [ ] P3: Strict flatten splits judge fit inside the original slot alone, so a pane sized by a whole-row share (`size: 0.25`) or a row with automatic siblings is refused or admitted wrongly (scour core.split-snapshot D86). A correct check needs the parent row's extent in `SplitStrict` and a simulation of the whole row. (scour core.split-snapshot D86)
+- [ ] P2: **A width-content pane can't both report its natural width and wrap at the width layout gives it.** `.windease-measure--w` is `width: max-content`, so once `hints.maxSize.w` or a gutter drag narrows a `sizing.w: 'content'` pane, its text stays on one unwrapped line and overflows into its neighbor or is clipped, and its content height is measured at that unwrapped width too. Capping the measure box at the pane's width doesn't work: the capped width is reported as natural and the pane never grows back. A fix reads the intrinsic width apart from the box that draws the content (e.g. `observeNatural` takes the max-content width from a probe and the height from the wrapped visible box), across `measure.tsx`, `styles.css`, and `container-host/dom.ts`. (scour react.presets-hooks D98, D104)
 
 ## API vocabulary
 
