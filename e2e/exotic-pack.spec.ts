@@ -91,7 +91,7 @@ test('Explorer file names wrap onto the lines provided by their tiles', async ({
   await expect(labels).toHaveCount(40);
   const lines = await labels.evaluateAll((elements) =>
     elements.map((label) => {
-      const tile = label.parentElement!.parentElement!;
+      const tile = label.closest('[data-node]')!;
       return {
         actual: Math.round(label.getBoundingClientRect().height / 19.2),
         expected: 1 + Math.round((tile.getBoundingClientRect().height - 96) / 19.2),
