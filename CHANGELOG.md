@@ -178,6 +178,10 @@ section below.
 
 - Strip seam drags leave resize-locked panes at their rendered extent, keep
   proportional shares, and assign step remainders to the pane that stores them.
+- Zoom leaves collapsed Strip and Stack children in the regular layout.
+  Coincident Strip seams each retain their own pointer target.
+- Seam hides take effect before placement owners receive restored sizes.
+- Grid drops can use a free cell beside a non-compact cell collision.
 - Hiding a pane with a seam restores temporary size holds on resize-locked
   neighbors. Custom hosts can pass the optional hold set to `commitBury`.
 - Drop targets stay active when their parent displays them at full size.
