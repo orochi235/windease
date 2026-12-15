@@ -81,6 +81,7 @@ export const MACOS9_WINDOWSHADE: Preset = {
           x: 420,
           y: 440,
           minimized: true,
+          layer: 'top',
         }),
         win('mac-notepad', 'Note Pad', 220, 200, { x: 100, y: 200 }),
       ],

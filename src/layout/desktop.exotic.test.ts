@@ -227,12 +227,13 @@ describe('Mac OS 9 WindowShade', () => {
     expect(savedAt(store, 'mac-finder')).toEqual({ x: 70, y: 65 });
   });
 
-  it('brings a clicked window to the front', () => {
+  it('brings a clicked window to the front of its layer, below the Application Switcher', () => {
     const store = presetToStore(MACOS9_WINDOWSHADE);
     store.focusNode(asNodeId('mac-finder'));
     expect(orderOf(store, MACOS9_WINDOWSHADE).at(-1)).toBe('mac-finder');
     const after = layoutStore(store, 'mac-desktop', MACOS9_WINDOWSHADE);
-    expect(after.placements.get('mac-finder')?.z).toBe(5);
+    expect(after.placements.get('mac-finder')?.z).toBe(4);
+    expect(after.placements.get('mac-app-switcher')?.z).toBe(5);
   });
 
   it('rolls a window up from its collapse box, and down again, in place', () => {
@@ -260,7 +261,7 @@ describe('Mac OS 9 WindowShade', () => {
 
   it('keeps a shaded window in its stacking slot', () => {
     expect(r.placements.get('mac-simpletext')?.z).toBe(2);
-    expect(r.placements.get('mac-notepad')?.z).toBe(5);
+    expect(r.placements.get('mac-notepad')?.z).toBe(4);
   });
 
   // Spec: "its h becomes shadeHeight" — so a strip shorter than the bar grows when shaded.
