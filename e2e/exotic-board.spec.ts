@@ -554,9 +554,11 @@ test.describe('duel board', () => {
     await page.mouse.down();
     await page.mouse.move(host.x, host.y, { steps: 8 });
     await expect(band(page, 'opp-field').locator('.xb-card__auras--live')).toHaveCount(0);
-    const incoming = card(page, hostId).locator(
-      `[data-node="${auraId}"][data-preview-source="true"]`,
-    );
+    const auraSlot = card(page, hostId).locator('.xb-card__auras--live');
+    await expect(auraSlot).toHaveCount(1);
+    const currentHost = centerOf(await settledBox(auraSlot));
+    await page.mouse.move(currentHost.x + 2, currentHost.y, { steps: 2 });
+    const incoming = auraSlot.locator(`[data-node="${auraId}"][data-preview-source="true"]`);
     await expect(incoming).toHaveCSS('width', '20px');
     await expect(incoming).toHaveCSS('height', '26px');
     await page.mouse.up();
