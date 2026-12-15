@@ -753,7 +753,7 @@ describe('DragEngine — the items canAccept sees', () => {
     store.setPinned(siblings[0]!, 1);
     store.setPinned(siblings[1]!, 2);
     const expected = pinArrival ? [0, 1, 2] : [0, 1, undefined];
-    const observed: Array<number | undefined>[] = [];
+    const observed: unknown[][] = [];
     const engine = engineWith(store, {
       acceptPolicy: ({ items }) => {
         const pins = items.map((item) => item.placement?.pinned);
