@@ -222,8 +222,7 @@ describe('lock — useDragHandle', () => {
     };
   }
 
-  function fakeDown() {
-    const target = render(<div />).container.firstElementChild!;
+  function fakeDown(target: Element) {
     return {
       currentTarget: target,
       target,
@@ -255,8 +254,9 @@ describe('lock — useDragHandle', () => {
       () => ({ controller: useDragController(), handlers: useDragHandle(asNodeId('p')) }),
       { wrapper: wrapper(store) },
     );
+    const grip = render(<button type="button">Grip</button>).getByRole('button');
     act(() => {
-      result.current.handlers.onPointerDown(fakeDown());
+      result.current.handlers.onPointerDown(fakeDown(grip));
     });
     expect(result.current.controller.state()?.draggingId).toBe('p');
   });
@@ -284,8 +284,9 @@ describe('lock — useDragHandle', () => {
       () => ({ controller: useDragController(), handlers: useDragHandle(asNodeId('p')) }),
       { wrapper: wrapper(store) },
     );
+    const grip = render(<button type="button">Grip</button>).getByRole('button');
     act(() => {
-      result.current.handlers.onPointerDown(fakeDown());
+      result.current.handlers.onPointerDown(fakeDown(grip));
     });
     expect(result.current.controller.state()).toBeNull();
   });
