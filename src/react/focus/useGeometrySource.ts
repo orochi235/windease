@@ -117,8 +117,7 @@ export function useGeometrySource(): GeometrySource {
         return registry?.rects.has(String(id)) ? true : undefined;
       },
       isCollapsed(id: NodeId): boolean | undefined {
-        const rect = registry?.rects.get(String(id));
-        return rect ? rect.collapsed === true : undefined;
+        return registry?.rects.get(String(id))?.collapsed;
       },
     }),
     [registry, store],
