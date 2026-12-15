@@ -45,10 +45,10 @@ describe('checkStrategyConfig', () => {
       checkStrategyConfig(strategy.name, config, strategy.configSpec!, strategy.configConflicts);
 
     expect(check({ overflowMode: 'clip' })).toEqual([
-      "column: config 'overflowMode' is 'clip', expected 'scroll' | 'unplaced'",
+      `column: config 'overflowMode' is "clip", expected 'scroll' | 'unplaced'`,
     ]);
     expect(check({ overflowMode: 'unplaced' })).toEqual([
-      "desktop(column): config 'overflowMode' is 'unplaced', expected 'clip' | 'scroll'",
+      `desktop(column): config 'overflowMode' is "unplaced", expected 'clip' | 'scroll'`,
     ]);
     expect(check({ overflowMode: 'scroll' })).toEqual([]);
     expect(check({ overflowMode: 'clip', inner: { overflowMode: 'unplaced' } })).toEqual([]);
