@@ -1,4 +1,5 @@
 import type { LayoutItem, LayoutPreview } from '../layout-types.js';
+import { placementOf } from './placement-of.js';
 
 /**
  * `items` as an insert preview lays them out: the dragged child spliced in at
@@ -19,6 +20,12 @@ export function withPreviewItem(
   const index = preview.cell
     ? out.length
     : Math.max(0, Math.min(out.length, preview.insertIndex ?? out.length));
-  out.splice(index, 0, picked ?? { ...preview.insertItem, id: preview.insertId });
+  let item = picked ?? { ...preview.insertItem, id: preview.insertId };
+  const current = placementOf(item);
+  if (!preview.cell && 'cell' in current) {
+    const { cell: _cell, ...placement } = current;
+    item = { ...item, placement, meta: placement };
+  }
+  out.splice(index, 0, item);
   return out;
 }

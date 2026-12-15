@@ -169,6 +169,34 @@ function previewDeparture(store: Store, source: NodeId, destination?: NodeId) {
   return { removed, replacement };
 }
 
+/** An insertion is drawn in the target only while that target will survive it. */
+export function insertionDissolvesTarget(
+  store: Store,
+  parentId: NodeId,
+  sourceId: NodeId,
+): boolean {
+  const target = store.getNodeTruth(parentId);
+  if (!target?.membership || !target.container?.autoUnsplit) return false;
+  const [onlyChild] = target.container.childOrder;
+  if (
+    onlyChild === undefined ||
+    onlyChild === sourceId ||
+    target.container.childOrder.length !== 1
+  ) {
+    return false;
+  }
+  if (
+    store.isLocked(parentId, 'destroy') ||
+    store.isLocked(parentId, 'dragOut') ||
+    store.isLocked(target.membership.parentId, 'arrange')
+  ) {
+    return false;
+  }
+  // If the sole incumbent prunes on departure, the source becomes the
+  // destination's only child. The destination then hands it up to its parent.
+  return previewDeparture(store, sourceId, parentId).removed.has(onlyChild);
+}
+
 function projectDropChildren(
   store: Store,
   parentId: NodeId,
@@ -197,6 +225,7 @@ function projectDropChildren(
     delete placement.size;
     delete placement.share;
     delete placement.span;
+    delete placement.page;
     delete placement.pinned;
     byId.set(group.id, {
       ...survivor,
@@ -271,13 +300,16 @@ export function runStrategyForContainer<TState>(
   const parent = store.getNode(parentId);
   let config = (parent?.container?.config ?? {}) as Record<string, unknown>;
   const split = preview?.split;
-  let resolvedPreview =
-    split &&
-    (!splitStrategy ||
-      !parent?.container?.childOrder.includes(split.ontoId as NodeId) ||
-      store.getNode(split.ontoId as NodeId)?.lifecycle.state !== 'visible')
-      ? undefined
-      : preview;
+  let resolvedPreview = preview;
+  if (
+    split
+      ? !splitStrategy ||
+        !parent?.container?.childOrder.includes(split.ontoId as NodeId) ||
+        store.getNode(split.ontoId as NodeId)?.lifecycle.state !== 'visible'
+      : preview && insertionDissolvesTarget(store, parentId, preview.insertId as NodeId)
+  ) {
+    resolvedPreview = undefined;
+  }
   const drop =
     resolvedPreview && projectDropChildren(store, parentId, resolvedPreview, natural, drag);
   const ordinary = !drop ? projectContainerChildren(store, parentId, natural, drag) : undefined;

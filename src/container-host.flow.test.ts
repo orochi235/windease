@@ -3,11 +3,11 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { asNodeId, Store } from './index.js';
 import { stripStrategy } from './layout/strip/index.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 const Z = asNodeId('z');
 
-function hostWith(hints?: { render?: 'placed' | 'flow' }) {
-  const store = new Store();
+function hostWith(hints?: { render?: 'placed' | 'flow' }, store = new Store()) {
   store.registerNode(
     createNode({
       kind: 'zone',
@@ -26,6 +26,24 @@ function hostWith(hints?: { render?: 'placed' | 'flow' }) {
 }
 
 describe('ContainerHost — flow mode', () => {
+  it('refreshes render mode when the parent hint publishes after an early layout read', () => {
+    const clock = new FakeClock();
+    const { store, host } = hostWith(undefined, new Store({ throttle: { notifyMs: 100 }, clock }));
+    store.flushNow();
+    host.setViewport({ w: 200, h: 100 });
+    expect(host.layout().mode).toBe('placed');
+    const modes: string[] = [];
+    host.subscribe(() => modes.push(host.layout().mode));
+
+    store.setHints(Z, { render: 'flow' });
+    expect(host.layout().mode).toBe('placed');
+    clock.advance(100);
+
+    expect(host.layout().mode).toBe('flow');
+    expect(modes).toEqual(['placed', 'flow']);
+    host.destroy();
+  });
+
   it('reports placed mode by default', () => {
     const { host } = hostWith();
     host.setViewport({ w: 200, h: 100 });

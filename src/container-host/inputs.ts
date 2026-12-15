@@ -40,7 +40,7 @@ export function setViewport(s: HostState, v: { w: number; h: number } | null): v
 
 export function setScroll(s: HostState, next: { x: number; y: number }): void {
   if (s.scroll.x === next.x && s.scroll.y === next.y) return;
-  s.scroll = next;
+  s.scroll = { x: next.x, y: next.y };
   trace('layout', `scroll: ${s.parentId} → ${Math.round(next.x)},${Math.round(next.y)}`);
   republish(s);
 }

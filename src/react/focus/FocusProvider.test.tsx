@@ -121,6 +121,34 @@ it('adopts React autofocus in an unfocused layout on mount', async () => {
   await waitFor(() => expect(store.focusedId).toBe(asNodeId('b')));
 });
 
+it('selects the pane that owns an input inside a child shadow root', async () => {
+  const store = makeStore();
+  store.focusNode(asNodeId('a'));
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <FocusProvider>
+          <button type="button" data-node="a">
+            First pane
+          </button>
+          <div data-node="b" tabIndex={-1}>
+            <div data-testid="shadow-host" />
+          </div>
+        </FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const shadow = getByTestId('shadow-host').attachShadow({ mode: 'open' });
+  const input = shadow.appendChild(document.createElement('input'));
+
+  await act(async () => input.focus());
+  expect(store.focusedId).toBe(asNodeId('b'));
+  expect(shadow.activeElement).toBe(input);
+
+  await act(async () => store.blurAll());
+  expect(shadow.activeElement).toBeNull();
+});
+
 it('keeps and clears the focused input inside the layout’s shadow root', async () => {
   const store = makeStore();
   const host = document.createElement('div');

@@ -40,6 +40,29 @@ function host(store: Store): ContainerHost {
 }
 
 describe('ContainerHost', () => {
+  it('renders an intermediate turn in an unthrottled store', async () => {
+    const s = build();
+    const pane = asNodeId('p1');
+    s.setHints(pane, { preferredSize: { w: 80, h: 40 } });
+    const h = host(s);
+    const initial = h.layout();
+    expect(initial.placements.get(pane)?.turn).toBeUndefined();
+    const frames: (number | undefined)[] = [];
+    h.subscribe(() => frames.push(h.layout().placements.get(pane)?.turn?.deg));
+
+    s.turnTo(pane, 90, { ms: 200 });
+    s.tick(0);
+    s.tick(100);
+    await Promise.resolve();
+
+    expect(h.layout()).not.toBe(initial);
+    expect(h.layout().placements.get(pane)?.turn?.deg).toBe(45);
+    s.tick(200);
+    expect(h.layout().placements.get(pane)?.turn?.deg).toBe(90);
+    expect(frames).toEqual([45, 90]);
+    h.destroy();
+  });
+
   it('initializes strategy state for cell hit-testing and then reads the persisted value', () => {
     const s = build();
     const strategy: LayoutStrategy<number> = {

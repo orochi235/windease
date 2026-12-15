@@ -73,6 +73,26 @@ it('does not move focus to a withheld flowed page after hiding a focused tile', 
 });
 
 describe('ContainerHost.command', () => {
+  it('counts pages from live children before their placement publishes', () => {
+    const clock = new FakeClock();
+    const store = build(new Store({ throttle: { notifyMs: 100 }, clock }));
+    const next = asNodeId('b');
+    store.updateContainerConfig(DESK, { pages: undefined });
+    store.patchPlacement(next, { page: 0 });
+    store.flushNow();
+    const h = host(store);
+    expect(shown(h)).toEqual(['a', 'b']);
+
+    store.patchPlacement(next, { page: 1 });
+    expect(store.getNode(next)?.membership?.placement.page).toBe(0);
+    h.command({ type: 'next' });
+
+    expect(store.getNodeTruth(DESK)?.container?.state).toMatchObject({ page: 1 });
+    clock.advance(100);
+    expect(shown(h)).toEqual(['b']);
+    h.destroy();
+  });
+
   it('switches the page a strategy shows and stores it', () => {
     const store = build();
     const h = host(store);
@@ -98,6 +118,26 @@ describe('ContainerHost.command', () => {
     h.setViewport({ w: 200, h: 200 });
     h.command({ type: 'next' });
     expect(store.getContainerState(OTHER)).toBeUndefined();
+    h.destroy();
+  });
+
+  it('checks occupied cells against the currently published page', () => {
+    const clock = new FakeClock();
+    const store = build(new Store({ throttle: { notifyMs: 100 }, clock }));
+    store.unregisterNode(asNodeId('b'));
+    store.flushNow();
+    const h = host(store);
+    const point = { x: 10, y: 10 };
+    expect(shown(h)).toEqual(['a']);
+    expect(h.cellAt(point)).toBeUndefined();
+
+    store.setContainerState(DESK, { page: 1 });
+    expect(shown(h)).toEqual(['a']);
+    expect(h.cellAt(point)).toBeUndefined();
+    clock.advance(100);
+
+    expect(shown(h)).toEqual([]);
+    expect(h.cellAt(point)).toEqual({ col: 0, row: 0 });
     h.destroy();
   });
 

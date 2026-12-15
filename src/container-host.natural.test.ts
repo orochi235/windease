@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { stripStrategy } from './layout/strip/index.js';
@@ -38,6 +38,28 @@ function host(store: Store): ContainerHost {
 }
 
 describe('ContainerHost content sizing', () => {
+  it('observes chrome decoration through its border box', () => {
+    const observe = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = observe;
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    const h = host(build());
+    try {
+      const content = {} as Element;
+      const chrome = { ownerDocument: { defaultView: null } } as unknown as Element;
+      h.observeNatural(P1, content, chrome);
+      expect(observe.mock.calls).toEqual([[chrome, { box: 'border-box' }], [content]]);
+    } finally {
+      h.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('sizes a pane from a reported measurement, with no DOM', () => {
     const h = host(build());
     h.setNaturalSize(P1, { w: 200, h: 120 });

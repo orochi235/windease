@@ -292,6 +292,8 @@ export class ContainerHost {
   destroy(): void {
     const s = this.#s;
     s.destroyed = true;
+    s.preview = null;
+    s.drag = null;
     destroyDom(this.#dom);
     s.naturalReleases.clear();
     s.natural.clear();

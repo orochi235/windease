@@ -25,6 +25,7 @@ import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
 import {
   activeElementFor,
+  closestInComposedTree,
   createDomFocusAdapter,
   focusOwner,
   focusWrapper,
@@ -95,7 +96,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (!el) return;
     const focusFrom = (initial: Element | null) => {
       if (applying.current) return;
-      if (initial?.closest(WITHHELD_ROOT)) return;
+      if (closestInComposedTree(initial, WITHHELD_ROOT)) return;
       const id = focusOwner(el, initial, (candidate) => store.canFocus(candidate));
       if (id !== null && store.focusedIdTruth !== id) store.focusNode(id);
     };
@@ -107,7 +108,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
 
   const lastFocused = useRef<NodeId | null>(null);
   const caretOurs = useRef(false);
-  const pendingBlur = useRef<Node | null>(null);
+  const pendingBlur = useRef<Element | null>(null);
   const boundStore = useRef<typeof store | null>(null);
   const presentation = useRef<{ store: typeof store; id: NodeId } | null>(null);
   const [presentSeq, setPresentSeq] = useState(0);
@@ -165,14 +166,14 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       queueMicrotask(() => {
         if (!blurred || pendingBlur.current !== blurred) return;
         pendingBlur.current = null;
-        if (el.contains(blurred) && !blurred.closest('[data-preview-source]')) {
+        if (inFocusScope(el, blurred) && !closestInComposedTree(blurred, '[data-preview-source]')) {
           caretOurs.current = false;
           presentation.current = null;
         }
       });
     };
     el.ownerDocument.addEventListener('pointerdown', onPointerDown, true);
-    if (el.contains(activeElementFor(el))) onIn();
+    if (inFocusScope(el, activeElementFor(el))) onIn();
     el.addEventListener('focusin', onIn);
     el.addEventListener('focusout', onOut);
     return () => {
@@ -187,7 +188,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     // Present an existing selection as soon as its DOM wrapper is mounted.
     lastFocused.current = store.focusedId;
     const root = rootRef.current;
-    const caretInside = root?.contains(activeElementFor(root));
+    const caretInside = root && inFocusScope(root, activeElementFor(root));
     if (lastFocused.current !== null && (boundStore.current === null || caretInside)) {
       adapter.present(lastFocused.current);
       presentation.current = { store, id: lastFocused.current };
@@ -203,7 +204,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       // something of its own keeps it.
       if (!changed) {
         const root = rootRef.current;
-        if (!root || !caretOurs.current || root.contains(pendingBlur.current)) return;
+        if (!root || !caretOurs.current || inFocusScope(root, pendingBlur.current)) {
+          return;
+        }
         if (activeElementFor(root)?.matches('[data-affordance-hit]')) return;
       }
       adapter.present(id);
@@ -221,7 +224,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const request = presentation.current;
     presentation.current = null;
     if (request?.store !== store || store.focusedId !== request.id) return;
-    if (pendingBlur.current && rootRef.current?.contains(pendingBlur.current)) return;
+    if (rootRef.current && inFocusScope(rootRef.current, pendingBlur.current)) {
+      return;
+    }
     adapter.present(request.id);
   }, [presentSeq, store, adapter]);
 

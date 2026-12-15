@@ -3,6 +3,7 @@ import { childRectsForContainer } from '../../dnd/insertionIndex.js';
 import { elementScale, type NodeId, type Rect, type View } from '../../index.js';
 import { useNode } from '../hooks.js';
 import { useElementBinding } from '../useContainerLayout.js';
+import { placementScroll } from './placement-scroll.js';
 import {
   markFlowRect,
   registerElementMeasurement,
@@ -31,6 +32,7 @@ export function useFlowGeometry(
 ): void {
   const registry = useGeometryRegistry();
   const node = useNode(nodeId);
+  const parentId = node?.membership?.parentId;
   const isRoot = node !== undefined && node.membership === undefined;
   const published = useRef(new Map<string, Rect>());
   const composedAgainst = useRef<Rect | null>(null);
@@ -50,10 +52,15 @@ export function useFlowGeometry(
     const window = el.ownerDocument.defaultView;
     const wrapper = el.closest(`[data-node="${CSS.escape(nodeId)}"]`);
     const outer = wrapper && wrapper !== el ? wrapper.getBoundingClientRect() : null;
+    const slotScroll = selfOrigin ? placementScroll(wrapper ?? el, parentId) : null;
     const originX =
-      isRoot || !selfOrigin ? (window?.scrollX ?? 0) : selfOrigin.x - (outer?.x ?? self.x - shiftX);
+      isRoot || !selfOrigin
+        ? (window?.scrollX ?? 0)
+        : selfOrigin.x - (outer?.x ?? self.x - shiftX) - (slotScroll?.x ?? 0);
     const originY =
-      isRoot || !selfOrigin ? (window?.scrollY ?? 0) : selfOrigin.y - (outer?.y ?? self.y - shiftY);
+      isRoot || !selfOrigin
+        ? (window?.scrollY ?? 0)
+        : selfOrigin.y - (outer?.y ?? self.y - shiftY) - (slotScroll?.y ?? 0);
     const current = new Map<string, Rect>();
     for (const child of childRectsForContainer(el)) {
       const rect = markFlowRect({
@@ -71,7 +78,7 @@ export function useFlowGeometry(
     }
     published.current = current;
     registry.commit();
-  }, [elementRef, registry, nodeId, isRoot, parentPlacesShell, viewX, viewY, viewScale]);
+  }, [elementRef, registry, nodeId, parentId, isRoot, parentPlacesShell, viewX, viewY, viewScale]);
 
   const observeFlow = useMemo(() => {
     if (!enabled || !registry) return null;
@@ -115,11 +122,17 @@ export function useFlowGeometry(
         ro?.disconnect();
         mutations?.disconnect();
         el.removeEventListener('scroll', measure, true);
+        let removed = false;
         for (const [id, rect] of published.current) {
-          if (registry.rects.get(id) === rect) registry.rects.delete(id);
+          if (registry.rects.get(id) !== rect) continue;
+          registry.rects.delete(id);
+          removed = true;
         }
         published.current.clear();
-        registry.commit();
+        if (removed) {
+          registry.refreshFlowGeometry();
+          registry.commit();
+        }
       };
     };
   }, [enabled, registry, measure]);

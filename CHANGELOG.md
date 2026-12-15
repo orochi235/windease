@@ -43,6 +43,10 @@ section below.
 - Bounded justified galleries preserve the row height band when it fits and
   apply the ragged-row rule to the final visible row. Pocketed packers retain
   rotation channels when empty, and nested wrappers report ignored flat options.
+- Container hosts refresh pointer and turn geometry during scrolling and
+  animation, use live page membership for commands and published geometry
+  for cell targeting, and clear drag previews on teardown. Content sizing
+  tracks changes to pane chrome.
 
 - Split-drop previews use the geometry of the configured incoming wrapper.
 
@@ -62,6 +66,11 @@ section below.
   hosts can supply the optional `GeometrySource.isCollapsed` method.
 - Custom hosts can report a withheld pane with `GeometrySource.isPlaced`.
   Keyboard navigation skips its subtree while descendant measurements clear.
+- Insert previews clear the source’s old grid cell, retain a survivor’s
+  new page after a group dissolves, and avoid drawing a drop in a destination
+  that will disappear.
+- Workspace seams track visible overflow, and keyboard focus stays aligned
+  with scrolled panes, nested frames, and open shadow roots.
 - Focus succession stays on the active page in assigned page layouts. A
   strategy can report visible children with optional `shownChildren`.
 - Focus succession skips panes beyond the Strip viewport, and move
