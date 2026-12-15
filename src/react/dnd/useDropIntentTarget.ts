@@ -122,13 +122,26 @@ function flowAxis(
   rects: readonly { rect: Rect }[],
   css: CSSStyleDeclaration | undefined,
 ): 'x' | 'y' {
-  if (rects.length > 1) return axisFromRects(rects);
-  if (!css || !['flex', 'inline-flex', 'inline flex', 'block flex'].includes(css.display)) {
-    return 'y';
-  }
-  const vertical = /^(vertical|sideways)-/.test(css.writingMode);
+  if (!isFlex(css)) return rects.length > 1 ? axisFromRects(rects) : 'y';
+  const vertical = isVerticalWriting(css);
   const rows = !css.flexDirection.startsWith('column');
   return vertical === rows ? 'y' : 'x';
+}
+
+function isFlex(css: CSSStyleDeclaration | undefined): css is CSSStyleDeclaration {
+  return !!css && ['flex', 'inline-flex', 'inline flex', 'block flex'].includes(css.display);
+}
+
+function isVerticalWriting(css: CSSStyleDeclaration | undefined): boolean {
+  return /^(vertical|sideways)-/.test(css?.writingMode ?? '');
+}
+
+function descendingFlow(css: CSSStyleDeclaration | undefined, axis: 'x' | 'y'): boolean {
+  const inline = axis === (isVerticalWriting(css) ? 'y' : 'x');
+  const naturalReverse = inline
+    ? (css?.direction === 'rtl') !== (css?.writingMode === 'sideways-lr' && axis === 'y')
+    : axis === 'x' && /^(vertical|sideways)-rl$/.test(css?.writingMode ?? '');
+  return naturalReverse !== (isFlex(css) && css.flexDirection.endsWith('-reverse'));
 }
 
 /** A wrapped CSS layout inserts within the row or column under the pointer. */
@@ -194,12 +207,10 @@ function flowDropIntent(
   const track = tracks[active]!.entries;
   const start = track[0]?.child.rect[axis];
   const finish = track.at(-1)?.child.rect[axis];
-  let descending = start !== undefined && finish !== undefined && start > finish;
-  if (start === finish) {
-    const rtl = axis === 'x' && css?.direction === 'rtl';
-    const reversed = css?.flexDirection === (axis === 'x' ? 'row-reverse' : 'column-reverse');
-    descending = rtl !== reversed;
-  }
+  const descending =
+    start === finish
+      ? descendingFlow(css, axis)
+      : start !== undefined && finish !== undefined && start > finish;
   const selected = row.map(({ child }) => child);
   const mainExtent = axis === 'x' ? 'w' : 'h';
   const read = descending
@@ -296,7 +307,7 @@ export function useDropIntentTarget(
             y: origin.y - (el.scrollTop ?? 0) * scale.y,
           };
           const members = store
-            .getChildrenTruth(parentId)
+            .getChildren(parentId)
             .filter((child) => child.lifecycle.state === 'visible')
             .map(({ id }) => id);
           const liveIds = new Set<string>(members);
@@ -313,18 +324,11 @@ export function useDropIntentTarget(
                 liveIds.has(id) &&
                 (id === sourceId || element.getAttribute('aria-hidden') !== 'true'),
             );
-            const order = [
-              ...new Set([
-                ...(original?.children.map(({ id }) => id) ?? []),
-                ...elements.map(({ id }) => id),
-                ...members,
-              ]),
-            ].filter((id) => liveIds.has(id));
             original = {
               anchor,
               scale,
               children: freshBase
-                ? unshiftedChildren(el, box, freshBase, order)
+                ? unshiftedChildren(el, box, freshBase, members)
                 : elements.map(({ id, element }) => ({
                     id,
                     rect: measuredChild(element, stackOnDrop === true || splits),
@@ -385,14 +389,13 @@ export function useDropIntentTarget(
             : measured;
           const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
           const css = isFlow ? el.ownerDocument.defaultView?.getComputedStyle(el) : undefined;
-          // Use the arrangement CSS produced when two panes expose it.
-          // A lone flex pane needs the container's own direction instead.
+          // Flex's main axis stays fixed even when its panes wrap.
           const axis: 'x' | 'y' =
             declaredAxis ?? (isFlow ? flowAxis(rects, css) : strategyId === 'strip' ? 'x' : 'y');
           const mapped = [...filtered];
           // Strip children keep their DOM order through a raise, while layout
           // places them in the new order. Midpoint scanning needs that order.
-          if (strategyId === 'strip' && !dropIntent) {
+          if (strategyId === 'strip' && !isFlow) {
             mapped.sort((a, b) => a.rect[axis] - b.rect[axis]);
           }
           const drawn = mapped.map((r) => r.id);

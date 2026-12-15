@@ -1,5 +1,10 @@
 import type { DragController } from '../../dnd/DragController.js';
-import { startTouchHold, type TouchHold, type TouchHoldOptions } from '../../dnd/touchHold.js';
+import {
+  startTouchHold,
+  TOUCH_HOLD_SLOP,
+  type TouchHold,
+  type TouchHoldOptions,
+} from '../../dnd/touchHold.js';
 import { claimTouchMovesFor, retainTouchMoveGuardFor } from '../../dnd/touchHold-dom.js';
 import { cancelOnEscape, watchRelease } from '../../gesture-dom.js';
 import type { NodeId } from '../../index.js';
@@ -19,6 +24,7 @@ export interface PressStart {
   pointerId: number;
   pointerType?: string;
   currentTarget?: Element;
+  target?: EventTarget | null;
 }
 
 /** How {@link trackPress} starts a drag beyond the travel threshold. */
@@ -117,7 +123,38 @@ export function trackPress(
   let releaseGuard: (() => void) | null = null;
   let releaseClaim: (() => void) | null = null;
   let touchId: number | undefined;
+  let holdPoint = { x: start.clientX, y: start.clientY };
   const suppress = (e: Event) => e.preventDefault();
+  const suppressHoldMenu = (e: MouseEvent) => {
+    const target = e.target;
+    const pressed = start.target ?? start.currentTarget;
+    if (
+      !target ||
+      !('nodeType' in target) ||
+      !pressed ||
+      !('nodeType' in pressed) ||
+      !(pressed as Node).contains(target as Node)
+    ) {
+      return;
+    }
+    if ('pointerType' in e && e.pointerType) {
+      if (e.pointerType !== 'touch' || ('pointerId' in e && e.pointerId !== start.pointerId)) {
+        return;
+      }
+    } else {
+      const capabilities = (
+        e as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }
+      ).sourceCapabilities;
+      if (
+        capabilities?.firesTouchEvents === false ||
+        Math.hypot(e.clientX - holdPoint.x, e.clientY - holdPoint.y) >
+          (options?.touchHold?.slop ?? TOUCH_HOLD_SLOP)
+      ) {
+        return;
+      }
+    }
+    e.preventDefault();
+  };
 
   const onTouchStart = (event: TouchEvent) => {
     // Pointer IDs and Touch identifiers are separate. The touch at the
@@ -178,7 +215,7 @@ export function trackPress(
     unbindRelease?.();
     unbindRelease = null;
     targetWindow.removeEventListener('selectstart', suppress);
-    targetWindow.removeEventListener('contextmenu', suppress);
+    targetWindow.removeEventListener('contextmenu', suppressHoldMenu);
     targetWindow.removeEventListener('blur', onBlur);
     unbindEscape();
     if (consumeRelease && begun) consumeReleaseClick(start, targetWindow);
@@ -204,6 +241,7 @@ export function trackPress(
       return;
     }
     if (hold) {
+      holdPoint = { x: e.clientX, y: e.clientY };
       if (!hold.move(e.clientX, e.clientY)) stop('left to scroll');
       if (!begun) return;
     } else if (!begun) {
@@ -271,20 +309,23 @@ export function trackPress(
       start.clientX,
       start.clientY,
       () => {
-        if (!begin(start.clientX, start.clientY)) {
+        if (!begin(holdPoint.x, holdPoint.y)) {
           stop('drag was refused');
           return;
         }
         releaseClaim = claimTouchMovesFor(targetWindow, touchId);
+        controller.updateHoverByPoint(holdPoint.x, holdPoint.y);
       },
       { ...options.touchHold, label: String(nodeId) },
     );
     releaseGuard = retainTouchMoveGuardFor(targetWindow);
     targetWindow.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
     // A long press is the browser's context menu gesture too.
-    targetWindow.addEventListener('contextmenu', suppress);
-  } else if (threshold <= 0 && !begin(start.clientX, start.clientY)) {
-    stop('drag was refused');
+    targetWindow.addEventListener('contextmenu', suppressHoldMenu);
+  } else if (threshold <= 0) {
+    if (begin(start.clientX, start.clientY))
+      controller.updateHoverByPoint(start.clientX, start.clientY);
+    else stop('drag was refused');
   }
   return {
     dispose() {

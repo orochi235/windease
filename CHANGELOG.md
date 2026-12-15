@@ -26,6 +26,17 @@ section below.
 
 ### Fixed
 
+- React drag previews follow the displayed panes during delayed publication and
+  read current layout order. Wrapped and right-to-left flow tracks use the CSS
+  insertion axis and direction. A new pointer drag samples the drop target as
+  soon as it starts, and the default cursor indicates rejected drops.
+- Pending touch holds leave unrelated context menus and editor gestures alone.
+  A held grip releases the gesture if its pane moves to another parent.
+- Workspace resize handles respect clipping ancestors and cancel held gestures
+  when the seam changes its sizing target or axis. Keyboard focus keeps a Tab
+  entry when the selected pane's wrapper disappears and leaves shadow-hosted
+  editors in charge of their arrow keys.
+
 - Strip seam drags stop when the next panes cannot give up width, snap to
   the nearest stepped position in overlap rows, and preserve content-sized
   siblings that did not resize. Scroll panes with no maximum can grow past
