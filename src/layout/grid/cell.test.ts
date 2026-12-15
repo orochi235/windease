@@ -361,6 +361,24 @@ describe('gridStrategy — placement.cell', () => {
   });
 
   describe('drop preview', () => {
+    it('places an ordinary incoming preview passed directly to layout', () => {
+      const result = gridStrategy.layout({
+        items: [flow('incumbent')],
+        container: { w: 200, h: 100 },
+        options: { cols: 2 },
+        state: undefined,
+        preview: {
+          insertId: 'arrival',
+          insertItem: flow('arrival'),
+          insertIndex: 0,
+          cursor: { x: 0, y: 0 },
+        },
+      });
+      expect(result.isPreview).toBe(true);
+      expect(result.placements.get('arrival')?.x).toBe(0);
+      expect(result.placements.get('incumbent')?.x).toBe(100);
+    });
+
     it('previews a celled item reordered in its own grid as flow at the index', () => {
       const items = [at('a', { col: 3, row: 0 }), flow('b'), flow('c')];
       const p = gridStrategy.getDropPreview?.({
