@@ -166,6 +166,23 @@ test('the Properties map includes the scrollable extent of the Firefox tabs', as
       );
     }),
   ).toBe(true);
+  expect(
+    await map.evaluate((element) => {
+      const svg = element as unknown as SVGSVGElement;
+      const frame = svg.viewBox.baseVal;
+      return [...svg.querySelectorAll('rect')].every((rect) => {
+        const box = rect.getBBox();
+        const edge = Number.parseFloat(getComputedStyle(rect).strokeWidth) / 2;
+        const epsilon = 0.01;
+        return (
+          box.x - edge >= frame.x - epsilon &&
+          box.y - edge >= frame.y - epsilon &&
+          box.x + box.width + edge <= frame.x + frame.width + epsilon &&
+          box.y + box.height + edge <= frame.y + frame.height + epsilon
+        );
+      });
+    }),
+  ).toBe(true);
 });
 
 test.describe('tmux, one pane zoomed', () => {
