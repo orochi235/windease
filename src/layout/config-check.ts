@@ -234,6 +234,22 @@ function hasValidValue(config: unknown, spec: ConfigSpec, key: string): boolean 
   return typeof value === field && (typeof value !== 'number' || Number.isFinite(value));
 }
 
+const flatInnerFields = new WeakMap<ConfigSpec, { name: string; spec: ConfigSpec }>();
+
+/** Flat composite options can reach two schemas at the same key. */
+export function registerSharedFlatFields(
+  spec: ConfigSpec,
+  own: ConfigSpec,
+  inner: { name: string; configSpec?: ConfigSpec },
+): void {
+  const shared = Object.entries(inner.configSpec ?? {}).filter(
+    ([key, field]) => key !== 'inner' && Object.hasOwn(own, key) && own[key] !== field,
+  );
+  if (shared.length > 0) {
+    flatInnerFields.set(spec, { name: inner.name, spec: Object.fromEntries(shared) });
+  }
+}
+
 /**
  * Problems with `config` as `strategyName` understands it, as sentences ready
  * to trace. Empty when the config is fine, and when it is not an object —
@@ -262,6 +278,16 @@ function checkKeys(
   const top = prefix === '';
   const known = [...Object.keys(spec), ...(top ? CONTAINER_CONFIG_KEYS : [])];
   const problems: string[] = [];
+
+  const inner = flatInnerFields.get(spec);
+  if (inner && !isOptionBag(config.inner)) {
+    for (const [name, field] of Object.entries(inner.spec)) {
+      if (config[name] === undefined || !Object.hasOwn(config, name)) continue;
+      problems.push(
+        ...checkKeys(inner.name, { [name]: config[name] }, { [name]: field }, undefined, prefix),
+      );
+    }
+  }
 
   for (const [name, value] of Object.entries(config)) {
     if (value === undefined) continue;

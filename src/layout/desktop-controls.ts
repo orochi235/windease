@@ -197,20 +197,25 @@ export function controlAffordances(
     if (corner) bottomEdges.push(Math.min(band, corner.y - rect.y));
   }
   let best = { top: resize.north, start: resize.start, end: resize.end, side: 0 };
+  const consider = (top: number, bottom: number) => {
+    if (bottom <= top) return;
+    const inset = (corner: Rect | undefined) =>
+      corner && corner.y < rect.y + bottom && corner.y + corner.h > rect.y + top ? corner.w : 0;
+    const start = Math.max(
+      resize.start,
+      inset(resize.startCorner),
+      inset(resize.bottomStartCorner),
+    );
+    const end = Math.max(resize.end, inset(resize.endCorner), inset(resize.bottomEndCorner));
+    const side = Math.min(bottom - top, (rect.w - start - end) / slots);
+    if (side > best.side) best = { top, start, end, side };
+  };
   for (const top of topEdges) {
-    for (const bottom of bottomEdges) {
-      if (bottom <= top) continue;
-      const inset = (corner: Rect | undefined) =>
-        corner && corner.y < rect.y + bottom && corner.y + corner.h > rect.y + top ? corner.w : 0;
-      const start = Math.max(
-        resize.start,
-        inset(resize.startCorner),
-        inset(resize.bottomStartCorner),
-      );
-      const end = Math.max(resize.end, inset(resize.endCorner), inset(resize.bottomEndCorner));
-      const side = Math.min(bottom - top, (rect.w - start - end) / slots);
-      if (side > best.side) best = { top, start, end, side };
-    }
+    for (const bottom of bottomEdges) consider(top, bottom);
+  }
+  // Controls may sit over the north edge if no clear title area remains.
+  if (best.side <= 0) {
+    for (const bottom of bottomEdges) consider(0, bottom);
   }
   const { top, side, start: startInset, end: endInset } = best;
   if (side <= 0) return [];
