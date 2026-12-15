@@ -75,20 +75,51 @@ describe('ContainerHost pointer input', () => {
     off();
   });
 
-  it('reprojects a stationary pointer when the view changes', () => {
+  it('reprojects a stationary pointer after the DOM binding applies the view', () => {
     const { host: h } = host();
     let scale = 1;
-    const el = Object.assign(new EventTarget(), {
-      offsetWidth: 200,
-      offsetHeight: 100,
-      getBoundingClientRect: () => ({ left: 30, top: 20, width: 200 * scale, height: 100 * scale }),
-    });
-    h.observePointer(el as unknown as Element);
-    el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 110, clientY: 60 }));
-    expect(seen(h)).toMatchObject({ x: 80, y: 40 });
-    scale = 2;
-    h.setView({ x: 0, y: 0, scale });
-    expect(seen(h)).toMatchObject({ x: 40, y: 20 });
+    let observeTransform: () => void = () => {};
+    const box = vi.fn(() => ({ left: 30, top: 20, width: 200 * scale, height: 100 * scale }));
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        constructor(read: () => void) {
+          observeTransform = read;
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    try {
+      const el = Object.assign(new EventTarget(), {
+        offsetWidth: 200,
+        offsetHeight: 100,
+        getBoundingClientRect: box,
+      });
+      h.observePointer(el as unknown as Element);
+      el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 110, clientY: 60 }));
+      expect(seen(h)).toMatchObject({ x: 80, y: 40 });
+      box.mockClear();
+      h.setView({ x: 0, y: 0, scale: 2 });
+      expect(h.layout().view.scale).toBe(2);
+      expect(seen(h)).toMatchObject({ x: 80, y: 40 });
+      expect(box).not.toHaveBeenCalled();
+      scale = 2;
+      observeTransform();
+      expect(seen(h)).toMatchObject({ x: 40, y: 20 });
+    } finally {
+      h.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('does not carry a headless pointer into the next attachment', () => {
+    const { host: h } = host();
+    h.setPointer({ x: 25, y: 30 });
+    expect(seen(h)).toMatchObject({ x: 25, y: 30 });
+    h.destroy();
+    h.attach();
+    expect(seen(h)).toMatchObject({ x: -1, y: -1 });
     h.destroy();
   });
 

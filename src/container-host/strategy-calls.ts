@@ -1,10 +1,6 @@
 import { withPlacement } from '../layout/placement-of.js';
 import { buryOf } from '../layout/seam-bury.js';
-import {
-  childToLayoutItem,
-  nodeToLayoutItem,
-  projectLayoutChildren,
-} from '../layout-node-adapter.js';
+import { nodeToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
 import type {
   Affordance,
   LayoutCell,
@@ -243,8 +239,17 @@ export function dispatchAffordance(
     ...(hidden.length ? { hidden } : {}),
     state: current,
   });
+  const isCurrent = () => {
+    const live = s.store.getNodeTruth(s.parentId);
+    return (
+      live?.lifecycle === node.lifecycle &&
+      live.container?.strategyId === container.strategyId &&
+      live.hints?.render !== 'flow' &&
+      s.registry.get(container.strategyId) === strategy
+    );
+  };
   const prepareState = () => {
-    if (!strategy.reduce || s.store.isLocked(s.parentId, 'arrange')) return;
+    if (!strategy.reduce || !isCurrent() || s.store.isLocked(s.parentId, 'arrange')) return;
     const next = strategy.reduce(current as never, event, {
       container: viewport,
       options,
@@ -253,8 +258,7 @@ export function dispatchAffordance(
     });
     if (next === current) return;
     return () => {
-      const live = s.store.getNodeTruth(s.parentId)?.container;
-      if (live?.strategyId === container.strategyId && !s.store.isLocked(s.parentId, 'arrange')) {
+      if (isCurrent() && !s.store.isLocked(s.parentId, 'arrange')) {
         s.store.setContainerState(s.parentId, next);
       }
     };
@@ -264,6 +268,7 @@ export function dispatchAffordance(
     proposed ?? [],
     event.affordanceId,
     currentLayout.placements,
+    isCurrent,
     written,
     prepareState,
     held,
@@ -300,10 +305,8 @@ export function land(s: HostState, ids: NodeId[]): void {
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.land) return;
   const arriving = new Set(ids);
-  const items = s.store
-    .getChildrenTruth(s.parentId)
-    .filter((child) => child.lifecycle.state === 'visible' && !arriving.has(child.id))
-    .map((child) => childToLayoutItem(s.store, child, s.drag ?? undefined, s.natural));
+  const residents = s.store.getChildrenTruth(s.parentId).filter((child) => !arriving.has(child.id));
+  const items = visibleItems(s, residents);
   const options = (container.config ?? {}) as Record<string, unknown>;
   const current = currentState(s, strategy, items, options);
   const next = strategy.land({

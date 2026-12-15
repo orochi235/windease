@@ -1,5 +1,6 @@
 import { type CollapseDrag, resolveCollapse } from '../collapse.js';
 import type { LayoutPreview } from '../layout-types.js';
+import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
 import { placementEqual } from './placement.js';
@@ -45,7 +46,7 @@ export function setScroll(s: HostState, next: { x: number; y: number }): void {
   republish(s);
 }
 
-export function setView(s: HostState, v: View, readPointer?: () => boolean): void {
+export function setView(s: HostState, v: View): void {
   if (!(Number.isFinite(v.scale) && v.scale > 0) || !Number.isFinite(v.x + v.y)) {
     trace('layout', `view: ${s.parentId} refused ${v.x},${v.y}@${v.scale}`);
     return;
@@ -54,7 +55,7 @@ export function setView(s: HostState, v: View, readPointer?: () => boolean): voi
   if (cur.x === v.x && cur.y === v.y && cur.scale === v.scale) return;
   s.view = { x: v.x, y: v.y, scale: v.scale };
   trace('layout', `view: ${s.parentId} → ${Math.round(v.x)},${Math.round(v.y)}@${v.scale}`);
-  if (!readPointer?.()) republish(s);
+  republish(s);
 }
 
 export function setPreview(s: HostState, p: LayoutPreview | null): void {
@@ -102,11 +103,14 @@ export function setDrag(s: HostState, drag: CollapseDrag | null): void {
 export function collapseKey(s: HostState): string {
   if (!s.store.collapsePolicy) return '';
   const drag = s.drag;
-  const heldChildren: [string, number][] = [];
-  for (const child of s.store.getChildrenTruth(s.parentId)) {
-    const input = { store: s.store, id: child.id, parentId: s.parentId };
+  const heldChildren: [NodeId, number][] = [];
+  const ids = s.store.getChildrenTruth(s.parentId).map((child) => child.id);
+  const incoming = s.preview?.insertId as NodeId | undefined;
+  if (incoming !== undefined && !s.preview?.split && !ids.includes(incoming)) ids.push(incoming);
+  for (const id of ids) {
+    const input = { store: s.store, id, parentId: s.parentId };
     const held = resolveCollapse(drag ? { ...input, drag } : input);
-    if (held) heldChildren.push([child.id, held.extent]);
+    if (held) heldChildren.push([id, held.extent]);
   }
   return JSON.stringify(heldChildren);
 }

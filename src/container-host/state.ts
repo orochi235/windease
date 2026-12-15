@@ -46,6 +46,7 @@ export interface HostState {
   collapsed: string;
   cache: ContainerLayout | null;
   cachedChildren: ReadonlySet<NodeId>;
+  departureAncestors: readonly Node[];
   dirty: boolean;
   containerRef: ContainerCap | undefined;
   destroyed: boolean;
@@ -78,6 +79,7 @@ export function createHostState(
     collapsed: '',
     cache: null,
     cachedChildren: new Set(),
+    departureAncestors: [],
     dirty: false,
     containerRef: undefined,
     destroyed,
@@ -122,6 +124,15 @@ export function currentState(
   options: Record<string, unknown>,
 ): unknown {
   return containerStateFor(s.store, s.parentId, strategy, { items, options });
+}
+
+/** The source's ancestor records that can change what departure settles. */
+export function previewDepartureAncestors(s: HostState): readonly Node[] {
+  const id = s.preview?.insertId as NodeId | undefined;
+  if (id === undefined) return [];
+  const ancestors = s.store.getAncestorsTruth(id);
+  const stop = ancestors.findIndex((node) => node.id === s.parentId);
+  return stop < 0 ? ancestors : ancestors.slice(stop + 1);
 }
 
 export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undefined {

@@ -253,6 +253,13 @@ section below.
   pointer drags through `onActive` so panes suspend settle animations.
 - Zoomed roots clear authored logical size limits. Scroll compensation follows
   both writing-mode axes, and declared grandchildren wait for locked panel promotion.
+- Container previews honor pinned slots, update when a source hides or its
+  group changes, and carry incoming content sizes and collapse extents.
+- Container hosts refresh activity-filtered layouts, clear pointers on
+  teardown, and leave pointer measurement to the DOM binding.
+- Seam changes discard proposals when their strategy is replaced during
+  transaction begin. Landing seeds state and assigns pages from the host's
+  filtered residents. Detached hosts ignore late window raises.
 - Container hosts compare repeated measurements by value and ignore affordance
   dispatch after destruction. Unmounted React gestures become inactive.
 - Keyboard moves recheck hidden destinations and current permissions. Floating

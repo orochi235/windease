@@ -229,6 +229,45 @@ describe('ContainerHost content sizing', () => {
 });
 
 describe('ContainerHost content sizing in a drop preview', () => {
+  it('fills a partial incoming item from its source host measurement', () => {
+    const store = build();
+    const target = asNodeId('target');
+    store.registerNode(createNode({ id: target, container: { strategyId: 'probe', config: {} } }));
+    const sourceHost = host(store);
+    sourceHost.setNaturalSize(P1, { w: 162, h: 120 });
+    const fast = vi.fn<NonNullable<LayoutStrategy['getDropPreview']>>(() => null);
+    const layout = vi.fn<LayoutStrategy['layout']>(() => ({
+      placements: new Map(),
+      affordances: [],
+    }));
+    const targetHost = new ContainerHost(
+      store,
+      target,
+      new Map([['probe', { name: 'probe', layout, getDropPreview: fast } as never]]),
+    );
+    targetHost.setViewport({ w: 200, h: 400 });
+    targetHost.setPreview({
+      insertId: P1,
+      insertItem: { id: P1, hints: { sizing: { h: 'content' } } },
+      insertIndex: 0,
+      cursor: { x: 0, y: 0 },
+    });
+    targetHost.layout();
+    const natural = { w: 162, h: 120 };
+    expect(fast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        insertItem: expect.objectContaining({ id: P1, natural }),
+      }),
+    );
+    expect(layout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [expect.objectContaining({ id: P1, natural })],
+      }),
+    );
+    targetHost.destroy();
+    sourceHost.destroy();
+  });
+
   it('hands the fast preview path the same measurements as the committed layout', () => {
     const seen: (number | undefined)[] = [];
     const previewing: LayoutStrategy = {

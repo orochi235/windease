@@ -80,6 +80,27 @@ describe('ContainerHost with a collapse policy', () => {
     host.setPreview(null);
     expect(host.layout().placements.get(SIDE)?.w).toBe(24);
   });
+  it('recomputes an incoming empty group when the drag becomes acceptable', () => {
+    const { store, host } = scene(collapse({ to: 0, dragTo: 40 }));
+    const other = asNodeId('other');
+    const sideTool = asNodeId('side-tool');
+    store.registerNode(createNode({ id: other, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(
+      createNode({
+        id: sideTool,
+        container: { strategyId: 'strip', config: {} },
+        parentId: other,
+      }),
+    );
+    store.showNode(sideTool);
+    host.setPreview({ insertId: sideTool, insertIndex: 0, cursor: { x: 1, y: 1 } });
+    host.setDrag(dragging(false));
+    expect(host.layout().placements.get(sideTool)?.w).toBe(0);
+    host.setDrag(dragging(true));
+    expect(host.layout().placements.get(sideTool)?.w).toBe(40);
+    host.destroy();
+  });
+
   it('leaves an empty child at its extent with no policy', () => {
     const { store, host } = scene();
     store.moveNode(TOOL, MAIN);

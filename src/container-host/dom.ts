@@ -203,7 +203,8 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
     setPointer(s, null);
   };
   // React and other bindings may apply the transform after calling setView.
-  const viewChange = typeof MutationObserver === 'undefined' ? null : new MutationObserver(read);
+  const Observer = el.ownerDocument?.defaultView?.MutationObserver ?? globalThis.MutationObserver;
+  const viewChange = Observer ? new Observer(read) : null;
   viewChange?.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
   el.addEventListener('scroll', read, { passive: true });
   el.addEventListener('pointermove', move);
