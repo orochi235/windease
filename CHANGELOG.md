@@ -178,10 +178,10 @@ section below.
   and geometry errors. Hidden panes cannot claim a drag.
 - Hidden drop targets yield overlapping surfaces, wrappers expose inherited
   sizing to drop policies, and tears recheck acceptance before moving a tab.
+- Docking rechecks admission and preserves tab selection set by move observers.
+  A failing controlled-order callback leaves the drop cleanly cancelled.
 - Controlled drops report the child order after pruning or unsplitting groups.
   A registered drop intent resolver controls whether the drop uses a seam.
-  A failing controlled-order callback leaves the drop cleanly cancelled.
-- Docking rechecks admission and preserves tab selection set by move observers.
 - Split docks size a new tab wrapper from the pane's restored docked hints.
 - Floating and docking recheck current container state and use measured items
   when seeding placement. Docking carries a newer explicit resize with the pane.
