@@ -65,8 +65,9 @@ export interface PendingPublish {
  *
  * Never emitted by an un-throttled store.
  *
- * Fires synchronously. Compound operations can still have callbacks
- * or follow-up work after the event.
+ * If a listener calls `flushNow()` again, a pending edge queued behind
+ * that listener can describe an episode that already ended. Read
+ * `getPending(id)` and `getNode(id)` for the current state.
  *
  * @group Store
  */
@@ -81,9 +82,10 @@ export interface ThrottlePendingPayload {
  * reaches the published view. Pairs with `throttle.pending`: one of these
  * follows each pending event for the same id — including when the node
  * was unregistered while pending (publishing a deletion is publishing)
- * and when `deserialize` drops the pending state wholesale. That pairing
- * is what lets a consumer maintain a live set of withheld nodes without
- * leaking.
+ * and when `deserialize` drops the pending state wholesale. The edges
+ * stay in order when a listener calls `flushNow()` again. The current
+ * state can advance before a queued edge arrives, so consult
+ * `getPending(id)` and `getNode(id)` during callbacks.
  *
  * Never emitted by an un-throttled store.
  *

@@ -2721,9 +2721,10 @@ this publish, not a count of store operations.
 for `dwellMs` and `eligibleAt`, which can already be set when the event
 fires. Exactly one `throttle.published` follows each
 `throttle.pending` for the same id, including a node unregistered while
-pending or dropped by `deserialize`, so a consumer maintaining a
-`Set<NodeId>` of withheld nodes is correct at every point, not merely
-balanced at the end.
+pending or dropped by `deserialize`. If a listener performs a nested
+`flushNow()`, an edge queued behind that listener can describe an
+episode that already ended. Use `getPending(id)` and `getNode(id)` to
+read the current state during callbacks.
 
 Set `WINDEASE_TRACE=throttle` to see publish decisions.
 

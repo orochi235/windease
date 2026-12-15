@@ -846,6 +846,74 @@ describe('Store stagger', () => {
 });
 
 describe('Store publication invariants', () => {
+  it('holds a new child while its parent waits on a structural group', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10, dwell: { lifecycle: 100 } }, clock });
+    const [root, leading, pinned, added] = ['root', 'leading', 'pinned', 'added'].map(nid);
+    store.registerNode(zone(root));
+    store.setAllowsPinning(root, true);
+    store.registerNode(panel(leading, root));
+    store.registerNode(panel(pinned, root));
+    store.showNode(pinned);
+    store.setPinned(pinned);
+    store.flushNow();
+
+    store.hideNode(pinned);
+    store.unregisterNode(leading);
+    store.registerNode(panel(added, root));
+    clock.advance(10);
+    expect(store.getNode(added)).toBeUndefined();
+    expect(store.getPending(added)?.eligibleAt).toBe(100);
+    expect(store.getNode(root)?.container?.childOrder).toEqual([leading, pinned]);
+    clock.advance(90);
+    expect(store.getNode(added)?.membership?.parentId).toBe(root);
+    expect(store.getNode(root)?.container?.childOrder).toEqual([pinned, added]);
+  });
+
+  it('starts a new notify window for an edit from a staggered subscription', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 100, stagger: { batch: 4, ms: 40 } }, clock });
+    const first = nid('first');
+    const second = nid('second');
+    store.registerNode(zone(first));
+    store.registerNode(zone(second));
+    store.flushNow();
+    const unsubscribe = store.subscribe(() => {
+      unsubscribe();
+      store.setMeta(second, { updated: true });
+    });
+
+    store.setMeta(first, { updated: true });
+    clock.advance(100);
+    expect(store.getNode(first)?.meta).toEqual({ updated: true });
+    clock.advance(99);
+    expect(store.getNode(second)?.meta).not.toEqual({ updated: true });
+    clock.advance(1);
+    expect(store.getNode(second)?.meta).toEqual({ updated: true });
+  });
+
+  it('projects pinned slots against the children published in each wave', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } }, clock });
+    const root = nid('root');
+    const pinned = nid('pinned');
+    const first = nid('first');
+    store.registerNode(zone(root));
+    store.setAllowsPinning(root, true);
+    store.flushNow();
+
+    store.registerNode(panel(pinned, root));
+    store.registerNode(panel(first, root));
+    store.setPinned(pinned, 1);
+    clock.advance(10);
+    expect(store.getNode(root)?.container?.childOrder).toEqual([pinned]);
+    expect(store.getNode(pinned)?.membership?.placement.pinned).toBe(0);
+    expect(store.getNodeTruth(pinned)?.membership?.placement.pinned).toBe(1);
+    clock.advance(40);
+    expect(store.getNode(root)?.container?.childOrder).toEqual([first, pinned]);
+    expect(store.getNode(pinned)?.membership?.placement.pinned).toBe(1);
+  });
+
   it('publishes unrelated writes within their own notify window during a dwell', () => {
     const clock = new FakeClock();
     const store = new Store({ throttle: { notifyMs: 10, dwell: { lifecycle: 200 } }, clock });
@@ -1332,6 +1400,31 @@ describe('Store throttle.published event', () => {
 });
 
 describe('Store pending set survives deserialize', () => {
+  it('keeps children registered during reset out of their published parent order', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10 }, clock });
+    const first = nid('first');
+    const second = nid('second');
+    const added = nid('added');
+    store.registerNode(zone(first));
+    store.registerNode(zone(second));
+    store.flushNow();
+    const snapshot = serialize(store);
+    store.setMeta(first, { dirty: true });
+    store.setMeta(second, { dirty: true });
+    const observedOrders: NodeId[][] = [];
+    store.events.on('throttle.published', ({ id }) => {
+      if (id === first && !store.getNodeTruth(added)) store.registerNode(panel(added, second));
+      if (id === second) observedOrders.push([...store.getNode(second)!.container!.childOrder]);
+    });
+
+    deserialize(store, snapshot);
+    expect(observedOrders).toEqual([[]]);
+    expect(store.getNode(added)).toBeUndefined();
+    clock.advance(10);
+    expect(store.getNode(second)?.container?.childOrder).toEqual([added]);
+  });
+
   it('balances pending/published across an in-place hydrate', () => {
     const clock = new FakeClock();
     const store = new Store({ throttle: { dwell: { lifecycle: 150 } }, clock });
