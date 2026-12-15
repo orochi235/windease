@@ -35,19 +35,20 @@ const BOXES: Record<string, Box> = {
 
 /** jsdom lays nothing out, so each root answers with the box its id names, or
  *  with none while the workspace has it out of view. */
-function stubRects(nestedFrame?: Box, boxes = BOXES) {
+function stubRects(nestedFrame?: Box, boxes = BOXES, mapBox?: (el: HTMLElement, box: Box) => Box) {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
     const id = this.getAttribute('data-workspace-root');
     const shown = this.getAttribute('data-workspace-state') === 'placed';
-    const b = this.classList.contains('windease-workspace')
+    const box = this.classList.contains('windease-workspace')
       ? FRAME
       : this.classList.contains('nested-frame') && nestedFrame
         ? nestedFrame
         : id && shown
           ? (boxes[id] ?? { x: 0, y: 0, w: 0, h: 0 })
           : { x: 0, y: 0, w: 0, h: 0 };
+    const b = mapBox?.(this, box) ?? box;
     return {
       x: b.x,
       y: b.y,
@@ -325,11 +326,14 @@ describe('<Workspace>', () => {
   it('converts a measured seam resize to the scaled root’s CSS width', () => {
     const store = build();
     store.setHints(SIDE, { minSize: { w: 80, h: 0 } });
-    stubRects(undefined, { ...BOXES, side: { ...BOXES.side!, w: 100 } });
+    const cssWidth = (el: HTMLElement) => Number.parseFloat(el.style.width) || 200;
+    stubRects(undefined, BOXES, (el, box) =>
+      el.dataset.workspaceRoot === 'side' ? { ...box, w: cssWidth(el) / 2 } : box,
+    );
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
-      return this.dataset.workspaceRoot === 'side' ? 200 : 0;
+      return this.dataset.workspaceRoot === 'side' ? Math.round(cssWidth(this)) : 0;
     });
     const { container, getByRole } = render(
       <Provider store={store}>

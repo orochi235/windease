@@ -166,6 +166,13 @@ function measure(
   els: ReadonlyMap<NodeId, HTMLElement>,
 ): ReadonlyMap<NodeId, MeasuredRoot> {
   const mapRect = contentRectMapper(wrapper);
+  const workspaceScale = elementScale(wrapper);
+  const relativeScale = (pixelsPerCssPixel: number, workspacePixelsPerCssPixel: number): number => {
+    const scale = Math.abs(pixelsPerCssPixel / workspacePixelsPerCssPixel);
+    // Computed CSS and client boxes have slightly different decimal precision.
+    // Preserve ordinary unscaled sizes rather than feeding that noise back.
+    return Math.abs(scale - 1) < 1e-4 ? 1 : scale;
+  };
   const parents = new Map<
     HTMLElement,
     { content: Omit<Rect, 'z'>; padding: Omit<Rect, 'z'>; clipX: boolean; clipY: boolean }
@@ -210,9 +217,11 @@ function measure(
     // A root out of view has no box; a seam must not be drawn against one.
     if (r.width === 0 && r.height === 0) continue;
     let rect = mapRect(r);
-    // Use the uncut box to convert workspace extents back to the root's CSS pixels.
-    const scaleX = el.offsetWidth > 0 && rect.w > 0 ? rect.w / el.offsetWidth : 1;
-    const scaleY = el.offsetHeight > 0 && rect.h > 0 ? rect.h / el.offsetHeight : 1;
+    // Compare the uncut border boxes at CSS precision. Rounded offsets make
+    // the same unscaled pane report different scales during a subpixel drag.
+    const scale = elementScale(el);
+    const scaleX = relativeScale(scale.x, workspaceScale.x);
+    const scaleY = relativeScale(scale.y, workspaceScale.y);
     const directParent = el.parentElement;
     for (let parent = directParent; parent; parent = parent.parentElement) {
       const bounds = contentOf(parent);
