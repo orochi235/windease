@@ -114,8 +114,16 @@ pass `--config .skulkr/config.mjs` literally.
 
 ## Queued (2026-12-15)
 
-- **Mike's queue:** item 4 of his list, older `TODO.md` work: equal-depth drop targets ignore paint
-  order; grid reach repacking cost; retire the stale duel-board entry.
+- **Mike's queue**, word for word (2026-12-15 ~09:40): "5 -> 3 -> 4", over this list: 5 = the two skulkr follow-ups
+  (done), 3 = the TODO entries filed that morning (done: D98/D104 wrap fix `4e2bbca8`, D84 flow rank `ba676553`), 4 =
+  older `TODO.md` work: equal-depth drop targets ignore paint order; grid reach repacking cost; retire the stale
+  duel-board entry. **Item 4 is next.**
+- **Open from the flow rank build (`ba676553`), for Mike:** in a flow parent a pin no longer blocks a raise (a pin
+  holds a slot, not a depth; documented); `placement.rank` only grows, never normalized (z-index uses dense depth);
+  `<Container>` ranks visible panes only while the presets include hidden ones. `react.presets_1` D91 and D96 are
+  raise-ordering defects the rank change may also have fixed; check before a fixer takes them.
+- New `TODO.md` entries from 2026-12-15: a preset can't drop a hint it declared (`core.node-machines` D61); depth-first
+  event delivery (`store_1` D157, D160).
 
 ## Candidates for next
 
