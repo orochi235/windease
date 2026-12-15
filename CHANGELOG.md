@@ -115,6 +115,9 @@ section below.
   that will disappear.
 - Workspace seams track visible overflow, and keyboard focus stays aligned
   with scrolled panes, nested frames, and open shadow roots.
+- Keyboard reveal retains focus until the revealed pane mounts. Focus cycling
+  skips unavailable panes, and resize press targets respect page bars,
+  reflected frames, and collapsed workspace bounds.
 - View geometry measures subpixel boxes and projects CSS-collapsed axes at
   zero extent.
 - Overflow-origin corrections apply immediately inside smooth scrollers.

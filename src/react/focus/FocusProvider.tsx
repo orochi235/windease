@@ -8,8 +8,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import { hasNavigableRect } from '../../focus/navigable.js';
+import { hasReachableRect } from '../../focus/navigable.js';
 import { cycleOrder } from '../../focus/resolve.js';
+import { isFocusable } from '../../focus/successor.js';
 import {
   applyMove,
   bindAnnouncer,
@@ -27,6 +28,7 @@ import {
   activeElementFor,
   closestInComposedTree,
   createDomFocusAdapter,
+  findInFocusScope,
   focusOwner,
   focusWrapper,
   inFocusScope,
@@ -46,6 +48,11 @@ interface FocusBinding {
 
 const FocusBindingContext = createContext<FocusBinding | null>(null);
 const WITHHELD_ROOT = '[data-workspace-state="hidden"], [data-workspace-state="withheld"]';
+
+function visibleFocusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null {
+  const wrapper = focusWrapper(root, id);
+  return closestInComposedTree(wrapper, WITHHELD_ROOT) ? null : wrapper;
+}
 
 /**
  * The enclosing {@link FocusProvider}'s binding, or `null` when there is none.
@@ -98,7 +105,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (applying.current) return;
       if (closestInComposedTree(initial, WITHHELD_ROOT)) return;
       const id = focusOwner(el, initial, (candidate) => store.canFocus(candidate));
-      if (id !== null && store.focusedIdTruth !== id) store.focusNode(id);
+      if (id !== null && store.focusedIdTruth !== id && isFocusable(store, id)) store.focusNode(id);
     };
     const onFocusIn = (event: FocusEvent) => focusFrom(event.composedPath()[0] as Element | null);
     if (store.focusedIdTruth === null) focusFrom(activeElementFor(el));
@@ -134,6 +141,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
           (target) =>
             ElementHere && target instanceof ElementHere && target.matches('.windease-focus-root'),
         ) !== el;
+      if (aimedOutside.current) {
+        caretOurs.current = false;
+        pendingBlur.current = null;
+        presentation.current = null;
+      }
     };
     const onIn = (event?: FocusEvent) => {
       const target = (event?.composedPath()[0] as Element | null) ?? activeElementFor(el);
@@ -252,27 +264,39 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const recompute = () => {
       const visible = navigableLeaves(store, geometry);
       const current = store.focusedId;
-      const selected = current !== null ? focusWrapper(root, current) : null;
+      const selected = current !== null ? visibleFocusWrapper(root, current) : null;
       const selectedRect = current === null ? null : geometry.rectOf(current);
       // Layout previews can briefly omit the source from navigation geometry.
       // Keep its tab stop while its real wrapper is still mounted and visible.
       setEntryId(
         current !== null &&
           selected &&
-          !selected.closest(WITHHELD_ROOT) &&
-          (selectedRect === null || hasNavigableRect(geometry, current))
+          geometry.isCollapsed?.(current) !== true &&
+          (selectedRect === null || hasReachableRect(store, geometry, current))
           ? undefined
-          : (visible.find((id) => {
-              const candidate = focusWrapper(root, id);
-              return candidate && !candidate.closest(WITHHELD_ROOT);
-            }) ?? null),
+          : (visible.find((id) => visibleFocusWrapper(root, id) !== null) ?? null),
       );
     };
     recompute();
     const offStore = store.subscribe(recompute);
     const offGeometry = registry?.subscribe(recompute);
     const Observer = root.ownerDocument.defaultView?.MutationObserver;
-    const observer = Observer && new Observer(recompute);
+    const observer =
+      Observer &&
+      new Observer(() => {
+        recompute();
+        const id = store.focusedId;
+        const active = activeElementFor(root);
+        if (
+          id !== null &&
+          caretOurs.current &&
+          (!active || active === root.ownerDocument.body) &&
+          !inFocusScope(root, pendingBlur.current) &&
+          visibleFocusWrapper(root, id)
+        ) {
+          adapter.present(id);
+        }
+      });
     observer?.observe(root, {
       subtree: true,
       childList: true,
@@ -284,7 +308,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       offGeometry?.();
       observer?.disconnect();
     };
-  }, [store, geometry, registry]);
+  }, [store, geometry, registry, adapter]);
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
@@ -328,8 +352,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (plan.kind === 'reparent') {
         const destination =
           focusWrapper(el, plan.parentId) ??
-          el.querySelector(`[data-workspace-root="${CSS.escape(plan.parentId)}"]`);
-        if (destination?.closest(WITHHELD_ROOT)) return;
+          findInFocusScope(el, `[data-workspace-root="${CSS.escape(plan.parentId)}"]`);
+        if (closestInComposedTree(destination, WITHHELD_ROOT)) return;
       }
       e.preventDefault();
       applyMove(store, plan, acceptance);
@@ -351,23 +375,29 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (!intent) return;
     registry?.refreshFlowGeometry();
 
+    const cycling = intent === 'cycleNext' || intent === 'cyclePrev';
+    // Keep the store's cycle policy and order, excluding unavailable DOM
+    // targets before it chooses the next pane.
+    const navigationGeometry = cycling
+      ? {
+          ...geometry,
+          rectOf: (id: NodeId) => (visibleFocusWrapper(el, id) ? geometry.rectOf(id) : null),
+        }
+      : geometry;
     let to: NodeId | null;
     if (from !== null) {
-      to = resolveNavigation({ store, from, intent, geometry, strategies });
-    } else if (intent === 'cycleNext' || intent === 'cyclePrev') {
-      const candidates = cycleOrder(store, geometry).filter((id) => {
-        const candidate = focusWrapper(el, id);
-        return candidate && !candidate.closest(WITHHELD_ROOT);
-      });
+      to = resolveNavigation({ store, from, intent, geometry: navigationGeometry, strategies });
+    } else if (cycling) {
+      const candidates = cycleOrder(store, navigationGeometry);
       to = (intent === 'cyclePrev' ? candidates.at(-1) : candidates[0]) ?? null;
     } else {
       return;
     }
-    if (to === null || focusWrapper(el, to)?.closest(WITHHELD_ROOT)) return;
+    if (to === null) return;
+    const targetWrapper = visibleFocusWrapper(el, to);
+    if (!targetWrapper) return;
     e.preventDefault();
-    if (to === from && (intent === 'cycleNext' || intent === 'cyclePrev')) {
-      focusWrapper(el, to)?.focus();
-    }
+    if (to === from && cycling) targetWrapper.focus();
     store.focusNode(to);
   };
 

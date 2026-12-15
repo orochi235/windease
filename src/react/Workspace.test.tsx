@@ -5,12 +5,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   createNode,
+  gridStrategy,
   type NodeId,
   Store,
   stripStrategy,
   type WorkspaceSeam,
 } from '../index.js';
+import { Container } from './Container.js';
 import { FocusProvider } from './focus/FocusProvider.js';
+import { GeometryProvider } from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
 import { Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -285,6 +288,93 @@ describe('<Workspace>', () => {
     expect(getByRole('separator').style.height).toBe('100px');
   });
 
+  it('clips a directly nested root at the overflow frame’s padding edge', () => {
+    const store = build();
+    stubRects(
+      { x: 10, y: 20, w: 240, h: 400 },
+      {
+        ...BOXES,
+        side: { x: 30, y: 20, w: 220, h: 400 },
+        main: { x: 270, y: 20, w: 540, h: 400 },
+      },
+    );
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS} affordanceHitPad={0}>
+          <div
+            className="nested-frame"
+            style={{ width: 200, paddingInline: 20, overflow: 'hidden' }}
+          >
+            <WorkspaceRoot id={SIDE} />
+          </div>
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    const seam = getByRole('separator');
+    expect(seam.style.left).toBe('248px');
+    expect(seam.getAttribute('aria-valuenow')).toBe('220');
+  });
+
+  it('clips a reflected frame on the physical side of the reflected border', () => {
+    const store = build();
+    stubRects(
+      { x: 10, y: 20, w: 240, h: 400 },
+      {
+        ...BOXES,
+        side: { x: 30, y: 20, w: 220, h: 400 },
+        main: { x: 270, y: 20, w: 540, h: 400 },
+      },
+    );
+    for (const [prop, value] of [
+      ['offsetWidth', 240],
+      ['clientWidth', 230],
+      ['clientLeft', 8],
+    ] as const) {
+      vi.spyOn(HTMLElement.prototype, prop, 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('nested-frame') ? value : 0;
+      });
+    }
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS} affordanceHitPad={0}>
+          <div
+            className="nested-frame"
+            style={{
+              width: 230,
+              borderLeft: '8px solid transparent',
+              borderRight: '2px solid transparent',
+              overflowX: 'hidden',
+              scale: '-1 1',
+            }}
+          >
+            <WorkspaceRoot id={SIDE} />
+          </div>
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    const seam = getByRole('separator');
+    expect(seam.style.left).toBe('244px');
+    expect(seam.getAttribute('aria-valuenow')).toBe('212');
+  });
+
+  it('draws no seam at a root clipped by a zero-width overflow frame', () => {
+    const store = build();
+    stubRects({ ...FRAME, w: 0 });
+    const { queryByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <div className="nested-frame" style={{ width: 0, overflowX: 'hidden' }}>
+            <WorkspaceRoot id={SIDE} />
+          </div>
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    expect(queryByRole('separator')).toBeNull();
+  });
+
   it('requires a fresh press when the same seam starts sizing the other root', () => {
     const store = build();
     stubRects();
@@ -449,6 +539,79 @@ describe('<Workspace>', () => {
     fireEvent.keyDown(handle, { key: 'Enter' });
     expect(store.focusedIdTruth).toBe(editor);
     await waitFor(() => expect(document.activeElement).toBe(getByTestId('editor')));
+  });
+
+  it('holds the caret on a revealed grid root until its measured viewport can place a cell', async () => {
+    const store = build();
+    const cell = asNodeId('sidebar-cell');
+    store.setStrategy(SIDE, 'grid');
+    store.updateContainerConfig(SIDE, {
+      cols: 1,
+      cell: { w: 60, h: 60 },
+      overflowMode: 'unplaced',
+    });
+    store.registerNode(createNode({ id: cell, focus: true, parentId: SIDE }));
+    store.showNode(cell);
+    store.hideNode(SIDE);
+    stubRects();
+    const view = (extent: number) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ grid: gridStrategy as never }}>
+          <GeometryProvider>
+            <FocusProvider>
+              <Workspace seams={SEAMS}>
+                <WorkspaceRoot id={SIDE}>
+                  <Container
+                    parentId={SIDE}
+                    viewport={{ w: extent, h: extent }}
+                    chrome={() => null}
+                  />
+                </WorkspaceRoot>
+                <WorkspaceRoot id={MAIN} />
+              </Workspace>
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { container, getByRole, rerender } = render(view(0));
+    const handle = getByRole('button', { name: 'show Sidebar' });
+    handle.focus();
+    fireEvent.keyDown(handle, { key: 'Enter' });
+    await waitFor(() => expect(document.activeElement).toBe(rootEl(container, 'side')));
+    expect(store.focusedIdTruth).toBeNull();
+    rerender(view(100));
+    await waitFor(() => expect(store.focusedIdTruth).toBe(cell));
+    expect(document.activeElement).toBe(container.querySelector('[data-node="sidebar-cell"]'));
+  });
+
+  it.each(['off', 'removed'])('clears workspace dragging when a custom handle is %s', (mode) => {
+    const store = build();
+    stubRects();
+    const view = (active: boolean) => (
+      <Provider store={store}>
+        <Workspace
+          seams={!active && mode === 'removed' ? [] : SEAMS}
+          affordances={
+            active || mode === 'removed'
+              ? ({ onActive }) => (
+                  <button type="button" onPointerDown={() => onActive(true)}>
+                    Grip
+                  </button>
+                )
+              : false
+          }
+        >
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>
+    );
+    const { container, getByRole, rerender } = render(view(true));
+    fireEvent.pointerDown(getByRole('button', { name: 'Grip' }));
+    expect(container.querySelector('[data-workspace-dragging]')).not.toBeNull();
+    rerender(view(false));
+    expect(container.querySelector('[data-workspace-dragging]')).toBeNull();
   });
 
   it('gives custom reveal renderers a guarded action', () => {

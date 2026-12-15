@@ -638,18 +638,19 @@ describe('arrangeWorkspace — a sized root whose neighbor is hidden', () => {
     expect(layout.affordances).toEqual([]);
   });
 
-  it('keeps the root at its own floor when the adjacent floors cannot fit', () => {
+  it.each([80, 0])('keeps its floor when the adjacent root has %ipx of visible width', (width) => {
     const store = build({
       [SIDE]: { size: { w: 240 }, minSize: { w: 200, h: 0 } },
       [MAIN]: { minSize: { w: 200, h: 0 } },
     });
     const rects = new Map([
       [SIDE, rect(0, 0, 240, 400)],
-      [MAIN, rect(240, 0, 80, 400)],
+      [MAIN, rect(240, 0, width, 400)],
     ]);
     const layout = arrangeWorkspace(input(store, { rects, seams: [SIDE_SEAM] }));
     expect(layout.affordances).toEqual([]);
     expect(layout.roots.get(SIDE)?.size?.w).toBe(200);
+    expect(store.getNodeTruth(SIDE)?.hints?.size?.w).toBe(240);
   });
 
   it('leaves the remaining seam draggable when a locked root no longer overlaps it', () => {
