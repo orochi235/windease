@@ -50,6 +50,8 @@ section below.
   hosts can supply the optional `GeometrySource.isCollapsed` method.
 - Custom hosts can report a withheld pane with `GeometrySource.isPlaced`.
   Keyboard navigation skips its subtree while descendant measurements clear.
+- Overflow-origin corrections apply immediately inside smooth scrollers.
+  Retained JSX panels reattach when their parent returns through the Store.
 - Focus succession stays on the active page in assigned page layouts. A
   strategy can report visible children with optional `shownChildren`.
 - Workspace seams respect mounted roots, initial size limits, and live

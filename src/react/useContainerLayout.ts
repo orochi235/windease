@@ -551,6 +551,8 @@ export function useOverflowOrigin(
     applied.current = { el, left, top, range };
     if (dx === 0 && dy === 0) return;
     const k = known.current?.el === el ? known.current : null;
+    let nextLeft = el.scrollLeft;
+    let nextTop = el.scrollTop;
     if (dx !== 0) {
       const rtl = el.ownerDocument.defaultView?.getComputedStyle(el).direction === 'rtl';
       if (rtl) {
@@ -559,16 +561,19 @@ export function useOverflowOrigin(
         const priorRange = previous?.range ?? Math.max(0, range - left);
         const previousScroll = k === null ? undefined : -k.left;
         const from = -unclamped(-el.scrollLeft, previousScroll, range, dx);
-        el.scrollLeft = from + priorRange + dx - range;
+        nextLeft = from + priorRange + dx - range;
       } else {
         const from = unclamped(el.scrollLeft, k?.left, range, dx);
-        el.scrollLeft = from + dx;
+        nextLeft = from + dx;
       }
     }
     if (dy !== 0) {
       const from = unclamped(el.scrollTop, k?.top, el.scrollHeight - el.clientHeight, dy);
-      el.scrollTop = from + dy;
+      nextTop = from + dy;
     }
+    // The layout margin already changed in this frame, even on a smooth
+    // scroller. Keep both axes in sync with a single immediate correction.
+    el.scrollTo({ left: nextLeft, top: nextTop, behavior: 'instant' });
     known.current = { el, left: el.scrollLeft, top: el.scrollTop };
     trace(
       'zone',

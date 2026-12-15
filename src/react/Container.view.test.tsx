@@ -110,6 +110,22 @@ const placementOf = (store: Store, id: string) =>
   store.getNode(asNodeId(id))?.membership?.placement ?? {};
 
 describe('container element bindings', () => {
+  it('corrects both overflow-origin axes in one instant scroll on a smooth scroller', () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollTo');
+    function Probe() {
+      const ref = useRef<HTMLDivElement>(null);
+      useOverflowOrigin(ref, { marginLeft: 60, marginTop: 25 });
+      return <div ref={ref} style={{ scrollBehavior: 'smooth' }} />;
+    }
+    try {
+      render(<Probe />);
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll).toHaveBeenCalledWith({ left: 60, top: 25, behavior: 'instant' });
+    } finally {
+      scroll.mockRestore();
+    }
+  });
+
   it('clears a fixed viewport and rebinds scrolling when the committed element changes', () => {
     const store = new Store();
     store.registerNode(
