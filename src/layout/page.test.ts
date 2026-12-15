@@ -6,6 +6,7 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { desktopStrategy } from './desktop/index.js';
+import { floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid/index.js';
 import { type PageState, pageStrategy } from './page.js';
 import { shelfStrategy } from './shelf.js';
@@ -84,6 +85,21 @@ describe('pageStrategy — assigned', () => {
 });
 
 describe('pageStrategy — flowed', () => {
+  it('bounds a nested packer the same way as a flat packer', () => {
+    const sized = ['first', 'second'].map((id) => ({ id, natural: { w: 200, h: 200 } }));
+    const wrapper = floatingStrategy(shelfStrategy);
+    const strategy = pageStrategy(wrapper);
+    const container = { w: 300, h: 300 };
+    for (const inner of [{ gap: 8 }, { inner: { gap: 8, overflowMode: 'scroll' } }]) {
+      const options = { mode: 'flowed', inner };
+      const state = strategy.initialState(sized, options);
+      const result = strategy.layout({ items: sized, container, options, state });
+      expect([...result.placements.keys()]).toEqual(['first']);
+      expect(result.channels?.get('second')?.page).toBe(1);
+      expect(result.overflow).toBeUndefined();
+    }
+  });
+
   it('fills a page with what inner places and spills the rest onto the next', () => {
     const r0 = run(gridStrategy, tiles(10), FLOWED);
     expect([...r0.placements.keys()]).toEqual(['t0', 't1', 't2', 't3']);

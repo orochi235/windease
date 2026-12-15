@@ -32,6 +32,8 @@ section below.
 - Assigned pages preserve drop order and keep reordered panes on their own
   page. Flowed pages preview the page count consistently and forward arrivals
   before measurement. Page bars no longer add scroll space they already occupy.
+- Nested pagers preserve the outer assigned page and apply flowed page bounds
+  to wrapped layouts. Focus succession skips tiles on withheld flowed pages.
 - Bounded justified galleries preserve the row height band when it fits and
   apply the ragged-row rule to the final visible row. Pocketed packers retain
   rotation channels when empty, and nested wrappers report ignored flat options.
