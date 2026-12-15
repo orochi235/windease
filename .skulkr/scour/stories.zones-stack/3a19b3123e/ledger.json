@@ -45,6 +45,50 @@
    "at": "2026-12-14T04:12:03.568Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.4233069,
+   "minutes": 2.24205,
+   "at": "2026-12-14T23:09:11.740Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3881302,
+   "minutes": 1.8643166666666666,
+   "at": "2026-12-14T23:11:03.914Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.3808912,
+   "minutes": 1.9757166666666668,
+   "at": "2026-12-14T23:13:02.950Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.511421,
+   "minutes": 2.93445,
+   "at": "2026-12-14T23:15:59.329Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -361,9 +405,216 @@
      3
     ]
    }
+  },
+  {
+   "id": "D15",
+   "claim": "PackedBoxes column controls overwrite each other's values, so setting one discards the other",
+   "where": "src/react/stories/Pack.stories.tsx:135 (PackedBoxes)",
+   "severity": "low",
+   "scenario": "Select Column, set Cols to 3, then set Column Width to 120 or Justify to End. The controls show the selected values, but the story omits columnWidth and the strategy computes zero justification space with a fixed count. Present the column sizing choices as mutually exclusive and make justification available in the width-based mode.",
+   "size": "design",
+   "cause": "independent controls for mutually exclusive column sizing modes",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Pack's dashed boundary grows to contain the overflow it is meant to show, so the overflow is never visible",
+   "where": "src/react/stories/Pack.stories.tsx:194 (PackedBoxes)",
+   "severity": "low",
+   "scenario": "Select Shelf, set Height to 120, and leave Overflow Mode on Scroll. The layout still packs against a 120px viewport, but Container grows its element to the reported overflow extent. The dashed outline follows that larger element, so boxes past the configured boundary look as if they fit inside it. Pocket uses the same outlined element at line 361.",
+   "fix": [
+    "src/react/stories/pack.css"
+   ],
+   "size": "function",
+   "cause": "viewport outline attached to the scroll extent",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Story snapshots export visible canvases as root nodes that cannot be hidden",
+   "where": "src/react/stories/Playground.stories.tsx:50 (makeStore)",
+   "severity": "low",
+   "scenario": "Export a Playground snapshot, deserialize it as the story suggests, then call hideNode on root to hide the displayed workspace root. The initial root is registered without showNode, serialize preserves mounted, and the lifecycle rejects hide from mounted. Recursive Split exports the same state through its snapshot helper. Pack, Paged Grid, Pages and Parallel Zones also draw directly from mounted roots.",
+   "fix": [
+    "src/react/stories/RecursiveSplit.stories.tsx",
+    "src/react/stories/Pack.stories.tsx",
+    "src/react/stories/PagedGrid.stories.tsx",
+    "src/react/stories/Pages.stories.tsx",
+    "src/react/stories/ParallelZonesDnd.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "root registration skips the show transition",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Playground's pin and close buttons use glyphs as their accessible names instead of descriptive labels",
+   "where": "src/react/stories/Playground.stories.tsx:138 (PlaygroundPanel)",
+   "severity": "low",
+   "scenario": "Tab to a panel's pin button using a screen reader, then press Space. Its text supplies the same pushpin name both before and after activation. The title changes between Pin and Unpin but is only a fallback name for a button with text. The adjacent close button has the same problem with the multiplication-style glyph. Give the buttons explicit action names and expose the pin state.",
+   "size": "line",
+   "cause": "action labels supplied only through title",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Dragging the only tile on a later page moves it to page one",
+   "where": "src/react/stories/Pages.stories.tsx:203 (beforeTileUnder)",
+   "severity": "medium",
+   "scenario": "Add two tiles to the 23-tile Flowed story. The grid holds 12 per page, so tile 25 is alone on page 3. Drag it to blank space on page 3 and release. The resolver receives no remaining rects and visibleIndex(0) returns 0, moving tile 25 ahead of tile 1 and pushing tile 24 onto page 3. Dropping on the tile's own page with no other tile to reorder against should leave its order intact.",
+   "size": "function",
+   "cause": "empty drawn list interpreted as global start",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "The Pocket story clips the dimension labels on its small boxes",
+   "where": "src/react/stories/Pack.stories.tsx:345 (Pocket)",
+   "severity": "low",
+   "scenario": "The default boxes include a 20×20 item rendered with the standard pane title. The title uses 10 pixels of horizontal padding on each side inside a box with a 1-pixel border and hidden overflow. The text starts halfway across the tile and clips before the dimensions can be read. The small boxes need a size readout that remains legible.",
+   "fix": [
+    "src/react/stories/pack.css"
+   ],
+   "size": "function",
+   "cause": "standard pane header reused at thumbnail dimensions",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Resizing Main smaller than its controls collapses its drop area",
+   "where": "src/react/stories/Playground.stories.tsx:54 (makeStore)",
+   "severity": "medium",
+   "scenario": "Drag the horizontal gutter between Main and Dock upward until Main is about 50 pixels tall. The strip can shrink Main that far because Main has no minimum height. Its fixed-height controls consume more than the whole pane, so its flexed Container shrinks to zero and its panels and drop area become unusable while the controls overflow the pane. Resizing should keep the controls and a usable content area within Main's bounds.",
+   "size": "function",
+   "cause": "resize floor omits fixed-height controls",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Changing pages during a flowed-tile drag leaves the drop targeting the old page",
+   "where": "src/react/stories/Pages.stories.tsx:46 (PageBar)",
+   "severity": "medium",
+   "scenario": "On Flowed, drag tile 1 within page 1 until the reorder preview appears, then press Page Down without releasing the pointer. PageBar advances the page while the drag remains active. The target keeps its cached page-1 rectangles for the displaced preview, so dropping on a tile drawn on page 2 can resolve to a seam on page 1. Changing pages needs to invalidate that preview before the next hit-test, or end the active gesture.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "page command changes the displayed children under an active reorder preview",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Adding a widget to a full sidebar registers a widget with no visible result",
+   "where": "src/react/stories/Playground.stories.tsx:184 (addPanel)",
+   "severity": "low",
+   "scenario": "Set sidebar maxItems to 2 with both seeded widgets visible, then click + Widget → Sidebar twice. Both registrations succeed and advance the counter while the strip withholds them. Raising maxItems to 4 makes both apparently ineffective clicks take effect. The add control should either refuse the additions or make the queued widgets visible in the UI.",
+   "size": "function",
+   "cause": "toolbar adds bypass the capacity check and give no feedback about unplaced children",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
- "lines": 1557
+ "lines": 1557,
+ "reviewAt": "c8f80849ec1cc446e0754487c764c32fc7acfa50",
+ "fixMoves": [
+  {
+   "run": 27,
+   "after": 3,
+   "from": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+   "to": "c8f80849ec1cc446e0754487c764c32fc7acfa50",
+   "changed": true
+  }
+ ]
 }

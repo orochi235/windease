@@ -33,6 +33,7 @@ function buildTree(): Store {
       id: rs,
     }),
   );
+  s.showNode(rs);
   s.registerNode(
     createNode({
       kind: 'panel',

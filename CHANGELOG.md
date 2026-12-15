@@ -145,6 +145,8 @@ section below.
 - A pane wrapped by a split drop keeps its size constraints, matching the
   preview. Touch drags suppress scrolling even when child chrome consumes
   the touch move.
+- Insertion hit-testing follows pane resizes during a live preview. Grid cell
+  targeting and preview cursors follow turned containers.
 
 ### Strip fixes
 

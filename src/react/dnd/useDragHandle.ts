@@ -14,7 +14,7 @@ import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
 import { preventNativeDrag } from './nativeDrag.js';
-import { trackPress } from './pointerDrag.js';
+import { type TrackedPress, trackPress } from './pointerDrag.js';
 import { hasNestedReorderSource } from './useReorderSources.js';
 
 /**
@@ -53,6 +53,13 @@ const NOOP_HANDLERS: DragHandleHandlers = {
   onPointerCancel: noop,
 };
 
+function ownsPress(target: EventTarget, wrapper: Element): boolean {
+  if (target && 'nodeType' in target && !wrapper.contains(target as Node)) return false;
+  if (!(target instanceof (wrapper.ownerDocument?.defaultView?.Element ?? Element))) return true;
+  const grip = target.closest('[data-windease-drag-handle]');
+  return (!grip || grip === wrapper) && !hasNestedReorderSource(target, wrapper);
+}
+
 /**
  * The handler props that make an element drag `nodeId`. The hook behind
  * {@link DragHandle}; use it directly to keep your own element and styling.
@@ -75,13 +82,13 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
   const store = useStore();
   const holds = enabled && options?.touchScroll === 'hold';
   const leavesTouch = options?.touchScroll === true;
-  const dispose = useRef<(() => void) | null>(null);
+  const press = useRef<TrackedPress | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: changing the controller or node disposes its outstanding press.
   useLayoutEffect(
     () => () => {
-      dispose.current?.();
-      dispose.current = null;
+      press.current?.dispose();
+      press.current = null;
     },
     [controller, nodeId, enabled, holds, leavesTouch],
   );
@@ -95,16 +102,10 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
         controller.state()
       )
         return;
-      if (e.target && 'nodeType' in e.target && !e.currentTarget.contains(e.target as Node)) return;
-      const grip =
-        e.target instanceof (e.currentTarget.ownerDocument?.defaultView?.Element ?? Element)
-          ? e.target.closest('[data-windease-drag-handle]')
-          : null;
-      if (grip && grip !== e.currentTarget && e.currentTarget.contains(grip)) return;
-      if (hasNestedReorderSource(e.target, e.currentTarget)) return;
+      if (!ownsPress(e.target, e.currentTarget) || press.current?.blocksTouch(e)) return;
       trace('dnd', `pointerDown on handle for ${nodeId} at (${e.clientX},${e.clientY})`);
-      dispose.current?.();
-      dispose.current = trackPress(
+      press.current?.dispose();
+      press.current = trackPress(
         controller,
         nodeId,
         e,
@@ -122,7 +123,14 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
   return {
     ...NOOP_HANDLERS,
     onPointerDown: locked ? noop : onPointerDown,
-    ...(locked ? {} : { onDragStart: preventNativeDrag, draggable: false as const }),
+    ...(locked
+      ? {}
+      : {
+          onDragStart: (event: DragEvent<Element>) => {
+            if (ownsPress(event.target, event.currentTarget)) preventNativeDrag(event);
+          },
+          draggable: false as const,
+        }),
     'data-windease-drag-handle': nodeId,
     ...(holds ? { ref: retainGripTouchGuard, 'data-windease-touch-scroll': 'hold' } : {}),
   };

@@ -1,7 +1,7 @@
 export default { title: 'Workspace' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   asNodeId,
   createNode,
@@ -72,9 +72,10 @@ const SEAMS: WorkspaceSeam[] = [
   { before: MAIN, after: DOCK, axis: 'y', sizes: 'after', overshoot: 'hide' },
 ];
 
-function makeStore(mainHides = false): Store {
+function makeStore({ mainHides = false, includeDock = true } = {}): Store {
   const s = new Store();
   for (const root of ROOTS) {
+    if (root.id === DOCK && !includeDock) continue;
     s.registerNode(
       createNode({
         kind: 'zone',
@@ -246,7 +247,7 @@ const SIDE_SEAM: WorkspaceSeam[] = [{ before: SIDE, after: MAIN, axis: 'x' }];
  * CSS reads `data-workspace-fill` to let it have the row.
  */
 export const ASizedRootLeftAlone: Story = () => {
-  const store = useMemo(() => makeStore(true), []);
+  const store = useMemo(() => makeStore({ mainHides: true, includeDock: false }), []);
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
@@ -288,8 +289,30 @@ function panelNode(id: string, parentId: NodeId, title: string) {
   return createNode({ kind: 'panel', focus: true, id: asNodeId(id), parentId, meta: { title } });
 }
 
-function WorktreeColumn({ store, id, rehome }: { store: Store; id: NodeId; rehome: boolean }) {
+function WorktreeColumn({
+  store,
+  id,
+  rehome,
+  scrollRef,
+}: {
+  store: Store;
+  id: NodeId;
+  rehome: boolean;
+  scrollRef: RefObject<HTMLDivElement | null>;
+}) {
   const title = String(useNode(id)?.meta?.title ?? id);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [viewport, setViewport] = useState<{ w: number; h: number }>();
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    // The surrounding row clips drops. This column's body sets the layout size.
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setViewport({ w: entry.contentRect.width, h: entry.contentRect.height });
+    });
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, []);
   return (
     <section className="wz-column" data-testid={`wz-column-${id}`}>
       <header className="wz-column__header">
@@ -305,7 +328,17 @@ function WorktreeColumn({ store, id, rehome }: { store: Store; id: NodeId; rehom
           </button>
         )}
       </header>
-      <Container parentId={id} chrome={CHROME} className="ws-zone" />
+      <div ref={bodyRef} className="wz-column__body">
+        {viewport && (
+          <Container
+            parentId={id}
+            chrome={CHROME}
+            className="ws-zone"
+            viewport={viewport}
+            scrollRef={scrollRef}
+          />
+        )}
+      </div>
     </section>
   );
 }
@@ -371,10 +404,11 @@ export const WorktreeZones: Story = () => {
 
 function WorktreeRow({ store, rehome }: { store: Store; rehome: boolean }) {
   const roots = useRootNodes();
+  const scrollRef = useRef<HTMLDivElement>(null);
   return (
-    <div className="wz-row">
+    <div className="wz-row" ref={scrollRef}>
       {roots.map((r) => (
-        <WorktreeColumn key={r.id} store={store} id={r.id} rehome={rehome} />
+        <WorktreeColumn key={r.id} store={store} id={r.id} rehome={rehome} scrollRef={scrollRef} />
       ))}
     </div>
   );
