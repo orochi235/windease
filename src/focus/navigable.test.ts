@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type CollapsePolicy, collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { gridStrategy } from '../layout/grid/index.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
@@ -266,6 +267,49 @@ describe('navigableLeaves', () => {
         activeDrag: () => ({ ids: [id('a')], accepts: (target: NodeId) => target === id('side') }),
       };
       expect(navigableLeaves(s, geometry)).toEqual([id('a'), id('side')]);
+    });
+
+    it('keeps measured grid tracks open when both are shared with open panes', () => {
+      const store = row([], new Store({ collapsePolicy: collapse() }));
+      const root = id('z');
+      const candidate = id('candidate');
+      store.setStrategy(root, 'grid');
+      store.updateContainerConfig(root, { cols: 2 });
+      const places = [
+        ['candidate', 0, 0],
+        ['beside', 1, 0],
+        ['below', 0, 1],
+      ] as const;
+      for (const [name, col, row] of places) {
+        const child = id(name);
+        store.registerNode(
+          createNode({
+            id: child,
+            parentId: root,
+            focus: true,
+            placement: { cell: { col, row } },
+            ...(child === candidate ? { container: { strategyId: 'strip', config: {} } } : {}),
+          }),
+        );
+        store.showNode(child);
+      }
+      const host = new ContainerHost(store, root, new Map([['grid', gridStrategy as never]]));
+      host.setViewport({ w: 200, h: 200 });
+      const { placements } = host.layout();
+      try {
+        expect(placements.get(candidate)).toMatchObject({ w: 100, h: 100 });
+        expect(placements.get(candidate)?.collapsed).toBeUndefined();
+        const geometry = { rectOf: (id: NodeId) => placements.get(id) ?? null };
+        expect(navigableLeaves(store, geometry)).toContain(candidate);
+        expect(navigableLeaves(store, { ...geometry, isCollapsed: () => false })).toContain(
+          candidate,
+        );
+      } finally {
+        host.destroy();
+      }
+      expect(navigableLeaves(store, { rectOf: (id) => placements.get(id) ?? null })).toContain(
+        candidate,
+      );
     });
 
     it('skips a positive-size strip rail with rectangle-only host geometry', () => {

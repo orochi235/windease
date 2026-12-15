@@ -1,43 +1,59 @@
 import { resolveCollapse } from '../collapse.js';
 import { getPublishedChildren } from '../layout-node-adapter.js';
+import type { Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
+import { SPLIT_STRATEGY_ID } from '../store/options.js';
 import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
+import { shownChildren } from './strategy-visibility.js';
 import { isFocusable, rendersSubtree } from './successor.js';
 import type { GeometrySource } from './types.js';
 
 /** Whether the host can measure a pane large enough for navigation. */
 export function hasNavigableRect(geometry: GeometrySource, id: NodeId): boolean {
-  const rect = geometry.rectOf(id);
+  return usableRect(geometry.rectOf(id));
+}
+
+function usableRect(rect: Rect | null): rect is Rect {
   return rect !== null && rect.w >= MIN_NAVIGABLE_PX && rect.h >= MIN_NAVIGABLE_PX;
 }
 
 /** Whether a measured pane has a usable rect and is open in its layout. */
 export function hasReachableRect(store: Store, geometry: GeometrySource, id: NodeId): boolean {
-  return hasNavigableRect(geometry, id) && isOpenPane(store, geometry, id);
+  const rect = geometry.rectOf(id);
+  return usableRect(rect) && isOpenPane(store, geometry, id, rect);
 }
 
-function isOpenPane(store: Store, geometry: GeometrySource, id: NodeId): boolean {
+function isOpenPane(
+  store: Store,
+  geometry: GeometrySource,
+  id: NodeId,
+  rect: Rect | null,
+): boolean {
   if (geometry.isPlaced?.(id) === false) return false;
   const collapsed = geometry.isCollapsed?.(id);
   if (collapsed !== undefined) return !collapsed;
-  if (store.getParent(id)?.hints?.render === 'flow') return true;
+  const parent = store.getParent(id);
+  if (parent?.hints?.render === 'flow') return true;
   const drag = geometry.activeDrag?.();
   const held = resolveCollapse({ store, id, ...(drag ? { drag } : {}) });
   if (held === null) return true;
-  if (!drag || held.extent < MIN_NAVIGABLE_PX) return false;
-  // A rectangle-only host can report a rail enlarged by an accepting drag.
-  const resting = resolveCollapse({ store, id });
-  return resting !== null && held.extent > resting.extent;
+  if (drag && held.extent >= MIN_NAVIGABLE_PX) {
+    const resting = resolveCollapse({ store, id });
+    if (resting !== null && held.extent > resting.extent) return true;
+  }
+  if (!rect) return false;
+  // A measured grid cell can stay open when other panes share its tracks.
+  // A strip's held rail has a rect too, so first ask how the layout resolved it.
+  const shown = parent && shownChildren(store, parent);
+  if (shown) return shown.has(id);
+  return parent?.container?.strategyId !== SPLIT_STRATEGY_ID;
 }
 
 /** An unmeasured ancestor can contain measured panes. A closed box cannot. */
 export function canNavigateWithin(store: Store, geometry: GeometrySource, id: NodeId): boolean {
   const bounds = geometry.rectOf(id);
-  return (
-    (!bounds || (bounds.w >= MIN_NAVIGABLE_PX && bounds.h >= MIN_NAVIGABLE_PX)) &&
-    isOpenPane(store, geometry, id)
-  );
+  return (bounds === null || usableRect(bounds)) && isOpenPane(store, geometry, id, bounds);
 }
 
 /** Navigation needs both a published pane and a still-eligible live node. */

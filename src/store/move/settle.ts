@@ -194,7 +194,9 @@ export function fallback(
     return;
   const visible = new Set(
     container.childOrder.filter(
-      (cid) => !c.focusDepartures.includes(cid) && c.nodes.get(cid)?.lifecycle.state === 'visible',
+      (cid) =>
+        !c.focusDepartures.some(({ departing }) => departing === cid) &&
+        c.nodes.get(cid)?.lifecycle.state === 'visible',
     ),
   );
   const defaultActive =

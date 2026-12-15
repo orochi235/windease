@@ -227,9 +227,11 @@ owns the order, so no `setChildOrder` runs — you do not
 need an `arrange` lock, and you do not need to echo `node.reordered` back into
 your own state to keep the two in sync.
 
-Write your own `ChildSort` for anything in between: it receives the observed
-children with their `order` hints plus the current store order, and returns the
-final list.
+A custom `ChildSort` receives the observed unpinned JSX children with their
+optional `order` hints, along with the full current store order, including pinned
+and imperative children. Reconciliation fills the unpinned slots in the order
+the callback returns, then fills any remaining slots with omitted unpinned
+children in store order. Pinned children keep their slots.
 
 ### When the host owns order outright
 
@@ -335,6 +337,12 @@ strategy either way:
 ```ts
 host.setNaturalSize(id, { w, h }); // or host.observeNatural(id, el)
 ```
+
+A pane sized by its content's width passes `{ width: 'max-content' }` as
+`observeNatural`'s fourth argument. `el` then keeps the width layout gives it,
+so its text wraps under a `maxSize` cap or a gutter drag, and the host reads the
+unwrapped width by laying `el` out at `max-content` for a moment, again whenever
+its content changes.
 
 ### Sizing a grid to its rows
 
@@ -2721,9 +2729,10 @@ this publish, not a count of store operations.
 for `dwellMs` and `eligibleAt`, which can already be set when the event
 fires. Exactly one `throttle.published` follows each
 `throttle.pending` for the same id, including a node unregistered while
-pending or dropped by `deserialize`, so a consumer maintaining a
-`Set<NodeId>` of withheld nodes is correct at every point, not merely
-balanced at the end.
+pending or dropped by `deserialize`. If a listener performs a nested
+`flushNow()`, an edge queued behind that listener can describe an
+episode that already ended. Use `getPending(id)` and `getNode(id)` to
+read the current state during callbacks.
 
 Set `WINDEASE_TRACE=throttle` to see publish decisions.
 

@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext } from 'react';
 import type { NodeId, PlacementCommit, Rect, Size, StickyInset } from '../index.js';
+import type { ContainerLayout } from './useContainerLayout.js';
 
 export type { Rect };
 
@@ -15,6 +16,7 @@ export interface LayoutInfo {
    *  strategy emitted some. */
   sticky?: ReadonlyMap<NodeId, StickyInset>;
   scroll?: { x: number; y: number };
+  /** The viewport used by the strategy, also used to size unplaced measurement probes. */
   viewport?: Size | null;
   /** Children a strategy ran and deliberately withheld. Empty whenever no
    *  strategy ran — flow mode, and a zone whose strategy isn't registered —
@@ -29,7 +31,7 @@ export interface LayoutInfo {
   registerPlacementControl?: (id: NodeId, commit: PlacementCommit) => () => void;
   /** Lets a child offer an element as its measured content extent, for
    *  `hints.sizing`. Absent for the same reason. */
-  observeNatural?: (id: NodeId, el: Element, chrome?: Element) => () => void;
+  observeNatural?: ContainerLayout['observeNatural'];
   /** The node in flight whose prospective rect these placements hold, while a
    *  drop is being previewed. That node renders hidden — the drag ghost is what
    *  the user follows — so two copies of one pane are never on screen at once. */

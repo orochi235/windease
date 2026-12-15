@@ -436,6 +436,24 @@ function StoreContainer({
     }
     return placed;
   }, [chromeChildren, layout.placements]);
+  const contentWidths = useRef<{ parent: NodeId; widths: ReadonlyMap<NodeId, number> } | undefined>(
+    undefined,
+  );
+  useLayoutEffect(() => {
+    const prior = contentWidths.current;
+    const widths = new Map<NodeId, number>();
+    for (const child of chromeChildren) {
+      const sizing = child.hints?.sizing;
+      if (sizing?.h !== 'content' || sizing.w === 'content') continue;
+      const rect = layout.placements.get(child.id);
+      const w =
+        rect?.turn?.w ??
+        rect?.w ??
+        (prior?.parent === parentId ? prior.widths.get(child.id) : undefined);
+      if (w !== undefined) widths.set(child.id, w);
+    }
+    contentWidths.current = { parent: parentId, widths };
+  }, [chromeChildren, layout.placements, parentId]);
   usePublishGeometry(parentId, ref, { ...layout, placements: renderedPlacements }, scrollRef);
   const readRenderedBaseLayout = useCallback(() => {
     const base = readBaseLayout();
@@ -566,6 +584,7 @@ function StoreContainer({
   const layoutInfo: LayoutInfo = {
     placements: layout.placements,
     unplaced: layout.unplaced,
+    viewport: layout.viewport,
     settleMs: effectiveSettleMs,
     registerPlacementControl: layout.registerPlacementControl,
     observeNatural: layout.observeNatural,
@@ -577,7 +596,6 @@ function StoreContainer({
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
     layoutInfo.scroll = layoutScroll;
-    layoutInfo.viewport = layout.viewport;
   }
 
   // Every branch below renders through this one tree. A box that changed
@@ -749,9 +767,11 @@ function StoreContainer({
           );
         }
         if (!placement) {
+          const prior = contentWidths.current;
+          const priorWidth = prior?.parent === parentId ? prior.widths.get(id) : undefined;
           Object.assign(childStyle, {
             left: -100000,
-            width: 'auto',
+            width: sizing?.w === 'content' ? 'auto' : (priorWidth ?? layout.viewport?.w),
             height: 'auto',
             visibility: 'hidden',
             pointerEvents: 'none',

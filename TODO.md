@@ -260,13 +260,20 @@ for `inner.layout` (2026-11-12). Still open:
   `strip`). Deliberate — replacing wholesale would discard consumer intent like
   `gap` — and pinned by a test. Revisit only if a strategy ever rejects unknown
   keys.
+- **A preset can't drop a hint it declared.** `<Panel hints>` and `<Zone hints>`
+  reach the store through `reconcileHints`, which is a plain `setHints` patch,
+  so a key the props stop declaring (`maxSize` on a toggle, say) stays in the
+  store; only `render` is special-cased in `presets/reconcile.ts`. Under
+  `exactOptionalPropertyTypes` the props can't say `undefined` either, so the
+  only way out is a direct `store.setHints`. Diff the declared hints against the
+  previous render's, as `reconcileContainerConfig` does, and clear the keys it
+  drops. Found writing the `CappedContentWidth` story (2026-12-15).
 - **Toggling `hints.sizing` on a preset pane remounts its content.** The
   `MeasuredContent` wrapper comes and goes with it. Keeping it always mounted
   puts a `display: contents` div inside every `.windease-panel`, which broke
   `presets-dnd`'s `:scope > div[data-windease-drag-handle]` and would break
   consumer `.windease-panel > x` selectors, so it was left (2026-10-31).
 - [ ] P3: Strict flatten splits judge fit inside the original slot alone, so a pane sized by a whole-row share (`size: 0.25`) or a row with automatic siblings is refused or admitted wrongly (scour core.split-snapshot D86). A correct check needs the parent row's extent in `SplitStrict` and a simulation of the whole row. (scour core.split-snapshot D86)
-- [ ] P2: **A width-content pane can't both report its natural width and wrap at the width layout gives it.** `.windease-measure--w` is `width: max-content`, so once `hints.maxSize.w` or a gutter drag narrows a `sizing.w: 'content'` pane, its text stays on one unwrapped line and overflows into its neighbor or is clipped, and its content height is measured at that unwrapped width too. Capping the measure box at the pane's width doesn't work: the capped width is reported as natural and the pane never grows back. A fix reads the intrinsic width apart from the box that draws the content (e.g. `observeNatural` takes the max-content width from a probe and the height from the wrapped visible box), across `measure.tsx`, `styles.css`, and `container-host/dom.ts`. (scour react.presets-hooks D98, D104)
 
 ## API vocabulary
 

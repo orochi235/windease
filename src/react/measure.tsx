@@ -5,7 +5,9 @@ import type { ContainerLayout } from './useContainerLayout.js';
 /**
  * Measurement box for `hints.sizing`. The pane wrapper carries the extent the
  * layout just wrote, so measuring it would measure our own output; this div is
- * auto-sized on the axis that asked, and reports what the content needs.
+ * auto-sized in height and reports what the content needs. It always takes the
+ * pane's width, so text wraps there; a pane sized by its content's width has
+ * the adapter read the unwrapped width instead (`width: 'max-content'`).
  *
  * The observer is attached in an effect rather than from a callback ref: a
  * ref whose identity changes each render is torn down each render, and the
@@ -31,20 +33,15 @@ export function MeasuredContent({
   useEffect(() => {
     const el = ref.current;
     if (!el || !observe) return;
-    return observe(id, el, includeChrome ? (el.parentElement ?? undefined) : undefined);
-  }, [observe, id, includeChrome]);
+    const chrome = includeChrome ? (el.parentElement ?? undefined) : undefined;
+    return observe(id, el, chrome, widthByContent ? { width: 'max-content' } : undefined);
+  }, [observe, id, includeChrome, widthByContent]);
   return (
     <div
       ref={ref}
       style={observe ? undefined : { display: 'contents' }}
       data-node-container={markContainer ? id : undefined}
-      className={
-        observe
-          ? widthByContent
-            ? 'windease-measure windease-measure--w'
-            : 'windease-measure'
-          : undefined
-      }
+      className={observe ? 'windease-measure' : undefined}
     >
       {children}
     </div>

@@ -7,7 +7,7 @@
   "src/collapse.ts",
   "src/constructors.ts",
   "src/container-config.ts",
-  "src/container-host.ts"
+  "src/drop-departure.ts"
  ],
  "occasions": [
   {
@@ -129,6 +129,61 @@
    "at": "2026-12-15T10:55:27.187Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.3317532,
+   "minutes": 1.8546,
+   "at": "2026-12-15T14:49:44.885Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.33615839999999997,
+   "minutes": 1.8984999999999999,
+   "at": "2026-12-15T14:51:39.458Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.3646072,
+   "minutes": 2.0519333333333334,
+   "at": "2026-12-15T14:53:42.891Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4341098,
+   "minutes": 2.16045,
+   "at": "2026-12-15T14:55:52.968Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.33096970000000003,
+   "minutes": 2.0337833333333335,
+   "at": "2026-12-15T14:57:55.410Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -1345,7 +1400,11 @@
     7,
     8,
     9,
-    11
+    11,
+    12,
+    13,
+    14,
+    16
    ],
    "sources": {
     "codex": [
@@ -1353,7 +1412,11 @@
      7,
      8,
      9,
-     11
+     11,
+     12,
+     13,
+     14,
+     16
     ]
    }
   },
@@ -1507,13 +1570,190 @@
      11
     ]
    }
+  },
+  {
+   "id": "D54",
+   "claim": "The projected survivor after an unsplit keeps placement keys that the committed unsplit clears, so the projection and the committed result differ",
+   "where": "src/drop-departure.ts:33 (projectDeparture)",
+   "severity": "medium",
+   "scenario": "Put two children in an autoUnsplit group inside a desktop container. Give the survivor `placement.layer: 'top'` in its group and leave the group's own layer unset. Drag the other child out. The projected survivor has the top layer in the desktop, but `unsplitNode` clears every survivor placement key except the managed pin before applying the group's placement. Preview and acceptance should see the same layer as the committed move.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "partial placement clearing in the projection",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Departure projection ignores automatic coalescence locks while locks are suspended",
+   "where": "src/drop-departure.ts:15 (projectDeparture)",
+   "severity": "low",
+   "scenario": "In a synchronous `withLocksSuspended` callback, preview and then move the only tab from an autoPrune group that carries `lock.destroy`. The projection marks the empty group removed because `isLocked` returns false under suspension. The move leaves the group in place because automatic pruning checks the stored lock even under suspension. The same mismatch affects autoUnsplit with a stored destroy lock or a grandparent arrange lock.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "suspension-aware checks used for automatic cleanup",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A drop can dissolve its destination container and rewrite a controlled ancestor",
+   "where": "src/drop-departure.ts:8 (projectDeparture)",
+   "severity": "medium",
+   "scenario": "A controlled root contains an auto-unsplit destination whose only child is an auto-prune group holding one visible panel. Drop the panel directly into the destination. The projection stops at the destination, so `controlsDeparture` sees only a change inside it and allows the drop. The move adds the panel, prunes the emptied group, and then unsplits the destination with the panel as its sole survivor. The controlled root's child ID changes without a callback.",
+   "fix": [
+    "src/dnd/controlledOrder.ts",
+    "src/dnd/DragEngine/accept/prospective.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "destination excluded from coalescing projection even when pruning removes one of its children",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "A collapse policy still sees a departing visible child when it reads through the projected reader",
+   "where": "src/collapse.ts:120 (resolveCollapseFor)",
+   "severity": "medium",
+   "scenario": "A policy returns a 24px reopen rail for an empty group with any remaining child and zero for a group with no children. Drag the group's sole visible pane away. Preview resolution ignores that pane when deciding to consult the policy, but getNode still yields the original childOrder. The policy returns 24px in preview and zero after commit. The reader should expose the same projected children that made the group eligible for the policy.",
+   "size": "design",
+   "cause": "departure filter used for eligibility only",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/dnd/DragEngine/accept/prospective.ts",
+    "src/split.ts"
+   ]
+  },
+  {
+   "id": "D58",
+   "claim": "Hover projection scans unrelated source siblings on every canAccept check, so the hot path costs more than O(items.length)",
+   "where": "src/drop-departure.ts:18 (projectDeparture)",
+   "severity": "medium",
+   "scenario": "Drag one pane out of a large auto-prune group over a small destination with `accepts.max` or `canAccept`. Every prospective acceptance check filters and allocates an array of all the source siblings, even though finding two survivors proves the source group stays. Hover cost grows with the source group even when the destination's prospective items are constant.",
+   "size": "function",
+   "cause": "full source-order filtering to distinguish zero, one, or multiple survivors",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "The ChildSort contract leaves out the exception for pinned children, so a custom sort that follows the contract misorders pinned children",
+   "where": "src/child-sort.ts:10 (ChildSort)",
+   "severity": "low",
+   "scenario": "A custom JSX sort uses the observed entries' declared order values to position an imperative child next to a pinned JSX child. The callback receives the pinned id in the full store order but receives no observed entry or declared order for it, and returning a different pin position has no effect. The public type and README promise the observed children and a final order. They should describe the callback's actual inputs and the slots reconciliation holds fixed.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "public callback documentation omits the pin filtering and fixed slots",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Strict cell fit accepts a span that gets clipped to the whole destination grid instead of rejecting it",
+   "where": "src/container-config.ts:43 (DropConfig.fit)",
+   "severity": "medium",
+   "scenario": "Drag a pane with `placement.span.cols: 3` from a three-column grid to the vacant first cell of a grid with `cols: 2`, `rows: 2`, and `drop: { cell: true, fit: 'refuse' }`. Grid hit-testing compares the span available at the hovered cell with the span already clamped to the destination's full width. Both are two columns, so the drop succeeds and draws a clipped pane despite the strict fit setting.",
+   "fix": [
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "strict fit compares two clamped spans",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1380,
  "firstArea": "core_1",
- "reviewAt": "d6ae7f8ee50b8ec56e675bb5c1638b1191c61a58",
+ "reviewAt": "a4b608250deb9cb3bfb85a32c05b35b6305727fa",
  "fixMoves": [
   {
    "run": 6,
@@ -1535,6 +1775,13 @@
    "from": "9a788eedaf92073994b336efa7374e795af0a06a",
    "to": "d6ae7f8ee50b8ec56e675bb5c1638b1191c61a58",
    "changed": true
+  },
+  {
+   "run": 196,
+   "after": 11,
+   "from": "d6ae7f8ee50b8ec56e675bb5c1638b1191c61a58",
+   "to": "f9a2490e9708089feec384d9b3d8e748567c7648",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1555,6 +1802,16 @@
    "from": "d6ae7f8ee50b8ec56e675bb5c1638b1191c61a58",
    "to": "d6ae7f8ee50b8ec56e675bb5c1638b1191c61a58",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 11,
+   "from": "f9a2490e9708089feec384d9b3d8e748567c7648",
+   "to": "a4b608250deb9cb3bfb85a32c05b35b6305727fa",
+   "kept": 1,
+   "gained": 1,
+   "lost": 1
   }
  ]
 }

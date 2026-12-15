@@ -478,6 +478,20 @@ export function floatingStrategy<TInner>(
 
     initialState,
 
+    shownChildren({ items, container, state, options }) {
+      const floating = items.filter((item) => floats(item) && usableSize(sizeOf(item)));
+      const floatingIds = floating.map(({ id }) => id);
+      const tiled = items.filter((item) => !floats(item));
+      if (!inner || tiled.length === 0) return floatingIds;
+      const shown = inner.shownChildren?.({
+        items: tiled,
+        state: (state ?? initialState(items, options)).inner as TInner,
+        options: innerConfig(options, true),
+        ...(container ? { container } : {}),
+      });
+      return shown === undefined ? undefined : [...shown, ...floatingIds];
+    },
+
     layout: (input) => compose(input, (i) => inner!.layout(i)),
 
     ...forwardPreview(inner, compose, initialState),

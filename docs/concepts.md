@@ -356,9 +356,10 @@ before the dwell gate has settled — no `dwellMs`/`eligibleAt` yet) and
 `throttle.published` (`{ id, heldMs, coalesced, forced }`, where `coalesced`
 is again dirty-marks, not store operations). Exactly one
 `throttle.published` follows each `throttle.pending` for the same id,
-including a node unregistered while pending or dropped by `deserialize`
-— so a consumer maintaining a `Set<NodeId>` of withheld nodes is correct
-at every point, not merely balanced at the end.
+including a node unregistered while pending or dropped by `deserialize`.
+When a listener calls `flushNow()` again, a queued edge can describe an
+episode that has already ended. Read `getPending(id)` and `getNode(id)`
+for the current state.
 
 Full mechanism (dwell debounce, stagger waves, `maxWaitMs` starvation cap)
 is in `docs/superpowers/specs/2026-08-03-transition-throttling-design.md`;

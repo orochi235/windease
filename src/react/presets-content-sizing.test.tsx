@@ -1,6 +1,14 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, Store, shelfStrategy, stripStrategy } from '../index.js';
+import {
+  asNodeId,
+  ContainerHost,
+  createNode,
+  Store,
+  shelfStrategy,
+  stripStrategy,
+} from '../index.js';
+import { Container } from './Container.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -143,7 +151,8 @@ describe('content sizing in the declarative path', () => {
     expect(getByTestId('b').querySelector('.windease-measure')).toBeNull();
   });
 
-  it('marks the width-measuring variant so CSS can size the right axis', () => {
+  it('asks the host for the unwrapped width of a width-measured pane', () => {
+    const observe = vi.spyOn(ContainerHost.prototype, 'observeNatural');
     const store = new Store();
     render(
       <Provider store={store}>
@@ -154,8 +163,9 @@ describe('content sizing in the declarative path', () => {
         </StrategyRegistryProvider>
       </Provider>,
     );
-    const box = document.querySelector('.windease-measure');
-    expect(box?.className).toContain('windease-measure--w');
+    const call = observe.mock.calls.find(([id]) => id === A);
+    observe.mockRestore();
+    expect(call?.[3]).toEqual({ width: 'max-content' });
   });
 
   it('reports the measured extent, so the pane lays out at its content', () => {
@@ -169,6 +179,63 @@ describe('content sizing in the declarative path', () => {
     expect((shell.parentElement as HTMLElement).style.height).toBe('120px');
   });
 
+  it.each(['container', 'imperative', 'declarative'] as const)(
+    'keeps an offscreen height probe at its wrapping width in a %s',
+    (mode) => {
+      const store = new Store();
+      const config = { axis: 'y', overflowMode: 'unplaced' };
+      const hintsA = { preferredSize: { w: 100, h: 70 } };
+      const hintsB = { preferredSize: { w: 100, h: 60 }, sizing: { h: 'content' } } as const;
+      const paragraph = <p>Use enough words for this line to wrap in a narrow pane.</p>;
+      if (mode === 'container') {
+        store.registerNode(
+          createNode({ id: Z, kind: 'zone', container: { strategyId: 'strip', config } }),
+        );
+        store.showNode(Z);
+      }
+      const view = (w: number, h: number) => (
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            {mode === 'container' ? (
+              <Container parentId={Z} viewport={{ w, h }} chrome={() => paragraph} />
+            ) : (
+              <Zone
+                id={Z}
+                strategyId="strip"
+                config={config}
+                viewport={{ w, h }}
+                {...(mode === 'imperative' ? { renderImperative: () => paragraph } : {})}
+              >
+                {mode === 'declarative' && <Panel id={A} hints={hintsA} />}
+                {mode === 'declarative' && (
+                  <Panel id={B} hints={hintsB}>
+                    {paragraph}
+                  </Panel>
+                )}
+              </Zone>
+            )}
+          </StrategyRegistryProvider>
+        </Provider>
+      );
+      const { container, rerender } = render(view(100, 100));
+      if (mode !== 'declarative') {
+        act(() => {
+          store.registerNode(createNode({ id: A, parentId: Z, hints: hintsA }));
+          store.registerNode(createNode({ id: B, parentId: Z, hints: hintsB }));
+          store.showNode(A);
+          store.showNode(B);
+        });
+      }
+      const probe = () =>
+        container.querySelector('.windease-measure')?.closest<HTMLElement>('[inert]');
+      expect(probe()?.style.width).toBe('100px');
+      rerender(view(120, 200));
+      expect(probe()).toBeNull();
+      rerender(view(140, 100));
+      expect(probe()?.style.width).toBe('120px');
+    },
+  );
+
   it.each(['imperative', 'declarative'])(
     'measures unplaced %s shelf content before placing it',
     async (mode) => {
@@ -177,7 +244,7 @@ describe('content sizing in the declarative path', () => {
       class RO {
         constructor(private callback: ResizeObserverCallback) {}
         observe(el: Element) {
-          if (!el.classList.contains('windease-measure--w')) return;
+          if (!el.classList.contains('windease-measure')) return;
           const box = el.closest('[inert]');
           if (!box) return;
           measured(box.getAttribute('aria-hidden'));

@@ -4,6 +4,7 @@ import {
   NodeNotFoundError,
   runSynchronous,
 } from '../errors.js';
+import type { FocusDeparture } from '../focus/strategy-visibility.js';
 import type { SuccessorPolicy } from '../focus/successor.js';
 import type { LockAxis } from '../lock.js';
 import type { ContainerCap, MembershipCap, Node, NodeId } from '../node.js';
@@ -27,7 +28,7 @@ export interface StoreCore {
   /** Keep reentrant focus notifications in transition order across machines. */
   focusNotifications: (() => void)[] | null;
   /** Subtrees currently being removed, which cannot regain focus. */
-  readonly focusDepartures: NodeId[];
+  readonly focusDepartures: FocusDeparture[];
   coalescing: boolean;
   readonly subscribers: Set<() => void>;
   readonly publisher: Publisher;

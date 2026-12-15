@@ -3,10 +3,12 @@
  "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
  "files": [
   "src/focus/announcer.ts",
+  "src/focus/minimum-extent.ts",
   "src/focus/name.ts",
   "src/focus/navigable.ts",
   "src/focus/nullAdapter.ts",
   "src/focus/resolve.ts",
+  "src/focus/strategy-visibility.ts",
   "src/focus/successor.ts",
   "src/focus/types.ts"
  ],
@@ -2562,7 +2564,7 @@
  ],
  "target": 1600,
  "lines": 470,
- "reviewAt": "f9a2490e9708089feec384d9b3d8e748567c7648",
+ "reviewAt": "7a362c907a917450c0a3429c195fb538ccb3824f",
  "fixMoves": [
   {
    "run": 16,
@@ -2625,6 +2627,13 @@
    "after": 19,
    "from": "90031be13f822965ef624037b1d6115fbb6f8970",
    "to": "f9a2490e9708089feec384d9b3d8e748567c7648",
+   "changed": true
+  },
+  {
+   "run": 203,
+   "after": 24,
+   "from": "f9a2490e9708089feec384d9b3d8e748567c7648",
+   "to": "12dcb871df6e72b6de94be8d0bcb30c0c67853e4",
    "changed": true
   }
  ],
@@ -2690,6 +2699,15 @@
    "after": 19,
    "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "to": "90031be13f822965ef624037b1d6115fbb6f8970",
+   "changed": false
+  },
+  {
+   "id": "D80",
+   "run": null,
+   "verdict": "fixed",
+   "after": 24,
+   "from": "12dcb871df6e72b6de94be8d0bcb30c0c67853e4",
+   "to": "7a362c907a917450c0a3429c195fb538ccb3824f",
    "changed": false
   }
  ]

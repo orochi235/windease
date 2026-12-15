@@ -1,7 +1,7 @@
 import type { Node, NodeId } from '../node.js';
 import {
   previousOrderOfReorder,
-  previousPlacementOfReorder,
+  previousPlacementsOfReorder,
   reorderWasRaise,
 } from '../store/events.js';
 import type { Store } from '../store/index.js';
@@ -145,11 +145,11 @@ export function bindAnnouncer(
     if (previous ? announcedOrders.has(previous) : event.id !== id) return;
 
     const projected = visibleOrder(store, parent);
-    const previousPlacement = previousPlacementOfReorder(event);
+    const placements = previousPlacementsOfReorder(event);
     const before = previous
       ? visibleOrder(store, parent, {
           order: previous,
-          ...(previousPlacement ? { placements: new Map([[event.id, previousPlacement]]) } : {}),
+          ...(placements ? { placements } : {}),
         })
       : undefined;
     // Geometry can lag a pane crossing the projection boundary. Keep using it

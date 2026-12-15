@@ -102,9 +102,11 @@ export function moveNodes(
       sources.size === 1
         ? [...run].sort((a, b) => (fromIndexOf.get(a) ?? -1) - (fromIndexOf.get(b) ?? -1))
         : run;
-    const carriedCells = new Map(
-      ordered.map((id) => [id, c.nodes.get(id)?.membership?.placement.cell] as const),
-    );
+    const previousPlacements = new Map<NodeId, Readonly<Record<string, unknown>>>();
+    for (const id of ordered) {
+      const placement = c.nodes.get(id)?.membership?.placement;
+      if (placement) previousPlacements.set(id, placement);
+    }
     const moving = new Set(ordered);
     const crossing = ordered.filter((id) => sourceOf.get(id) !== toParentId);
     const insertAt = clampIndex(at, c.nodes.get(toParentId)?.container?.childOrder.length ?? 0);
@@ -160,7 +162,7 @@ export function moveNodes(
       if (
         !(arrival && 'cell' in arrival) &&
         (opts?.clearCell || from !== toParentId || toIndex !== fromIndex) &&
-        previousPlacement?.cell === carriedCells.get(id)
+        previousPlacement?.cell === previousPlacements.get(id)?.cell
       ) {
         releaseCell(c, id);
       }
@@ -188,6 +190,7 @@ export function moveNodes(
             events,
             { parentId: toParentId, id, fromIndex, toIndex },
             sourceOrders.get(toParentId) ?? [],
+            { previousPlacements },
           );
         }
       } else {

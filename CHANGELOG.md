@@ -29,6 +29,24 @@ section below.
 
 ### Fixed
 
+- Keyboard navigation excludes withheld workspace roots and reads geometry
+  from the renderer that owns a pane. Offscreen content probes preserve the
+  pane's wrapping width.
+- Themed duel-board spells avoid ongoing effects, and rules about a card's own
+  attack or defense appear only on units.
+
+- Throttled stores keep published child order and pins consistent across staggered
+  registration and hydration, honor the notify window for subscriber edits, and
+  publish large grouped removals without repeatedly scanning the same group.
+
+- A pane sized by its content's width (`sizing.w: 'content'`) now wraps its
+  text at the width layout gives it, under a `maxSize` cap or after a gutter
+  drag, instead of drawing one unwrapped line past its edge; its measured height
+  is the wrapped height. The measurement box no longer carries
+  `.windease-measure--w`. `ContainerHost.observeNatural` takes an optional
+  `{ width: 'max-content' }` (`NaturalOptions`) to report the unwrapped width
+  from a box that wraps.
+
 - React drag previews follow the displayed panes during delayed publication and
   read current layout order. Wrapped and right-to-left flow tracks use the CSS
   insertion axis and direction. A new pointer drag samples the drop target as
@@ -170,6 +188,9 @@ section below.
   animation frame leaves any newer turn frame in place.
 - Controlled drops report the child order after pruning or unsplitting groups.
   A registered drop intent resolver controls whether the drop uses a seam.
+- Drop previews and acceptance keep locked groups in place and give lifted
+  panes the same placement as the committed unsplit. Strict cell drops refuse
+  panes whose requested span exceeds the destination grid.
 - Split docks size a new tab wrapper from the pane's restored docked hints.
 - Floating and docking recheck current container state and use measured items
   when seeding placement. Docking carries a newer explicit resize with the pane.
