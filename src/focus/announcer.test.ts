@@ -100,6 +100,56 @@ describe('bindAnnouncer', () => {
     expect(adapter.spoken).toEqual(['Editor moved to Sidebar, position 2 of 2']);
   });
 
+  it('includes a newly placed arrival before any destination rect has published for it', async () => {
+    const s = row(
+      'source',
+      ['editor'],
+      new Store({
+        clock: new FakeClock(),
+        throttle: { notifyMs: 120 },
+      }),
+    );
+    row('target', ['sidebar'], s);
+    s.setMeta(id('target'), { title: 'Target' });
+    s.setMeta(id('editor'), { title: 'Editor' });
+    s.flushNow();
+    const adapter = spyAdapter();
+    bindAnnouncer(s, adapter, {
+      rectOf: (id) => (id === 'sidebar' ? { x: 0, y: 0, z: 0, w: 100, h: 100 } : null),
+    });
+    s.focusNode(id('editor'));
+    s.moveNode(id('editor'), id('target'));
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual(['Editor moved to Target, position 2 of 2']);
+  });
+
+  it('stays silent about moves entirely inside a branch withheld by its stack', async () => {
+    const s = row('stack', ['withheld', 'active']);
+    s.setStrategy(id('stack'), 'stack');
+    s.ensureContainer(id('withheld'), 'strip', {});
+    for (const name of ['source', 'destination']) {
+      s.registerNode(
+        createNode({
+          id: id(name),
+          parentId: id('withheld'),
+          container: { strategyId: 'strip', config: {} },
+        }),
+      );
+      s.showNode(id(name));
+    }
+    s.registerNode(createNode({ id: id('editor'), parentId: id('source'), focus: true }));
+    s.showNode(id('editor'));
+    s.focusNode(id('editor'));
+    s.setActiveChild(id('stack'), id('active'));
+    const adapter = spyAdapter();
+    bindAnnouncer(s, adapter);
+
+    s.moveNode(id('editor'), id('destination'));
+    await Promise.resolve();
+
+    expect(adapter.spoken).toEqual([]);
+  });
+
   it('counts only reachable panes in a measured flow destination', async () => {
     const store = row('source', ['editor']);
     row('destination', ['notes', 'spacer'], store);
@@ -202,6 +252,36 @@ describe('bindAnnouncer', () => {
     } finally {
       report.mockRestore();
       off();
+    }
+  });
+
+  it('continues deferred move announcements after a geometry read throws', async () => {
+    const s = row('source', ['editor']);
+    row('dest', ['group'], s);
+    row('final', [], s);
+    s.ensureContainer(id('group'), 'strip', {});
+    s.setMeta(id('group'), { title: 'Group' });
+    s.setMeta(id('final'), { title: 'Final' });
+    const adapter = spyAdapter();
+    const failure = new Error('geometry unavailable');
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const off = bindAnnouncer(s, adapter, {
+      rectOf: (id) => {
+        if (id === 'editor') throw failure;
+        return { x: 0, y: 0, z: 0, w: 80, h: 60 };
+      },
+    });
+    try {
+      s.focusNode(id('editor'));
+      s.moveNode(id('editor'), id('group'));
+      s.moveNode(id('group'), id('final'));
+      await Promise.resolve();
+
+      expect(report).toHaveBeenCalledExactlyOnceWith('[windease] event listener threw', failure);
+      expect(adapter.spoken).toEqual(['Group moved to Final, position 1 of 1']);
+    } finally {
+      off();
+      report.mockRestore();
     }
   });
 

@@ -30,24 +30,26 @@ function isOpenPane(
   id: NodeId,
   rect: Rect | null,
 ): boolean {
-  if (geometry.isPlaced?.(id) === false) return false;
+  const placed = geometry.isPlaced?.(id);
+  if (placed === false) return false;
   const collapsed = geometry.isCollapsed?.(id);
-  if (collapsed !== undefined) return !collapsed;
+  if (collapsed === false) return true;
   const parent = store.getParent(id);
-  if (parent?.hints?.render === 'flow') return true;
+  if (parent?.hints?.render === 'flow') return collapsed !== true;
   const drag = geometry.activeDrag?.();
   const held = resolveCollapse({ store, id, ...(drag ? { drag } : {}) });
-  if (held === null) return true;
-  if (drag && held.extent >= MIN_NAVIGABLE_PX) {
+  if (held && drag && held.extent >= MIN_NAVIGABLE_PX) {
     const resting = resolveCollapse({ store, id });
     if (resting !== null && held.extent > resting.extent) return true;
   }
-  if (!rect) return false;
-  // A measured grid cell can stay open when other panes share its tracks.
-  // A strip's held rail has a rect too, so first ask how the layout resolved it.
-  const shown = parent && shownChildren(store, parent);
+  if (collapsed === true) return false;
+  if (held === null && (rect || placed === true)) return true;
+  if (held && !rect) return false;
+  // A missing ancestor rect can mean the strategy withheld its branch.
+  // Measured cells may also stay open because their tracks are shared.
+  const shown = parent && shownChildren(store, parent, { published: true });
   if (shown) return shown.has(id);
-  return parent?.container?.strategyId !== SPLIT_STRATEGY_ID;
+  return held === null || parent?.container?.strategyId !== SPLIT_STRATEGY_ID;
 }
 
 /** An unmeasured ancestor can contain measured panes. A closed box cannot. */
