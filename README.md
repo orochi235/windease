@@ -1463,8 +1463,10 @@ add quadrant zones, or refuse a split on a small pane:
 ```tsx
 <Container
   parentId={zoneId}
-  dropIntent={({ rects, point, axis }) =>
-    resolveDropIntent(rects, point, axis, { split: true, band: 0.4 })}
+  dropIntent={({ rects, point, axis, visibleIndex }) => {
+    const intent = resolveDropIntent(rects, point, axis, { split: true, band: 0.4 });
+    return intent.kind === 'insert' ? { ...intent, index: visibleIndex(intent.index) } : intent;
+  }}
 />
 ```
 

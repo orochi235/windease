@@ -42,6 +42,12 @@ section below.
   soon as it starts, and the default cursor indicates rejected drops.
 - Pending touch holds leave unrelated context menus and editor gestures alone.
   A held grip releases the gesture if its pane moves to another parent.
+- React drop targets follow CSS grid and flex tracks, keep custom insertion
+  order stable during previews, and route sticky and reflected drops to the
+  pane or edge the pointer reached. Empty stacks report the incoming tab band.
+- Locked grips leave touch scrolling available. Pending reorder presses check
+  that their grip is still eligible, and canceled drags suppress their release
+  click even after a pause or while another mouse button is held.
 - Workspace resize handles respect clipping ancestors and cancel held gestures
   when the seam changes its sizing target or axis. Keyboard focus keeps a Tab
   entry when the selected pane's wrapper disappears and leaves shadow-hosted

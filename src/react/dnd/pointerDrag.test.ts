@@ -34,31 +34,36 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('consumes the release click of a drag canceled by Escape', () => {
-  vi.useFakeTimers();
-  const drag = controller();
-  const grip = document.createElement('button');
-  document.body.append(grip);
-  try {
-    const clicked = vi.fn();
-    grip.addEventListener('click', clicked);
-    trackPress(drag, A, start, 4);
-    move(1);
-    expect(drag.state()?.draggingId).toBe(A);
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(drag.state()).toBeNull();
-    fireEvent.pointerUp(grip, start);
-    fireEvent.click(grip);
-    expect(clicked).not.toHaveBeenCalled();
-    vi.runOnlyPendingTimers();
-    fireEvent.click(grip);
-    expect(clicked).toHaveBeenCalledOnce();
-  } finally {
-    grip.remove();
-  }
-});
+it.each(['pointerup', 'mouseup'] as const)(
+  'consumes a delayed release click after Escape via %s',
+  (release) => {
+    vi.useFakeTimers();
+    const drag = controller();
+    const grip = document.createElement('button');
+    document.body.append(grip);
+    try {
+      const clicked = vi.fn();
+      grip.addEventListener('click', clicked);
+      trackPress(drag, A, start, 4);
+      move(1);
+      expect(drag.state()?.draggingId).toBe(A);
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(drag.state()).toBeNull();
+      vi.advanceTimersByTime(10_000);
+      if (release === 'pointerup') fireEvent.pointerUp(grip, start);
+      else fireEvent.mouseUp(grip, { ...start, button: 0, buttons: 2 });
+      fireEvent.click(grip);
+      expect(clicked).not.toHaveBeenCalled();
+      vi.runOnlyPendingTimers();
+      fireEvent.click(grip);
+      expect(clicked).toHaveBeenCalledOnce();
+    } finally {
+      grip.remove();
+    }
+  },
+);
 
-it('expires release listeners after a canceled drag receives no release', () => {
+it('removes release listeners when a canceled drag’s window blurs', () => {
   vi.useFakeTimers();
   const drag = controller();
   const removed = vi.spyOn(window, 'removeEventListener');
@@ -69,7 +74,7 @@ it('expires release listeners after a canceled drag receives no release', () => 
     expect(drag.state()).toBeNull();
     removed.mockClear();
 
-    vi.runOnlyPendingTimers();
+    fireEvent.blur(window);
 
     expect(removed.mock.calls.map(([type]) => type)).toEqual(
       expect.arrayContaining(['pointerup', 'pointercancel', 'pointerdown', 'blur']),
@@ -77,6 +82,24 @@ it('expires release listeners after a canceled drag receives no release', () => 
   } finally {
     removed.mockRestore();
   }
+});
+
+it('ignores compatibility mouseup from a pen during a mouse drag', () => {
+  const drag = controller();
+  trackPress(drag, A, start, 4);
+  move(3);
+  expect(drag.state()?.draggingId).toBe(A);
+  fireEvent.pointerUp(window, {
+    pointerType: 'pen',
+    pointerId: 2,
+    clientX: 40,
+    clientY: 20,
+    button: 0,
+  });
+  fireEvent.mouseUp(window, { button: 0, clientX: 40, clientY: 20 });
+  expect(drag.state()?.draggingId).toBe(A);
+  fireEvent.mouseUp(window, { button: 0, buttons: 2, clientX: 8, clientY: 0 });
+  expect(drag.state()).toBeNull();
 });
 
 it('suppresses a delayed touch release click without taking keyboard activation', () => {

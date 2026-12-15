@@ -70,6 +70,8 @@ function Fixture({
   requireCell,
   readBaseLayout,
   strategyId,
+  measureThird,
+  stickyAxis = 'y',
   measureSource,
   previewCursor,
   useBuiltin = false,
@@ -85,6 +87,8 @@ function Fixture({
   requireCell?: boolean;
   readBaseLayout?: () => ContainerLayout;
   strategyId?: string;
+  measureThird?: boolean;
+  stickyAxis?: 'x' | 'y';
   measureSource?: boolean;
   previewCursor?: (point: { x: number; y: number }) => void;
   useBuiltin?: boolean;
@@ -100,7 +104,7 @@ function Fixture({
   useDropIntentTarget(Z, target, {
     scrollRef,
     edgeScroll: { maxRate: 0 },
-    sticky: new Map([[HEADER, { y: 0 }]]),
+    sticky: new Map([[HEADER, { [stickyAxis]: 0 }]]),
     readBaseLayout,
     strategyId,
     splitOnDrop,
@@ -131,6 +135,7 @@ function Fixture({
         >
           <div data-testid="header" data-node={HEADER} />
           <div data-testid="body" data-node={BODY} />
+          {measureThird && <div data-testid="third" data-node={THIRD} />}
           {measureSource && <div data-testid="source" data-node={SOURCE} />}
         </div>
       </div>
@@ -245,6 +250,99 @@ it('inserts between the current grid children when their DOM order is stable', a
   });
   await sample(controller, 50, 50);
   expect(controller.state()?.hover?.insertIndex).toBe(1);
+});
+
+it('gives a custom grid resolver the same layout order before and during preview', async () => {
+  const store = storeWithNodes();
+  store.reorderInParent(HEADER, 2);
+  let controller!: DragController;
+  const observe = vi.fn<(ctx: DropIntentContext) => void>();
+  const readBaseLayout = (): ContainerLayout => ({
+    placements: new Map([
+      [BODY, { x: 0, y: 0, w: 100, h: 40, z: 0 }],
+      [HEADER, { x: 0, y: 60, w: 100, h: 40, z: 0 }],
+    ]),
+    affordances: [],
+    unplaced: [],
+    isPreview: false,
+    mode: 'placed',
+    viewport: { w: 100, h: 120 },
+    scroll: { x: 0, y: 0 },
+    view: IDENTITY_VIEW,
+  });
+  const tree = (preview: boolean) => (
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            controller = ctl;
+          }}
+          preview={preview}
+          retarget={false}
+          observe={observe}
+          strategyId="grid"
+          readBaseLayout={readBaseLayout}
+          resolve={({ rects, point, axis, visibleIndex }) => {
+            const intent = resolveDropIntent(rects, point, axis, { band: 0.4 });
+            return intent.kind === 'insert'
+              ? { ...intent, index: visibleIndex(intent.index) }
+              : intent;
+          }}
+        />
+      </DragProvider>
+    </Provider>
+  );
+  const { getByTestId, rerender } = render(tree(false));
+  bounds(getByTestId('inner'), 0, 100, 120);
+  bounds(getByTestId('target'), 0, 100, 120);
+  bounds(getByTestId('body'), 0, 100, 40);
+  bounds(getByTestId('header'), 60, 100, 40);
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(controller, 50, 30);
+  expect(observe.mock.lastCall?.[0].rects.map(({ id }) => id)).toEqual([BODY, HEADER]);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  observe.mockClear();
+  rerender(tree(true));
+  await sample(controller, 50, 30);
+  expect(observe.mock.lastCall?.[0].rects.map(({ id }) => id)).toEqual([BODY, HEADER]);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+});
+
+it('anchors the trailing half of a sticky strip pane before the pane it covers', async () => {
+  const store = storeWithNodes();
+  store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
+  store.showNode(THIRD);
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            controller = ctl;
+          }}
+          preview={false}
+          retarget={false}
+          observe={() => {}}
+          strategyId="strip"
+          stickyAxis="x"
+          measureThird
+          useBuiltin
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('inner'), 0, 200, 100);
+  bounds(getByTestId('target'), 0, 200, 100);
+  bounds(getByTestId('header'), 0, 40, 100);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(-60, 0, 100, 100);
+  getByTestId('third').getBoundingClientRect = () => new DOMRect(40, 0, 100, 100);
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(controller, 30, 20);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
 });
 
 it('keeps original geometry across callback updates and reads live sticky positions when scrolled', async () => {
@@ -630,48 +728,138 @@ it('uses the shared row of unequal, center-aligned grid children', async () => {
 });
 
 it.each([
+  { css: { display: 'block', writingMode: 'vertical-rl' }, before: 80, after: 20 },
+  { css: { display: 'grid', gridTemplateColumns: '100px 100px' }, before: 20, after: 80 },
+])(
+  'uses the CSS axis and direction next to a single $css.display child',
+  async ({ css, before, after }) => {
+    const store = storeWithNodes();
+    store.unregisterNode(BODY);
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(ctl) => {
+              controller = ctl;
+            }}
+            preview={false}
+            retarget={false}
+            observe={() => {}}
+            flow="inferred"
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    Object.assign(target.style, css);
+    bounds(getByTestId('inner'), 0, 200, 100);
+    bounds(target, 0, 200, 100);
+    bounds(getByTestId('header'), 0, 100, 100);
+    act(() => {
+      expect(controller.tryBegin(SOURCE)).toBe(true);
+    });
+    await sample(controller, before, 20);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+    await sample(controller, after, 20);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  },
+);
+
+it('groups wrapping flex items on one line despite disjoint cross-axis boxes', async () => {
+  const store = storeWithNodes();
+  store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
+  store.showNode(THIRD);
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            controller = ctl;
+          }}
+          preview={false}
+          retarget={false}
+          observe={() => {}}
+          flow="inferred"
+          measureThird
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  Object.assign(target.style, { display: 'flex', flexWrap: 'wrap', alignContent: 'stretch' });
+  bounds(getByTestId('inner'), 0, 200, 200);
+  bounds(target, 0, 200, 200);
+  bounds(getByTestId('header'), 0, 200, 20);
+  bounds(getByTestId('body'), 100, 100, 20);
+  getByTestId('third').getBoundingClientRect = () => new DOMRect(100, 180, 100, 20);
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(controller, 25, 190);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+});
+
+it.each([
   { cssScale: '-1 1', point: { x: 2, y: 30 }, expected: { kind: 'insert', index: 2 } },
   {
     cssScale: '1 -1',
     point: { x: 55, y: 5 },
     expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'end' },
   },
-])('uses layout direction for a $cssScale reflection', async ({ cssScale, point, expected }) => {
-  const store = storeWithNodes();
-  let controller!: DragController;
-  const { getByTestId } = render(
-    <Provider store={store}>
-      <DragProvider dragOverlay={null}>
-        <Fixture
-          capture={(value) => {
-            controller = value;
-          }}
-          preview={false}
-          observe={() => {}}
-          retarget={false}
-          useBuiltin
-          splitOnDrop
-          strategyId="strip"
-        />
-      </DragProvider>
-    </Provider>,
-  );
-  const target = getByTestId('target');
-  target.style.scale = cssScale;
-  bounds(getByTestId('inner'), 0, 200, 100);
-  bounds(target, 0, 200, 100);
-  Object.defineProperties(target, { offsetWidth: { value: 200 }, offsetHeight: { value: 100 } });
-  const reflectedX = cssScale === '-1 1';
-  getByTestId('header').getBoundingClientRect = () => new DOMRect(reflectedX ? 100 : 5, 0, 95, 100);
-  getByTestId('body').getBoundingClientRect = () => new DOMRect(reflectedX ? 5 : 100, 0, 95, 100);
+  {
+    cssScale: '1 -1',
+    custom: true,
+    point: { x: 55, y: 5 },
+    expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'end' },
+  },
+])(
+  'uses layout direction for a $cssScale reflection (custom $custom)',
+  async ({ cssScale, point, expected, custom }) => {
+    const store = storeWithNodes();
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            preview={false}
+            observe={() => {}}
+            retarget={false}
+            useBuiltin={!custom}
+            {...(custom
+              ? {
+                  resolve: ({ rects, point, axis }: DropIntentContext) =>
+                    resolveDropIntent(rects, point, axis, { split: true }),
+                }
+              : {})}
+            splitOnDrop
+            strategyId="strip"
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    target.style.scale = cssScale;
+    bounds(getByTestId('inner'), 0, 200, 100);
+    bounds(target, 0, 200, 100);
+    Object.defineProperties(target, { offsetWidth: { value: 200 }, offsetHeight: { value: 100 } });
+    const reflectedX = cssScale === '-1 1';
+    getByTestId('header').getBoundingClientRect = () =>
+      new DOMRect(reflectedX ? 100 : 5, 0, 95, 100);
+    getByTestId('body').getBoundingClientRect = () => new DOMRect(reflectedX ? 5 : 100, 0, 95, 100);
 
-  act(() => {
-    expect(controller.tryBegin(SOURCE)).toBe(true);
-  });
-  await sample(controller, point.x, point.y);
+    act(() => {
+      expect(controller.tryBegin(SOURCE)).toBe(true);
+    });
+    await sample(controller, point.x, point.y);
 
-  expect(controller.state()?.hover?.intent).toEqual(expected);
-});
+    expect(controller.state()?.hover?.intent).toEqual(expected);
+  },
+);
 
 it('uses a wrapped flex row’s declared axis when every pane fills its line', async () => {
   const store = storeWithNodes();

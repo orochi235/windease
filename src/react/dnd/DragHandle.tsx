@@ -37,7 +37,10 @@ export function DragHandle({
   enabled = true,
 }: DragHandleProps) {
   const handlers = useDragHandle(nodeId, { touchScroll, enabled });
-  const gripStyle = enabled && !touchScroll ? { touchAction: 'none', ...style } : style;
+  const gripStyle: CSSProperties = {
+    touchAction: handlers.draggable === false && !touchScroll ? 'none' : undefined,
+    ...style,
+  };
   return (
     <div
       className={className}

@@ -72,7 +72,9 @@ function bindHandlePolicy(
   let marked = new Set<Element>();
   const update = () => {
     const next = new Set<Element>();
-    for (const handle of source.querySelectorAll('[data-windease-handle]')) {
+    const handles = [...source.querySelectorAll('[data-windease-handle]')];
+    if (source.matches('[data-windease-handle]')) handles.unshift(source);
+    for (const handle of handles) {
       if (handle.closest('[data-windease-reorder]') !== source || !ownHandle(handle, source))
         continue;
       gripPolicyOwners.set(handle, source);
@@ -152,8 +154,10 @@ export function useReorderSources(
     parentId === undefined ? undefined : store.getNode(parentId)?.container?.config;
   const readMode = () => readReorderConfig(config());
   const readScroll = () => readTouchScroll(config());
+  const readCanDragOut = () => parentId === undefined || !store.isLocked(parentId, 'dragOut');
   const mode = useSyncExternalStore(subscribe, readMode, readMode);
   const touchScroll = useSyncExternalStore(subscribe, readScroll, readScroll);
+  const canDragOut = useSyncExternalStore(subscribe, readCanDragOut, readCanDragOut);
   const press = useRef<TrackedPress | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: changes to the reorder owner dispose its outstanding press.
@@ -203,13 +207,15 @@ export function useReorderSources(
       }
       trace('dnd', `pointerDown on reorder child ${childId} at (${e.clientX},${e.clientY})`);
       press.current?.dispose();
-      const grip = e.currentTarget;
+      const { currentTarget: grip, target } = e;
       press.current = trackPress(controller, childId, e, threshold, {
         ...(touchScroll === 'hold' ? { touchHold } : {}),
         canBegin: () => {
           const child = store.getNodeTruth(childId);
           return (
             grip.isConnected &&
+            isReorderGrip(target, grip, mode) &&
+            canReorder(childId) &&
             child?.lifecycle.state === 'visible' &&
             child.membership?.parentId === parentId
           );
@@ -228,8 +234,9 @@ export function useReorderSources(
   }, [mode, touchScroll]);
 
   return useCallback(
-    (childId: NodeId) =>
-      mode && controller
+    (childId: NodeId) => {
+      const claimsTouch = canDragOut && canReorder(childId);
+      return mode && controller
         ? {
             onPointerDown: onPress(childId),
             draggable: false,
@@ -239,14 +246,15 @@ export function useReorderSources(
               }
             },
             'data-windease-reorder': mode === true ? 'true' : 'handle',
-            ...(bindSource ? { ref: bindSource } : {}),
+            ...(claimsTouch && bindSource ? { ref: bindSource } : {}),
             ...(touchScroll
               ? { 'data-windease-touch-scroll': touchScroll === true ? 'true' : 'hold' }
-              : mode === true
+              : mode === true && claimsTouch
                 ? { style: CLAIM_TOUCH }
                 : {}),
           }
-        : NONE,
-    [mode, controller, onPress, touchScroll, bindSource, canReorder],
+        : NONE;
+    },
+    [mode, controller, onPress, touchScroll, bindSource, canReorder, canDragOut],
   );
 }
