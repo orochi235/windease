@@ -2269,7 +2269,7 @@ it on Escape wherever focus is. Outside React, `new Gesture(options)` is the
 same object.
 
 ```tsx
-function Seam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
+function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
   const store = useStore();
   const overshoot = useRef(0);
   const [gesture, { armed }] = useGesture<NodeId>({
@@ -2278,6 +2278,7 @@ function Seam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
     commit: (victim) => commitBury(store, affordance, victim),
     onArm, // marks the pane a release would close with data-bury-armed
     onEnd: () => {
+      onActive(false);
       overshoot.current = 0;
     },
   });
@@ -2289,14 +2290,17 @@ function Seam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
     overshoot.current = next.overshoot;
     gesture.offer(next.armed ? (next.candidateId as NodeId) : null);
   };
-  // onPointerDown: gesture.begin(), then watchRelease(e.pointerId, { up: () =>
-  // gesture.release(), cancel: () => gesture.cancel('pointercancel') })
+  // onPointerDown: after gesture.begin(), call onActive(true) and bind
+  // watchRelease(e.pointerId, { up: () => gesture.release(),
+  //   cancel: () => gesture.cancel('pointercancel') })
 }
 ```
 
 Passing the renderer's `onArm` through marks the armed pane with
 `data-bury-armed`, as the built-in handle does; the seam's own armed look is
-yours to draw. The **Custom seam** story is a complete one, keyboard included.
+yours to draw. Call `onActive(true)` when a pointer drag starts and
+`onActive(false)` when it ends so the resized panes follow the pointer without
+settle animation. The **Custom seam** story includes the keyboard path.
 
 #### Dragging a hidden pane back
 

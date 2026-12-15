@@ -44,7 +44,8 @@ export const ChildRegistryContext = createContext<ChildRegistryAPI>(NOOP_REGISTR
 /** Hook that allocates a stable registry for the parent's lifetime. */
 export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
   return useMemo<ChildRegistryAPI>(() => {
-    let entries = new Map<NodeId, ChildEntry>();
+    const entries = new Map<NodeId, ChildEntry>();
+    let committed: NodeId[] = [];
     const observed = new Set<NodeId>();
     return {
       observe(id) {
@@ -61,14 +62,40 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
         entries.delete(id);
       },
       snapshot() {
-        const ordered = new Map<NodeId, ChildEntry>();
-        for (const id of observed) {
-          const entry = entries.get(id);
-          if (entry) ordered.set(id, entry);
+        const prior = committed.filter((id) => entries.has(id));
+        const alreadyCommitted = new Set(prior);
+        const seen = [...observed].filter((id) => entries.has(id));
+        const seenExisting = seen.filter((id) => alreadyCommitted.has(id));
+        const addedAfter = new Map<NodeId, NodeId[]>();
+        const leading: NodeId[] = [];
+        let previous: NodeId | undefined;
+        for (const id of seen) {
+          if (alreadyCommitted.has(id)) {
+            previous = id;
+          } else if (previous === undefined) {
+            leading.push(id);
+          } else {
+            const added = addedAfter.get(previous) ?? [];
+            added.push(id);
+            addedAfter.set(previous, added);
+          }
         }
-        for (const [id, entry] of entries) if (!ordered.has(id)) ordered.set(id, entry);
-        entries = ordered;
-        return [...entries.values()];
+        let slot = 0;
+        const next: NodeId[] = [];
+        for (const id of prior) {
+          if (!observed.has(id)) {
+            next.push(id);
+            continue;
+          }
+          const placed = seenExisting[slot++] ?? id;
+          if (slot === 1) next.push(...leading);
+          next.push(placed, ...(addedAfter.get(placed) ?? []));
+        }
+        if (slot === 0) next.push(...leading);
+        const placed = new Set(next);
+        for (const id of entries.keys()) if (!placed.has(id)) next.push(id);
+        committed = next;
+        return next.map((id) => entries.get(id)!);
       },
       reset() {
         observed.clear();

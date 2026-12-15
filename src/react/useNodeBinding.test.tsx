@@ -1,7 +1,8 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, LockedError, Store } from '../index.js';
+import { useChildRegistry } from './ParentContext.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { useNodeBinding } from './useNodeBinding.js';
@@ -209,6 +210,35 @@ describe('useNodeBinding', () => {
     expect(store.getContainerView(middle)?.childOrder).toEqual([leaf]);
   });
 
+  it.each([false, true])(
+    'reattaches a retained Panel that changes its missing parent (container = %s)',
+    (hostsChildren) => {
+      const store = setupStore();
+      const dropped = asNodeId('dropped');
+      const replacement = asNodeId('root');
+      const panel = asNodeId('retained');
+      const view = (showOld: boolean, parentId: typeof dropped) => (
+        <Provider store={store}>
+          {showOld && <Zone id={dropped} strategyId="strip" />}
+          <Panel
+            id={panel}
+            parentId={parentId}
+            {...(hostsChildren ? { container: { strategyId: 'strip' } } : {})}
+          />
+        </Provider>
+      );
+      const { rerender } = render(view(true, dropped));
+      const owner = store.getNodeTruth(panel)?.meta?.__windease_jsxOwner;
+      rerender(view(false, dropped));
+      expect(store.getNodeTruth(panel)).toBeUndefined();
+      rerender(view(false, replacement));
+      expect(store.getNodeTruth(panel)?.membership?.parentId).toBe(replacement);
+      expect(store.getNodeTruth(panel)?.meta?.__windease_jsxOwner).toBe(owner);
+      expect(store.getNodeTruth(panel)?.lifecycle.state).toBe('visible');
+      expect(store.getNodeTruth(panel)?.container !== undefined).toBe(hostsChildren);
+    },
+  );
+
   it('applies a numeric pin after every sibling in the commit has registered', () => {
     const store = new Store();
     const root = asNodeId('root');
@@ -224,6 +254,30 @@ describe('useNodeBinding', () => {
     );
     expect(store.getPinnedIndex(a)).toBe(1);
     expect(store.getContainerView(root)?.childOrder).toEqual([b, a]);
+  });
+
+  it('applies an existing parent’s new arrange lock before pinning an arriving pane', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const c = asNodeId('c');
+    const view = (arrange: boolean, arrives: boolean) => (
+      <Provider store={store}>
+        <Zone id={root} strategyId="stack" lock={{ arrange }}>
+          <Panel id={a} />
+          <Panel id={b} />
+          {arrives && <Panel id={c} pinned={0} />}
+        </Zone>
+      </Provider>
+    );
+    const { rerender } = render(view(false, false));
+    rerender(view(true, true));
+    expect(store.getPinnedIndex(c)).toBeNull();
+    expect(store.getContainerView(root)?.childOrder).toEqual([a, b, c]);
+    rerender(view(false, true));
+    expect(store.getPinnedIndex(c)).toBe(0);
+    expect(store.getContainerView(root)?.childOrder).toEqual([c, a, b]);
   });
 
   it('mounts under delayed and separately cloned publication without rerendering in a loop', () => {
@@ -300,36 +354,61 @@ describe('useNodeBinding', () => {
   });
 });
 
-it('rehomes only surviving panes when JSX removes an auto-unsplitting nested Zone', () => {
-  const store = setupStore();
-  const root = asNodeId('root');
-  const nested = asNodeId('nested');
-  const destination = asNodeId('destination');
-  const owned = asNodeId('owned');
-  const foreign = asNodeId('foreign');
-  store.registerNode(
-    createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
-  );
-  const tree = (shown: boolean) => (
-    <Provider store={store}>
-      {shown && (
-        <Zone id={nested} parentId={root} strategyId="strip" autoUnsplit rehome={destination}>
-          <Panel id={owned} />
-        </Zone>
-      )}
-    </Provider>
-  );
-  const { rerender } = render(tree(true));
-  store.registerNode(createNode({ id: foreign, parentId: nested }));
-  const arrivals: string[] = [];
-  store.events.on('node.moved', ({ id, toParentId }) => {
-    if (toParentId === destination) arrivals.push(id);
-  });
+it.each([false, true])(
+  'rehomes only surviving panes when JSX removes an auto-unsplitting Zone (explicit child = %s)',
+  (explicit) => {
+    const store = setupStore();
+    const root = asNodeId('root');
+    const nested = asNodeId('nested');
+    const destination = asNodeId('destination');
+    const owned = asNodeId('owned');
+    const foreign = asNodeId('foreign');
+    store.registerNode(
+      createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+    );
+    const tree = (shown: boolean) => (
+      <Provider store={store}>
+        {shown && explicit && <Panel id={owned} parentId={nested} />}
+        {shown && (
+          <Zone id={nested} parentId={root} strategyId="strip" autoUnsplit rehome={destination}>
+            {!explicit && <Panel id={owned} />}
+          </Zone>
+        )}
+      </Provider>
+    );
+    const { rerender } = render(tree(true));
+    store.registerNode(createNode({ id: foreign, parentId: nested }));
+    const arrivals: string[] = [];
+    store.events.on('node.moved', ({ id, toParentId }) => {
+      if (toParentId === destination) arrivals.push(id);
+    });
 
-  rerender(tree(false));
+    rerender(tree(false));
 
-  expect(store.getNodeTruth(owned)).toBeUndefined();
-  expect(store.getNodeTruth(nested)).toBeUndefined();
-  expect(store.getNodeTruth(foreign)?.membership?.parentId).toBe(destination);
-  expect(arrivals).toEqual([foreign]);
+    expect(store.getNodeTruth(owned)).toBeUndefined();
+    expect(store.getNodeTruth(nested)).toBeUndefined();
+    expect(store.getNodeTruth(foreign)?.membership?.parentId).toBe(destination);
+    expect(arrivals).toEqual([foreign]);
+  },
+);
+
+it('keeps memoized siblings in their slots while reordering observed children', () => {
+  const a = asNodeId('a');
+  const b = asNodeId('b');
+  const c = asNodeId('c');
+  const d = asNodeId('d');
+  const e = asNodeId('e');
+  const { result } = renderHook(() => useChildRegistry(() => {}));
+  const registry = result.current;
+  for (const id of [a, b, c, d]) {
+    registry.observe(id);
+    registry.report({ id, order: undefined });
+  }
+  expect(registry.snapshot().map(({ id }) => id)).toEqual([a, b, c, d]);
+  registry.reset();
+  registry.observe(d);
+  registry.observe(e);
+  registry.report({ id: e, order: undefined });
+  registry.observe(b);
+  expect(registry.snapshot().map(({ id }) => id)).toEqual([a, d, e, c, b]);
 });

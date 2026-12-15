@@ -84,7 +84,7 @@ function makeStore(): Store {
  * library's `Gesture`, through `useGesture`; the decision to arm is
  * `trackBury`; the window bindings are `watchRelease` and `cancelOnEscape`.
  */
-function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
+function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
   const store = useStore();
   const bury = affordance.bury;
   const bounds = affordance.bounds;
@@ -98,6 +98,7 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
     describe: (victim) => `${accessibleName(store, victim)} will close`,
     onArm,
     onEnd: () => {
+      onActive(false);
       overshoot.current = 0;
       const drag = pointer.current;
       pointer.current = null;
@@ -106,15 +107,22 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
       if (drag?.grip.hasPointerCapture(drag.id)) drag.grip.releasePointerCapture(drag.id);
     },
   });
-  const move = (dx: number) => {
+  const move = (dx: number, pointer = false) => {
     dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy: 0 } });
     if (!bury || !bounds) return;
+    const travel = pointer ? affordance.buryTravel : undefined;
     const next = trackBury({
       bury,
       overshoot: overshoot.current,
       delta: dx,
       atMin: bounds.atMin,
       atMax: bounds.atMax,
+      travelToEnd: Math.max(
+        0,
+        dx > 0
+          ? (travel?.max ?? bounds.valueMax - bounds.valueNow)
+          : (travel?.min ?? bounds.valueNow - bounds.valueMin),
+      ),
       canDestroy: () => true,
     });
     overshoot.current = next.overshoot;
@@ -125,6 +133,7 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
     if (e.button !== 0 || pointer.current !== null) return;
     if (gesture.state().active) gesture.cancel('pointer start');
     if (!gesture.begin()) return;
+    onActive(true);
     pointer.current = { id: e.pointerId, x: e.clientX, grip: e.currentTarget };
     e.currentTarget.setPointerCapture(e.pointerId);
     const targetWindow = e.currentTarget.ownerDocument.defaultView;
@@ -145,7 +154,7 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
     const dx = e.clientX - activePointer.x;
     if (dx === 0) return;
     activePointer.x = e.clientX;
-    move(dx);
+    move(dx, true);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const dx = e.key === 'ArrowLeft' ? -KEY_STEP : e.key === 'ArrowRight' ? KEY_STEP : 0;

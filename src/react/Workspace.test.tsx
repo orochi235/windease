@@ -460,6 +460,7 @@ describe('<Workspace>', () => {
   it('lays a zoomed root over the rest and draws no seams', () => {
     const { container } = mount(build(), MAIN);
     expect(rootEl(container, 'main').getAttribute('data-workspace-state')).toBe('zoomed');
+    expect(rootEl(container, 'main').style.position).toBe('absolute');
     expect(rootEl(container, 'side').getAttribute('data-workspace-state')).toBe('withheld');
     expect(container.querySelector('[role="separator"]')).toBeNull();
   });

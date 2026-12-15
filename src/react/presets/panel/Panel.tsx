@@ -76,6 +76,7 @@ export function Panel(props: PanelProps) {
     }),
     kindHintForAutoId: 'panel',
     lifecycle: lifecycleFor(props.hidden),
+    reconcileLock,
     factory: (id, parentId) => {
       if (!parentId) {
         throw new Error(

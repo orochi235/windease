@@ -215,6 +215,30 @@ test.describe('grid overflowMode', () => {
 test.describe('scrolling containers', () => {
   const SCROLLER = '.cap-scroller';
 
+  test('zoomed-out desktops stop scrolling at the rendered content edge', async ({ page }) => {
+    await openStory(page, 'scrolling--zoomed-out-overflow');
+    for (const [desktop, pane] of [
+      ['store-desktop', 'store-window'],
+      ['preset-desktop', 'preset-window'],
+    ] as const) {
+      const scroller = page.getByTestId(desktop);
+      const windowPane = scroller.locator(`[data-node="${pane}"]`);
+      await expect(windowPane).toBeVisible();
+      await expect.poll(() => scroller.evaluate((el) => el.scrollWidth)).toBe(400);
+      await scroller.evaluate((el) => {
+        el.scrollLeft = el.scrollWidth;
+      });
+      await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(100);
+      const frame = await settledBox(scroller);
+      await expect
+        .poll(async () => {
+          const content = await boxOf(windowPane);
+          return content.x + content.w;
+        })
+        .toBeCloseTo(frame.x + frame.w, 0);
+    }
+  });
+
   /** Press a pane and hold the cursor `inset` px above the scroller's bottom
    *  edge, then wait for the overlay that proves the drag is live. Never hold
    *  nearer than ~10px: on Chromium the browser's own selection autoscroll takes

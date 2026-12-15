@@ -52,13 +52,14 @@ import {
   FITTED_BOX,
   fitFrameStyle,
   placedPaneStyle,
-  scrollExtentStyle,
   settleTransition,
   useDropContainerLayout,
+  useOverflowExtent,
   useOverflowOrigin,
   useScrollOffset,
   useViewBinding,
   viewStyle,
+  zoomedScrollFrame,
 } from './useContainerLayout.js';
 import { useSettle } from './useSettle.js';
 
@@ -484,8 +485,8 @@ function StoreContainer({
     ...(edgeScroll ? { edgeScroll } : {}),
   });
 
-  const leadingOverflow =
-    !viewport && !scrollRef ? scrollExtentStyle(layout, effectiveFit, style) : undefined;
+  const overflowExtent = useOverflowExtent(layout, ref, effectiveFit, style);
+  const leadingOverflow = !viewport && !scrollRef ? overflowExtent : undefined;
   const {
     settleMs: effectiveSettleMs,
     resizing,
@@ -494,14 +495,22 @@ function StoreContainer({
   } = useSettle(settleMs, layout.viewport);
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
 
-  const extent = viewport || scrollRef ? scrollExtentStyle(layout, effectiveFit, style) : undefined;
+  const extent = viewport || scrollRef ? overflowExtent : undefined;
+  const scrollFrame =
+    scrollRef && !effectiveFit && layout.mode === 'placed'
+      ? zoomedScrollFrame(layout, extent)
+      : undefined;
+  const boxExtent = scrollFrame
+    ? { marginLeft: extent?.marginLeft, marginTop: extent?.marginTop }
+    : extent;
   const containerStyle: CSSProperties = viewport
     ? {
         ...CONTAINER_BASE,
-        ...(effectiveFit ? FITTED_BOX : null),
+        ...(effectiveFit || scrollFrame ? FITTED_BOX : null),
         width: viewport.w,
         height: viewport.h,
-        ...extent,
+        ...boxExtent,
+        ...(scrollFrame ? { overflow: 'visible' } : null),
         ...viewStyle(layout.view),
         ...style,
       }
@@ -509,9 +518,11 @@ function StoreContainer({
         marginLeft: leadingOverflow?.marginLeft,
         marginTop: leadingOverflow?.marginTop,
         ...CONTAINER_BASE,
-        width: '100%',
-        height: '100%',
-        ...extent,
+        ...(scrollFrame ? FITTED_BOX : null),
+        width: scrollFrame ? layout.viewport?.w : '100%',
+        height: scrollFrame ? layout.viewport?.h : '100%',
+        ...boxExtent,
+        ...(scrollFrame ? { overflow: 'visible' } : null),
         ...viewStyle(layout.view),
         ...style,
       };
@@ -525,7 +536,7 @@ function StoreContainer({
           ? { display: 'none' }
           : effectiveFit
             ? fitFrameStyle(effectiveFit, viewport, layout.view, unclipped)
-            : { display: 'contents' }
+            : (scrollFrame ?? { display: 'contents' })
       }
     >
       {box}

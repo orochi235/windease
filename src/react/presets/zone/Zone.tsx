@@ -89,7 +89,7 @@ export function Zone({ fit, ...props }: ZoneProps) {
       throw new Error(`windease: <Zone id="${id}"> requires a strategyId prop.`);
     }
   };
-  const { reconcile } = usePresetReconciler(props);
+  const { reconcile, reconcileLock } = usePresetReconciler(props);
   const { id } = useNodeBinding({
     ...defined({
       id: props.id,
@@ -100,6 +100,7 @@ export function Zone({ fit, ...props }: ZoneProps) {
     }),
     kindHintForAutoId: 'zone',
     lifecycle: lifecycleFor(props.hidden),
+    reconcileLock,
     factory: (id, parentId) => {
       validateStrategy(id);
       assertPlacementProp(id, props.placement);

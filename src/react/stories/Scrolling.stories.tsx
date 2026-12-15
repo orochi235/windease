@@ -2,7 +2,14 @@ export default { title: 'Scrolling' };
 
 import type { Story } from '@ladle/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { asNodeId, createNode, gridStrategy, Store, stripStrategy } from '../../index.js';
+import {
+  asNodeId,
+  createNode,
+  desktopStrategy,
+  gridStrategy,
+  Store,
+  stripStrategy,
+} from '../../index.js';
 import {
   type ChromeMap,
   Container,
@@ -24,6 +31,71 @@ const STRATEGIES = { strip: stripStrategy as never, grid: gridStrategy as never 
 const DOCK = asNodeId('dock');
 const GRID = asNodeId('grid');
 const PANE_IDS = Array.from({ length: 8 }, (_, i) => `pane-${i + 1}`);
+
+const SCROLL_DESKTOP = { desktop: desktopStrategy() as never };
+const DESIGNED_DESKTOP = { w: 600, h: 200 };
+const ZOOMED_OUT = { x: 0, y: 0, scale: 0.5 };
+
+function ZoomedDesktop({ preset }: { preset: boolean }) {
+  const id = asNodeId(preset ? 'preset-desktop' : 'store-desktop');
+  const pane = asNodeId(preset ? 'preset-window' : 'store-window');
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const store = useMemo(() => {
+    const next = new Store();
+    if (!preset) {
+      next.registerNode(createNode({ id, container: { strategyId: 'desktop', config: {} } }));
+      next.showNode(id);
+      next.registerNode(
+        createNode({
+          id: pane,
+          kind: 'panel',
+          parentId: id,
+          placement: { x: 550, y: 0, size: { w: 250, h: 100 } },
+        }),
+      );
+      next.showNode(pane);
+    }
+    return next;
+  }, [id, pane, preset]);
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={SCROLL_DESKTOP}>
+        <h2>{preset ? 'Preset desktop' : 'Store-driven desktop'}</h2>
+        <div ref={scrollRef} data-testid={id} style={{ width: 300, height: 130, overflow: 'auto' }}>
+          {preset ? (
+            <Zone
+              id={id}
+              strategyId="desktop"
+              viewport={DESIGNED_DESKTOP}
+              view={ZOOMED_OUT}
+              scrollRef={scrollRef}
+            >
+              <Panel id={pane} placement={{ x: 550, y: 0, size: { w: 250, h: 100 } }}>
+                <div className="cap-pane">Overflow window</div>
+              </Panel>
+            </Zone>
+          ) : (
+            <Container
+              parentId={id}
+              className="windease-zone"
+              viewport={DESIGNED_DESKTOP}
+              view={ZOOMED_OUT}
+              scrollRef={scrollRef}
+              chrome={{ panel: () => <div className="cap-pane">Overflow window</div> }}
+            />
+          )}
+        </div>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+}
+
+export const ZoomedOutOverflow: Story = () => (
+  <>
+    <ZoomedDesktop preset={false} />
+    <ZoomedDesktop preset />
+  </>
+);
 
 /** Eight panes with a 90px floor in a 360px box: the dock has to overflow. */
 function makeDock(): Store {

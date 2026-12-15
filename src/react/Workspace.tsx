@@ -513,6 +513,7 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
               ([key]) => !ZOOM_BOX_STYLES.has(key) && !key.startsWith('margin'),
             ),
           ),
+          position: 'absolute',
           margin: 0,
           height: shared.zoomHeight,
           ...(frame

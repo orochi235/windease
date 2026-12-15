@@ -15,7 +15,9 @@ import { type ChromeMap, Container, Zone } from './index.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
 import {
+  placedPaneStyle,
   useContainerLayout,
+  useOverflowExtent,
   useOverflowOrigin,
   useScrollOffset,
   useViewBinding,
@@ -110,6 +112,51 @@ const placementOf = (store: Store, id: string) =>
   store.getNode(asNodeId(id))?.membership?.placement ?? {};
 
 describe('container element bindings', () => {
+  it('leaves an authored inline-start margin out of physical scroll compensation', () => {
+    function Probe({ left }: { left: number }) {
+      const ref = useRef<HTMLDivElement>(null);
+      const scroll = useRef<HTMLDivElement>(null);
+      const style = { marginInlineStart: 24 };
+      const extent = useOverflowExtent(
+        {
+          overflow: { w: 10, h: 10, left },
+          viewport: { w: 100, h: 100 },
+          view: { x: 0, y: 0, scale: 1 },
+        },
+        ref,
+        undefined,
+        style,
+      );
+      useOverflowOrigin(scroll, extent);
+      return (
+        <div ref={scroll} data-testid="logical-scroll">
+          <div ref={ref} data-testid="logical-box" style={{ ...extent, ...style }} />
+        </div>
+      );
+    }
+    const { getByTestId, rerender } = render(<Probe left={40} />);
+    const scroller = getByTestId('logical-scroll');
+    scroller.scrollLeft = 10;
+    rerender(<Probe left={80} />);
+    expect(scroller.scrollLeft).toBe(10);
+    expect(getByTestId('logical-box').style.marginLeft).toBe('');
+    expect(getByTestId('logical-box').style.marginInlineStart).toBe('24px');
+  });
+
+  it('clips the chrome of a turned placement when it is collapsed', () => {
+    expect(
+      placedPaneStyle({
+        x: 0,
+        y: 0,
+        w: 40,
+        h: 10,
+        z: 0,
+        collapsed: true,
+        turn: { deg: 90, w: 10, h: 40 },
+      }),
+    ).toMatchObject({ transform: 'rotate(90deg)', overflow: 'hidden' });
+  });
+
   it('corrects both overflow-origin axes in one instant scroll on a smooth scroller', () => {
     const scroll = vi.fn();
     function Probe() {
