@@ -4,9 +4,11 @@ import { ContainerHost } from './container-host/index.js';
 import { readFloatSizeRecord } from './layout/float-size-record.js';
 import { FLOATING_DRAG_PREFIX, floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
+import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 import { floatNode } from './tear.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 describe('replacing a floating slot with a wrapper', () => {
   it.each([
@@ -183,5 +185,133 @@ describe('replacing a floating slot with a wrapper', () => {
     } finally {
       host.destroy();
     }
+  });
+});
+
+describe('custom floating wrapper planning', () => {
+  const root = asNodeId('root');
+  const outside = asNodeId('outside');
+  const target = asNodeId('target');
+  const source = asNodeId('source');
+  const wrapper = asNodeId('wrapper');
+  const size = { w: 100, h: 80 };
+  const point = { x: 35, y: 21 };
+
+  function setup(store = new Store()) {
+    store.registerNode(createNode({ id: root, container: { strategyId: 'custom', config: {} } }));
+    store.registerNode(createNode({ id: outside, container: { strategyId: 'grid', config: {} } }));
+    store.registerNode(createNode({ id: source, parentId: outside }));
+    store.registerNode(
+      createNode({
+        id: target,
+        parentId: root,
+        container: { strategyId: 'grid', config: {} },
+        hints: { preferredSize: size },
+      }),
+    );
+    store.showNode(source);
+    store.showNode(target);
+    return store;
+  }
+
+  it('moves a float slot owned solely by strategy state to the wrapper', () => {
+    type Positions = Record<string, typeof point>;
+    const store = setup();
+    const strategy: LayoutStrategy<Positions> = {
+      name: 'custom',
+      initialState: () => ({}),
+      layout: ({ state }) => ({
+        placements: new Map(
+          Object.entries(state).map(([id, at]) => [id, { ...at, ...size, z: 0 }]),
+        ),
+        affordances: [],
+      }),
+      float: {
+        keys: [],
+        place: ({ id, at, state }) => ({ placement: {}, state: { ...state, [id]: at } }),
+        release: ({ id, state }) => {
+          if (!Object.hasOwn(state, id)) return state;
+          const { [id]: _departed, ...next } = state;
+          return next;
+        },
+      },
+    };
+    const host = new ContainerHost(store, root, new Map([['custom', strategy as never]]));
+    host.setViewport({ w: 400, h: 300 });
+    floatNode(store, strategy as never, target, root, { at: point });
+    expect(store.getPlacement(target)).toEqual({});
+    expect(store.getContainerState(root)).toEqual({ [target]: point });
+
+    store.stackNodes(source, target, { id: wrapper });
+
+    expect(store.getContainerState(root)).toEqual({ [wrapper]: point });
+    host.destroy();
+  });
+
+  it('passes truth collapse to replacement even while the new child is still unpublished', () => {
+    const store = setup(
+      new Store({
+        clock: new FakeClock(),
+        throttle: { dwell: { lifecycle: 100 } },
+        collapsePolicy: () => ({ extent: 20 }),
+      }),
+    );
+    const child = asNodeId('child');
+    store.registerNode(createNode({ id: child, parentId: target }));
+    store.flushNow();
+    store.showNode(child);
+    expect(store.getNode(child)?.lifecycle.state).toBe('mounted');
+    expect(store.getNodeTruth(child)?.lifecycle.state).toBe('visible');
+    const seen: unknown[] = [];
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: [],
+        place: () => ({ placement: {} }),
+        replace: ({ incumbent }) => {
+          seen.push(incumbent.collapse);
+          return undefined;
+        },
+      },
+    };
+    const host = new ContainerHost(store, root, new Map([['custom', strategy]]));
+    store.stackNodes(source, target, { id: wrapper });
+
+    expect(seen).toEqual([undefined]);
+    host.destroy();
+  });
+
+  it('refuses a reserved float cleanup key before registering the wrapper', () => {
+    const store = setup();
+    store.setPinned(target, 0);
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: { keys: ['pinned'], place: () => ({ placement: {} }) },
+    };
+    const host = new ContainerHost(store, root, new Map([['custom', strategy]]));
+    expect(() => store.stackNodes(source, target, { id: wrapper })).toThrow(
+      expect.objectContaining({ code: 'pinned-reserved' }),
+    );
+    expect(store.getNodeTruth(wrapper)).toBeUndefined();
+    expect(store.getParentTruth(source)?.id).toBe(outside);
+    expect(store.getPinnedIndex(target)).toBe(0);
+    host.destroy();
+  });
+
+  it('discards the last float hook when its detached strategy is reinstalled', () => {
+    const store = setup();
+    const strategy = floatingStrategy(gridStrategy);
+    const host = new ContainerHost(store, root, new Map([['custom', strategy as never]]));
+    floatNode(store, strategy as never, target, root, { at: point, size });
+    host.destroy();
+    store.setStrategy(root, 'grid');
+    store.setStrategy(root, 'custom');
+
+    store.stackNodes(source, target, { id: wrapper });
+
+    expect(store.getContainerState(root)).toBeUndefined();
+    expect(store.getParentTruth(target)?.id).toBe(wrapper);
   });
 });
