@@ -63,7 +63,7 @@ export interface NodeRendererProps {
 
 /**
  * Renders the subtree rooted at `id` by handing each node to `chrome`.
- * Hidden and destroyed nodes render nothing, along with their descendants.
+ * A node and its descendants wait for the node to become visible.
  *
  * The imperative counterpart to the `Zone`/`Panel` presets: use this when the
  * tree's shape lives in the store rather than in JSX. Requires a `Provider`
@@ -73,10 +73,7 @@ export interface NodeRendererProps {
 export function NodeRenderer({ id, chrome }: NodeRendererProps) {
   const node = useNode(id);
   const children = useChildren(id);
-  if (!node) return null;
-  if (node.lifecycle.state === 'hidden' || node.lifecycle.state === 'destroyed') {
-    return null;
-  }
+  if (node?.lifecycle.state !== 'visible') return null;
   const subtree: ReactNode | null = node.container
     ? children.map((c) => <NodeRenderer key={c.id} id={c.id} chrome={chrome} />)
     : null;
