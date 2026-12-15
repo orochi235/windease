@@ -1,0 +1,8 @@
+.xb-card__type-label {
+  min-width: 0;
+  flex: 1 1 auto;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

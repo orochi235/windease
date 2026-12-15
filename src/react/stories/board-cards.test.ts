@@ -21,6 +21,20 @@ describe('the duel board card pool', () => {
     }
   });
 
+  it('prints the rules and kind that Core cards use on the board', () => {
+    const cards = cardPool(1200);
+    const coreAuras = cards.filter((card) => card.kind === 'aura' && card.expansion === 'core');
+    expect(coreAuras.length).toBeGreaterThan(0);
+    for (const aura of coreAuras) expect(aura.text).toMatch(/^Attach to a unit\./);
+    for (const land of cards.filter((card) => card.kind === 'land')) {
+      expect(land.text).toMatch(/^Turn for one\./);
+      expect(land.text).not.toMatch(/yield|damage|block|upkeep|draw a card/i);
+    }
+    const coreUnits = cards.filter((card) => card.kind === 'unit' && card.expansion === 'core');
+    expect(coreUnits.some((unit) => unit.type === 'Unit — Artifact Sentinel')).toBe(true);
+    for (const unit of coreUnits) expect(unit.type).toMatch(/^Unit — /);
+  });
+
   it('uses regular English plurals in its generated names', () => {
     const names = Array.from({ length: 8 }, (_, i) => cardPool(1000, i)).flatMap((cards) =>
       cards.map((card) => card.name),
