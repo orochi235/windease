@@ -130,19 +130,22 @@ test.describe('affordanceTabStops', () => {
     expect(await focusedIsSeam(page)).toBe(true);
   });
 
-  test('off drops the stops and keeps the ARIA', async ({ page }) => {
+  test('off skips seams during Tab and keeps programmatic keyboard access', async ({ page }) => {
     await openStory(page, STORY);
     await page.getByTestId('tab-stops').uncheck();
-    await expect(seam(page, 'left')).not.toHaveAttribute('tabindex');
+    await expect(seam(page, 'left')).toHaveAttribute('tabindex', '-1');
 
     await page.getByTestId('before-seams').focus();
     await page.keyboard.press('Tab');
     expect(await focusedIsSeam(page)).toBe(false);
 
-    // A screen reader still finds it: the stop is gone, the slider is not.
     await expect(seam(page, 'left')).toHaveAttribute('role', 'separator');
     await expect(seam(page, 'left')).toHaveAttribute('aria-orientation', 'vertical');
-    expect(await valueNow(page, 'left')).toBeGreaterThan(0);
+    await seam(page, 'left').focus();
+    expect(await focusedIsSeam(page)).toBe(true);
+    const before = await valueNow(page, 'left');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => valueNow(page, 'left')).toBe(before + 8);
   });
 });
 
