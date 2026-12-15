@@ -203,11 +203,12 @@ test.describe('workspace: roots the host lays out', () => {
     await page.addStyleTag({
       content: `
         .ws-shell { display: grid; grid-template: "side main" 360px "dock dock" 120px / 240px 560px; }
-        [data-workspace-root="ws-main"] { grid-area: main; margin: 24px; }
+        .ws-shell [data-workspace-root="ws-main"] { grid-area: main; margin: 24px; }
       `,
     });
     await page.getByTestId('ws-zoom').click();
     await expect(root(page, 'main')).toHaveAttribute('data-workspace-state', 'zoomed');
+    await expect(root(page, 'main')).toHaveCSS('grid-column-start', 'auto');
     await expect
       .poll(async () => {
         const b = await boxOf(root(page, 'main'));

@@ -24,6 +24,7 @@ import type {
   NodeId,
   PlacedRect,
   PlacementCommit,
+  Store,
   StrategyCommand,
   View,
 } from '../index.js';
@@ -35,6 +36,7 @@ import {
   trace,
   viewTransform,
 } from '../index.js';
+import { borderBoxSize, clientInsets } from '../view-dom.js';
 import { DragContext } from './dnd/DragProvider.js';
 import { previewInLayout, type ScreenDropPreview } from './dnd/useDropPreview.js';
 import { useStore } from './Provider.js';
@@ -218,21 +220,23 @@ export function useDropContainerLayout(
     throw new Error('useStrategyRegistry must be used inside <StrategyRegistryProvider>');
   }
 
-  const host = useMemo(
-    () =>
-      enabled && registry
-        ? new ContainerHost(store, parentId, registry, {
-            detached: true,
-            ...(includeChild ? { includeChild } : {}),
-          })
-        : null,
-    [enabled, store, parentId, registry, includeChild],
-  );
+  const savedView = useRef<{ store: Store; parentId: NodeId; view: View } | null>(null);
+  const host = useMemo(() => {
+    if (!enabled || !registry) return null;
+    const next = new ContainerHost(store, parentId, registry, {
+      detached: true,
+      ...(includeChild ? { includeChild } : {}),
+    });
+    const previous = savedView.current;
+    if (previous?.store === store && previous.parentId === parentId) next.setView(previous.view);
+    return next;
+  }, [enabled, store, parentId, registry, includeChild]);
   useLayoutEffect(() => {
     if (!host) return;
     // `host` comes from useMemo, so a StrictMode remount hands back the same
     // instance this cleanup destroyed. Re-attach rather than assume a fresh one.
     host.attach();
+    savedView.current = { store, parentId, view: host.view() };
     const unregister = registerPlacementHost(store, parentId, (id, commit) =>
       host.registerPlacementControl(id, commit),
     );
@@ -348,10 +352,11 @@ export function useDropContainerLayout(
       if (!host) return;
       const before = subscribed.current === host ? undefined : host.layout().view;
       host.setView(view);
+      savedView.current = { store, parentId, view: host.view() };
       // Fitting runs in layout, before useSyncExternalStore first subscribes.
       if (before !== undefined && host.layout().view !== before) refresh();
     },
-    [host],
+    [host, store, parentId],
   );
 
   const command = useCallback((cmd: StrategyCommand) => host?.command(cmd), [host]);
@@ -565,21 +570,24 @@ export function useOverflowExtent(
     style?.marginBlock !== undefined ||
     style?.marginBlockStart !== undefined ||
     style?.marginBlockEnd !== undefined;
-  const [axes, setAxes] = useState({ direction: 'ltr', writingMode: 'horizontal-tb' });
+  const [axes, setAxes] = useState<{ direction: string; writingMode: string } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!hasLogicalMargins || !el) return;
     const css = el.ownerDocument.defaultView?.getComputedStyle(el);
     const direction = css?.direction || 'ltr';
     const writingMode = css?.writingMode || 'horizontal-tb';
-    if (axes.direction !== direction || axes.writingMode !== writingMode) {
+    if (axes?.direction !== direction || axes?.writingMode !== writingMode) {
       setAxes({ direction, writingMode });
     }
   });
   if (!hasLogicalMargins) return scrollExtentStyle(layout, fit, style);
 
-  const writing = style?.writingMode ?? axes.writingMode;
-  const rtl = (style?.direction ?? axes.direction) === 'rtl';
+  // Until CSS has resolved inherited values, leave both possible origin
+  // margins alone instead of scrolling against a guessed writing direction.
+  if (!axes) return scrollExtentStyle(layout, fit, { margin: 0 });
+  const writing = axes.writingMode;
+  const rtl = axes.direction === 'rtl';
   const vertical = /^(vertical|sideways)-/.test(writing);
   const inlineStartsNear = rtl === (writing === 'sideways-lr');
   const inlineNear =
@@ -602,6 +610,7 @@ export function zoomedScrollFrame(
   layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
   extent: CSSProperties | undefined,
   style?: CSSProperties,
+  measured?: { w: number; h: number; x: number; y: number },
 ): { frameStyle: CSSProperties; boxStyle: CSSProperties } | undefined {
   const { viewport, overflow, view } = layout;
   if (!viewport || view.scale >= 1) return undefined;
@@ -621,14 +630,41 @@ export function zoomedScrollFrame(
     marginBlock,
     marginBlockStart,
     marginBlockEnd,
+    order,
+    alignSelf,
+    justifySelf,
+    placeSelf,
+    flex,
+    flexGrow,
+    flexShrink,
+    flexBasis,
+    gridArea,
+    gridColumn,
+    gridColumnStart,
+    gridColumnEnd,
+    gridRow,
+    gridRowStart,
+    gridRowEnd,
     ...boxStyle
   } = style ?? {};
   return {
     frameStyle: {
       position: 'relative',
       overflow: 'clip',
-      width: Math.max(0, left + view.x + (viewport.w + (overflow?.w ?? 0)) * view.scale),
-      height: Math.max(0, top + view.y + (viewport.h + (overflow?.h ?? 0)) * view.scale),
+      width: Math.max(
+        0,
+        left +
+          view.x +
+          Math.max(measured?.w ?? 0, (measured?.x ?? 0) + viewport.w + (overflow?.w ?? 0)) *
+            view.scale,
+      ),
+      height: Math.max(
+        0,
+        top +
+          view.y +
+          Math.max(measured?.h ?? 0, (measured?.y ?? 0) + viewport.h + (overflow?.h ?? 0)) *
+            view.scale,
+      ),
       direction: style?.direction,
       writingMode: style?.writingMode,
       margin,
@@ -642,9 +678,64 @@ export function zoomedScrollFrame(
       marginBlock,
       marginBlockStart,
       marginBlockEnd,
+      order,
+      alignSelf,
+      justifySelf,
+      placeSelf,
+      flex,
+      flexGrow,
+      flexShrink,
+      flexBasis,
+      gridArea,
+      gridColumn,
+      gridColumnStart,
+      gridColumnEnd,
+      gridRow,
+      gridRowStart,
+      gridRowEnd,
     },
     boxStyle,
   };
+}
+
+/** Measure the unscaled box as configured by the host before clipping its rendered area. */
+export function useZoomedScrollFrame(
+  layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
+  extent: CSSProperties | undefined,
+  ref: RefObject<Element | null>,
+  style: CSSProperties | undefined,
+  enabled: boolean,
+): ReturnType<typeof zoomedScrollFrame> {
+  const clipping = enabled && layout.viewport !== null && layout.view.scale < 1;
+  const [measured, setMeasured] = useState<{ w: number; h: number; x: number; y: number }>();
+  const readBox = useCallback((el: Element) => {
+    const size = borderBoxSize(el);
+    const inset = clientInsets(el);
+    setMeasured((previous) =>
+      previous?.w === size.w &&
+      previous.h === size.h &&
+      previous.x === inset.x &&
+      previous.y === inset.y
+        ? previous
+        : { ...size, ...inset },
+    );
+  }, []);
+  const observeBox = useMemo(() => {
+    if (!clipping) return null;
+    return (el: Element) => {
+      const Observer = el.ownerDocument.defaultView?.ResizeObserver;
+      if (!Observer) return noBinding();
+      const observer = new Observer(() => readBox(el));
+      observer.observe(el, { box: 'border-box' });
+      return () => observer.disconnect();
+    };
+  }, [clipping, readBox]);
+  useElementBinding(ref, observeBox);
+  useLayoutEffect(() => {
+    if (clipping && ref.current) readBox(ref.current);
+    else setMeasured(undefined);
+  });
+  return clipping ? zoomedScrollFrame(layout, extent, style, measured) : undefined;
 }
 
 /**
@@ -677,8 +768,8 @@ export function useOverflowOrigin(
     el: Element;
     left: number;
     top: number;
-    rangeX: number;
-    rangeY: number;
+    scrollWidth: number;
+    scrollHeight: number;
   } | null>(null);
   // Where the browser last left the scroll. A shrinking margin shrinks the
   // extent, and the browser clamps a scroll at the far end before this hook can
@@ -691,7 +782,21 @@ export function useOverflowOrigin(
     };
     note();
     el.addEventListener('scroll', note, { passive: true });
-    return () => el.removeEventListener('scroll', note);
+    const Observer = el.ownerDocument.defaultView?.ResizeObserver;
+    const observer =
+      Observer &&
+      new Observer(() => {
+        if (applied.current?.el === el) {
+          applied.current.scrollWidth = el.scrollWidth;
+          applied.current.scrollHeight = el.scrollHeight;
+        }
+      });
+    observer?.observe(el);
+    return () => {
+      observer?.disconnect();
+      el.removeEventListener('scroll', note);
+      if (known.current?.el === el) known.current = null;
+    };
   }, []);
   useElementBinding(scrollRef ?? null, trackScroll);
 
@@ -706,7 +811,7 @@ export function useOverflowOrigin(
     const dy = top - (previous?.top ?? 0);
     const rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
     const rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
-    applied.current = { el, left, top, rangeX, rangeY };
+    applied.current = { el, left, top, scrollWidth: el.scrollWidth, scrollHeight: el.scrollHeight };
     if (dx === 0 && dy === 0) return;
     const k = known.current?.el === el ? known.current : null;
     const css = el.ownerDocument.defaultView?.getComputedStyle(el);
@@ -719,7 +824,7 @@ export function useOverflowOrigin(
       el.scrollLeft,
       k?.left,
       rangeX,
-      previous?.rangeX ?? Math.max(0, rangeX - left),
+      Math.max(0, previous ? previous.scrollWidth - el.clientWidth : rangeX - left),
       dx,
       reverseX,
     );
@@ -727,7 +832,7 @@ export function useOverflowOrigin(
       el.scrollTop,
       k?.top,
       rangeY,
-      previous?.rangeY ?? Math.max(0, rangeY - top),
+      Math.max(0, previous ? previous.scrollHeight - el.clientHeight : rangeY - top),
       dy,
       reverseY,
     );

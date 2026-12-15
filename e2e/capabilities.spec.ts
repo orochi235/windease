@@ -281,6 +281,24 @@ test.describe('scrolling containers', () => {
     }
   });
 
+  test('zoomed scroll frames follow an authored border and box width', async ({ page }) => {
+    await openStory(page, 'scrolling--zoomed-out-overflow');
+    const border = await page.addStyleTag({
+      content: '[data-node-container$="-desktop"] { border-left: 10px solid; }',
+    });
+    const scrollers = ['store-desktop', 'preset-desktop'].map((id) => page.getByTestId(id));
+    for (const scroller of scrollers) {
+      await expect.poll(() => scroller.evaluate((el) => el.scrollWidth)).toBe(405);
+    }
+    await border.evaluate((tag) => tag.parentNode?.removeChild(tag));
+    for (const scroller of scrollers) {
+      await scroller.locator('[data-node-container$="-desktop"]').evaluate((el) => {
+        (el as HTMLElement).style.width = '1000px';
+      });
+      await expect.poll(() => scroller.evaluate((el) => el.scrollWidth)).toBe(500);
+    }
+  });
+
   /** Press a pane and hold the cursor `inset` px above the scroller's bottom
    *  edge, then wait for the overlay that proves the drag is live. Never hold
    *  nearer than ~10px: on Chromium the browser's own selection autoscroll takes

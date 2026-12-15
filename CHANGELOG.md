@@ -63,6 +63,13 @@ section below.
   when the seam changes its sizing target or axis. Keyboard focus keeps a Tab
   entry when the selected pane's wrapper disappears and leaves shadow-hosted
   editors in charge of their arrow keys.
+- Zoomed scroll frames preserve flex and grid placement, authored sizes, and
+  border offsets. Registry updates keep hook-owned views, and scroll origin
+  compensation follows inherited writing modes and resized scrollers.
+- Zoomed workspace roots clear their original grid area. Inline reorder grips
+  can claim touch drags, and the last resize sample paints without a transition.
+- Unmounted presets cascade when their rehome destination is destroyed, and
+  waiting children mount after their parent is promoted through the Store.
 
 - Strip seam drags stop when the next panes cannot give up width, snap to
   the nearest stepped position in overlap rows, and preserve content-sized
