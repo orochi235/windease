@@ -192,7 +192,7 @@ first. `true` sets every supported axis except `hide`, which has to be named.
 | `hide`    | —            | `hideNode`, and an `overshoot: 'hide'` seam arming on the node |
 | `accept`  | `container`  | `moveNode` (as target)                                       |
 | `dragOut` | `container`  | `moveNode` where the source's parent is this node             |
-| `arrange` | `container`  | `setChildOrder`, `setContainerState`, `updateContainerConfig`, `setPinned`/`unpin` |
+| `arrange` | —            | `ensureContainer`, `removeContainer`, `setChildOrder`, `setContainerState`, `updateContainerConfig`, `setPinned`/`unpin` |
 
 `setPinned`/`unpin` check the *parent's* `arrange`, not the child's `move`:
 pinning is an arrangement of the container, and any reorder it causes is one

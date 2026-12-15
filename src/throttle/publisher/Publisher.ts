@@ -58,10 +58,10 @@ export class Publisher {
   }
 
   /** Stage publication before a mutation event, then report a still-pending episode. */
-  stageDirty(id: NodeId): () => void {
+  stageDirty(id: NodeId, opts?: { machine?: MachineName; bypass?: boolean }): () => void {
     const state = this.state;
     let pending: ThrottlePendingPayload | undefined;
-    markNode(state, id, undefined, (event) => {
+    markNode(state, id, opts, (event) => {
       pending = event;
     });
     const episode = state.dirty?.get(id);
@@ -73,17 +73,17 @@ export class Publisher {
   /** Link a registration and its parent before notifying pending observers. */
   markRegistration(id: NodeId, parentId: NodeId | undefined): void {
     const state = this.state;
-    const pending: ThrottlePendingPayload[] = [];
-    const defer = (event: ThrottlePendingPayload) => pending.push(event);
-    markNode(state, id, { bypass: true }, defer);
+    const reportChild = this.stageDirty(id, { bypass: true });
     if (parentId === undefined) {
       markGlobals(state);
+      reportChild();
     } else {
-      markNode(state, parentId, { bypass: true }, defer);
+      const reportParent = this.stageDirty(parentId, { bypass: true });
       // A burst into one parent still staggers after the first linked child.
       if (!state.dirty?.get(parentId)?.group) joinChanges(state, [id, parentId]);
+      reportChild();
+      reportParent();
     }
-    for (const event of pending) state.onPending?.(event);
   }
 
   /** Publish the already-marked records of one structural mutation together. */

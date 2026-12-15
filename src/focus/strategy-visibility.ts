@@ -1,6 +1,7 @@
+import { resolveLiveCollapse } from '../collapse.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
-import { childToLayoutItem } from '../layout-node-adapter.js';
+import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutStrategy, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { isRecord } from '../same-config.js';
@@ -62,9 +63,11 @@ export function shownChildren(
   const omitted = departing === undefined ? undefined : new Set([departing]);
   const items = order.flatMap((id) => {
     const child = id === departing ? undefined : store.getNodeTruth(id);
-    return child?.lifecycle.state === 'visible'
-      ? [childToLayoutItem(store, child, undefined, undefined, omitted)]
-      : [];
+    if (child?.lifecycle.state !== 'visible') return [];
+    const item = nodeToLayoutItem(child);
+    const held = resolveLiveCollapse({ store, id }, omitted);
+    if (held) item.collapse = held;
+    return [item];
   });
   const config = isRecord(container.config) ? container.config : {};
   const active = arrival === undefined ? undefined : arrivalConfig(container, arrival);

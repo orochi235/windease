@@ -230,6 +230,7 @@ export function showArrival(
     trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
     return;
   }
+  if (how === 'registered' && c.nodes.get(id)?.lifecycle.state === 'hidden') return;
   c.store.updateContainerConfig(parentId, config, { force: true });
   trace('store', `show: ${id} in ${parentId} (dropped)`);
 }

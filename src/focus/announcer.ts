@@ -1,4 +1,4 @@
-import type { NodeId } from '../node.js';
+import type { Node, NodeId } from '../node.js';
 import { previousOrderOfReorder, reorderWasRaise } from '../store/events.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
@@ -22,16 +22,19 @@ function isFocusInside(store: Store, id: NodeId): boolean {
 /** Count siblings still visible in the store and placed by the binding. */
 function visibleOrder(
   store: Store,
-  parentId: NodeId,
-  id: NodeId,
+  parent: Node | undefined,
   geometry?: GeometrySource,
-  order: readonly NodeId[] = store.getNodeTruth(parentId)?.container?.childOrder ?? [],
+  projection: { order?: readonly NodeId[]; arrival?: NodeId } = {},
 ): NodeId[] {
+  const order = projection.order ?? parent?.container?.childOrder ?? [];
+  const shown = parent && shownChildren(store, parent, projection);
+
   return order.filter(
     (cid) =>
-      cid === id ||
-      (store.getNodeTruth(cid)?.lifecycle.state === 'visible' &&
-        (!geometry || hasReachableRect(store, geometry, cid))),
+      (!shown || shown.has(cid)) &&
+      (cid === projection.arrival ||
+        (store.getNodeTruth(cid)?.lifecycle.state === 'visible' &&
+          (!geometry || hasReachableRect(store, geometry, cid)))),
   );
 }
 
@@ -78,23 +81,30 @@ export function bindAnnouncer(
   const offMoved = store.events.on('node.moved', ({ id, toParentId }) => {
     if (!isFocusInside(store, id)) return;
     const parent = store.getNodeTruth(toParentId);
-    const shown = parent && shownChildren(store, parent, { arrival: id });
-    const order = shown?.has(id)
-      ? (parent?.container?.childOrder.filter((child) => shown.has(child)) ?? [])
-      : visibleOrder(store, toParentId, id, geometry);
-    const where = `${announcementName(store, toParentId)}, ${describePosition(order, id)}`;
+    const order = visibleOrder(store, parent, geometry, { arrival: id });
+    const position = order.includes(id) ? `, ${describePosition(order, id)}` : '';
+    const where = `${announcementName(store, toParentId)}${position}`;
     say(`${announcementName(store, id)} moved to ${where}`);
   });
 
+  // A bulk reorder describes the same previous order in several sibling events.
+  const announcedOrders = new WeakSet<readonly NodeId[]>();
   const offReordered = store.events.on('node.reordered', (event) => {
-    const { id, parentId, fromIndex, toIndex } = event;
-    if (reorderWasRaise(event) || fromIndex === toIndex || !isFocusInside(store, id)) return;
-    const order = visibleOrder(store, parentId, id, geometry);
+    const { parentId, fromIndex, toIndex } = event;
+    if (reorderWasRaise(event) || fromIndex === toIndex) return;
+    const parent = store.getNodeTruth(parentId);
+    const id = parent?.container?.childOrder.find((child) => isFocusInside(store, child));
+    if (id === undefined) return;
+    const order = visibleOrder(store, parent, geometry);
+    const index = order.indexOf(id);
+    if (index < 0) return;
     const previous = previousOrderOfReorder(event);
-    if (
-      previous &&
-      visibleOrder(store, parentId, id, geometry, previous).indexOf(id) === order.indexOf(id)
-    ) {
+    if (previous) {
+      if (announcedOrders.has(previous)) return;
+      const before = visibleOrder(store, parent, geometry, { order: previous });
+      if (before.indexOf(id) === index && before.length === order.length) return;
+      announcedOrders.add(previous);
+    } else if (event.id !== id) {
       return;
     }
     say(`${announcementName(store, id)} moved to ${describePosition(order, id)}`);

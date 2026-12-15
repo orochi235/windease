@@ -97,6 +97,61 @@
    "at": "2026-12-14T21:28:43.732Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4379091,
+   "minutes": 2.38375,
+   "at": "2026-12-15T00:09:33.694Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3808577,
+   "minutes": 2.050816666666667,
+   "at": "2026-12-15T00:11:36.915Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.31867310000000004,
+   "minutes": 1.5411333333333332,
+   "at": "2026-12-15T00:13:09.553Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.4253217,
+   "minutes": 1.8884666666666667,
+   "at": "2026-12-15T00:15:03.154Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.4075558,
+   "minutes": 2.1243833333333333,
+   "at": "2026-12-15T00:17:10.822Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -120,7 +175,8 @@
     2,
     3,
     4,
-    5
+    5,
+    13
    ],
    "sources": {
     "codex": [
@@ -128,7 +184,8 @@
      2,
      3,
      4,
-     5
+     5,
+     13
     ]
    }
   },
@@ -295,13 +352,17 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    10,
+    13
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     10,
+     13
     ]
    },
    "fix": [
@@ -613,7 +674,7 @@
    "id": "D21",
    "claim": "Move announcements count siblings the layout withholds, so the spoken position and total are wrong",
    "where": "src/focus/announcer.ts:21 (positionIn)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Reorder a focused pane in a stack while its activeId stays fixed. The other tabs' panel nodes retain visible lifecycle state but get no placements. The announcement reports the pane's position among all tabs even though the position helper promises to count siblings that pane navigation reaches.",
    "fix": [
     "src/focus/announcer.ts",
@@ -624,11 +685,17 @@
    "confidence": "sure",
    "firstOccasion": 3,
    "sightings": [
-    3
+    3,
+    9,
+    10,
+    11
    ],
    "sources": {
     "codex": [
-     3
+     3,
+     9,
+     10,
+     11
     ]
    }
   },
@@ -1120,16 +1187,22 @@
    "firstOccasion": 7,
    "sightings": [
     7,
-    8
+    8,
+    11,
+    13
    ],
    "sources": {
     "codex": [
      7,
-     8
+     8,
+     11,
+     13
     ]
    },
    "fix": [
-    "src/focus/successor.ts"
+    "src/focus/successor.ts",
+    "src/focus/navigable.ts",
+    "src/layout/strip/strategy.ts"
    ]
   },
   {
@@ -1175,11 +1248,329 @@
      8
     ]
    }
+  },
+  {
+   "id": "D46",
+   "claim": "A batch move announces the focused arrival as the active tab even when another tab wins activation",
+   "where": "src/focus/announcer.ts:81 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "With B focused, call moveNodes([A, B], tabs) into a stack configured with show: 'dropped'. The listener projects B as the active arrival and announces it at position 1 of 1. moveNodes activates the first crossing pane A after the moved events, so B is withheld and has no shown position.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/events.ts",
+    "src/store/move/move-node.ts"
+   ],
+   "size": "design",
+   "cause": "single-arrival projection applied to a batch event",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "navigableLeaves does not prune descendants of a host-collapsed pane, so navigation enters them",
+   "where": "src/focus/navigable.ts:40 (navigableLeaves)",
+   "severity": "medium",
+   "scenario": "A host publishes a collapsed 24px group rail and still has a usable rectangle for a child mounted under that rail. With isCollapsed(group) true, the leaf walk admits the child because it only applies the collapse check to leaves. A collapsed rail should block navigation into its subtree even when cached child rectangles survive.",
+   "size": "function",
+   "cause": "collapse metadata is checked only at leaves",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "src/focus/resolve.ts"
+   ]
+  },
+  {
+   "id": "D48",
+   "claim": "acceptsOverride checks only the target, so an override can select a child under a zero-size ancestor",
+   "where": "src/focus/resolve.ts:79 (acceptsOverride)",
+   "severity": "medium",
+   "scenario": "A host shrinks a group to zero width while its child still has a previously measured usable rectangle. Its geometry source supplies rectOf and omits optional isPlaced. The default search skips the group, but a policy or strategy returning its child wins, so the arrow targets a pane the default search correctly regards as unreachable.",
+   "size": "function",
+   "cause": "override validation ignores ancestor rectangle size",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "src/focus/navigable.ts"
+   ]
+  },
+  {
+   "id": "D49",
+   "claim": "Next/previous from a withheld source pane cannot leave it",
+   "where": "src/focus/resolve.ts:155 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "Focus B on an assigned page, then switch to another page that shows its following sibling C. The page change leaves model focus on B. Resolving next from B returns null even though C is a reachable following sibling; resolving last from the same B can reach C.",
+   "size": "function",
+   "cause": "next and previous require a reachable starting pane",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Succession can pick a group that a pending throttled layout is about to collapse to zero size",
+   "where": "src/focus/successor.ts:46 (isShownSuccessor)",
+   "severity": "medium",
+   "scenario": "Enable collapse() and lifecycle dwell. Put focusable group G before pane C in a strip and give G visible children A and B. Focus A, hide B, then hide A before B publishes. The successor lookup removes A from the projected layout but the collapse query still sees published B, considers G open, and chooses it. After publication G collapses to zero, leaving focus on an unreachable group despite C being available.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/layout-node-adapter.ts",
+    "src/collapse.ts"
+   ],
+   "size": "function",
+   "cause": "truth-based succession uses published children for projected collapse",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "A focused pane moved into a withheld slot is announced as if it were visible",
+   "where": "src/focus/announcer.ts:82 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Move the focused Editor after the active tab in a stack that keeps its current selection. The stack's visibility query excludes Editor, but the fallback forcibly includes it and announces a position among shown panes. Editor has no position in the shown set until the stack selects it.",
+   "size": "function",
+   "cause": "a negative strategy visibility result is treated as missing information",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Ordinal next/previous navigation skips focusable recursive (non-leaf) siblings as targets",
+   "where": "src/focus/resolve.ts:159 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "A row has a focusable leaf followed by a visible focusable recursive panel with its own visible child. From the leaf, Next and End cannot select the recursive sibling even though its pane has a usable rect and can receive focus. Next can start on that same recursive panel when it has navigable descendants. The sibling contract exposes the panel as a source but cannot reach it as a destination.",
+   "size": "function",
+   "cause": "sibling destinations are filtered by the global leaf ring",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Succession returns no successor when a visible focusable container holds only nonfocusable children",
+   "where": "src/focus/successor.ts:63 (firstLeafDepthFirst)",
+   "severity": "medium",
+   "scenario": "Hide the focused standalone pane while the other root is a shown focusable container with a shown nonfocusable child. The global fallback reaches the container, descends into its child, and returns null. The surviving container can take focus, so the store's successor event should select it instead of reporting that nothing remains.",
+   "size": "function",
+   "cause": "fallback only considers a focusable branch when it has no shown children",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     10,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "A reorder inside a stack whose shown sole tab is unchanged is still announced as a position change",
+   "where": "src/focus/announcer.ts:92 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "A non-DOM host binds the announcer without geometry, as in the README, and focuses explicitly selected tab A in a two-tab stack. Reorder A after inactive tab B. A remains the only shown tab and its visible ordinal stays 1 of 1, but the announcer counts B from its visible lifecycle and speaks “moved to position 2 of 2”.",
+   "size": "function",
+   "cause": "reorder ignores strategy visibility when no geometry is supplied",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Pending child visibility makes succession skip a container that is currently open",
+   "where": "src/focus/successor.ts:44 (isShownSuccessor)",
+   "severity": "medium",
+   "scenario": "Use a lifecycle dwell and collapse empty containers to zero. Publish a strip with Editor, an empty focusable Sidebar, and Logs, then show Sidebar's first child and hide Editor before the child publishes. Succession runs against truth but the strategy projection calls the published emptiness check. It treats Sidebar as collapsed and focuses Logs even though the Sidebar branch is already open in the state used for this decision.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/layout-node-adapter.ts",
+    "src/collapse.ts"
+   ],
+   "size": "design",
+   "cause": "succession projects collapse from stale publication",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A pane without a sibling index gets only its bare kind as its accessible name, not its ID",
+   "where": "src/focus/name.ts:33 (nameIn)",
+   "severity": "low",
+   "scenario": "In an unthrottled store, call accessibleName for an untitled panel from a node.transitioned listener when moveNode reports transit entering claiming. The old parent has removed the panel from its order, and the move has yet to install the new membership. The helper returns the generic name \"panel\" even though its documented fallback when it cannot build an ordinal name is the panel's ID.",
+   "size": "line",
+   "cause": "missing ordinal falls back to kind",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "When a sibling moves past the focused pane, the pane's ordinal changes but the new ordinal is not announced",
+   "where": "src/focus/announcer.ts:91 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "In a visible strip ordered A, B, C, focus B and call reorderInParent(A, 2). B becomes first instead of second. The reorder event names A, so the announcer returns before comparing B's old and new positions. A focused subtree's position change should be announced even when a sibling caused it.",
+   "size": "function",
+   "cause": "position comparison is restricted to the explicitly moved node",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "A move into an assigned page announces the pane's position on its old page instead of on the new one",
+   "where": "src/focus/announcer.ts:81 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Move the focused pane from page 1 of a source container into an attached assigned-page container showing page 0. The destination has one pane on each page, and the moved pane is appended. At node.moved, it still carries page 1, so shownChildren excludes it and the headless announcement falls back to position 3 of 3. The destination's land hook then puts it on page 0, where it is second of two.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "design",
+   "cause": "synchronous move announcement precedes strategy landing",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Focus succession can choose a strip sibling that is still pushed past the capacity cutoff (withheld) after the close",
+   "where": "src/focus/successor.ts:93 (chooseSuccessor)",
+   "severity": "medium",
+   "scenario": "In a 100px strip with overflowMode: 'unplaced', put a focused 10px Editor before a 70px Preview, a 70px Inspector and a 30px Status. Closing Editor leaves Preview and Status placed and Inspector withheld. If Preview has no focus capability, succession selects Inspector ahead of Status because the strip's query checks the count cap and omits the viewport budget.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/layout/strip/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "succession treats a viewport-independent count as final placement",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 470,
- "reviewAt": "901abb43d6c674b4184e196cc54da3bf32509563",
+ "reviewAt": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
  "fixMoves": [
   {
    "run": 16,
@@ -1201,6 +1592,13 @@
    "from": "2af46dfe04426bb98a2bdd86925eeb88330cd9a2",
    "to": "901abb43d6c674b4184e196cc54da3bf32509563",
    "changed": true
+  },
+  {
+   "run": 127,
+   "after": 8,
+   "from": "901abb43d6c674b4184e196cc54da3bf32509563",
+   "to": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1212,6 +1610,15 @@
    "from": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
    "to": "f2e91a687d3f2df64726296bd828054a96e0d463",
    "changed": true
+  },
+  {
+   "id": "D8",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
+   "to": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
+   "changed": false
   }
  ]
 }

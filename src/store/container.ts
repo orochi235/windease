@@ -107,7 +107,11 @@ export function setStrategy(
   const from = node.container.strategyId;
   if (from === strategyId) return;
   const priorState = node.container.state;
-  replaceContainer(c, id, (cap) => ({ ...cap, strategyId, state: undefined }));
+  c.nodes.set(id, {
+    ...node,
+    container: { ...node.container, strategyId, state: undefined },
+  });
+  const reportPending = c.publisher.stageDirty(id);
   c.store.events.emit('container.strategyChanged', { id, from, to: strategyId });
   const current = c.nodes.get(id)?.container;
   if (
@@ -117,6 +121,7 @@ export function setStrategy(
   ) {
     c.store.events.emit('container.stateChanged', { id, from: priorState, to: undefined });
   }
+  reportPending();
   trace('store', `strategy: ${id} ${from} → ${strategyId} (state cleared)`);
   scheduleNotify(c);
 }
@@ -136,8 +141,9 @@ export function ensureContainer(
     container: { strategyId, config, childOrder: [], allowsPinning: true },
   });
   markPopulating(c, id);
-  c.publisher.markDirty(id, { bypass: true });
+  const reportPending = c.publisher.stageDirty(id, { bypass: true });
   c.store.events.emit('container.added', { id, strategyId });
+  reportPending();
   trace('store', `ensureContainer: ${id} (${strategyId})`);
   scheduleNotify(c);
 }
@@ -165,7 +171,12 @@ export function removeContainer(c: StoreCore, id: NodeId, opts?: MutateOptions):
   c.populating.delete(id);
   c.publisher.markDirty(id, { bypass: true });
   c.store.events.emit('container.removed', { id, strategyId });
-  if ((from.accept || from.dragOut) && c.nodes.get(id)?.lock === next.lock) {
+  const live = c.nodes.get(id);
+  if (
+    (from.accept || from.dragOut) &&
+    live?.lifecycle === next.lifecycle &&
+    live.lock === next.lock
+  ) {
     c.store.events.emit('node.lockChanged', { id, from: { ...from }, to: { ...to } });
   }
   scheduleNotify(c);
@@ -218,13 +229,13 @@ export function setAllowsPinning(
   if (from === allows) return;
   const cleared = allows ? [] : clearChildPins(c, node.container.childOrder);
   c.nodes.set(id, { ...node, container: { ...node.container, allowsPinning: allows } });
-  for (const event of cleared) c.publisher.markDirty(event.id);
-  c.publisher.markDirty(id);
-  if (cleared.length > 0)
-    c.publisher.joinStructuralChanges([id, ...cleared.map((event) => event.id)]);
+  const affected = [id, ...cleared.map((event) => event.id)];
+  const reportPending = affected.map((childId) => c.publisher.stageDirty(childId));
+  if (cleared.length > 0) c.publisher.joinStructuralChanges(affected);
   for (const event of cleared) c.store.events.emit('node.pinnedChanged', event);
   if (c.nodes.get(id)?.container?.allowsPinning === allows) {
     c.store.events.emit('container.allowsPinningChanged', { id, from, to: allows });
   }
+  for (const report of reportPending) report();
   scheduleNotify(c);
 }

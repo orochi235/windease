@@ -14,13 +14,26 @@ export function hasNavigableRect(geometry: GeometrySource, id: NodeId): boolean 
 
 /** Whether a measured pane has a usable rect and is open in its layout. */
 export function hasReachableRect(store: Store, geometry: GeometrySource, id: NodeId): boolean {
-  if (!hasNavigableRect(geometry, id) || geometry.isPlaced?.(id) === false) return false;
+  return hasNavigableRect(geometry, id) && isOpenPane(store, geometry, id);
+}
+
+function isOpenPane(store: Store, geometry: GeometrySource, id: NodeId): boolean {
+  if (geometry.isPlaced?.(id) === false) return false;
   const collapsed = geometry.isCollapsed?.(id);
   if (collapsed !== undefined) return !collapsed;
   const drag = geometry.activeDrag?.();
   // A host without collapse metadata may still report an open rect.
   const held = resolveCollapse({ store, id, ...(drag ? { drag } : {}) });
   return held === null || held.extent >= MIN_NAVIGABLE_PX;
+}
+
+/** An unmeasured ancestor can contain measured panes. A closed box cannot. */
+export function canNavigateWithin(store: Store, geometry: GeometrySource, id: NodeId): boolean {
+  const bounds = geometry.rectOf(id);
+  return (
+    (!bounds || (bounds.w >= MIN_NAVIGABLE_PX && bounds.h >= MIN_NAVIGABLE_PX)) &&
+    isOpenPane(store, geometry, id)
+  );
 }
 
 /**
@@ -38,8 +51,7 @@ export function navigableLeaves(store: Store, geometry: GeometrySource): NodeId[
         .filter(rendersSubtree)
         .map((c) => c.id);
       if (children.length > 0) {
-        const bounds = geometry.rectOf(nid);
-        if (bounds && (bounds.w < MIN_NAVIGABLE_PX || bounds.h < MIN_NAVIGABLE_PX)) continue;
+        if (!canNavigateWithin(store, geometry, nid)) continue;
         walk(children);
         continue;
       }
