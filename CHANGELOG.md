@@ -169,6 +169,10 @@ section below.
   zero extent.
 - Overflow-origin corrections apply immediately inside smooth scrollers.
   Retained JSX panels reattach when their parent returns through the Store.
+- Directional focus uses the attached layout's strategy and filtered children.
+  Rectangle-only navigation follows published visibility and keeps drag-opened
+  panes reachable. Focus succession skips unplaced and subpixel panes, and
+  deferred move announcements follow visible destinations as geometry catches up.
 - Published focus geometry follows nested scrolling, resize, client insets,
   and Suspense visibility. A second renderer can update focus eligibility.
 - `useChildren` keeps the committed array stable during a suspended parent switch.

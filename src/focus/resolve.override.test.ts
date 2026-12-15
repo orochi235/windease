@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
+import { ContainerHost } from '../container-host/index.js';
 import type { LayoutStrategy, Rect } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { resolveNavigation } from './resolve.js';
 import type { GeometrySource } from './types.js';
 
@@ -41,6 +43,53 @@ function scene(
 }
 
 describe('resolveNavigation — strategy override', () => {
+  it('uses the attached strategy when the caller omits its strategy map', () => {
+    const { store, geometry, strategies } = scene(() => null);
+    const host = new ContainerHost(store, id('z'), strategies);
+    expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBeNull();
+    host.destroy();
+  });
+
+  it('passes only the attached host’s included children to the strategy', () => {
+    const { store, geometry, strategies } = scene(
+      ({ items, from }) => items[items.findIndex((item) => item.id === from) + 1]?.id,
+    );
+    store.registerNode(createNode({ id: id('filtered'), parentId: id('z'), focus: true }));
+    store.showNode(id('filtered'));
+    store.reorderInParent(id('filtered'), 1);
+    store.registerNode(createNode({ id: id('closer'), focus: true }));
+    store.showNode(id('closer'));
+    const host = new ContainerHost(store, id('z'), strategies, {
+      includeChild: (node) => node.id !== 'filtered',
+    });
+    const measured = {
+      rectOf: (id: NodeId) =>
+        id === 'closer' ? { x: 75, y: 0, z: 0, w: 100, h: 100 } : geometry.rectOf(id),
+    };
+    expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry: measured })).toBe(
+      id('b'),
+    );
+    host.destroy();
+  });
+
+  it('does not call the former strategy while source reparenting is unpublished', () => {
+    const navigate = vi.fn(() => 'b');
+    const { store, geometry, strategies } = scene(
+      navigate,
+      new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }),
+    );
+    const to = id('to');
+    store.registerNode(createNode({ id: to, container: { strategyId: 'strip', config: {} } }));
+    store.showNode(to);
+    store.flushNow();
+    store.moveNode(id('a'), to);
+    expect(store.getParent(id('a'))?.id).toBe(id('z'));
+    expect(
+      resolveNavigation({ store, from: id('a'), intent: 'right', geometry, strategies }),
+    ).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('honors a strategy refusal from an empty-string parent id', () => {
     const { store, geometry, strategies } = scene(() => null, new Store(), id(''));
     expect(
