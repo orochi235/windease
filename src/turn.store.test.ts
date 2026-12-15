@@ -52,6 +52,26 @@ describe('turnTo', () => {
     store = storeWithCard();
   });
 
+  it('starts a timed turn from zero when an old client saved a string rotation', () => {
+    store.setHints(ID, { turn: '45' as unknown as number });
+    const started = vi.fn();
+    store.events.on('turn.started', started);
+
+    store.turnTo(ID, 90, { ms: 100 });
+    expect(started).toHaveBeenCalledWith({ id: ID });
+    store.tick(0);
+    store.tick(50);
+    expect(turnOf(store)).toBe(45);
+    store.tick(100);
+    expect(turnOf(store)).toBe(90);
+  });
+
+  it('replaces a non-finite rotation immediately', () => {
+    store.setHints(ID, { turn: Number.NaN });
+    store.turnTo(ID, 90);
+    expect(turnOf(store)).toBe(90);
+  });
+
   it('sets the angle outright when given no duration', () => {
     store.turnTo(ID, 90);
     expect(turnOf(store)).toBe(90);

@@ -10,6 +10,9 @@ section below.
 
 ### Breaking changes
 
+- `Store.setHints` accepts a typed `NodeHintsPatch`. Pass a `NodeHints` object
+  directly, or set an individual hint to `undefined` to remove it.
+
 - Store tree lookups (`getRoot`, `getAncestors`, `getParent`, and `getChildren`)
   read the published tree. Use the corresponding `*Truth` methods when a
   mutation needs topology that may still be pending publication.
@@ -233,6 +236,8 @@ section below.
   columns preserve the active row cap.
 - Zooming a desktop window holds move-locked cascade siblings in place.
   Nested controls and exclusive config groups report each conflict once.
+- Flat desktop config diagnostics name the icon layer when it rejects a
+  shared option.
 - Workspace reveal handles require an anchor with visible area. DOM mapping
   preserves fractional borders and ignores transforms on ordinary inline boxes.
 - Strict splits can use measured content to check available space and preserve

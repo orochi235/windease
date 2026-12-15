@@ -115,6 +115,7 @@ function moveOne(
   const reportTarget = stageChildOrder(c, newParentId, order);
   c.publisher.joinStructuralChanges([id, fromParentId, newParentId]);
   clampPins(c, newParentId);
+  clampPins(c, fromParentId, true);
   reportSource();
   reportMember();
   reportTarget();

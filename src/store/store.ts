@@ -4,7 +4,7 @@ import type { TypedEmitter } from '../events.js';
 import type { NavigationPolicy } from '../focus/resolve.js';
 import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
 import type { LockAxis, LockSet } from '../lock.js';
-import type { MembershipCap, Node, NodeId, NodeKind } from '../node.js';
+import type { MembershipCap, Node, NodeHintsPatch, NodeId, NodeKind } from '../node.js';
 import { splitNode, unsplitNode } from '../split.js';
 import type { SplitInput, SplitStrict } from '../split-types.js';
 import {
@@ -353,7 +353,7 @@ export class Store {
    * Values compare by value: a binding rebuilds `hints` from props on every
    * render, and identity would report a change on each one.
    */
-  setHints(id: NodeId, patch: Record<string, unknown>): void {
+  setHints(id: NodeId, patch: NodeHintsPatch): void {
     patches.setHints(this.#c, id, patch);
   }
 

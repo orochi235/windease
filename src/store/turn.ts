@@ -19,7 +19,8 @@ const easeInOutCubic: Ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) 
 export function turnTo(c: StoreCore, id: NodeId, deg: number, opts: TurnOptions = {}): void {
   const node = requireNode(c, id);
   if (node.lifecycle.state === 'destroyed' || !Number.isFinite(deg)) return;
-  const from = node.hints?.turn ?? 0;
+  const angle = node.hints?.turn;
+  const from = typeof angle === 'number' && Number.isFinite(angle) ? angle : 0;
   const ms = Number.isFinite(opts.ms) && (opts.ms ?? 0) > 0 ? (opts.ms as number) : 0;
   const existing = c.turning.get(id);
   if (ms === 0) {
@@ -30,7 +31,7 @@ export function turnTo(c: StoreCore, id: NodeId, deg: number, opts: TurnOptions 
         if (
           live?.lifecycle !== node.lifecycle ||
           live.lifecycle.state === 'destroyed' ||
-          live.hints?.turn !== node.hints?.turn ||
+          !Object.is(live.hints?.turn, angle) ||
           c.turning.has(id)
         )
           return;
@@ -39,6 +40,15 @@ export function turnTo(c: StoreCore, id: NodeId, deg: number, opts: TurnOptions 
     }
     return;
   }
+  trace('store', `turnTo: ${id} ${from.toFixed(1)}° → ${deg.toFixed(1)}° over ${ms}ms`);
+  const live = c.nodes.get(id);
+  if (
+    live?.lifecycle !== node.lifecycle ||
+    live.lifecycle.state === 'destroyed' ||
+    !Object.is(live.hints?.turn, angle) ||
+    c.turning.get(id) !== existing
+  )
+    return;
   c.turning.set(id, {
     from,
     committed: existing ? existing.committed : node.hints?.turn,
@@ -48,7 +58,6 @@ export function turnTo(c: StoreCore, id: NodeId, deg: number, opts: TurnOptions 
     lastTick: undefined,
     elapsed: 0,
   });
-  trace('store', `turnTo: ${id} ${from.toFixed(1)}° → ${deg.toFixed(1)}° over ${ms}ms`);
   c.store.events.emit('turn.started', { id });
 }
 

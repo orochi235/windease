@@ -291,6 +291,7 @@ export {
   type MembershipCap,
   type Node,
   type NodeHints,
+  type NodeHintsPatch,
   type NodeId,
   type NodeKind,
   type TransitCap,

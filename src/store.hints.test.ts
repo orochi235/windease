@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
-import { asNodeId } from './node.js';
+import { asNodeId, type NodeHints } from './node.js';
 import { Store } from './store/index.js';
 
 const A = asNodeId('a');
@@ -14,7 +14,8 @@ function build(): Store {
 describe('setHints', () => {
   it('patches rather than replaces, so one key does not drop the rest', () => {
     const s = build();
-    s.setHints(A, { sizing: { h: 'content' } });
+    const hints: NodeHints = { sizing: { h: 'content' } };
+    s.setHints(A, hints);
     expect(s.getNode(A)?.hints).toEqual({
       minSize: { w: 10, h: 10 },
       sizing: { h: 'content' },

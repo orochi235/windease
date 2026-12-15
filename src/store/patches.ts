@@ -1,6 +1,6 @@
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
 import { type LockAxis, type LockSet, resolveLock } from '../lock.js';
-import type { MembershipCap, Node, NodeHints, NodeId, NodeKind } from '../node.js';
+import type { MembershipCap, Node, NodeHints, NodeHintsPatch, NodeId, NodeKind } from '../node.js';
 import { trace } from '../trace.js';
 import {
   assertUnlocked,
@@ -106,7 +106,7 @@ export function setKind(c: StoreCore, id: NodeId, kind: NodeKind): void {
   scheduleNotify(c);
 }
 
-export function setHints(c: StoreCore, id: NodeId, patch: Record<string, unknown>): void {
+export function setHints(c: StoreCore, id: NodeId, patch: NodeHintsPatch): void {
   const node = requireNode(c, id);
   const prev = (node.hints ?? {}) as Record<string, unknown>;
   const turn = Object.hasOwn(patch, 'turn') ? c.turning.get(id) : undefined;

@@ -132,6 +132,9 @@ export function moveNodes(
 
     c.publisher.joinStructuralChanges([...ordered, ...sources, toParentId]);
     clampPins(c, toParentId);
+    for (const parentId of sources) {
+      if (parentId !== toParentId) clampPins(c, parentId, true);
+    }
     for (const report of reports) report();
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
