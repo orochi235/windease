@@ -1,5 +1,5 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
-import { type RefObject, StrictMode, useRef, useState } from 'react';
+import { type RefObject, StrictMode, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GeometrySource } from '../index.js';
 import { asNodeId, createNode, type NodeId, type Rect, Store, stripStrategy } from '../index.js';
@@ -308,6 +308,21 @@ describe('root container origins', () => {
     expect(geometry.rectOf(pane)?.x).toBe(56);
   });
 
+  it('includes a left-side scrollbar in the child placement origin', async () => {
+    stubRects({ left: { x: 40, y: 10, w: 100, h: 200 } });
+    const { geometry } = mount(['left']);
+    const root = document.querySelector<HTMLElement>('[data-node-container="left"]')!;
+    root.style.direction = 'rtl';
+    root.style.borderLeft = '3px solid';
+    root.style.borderTop = '2px solid';
+    Object.defineProperties(root, {
+      clientLeft: { value: 19 },
+      clientTop: { value: 2 },
+    });
+    await inFrame(() => window.dispatchEvent(new Event('resize')));
+    expect(geometry.rectOf(asNodeId('left-a'))).toMatchObject({ x: 59, y: 12 });
+  });
+
   it('does not offer child focus geometry from a layout-only Container', () => {
     stubRects({ left: { x: 40, y: 10, w: 100, h: 200 } });
     const { geometry } = mountStore(makeStore(['left']), ['left'], { withoutChrome: true });
@@ -487,18 +502,94 @@ function PublishFixture({
   id,
   child,
   place,
+  unplaced,
 }: {
   id: NodeId;
   child: NodeId;
   place?: Rect | undefined;
+  unplaced?: readonly NodeId[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   usePublishGeometry(id, ref, {
     placements: new Map(place ? [[child, place]] : []),
     scroll: { x: 0, y: 0 },
+    ...(unplaced ? { unplaced } : {}),
   });
   return <div ref={ref} data-node-container={id} />;
 }
+
+it('notifies subscribers when an unchanged publisher retakes a duplicate eligibility entry', () => {
+  const store = makeStore(['root']);
+  const id = asNodeId('root');
+  const child = asNodeId('root-a');
+  const withheld = [child];
+  const other = <PublishFixture id={id} child={child} unplaced={[asNodeId('root-b')]} />;
+  let registry!: GeometryRegistry;
+  let geometry!: GeometrySource;
+  function Capture() {
+    registry = useGeometryRegistry()!;
+    geometry = useGeometrySource();
+    return null;
+  }
+  const tree = (unplaced: readonly NodeId[]) => (
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={id} child={child} unplaced={unplaced} />
+        {other}
+        <Capture />
+      </GeometryProvider>
+    </Provider>
+  );
+  const { rerender } = render(tree(withheld));
+  expect(geometry.isPlaced?.(child)).toBeUndefined();
+  const published = vi.fn(() => geometry.isPlaced?.(child));
+  const off = registry.subscribe(published);
+  rerender(tree(withheld));
+  expect(published.mock.results.map(({ value }) => value)).toEqual([false]);
+  off();
+});
+
+it('withdraws a suspended root before the fallback commits and restores it on reveal', () => {
+  const store = makeStore(['hidden']);
+  const id = asNodeId('hidden');
+  const child = asNodeId('hidden-a');
+  const waiting = new Promise<never>(() => {});
+  let geometry!: GeometrySource;
+  const readInFallback = vi.fn();
+  function MaybeSuspend({ loading }: { loading: boolean }) {
+    if (loading) throw waiting;
+    return null;
+  }
+  function Fallback() {
+    useLayoutEffect(() => {
+      readInFallback(geometry.rectOf(id), geometry.rectOf(child));
+    }, []);
+    return <div>Loading</div>;
+  }
+  const tree = (loading: boolean) => (
+    <Provider store={store}>
+      <GeometryProvider>
+        <Probe
+          onSource={(next) => {
+            geometry = next;
+          }}
+        />
+        <Suspense fallback={<Fallback />}>
+          <PublishFixture id={id} child={child} place={{ x: 0, y: 0, w: 50, h: 50, z: 0 }} />
+          <MaybeSuspend loading={loading} />
+        </Suspense>
+      </GeometryProvider>
+    </Provider>
+  );
+  const { rerender } = render(tree(false));
+  expect(geometry.rectOf(child)).not.toBeNull();
+
+  rerender(tree(true));
+  expect(readInFallback).toHaveBeenCalledExactlyOnceWith(null, null);
+
+  rerender(tree(false));
+  expect(geometry.rectOf(child)).not.toBeNull();
+});
 
 it.each(['unmount', 'hide-child'] as const)(
   'restores surviving nested geometry when a duplicate renderer changes by %s',
@@ -588,101 +679,132 @@ it('keeps fractional updates and rejects foreign drag-preview geometry', () => {
   expect(geometry!.rectOf(pane)).toEqual(changed);
 });
 
-it('refreshes placed descendants parent-first before a keyboard read and after nested scroll', async () => {
-  const outer = asNodeId('outer');
-  const inner = asNodeId('inner');
-  const pane = asNodeId('pane');
-  const store = new Store();
-  store.registerNode(
-    createNode({ id: outer, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
-  );
-  store.registerNode(
-    createNode({
-      id: inner,
-      kind: 'zone',
-      parentId: outer,
-      container: { strategyId: 'strip', config: {} },
-    }),
-  );
-  store.registerNode(createNode({ id: pane, kind: 'panel', parentId: inner, focus: true }));
-  for (const id of [outer, inner, pane]) store.showNode(id);
-  const innerPlacement = { x: 25, y: 50, z: 0, w: 100, h: 80 };
-  const panePlacement = { x: 5, y: 5, z: 0, w: 30, h: 30 };
-  const outerPlacements = new Map([[inner, innerPlacement]]);
-  let registry: GeometryRegistry | undefined;
-
-  function Inner() {
-    const ref = useRef<HTMLDivElement>(null);
-    usePublishGeometry(inner, ref, {
-      placements: new Map([[pane, panePlacement]]),
-      scroll: { x: 0, y: 0 },
-    });
-    return <div ref={ref} data-node-container={inner} />;
-  }
-
-  function Outer() {
-    const ref = useRef<HTMLDivElement>(null);
-    usePublishGeometry(outer, ref, { placements: outerPlacements, scroll: { x: 0, y: 0 } });
-    registry = useGeometryRegistry() ?? undefined;
-    return (
-      <div ref={ref} data-node-container={outer}>
-        <LayoutScope
-          value={{ placements: outerPlacements, mode: 'placed', unplaced: [], settleMs: 0 }}
-        >
-          <div data-testid="inner-scroll">
-            <div data-node-container="inner-slot" data-placement-box={inner}>
-              <Inner />
-            </div>
-          </div>
-        </LayoutScope>
-      </div>
+it.each(['document', 'shadow root'] as const)(
+  'refreshes nested geometry for inset and scroll changes in a %s',
+  async (boundary) => {
+    const outer = asNodeId('outer');
+    const inner = asNodeId('inner');
+    const pane = asNodeId('pane');
+    const peer = asNodeId('peer');
+    const store = new Store();
+    store.registerNode(
+      createNode({ id: outer, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
     );
-  }
+    store.registerNode(
+      createNode({
+        id: inner,
+        kind: 'zone',
+        parentId: outer,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.registerNode(createNode({ id: pane, kind: 'panel', parentId: inner, focus: true }));
+    store.registerNode(createNode({ id: peer, kind: 'panel', parentId: outer, focus: true }));
+    for (const id of [outer, inner, pane, peer]) store.showNode(id);
+    const innerPlacement = { x: 25, y: 50, z: 0, w: 100, h: 80 };
+    const panePlacement = { x: 5, y: 5, z: 0, w: 30, h: 30 };
+    const outerPlacements = new Map([
+      [inner, innerPlacement],
+      [peer, { ...panePlacement, y: 150 }],
+    ]);
+    let registry: GeometryRegistry | undefined;
 
-  const shell = { x: 25, y: 50, w: 100, h: 80 };
-  stubRects({ outer: { x: 0, y: 0, w: 300, h: 300 }, inner: shell, 'inner-slot': shell });
-  const { getByTestId } = render(
-    <Provider store={store}>
-      <GeometryProvider>
-        <Outer />
-      </GeometryProvider>
-    </Provider>,
-  );
-  expect(registry!.rects.get(pane)).toMatchObject({ x: 30, y: 55 });
+    function Inner() {
+      const ref = useRef<HTMLDivElement>(null);
+      usePublishGeometry(inner, ref, {
+        placements: new Map([[pane, panePlacement]]),
+        scroll: { x: 0, y: 0 },
+      });
+      return <div ref={ref} data-node-container={inner} />;
+    }
 
-  // A sibling moves the outer root without committing either publisher.
-  // The inner slot is still transitioning to the model's new position.
-  stubRects({ outer: { x: 100, y: 0, w: 300, h: 300 }, inner: shell, 'inner-slot': shell });
-  act(() => registry!.refreshFlowGeometry());
-  expect(registry!.rects.get(pane)).toMatchObject({ x: 130, y: 55 });
+    function Outer() {
+      const ref = useRef<HTMLDivElement>(null);
+      usePublishGeometry(outer, ref, { placements: outerPlacements, scroll: { x: 0, y: 0 } });
+      registry = useGeometryRegistry() ?? undefined;
+      return (
+        <div ref={ref} data-node-container={outer}>
+          <LayoutScope
+            value={{ placements: outerPlacements, mode: 'placed', unplaced: [], settleMs: 0 }}
+          >
+            <div data-testid="inner-scroll">
+              <div data-node-container="inner-slot" data-placement-box={inner}>
+                <Inner />
+              </div>
+              <div data-placement-box={peer} />
+            </div>
+          </LayoutScope>
+        </div>
+      );
+    }
 
-  // The host's nested scroller moves the slot without a resize or a Store write.
-  const scroller = getByTestId('inner-scroll');
-  scroller.scrollTop = 40;
-  // The horizontal transition is still under way, independently of the scroll.
-  const shifted = { ...shell, y: 10 };
-  stubRects({
-    outer: { x: 100, y: 0, w: 300, h: 300 },
-    inner: shifted,
-    'inner-slot': shifted,
-  });
-  await inFrame(() => scroller.dispatchEvent(new Event('scroll')));
-  expect(registry!.rects.get(pane)).toMatchObject({ x: 130, y: 15 });
+    const shell = { x: 25, y: 50, w: 100, h: 80 };
+    stubRects({ outer: { x: 0, y: 0, w: 300, h: 300 }, inner: shell, 'inner-slot': shell });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const mountPoint = boundary === 'shadow root' ? host.attachShadow({ mode: 'open' }) : host;
+    const target = mountPoint.appendChild(document.createElement('div'));
+    const { getByTestId, unmount } = render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <Outer />
+        </GeometryProvider>
+      </Provider>,
+      { container: target },
+    );
+    try {
+      expect(registry!.rects.get(pane)).toMatchObject({ x: 30, y: 55 });
 
-  // The same scroller has no effect on an absolute slot that is positioned
-  // against its containing block outside the scroller.
-  const slot = scroller.firstElementChild as HTMLElement;
-  slot.style.position = 'absolute';
-  Object.defineProperty(slot, 'offsetParent', { value: scroller.parentElement });
-  scroller.scrollTop = 80;
-  stubRects({
-    outer: { x: 100, y: 0, w: 300, h: 300 },
-    inner: shell,
-    'inner-slot': shell,
-  });
-  await inFrame(() => scroller.dispatchEvent(new Event('scroll')));
-  expect(registry!.rects.get(pane)).toMatchObject({ x: 130, y: 55 });
-});
+      // A sibling moves the outer root without committing either publisher.
+      // The inner slot is still transitioning to the model's new position.
+      stubRects({ outer: { x: 100, y: 0, w: 300, h: 300 }, inner: shell, 'inner-slot': shell });
+      act(() => registry!.refreshFlowGeometry());
+      expect(registry!.rects.get(pane)).toMatchObject({ x: 130, y: 55 });
+
+      // A media query can change the nested shell's inset alone.
+      stubRects({
+        outer: { x: 100, y: 0, w: 300, h: 300 },
+        inner: { ...shell, x: 35 },
+        'inner-slot': shell,
+      });
+      await inFrame(() => window.dispatchEvent(new Event('resize')));
+      expect(registry!.rects.get(inner)).toMatchObject({ x: 125, y: 50 });
+      expect(registry!.rects.get(pane)).toMatchObject({ x: 140, y: 55 });
+
+      // The host's nested scroller moves the slot without a resize or a Store write.
+      const scroller = getByTestId('inner-scroll');
+      scroller.scrollTop = 40;
+      // The horizontal transition is still under way, independently of the scroll.
+      const shifted = { ...shell, y: 10 };
+      stubRects({
+        outer: { x: 100, y: 0, w: 300, h: 300 },
+        inner: shifted,
+        'inner-slot': shifted,
+      });
+      await inFrame(() => scroller.dispatchEvent(new Event('scroll')));
+      expect(registry!.rects.get(inner)).toMatchObject({ x: 125, y: 10 });
+      expect(registry!.rects.get(peer)).toMatchObject({ y: 110 });
+      expect(registry!.rects.get(pane)).toMatchObject({ x: 130, y: 15 });
+
+      // The same scroller has no effect on an absolute slot that is positioned
+      // against its containing block outside the scroller.
+      const slot = scroller.firstElementChild as HTMLElement;
+      slot.style.position = 'absolute';
+      Object.defineProperty(slot, 'offsetParent', { value: scroller.parentElement });
+      scroller.scrollTop = 80;
+      stubRects({
+        outer: { x: 100, y: 0, w: 300, h: 300 },
+        inner: shell,
+        'inner-slot': shell,
+      });
+      await inFrame(() => scroller.dispatchEvent(new Event('scroll')));
+      expect(registry!.rects.get(pane)).toMatchObject({ x: 130, y: 55 });
+    } finally {
+      unmount();
+      host.remove();
+    }
+  },
+);
 
 it('clears the viewport when only the measured descendant unmounts', () => {
   const callbacks: ResizeObserverCallback[] = [];

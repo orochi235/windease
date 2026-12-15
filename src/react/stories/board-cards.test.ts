@@ -1,8 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import { MOTIFS, motifFor } from './board-art.js';
-import { cardPool } from './board-cards/index.js';
+import { kindOfNonLand, typeLineFor } from './board-cards/generators.js';
+import { cardPool, MANA_TYPES } from './board-cards/index.js';
+import { TYPES } from './board-cards/words.js';
 
 describe('the duel board card pool', () => {
+  it('assigns a single draw to the normalized nonland weights', () => {
+    const kinds = Array.from({ length: 68 }, (_, index) => kindOfNonLand(() => (index + 0.5) / 68));
+    const counts = new Map<string, number>();
+    for (const kind of kinds) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    expect(Object.fromEntries(counts)).toEqual({
+      unit: 28,
+      artifact: 16,
+      enchantment: 10,
+      aura: 8,
+      spell: 6,
+    });
+  });
+
+  it('keeps the seeded pool when the displayed mana types are reordered', () => {
+    const before = cardPool(30);
+    const displayOrder = [...MANA_TYPES];
+    try {
+      MANA_TYPES.sort();
+      expect(MANA_TYPES).not.toEqual(displayOrder);
+      expect(cardPool(30)).toEqual(before);
+    } finally {
+      MANA_TYPES.splice(0, MANA_TYPES.length, ...displayOrder);
+    }
+  });
+
   it('preserves the size of a small pool and apportions later theme runs', () => {
     const cards = cardPool(30);
     expect(cards).toHaveLength(30);
@@ -25,14 +52,26 @@ describe('the duel board card pool', () => {
     const cards = cardPool(1200);
     const coreAuras = cards.filter((card) => card.kind === 'aura' && card.expansion === 'core');
     expect(coreAuras.length).toBeGreaterThan(0);
-    for (const aura of coreAuras) expect(aura.text).toMatch(/^Attach to a unit\./);
+    for (const aura of coreAuras) {
+      expect(aura.type).toBe('Aura');
+      expect(aura.text).toMatch(/^Attach to a unit\./);
+    }
     for (const land of cards.filter((card) => card.kind === 'land')) {
       expect(land.text).toMatch(/^Turn for one\./);
       expect(land.text).not.toMatch(/yield|damage|block|upkeep|draw a card/i);
     }
     const coreUnits = cards.filter((card) => card.kind === 'unit' && card.expansion === 'core');
-    expect(coreUnits.some((unit) => unit.type === 'Unit — Artifact Sentinel')).toBe(true);
+    const sentinel = (TYPES.indexOf('Artifact Sentinel') + 0.5) / TYPES.length;
+    expect(typeLineFor(() => sentinel, 'unit')).toBe('Unit — Artifact Sentinel');
     for (const unit of coreUnits) expect(unit.type).toMatch(/^Unit — /);
+  });
+
+  it('leaves price and mana adjustments out of generated rules copy', () => {
+    const cards = cardPool(2000);
+    for (const card of cards) {
+      expect(card.text).not.toMatch(/\bcosts? [^.]*\b(?:less|more)\b/i);
+      if (!card.land) expect(card.text).not.toMatch(/\b(?:taps? for|turns? for one extra)\b/i);
+    }
   });
 
   it('uses regular English plurals in its generated names', () => {

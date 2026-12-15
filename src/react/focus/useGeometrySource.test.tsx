@@ -19,6 +19,7 @@ import {
   useGeometryRegistry,
   useGeometrySource,
 } from './useGeometrySource.js';
+import { usePublishGeometry } from './usePublishGeometry.js';
 
 function makeStore(): Store {
   const s = new Store();
@@ -106,20 +107,33 @@ function mount(store = makeStore(), strategy = stripStrategy) {
 describe('useGeometrySource', () => {
   it('moves flow children with a scroller inside a placed parent', () => {
     const store = makeStore();
+    const parent = asNodeId('z');
     const flow = asNodeId('flow');
     const child = asNodeId('child');
     store.registerNode(
       createNode({
         id: flow,
-        parentId: asNodeId('z'),
+        parentId: parent,
         container: { strategyId: 'strip', config: {} },
       }),
     );
     store.registerNode(createNode({ id: child, parentId: flow }));
+    function PlacedParent({ children }: { children: ReactNode }) {
+      const ref = useRef<HTMLDivElement>(null);
+      usePublishGeometry(parent, ref, {
+        placements: new Map([[flow, { x: 0, y: 100, z: 0, w: 80, h: 80 }]]),
+        scroll: { x: 0, y: 0 },
+      });
+      return (
+        <div ref={ref} data-node-container={parent}>
+          {children}
+        </div>
+      );
+    }
     const fixture = flowRegistry(store);
     const view = render(
       fixture.tree(
-        <div data-node-container="z">
+        <PlacedParent>
           <div data-testid="scroller" style={{ overflow: 'auto' }}>
             <div data-node={flow} data-testid="slot">
               <Flow id={flow} placed>
@@ -127,7 +141,7 @@ describe('useGeometrySource', () => {
               </Flow>
             </div>
           </div>
-        </div>,
+        </PlacedParent>,
       ),
     );
     const scroller = view.getByTestId('scroller');
@@ -135,12 +149,12 @@ describe('useGeometrySource', () => {
       new DOMRect(0, 100 - scroller.scrollTop, 80, 80);
     view.getByTestId('child').getBoundingClientRect = () =>
       new DOMRect(0, 115 - scroller.scrollTop, 80, 20);
-    fixture.registry.rects.set(flow, { x: 0, y: 100, z: 0, w: 80, h: 80 });
     fixture.registry.refreshFlowGeometry();
     expect(fixture.registry.rects.get(child)?.y).toBe(115);
 
     scroller.scrollTop = 40;
     fixture.registry.refreshFlowGeometry();
+    expect(fixture.registry.rects.get(flow)?.y).toBe(60);
     expect(fixture.registry.rects.get(child)?.y).toBe(75);
   });
 
