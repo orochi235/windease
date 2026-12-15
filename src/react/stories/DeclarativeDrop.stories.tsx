@@ -132,6 +132,7 @@ function Tabs({ id, children }: { id: NodeId; children: ReactNode }) {
             aria-selected={t.id === activeId}
             tabIndex={t.id === activeId ? 0 : -1}
             data-testid={`tab-${t.id}`}
+            title={t.title}
             onClick={() => activate(t.id)}
           >
             {t.title}
@@ -141,6 +142,8 @@ function Tabs({ id, children }: { id: NodeId; children: ReactNode }) {
       <div
         className="dd-nested__panel"
         role="tabpanel"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: The panel content has no keyboard stop of its own.
+        tabIndex={0}
         id={panelId}
         aria-labelledby={activeId === undefined ? undefined : tabId(activeId)}
       >

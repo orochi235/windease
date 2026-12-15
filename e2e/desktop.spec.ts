@@ -65,6 +65,20 @@ test.describe('desktop minimize', () => {
       .toMatchObject({ x: before.x, y: before.y, w: before.w, h: 28 });
   });
 
+  test('the shaded window retains keyboard focus when its control raises it', async ({ page }) => {
+    await openStory(page, SHADE);
+    const window = node(page, 'win-1');
+    const before = await settledBox(window);
+    const toggle = page.getByTestId('minimize-win-1');
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => boxOf(window)).toMatchObject({ h: 28 });
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => boxOf(window)).toEqual(before);
+    await expect(toggle).toBeFocused();
+  });
+
   test('icon mode sends a window to the icon row, and pressing it restores it', async ({
     page,
   }) => {
@@ -91,6 +105,17 @@ test.describe('desktop minimize', () => {
     await page.keyboard.press('Enter');
     await expect(minimize).toBeFocused();
   });
+
+  test('restoring an icon raises its window above the last window pressed', async ({ page }) => {
+    await openStory(page, ICON);
+    const first = await settledBox(node(page, 'win-1'));
+    const third = await settledBox(node(page, 'win-3'));
+    await page.mouse.click(first.x + 12, first.y + first.h / 2);
+    await page.getByTestId('minimize-win-1').click();
+    await page.mouse.click(third.x + 16, third.y + 20);
+    await page.getByTestId('restore-win-1').click();
+    await expect.poll(() => hitAt(page, overlapCenter(first, third))).toBe('win-1');
+  });
 });
 
 /** Where placement `(0, 0)` lands: inside the desktop's border. */
@@ -108,6 +133,16 @@ async function barOf(page: Page, id: string) {
 }
 
 test.describe('desktop behavior keys', () => {
+  test('a title-bar press raises a window without moving it', async ({ page }) => {
+    await openStory(page, BEHAVIOR);
+    const { box, at } = await barOf(page, 'win-1');
+    const second = await settledBox(node(page, 'win-2'));
+    const overlap = { ...overlapCenter(box, second), y: second.y + 36 };
+    expect(await hitAt(page, overlap)).toBe('win-2');
+    await page.mouse.click(at.x, at.y);
+    await expect.poll(() => hitAt(page, overlap)).toBe('win-1');
+    await expectStill(page, () => boxOf(node(page, 'win-1')), box);
+  });
   test('drag moves a window by its title bar', async ({ page }) => {
     await openStory(page, BEHAVIOR);
     const { box, at } = await barOf(page, 'win-1');
@@ -223,7 +258,10 @@ test.describe('desktop behavior keys', () => {
     await openStory(page, BEHAVIOR);
     const before = await settledBox(node(page, 'win-1'));
     const toggle = page.getByRole('button', { name: 'minimize win-1' });
-    await toggle.click();
+    const hit = await settledBox(toggle);
+    const glyphWidth = await toggle.evaluate((el) => getComputedStyle(el, '::before').width);
+    expect(Number.parseFloat(glyphWidth)).toBeCloseTo(hit.w - 2, 0);
+    await page.mouse.click(hit.x + hit.w - 2, hit.y + hit.h / 2);
     await expect.poll(() => boxOf(node(page, 'win-1'))).toMatchObject({ ...before, h: 28 });
 
     await page.getByRole('button', { name: 'restore win-1' }).press('Enter');
@@ -239,6 +277,13 @@ test.describe('desktop behavior keys', () => {
     await openStory(page, `${BEHAVIOR}&arg-clamp=all`);
     const desk = await deskOf(page);
     expect((await settledBox(node(page, 'win-3'))).x).toBeCloseTo(desk.x, 0);
+  });
+
+  test('the clipped desktop explains how to recover the off-screen window', async ({ page }) => {
+    await openStory(page, `${BEHAVIOR}&arg-overflowMode=clip`);
+    const hint = page.locator('.desktop-hint');
+    await expect(hint).toContainText('Clipping hides win-3.');
+    await expect(hint).toContainText('Turn on clamp');
   });
 });
 
@@ -377,6 +422,19 @@ test.describe('desktop wrap', () => {
       .poll(async () => (await boxOf(node(page, 'new-8'))).y - desk.y)
       .toBeCloseTo(280, 0);
   });
+
+  test('raising an added window preserves both cascade positions', async ({ page }) => {
+    await openStory(page, BEHAVIOR);
+    await addWindows(page, 2);
+    const first = await settledBox(node(page, 'new-1'));
+    const second = await settledBox(node(page, 'new-2'));
+    const overlap = { ...overlapCenter(first, second), y: second.y + 44 };
+    expect(await hitAt(page, overlap)).toBe('new-2');
+    await page.mouse.click(first.x + 12, first.y + first.h / 2);
+    await expect.poll(() => hitAt(page, overlap)).toBe('new-1');
+    await expectStill(page, () => boxOf(node(page, 'new-1')), first);
+    await expectStill(page, () => boxOf(node(page, 'new-2')), second);
+  });
 });
 
 test.describe('desktop raise policy', () => {
@@ -412,6 +470,26 @@ test.describe('desktop raise policy', () => {
     await node(page, 'win-1').focus();
     await expectStill(page, () => hitAt(page, overlap), 'win-2');
     await page.mouse.click(one.x + 12, one.y + one.h / 2);
+    await expect.poll(() => hitAt(page, overlap)).toBe('win-1');
+  });
+
+  test('a previous selection raises when focus mode is enabled again', async ({ page }) => {
+    await openStory(page, `${RAISE}&arg-raise=focus`);
+    const first = await settledBox(node(page, 'win-1'));
+    const second = await settledBox(node(page, 'win-2'));
+    const overlap = overlapCenter(first, second);
+    const switchTo = async (mode: 'click' | 'focus') => {
+      await page.getByTestId('addon-control').click();
+      await page.getByRole('radio', { name: mode, exact: true }).check();
+      await page.keyboard.press('Escape');
+    };
+    await node(page, 'win-1').focus();
+    await expect.poll(() => hitAt(page, overlap)).toBe('win-1');
+    await switchTo('click');
+    await page.mouse.click(second.x + second.w - 12, second.y + second.h / 2);
+    await expect.poll(() => hitAt(page, overlap)).toBe('win-2');
+    await switchTo('focus');
+    await node(page, 'win-1').focus();
     await expect.poll(() => hitAt(page, overlap)).toBe('win-1');
   });
 

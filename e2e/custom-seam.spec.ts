@@ -32,14 +32,16 @@ async function attr(page: Page, after: string, name: string): Promise<number> {
 }
 
 /** Press the grip, push it to its clamp and `past` pixels further, button held. */
-async function pushPast(page: Page, after: string, past: number): Promise<void> {
+async function pushPast(page: Page, after: string, past: number) {
   const travel =
     (await attr(page, after, 'aria-valuemax')) - (await attr(page, after, 'aria-valuenow'));
   const from = centerOf(await settledBox(grip(page, after)));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + travel, from.y, { steps: 8 });
-  await page.mouse.move(from.x + travel + past, from.y, { steps: 4 });
+  const pointer = { x: from.x + travel + past, y: from.y };
+  await page.mouse.move(pointer.x, pointer.y, { steps: 4 });
+  return pointer;
 }
 
 test('overshooting arms the custom seam, and release closes the pane', async ({ page }) => {
@@ -51,6 +53,72 @@ test('overshooting arms the custom seam, and release closes the pane', async ({ 
   await expect(page.locator('[data-node="cs-editor"]')).toHaveAttribute('data-bury-armed', 'true');
   await page.mouse.up();
   await expect(readout(page)).toHaveText('Files, Terminal');
+});
+
+test('a single move that crosses the floor contributes its excess travel', async ({ page }) => {
+  await openStory(page, STORY);
+  const handle = grip(page, 'files');
+  const start = centerOf(await settledBox(handle));
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 200, start.y);
+  await expect(handle).toHaveAttribute('data-grip-armed', '');
+  await page.mouse.up();
+  await expect(readout(page)).toHaveText('Files, Terminal');
+});
+
+test('backing off an armed floor disarms before release', async ({ page }) => {
+  await openStory(page, STORY);
+  const handle = grip(page, 'files');
+  const at = await pushPast(page, 'files', 40);
+  await expect(handle).toHaveAttribute('data-grip-armed', '');
+  const floor = await attr(page, 'files', 'aria-valuenow');
+
+  await page.mouse.move(at.x - 8, at.y);
+  await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBe(floor - 8);
+  await expect(handle).not.toHaveAttribute('data-grip-armed', '');
+  await page.mouse.up();
+  await expect(readout(page)).toHaveText('Files, Editor, Terminal');
+});
+
+test('samples the final pointer position from release', async ({ page }) => {
+  await openStory(page, STORY);
+  const handle = grip(page, 'files');
+  await handle.evaluate((element) => {
+    element.addEventListener(
+      'pointerdown',
+      (event) => {
+        element.setAttribute('data-tested-pointer', String((event as PointerEvent).pointerId));
+      },
+      { once: true },
+    );
+  });
+  const start = centerOf(await settledBox(handle));
+  const before = await attr(page, 'files', 'aria-valuenow');
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 20, start.y);
+  await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBe(before + 20);
+
+  await handle.evaluate(
+    (element, { x, y }) => {
+      const pointerId = Number(element.getAttribute('data-tested-pointer'));
+      element.dispatchEvent(
+        new PointerEvent('pointerup', { bubbles: true, pointerId, clientX: x, clientY: y }),
+      );
+    },
+    { x: start.x + 45, y: start.y },
+  );
+  await page.mouse.up();
+
+  await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBe(before + 45);
+  await expect(handle).not.toHaveAttribute('data-grip-active', '');
+});
+
+test('names both panes of each custom separator', async ({ page }) => {
+  await openStory(page, STORY);
+  await expect(grip(page, 'files')).toHaveAccessibleName('resize Files and Editor');
+  await expect(grip(page, 'editor')).toHaveAccessibleName('resize Editor and Terminal');
 });
 
 test('Escape mid-drag cancels through cancelOnEscape', async ({ page }) => {

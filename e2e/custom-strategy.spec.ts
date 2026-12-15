@@ -37,13 +37,20 @@ test.describe('a custom strategy reading its own placement key', () => {
     expect(await lanes(page)).not.toContain('receipt');
   });
 
-  test('a card returning from the inbox always lands in Now', async ({ page }) => {
+  test('a card returning from the inbox previews and lands in Now', async ({ page }) => {
     await openStory(page, STORY);
     const from = centerOf(await settledBox(page.getByTestId('card-payroll')));
     const inbox = centerOf(await settledBox(page.getByTestId('inbox')));
     await dragMouse(page, from, inbox);
     await expect(page.getByTestId('inbox').getByTestId('card-payroll')).toBeVisible();
-    await dragToBoard(page, 'payroll');
+    const payroll = centerOf(await settledBox(page.getByTestId('card-payroll')));
+    const audit = page.getByTestId('card-audit');
+    const initial = await settledBox(audit);
+    await page.mouse.move(payroll.x, payroll.y);
+    await page.mouse.down();
+    await page.mouse.move(initial.x + initial.w / 2, initial.y + initial.h * 0.2, { steps: 12 });
+    await expect.poll(async () => (await settledBox(audit)).y).toBeGreaterThan(initial.y + 20);
+    await page.mouse.up();
     await expect.poll(() => lanes(page)).toContain('payroll:now');
   });
 
