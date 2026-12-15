@@ -80,6 +80,8 @@ export type AcceptPolicy = (ctx: AcceptContext) => boolean | undefined;
  * after edge scrolling changes the target's geometry.
  */
 export interface DropTarget {
+  /** Whether this registration can supply geometry for the active pointer. */
+  present?(): boolean;
   /** Where the target is, in the space the host samples cursors in. Null while
    *  the target has no geometry — it is skipped. */
   bounds(): Rect | null;
@@ -108,9 +110,8 @@ export interface DropTarget {
   /** This target resolves `split` intents, so an inner target that cedes can
    *  hand it the hover. */
   splits?: boolean;
-  /** Whether this target, resolving no split of its own, gives `point` up to
-   *  an enclosing target whose intent there is a split. A stack cedes over
-   *  its body and keeps its tab band. */
+  /** Whether this target offers an enclosing split its point. The target keeps
+   *  the point if its effective resolver asks for an inner split. */
   cedes?(point: Point): boolean;
   /**
    * The scrolling box this target lives in, if it has one. The engine works
@@ -123,6 +124,12 @@ export interface DropTarget {
     by(dx: number, dy: number): boolean | void;
     options?: EdgeScrollOptions | undefined;
   };
+}
+
+/** Remove a target layer or replace its options without changing its precedence. */
+export interface DropTargetRegistration<T> {
+  (): void;
+  update(target: T): void;
 }
 
 /** Coalesces hover samples. The DOM host schedules per animation frame; a

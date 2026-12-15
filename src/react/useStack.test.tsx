@@ -27,7 +27,7 @@ function seeded(config: Record<string, unknown> = {}): Store {
 function mount(
   store: Store,
   channels?: Map<NodeId, Record<string, number>>,
-  layout?: Pick<LayoutInfo, 'previewSourceId' | 'placements'>,
+  layout?: Pick<LayoutInfo, 'previewSourceId' | 'placements' | 'containerId'>,
 ) {
   const seen: { current: ReturnType<typeof useStack> | null } = { current: null };
   function Probe() {
@@ -39,6 +39,7 @@ function mount(
       {channels || layout ? (
         <LayoutScope
           value={{
+            containerId: id('s1'),
             placements: new Map(),
             unplaced: [],
             settleMs: 0,
@@ -92,6 +93,24 @@ describe('useStack', () => {
     }).current;
     expect(state?.tabs).toEqual([]);
     expect(state?.band?.h).toBe(30);
+  });
+
+  it('keeps a nested stack selection while the enclosing layout previews a drop', () => {
+    const incoming = id('incoming');
+    const state = mount(
+      seeded({ activeId: 'b' }),
+      new Map([
+        [incoming, band],
+        [id('a'), band],
+      ]),
+      {
+        containerId: id('outer'),
+        previewSourceId: incoming,
+        placements: new Map([[incoming, { x: 0, y: 24, z: 0, w: 300, h: 80 }]]),
+      },
+    ).current;
+    expect(state?.activeId).toBe(id('b'));
+    expect(state?.band).toBeUndefined();
   });
 
   it('reports the configured activeId', () => {

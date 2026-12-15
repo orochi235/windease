@@ -10,11 +10,9 @@ import { cancelOnEscape, watchRelease } from '../../gesture-dom.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 
-const dragOrigins = new WeakMap<DragController, { document: Document }>();
-
 /** The active pointer and its cursor are measured in this document. */
 export function documentForDrag(controller: DragController): Document | undefined {
-  return dragOrigins.get(controller)?.document;
+  return controller.dragDocument;
 }
 
 /** Where and with which pointer a press began. */
@@ -151,8 +149,7 @@ export function trackPress(
     start.currentTarget?.ownerDocument?.defaultView ??
     (typeof window === 'undefined' ? undefined : window);
   if (!targetWindow) return { dispose() {}, blocksTouch: () => false };
-  const origin = { document: targetWindow.document };
-  const captureTarget = origin.document.documentElement;
+  const captureTarget = targetWindow.document.documentElement;
   let begun = false;
   let stopped = false;
   let hold: TouchHold | null = null;
@@ -216,9 +213,7 @@ export function trackPress(
       targetWindow,
       ...(start.pointerId !== undefined ? { pointerId: start.pointerId } : {}),
     };
-    dragOrigins.set(controller, origin);
     if (!controller.tryBegin(nodeId, beginOptions) || controller.state()?.draggingId !== nodeId) {
-      if (dragOrigins.get(controller) === origin) dragOrigins.delete(controller);
       return false;
     }
     begun = true;
@@ -266,9 +261,6 @@ export function trackPress(
       if (captureTarget.hasPointerCapture?.(start.pointerId)) {
         captureTarget.releasePointerCapture?.(start.pointerId);
       }
-      queueMicrotask(() => {
-        if (dragOrigins.get(controller) === origin) dragOrigins.delete(controller);
-      });
     }
   };
 

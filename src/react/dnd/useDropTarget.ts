@@ -1,11 +1,12 @@
 import {
   type RefObject,
-  useCallback,
   useContext,
   useInsertionEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
 } from 'react';
+import type { DragController, DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { DropIntent, NodeId } from '../../index.js';
 import { DragContext } from './DragProvider.js';
@@ -19,29 +20,40 @@ export function useCommittedOptions<T>(options: T): RefObject<T> {
   return latest;
 }
 
-/** Track the committed element, even when a stable ref starts pointing to a replacement. */
+/** Keep a target's layer stable while its options and live element change. */
 export function useDropRegistration(
+  controller: DragController | null,
+  id: NodeId,
+  enabled: boolean,
   ref: RefObject<Element | null>,
-  register: (el: Element) => (() => void) | undefined,
+  options: DropTargetOptions,
 ): void {
+  const latest = useCommittedOptions({ ref, options });
   const binding = useRef<{
-    element: Element;
-    register: typeof register;
-    dispose: (() => void) | undefined;
+    registration: ReturnType<DragController['registerDropTarget']>;
+    options: DropTargetOptions;
   } | null>(null);
   useLayoutEffect(() => {
-    const element = ref.current;
-    if (binding.current?.element === element && binding.current.register === register) return;
-    binding.current?.dispose?.();
-    binding.current = element ? { element, register, dispose: register(element) } : null;
-  });
-  useLayoutEffect(
-    () => () => {
-      binding.current?.dispose?.();
+    if (!controller || !enabled) return;
+    const options = latest.current.options;
+    const registration = controller.registerDropTarget(
+      id,
+      () => latest.current.ref.current,
+      options,
+    );
+    binding.current = { registration, options };
+    return () => {
+      registration();
       binding.current = null;
-    },
-    [],
-  );
+    };
+  }, [controller, id, enabled, latest]);
+  useLayoutEffect(() => {
+    const current = binding.current;
+    if (current && current.options !== options) {
+      current.options = options;
+      current.registration.update(options);
+    }
+  }, [options]);
 }
 
 /** Options for {@link useDropTarget}. */
@@ -91,21 +103,17 @@ export function useDropTarget(
   if (enabled !== false && !controller) {
     throw new Error('useDropTarget requires a <DragProvider> ancestor');
   }
-  const register = useCallback(
-    (el: Element) => {
-      if (enabled === false) return;
-      if (!controller) return;
-      return controller.registerDropTarget(nodeId, el, {
-        ...(hasPolicy ? { acceptPolicy: (details) => latest.current.acceptPolicy?.(details) } : {}),
-        ...(hasIndex
-          ? { getInsertionIndex: (point) => latest.current.getInsertionIndex?.(point) }
-          : {}),
-        ...(hasIntent
-          ? { splits: true, getDropIntent: (point) => latest.current.getDropIntent?.(point) }
-          : {}),
-      });
-    },
-    [controller, nodeId, enabled, hasPolicy, hasIndex, hasIntent, latest],
+  const registrationOptions = useMemo<DropTargetOptions>(
+    () => ({
+      ...(hasPolicy ? { acceptPolicy: (details) => latest.current.acceptPolicy?.(details) } : {}),
+      ...(hasIndex
+        ? { getInsertionIndex: (point) => latest.current.getInsertionIndex?.(point) }
+        : {}),
+      ...(hasIntent
+        ? { splits: true, getDropIntent: (point) => latest.current.getDropIntent?.(point) }
+        : {}),
+    }),
+    [hasPolicy, hasIndex, hasIntent, latest],
   );
-  useDropRegistration(ref, register);
+  useDropRegistration(controller, nodeId, enabled !== false, ref, registrationOptions);
 }
