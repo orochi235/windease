@@ -44,8 +44,25 @@ test.describe('zoom', () => {
     const body = await settledBox(pane(page, 'shell'));
     const tabs = page.getByRole('tablist', { name: 'Stack panes' });
     await tabs.getByRole('tab', { name: 'shell' }).press('ArrowRight');
-    await expect(tabs.getByRole('tab', { name: 'editor' })).toBeFocused();
+    const editor = tabs.getByRole('tab', { name: 'editor' });
+    await expect(editor).toBeFocused();
     await expect(pane(page, 'editor')).toBeVisible();
+    const panel = page.getByRole('tabpanel', { name: 'editor' });
+    await expect(panel).toBeVisible();
+    await expect(editor).toHaveAttribute('aria-controls', (await panel.getAttribute('id'))!);
+    expect(
+      await editor.evaluate((element) =>
+        element.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'ArrowLeft',
+            altKey: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        ),
+      ),
+    ).toBe(true);
+    await expect(editor).toHaveAttribute('aria-selected', 'true');
     await page.getByTestId('zoom-zoom-logs').click();
     await expect(tabs).toHaveCount(0);
     await expect(pane(page, 'shell')).toHaveCount(0);

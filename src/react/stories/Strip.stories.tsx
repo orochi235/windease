@@ -1,7 +1,7 @@
 export default { title: 'Strip' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { asNodeId, createNode, Store, stackStrategy, stripStrategy } from '../../index.js';
 import {
   type ChromeMap,
@@ -432,7 +432,7 @@ function makeZoomStore(): Store {
   return s;
 }
 
-function ZoomStackTabs() {
+function ZoomStackTabs({ prefix }: { prefix: string }) {
   const { tabs, activeId, activate, band } = useStack(ZOOM_ZONE);
   if (!band) return null;
   return (
@@ -442,6 +442,7 @@ function ZoomStackTabs() {
       aria-label="Stack panes"
       style={{ left: band.x, top: band.y, width: band.w, height: band.h }}
       onKeyDown={(event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const selected = tabs.findIndex((tab) => tab.id === activeId);
         const last = tabs.length - 1;
         const next =
@@ -464,8 +465,10 @@ function ZoomStackTabs() {
       {tabs.map(({ id, title }) => (
         <button
           key={id}
+          id={`${prefix}-tab-${id}`}
           type="button"
           role="tab"
+          aria-controls={`${prefix}-panel-${id}`}
           aria-selected={id === activeId}
           tabIndex={id === activeId ? 0 : -1}
           onClick={() => activate(id)}
@@ -484,8 +487,26 @@ function ZoomStackTabs() {
  */
 export const Zoom: Story = () => {
   const store = useMemo(makeZoomStore, []);
+  const prefix = useId();
   const [zoom, setZoom] = useState<string | undefined>(undefined);
   const [strategy, setStrategy] = useState<'strip' | 'stack'>('strip');
+  const stackChrome: ChromeMap = useMemo(
+    () => ({
+      panel: ({ node }) => (
+        <div
+          className="windease-panel"
+          role="tabpanel"
+          id={`${prefix}-panel-${node.id}`}
+          aria-labelledby={`${prefix}-tab-${node.id}`}
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: the selected panel has no focusable children.
+          tabIndex={0}
+        >
+          <header className="windease-panel__title">{String(node.meta?.title ?? node.id)}</header>
+        </div>
+      ),
+    }),
+    [prefix],
+  );
   const zoomTo = (id: string | undefined) => {
     setZoom(id);
     store.updateContainerConfig(ZOOM_ZONE, { zoom: id });
@@ -527,11 +548,11 @@ export const Zoom: Story = () => {
         <div className="strip-stage">
           <Container
             parentId={ZOOM_ZONE}
-            chrome={chrome}
+            chrome={strategy === 'stack' && zoom === undefined ? stackChrome : chrome}
             viewport={{ w: 720, h: 160 }}
             className="windease-zone"
             affordances
-            overlay={strategy === 'stack' ? <ZoomStackTabs /> : null}
+            overlay={strategy === 'stack' ? <ZoomStackTabs prefix={prefix} /> : null}
           />
         </div>
         <p className="strip-hint">

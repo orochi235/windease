@@ -153,6 +153,21 @@ describe('dropSplit under drop.wrap', () => {
     expect(s.isLocked(id('g1'), 'arrange')).toBe(true);
   });
 
+  it('does not split a target moved to another container by transaction.begin', () => {
+    const store = buildStore(wrap);
+    store.updateContainerConfig(id('other'), { accepts: false });
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'splitDrop') store.moveNode(id('sa'), id('other'));
+    });
+
+    split(store, 'p');
+
+    expect(store.getParentTruth(id('sa'))?.id).toBe('other');
+    expect(store.getParentTruth(id('p'))?.id).toBe('other');
+    expect(store.getNodeTruth(id('g1'))).toBeUndefined();
+    expect(store.getNodeTruth(id('w1'))).toBeUndefined();
+  });
+
   it('refuses the split if a transaction observer claims its inner wrapper ID', () => {
     const s = buildStore(wrap);
     s.events.on('transaction.begin', ({ label }) => {

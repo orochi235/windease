@@ -613,18 +613,19 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    6,
-    17
+    6
    ],
    "sources": {
     "codex": [
      4,
-     6,
-     17
+     6
     ]
    },
    "fix": [
     "src/react/stories/Workspace.stories.tsx"
+   ],
+   "late": [
+    17
    ]
   },
   {
@@ -1008,19 +1009,19 @@
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11,
-    15,
-    19
+    11
    ],
    "sources": {
     "codex": [
-     11,
-     15,
-     19
+     11
     ]
    },
    "fix": [
     "src/react/stories/TearOut.stories.tsx"
+   ],
+   "late": [
+    15,
+    19
    ]
   },
   {
@@ -1566,7 +1567,7 @@
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1976,
- "reviewAt": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
+ "reviewAt": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
  "fixMoves": [
   {
    "run": 33,
@@ -1587,6 +1588,13 @@
    "after": 13,
    "from": "cc3ce475e5c15a1e8bd0fd6e09ad6417cb36e4b1",
    "to": "15dc0c9f9a8887f1b26db839cfeea921a2e67eb8",
+   "changed": true
+  },
+  {
+   "run": 186,
+   "after": 23,
+   "from": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
+   "to": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
    "changed": true
   }
  ],

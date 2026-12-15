@@ -1,0 +1,413 @@
+{
+ "area": "nuts.strip-scenarios",
+ "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+ "files": [
+  "src/nuts/strip-scenarios/helpers.ts",
+  "src/nuts/strip-scenarios/index.ts",
+  "src/nuts/strip-scenarios/pathological.ts",
+  "src/nuts/strip-scenarios/presets/acme.ts",
+  "src/nuts/strip-scenarios/presets/blender.ts",
+  "src/nuts/strip-scenarios/presets/bloomberg.ts",
+  "src/nuts/strip-scenarios/presets/emacs.ts",
+  "src/nuts/strip-scenarios/presets/firefox.ts",
+  "src/nuts/strip-scenarios/presets/index.ts",
+  "src/nuts/strip-scenarios/presets/obsidian.ts",
+  "src/nuts/strip-scenarios/presets/photoshop.ts",
+  "src/nuts/strip-scenarios/presets/slack.ts",
+  "src/nuts/strip-scenarios/presets/tmux.ts",
+  "src/nuts/strip-scenarios/presets/vscode.ts",
+  "src/nuts/strip-scenarios/presets/xcode.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.4032609,
+   "minutes": 1.963,
+   "at": "2026-12-15T06:40:55.655Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.30369809999999997,
+   "minutes": 1.3005166666666668,
+   "at": "2026-12-15T06:42:13.918Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.36703319999999995,
+   "minutes": 1.6236166666666667,
+   "at": "2026-12-15T06:43:51.527Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3295424,
+   "minutes": 1.5561833333333333,
+   "at": "2026-12-15T06:45:25.230Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3730118,
+   "minutes": 1.8159833333333335,
+   "at": "2026-12-15T06:47:14.363Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Ordinary Firefox tabs can be reordered ahead of the pinned tabs",
+   "where": "src/nuts/strip-scenarios.ts:59 (firefoxPinned)",
+   "severity": "medium",
+   "scenario": "In the reorderable Firefox 100-tab story, move an ordinary tab to insertion index 0. The three pinned-looking tabs only have scroll stickiness, so the ordinary tab can occupy slot 0 and appear before them at scroll offset 0. The pinned prefix should hold its slots when ordinary tabs move.",
+   "size": "line",
+   "cause": "fixture declares sticky positioning without held child-order slots",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.preset-strip",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D11",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "The tmux status line keeps showing the zoom marker after unzooming",
+   "where": "src/nuts/strip-scenarios.ts:178 (TMUX_ZOOMED_CSS)",
+   "severity": "low",
+   "scenario": "Open the tmux zoomed story and choose “(none)” in the Zoomed selector. The three panes return, but the status still reads `[0] 0:dev*Z`. Its Z should follow the live zoom state, as the preset description promises.",
+   "fix": [
+    "src/react/stories/ExoticStrip.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "zoom indicator is hard-coded in CSS",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.preset-strip",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D12",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Clicking a Firefox tab leaves the previously active tab highlighted",
+   "where": "src/nuts/strip-scenarios.ts:682 (Firefox presets)",
+   "severity": "low",
+   "scenario": "Open the 100-tab story and click Tab 1, or open the three-tab story and click Tab 2 → the original tab remains selected visually because the class mapping is static and the story chrome has no selection handler. The description says clicking a tab switches to it, so the selected style should move to the clicked tab.",
+   "fix": [
+    "src/react/stories/ExoticStrip.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "selected class is fixed at preset construction",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.preset-strip",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D16",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Dragging a pinned Firefox tab into the ordinary tabs breaks the leading pinned block",
+   "where": "src/nuts/strip-scenarios/presets/firefox.ts:54 (FIREFOX_PRESETS)",
+   "severity": "medium",
+   "scenario": "In the 100-tab story, drag Pinned 1 beyond the first few ordinary tabs. It can take a later child-order slot while retaining its sticky flag. The other pinned tabs now lead, while the moved tab has a later natural slot and only joins the leading sticky block once scrolled far enough. A pinned tab should remain within the leading pinned block.",
+   "size": "design",
+   "cause": "unrestricted reorder for sticky pinned children",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Merging Blender areas leaves an empty strip instead of expanding the surviving area",
+   "where": "src/nuts/strip-scenarios/presets/blender.ts:86 (BLENDER_PRESETS)",
+   "severity": "medium",
+   "scenario": "Drag the Outliner/Properties seam upward past the Outliner's 26px floor and release. The resize stores the height of both panes, and Properties keeps its stored height after the Outliner is removed. The 26px floor and the 2px gap become 28px of unused column instead of going to Properties. Burying the Timeline likewise leaves unused space between the main area and the status bar.",
+   "size": "design",
+   "cause": "nested destroy seam retains the survivor's stored size",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Scrolled Firefox tabs show through the pinned tabs",
+   "where": "src/nuts/strip-scenarios/presets/firefox.ts:35 (FIREFOX_CSS)",
+   "severity": "medium",
+   "scenario": "Scroll the 100-tab strip until an ordinary tab's icon or label passes under an unselected pinned tab. The pinned tab has a transparent background, and the opaque backing selector requires its button to be a direct child of the positioned node. Container inserts a MeasuredContent div even without measurement, and display: contents does not remove that DOM level. The ordinary content shows through the pinned tab instead of passing behind an opaque backing.",
+   "size": "line",
+   "cause": "direct-child selector misses the pinned button",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Dragging the VS Code panel divider up can hide the editor completely",
+   "where": "src/nuts/strip-scenarios/presets/vscode.ts:65 (VSCODE_PRESETS)",
+   "severity": "medium",
+   "scenario": "In the narrow workbench, drag the divider between Editor and Panel upward until the editor reaches its 70px floor, then continue past the bury threshold and release. The editor is hidden and the panel occupies the center column alone. The panel is the collapsible region here, and the editor should stop at its floor. The wider workbench already gives its editor `lock.hide`.",
+   "size": "line",
+   "cause": "missing hide lock on the nested editor",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "The tmux even-horizontal fixture makes its last pane nearly five times as wide as the other panes",
+   "where": "src/nuts/strip-scenarios/presets/tmux.ts:52 (TMUX_PRESETS)",
+   "severity": "low",
+   "scenario": "Open the 40-pane preset at its 1366px width. After 39 borders of 8px there are 1054px for panes. Rounding each 26.35px share to 24px leaves a 94px remainder, all of which the documented step rule puts into the last pane. The first 39 panes are 24px and the last is 118px. An even-horizontal sample should distribute widths as evenly as the character grid allows, or use a viewport where the deliberate last-pane remainder is small.",
+   "size": "design",
+   "cause": "fixture dimensions accumulate nearly twelve cells of rounding drift",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "The Emacs preset describes a split sequence that cannot produce its starting layout",
+   "where": "src/nuts/strip-scenarios/presets/emacs.ts:24 (EMACS_PRESETS)",
+   "severity": "low",
+   "scenario": "Start with a single window in the stated 1366px frame and run the caption's eighteen C-x 3 commands. At 80px per pane and 1px per divider, even seventeen panes would need 1376px, so Emacs's refusal described by the preset prevents reaching the fixture. Eighteen successful splits in a wider frame would also produce nineteen panes, while the fixture contains eighteen. A sequence that creates eighteen panes in a wider frame before narrowing it would account for the intended overflow stress.",
+   "size": "line",
+   "cause": "caption omits the frame resize and confuses pane count with split count",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "The acme layout box cannot reorder a window",
+   "where": "src/nuts/strip-scenarios/presets/acme.ts:48 (ACME_PRESETS)",
+   "severity": "low",
+   "scenario": "Drag the purple layout box on the mkfile tag past another window in the acme column story. The box is a CSS pseudo-element, the story's pane has no drag handler, and the strip config leaves reorder disabled. The window stays put despite the preset describing the box as the drag grip for moving a window within the column.",
+   "fix": [
+    "src/react/stories/ExoticStrip.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "the visual grip is disconnected from the container's reorder sources",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "The Slack fixture does not exercise the unequal-floor redistribution it describes",
+   "where": "src/nuts/strip-scenarios/presets/slack.ts:24 (SLACK_PRESETS)",
+   "severity": "low",
+   "scenario": "At the declared 1100px width, the 70px rail and 260px sidebar nominally leave 770px. The 400px and 380px floors require 780px. Strip reserves both floors first and squeezes the rail and sidebar by 10px in aggregate, leaving both fill panes exactly at their floors. A width between 1110px and 1130px would retain the two stored navigation widths and exercise the intended case where one fill pane binds and the other absorbs the adjustment.",
+   "size": "line",
+   "cause": "the viewport budget falls below the combined floors and stored navigation widths",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Vertical swipes started on a tab cannot scroll the page in the three-tab Firefox preset",
+   "where": "src/nuts/strip-scenarios/presets/firefox.ts:90 (FIREFOX_PRESETS)",
+   "severity": "medium",
+   "scenario": "On a touch device, open firefox-3-tabs and swipe up from a tab to reach the controls below the example. Whole-pane reorder without touchScroll sets touch-action to none, so the page does not scroll from that swipe. The same gesture on firefox-100-tabs scrolls natively, and holding still starts a reorder.",
+   "size": "line",
+   "cause": "missing touch hold mode on the short strip",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Obsidian's readable-width cap blocks narrowing the Files sidebar",
+   "where": "src/nuts/strip-scenarios/presets/obsidian.ts:27 (OBSIDIAN_PRESETS)",
+   "severity": "low",
+   "scenario": "Open obsidian-readable-line and drag the Files divider left from its initial 300px width. The Files pane has 100px of room above its minimum, and 620px of empty space already surrounds the note. Neighbor resizing insists on transferring every released pixel to the note, which is already at its 700px cap, so the divider cannot move left at all. The outer sidebar should narrow while the centered text stays capped.",
+   "size": "design",
+   "cause": "reading-width cap applied to the sidebar's resize neighbor",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "carried": {
+  "area": "nuts.preset-strip",
+  "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.24584879999999998,
+    "minutes": 1.7994166666666667,
+    "at": "2026-12-14T03:16:22.825Z",
+    "findings": 13
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.4554188,
+    "minutes": 1.90515,
+    "at": "2026-12-14T03:18:17.244Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.4619496,
+    "minutes": 1.6362166666666667,
+    "at": "2026-12-14T03:19:55.526Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   }
+  ],
+  "after": 0,
+  "lines": 1244
+ },
+ "lines": 990,
+ "reviewAt": "0837f22383065a40e4e65fa70bbd57bc6d242dd5",
+ "fixMoves": [
+  {
+   "run": 26,
+   "after": 0,
+   "from": "77edb81fc61138432414a376b43f93d82123aabf",
+   "to": "0837f22383065a40e4e65fa70bbd57bc6d242dd5",
+   "changed": true
+  }
+ ]
+}

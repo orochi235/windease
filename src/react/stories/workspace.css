@@ -83,7 +83,8 @@
   user-select: none;
 }
 
-.ws-shell [data-node]:focus > .ws-panel {
+.ws-shell [data-node]:focus > .ws-panel,
+.wz-row [data-node]:focus > .ws-panel {
   outline: 2px solid #2563eb;
   outline-offset: -2px;
 }
@@ -166,6 +167,7 @@
 .wz-column__body {
   flex: 1 1 0;
   min-height: 0;
+  overflow-y: auto;
 }
 
 .wz-column {

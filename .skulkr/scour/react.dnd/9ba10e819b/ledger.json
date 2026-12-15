@@ -168,6 +168,17 @@
    "at": "2026-12-15T05:00:53.592Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5714525,
+   "minutes": 3.2281500000000003,
+   "at": "2026-12-15T10:49:33.133Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -520,7 +531,16 @@
    "sightings": [
     1,
     2,
-    3,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "late": [
     4,
     5,
     6,
@@ -531,26 +551,9 @@
     11,
     12,
     13,
-    14
-   ],
-   "sources": {
-    "codex": [
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     7,
-     8,
-     9,
-     10,
-     11,
-     12,
-     13,
-     14
-    ]
-   }
+    14,
+    15
+   ]
   },
   {
    "id": "D15",
@@ -685,22 +688,22 @@
    "firstOccasion": 2,
    "sightings": [
     2,
-    3,
-    5,
-    7
+    3
    ],
    "sources": {
     "codex": [
      2,
-     3,
-     5,
-     7
+     3
     ]
    },
    "fix": [
     "src/react/dnd/useReorderSources.ts",
     "src/react/styles.css",
     "src/react/dnd/pointerDrag.ts"
+   ],
+   "late": [
+    5,
+    7
    ]
   },
   {
@@ -715,20 +718,21 @@
    "firstOccasion": 2,
    "sightings": [
     2,
-    3,
-    4
+    3
    ],
    "sources": {
     "codex": [
      2,
-     3,
-     4
+     3
     ]
    },
    "fix": [
     "src/react/dnd/useDropIntentTarget.ts",
     "src/react/dnd/useDropTarget.ts",
     "src/dnd/DragController.ts"
+   ],
+   "late": [
+    4
    ]
   },
   {
@@ -785,20 +789,20 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2,
-    13,
-    14
+    2
    ],
    "sources": {
     "codex": [
-     2,
-     13,
-     14
+     2
     ]
    },
    "fix": [
     "src/dnd/DragController.ts",
     "src/dnd/DragEngine/engine.ts"
+   ],
+   "late": [
+    13,
+    14
    ]
   },
   {
@@ -843,7 +847,10 @@
     "codex": [
      3
     ]
-   }
+   },
+   "late": [
+    15
+   ]
   },
   {
    "id": "D27",
@@ -949,20 +956,19 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    5,
-    6,
-    7,
-    14
+    5
    ],
    "sources": {
     "codex": [
      4,
-     5,
-     6,
-     7,
-     14
+     5
     ]
-   }
+   },
+   "late": [
+    6,
+    7,
+    14
+   ]
   },
   {
    "id": "D32",
@@ -1060,7 +1066,15 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    5,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   },
+   "late": [
     6,
     7,
     8,
@@ -1069,23 +1083,9 @@
     11,
     12,
     13,
-    14
-   ],
-   "sources": {
-    "codex": [
-     4,
-     5,
-     6,
-     7,
-     8,
-     9,
-     10,
-     11,
-     12,
-     13,
-     14
-    ]
-   }
+    14,
+    15
+   ]
   },
   {
    "id": "D36",
@@ -1554,25 +1554,22 @@
    "sightings": [
     6,
     7,
-    8,
-    9,
-    11,
-    12,
-    13,
-    14
+    8
    ],
    "sources": {
     "codex": [
      6,
      7,
-     8,
-     9,
-     11,
-     12,
-     13,
-     14
+     8
     ]
-   }
+   },
+   "late": [
+    9,
+    11,
+    12,
+    13,
+    14
+   ]
   },
   {
    "id": "D57",
@@ -1715,7 +1712,8 @@
    "severity": "medium",
    "scenario": "Give an outer Container the README's custom split resolver without setting splitOnDrop. An inner stack cedes its pane and the custom resolver would return a split there. The engine only asks enclosing targets marked splits, so it never calls the custom resolver at this point and the stack keeps the drop. The same resolver can split an ordinary pane elsewhere in the outer container.",
    "fix": [
-    "src/dnd/DragEngine/targets.ts"
+    "src/dnd/DragEngine/targets.ts",
+    "src/react/dnd/useDropIntentTarget.ts"
    ],
    "size": "function",
    "cause": "enclosing split capability inferred only from the built-in flag",
@@ -1728,7 +1726,10 @@
     "codex": [
      8
     ]
-   }
+   },
+   "late": [
+    15
+   ]
   },
   {
    "id": "D64",
@@ -1832,7 +1833,8 @@
    "severity": "medium",
    "scenario": "Hold a touch on a store-driven Container child's reorder grip, then hide that child before the hold timer expires, for example on a store update. The child wrapper unmounts but the Container and its useReorderSources hook remain mounted. The timer still starts a drag of the now-hidden node, because tryBegin checks membership and locks, which hiding preserves.",
    "fix": [
-    "src/react/Container.tsx"
+    "src/react/Container.tsx",
+    "src/react/dnd/useReorderSources.ts"
    ],
    "size": "function",
    "cause": "pending press lifetime tied to the container instead of its grip",
@@ -1845,7 +1847,10 @@
     "codex": [
      9
     ]
-   }
+   },
+   "late": [
+    15
+   ]
   },
   {
    "id": "D70",
@@ -1880,17 +1885,17 @@
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
-    9,
-    13,
-    14
+    9
    ],
    "sources": {
     "codex": [
-     9,
-     13,
-     14
+     9
     ]
-   }
+   },
+   "late": [
+    13,
+    14
+   ]
   },
   {
    "id": "D72",
@@ -2440,11 +2445,99 @@
      14
     ]
    }
+  },
+  {
+   "id": "D99",
+   "claim": "A canceled mouse drag can leave its release listeners installed indefinitely",
+   "where": "src/react/dnd/pointerDrag.ts:70 (consumeReleaseClick)",
+   "severity": "low",
+   "scenario": "Start a mouse drag inside a same-origin iframe, press Escape while holding the button, then move into the parent document and release there. Cancellation releases document-element pointer capture before the release can occur. The iframe can retain focus throughout, so its window never receives blur, pointerup or pointercancel. The new release and pointerdown listeners remain attached to the iframe window until another matching press or blur.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "unbounded release wait after releasing capture",
+   "confidence": "likely",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "A reflected (mirrored) strip inserts on the wrong side of its children",
+   "where": "src/react/dnd/useDropIntentTarget.ts:400 (useDropIntentTarget)",
+   "severity": "low",
+   "scenario": "Render a horizontal strip with children A then B under CSS scaleX(-1), so B appears at the left and A at the right. Approaching the strip from the left past B's outer edge should append after B in store order. The resolver sorts screen x ascending, chooses seam zero before B, and visibleIndex translates that to an insertion before B. The pane appears on B's other side.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "screen-axis sort drops the sign of the layout axis",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "A split on a reflected axis opens on the opposite side from the pointer",
+   "where": "src/react/dnd/useDropIntentTarget.ts:418 (useDropIntentTarget)",
+   "severity": "low",
+   "scenario": "With a horizontal strip inside a vertically reflected host, enable splitOnDrop and drop in the upper middle of a pane. The resolver reads the upper screen band as edge start. The vertical split puts the incoming pane in the first layout slot, which is the lower half on screen after the reflection. The upper screen band should request the second layout slot.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "screen edge passed through as a layout edge",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "A drop index still takes effect when a registered intent resolver declines to answer",
+   "where": "src/react/dnd/useDropTarget.ts:101 (useDropTarget)",
+   "severity": "low",
+   "scenario": "Reuse a legacy getInsertionIndex returning zero while migrating to getDropIntent for a target. Return undefined from the new resolver over blank space to get an ordinary append. The hook registers both answers, and candidateFor falls back to the old callback and inserts first. The README says the older callback is honored when no intent function is registered, and the hook says getDropIntent takes precedence.",
+   "fix": [
+    "src/react/dnd/useDropTarget.ts"
+   ],
+   "size": "line",
+   "cause": "both insertion callbacks registered in the same layer",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 1096,
- "reviewAt": "238b4076859d8072f30dfce9e5fc7a95df0431d4",
+ "reviewAt": "7fd246c6b3236b0991df0646b6883ca933f57129",
  "fixMoves": [
   {
    "run": 7,
@@ -2507,6 +2600,13 @@
    "after": 14,
    "from": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
    "to": "238b4076859d8072f30dfce9e5fc7a95df0431d4",
+   "changed": true
+  },
+  {
+   "run": 182,
+   "after": 14,
+   "from": "238b4076859d8072f30dfce9e5fc7a95df0431d4",
+   "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "changed": true
   }
  ],
@@ -2573,6 +2673,15 @@
    "from": "cabb4b302196febbe9f9045a7c4865f80454ef25",
    "to": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
    "changed": false
+  },
+  {
+   "id": "D14",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+   "to": "7fd246c6b3236b0991df0646b6883ca933f57129",
+   "changed": true
   }
  ]
 }

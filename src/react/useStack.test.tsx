@@ -2,7 +2,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { asNodeId, createNode, type NodeId, Store } from '../index.js';
 import { useStack } from './dnd/useStack.js';
-import { LayoutScope } from './LayoutContext.js';
+import { type LayoutInfo, LayoutScope } from './LayoutContext.js';
 import { Provider } from './Provider.js';
 
 afterEach(cleanup);
@@ -24,7 +24,11 @@ function seeded(config: Record<string, unknown> = {}): Store {
   return s;
 }
 
-function mount(store: Store, channels?: Map<NodeId, Record<string, number>>) {
+function mount(
+  store: Store,
+  channels?: Map<NodeId, Record<string, number>>,
+  layout?: Pick<LayoutInfo, 'previewSourceId' | 'placements'>,
+) {
   const seen: { current: ReturnType<typeof useStack> | null } = { current: null };
   function Probe() {
     seen.current = useStack(id('s1'));
@@ -32,8 +36,16 @@ function mount(store: Store, channels?: Map<NodeId, Record<string, number>>) {
   }
   render(
     <Provider store={store}>
-      {channels ? (
-        <LayoutScope value={{ placements: new Map(), unplaced: [], settleMs: 0, channels }}>
+      {channels || layout ? (
+        <LayoutScope
+          value={{
+            placements: new Map(),
+            unplaced: [],
+            settleMs: 0,
+            ...(channels ? { channels } : {}),
+            ...layout,
+          }}
+        >
           <Probe />
         </LayoutScope>
       ) : (
@@ -57,6 +69,16 @@ describe('useStack', () => {
 
   it('defaults activeId to the first child', () => {
     expect(mount(seeded()).current?.activeId).toBe(id('a'));
+  });
+
+  it('leaves the real tabs unselected when the only placed child is an incoming preview', () => {
+    const incoming = id('incoming');
+    const state = mount(seeded({ activeId: 'b' }), undefined, {
+      previewSourceId: incoming,
+      placements: new Map([[incoming, { x: 0, y: 24, z: 0, w: 300, h: 80 }]]),
+    }).current;
+    expect(state?.tabs.map((tab) => tab.id)).toEqual([id('a'), id('b')]);
+    expect(state?.activeId).toBeUndefined();
   });
 
   it('reports the configured activeId', () => {

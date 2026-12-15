@@ -125,6 +125,30 @@ describe('unregisterNode with rehome', () => {
     expect(snapshot(s)).toEqual(before);
   });
 
+  it.each(['before unregistering', 'at transaction.begin'])(
+    'refuses a destination destroyed %s without moving or removing any child',
+    (when) => {
+      const s = seeded();
+      const target = id('target');
+      s.registerNode(
+        createNode({ id: target, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+      );
+      const destroy = () => s.getNodeTruth(target)?.lifecycle.send('destroy');
+      if (when === 'before unregistering') destroy();
+      else {
+        s.events.on('transaction.begin', ({ label }) => {
+          if (label === 'unregisterNode') destroy();
+        });
+      }
+      expect(() => s.unregisterNode(id('wt'), { rehome: target, force: true })).toThrow(
+        expect.objectContaining({ code: 'rehome-destroyed-parent' }),
+      );
+      expect(snapshot(s)).toEqual({ main: ['editor'], wt: ['term', 'log'], has: true });
+      expect(s.getParentTruth(id('term'))?.id).toBe(id('wt'));
+      expect(s.getNodeTruth(target)?.container?.childOrder).toEqual([]);
+    },
+  );
+
   it('removes a zone with no children like any other', () => {
     const s = seeded();
     s.registerNode(

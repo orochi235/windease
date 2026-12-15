@@ -45,6 +45,8 @@ section below.
   siblings that did not resize. Scroll panes with no maximum can grow past
   the viewport.
 - Strip seam bounds stop before an unplaced pane would replace a displayed one.
+- Stepped Strip layouts distribute spare whole cells among the leading flexible
+  panes and put the final partial cell at the end of the run.
 - Grid seam handles stay aligned with visible tracks and clamp spans to places
   the pane can reach. Compact grid previews check the span at its landing row.
   Shelf packing favors an upright item on the next shelf when rotating it
@@ -163,6 +165,8 @@ section below.
 - Controlled drops report the child order after pruning or unsplitting groups.
   A registered drop intent resolver controls whether the drop uses a seam.
 - Split docks size a new tab wrapper from the pane's restored docked hints.
+- Floating and docking recheck current container state and use measured items
+  when seeding placement. Docking carries a newer explicit resize with the pane.
 
 - Desktop windows sit above the icon layer's resize handles. Window
   `rect.z` starts at 2 or higher when the desktop passes through icon handles.
@@ -171,6 +175,7 @@ section below.
 - Reentrant Store listeners preserve the live focus handoff and lifecycle event
   order. A destroyed container rejects new child registrations.
 - DesktopConfig and FloatingConfig accept nested options for their wrapped strategies.
+- Stack tab models leave their tabs unselected while previewing an incoming panel.
 - Dragging a floating tab into a tear-enabled stack with `onChildOrderChange`
   is refused because docking also restores the tab's size and placement.
 - Floating a pane into a new container preserves the destination cell supplied
@@ -452,6 +457,10 @@ section below.
   Edge-drop stacks inherit their preset's reorder gesture. Dockview and Emacs
   release an emptied side slot. Emacs preserves side fractions and ordered
   pins, and the trading desk restores its saved docked sizes.
+- Tree layouts skip native flow containers and initialize strategies from the
+  same sized items they lay out. i3 imports keep empty workspaces and reject
+  floating containers. Golden Layout rejects invalid stack children, Dockview
+  restores known sizes beside unsized siblings, and Emacs reuses side slots.
 - Floating transfers release the previous parent's saved position. Repeated
   floats keep the original tab size for docking. Tear and dock validate
   placement and run strategy hooks before writing, so a rejected gesture

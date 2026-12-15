@@ -653,6 +653,45 @@ describe('Store structural observers', () => {
     ]);
   });
 
+  it('delivers a redirected focus handoff within the transaction that requested it', () => {
+    const store = new Store();
+    const first = panel(store, 'first');
+    const second = panel(store, 'second');
+    const redirect = panel(store, 'redirect');
+    store.focusNode(first.id);
+    const events: string[] = [];
+    store.events.on('transaction.begin', () => events.push('begin'));
+    store.events.on('transaction.end', () => events.push('end'));
+    store.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (machine !== 'focus') return;
+      events.push(`${id}:${to}`);
+      if (id === second.id && to === 'focused') {
+        store.transact(() => store.focusNode(redirect.id), 'redirect');
+      }
+    });
+    second.focus?.send('focus');
+    expect(events.slice(events.indexOf('begin'), events.indexOf('end') + 1)).toEqual([
+      'begin',
+      'second:blurred',
+      'redirect:focused',
+      'end',
+    ]);
+  });
+
+  it('restores focus when its blur observer reopens the hidden pane', () => {
+    const store = new Store();
+    const first = panel(store, 'first');
+    panel(store, 'second');
+    store.focusNode(first.id);
+    store.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === first.id && machine === 'focus' && to === 'blurred') store.showNode(id);
+    });
+    const events = recordEvents(store, 'focus.successor');
+    store.hideNode(first.id);
+    expect(store.focusedIdTruth).toBe(first.id);
+    expect(events.of('focus.successor')).toEqual([]);
+  });
+
   it('exposes a valid focus snapshot when registering an already focused node', () => {
     const store = new Store();
     const first = panel(store, 'first');
@@ -904,6 +943,41 @@ describe('Store structural observers', () => {
       { id: z.id, from: undefined, to: next },
     ]);
     expect(store.getNodeTruth(z.id)?.container?.state).toEqual(next);
+  });
+
+  it('reports the original state reset even when a listener redirects the strategy', () => {
+    const store = new Store();
+    const root = zone('root');
+    store.registerNode(root);
+    const state = { previous: true };
+    store.setContainerState(root.id, state);
+    const events = recordEvents(store, 'container.stateChanged');
+    store.events.on('container.strategyChanged', ({ id, to }) => {
+      if (to === 'grid') store.setStrategy(id, 'stack');
+    });
+    store.setStrategy(root.id, 'grid');
+    expect(store.getNodeTruth(root.id)?.container).toMatchObject({ strategyId: 'stack' });
+    expect(events.of('container.stateChanged')).toEqual([
+      { id: root.id, from: state, to: undefined },
+    ]);
+  });
+
+  it('leaves a container reinstalled by the reset observer in its initial state', () => {
+    const store = new Store();
+    const root = zone('root');
+    store.registerNode(root);
+    store.setContainerState(root.id, { previous: true });
+    store.events.on('container.strategyChanged', ({ id }) => {
+      store.setContainerState(id, { stale: true });
+    });
+    store.events.on('container.stateChanged', ({ id, to }) => {
+      if (to === undefined) {
+        store.removeContainer(id);
+        store.ensureContainer(id, 'grid', {});
+      }
+    });
+    store.setStrategy(root.id, 'grid');
+    expect(store.getNodeTruth(root.id)?.container?.state).toBeUndefined();
   });
 
   it('reports disabled pinning before a pin observer enables it again', () => {

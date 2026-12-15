@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
-import { visibleSeamOf } from './seamIndex.js';
+import { orderIndexOfVisibleSeam, visibleSeamOf } from './seamIndex.js';
 
 const id = asNodeId;
 
@@ -53,5 +53,17 @@ describe('visibleSeamOf', () => {
 
   it('leaves the seam alone when nothing was drawn', () => {
     expect(visibleSeamOf(store(), id('p'), id('x'), [], 0)).toBe(0);
+  });
+});
+
+describe('orderIndexOfVisibleSeam after departure', () => {
+  it('inserts before a hidden child when the leading anchor survives the drawn target', () => {
+    expect(orderIndexOfVisibleSeam(['a', 'b', 'c'].map(id), ['a', 'hidden', 'c'].map(id), 1)).toBe(
+      1,
+    );
+  });
+
+  it('uses the next surviving anchor if the seam has no surviving predecessor', () => {
+    expect(orderIndexOfVisibleSeam(['a', 'b', 'c'].map(id), ['hidden', 'c'].map(id), 1)).toBe(1);
   });
 });

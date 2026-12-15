@@ -1,4 +1,5 @@
 import { type CollapseDrag, resolveCollapse } from './collapse.js';
+import { settleInsertOrder } from './dnd/controlledOrder.js';
 import { orderIndexOfVisibleSeam } from './dnd/seamIndex.js';
 import { splitDropWrap, splitWrapperHints } from './dnd/structuralDrop.js';
 import { projectDeparture } from './drop-departure.js';
@@ -287,6 +288,7 @@ function projectedInsertOrder(
   children: readonly Node[],
   preview: LayoutPreview,
   pinOf: (id: NodeId) => number | null,
+  removed?: ReadonlySet<NodeId>,
 ) {
   const sourceId = preview.insertId as NodeId;
   const incumbents = children.filter((child) => child.id !== sourceId);
@@ -302,11 +304,14 @@ function projectedInsertOrder(
 
   const requested = preview.cell ? undefined : preview.insertOrder?.map((id) => id as NodeId);
   const requestedIds = new Set(requested);
+  const matches = (expected: readonly NodeId[]) =>
+    requested?.length === expected.length &&
+    requestedIds.size === expected.length &&
+    expected.every((id) => requestedIds.has(id));
   const validOrder =
     requested &&
-    requestedIds.size === spliced.length &&
-    requested.length === spliced.length &&
-    spliced.every((id) => requestedIds.has(id));
+    (matches(spliced) ||
+      (removed && matches(spliced.filter((id) => id === sourceId || !removed.has(id)))));
   const sameParentCell = preview.cell && children.some((child) => child.id === sourceId);
   const landed = sameParentCell
     ? children.map(({ id }) => id)
@@ -423,9 +428,13 @@ export function runStrategyForContainer<TState>(
 
     const allowsPinning = parent?.container?.allowsPinning !== false;
     const pinOf = (id: NodeId) => (allowsPinning ? store.getPinnedIndex(id) : null);
-    const { original, slot, landed } = projectedInsertOrder(drop.children, resolvedPreview, pinOf);
-    const kept = landed.filter((id) => id === insertId || !drop.removed.has(id));
-    const order = kept.length === landed.length ? kept : preservePinsAfterRemoval(kept, pinOf);
+    const { original, slot, landed } = projectedInsertOrder(
+      drop.children,
+      resolvedPreview,
+      pinOf,
+      drop.removed,
+    );
+    const order = settleInsertOrder(landed, insertId as NodeId, drop.removed, pinOf);
     const spliced = withPreviewItem(items, resolvedPreview);
     const nextById = new Map(spliced.map((item) => [item.id, item]));
     const gaps = new Map<NodeId, number>();

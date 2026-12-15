@@ -475,7 +475,8 @@ every child hidden. It returns `{ extent }` to hold the container at that many
 main-axis pixels, `null` to leave it as it is, or `undefined` to defer to the
 built-in, which leaves it as it is too. Use `input.parentId` for rules tied to
 a parent. During previews and strict splits it identifies the proposed parent
-before the Store has moved the pane.
+before the Store has moved the pane. Read node records through
+`input.getNode(id)` to use the same record view as the emptiness check.
 
 The two built-ins are policies themselves:
 
@@ -1318,7 +1319,7 @@ logic, but takes geometry as data and never binds a listener:
 
 ```ts
 const engine = new DragEngine(store);
-engine.addDropTarget(zoneId, { bounds: () => ({ x: 0, y: 0, w: 400, h: 300 }) });
+engine.addDropTarget(zoneId, { bounds: () => ({ x: 0, y: 0, z: 0, w: 400, h: 300 }) });
 engine.tryBegin(panelId);
 engine.updateHoverByPoint(x, y);
 engine.drop();
@@ -1861,9 +1862,10 @@ set there are no boxes, and `minimizable: true` is the older spelling of
   `minimize: 'icon'` gets one over its icon, so pressing the icon restores it.
 - **Close** does not remove anything: what closing means belongs to the app.
   It emits `node.closeRequested` with the window's `id` and `parentId`, and the
-  host answers by hiding it, unregistering it, or asking first. Nothing is
-  emitted under the window's `lock.destroy` or `lock.hide`. `requestClose(store,
-  id)` sends the same request from a menu or a shortcut.
+  host answers by hiding it, unregistering it, or asking first. The request
+  requires the window to allow hiding and its entire subtree to allow
+  destruction. `requestClose(store, id)` sends the same request from a menu
+  or a shortcut.
 - **Zoom** fills the desktop, up to the window's `hints.maxSize`, and keeps the
   rect it replaced in `placement.zoomRecord`. Pressing it again puts the window
   back, and so does dragging its title band, which leaves the pointer at the

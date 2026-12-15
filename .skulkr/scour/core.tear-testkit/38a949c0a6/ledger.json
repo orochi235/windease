@@ -94,6 +94,61 @@
    "at": "2026-12-15T03:53:38.415Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.39493829999999996,
+   "minutes": 2.0218166666666666,
+   "at": "2026-12-15T10:54:51.204Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.43688569999999993,
+   "minutes": 2.7939499999999997,
+   "at": "2026-12-15T10:57:39.491Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.43248850000000005,
+   "minutes": 2.6323833333333333,
+   "at": "2026-12-15T11:00:18.069Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.422918,
+   "minutes": 2.2516,
+   "at": "2026-12-15T11:02:33.581Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.41683319999999996,
+   "minutes": 2.8792,
+   "at": "2026-12-15T11:05:26.887Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
   }
  ],
  "defects": [
@@ -694,7 +749,8 @@
    "severity": "medium",
    "scenario": "Two Vitest `test.concurrent` cases start captures and await work. If the first resumes while the second capture is active, its traces go into the second case's lines for shared categories, or are filtered out for different categories. Each test's assertions depend on scheduling.",
    "fix": [
-    "src/test-utils/capture-trace.ts"
+    "src/test-utils/capture-trace.ts",
+    "src/trace.ts"
    ],
    "size": "design",
    "cause": "process-wide capture stack has no test attribution",
@@ -705,7 +761,12 @@
     5,
     6,
     7,
-    8
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
    ],
    "sources": {
     "codex": [
@@ -713,7 +774,12 @@
      5,
      6,
      7,
-     8
+     8,
+     9,
+     10,
+     11,
+     12,
+     13
     ]
    }
   },
@@ -1016,7 +1082,7 @@
    "id": "D40",
    "claim": "An explicit tear size silently discards the size placement a custom float hook wrote",
    "where": "src/tear.ts:228 (floatPlacementFor)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "A custom float strategy declares size among its keys and returns placement.size from place, as in src/tear.test.ts. A tab with a configured tearSize supplies FloatInput.size, and the final patch overwrites the hook's size with undefined. A strategy that positions and sizes from its own placement then loses the very value its hook supplied. The hook and input types allow this combination without specifying who owns size.",
    "fix": [
     "src/layout-types.ts"
@@ -1027,12 +1093,14 @@
    "firstOccasion": 7,
    "sightings": [
     7,
-    8
+    8,
+    13
    ],
    "sources": {
     "codex": [
      7,
-     8
+     8,
+     13
     ]
    }
   },
@@ -1135,12 +1203,513 @@
      8
     ]
    }
+  },
+  {
+   "id": "D46",
+   "claim": "floatNode can throw after it has already written the pane size or the destination's state",
+   "where": "src/tear.ts:189 (floatNode)",
+   "severity": "medium",
+   "scenario": "Tear a pane with a supplied size into a floating parent. A node.hintsChanged listener applies the parent's arrange lock, or a container.stateChanged listener applies its accept lock. Both events run synchronously before moveNode. The subsequent guarded write or move throws, leaving the pane in the stack with the new preferredSize and, in the second case, a destination position for a non-child.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/patches.ts",
+    "src/store/container.ts",
+    "src/store/options.ts"
+   ],
+   "size": "design",
+   "cause": "guard-sensitive writes occur after synchronous notifications",
+   "confidence": "sure",
+   "recurs": "D37",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Dock calls a release hook that can throw after the child has already moved",
+   "where": "src/tear.ts:108 (prepareRelease)",
+   "severity": "medium",
+   "scenario": "Use a custom float release hook that removes a child from a position map and throws on incompatible state, as the tear tests already exercise. A node.moved listener replaces the source state with a different state shape. The preflight succeeds on the original state, then the second release call throws on the replacement after moveNode has changed both orders and applied dock metadata. The error can no longer leave the original dock position intact.",
+   "size": "design",
+   "cause": "fallible release hook is retried after commit",
+   "confidence": "sure",
+   "recurs": "D3",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "src/store/move/move-node.ts"
+   ]
+  },
+  {
+   "id": "D48",
+   "claim": "Release cleanup skips a position that was added during the departure",
+   "where": "src/tear.ts:92 (prepareRelease)",
+   "severity": "low",
+   "scenario": "Move a child from a floating container with a persisted at map that lacks the child's id, as can happen when a child arrives through moveNode and the floating layout falls back to its default position. A node.moved listener preserves the latest source arrangement and writes a final at entry for that child. The initial release returned its input unchanged, so no cleanup runs against the new map and the departed child remains in the saved positions.",
+   "size": "function",
+   "cause": "early return treats a preflight no-op as permanent",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     12
+    ]
+   },
+   "fix": [
+    "src/tear.ts"
+   ]
+  },
+  {
+   "id": "D49",
+   "claim": "Dock cleanup runs the previous strategy against a source whose strategy was replaced",
+   "where": "src/tear.ts:388 (prepareDock)",
+   "severity": "medium",
+   "scenario": "Dock from a floating source with a transaction.begin listener that switches that source to another strategy and seeds its state. Changing the parent strategy does not replace the moving child's record, so recheck keeps the old placement cleanup and release plan. The move runs and strips keys owned by the outgoing strategy even if the replacement strategy uses them as transferable child placement. The release closure only detects the strategy mismatch after the move.",
+   "size": "function",
+   "cause": "plan revalidation checks the child but misses its parent's strategy",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "src/tear.ts"
+   ]
+  },
+  {
+   "id": "D50",
+   "claim": "Float container-state seeding throws away the layout items the caller supplied",
+   "where": "src/tear.ts:212 (floatPlacementFor)",
+   "severity": "medium",
+   "scenario": "A caller passes FloatInput.items containing existing children with their measured natural sizes and uses a custom float strategy whose initialState builds occupied rectangles from those sizes. On an unseeded destination, initialState receives the raw store projection with no natural sizes, while place receives the measured list. Floating uses an empty or incorrectly sized occupancy map even though the caller supplied the measurements.",
+   "size": "function",
+   "cause": "state and placement are seeded from different item projections",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "src/tear.ts",
+    "src/dnd/DragEngine/commit/tear.ts"
+   ]
+  },
+  {
+   "id": "D51",
+   "claim": "Docking overwrites a newer explicit size owned by a custom float hook",
+   "where": "src/tear.ts:289 (dockPlacementFor)",
+   "severity": "medium",
+   "scenario": "Float into a strategy whose float.keys contains size, as in the existing tear tests. Supply an explicit tear size for a child that previously had a fixed size, then resize the floating child through patchPlacement. When it docks, the cleanup schedules size for deletion because the hook lists it. Restoration sees the current size and skips the saved one, so the newer resize is erased. Docking should carry the newer explicit size as it does for desktop and floating.",
+   "size": "function",
+   "cause": "hook key cleanup ignores explicit size ownership",
+   "confidence": "sure",
+   "recurs": "D22",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Packing-contract comparisons across equivalent options miss changes in output order",
+   "where": "src/test-utils/pack-contract.ts:247 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer returns the same rectangles in a tall bounded bin and in scroll mode, but emits the bounded placements in geometric order when everything fits. The bounded comparison uses Map equality, which ignores insertion order. The separate bounded ordering test uses a short bin with unplaced items, so a regression restricted to the all-placed fast path passes these checks despite changing iteration order.",
+   "size": "line",
+   "cause": "layout equality omits Map key order",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Docking from an arrange-locked floating parent leaves departed positions in the source",
+   "where": "src/tear.ts:86 (prepareRelease)",
+   "severity": "medium",
+   "scenario": "In a headless Store, float a pane using floatingStrategy, then set arrange on the floating parent and dock the pane into its stack. The move succeeds because departure is governed by dragOut, but the parent keeps its saved position for the departed pane. With a ContainerHost attached, the strategy's departure path clears the same entry even under arrange lock. Repeating with distinct panes accumulates positions for children the parent no longer holds.",
+   "size": "design",
+   "cause": "mandatory departure cleanup uses the arrange guard",
+   "confidence": "sure",
+   "recurs": "D6",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "src/store/move/move-node.ts"
+   ]
+  },
+  {
+   "id": "D54",
+   "claim": "The float plan is computed without seeing sibling metadata changed at transaction begin",
+   "where": "src/tear.ts:183 (floatNode)",
+   "severity": "medium",
+   "scenario": "In a custom floating strategy, use place's items to avoid existing panes. A transaction.begin listener moves an existing destination pane by patching its placement. That replaces the sibling record alone, so the incoming pane, destination parent, and source parent retain their identities. The float commits the earlier placement computed against the sibling's old rectangle.",
+   "size": "function",
+   "cause": "plan reuse omits a placement input dependency",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "A float transfer reuses the previous parent's hook after a listener reparents the tab",
+   "where": "src/tear.ts:187 (floatNode)",
+   "severity": "medium",
+   "scenario": "Start a transfer from desktop A to floating C with `from` set to A's desktop strategy. A `transaction.begin` listener first floats the same tab into floating B. The outer call notices the new source but prepares cleanup for B using A's desktop hook. The transfer to C succeeds and leaves B's saved position behind. Revalidation should reject the changed source or use the actual source strategy.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "source identity can change while the source hook stays fixed",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "Stopping the last trace capture discards a previously installed sink",
+   "where": "src/test-utils/capture-trace.ts:51 (refreshCapture)",
+   "severity": "low",
+   "scenario": "A trace integration test installs a sink with `setTraceSink` and uses `captureTrace` for one portion of the test. Once that capture stops, tracing resumes with the saved categories but sends output to the console instead of the original sink. Stopping the capture should restore both parts of the previous configuration.",
+   "fix": [
+    "src/trace.ts"
+   ],
+   "size": "function",
+   "cause": "configuration snapshot saves categories only",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "The packing contract's boundary assertions use the same comparison as the code under test, so they cannot catch errors in it",
+   "where": "src/test-utils/pack-contract.ts:31 (apart)",
+   "severity": "low",
+   "scenario": "A regression to the shared `fitsWithin` comparison allows a one-pixel shortfall. Packers that use it to admit boxes past the right or bottom edge then pass that same helper in the contract's containment checks. The assertions should enforce the edge and gap tolerances independently so a faulty comparison fails the suite.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "function",
+   "cause": "contract oracle uses the production fit predicate",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Rotation contract accepts a box reported as both placed and unplaced",
+   "where": "src/test-utils/pack-contract.ts:283 (describePackContract)",
+   "severity": "low",
+   "scenario": "A rotation pass that retries a box upright and succeeds leaves its earlier rejection in `unplaced`. The rotated assorted-box result can contain all expected rectangles, valid channels, and the extra rejected ID while passing the rotation group. A successful placement must be absent from `unplaced`.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "line",
+   "cause": "rotation assertions omit the placed/unplaced partition",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "The fake clock reports an already queued batch as a runaway loop",
+   "where": "src/test-utils/fake-clock.ts:78 (advance)",
+   "severity": "low",
+   "scenario": "Schedule 10,001 independent callbacks for the same tick and advance to that tick. Every callback is already pending before advance starts and none schedules another callback. The clock throws with one timer still pending even though the whole finite batch is due and the API promises to fire it. The runaway guard should distinguish a batch already queued from callbacks continually queuing more work at the same time.",
+   "fix": [
+    "src/test-utils/fake-clock.ts"
+   ],
+   "size": "function",
+   "cause": "the guard counts all same-time callbacks as possible rearming",
+   "confidence": "sure",
+   "recurs": "D13",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "The packing contract permits a sort to mutate the caller's item order",
+   "where": "src/test-utils/pack-contract.ts:373 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer snapshots the input order for its result and then sorts the passed array in place. The sort cases can see all the correct placements in the original output order, and repeated calls can return equivalent layouts once the array is sorted. The helper never verifies that the caller's items retain their order, even though strategy layout is pure.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "function",
+   "cause": "sort cases check results without checking input preservation",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Floating a tab runs the former source strategy's release cleanup after the source container has switched strategies",
+   "where": "src/tear.ts:184 (floatNode)",
+   "severity": "medium",
+   "scenario": "While transferring a child between floating containers, a `transaction.begin` listener switches the original parent's strategy. The source record changes, so floatNode replans, but still uses the old `input.from` hook against the replacement strategy's state. A hook with incompatible state can refuse an otherwise valid transfer, or seed and write old-strategy state into the replacement container. The stale source hook should be rejected or discarded.",
+   "size": "function",
+   "cause": "replanning reuses an unchecked source strategy",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "Changing the trace configuration while a capture is active changes which lines that capture collects",
+   "where": "src/test-utils/capture-trace.ts:49 (refreshCapture)",
+   "severity": "low",
+   "scenario": "A test calls `captureTrace('store')` and then exercises code that calls `configureTrace('layout')`, the documented runtime configuration API. Subsequent store lines disappear and layout lines enter the store capture until it stops. The capture's requested filter should remain in effect for its lifetime.",
+   "fix": [
+    "src/trace.ts"
+   ],
+   "size": "design",
+   "cause": "capture uses the mutable application trace filter",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "The height-independence check can pass without testing anything: if the packer reuses its placement map, the check ends up comparing a layout with itself",
+   "where": "src/test-utils/pack-contract.ts:188 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer reuses a scratch Map for placements and accidentally uses container.h to choose rows in scroll mode. The tall layout produces valid placements, then the short layout replaces the entries of the same Map. The tall overflow check has already run, and the placement equality assertion now compares the short map to itself. The test can pass despite the height changing every row.",
+   "size": "line",
+   "cause": "expected placements retained by reference across calls",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "Float seeds a container's state differently from how ordinary layout seeds it",
+   "where": "src/tear.ts:37 (containerStateFor)",
+   "severity": "medium",
+   "scenario": "A custom floating strategy seeds state from the widths of collapsed groups. The store's collapse policy gives an empty visible group an extent of 24. ContainerHost passes that collapse extent into initialState, but floatNode's default seeding passes a bare item with no collapse field. On the first float into an unseeded container, place receives different state and can persist the wrong layout.",
+   "size": "function",
+   "cause": "seed items omit collapse policy projection",
+   "confidence": "sure",
+   "recurs": "D7",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "The sort-list contract accepts a wrong order for every box after the first",
+   "where": "src/test-utils/pack-contract.ts:433 (describePackContract)",
+   "severity": "low",
+   "scenario": "Given the fixture's three equal-height boxes, a strategy puts wide first and leaves narrow before mid. Its sort-list assertion passes even though width descending requires wide, mid, narrow. Checking the position of the winner alone misses partial application of the secondary key.",
+   "size": "line",
+   "cause": "the assertion checks only the first item in the tie",
+   "confidence": "sure",
+   "recurs": "D45",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "The rotation contract accepts placements that cross the bin's left edge",
+   "where": "src/test-utils/pack-contract.ts:303 (describePackContract)",
+   "severity": "low",
+   "scenario": "With rotate enabled, a packer offsets the separate assorted-box layout to the left so some boxes have negative x. The offset preserves box dimensions, gaps and rotation channels. The test named for keeping every box inside the width passes because it checks only the right edge.",
+   "size": "line",
+   "cause": "the rotated width assertion omits the lower bound",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 691,
- "reviewAt": "1a4e6283d16d2188f76492e336760f853a23112a",
+ "reviewAt": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
  "fixMoves": [
   {
    "run": 20,
@@ -1161,6 +1730,13 @@
    "after": 8,
    "from": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
    "to": "1a4e6283d16d2188f76492e336760f853a23112a",
+   "changed": true
+  },
+  {
+   "run": 178,
+   "after": 8,
+   "from": "1a4e6283d16d2188f76492e336760f853a23112a",
+   "to": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
    "changed": true
   }
  ],

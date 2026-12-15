@@ -1,7 +1,7 @@
 export default { title: 'Keyboard move' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { asNodeId, createNode, type NodeId, Store, stripStrategy } from '../../index.js';
 import {
   type ChromeMap,
@@ -88,7 +88,7 @@ function Order({ store, id, label }: { store: Store; id: NodeId; label: string }
 }
 
 export const MoveWithShiftArrow: Story = () => {
-  const store = useMemo(() => makeStore(), []);
+  const [{ store, generation }, setDemo] = useState(() => ({ store: makeStore(), generation: 0 }));
 
   const chrome: ChromeMap = useMemo(
     () => ({
@@ -113,30 +113,40 @@ export const MoveWithShiftArrow: Story = () => {
   );
 
   return (
-    <Provider store={store}>
-      <StrategyRegistryProvider strategies={STRATEGIES}>
-        <GeometryProvider>
-          <FocusProvider>
-            <div className="cap-stage">
-              <Container
-                parentId={ROOT}
-                chrome={chrome}
-                viewport={{ w: 720, h: 460 }}
-                className="windease-zone"
-              />
-            </div>
-            <p className="cap-hint">
-              Tab into the layout, then <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> to move
-              the caret and <kbd>Shift</kbd> plus an arrow to move the <em>pane</em>. Shift+Right
-              from the left group sends a pane across; the orders below rewrite as it lands. Charlie
-              is <code>move</code>-locked, so the key does nothing at all on it — a refusal is
-              silent, never an error.
-            </p>
-            <Order store={store} id={LEFT} label="left " />
-            <Order store={store} id={RIGHT} label="right" />
-          </FocusProvider>
-        </GeometryProvider>
-      </StrategyRegistryProvider>
-    </Provider>
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          setDemo(({ generation }) => ({ store: makeStore(), generation: generation + 1 }))
+        }
+      >
+        Reset layout
+      </button>
+      <Provider key={generation} store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <GeometryProvider>
+            <FocusProvider>
+              <div className="cap-stage">
+                <Container
+                  parentId={ROOT}
+                  chrome={chrome}
+                  viewport={{ w: 720, h: 460 }}
+                  className="windease-zone"
+                />
+              </div>
+              <p className="cap-hint">
+                Tab into the layout, then <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> to
+                move the caret and <kbd>Shift</kbd> plus an arrow to move the <em>pane</em>.
+                Shift+Right from the left group sends a pane across; the orders below rewrite as it
+                lands. Charlie is <code>move</code>-locked, so the key does nothing at all on it — a
+                refusal is silent, never an error.
+              </p>
+              <Order store={store} id={LEFT} label="left " />
+              <Order store={store} id={RIGHT} label="right" />
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>
+    </>
   );
 };

@@ -46,6 +46,38 @@ function hoverAt(s: Store, dragging: string, index: number) {
   return e;
 }
 
+function pruningRow(pinned: 'x' | 'b') {
+  const store = new Store();
+  const group = asNodeId('group');
+  const source = asNodeId('x');
+  store.registerNode(
+    createNode({
+      id: Z2,
+      container: { strategyId: 'strip', config: { fill: true } },
+    }),
+  );
+  store.showNode(Z2);
+  store.registerNode(
+    createNode({
+      id: group,
+      parentId: Z2,
+      container: { strategyId: 'strip', config: {}, autoPrune: true },
+    }),
+  );
+  for (const [name, parentId] of [
+    ['a', Z2],
+    ['b', Z2],
+    ['x', group],
+  ] as const) {
+    const id = asNodeId(name);
+    store.registerNode(createNode({ id, parentId }));
+    store.showNode(id);
+  }
+  store.showNode(group);
+  store.setPinned(asNodeId(pinned), pinned === 'x' ? 0 : 2);
+  return { store, source };
+}
+
 describe('DragEngine — a hover over a slot a pinned child holds', () => {
   it('reports the index the drop will land at, past the pin', () => {
     expect(hoverAt(build(), 'p', 0).state()?.hover).toMatchObject({
@@ -135,6 +167,43 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
       expect(projected.length).toBeGreaterThan(0);
     },
   );
+
+  it('proposes the new pin of a controlled arrival through source pruning', () => {
+    const uncontrolled = pruningRow('x');
+    hoverAt(uncontrolled.store, 'x', 2).drop();
+    const committed = uncontrolled.store.getNodeTruth(Z2)?.container?.childOrder;
+    expect(committed).toEqual(['a', 'b', 'x']);
+    expect(uncontrolled.store.getPinnedIndex(uncontrolled.source)).toBe(2);
+
+    const { store, source } = pruningRow('x');
+    const engine = hoverAt(store, 'x', 2);
+    const proposed: Array<readonly string[]> = [];
+    engine.registerOrderControl(Z2, (ids) => proposed.push(ids));
+    engine.drop();
+
+    expect(proposed).toEqual([committed]);
+    expect(store.getParentTruth(source)?.id).toBe('group');
+  });
+
+  it('previews the settled seam before the pin kept in its old slot after pruning', () => {
+    const { store, source } = pruningRow('b');
+    const engine = hoverAt(store, 'x', 2);
+    const hover = engine.state()?.hover;
+    expect(hover).toMatchObject({ insertIndex: 1, insertOrder: ['a', 'x', 'b'] });
+
+    const host = new ContainerHost(store, Z2, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    try {
+      host.setPreview({ insertId: source, ...hover, cursor: { x: 150, y: 50 } });
+      expect([...host.layout().placements.keys()]).toEqual(['a', 'x', 'b']);
+      engine.drop();
+      host.setPreview(null);
+      expect(store.getNodeTruth(Z2)?.container?.childOrder).toEqual(['a', 'x', 'b']);
+      expect([...host.layout().placements.keys()]).toEqual(['a', 'x', 'b']);
+    } finally {
+      host.destroy();
+    }
+  });
 
   it('keeps the surviving source pin in its slot for a controlled drag-out', () => {
     const s = build();

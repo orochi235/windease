@@ -216,13 +216,17 @@ export type SynchronousCallback<T> = () => T &
 /** See `Store.transact`. */
 export function transact(c: StoreCore, fn: () => void, label?: string): void {
   const outermost = c.txnDepth === 0;
+  // A transaction started by a focus listener publishes its own transitions
+  // before ending, even while an earlier set of focus events is draining.
+  const priorFocusNotifications = c.focusNotifications;
+  if (outermost) c.focusNotifications = null;
   c.txnDepth += 1;
-  if (outermost) {
-    const beginPayload = label === undefined ? {} : { label };
-    c.store.events.emit('transaction.begin', beginPayload);
-  }
   let threw = false;
   try {
+    if (outermost) {
+      const beginPayload = label === undefined ? {} : { label };
+      c.store.events.emit('transaction.begin', beginPayload);
+    }
     runSynchronous('transact', fn);
   } catch (e) {
     threw = true;
@@ -230,10 +234,14 @@ export function transact(c: StoreCore, fn: () => void, label?: string): void {
   } finally {
     c.txnDepth -= 1;
     if (outermost) {
-      const endPayload: { label?: string; threw?: true } = label === undefined ? {} : { label };
-      if (threw) endPayload.threw = true;
-      c.store.events.emit('transaction.end', endPayload);
-      trace('store', `transact: ${label ?? '(unlabeled)'}${threw ? ' (threw)' : ''}`);
+      try {
+        const endPayload: { label?: string; threw?: true } = label === undefined ? {} : { label };
+        if (threw) endPayload.threw = true;
+        c.store.events.emit('transaction.end', endPayload);
+        trace('store', `transact: ${label ?? '(unlabeled)'}${threw ? ' (threw)' : ''}`);
+      } finally {
+        c.focusNotifications = priorFocusNotifications;
+      }
     }
   }
 }

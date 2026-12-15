@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store } from '../../index.js';
@@ -11,12 +11,17 @@ afterEach(cleanup);
 function Target({
   nodeId,
   onIndex,
+  withIntent,
 }: {
   nodeId: string;
   onIndex: (p: { x: number; y: number }) => number | undefined;
+  withIntent?: boolean;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
-  useDropTarget(asNodeId(nodeId), ref, { getInsertionIndex: onIndex });
+  useDropTarget(asNodeId(nodeId), ref, {
+    getInsertionIndex: onIndex,
+    ...(withIntent ? { getDropIntent: () => undefined } : {}),
+  });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -92,6 +97,50 @@ describe('useDropTarget — getInsertionIndex', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(spy).toHaveBeenCalled();
     expect(controller!.state()?.hover?.insertIndex).toBe(7);
+  });
+
+  it('appends when the intent resolver declines despite a legacy index callback', async () => {
+    const store = new Store();
+    const from = asNodeId('from');
+    const to = asNodeId('to');
+    const source = asNodeId('source');
+    const incumbent = asNodeId('incumbent');
+    for (const id of [from, to]) {
+      store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+      store.showNode(id);
+    }
+    for (const [id, parentId] of [
+      [source, from],
+      [incumbent, to],
+    ] as const) {
+      store.registerNode(createNode({ id, parentId }));
+      store.showNode(id);
+    }
+    const index = vi.fn(() => 0);
+    let controller!: ReturnType<typeof useDragController>;
+    render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <ControllerCapture
+            onReady={(value) => {
+              controller = value;
+            }}
+          />
+          <Target nodeId={to} onIndex={index} withIntent />
+        </DragProvider>
+      </Provider>,
+    );
+    act(() => {
+      expect(controller.tryBegin(source)).toBe(true);
+    });
+    await act(async () => {
+      controller.updateHoverByPoint(50, 50);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+    act(() => controller.drop());
+
+    expect(index).not.toHaveBeenCalled();
+    expect(store.getNodeTruth(to)?.container?.childOrder).toEqual([incumbent, source]);
   });
 
   it('removes a disabled drop policy before its host’s layout effect runs', () => {

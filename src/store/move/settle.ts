@@ -2,12 +2,12 @@ import { LockedError } from '../../errors.js';
 import type { NodeId } from '../../node.js';
 import { preservePinsAfterRemoval } from '../../pinning.js';
 import { trace } from '../../trace.js';
+import { stageArrival } from '../container.js';
 import { configKey, isDescendantOf, type StoreCore, scheduleNotify } from '../core.js';
 import { stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus } from '../focus/succession.js';
 import { changePins } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
-import { arrivalConfig } from './arrival-config.js';
 import { emitOrderChanges, stageChildOrder } from './order.js';
 
 /**
@@ -208,11 +208,6 @@ export function fallback(
   trace('store', `fallback: ${id} → ${activeId ?? '(first)'} in ${parentId} (${mode}, ${reason})`);
 }
 
-export function markPopulating(c: StoreCore, id: NodeId): void {
-  if (c.populating.size === 0) queueMicrotask(() => c.populating.clear());
-  c.populating.add(id);
-}
-
 /** Container config `show: 'dropped'`: a child arriving by move, or by
  *  registration after the stack's initial population, becomes the stack's
  *  active child. */
@@ -222,21 +217,9 @@ export function showArrival(
   id: NodeId,
   how: 'moved' | 'registered' = 'moved',
   stacked = false,
-): void {
-  const child = c.nodes.get(id);
-  if (
-    child?.membership?.parentId !== parentId ||
-    child.lifecycle.state === 'hidden' ||
-    child.lifecycle.state === 'destroyed'
-  )
-    return;
-  const container = c.nodes.get(parentId)?.container;
-  const config = container && arrivalConfig(container, id, stacked);
-  if (!config) return;
-  if (how === 'registered' && c.populating.has(parentId)) {
-    trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
-    return;
-  }
-  c.store.updateContainerConfig(parentId, config, { force: true });
-  trace('store', `show: ${id} in ${parentId} (dropped)`);
+): boolean {
+  const report = stageArrival(c, parentId, id, how, stacked);
+  if (!report) return false;
+  report();
+  return true;
 }

@@ -4,8 +4,8 @@ Repeated blind reviews of the area `core.containers` (6 files, 1380 lines) at th
 `33b40c8c2f`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.14. `skulkr scour report core.containers` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.13. `skulkr scour report core.containers` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -21,8 +21,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   4 | codex  |       12 |   9 |       37 |  16 |  12 |       45.0 |    8.0 |    15.2% | $0.43 |    $0.05 |     2.6 |
 |   5 | codex  |       14 |   6 |       43 |  15 |  19 |       47.7 |    4.7 |    10.9% | $0.45 |    $0.05 |     2.8 |
 |   6 | codex  |        3 |   3 |       46 |  18 |  19 |       53.1 |    7.1 |    14.5% | $0.25 |    $0.05 |     1.2 |
-|   7 | codex  |        3 |   0 |       46 |  15 |  22 |       50.4 |    4.4 |    11.2% | $0.26 |    $0.06 |     1.1 |
-|   8 | codex  |        3 |   2 |       48 |  17 |  21 |       54.0 |    6.0 |    13.5% | $0.34 |    $0.06 |     1.7 |
+|   7 | codex  |        3 |   0 |       46 |  16 |  21 |       51.2 |    5.2 |    12.5% | $0.26 |    $0.06 |     1.1 |
+|   8 | codex  |        3 |   2 |       48 |  18 |  20 |       55.1 |    7.1 |    14.9% | $0.34 |    $0.06 |     1.7 |
+|   9 | codex  |        4 |   2 |       50 |  20 |  20 |       58.9 |    8.9 |    16.8% | $0.31 |    $0.07 |     1.3 |
+|  10 | codex  |        3 |   2 |       52 |  21 |  21 |       61.5 |    9.5 |    17.5% | $0.42 |    $0.07 |     1.7 |
+|  11 | codex  |        3 |   1 |       53 |  22 |  20 |       64.0 |   11.0 |    18.4% | $0.32 |    $0.08 |     1.5 |
 
 ## Estimates
 
@@ -32,59 +35,64 @@ the same things every time. Chapman between two sources is better while they fin
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
 | codex       | Chao2     |         3 |        6 |        8.0 |    2.0 |    35.6% |       – |
-| all sources | Chao2     |         8 |       48 |        8.0 |    6.0 |    13.5% |       – |
+| all sources | Chao2     |        11 |       53 |       11.0 |   11.0 |    18.4% |       – |
 
 ## Defects
 
 Each source's column counts the occasions that found the defect.
 
-| id  | defect                                                                                             | where                                            | first | codex | severity |
-|-----|----------------------------------------------------------------------------------------------------|--------------------------------------------------|------:|------:|----------|
-| D1  | A registered child that has never been shown prevents its container from collapsing                | src/collapse.ts:48 (isEmptyContainer)            |     1 |     3 | medium   |
-| D2  | A close request can be emitted twice for a pane hidden by the first request                        | src/close.ts:15 (requestClose)                   |     1 |     1 | medium   |
-| D3  | createNode silently accepts and discards placement on a root                                       | src/constructors.ts:32 (CreateNodeInput)         |     1 |     3 | low      |
-| D4  | A resize of a pinned controlled pane throws after writing the proposed size                        | src/container-host.ts:654 (#divertControlled)    |     1 |     4 | high     |
-| D5  | Throttling lets controlled resize writes escape without a callback                                 | src/container-host.ts:649 (#divertControlled)    |     1 |     2 | medium   |
-| D6  | The controlled placement callback can run before sibling proposals have been restored              | src/container-host.ts:656 (#divertControlled)    |     1 |     2 | medium   |
-| D7  | React can leave a discarded host subscribed to the store                                           | src/container-host.ts:196 (constructor)          |     1 |     3 | medium   |
-| D8  | Host destruction leaves pointer listeners installed                                                | src/container-host.ts:561 (observePointer)       |     1 |     4 | medium   |
-| D9  | Pointer-sensitive layouts use screen pixels at non-identity zoom                                   | src/container-host.ts:557 (observePointer)       |     1 |     3 | medium   |
-| D10 | The core host reads DOM geometry and owns browser observers and listeners                          | src/container-host.ts:327 (observe)              |     1 |     5 | medium   |
-| D11 | Layout initializes strategy state with less item data than dispatch does                           | src/container-host.ts:920 (#compute)             |     1 |     3 | medium   |
-| D12 | A non-rendered floating handle still accepts reducer events                                        | src/container-host.ts:709 (dispatchAffordance)   |     1 |     2 | medium   |
-| D13 | The dispatch layout omits the pointer that generated its visible affordances                       | src/container-host.ts:699 (dispatchAffordance)   |     1 |     3 | medium   |
-| D14 | Removing and recreating an imperatively measured child reuses its old size                         | src/container-host.ts:365 (#writeNatural)        |     1 |     2 | medium   |
-| D15 | An old natural-size teardown can clear a replacement observation                                   | src/container-host.ts:396 (observeNatural)       |     1 |     2 | medium   |
-| D16 | A synchronous arrival can run the strategy that the destination just replaced                      | src/container-host.ts:776 (#land)                |     1 |     1 | medium   |
-| D17 | A guarded collapse lookup suppresses policy answers for unrelated containers                       | src/collapse.ts:68 (resolveCollapse)             |     1 |     2 | low      |
-| D18 | Scroll disappears from a layout snapshot when no strategy is registered                            | src/container-host.ts:912 (#compute)             |     1 |     2 | low      |
-| D19 | A split preview ignores updated split options while the pointer stays at the same position         | src/container-host.ts:481 (setPreview)           |     2 |     2 | medium   |
-| D20 | A menu close request can target a node that has already been removed                               | src/close.ts:15 (requestClose)                   |     2 |     2 | medium   |
-| D21 | After a strategy switch, the old cached layout can be returned in the same tick                    | src/container-host.ts:214 (#wire)                |     2 |     2 | medium   |
-| D22 | Removing a scroll binding leaves its old offset in the layout                                      | src/container-host.ts:432 (observeScroll)        |     2 |     1 | medium   |
-| D23 | Controlled placement lets synchronous store observers see transient edits                          | src/container-host.ts:732 (dispatchAffordance)   |     2 |     2 | medium   |
-| D24 | A failed split preview can make the dragged child disappear from the layout                        | src/container-host.ts:970 (#compute)             |     2 |     2 | medium   |
-| D25 | Destroying a host keeps its controlled placement callbacks alive                                   | src/container-host.ts:807 (destroy)              |     3 |     1 | medium   |
-| D26 | Switching strategy can skip validating the config the new strategy inherits                        | src/container-host.ts:842 (#checkConfig)         |     3 |     1 | low      |
-| D27 | createNode accepts pins that already contradict the parent's child order                           | src/constructors.ts:58 (createNode)              |     3 |     2 | medium   |
-| D28 | In a batch move, the page numbers of arriving nodes change where the batch lands                   | src/container-host.ts:784 (#land)                |     3 |     1 | medium   |
-| D29 | An empty pane collapses while its last child is still in the published layout                      | src/collapse.ts:48 (isEmptyContainer)            |     4 |     1 | medium   |
-| D30 | Empty panes can stay collapsed when drop acceptance changes during a drag                          | src/container-host.ts:562 (setDrag)              |     4 |     2 | medium   |
-| D31 | A reserved placement key that fails later leaves an affordance only partly applied                 | src/container-host.ts:692 (#applyPlacements)     |     4 |     2 | medium   |
-| D32 | Preview updates throw away changes to the incoming pane's layout data                              | src/container-host.ts:535 (setPreview)           |     4 |     2 | medium   |
-| D33 | The grid fast-preview path loses the explicit reorder flag                                         | src/container-host.ts:987 (#compute)             |     4 |     2 | low      |
-| D34 | Moving a mounted pane away and back can permanently lose its content measurement                   | src/container-host.ts:317 (#wire)                |     4 |     1 | medium   |
-| D35 | A command can write the old strategy's state into the strategy that replaced it                    | src/container-host.ts:807 (command)              |     4 |     2 | medium   |
-| D36 | Strategy state that is null gets replaced with the initial state on every read                     | src/container-host.ts:855 (#currentState)        |     4 |     2 | medium   |
-| D37 | Split previews that succeed can be reported as ordinary layouts                                    | src/container-host.ts:1027 (#compute)            |     4 |     2 | medium   |
-| D38 | Destroying a host leaves its cached pointer, scroll and natural measurements visible in the layout | src/container-host.ts:860 (destroy)              |     5 |     1 | low      |
-| D39 | Split previews ignore the panes' size hints                                                        | src/container-host.ts:933 (#applySplitPreview)   |     5 |     1 | medium   |
-| D40 | The split preview can use a different axis than the group it commits                               | src/container-host.ts:933 (#applySplitPreview)   |     5 |     1 | low      |
-| D41 | A leaf newly promoted to a container can return the cached layout from its old leaf shape          | src/container-host.ts:281 (#wire)                |     5 |     1 | low      |
-| D42 | The constructor input advertises automatic pruning for roots, which can never be pruned            | src/constructors.ts:25 (CreateNodeInput)         |     5 |     1 | low      |
-| D43 | A seam can restore placement into a pane that has since moved to another container                 | src/container-host.ts:679 (writePlacement)       |     5 |     1 | medium   |
-| D44 | A published empty pane expands again before the layout that removes it is published                | src/collapse.ts:99 (resolveCollapseFor)          |     6 |     2 | medium   |
-| D45 | The container config type rejects the value that turns off inherited reordering                    | src/container-config.ts:94 (ContainerConfigKeys) |     6 |     1 | low      |
-| D46 | Strict cell fit can be configured without enabling cell drops                                      | src/container-config.ts:40 (DropConfig)          |     6 |     3 | low      |
-| D47 | A zero collapse answer disables drops on the target even when its parent lays it out at full size  | src/collapse.ts:92 (resolveCollapseFor)          |     8 |     1 | medium   |
-| D48 | Collapse drag acceptance rejects a grid drop that the grid's cell policy would allow               | src/collapse.ts:145 (collapse)                   |     8 |     1 | medium   |
+| id  | defect                                                                                                                              | where                                                                              | first | codex | severity |
+|-----|-------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|------:|------:|----------|
+| D1  | A registered child that has never been shown prevents its container from collapsing                                                 | src/collapse.ts:48 (isEmptyContainer)                                              |     1 |     3 | medium   |
+| D2  | A close request can be emitted twice for a pane hidden by the first request                                                         | src/close.ts:15 (requestClose)                                                     |     1 |     1 | medium   |
+| D3  | createNode silently accepts and discards placement on a root                                                                        | src/constructors.ts:32 (CreateNodeInput)                                           |     1 |     3 | low      |
+| D4  | A resize of a pinned controlled pane throws after writing the proposed size                                                         | src/container-host.ts:654 (#divertControlled)                                      |     1 |     4 | high     |
+| D5  | Throttling lets controlled resize writes escape without a callback                                                                  | src/container-host.ts:649 (#divertControlled)                                      |     1 |     2 | medium   |
+| D6  | The controlled placement callback can run before sibling proposals have been restored                                               | src/container-host.ts:656 (#divertControlled)                                      |     1 |     2 | medium   |
+| D7  | React can leave a discarded host subscribed to the store                                                                            | src/container-host.ts:196 (constructor)                                            |     1 |     3 | medium   |
+| D8  | Host destruction leaves pointer listeners installed                                                                                 | src/container-host.ts:561 (observePointer)                                         |     1 |     4 | medium   |
+| D9  | Pointer-sensitive layouts use screen pixels at non-identity zoom                                                                    | src/container-host.ts:557 (observePointer)                                         |     1 |     3 | medium   |
+| D10 | The core host reads DOM geometry and owns browser observers and listeners                                                           | src/container-host.ts:327 (observe)                                                |     1 |     5 | medium   |
+| D11 | Layout initializes strategy state with less item data than dispatch does                                                            | src/container-host.ts:920 (#compute)                                               |     1 |     3 | medium   |
+| D12 | A non-rendered floating handle still accepts reducer events                                                                         | src/container-host.ts:709 (dispatchAffordance)                                     |     1 |     2 | medium   |
+| D13 | The dispatch layout omits the pointer that generated its visible affordances                                                        | src/container-host.ts:699 (dispatchAffordance)                                     |     1 |     3 | medium   |
+| D14 | Removing and recreating an imperatively measured child reuses its old size                                                          | src/container-host.ts:365 (#writeNatural)                                          |     1 |     2 | medium   |
+| D15 | An old natural-size teardown can clear a replacement observation                                                                    | src/container-host.ts:396 (observeNatural)                                         |     1 |     2 | medium   |
+| D16 | A synchronous arrival can run the strategy that the destination just replaced                                                       | src/container-host.ts:776 (#land)                                                  |     1 |     1 | medium   |
+| D17 | A guarded collapse lookup suppresses policy answers for unrelated containers                                                        | src/collapse.ts:68 (resolveCollapse)                                               |     1 |     2 | low      |
+| D18 | Scroll disappears from a layout snapshot when no strategy is registered                                                             | src/container-host.ts:912 (#compute)                                               |     1 |     2 | low      |
+| D19 | A split preview ignores updated split options while the pointer stays at the same position                                          | src/container-host.ts:481 (setPreview)                                             |     2 |     2 | medium   |
+| D20 | A menu close request can target a node that has already been removed                                                                | src/close.ts:15 (requestClose)                                                     |     2 |     2 | medium   |
+| D21 | After a strategy switch, the old cached layout can be returned in the same tick                                                     | src/container-host.ts:214 (#wire)                                                  |     2 |     2 | medium   |
+| D22 | Removing a scroll binding leaves its old offset in the layout                                                                       | src/container-host.ts:432 (observeScroll)                                          |     2 |     1 | medium   |
+| D23 | Controlled placement lets synchronous store observers see transient edits                                                           | src/container-host.ts:732 (dispatchAffordance)                                     |     2 |     2 | medium   |
+| D24 | A failed split preview can make the dragged child disappear from the layout                                                         | src/container-host.ts:970 (#compute)                                               |     2 |     2 | medium   |
+| D25 | Destroying a host keeps its controlled placement callbacks alive                                                                    | src/container-host.ts:807 (destroy)                                                |     3 |     1 | medium   |
+| D26 | Switching strategy can skip validating the config the new strategy inherits                                                         | src/container-host.ts:842 (#checkConfig)                                           |     3 |     1 | low      |
+| D27 | createNode accepts pins that already contradict the parent's child order                                                            | src/constructors.ts:58 (createNode)                                                |     3 |     1 | medium   |
+| D28 | In a batch move, the page numbers of arriving nodes change where the batch lands                                                    | src/container-host.ts:784 (#land)                                                  |     3 |     1 | medium   |
+| D29 | An empty pane collapses while its last child is still in the published layout                                                       | src/collapse.ts:48 (isEmptyContainer)                                              |     4 |     1 | medium   |
+| D30 | Empty panes can stay collapsed when drop acceptance changes during a drag                                                           | src/container-host.ts:562 (setDrag)                                                |     4 |     2 | medium   |
+| D31 | A reserved placement key that fails later leaves an affordance only partly applied                                                  | src/container-host.ts:692 (#applyPlacements)                                       |     4 |     2 | medium   |
+| D32 | Preview updates throw away changes to the incoming pane's layout data                                                               | src/container-host.ts:535 (setPreview)                                             |     4 |     2 | medium   |
+| D33 | The grid fast-preview path loses the explicit reorder flag                                                                          | src/container-host.ts:987 (#compute)                                               |     4 |     2 | low      |
+| D34 | Moving a mounted pane away and back can permanently lose its content measurement                                                    | src/container-host.ts:317 (#wire)                                                  |     4 |     1 | medium   |
+| D35 | A command can write the old strategy's state into the strategy that replaced it                                                     | src/container-host.ts:807 (command)                                                |     4 |     2 | medium   |
+| D36 | Strategy state that is null gets replaced with the initial state on every read                                                      | src/container-host.ts:855 (#currentState)                                          |     4 |     2 | medium   |
+| D37 | Split previews that succeed can be reported as ordinary layouts                                                                     | src/container-host.ts:1027 (#compute)                                              |     4 |     2 | medium   |
+| D38 | Destroying a host leaves its cached pointer, scroll and natural measurements visible in the layout                                  | src/container-host.ts:860 (destroy)                                                |     5 |     1 | low      |
+| D39 | Split previews ignore the panes' size hints                                                                                         | src/container-host.ts:933 (#applySplitPreview)                                     |     5 |     1 | medium   |
+| D40 | The split preview can use a different axis than the group it commits                                                                | src/container-host.ts:933 (#applySplitPreview)                                     |     5 |     1 | low      |
+| D41 | A leaf newly promoted to a container can return the cached layout from its old leaf shape                                           | src/container-host.ts:281 (#wire)                                                  |     5 |     1 | low      |
+| D42 | The constructor input advertises automatic pruning for roots, which can never be pruned                                             | src/constructors.ts:25 (CreateNodeInput)                                           |     5 |     1 | low      |
+| D43 | A seam can restore placement into a pane that has since moved to another container                                                  | src/container-host.ts:679 (writePlacement)                                         |     5 |     1 | medium   |
+| D44 | A published empty pane expands again before the layout that removes it is published                                                 | src/collapse.ts:99 (resolveCollapseFor)                                            |     6 |     2 | medium   |
+| D45 | The container config type rejects the value that turns off inherited reordering                                                     | src/container-config.ts:94 (ContainerConfigKeys)                                   |     6 |     1 | low      |
+| D46 | Strict cell fit can be configured without enabling cell drops                                                                       | src/container-config.ts:40 (DropConfig)                                            |     6 |     5 | low      |
+| D47 | A zero collapse answer disables drops on the target even when its parent lays it out at full size                                   | src/collapse.ts:92 (resolveCollapseFor)                                            |     8 |     1 | medium   |
+| D48 | Collapse drag acceptance rejects a grid drop that the grid's cell policy would allow                                                | src/collapse.ts:145 (collapse)                                                     |     8 |     1 | medium   |
+| D49 | A close request can reach an unregister listener even when a descendant blocks the close cascade                                    | src/close.ts:24 (requestClose)                                                     |     9 |     1 | medium   |
+| D50 | Formatting a policy exception can throw instead of leaving the container open                                                       | src/collapse.ts:114 (resolveCollapseFor)                                           |     9 |     3 | low      |
+| D51 | The CreateNodeInput documentation says a node's capabilities cannot change after creation, which is wrong                           | src/constructors.ts:9 (CreateNodeInput)                                            |    10 |     1 | low      |
+| D52 | The CreateNodeInput type accepts a placement with a pin index, but a node created with one cannot be registered                     | src/constructors.ts:37 (CreateNodeInput)                                           |    10 |     1 | low      |
+| D53 | Live collapse checks combine the current child list with stale policy inputs, so the collapse answer mixes two generations of state | src/collapse.ts:89 (resolveLiveCollapse), src/collapse.ts:112 (resolveCollapseFor) |    11 |     1 | medium   |

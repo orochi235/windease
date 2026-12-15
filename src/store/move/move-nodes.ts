@@ -15,6 +15,7 @@ import {
 import { emitReordered } from '../events.js';
 import type { MoveOptions } from '../options.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
+import { assertMoveTarget } from './move-node.js';
 import { stageChildOrder } from './order.js';
 import { clampPins, fallback, settle, showArrival } from './settle.js';
 import { advanceTransit } from './transit.js';
@@ -27,14 +28,7 @@ export function moveNodes(
   at?: number,
   opts?: MoveOptions,
 ): void {
-  const target = requireNode(c, toParentId);
-  if (!target.container) {
-    throw new InvariantViolationError(
-      'parent-not-container',
-      `target ${toParentId} has no container capability`,
-      { newParentId: toParentId },
-    );
-  }
+  assertMoveTarget(requireNode(c, toParentId));
 
   const unique: NodeId[] = [];
   const seen = new Set<NodeId>();
@@ -82,6 +76,7 @@ export function moveNodes(
   const events = c.store.events;
 
   const move = () => {
+    assertMoveTarget(requireNode(c, toParentId));
     assertMoveAllowed();
     const sourceIndex = (id: NodeId) =>
       c.nodes.get(sourceOf.get(id)!)?.container?.childOrder.indexOf(id) ?? -1;
@@ -107,6 +102,9 @@ export function moveNodes(
       sources.size === 1
         ? [...run].sort((a, b) => (fromIndexOf.get(a) ?? -1) - (fromIndexOf.get(b) ?? -1))
         : run;
+    const carriedCells = new Map(
+      ordered.map((id) => [id, c.nodes.get(id)?.membership?.placement.cell] as const),
+    );
     const moving = new Set(ordered);
     const crossing = ordered.filter((id) => sourceOf.get(id) !== toParentId);
     const insertAt = clampIndex(at, c.nodes.get(toParentId)?.container?.childOrder.length ?? 0);
@@ -151,7 +149,8 @@ export function moveNodes(
       const previousPlacement = c.nodes.get(id)?.membership?.placement;
       if (
         !(arrival && 'cell' in arrival) &&
-        (opts?.clearCell || from !== toParentId || toIndex !== fromIndex)
+        (opts?.clearCell || from !== toParentId || toIndex !== fromIndex) &&
+        previousPlacement?.cell === carriedCells.get(id)
       ) {
         releaseCell(c, id);
       }
@@ -168,7 +167,7 @@ export function moveNodes(
       const toIndex = c.nodes.get(toParentId)?.container?.childOrder.indexOf(id) ?? -1;
       if (toIndex < 0) continue;
       if (from === toParentId) {
-        if (fromIndex !== toIndex) {
+        if (fromIndex !== toIndex && c.nodes.get(toParentId)?.container?.childOrder === order) {
           emitReordered(
             events,
             { parentId: toParentId, id, fromIndex, toIndex },
@@ -210,8 +209,7 @@ export function moveNodes(
       }
     }
     settle(c, { removedFrom: from, addedTo: [toParentId], moved: crossing });
-    const [first] = crossing;
-    if (first !== undefined) showArrival(c, toParentId, first);
+    crossing.some((id) => showArrival(c, toParentId, id));
   };
   c.store.transact(() => {
     if (sources.has(toParentId)) holdPublication(c, move);
