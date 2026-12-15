@@ -38,6 +38,10 @@ section below.
   Keyboard navigation skips its subtree while descendant measurements clear.
 - Focus succession stays on the active page in assigned page layouts. A
   strategy can report visible children with optional `shownChildren`.
+- Focus succession skips panes beyond the Strip viewport, and move
+  announcements use the destination’s settled tab and page.
+- Direct lifecycle destruction updates throttled Store views. Transit
+  snapshots taken during a move contain a consistent parent and child order.
 - Workspace seams respect mounted roots, initial size limits, and live
   resize locks when releasing an armed hide. Geometry uses the CSS rotate
   longhand and measures ordinary inline elements at their laid-out size.
