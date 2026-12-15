@@ -1,5 +1,7 @@
+import { projectDeparture } from '../../../drop-departure.js';
 import type { NodeId } from '../../../node.js';
 import { stackKeepsDestination, wrapKeepsTarget } from '../../../store/wrap.js';
+import { assertFloatWrapPlacement } from '../../../tear.js';
 import type { DropIntent } from '../../dropIntent.js';
 import { traceReject } from '../../reject-trace.js';
 import { isWithin, wraps } from '../tree.js';
@@ -62,13 +64,30 @@ export function checkIntent(
     if (('size' in onto.placement || 'share' in onto.placement) && store.isLocked(ontoId, 'resize'))
       return false;
   }
+  if (wrap) {
+    try {
+      assertFloatWrapPlacement(store, draggingId, intent.kind === 'split');
+      assertFloatWrapPlacement(store, ontoId, intent.kind === 'split');
+    } catch (error) {
+      traceReject(targetId, String(error));
+      return false;
+    }
+  }
   if (isWithin(world, ontoId, draggingId)) {
     traceReject(targetId, `${intent.kind} onto own descendant ${ontoId}`);
     return false;
   }
   // A wrap creates a node the host never asked for, so it cannot be handed to
   // a parent that owns its own child order.
-  if (orderControls.has(targetId)) {
+  const liftedGroup =
+    wrap && orderControls.size > 0
+      ? projectDeparture(store, draggingId).replacement?.group
+      : undefined;
+  const finalParent = liftedGroup?.id === targetId ? liftedGroup.membership?.parentId : undefined;
+  if (
+    orderControls.has(targetId) ||
+    (finalParent !== undefined && orderControls.has(finalParent))
+  ) {
     traceReject(targetId, `${intent.kind} into a controlled parent`);
     return false;
   }

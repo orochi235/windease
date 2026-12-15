@@ -237,7 +237,7 @@ function checkTargetPolicy(
     verdict !== true &&
     (!withinParent ||
       drop?.intent?.kind === 'cell' ||
-      drop?.intent?.kind === 'insert' ||
+      (drop !== undefined && (drop.intent === undefined || drop.intent.kind === 'insert')) ||
       drop?.asked !== undefined ||
       structural) &&
     strategy?.canAccept

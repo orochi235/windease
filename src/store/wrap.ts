@@ -12,7 +12,7 @@ import { placeReplacementInSlot } from '../pinning.js';
 import { applyStrictFloor, assertSplitIntoFits } from '../split.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
-import { prepareFloatWrap } from '../tear.js';
+import { assertFloatWrapPlacement, prepareFloatWrap } from '../tear.js';
 import { trace } from '../trace.js';
 import {
   assertStructuralChange,
@@ -222,6 +222,8 @@ export function stackNodes(
           operation,
           opts,
         );
+        assertFloatWrapPlacement(store, sourceId, false, opts);
+        assertFloatWrapPlacement(store, ontoId, false, opts);
         const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, false);
         const hints = replacementSizingHints(live.onto);
         if (floating.recordKey) delete placement[floating.recordKey];
@@ -384,6 +386,8 @@ export function splitInto(
         if (sourceWrapper && (sourceWrapper.id === opts.id || c.nodes.has(sourceWrapper.id))) {
           throw new DuplicateNodeError(sourceWrapper.id);
         }
+        assertFloatWrapPlacement(store, sourceId, true, opts);
+        assertFloatWrapPlacement(store, ontoId, true, opts);
         const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, true);
         const hints = replacementSizingHints(live.onto, opts.strict);
         if (floating.recordKey) delete placement[floating.recordKey];
