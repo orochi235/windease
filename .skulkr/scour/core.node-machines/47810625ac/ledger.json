@@ -146,6 +146,61 @@
    "at": "2026-12-15T05:04:22.710Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.4168149,
+   "minutes": 2.226566666666667,
+   "at": "2026-12-15T15:00:29.980Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.5675085,
+   "minutes": 3.241416666666667,
+   "at": "2026-12-15T15:03:45.949Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5158187,
+   "minutes": 2.76355,
+   "at": "2026-12-15T15:06:33.006Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.4969383,
+   "minutes": 2.8007999999999997,
+   "at": "2026-12-15T15:09:21.550Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.4238569,
+   "minutes": 2.1587833333333335,
+   "at": "2026-12-15T15:11:31.540Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -203,7 +258,12 @@
     9,
     10,
     11,
-    12
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
    ],
    "sources": {
     "codex": [
@@ -218,7 +278,12 @@
      9,
      10,
      11,
-     12
+     12,
+     13,
+     14,
+     15,
+     16,
+     17
     ]
    }
   },
@@ -417,18 +482,19 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    3,
-    4
+    3
    ],
    "sources": {
     "codex": [
      1,
-     3,
-     4
+     3
     ]
    },
    "fix": [
     "src/move.ts"
+   ],
+   "late": [
+    4
    ]
   },
   {
@@ -702,24 +768,22 @@
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5,
-    7,
-    9,
-    10,
-    11
+    5
    ],
    "sources": {
     "codex": [
-     5,
-     7,
-     9,
-     10,
-     11
+     5
     ]
    },
    "fix": [
     "src/store/container.ts",
     "src/reconcile.ts"
+   ],
+   "late": [
+    7,
+    9,
+    10,
+    11
    ]
   },
   {
@@ -875,16 +939,17 @@
    "firstOccasion": 6,
    "sightings": [
     6,
-    8,
-    9
+    8
    ],
    "sources": {
     "codex": [
      6,
-     8,
-     9
+     8
     ]
-   }
+   },
+   "late": [
+    9
+   ]
   },
   {
    "id": "D31",
@@ -953,21 +1018,19 @@
    "confidence": "sure",
    "firstOccasion": 7,
    "sightings": [
-    7,
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   },
+   "late": [
     9,
     10,
     11,
     12
-   ],
-   "sources": {
-    "codex": [
-     7,
-     9,
-     10,
-     11,
-     12
-    ]
-   }
+   ]
   },
   {
    "id": "D34",
@@ -1096,11 +1159,13 @@
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
-    9
+    9,
+    14
    ],
    "sources": {
     "codex": [
-     9
+     9,
+     14
     ]
    }
   },
@@ -1285,12 +1350,393 @@
      12
     ]
    }
+  },
+  {
+   "id": "D49",
+   "claim": "Keyboard move resolution proposes cross-parent transfers that the controlled departure policy will then refuse",
+   "where": "src/move.ts:73 (resolveMove)",
+   "severity": "medium",
+   "scenario": "A tab is the last child of an auto-pruning group. Its grandparent has controlled child order, and the arrow targets a pane in a separate container. Resolve with orderControlFor as FocusProvider does. The plan is returned and FocusProvider consumes the key, but applyMove's controlsDeparture guard refuses the transfer because it would remove the group from the controlled grandparent. Resolution should refuse the same move before previewing it or consuming the key.",
+   "size": "function",
+   "cause": "departure control checked only on commit",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/move.ts"
+   ]
+  },
+  {
+   "id": "D50",
+   "claim": "Config comparison treats configs that differ only in a RegExp value inside custom strategy options as equal, so the change is silently dropped",
+   "where": "src/same-config.ts:21 (sameConfig)",
+   "severity": "low",
+   "scenario": "A host supplies a custom strategy with a filter option and changes its config from { filter: /^inbox/ } to { filter: /^archive/ }. Both regular expressions have zero enumerable own keys, so both declarative reconciliation and an imperative config patch treat them as equal. The strategy keeps filtering with the old expression.",
+   "size": "function",
+   "cause": "structural comparison treats opaque objects as empty records",
+   "confidence": "sure",
+   "recurs": "D23",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "A deferred keyboard reorder can move the pane in the opposite direction",
+   "where": "src/move.ts:175 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve Right for A in [A,B,C], previewing B's slot at index 1. Before applying, a host order update produces [C,B,A]. B still occupies index 1, so applying the saved plan moves A left to produce [C,A,B]. The plan should expire when the source has moved to the other side of its destination.",
+   "size": "design",
+   "cause": "stale source position",
+   "confidence": "sure",
+   "recurs": "D43",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Keyboard moves can use a pane that was hidden after planning",
+   "where": "src/move.ts:175 (applyMove), src/move.ts:203 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve a move of A toward visible sibling B, hide B while keeping it in childOrder, then apply the previewed plan. The sibling path still reorders against B. In either branch, hiding A before apply also leaves all the source checks satisfied. A saved keyboard move should expire when its moving pane or its navigation target is now hidden.",
+   "size": "function",
+   "cause": "membership checks omit live visibility",
+   "confidence": "sure",
+   "recurs": "D45",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16
+    ]
+   },
+   "fix": [
+    "src/move.ts"
+   ]
+  },
+  {
+   "id": "D53",
+   "claim": "Saved keyboard reorders ignore a changed sibling-reorder policy",
+   "where": "src/move.ts:172 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve a keyboard reorder in a flow container that uses preserveStoreOrder, then switch its host to a sort that owns sibling order before applying. Pass the same live allowsSiblingReorder resolver as at resolution. applyMove ignores it and mutates or proposes an order that a fresh resolution would refuse.",
+   "size": "line",
+   "cause": "apply omits allowsSiblingReorder",
+   "confidence": "sure",
+   "recurs": "D35",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/move.ts"
+   ]
+  },
+  {
+   "id": "D54",
+   "claim": "A deferred keyboard reorder still commits after the neighbouring destination pane has been hidden",
+   "where": "src/move.ts:178 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve Right for A toward visible B in [A, B, C], hide B, then apply → B remains at slot 1, so A moves into the saved slot even though the destination no longer appears in keyboard navigation. Cross-parent plans already reject a directly hidden destination.",
+   "size": "function",
+   "cause": "reorder validates occupant identity and pinning only",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/move.ts"
+   ]
+  },
+  {
+   "id": "D55",
+   "claim": "LayoutStrategy.reduce drops the strategy's declared affordance metadata type",
+   "where": "src/layout-types.ts:591 (LayoutStrategy.reduce)",
+   "severity": "low",
+   "scenario": "A custom LayoutStrategy parameterizes TMeta as { side: 'start' | 'end' }, emits a handle carrying that field, and reads context.affordance?.meta?.side in its reducer → TypeScript rejects the read because reduce widens the metadata to unknown, although ContainerHost passes that strategy's own handle and dispatchAffordance retains TMeta.",
+   "size": "line",
+   "cause": "reducer context omits the affordance generic",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A deferred sibling move still skips past a pin that was released after planning",
+   "where": "src/move.ts:178 (applyMove)",
+   "severity": "medium",
+   "scenario": "In [A, B, C], pin B at slot 1 and resolve Right from A → the plan skips B and records C at slot 2. Unpin B and apply the plan → A moves all the way to slot 2 even though a fresh plan would use slot 1. The README promises that a pin change affecting the planned insertion index invalidates the plan.",
+   "size": "design",
+   "cause": "sibling plans discard the original navigation target used for pin routing",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "NodeHints documentation tells justified-layout callers their aspect hint is ignored",
+   "where": "src/node.ts:56 (NodeHints.turn)",
+   "severity": "low",
+   "scenario": "A caller supplies hints.aspect = 2 and a measured size of 100×100 to justifiedStrategy, expecting the square measured ratio from the turn documentation → the explicit ratio wins and the pane is laid out at 2:1. The aspect field's own documentation and justifiedStrategy both describe the opposite precedence.",
+   "size": "line",
+   "cause": "turn documentation groups justified with strategies that ignore aspect",
+   "confidence": "sure",
+   "recurs": "D7",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    17
+   ],
+   "sources": {
+    "codex": [
+     14,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "LayoutItem.natural documentation describes valid direct measurements as unavailable",
+   "where": "src/layout-types.ts:86 (LayoutItem.natural)",
+   "severity": "low",
+   "scenario": "A headless caller passes shelf, column, or justified items with measured dimensions and no sizing hint, as the direct strategy APIs allow → the strategies use those measurements, while the type documentation says natural is present only when hints.sizing asked for it. A custom strategy following that restriction would ignore valid measured input.",
+   "size": "line",
+   "cause": "adapter measurement rules stated as the strategy input contract",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Config reconciliation brings back removed inner settings when a sibling setting changes",
+   "where": "src/reconcile.ts:126 (configPatch)",
+   "severity": "low",
+   "scenario": "A desktop wrapper declares inner grid options { cols: 4, gap: 8 }. The host resets the live inner bag with updateContainerConfig({ inner: undefined }), then changes only the declared gap to 12. Reconciliation writes both cols: 4 and gap: 12, reviving the removed column constraint. A declaration diff should write only the changed gap.",
+   "fix": [
+    "src/reconcile.ts"
+   ],
+   "size": "function",
+   "cause": "nested diff depends on a live record being present",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Split previews accept insertion fields that the split path then discards",
+   "where": "src/layout-types.ts:343 (LayoutPreview)",
+   "severity": "low",
+   "scenario": "A custom host builds a LayoutPreview with split and a cell or insertIndex, for example by spreading an existing insert preview when the pointer moves onto a split edge. Both requests typecheck together. The split preview uses the target pane's slot and ignores the cell and insertion index. Separate variants could flag the stale fields when the host constructs the request.",
+   "fix": [
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "mutually exclusive preview modes share optional fields",
+   "confidence": "sure",
+   "recurs": "D30",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Hint reconciliation has no way to remove a single declared hint",
+   "where": "src/reconcile.ts:81 (reconcileHints)",
+   "severity": "low",
+   "scenario": "A binding reconciles a preferredSize while an inspector is open, then wants to clear only that hint and keep a workspace seam's stored size. Passing an empty bag keeps preferredSize. Passing { preferredSize: undefined } is rejected under the repository's exactOptionalPropertyTypes even though the Store merge-patch supports that operation.",
+   "fix": [
+    "src/reconcile.ts",
+    "src/react/presets/props.ts"
+   ],
+   "size": "design",
+   "cause": "reconcile input uses stored hint shape instead of hint patch shape",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "A nested config option kept from an earlier declaration can shadow a new flat config declaration of the same setting",
+   "where": "src/reconcile.ts:132 (configPatch)",
+   "severity": "medium",
+   "scenario": "A floating grid starts with { inner: { resizable: true } } and a seam resize writes inner.tracks. The host switches to the supported flat declaration { resizable: true, cols: 3 } → reconciliation removes inner.resizable but keeps inner.tracks, leaving inner present. Floating then forwards only the nested bag and the newly declared resizable and cols settings never reach the grid.",
+   "fix": [
+    "src/layout/inner-config.ts"
+   ],
+   "size": "design",
+   "cause": "nested merge preserves an option bag that still selects the old config form",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Strategy documentation promises a container flag that the LayoutItem input type does not have",
+   "where": "src/layout-types.ts:68 (LayoutItem)",
+   "severity": "low",
+   "scenario": "A consumer implements a custom strategy that follows docs/concepts.md and checks item.isContainer to recognize a nested group → TypeScript rejects the property, and the normal adapter never emits it. Only the separately documented selector projection LayoutNode carries the flag.",
+   "fix": [
+    "docs/concepts.md"
+   ],
+   "size": "line",
+   "cause": "concepts text describes the selector flag as strategy input",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "The documented transit state graph leaves out the transition that every reparent goes through",
+   "where": "src/machines/transit.ts:16 (createTransitMachine)",
+   "severity": "low",
+   "scenario": "A consumer uses the README's transit graph to handle a move in a transition subscriber → moveNode emits claiming with previous state releasing, an edge missing from the graph. The diagram should include beginClaim from releasing so consumers can handle the actual sequence.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "transit diagram omits the release-to-claim edge",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1470,
- "reviewAt": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
+ "reviewAt": "7a362c907a917450c0a3429c195fb538ccb3824f",
  "fixMoves": [
   {
    "run": 24,
@@ -1333,6 +1779,13 @@
    "from": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
    "to": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
    "changed": true
+  },
+  {
+   "run": 186,
+   "after": 12,
+   "from": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
+   "to": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1371,6 +1824,14 @@
    "from": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
    "to": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 12,
+   "from": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
+   "to": "7a362c907a917450c0a3429c195fb538ccb3824f",
+   "kept": 0.989
   }
  ]
 }
