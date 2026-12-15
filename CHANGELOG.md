@@ -437,6 +437,10 @@ section below.
   Edge-drop stacks inherit their preset's reorder gesture. Dockview and Emacs
   release an emptied side slot. Emacs preserves side fractions and ordered
   pins, and the trading desk restores its saved docked sizes.
+- Tree layouts skip native flow containers and initialize strategies from the
+  same sized items they lay out. i3 imports keep empty workspaces and reject
+  floating containers. Golden Layout rejects invalid stack children, Dockview
+  restores known sizes beside unsized siblings, and Emacs reuses side slots.
 - Floating transfers release the previous parent's saved position. Repeated
   floats keep the original tab size for docking. Tear and dock validate
   placement and run strategy hooks before writing, so a rejected gesture

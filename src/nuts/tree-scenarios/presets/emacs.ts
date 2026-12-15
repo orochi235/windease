@@ -16,8 +16,8 @@ const EMACS_SIDE_WINDOWS =
 /**
  * An Emacs frame with side windows. `window-sides-vertical` nil (the default)
  * lets top and bottom sides span the frame, so left and right sit between
- * them. Side windows are ordered by `slot` and pinned there, which is how a
- * slot keeps its place when a neighbor is deleted.
+ * them. Each `slot` holds its last displayed buffer. Slots are ordered and
+ * pinned so deleting a neighbor does not reorder them.
  */
 export function emacsFrame(input: {
   id: string;
@@ -50,7 +50,10 @@ export function emacsFrame(input: {
     axis: 'x' | 'y',
   ): { node: PresetNode; fraction: number } | undefined => {
     if (!windows || windows.length === 0) return undefined;
-    const sorted = [...windows].sort((a, b) => a.slot - b.slot);
+    const bySlot = new Map<number, EmacsSideWindow>();
+    for (const window of windows)
+      bySlot.set(window.slot, { ...bySlot.get(window.slot), ...window });
+    const sorted = [...bySlot.values()].sort((a, b) => a.slot - b.slot);
     const fraction = sorted.find((w) => w.fraction !== undefined)?.fraction ?? 0.2;
     const id = mint(`side-${name}`);
     nodes[id] = { meta: { title: `${name} side`, windowSide: name } };

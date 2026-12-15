@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { CycleError, WindeaseError } from './errors.js';
+import { floatingStrategy } from './layout/floating.js';
 import type { LayoutStrategy, Rect, Size } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { dropped, EPS, malformedRects } from './nuts/invariants.js';
@@ -31,7 +32,8 @@ import {
   TREE_STRATEGIES,
 } from './nuts/tree-scenarios/index.js';
 import { deserialize, serialize } from './snapshot/index.js';
-import type { Store } from './store/index.js';
+import { Store } from './store/index.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 const id = (s: string) => asNodeId(s);
 
@@ -302,6 +304,100 @@ describe('i3 / sway trees', () => {
 });
 
 describe('tree layout inputs', () => {
+  it('skips native flow containers and keeps their parent-supplied rects', () => {
+    const mechanics: PresetNode = {
+      id: 'root',
+      strategy: 'strip',
+      children: [
+        {
+          id: 'flow',
+          strategy: 'must-not-run',
+          hints: { render: 'flow' },
+          children: [{ id: 'leaf' }],
+        },
+      ],
+    };
+    const store = presetToStore({ ...TEST_PRESET, mechanics });
+    const tree = layoutTree(store, 'root', TEST_PRESET.viewport);
+    expect(tree.passes.map(({ id }) => id)).toEqual(['root']);
+    expect(tree.rects.has('flow')).toBe(true);
+    expect(tree.rects.has('leaf')).toBe(false);
+  });
+
+  it('initializes the inner floating layout with the same fully projected tiled items as layout', () => {
+    const mechanics: PresetNode = {
+      id: 'root',
+      strategy: 'wrapper',
+      children: [
+        {
+          id: 'float',
+          placement: { floating: true, x: 20, y: 20 },
+          hints: { preferredSize: { w: 70, h: 30 } },
+        },
+        {
+          id: 'tile',
+          placement: { share: { w: 0.25 } },
+          hints: { preferredSize: { w: 60, h: 40 } },
+        },
+      ],
+    };
+    const inner: LayoutStrategy<string[]> = {
+      name: 'tiled',
+      initialState: (items) => items.map(({ id }) => id),
+      layout: ({ items, state }) => {
+        expect(state).toEqual(['tile']);
+        expect(items).toMatchObject([
+          {
+            id: 'tile',
+            hints: { preferredSize: { w: 60, h: 40 } },
+            placement: { share: { w: 0.25 } },
+          },
+        ]);
+        return { placements: new Map(), affordances: [] };
+      },
+    };
+    const store = presetToStore({ ...TEST_PRESET, mechanics });
+    expect(
+      layoutTree(store, 'root', TEST_PRESET.viewport, { wrapper: floatingStrategy(inner) as never })
+        .passes,
+    ).toHaveLength(1);
+  });
+
+  it('keeps a published strategy, state, and options together until a throttled change publishes', () => {
+    const store = new Store({ clock: new FakeClock(), throttle: { notifyMs: 32 } });
+    const root = id('root');
+    store.registerNode(
+      createNode({ id: root, container: { strategyId: 'strip', config: { axis: 'x' } } }),
+    );
+    store.showNode(root);
+    store.setContainerState(root, 'old');
+    store.flushNow();
+    const calls: unknown[] = [];
+    const strategies = Object.fromEntries(
+      ['strip', 'grid'].map((name) => [
+        name,
+        {
+          name,
+          layout: ({ state, options }: { state: unknown; options: Record<string, unknown> }) => {
+            calls.push({ name, state, options });
+            return { placements: new Map(), affordances: [] };
+          },
+        },
+      ]),
+    );
+    store.setStrategy(root, 'grid');
+    store.updateContainerConfig(root, { cols: 2 });
+    store.setContainerState(root, 'new');
+    expect(store.getNodeTruth(root)?.container?.strategyId).toBe('grid');
+    layoutTree(store, root, TEST_PRESET.viewport, strategies);
+    store.flushNow();
+    layoutTree(store, root, TEST_PRESET.viewport, strategies);
+    expect(calls).toEqual([
+      { name: 'strip', state: 'old', options: { axis: 'x' } },
+      { name: 'grid', state: 'new', options: { axis: 'x', cols: 2 } },
+    ]);
+  });
+
   it('skips a hidden root together with all of its descendants', () => {
     const store = presetToStore(I3_PRESET);
     const root = I3_PRESET.mechanics.id;
@@ -381,9 +477,44 @@ describe('tree layout inputs', () => {
     );
     expect(() => presetToStore(preset)).not.toThrow();
   });
+
+  it('imports an empty i3 workspace as a usable split container', () => {
+    const preset = fromI3Layout({ type: 'workspace', layout: 'splith', nodes: [] }, TEST_PRESET);
+    expect(preset.mechanics).toMatchObject({
+      kind: 'zone',
+      strategy: 'strip',
+      config: { axis: 'x' },
+      children: [],
+    });
+    const store = presetToStore(preset);
+    expect(layoutTree(store, preset.mechanics.id, preset.viewport).passes).toHaveLength(1);
+  });
+
+  it('rejects a floating i3 container instead of tiling its descendants', () => {
+    expect(() =>
+      fromI3Layout(
+        {
+          type: 'workspace',
+          nodes: [
+            { name: 'Editor' },
+            { type: 'floating_con', name: 'Palette', nodes: [{ name: 'Colors' }] },
+          ],
+        },
+        TEST_PRESET,
+      ),
+    ).toThrow('fromI3Layout: floating container Palette is unsupported');
+  });
 });
 
 describe('Golden Layout configs', () => {
+  it('rejects a nested split in a stack received from saved JSON', () => {
+    const invalid = JSON.parse(
+      '{"root":{"type":"stack","id":"tools","content":[{"type":"row","content":[{"type":"component","title":"Log"}]}]}}',
+    );
+    expect(() => fromGoldenLayout(invalid, TEST_PRESET)).toThrow(
+      'fromGoldenLayout: stack tools can only contain components',
+    );
+  });
   it.each([
     ['70%', '1fr', [420, 180]],
     ['1fr', '2fr', [200, 400]],
@@ -552,6 +683,44 @@ describe('Golden Layout configs', () => {
 });
 
 describe('Dockview layouts', () => {
+  it('uses the parent extent to apportion omitted sizes, including in nested branches', () => {
+    const leaf = (name: string, size?: number) => ({
+      type: 'leaf' as const,
+      data: { id: name, views: [name] },
+      ...(size === undefined ? {} : { size }),
+    });
+    const preset = fromDockview(
+      {
+        grid: {
+          orientation: 'HORIZONTAL',
+          width: 1000,
+          height: 600,
+          root: {
+            type: 'branch',
+            data: [
+              leaf('tools', 200),
+              leaf('outline', 300),
+              { type: 'branch', data: [leaf('editor', 100), leaf('terminal', 200), leaf('logs')] },
+            ],
+          },
+        },
+        panels: {},
+      },
+      TEST_PRESET,
+    );
+    const { rects } = laidOut(preset);
+    expect(rectOf(rects, 'group-tools').w).toBeCloseTo(200);
+    expect(rectOf(rects, 'group-outline').w).toBeCloseTo(300);
+    expect(rectOf(rects, 'branch-0.2').w).toBeCloseTo(500);
+    for (const [id, height] of [
+      ['editor', 100],
+      ['terminal', 200],
+      ['logs', 300],
+    ] as const) {
+      expect(rectOf(rects, `group-${id}`).h).toBeCloseTo(height);
+    }
+  });
+
   const drop = {
     split: true,
     wrap: {
@@ -669,6 +838,26 @@ describe('Emacs side windows', () => {
   const order = (store: Store, parent: string) =>
     store.getContainerView(id(parent))?.childOrder.map(String);
   const pins = (store: Store, ids: string[]) => ids.map((n) => store.getPinnedIndex(id(n)));
+
+  it('reuses a side slot when a later buffer is displayed there', () => {
+    const preset = emacsFrame({
+      id: 'emacs-side-reuse',
+      viewport: TEST_PRESET.viewport,
+      left: [
+        { buffer: 'first', slot: 0, fraction: 0.4 },
+        { buffer: 'later', slot: 0 },
+        { buffer: 'neighbor', slot: 1 },
+      ],
+      right: [{ buffer: 'on-right', slot: 0 }],
+      main: { id: 'editor' },
+    });
+    const store = presetToStore(preset);
+    expect(order(store, 'side-left')).toEqual(['later', 'neighbor']);
+    expect(order(store, 'side-right')).toEqual(['on-right']);
+    expect(pins(store, ['later', 'neighbor'])).toEqual([0, 1]);
+    expect(store.getNode(id('first'))).toBeUndefined();
+    expect(rectOf(laidOut(preset, store).rects, 'side-left').w).toBeCloseTo(240);
+  });
 
   it('reserves distinct ids for repeated buffers and generated containers', () => {
     const preset = emacsFrame({
