@@ -39,7 +39,7 @@ export interface DropConfig {
   /** Select a grid cell instead of a child index. `true` selects vacant cells.
    *  `'displace'` also selects occupied cells in a compact grid. */
   cell?: boolean | 'displace';
-  /** Require a valid cell for a cell drop and refuse spans clipped at its edge. */
+  /** Require a valid cell and enough room for the pane’s requested span. */
   fit?: 'refuse';
   /** Under `split`, the pane a split drop places goes in a new container of
    *  this shape, as Golden Layout puts a dropped tab in a stack of its own. A

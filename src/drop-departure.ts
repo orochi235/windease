@@ -12,31 +12,36 @@ export function projectDeparture(store: Store, source: NodeId, destination?: Nod
       !group?.container ||
       (!group.container.autoPrune && !group.container.autoUnsplit) ||
       !group.membership ||
-      store.isLocked(parentId, 'destroy')
+      group.lock?.destroy
     )
       break;
-    const remaining = group.container.childOrder.filter((id) => !removed.has(id));
-    if (remaining.length === 0 && group.container.autoPrune) {
+    // A second remaining child rules out both forms of coalescence.
+    let soleChild: NodeId | undefined;
+    let multiple = false;
+    for (const id of group.container.childOrder) {
+      if (removed.has(id)) continue;
+      if (soleChild !== undefined) {
+        multiple = true;
+        break;
+      }
+      soleChild = id;
+    }
+    if (multiple) break;
+    if (soleChild === undefined && group.container.autoPrune) {
       removed.add(parentId);
       parentId = group.membership.parentId;
       continue;
     }
-    const survivor = remaining.length === 1 ? store.getNodeTruth(remaining[0]!) : undefined;
+    const survivor = soleChild === undefined ? undefined : store.getNodeTruth(soleChild);
     const membership = survivor?.membership;
     if (
       survivor &&
       membership &&
       group.container.autoUnsplit &&
-      !store.isLocked(parentId, 'dragOut') &&
-      !store.isLocked(group.membership.parentId, 'arrange')
+      !group.lock?.dragOut &&
+      !store.getNodeTruth(group.membership.parentId)?.lock?.arrange
     ) {
-      const placement = { ...membership.placement };
-      delete placement.cell;
-      delete placement.size;
-      delete placement.share;
-      delete placement.span;
-      delete placement.page;
-      delete placement.pinned;
+      // Unsplit clears the survivor's old placement and gives it the group's slot.
       replacement = {
         group,
         survivor: {
@@ -44,7 +49,7 @@ export function projectDeparture(store: Store, source: NodeId, destination?: Nod
           membership: {
             ...membership,
             parentId: group.membership.parentId,
-            placement: { ...placement, ...group.membership.placement },
+            placement: { ...group.membership.placement },
           },
         },
       };

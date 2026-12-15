@@ -150,6 +150,45 @@ describe('grid cell drop policy', () => {
     expect(preview?.placements).toEqual(committed.placements);
   });
 
+  it.each([{ cols: 3 }, { rows: 3 }])(
+    'refuses a finite requested span larger than the whole destination %j',
+    (span) => {
+      const source = { id: 'incoming', placement: { span } };
+      const options = { cols: 2, maxRows: 2, fill: false, cell: { w: 100, h: 100 } };
+      const input = {
+        items: [],
+        insertItem: source,
+        sourceId: source.id,
+        container,
+        point: { x: 10, y: 10 },
+      };
+      expect(gridStrategy.cellAt?.({ ...input, options })).toEqual({ col: 0, row: 0 });
+      expect(
+        gridStrategy.cellAt?.({
+          ...input,
+          options: { ...options, drop: { cell: true, fit: 'refuse' } },
+        }),
+      ).toBeUndefined();
+    },
+  );
+
+  it('allows an infinite span to fill its bounded axis in strict cell fit', () => {
+    const source = { id: 'wide', placement: { span: { cols: Infinity } } };
+    const options = {
+      cols: 2,
+      maxRows: 2,
+      fill: false,
+      cell: { w: 100, h: 100 },
+      drop: { cell: true, fit: 'refuse' },
+    };
+    const input = { items: [], insertItem: source, sourceId: source.id, options, container };
+    expect(gridStrategy.cellAt?.({ ...input, point: { x: 10, y: 10 } })).toEqual({
+      col: 0,
+      row: 0,
+    });
+    expect(gridStrategy.cellAt?.({ ...input, point: { x: 110, y: 10 } })).toBeUndefined();
+  });
+
   it('refuses clipping a fixed footprint at either edge when requested', () => {
     const options = { cols: 4, maxRows: 5, fill: false, cell: { w: 100, h: 100 } };
     const source = { id: 'widget', placement: { span: { cols: 3, rows: 3 } } };

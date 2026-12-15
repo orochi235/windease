@@ -7,11 +7,11 @@ export interface ChildSortEntry {
   order: number | undefined;
 }
 
-/** A custom sort callback for a parent preset. Receives the parent's observed
- *  children (with their optional `order`) plus the full current child id list
- *  (including imperative ones, in store order). Returns the FINAL ordered id
- *  list. Imperative ids it includes go where it put them; the ones it leaves
- *  out are appended in store order. */
+/** A custom sort callback for a parent preset. Receives its observed unpinned
+ *  JSX children with their optional `order`, plus all current child ids in
+ *  store order, including imperative and pinned children. Its returned ids
+ *  fill the unpinned slots. Pinned children keep their store slots and any
+ *  omitted unpinned ids fill the remaining slots in store order. */
 export type ChildSort = (
   observed: readonly ChildSortEntry[],
   currentChildIds: readonly NodeId[],

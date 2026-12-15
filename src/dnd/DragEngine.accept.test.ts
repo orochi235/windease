@@ -50,6 +50,117 @@ it('does not examine the source’s siblings when its parent cannot dissolve', (
   expect(projectDeparture(s, source, asNodeId('z2')).removed).toEqual(new Set([source]));
 });
 
+const DEPARTURE_ROOT = asNodeId('workspace');
+const DEPARTURE_GROUP = asNodeId('group');
+const DEPARTURE_TARGET = asNodeId('destination');
+const DEPARTURE_SOURCE = asNodeId('source');
+
+function departureStore(mode: 'autoPrune' | 'autoUnsplit', siblings: string[]) {
+  const store = new Store();
+  store.registerNode(
+    createNode({
+      id: DEPARTURE_ROOT,
+      container: { strategyId: 'desktop', config: {}, allowsPinning: true },
+    }),
+  );
+  store.registerNode(
+    createNode({
+      id: DEPARTURE_TARGET,
+      container: { strategyId: 'strip', config: {} },
+    }),
+  );
+  store.registerNode(
+    createNode({
+      id: DEPARTURE_GROUP,
+      parentId: DEPARTURE_ROOT,
+      placement: { x: 30, cell: { col: 1, row: 0 } },
+      container: { strategyId: 'strip', config: {}, allowsPinning: true, [mode]: true },
+    }),
+  );
+  for (const id of [DEPARTURE_SOURCE, ...siblings.map(asNodeId)]) {
+    store.registerNode(
+      createNode({
+        id,
+        parentId: DEPARTURE_GROUP,
+        placement: { layer: 'top', page: 1, size: { w: 70 }, custom: 'inner placement' },
+      }),
+    );
+    store.showNode(id);
+  }
+  store.showNode(DEPARTURE_GROUP);
+  return store;
+}
+
+describe('departure projection', () => {
+  it.each([
+    ['autoPrune', 'group', 'destroy'],
+    ['autoUnsplit', 'group', 'destroy'],
+    ['autoUnsplit', 'group', 'dragOut'],
+    ['autoUnsplit', 'parent', 'arrange'],
+  ] as const)('honors the %s %s %s lock during suspension', (mode, where, lock) => {
+    const store = departureStore(mode, mode === 'autoUnsplit' ? ['survivor'] : []);
+    store.setLock(where === 'group' ? DEPARTURE_GROUP : DEPARTURE_ROOT, { [lock]: true });
+
+    store.withLocksSuspended(() => {
+      const projected = projectDeparture(store, DEPARTURE_SOURCE, DEPARTURE_TARGET);
+      expect(projected.removed).toEqual(new Set([DEPARTURE_SOURCE]));
+      expect(projected.replacement).toBeUndefined();
+      store.moveNode(DEPARTURE_SOURCE, DEPARTURE_TARGET);
+    });
+
+    expect(store.getParentTruth(DEPARTURE_SOURCE)?.id).toBe(DEPARTURE_TARGET);
+    expect(store.getParentTruth(DEPARTURE_GROUP)?.id).toBe(DEPARTURE_ROOT);
+  });
+
+  it('stops reading source slots once two siblings will survive', () => {
+    const store = departureStore('autoUnsplit', ['first', 'second', 'unrelated']);
+    const realRead = store.getNodeTruth.bind(store);
+    const group = realRead(DEPARTURE_GROUP)!;
+    const container = group.container!;
+    const childOrder = new Proxy(container.childOrder, {
+      get(order, property, receiver) {
+        if (property === '3') throw new Error('read beyond two surviving siblings');
+        return Reflect.get(order, property, receiver);
+      },
+    });
+    const read = vi
+      .spyOn(store, 'getNodeTruth')
+      .mockImplementation((id) =>
+        id === DEPARTURE_GROUP
+          ? { ...group, container: { ...container, childOrder } }
+          : realRead(id),
+      );
+    try {
+      expect(projectDeparture(store, DEPARTURE_SOURCE, DEPARTURE_TARGET)).toEqual({
+        removed: new Set([DEPARTURE_SOURCE]),
+        replacement: undefined,
+      });
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it('uses the same outer placement and managed pin as the committed unsplit', () => {
+    const store = departureStore('autoUnsplit', ['survivor']);
+    const survivor = asNodeId('survivor');
+    store.setPinned(DEPARTURE_GROUP, 0);
+    store.setPinned(survivor, 1);
+
+    const { replacement } = projectDeparture(store, DEPARTURE_SOURCE, DEPARTURE_TARGET);
+    expect(replacement?.survivor.membership?.parentId).toBe(DEPARTURE_ROOT);
+    expect(replacement?.survivor.membership?.placement).toEqual({
+      x: 30,
+      cell: { col: 1, row: 0 },
+      pinned: 0,
+    });
+    store.moveNode(DEPARTURE_SOURCE, DEPARTURE_TARGET);
+
+    expect(store.getNodeTruth(DEPARTURE_GROUP)).toBeUndefined();
+    expect(store.getParentTruth(survivor)?.id).toBe(DEPARTURE_ROOT);
+    expect(store.getPlacement(survivor)).toEqual(replacement?.survivor.membership?.placement);
+  });
+});
+
 function at(rect: Rect, extra: Partial<DropTarget> = {}): DropTarget {
   return { bounds: () => rect, ...extra };
 }
