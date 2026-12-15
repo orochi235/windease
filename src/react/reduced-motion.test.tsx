@@ -184,7 +184,7 @@ it('suppresses settle movement until the final resize has painted', () => {
     act(() => result.current.setDraggingAffordanceId('resize'));
     expect(result.current.settleMs).toBe(0);
 
-    act(() => result.current.setDraggingAffordanceId(null));
+    act(() => result.current.setDraggingAffordanceId(null, true));
     expect(result.current.draggingAffordanceId).toBeNull();
     expect(result.current.settleMs).toBe(0);
     act(() => frames.shift()?.(16));

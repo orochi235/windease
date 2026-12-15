@@ -128,6 +128,13 @@ describe('a seam drag that ends without a pointerup', () => {
     fireEvent.lostPointerCapture(seam, { pointerId: 1 });
     expect(child(container).style.transition).toContain('200ms');
   });
+
+  it('keeps settling off when pointer-up applies a last resize sample', () => {
+    const { container, seam, store } = renderRow();
+    fireEvent.pointerUp(seam, { pointerId: 1, clientX: 130, clientY: 0 });
+    expect(store.getPlacement(asNodeId('a')).size).toEqual({ w: 130 });
+    expect(child(container).style.transition).toBe('');
+  });
 });
 
 describe('a laid-out Panel', () => {

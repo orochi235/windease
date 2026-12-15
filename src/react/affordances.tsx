@@ -79,7 +79,7 @@ export interface AffordanceLayerProps {
   hitPad: number;
   keyStep: number;
   tabStop: boolean;
-  onActiveChange: (id: string | null) => void;
+  onActiveChange: (id: string | null, finalResize?: boolean) => void;
   /** The node a release would destroy right now, or null. Optional: a host
    *  with no per-pane element to mark still gets the destroy. */
   onBuryArmChange?: (victimId: NodeId | null) => void;
@@ -193,13 +193,13 @@ export function AffordanceLayer({
   useLayoutEffect(() => {
     firstSeen.current = new Map(ordered.map((aff, index) => [aff.id, index]));
   }, [ordered]);
-  const reportActive = (key: string, id: string, active: boolean) => {
+  const reportActive = (key: string, id: string, active: boolean, finalResize?: boolean) => {
     const handles = activeIds.current;
     if (active) {
       handles.delete(key);
       handles.set(key, id);
     } else if (!handles.delete(key)) return;
-    onActiveChange([...handles.values()].at(-1) ?? null);
+    onActiveChange([...handles.values()].at(-1) ?? null, finalResize);
   };
   const reportArm = (handle: string, victim: NodeId | null) => {
     armedVictims.current.delete(handle);
@@ -393,7 +393,7 @@ export function AffordanceLayer({
             keyStep={keyStep}
             tabStop={tabStop}
             label={affordanceLabel(store, aff)}
-            onActiveChange={(active) => reportActive(key, aff.id, active)}
+            onActiveChange={(active, finalResize) => reportActive(key, aff.id, active, finalResize)}
             onBuryArmChange={onBuryArmChange}
             canBury={permitsBury}
             canCommitBury={permitsBuryCommit}
