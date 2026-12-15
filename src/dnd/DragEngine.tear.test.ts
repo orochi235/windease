@@ -127,6 +127,49 @@ describe('DragEngine — tear: float', () => {
     expect(s.getNodeTruth(id('a'))?.hints?.preferredSize).toEqual({ w: 342, h: 268 });
   });
 
+  it('does not tear against clipped bounds until its explicit frame is measured', () => {
+    const { s, e } = setup({ root: 'desktop' });
+    const source = id('a');
+    let frame: Rect | null = null;
+    e.addDropTarget(ROOT, { bounds: () => ROOT_BOX, frame: () => frame });
+    e.tryBegin(source);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover?.accepted).toBe(false);
+    e.drop();
+    expect(s.getParent(source)?.id).toBe(STACK);
+
+    frame = { ...ROOT_BOX, x: 20 };
+    e.tryBegin(source);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getPlacement(source)).toMatchObject({ x: 480, y: 150 });
+  });
+
+  it('lays out a torn tab with current measured content even when the measure object is reused', () => {
+    const measure = { w: 160, h: 80 };
+    const source = id('a');
+    const layout = vi.fn<typeof stackStrategy.layout>(({ items }) => {
+      const size = items.find((item) => item.id === source)?.natural ?? { w: 35, h: 25 };
+      return { placements: new Map([[source, { x: 0, y: 0, z: 0, ...size }]]), affordances: [] };
+    });
+    const { s, e } = setup({
+      stackLayout: layout,
+      naturalSizeOf: (parent, child) =>
+        parent === STACK && child === source ? measure : undefined,
+    });
+    s.setHints(source, { sizing: { w: 'content' } });
+    e.tryBegin(source);
+    e.updateHoverByPoint(500, 200);
+    expect(layout.mock.calls[0]?.[0].items.find((item) => item.id === source)?.natural).toEqual(
+      measure,
+    );
+    measure.w = 210;
+    e.drop();
+    expect(layout).toHaveBeenCalledTimes(2);
+    expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 210, h: 80 });
+  });
+
   it('uses the current configured size for cursorless admission and release', () => {
     const { s, e } = setup({ stackBounds: false, stackConfig: { tear: 'float' } });
     expect(e.tryBegin(id('a'))).toBe(true);
@@ -366,6 +409,22 @@ describe('DragEngine — tear: float', () => {
     expect(e.state()?.hover).toEqual({ targetId: ROOT, accepted: false, tear: true });
   });
 
+  it('does not write float placement if the destination changes strategy in transaction.begin', () => {
+    const { s, e } = setup({ root: 'desktop' });
+    const source = id('a');
+    const before = s.getPlacement(source);
+    e.tryBegin(source);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    s.events.on('transaction.begin', ({ label }) => {
+      if (label === 'floatNode') s.setStrategy(ROOT, 'strip');
+    });
+    e.drop();
+    expect(s.getParent(source)?.id).toBe(STACK);
+    expect(s.getPlacement(source)).toEqual(before);
+    expect(s.getNodeTruth(source)?.hints?.preferredSize).toBeUndefined();
+  });
+
   it('counts the torn tab as floating, so a tiling cap does not refuse it', () => {
     // The strip under the floats holds one pane already, at its cap of 2.
     const { s, e } = setup({ rootConfig: { maxItems: 2 } });
@@ -426,6 +485,20 @@ describe('DragEngine — docking back', () => {
     expect(commit).not.toHaveBeenCalled();
     expect(s.getParent(id('a'))?.id).toBe(ROOT);
     expect(s.getPlacement(id('a')).floating).toBe(true);
+  });
+
+  it('refuses docking from a controlled floating source without emitting an order change', () => {
+    const { s, e } = torn();
+    const source = id('a');
+    const commit = vi.fn();
+    e.registerOrderControl(ROOT, commit);
+    expect(e.tryBegin(source)).toBe(true);
+    e.updateHoverByPoint(150, 100);
+    expect(e.state()?.hover).toMatchObject({ targetId: STACK, accepted: false });
+    e.drop();
+    expect(commit).not.toHaveBeenCalled();
+    expect(s.getParent(source)?.id).toBe(ROOT);
+    expect(s.getPlacement(source).floating).toBe(true);
   });
 
   function ontoWindow() {

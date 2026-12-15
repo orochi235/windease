@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { projectDeparture } from '../drop-departure.js';
 import {
   asNodeId,
   configureTrace,
@@ -20,6 +21,28 @@ const exactlyTwoStrategy: LayoutStrategy<unknown, string, unknown> = {
 };
 
 const SQUARE: Rect = { x: 0, y: 0, z: 0, w: 100, h: 100 };
+
+it('does not examine the source’s siblings when its parent cannot dissolve', () => {
+  const s = fullStore();
+  const parent = asNodeId('z1');
+  const source = asNodeId('p');
+  const read = s.getNodeTruth.bind(s);
+  const original = read(parent)!;
+  vi.spyOn(s, 'getNodeTruth').mockImplementation((id) =>
+    id === parent
+      ? {
+          ...original,
+          container: {
+            ...original.container!,
+            get childOrder(): never {
+              throw new Error('regular source order was read');
+            },
+          },
+        }
+      : read(id),
+  );
+  expect(projectDeparture(s, source, asNodeId('z2')).removed).toEqual(new Set([source]));
+});
 
 function at(rect: Rect, extra: Partial<DropTarget> = {}): DropTarget {
   return { bounds: () => rect, ...extra };

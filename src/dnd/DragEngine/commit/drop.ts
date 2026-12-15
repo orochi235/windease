@@ -102,7 +102,13 @@ export function commitDrop(
   }
   const at = orderIndexFor(world, draggingId, hover.targetId, hover.asked);
   const from = dockingFromFor(world, draggingId, hover.targetId);
-  if (from && world.orderControls.has(hover.targetId)) return;
+  const sourceParent = store.getNodeTruth(draggingId)?.membership?.parentId;
+  if (
+    from &&
+    (world.orderControls.has(hover.targetId) ||
+      (sourceParent !== undefined && world.orderControls.has(sourceParent)))
+  )
+    return;
   if (
     commitControlled(
       store,

@@ -76,6 +76,10 @@ export function checkAccept(
           ? splitDockingFrom(world, draggingId, targetId)
           : dockingFromFor(world, draggingId, targetId, newStack);
       if (from) {
+        if (orderControls.has(parentId)) {
+          traceReject(targetId, `dock from a controlled parent`);
+          return false;
+        }
         if (orderControls.has(targetId)) {
           traceReject(targetId, `dock into a controlled parent`);
           return false;

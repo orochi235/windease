@@ -26,6 +26,10 @@ section below.
 
 ### Fixed
 
+- Drag previews follow live target and source lifetimes, visible scroll
+  bounds, and the slots preserved by stack and split drops. Tear and dock
+  drops validate the current container and use measured content sizes.
+
 - Strip seam drags stop when the next panes cannot give up width, snap to
   the nearest stepped position in overlap rows, and preserve content-sized
   siblings that did not resize. Scroll panes with no maximum can grow past

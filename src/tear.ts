@@ -171,6 +171,16 @@ export function floatNode(
   store.transact(() => {
     // Synchronous transaction.begin listeners may affect the move before its first write.
     const current = validate();
+    if (
+      current.parent.lifecycle !== before.parent.lifecycle ||
+      current.parent.container.strategyId !== before.parent.container.strategyId
+    ) {
+      throw new InvariantViolationError(
+        'float-target-changed',
+        `floatNode: destination ${parentId} changed before placement`,
+        { parentId, id },
+      );
+    }
     const { patch, state, release } =
       current.node === before.node &&
       current.parent === before.parent &&
