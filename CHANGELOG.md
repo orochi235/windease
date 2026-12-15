@@ -140,6 +140,8 @@ section below.
 - Raising a cascading Desktop pane keeps existing window positions.
   Workspace seams resize scaled roots in layout units. Overlapping reveal
   handles keep a pointer target, and keyboard reveal focuses the active tab.
+- Raising Desktop windows preserves a cascade position with only one saved
+  coordinate. Raising a tile keeps neighboring panes in the tiled layout.
 - Grid previews and drops share the same pin and hidden-gap rules. Gesture
   delivery drops stale previews and preserves equivalent reentrant offers.
 - Strict splits validate each pane's constraints against its actual slot and

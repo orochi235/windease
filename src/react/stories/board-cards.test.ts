@@ -112,4 +112,10 @@ describe('board artwork', () => {
     expect(motifFor('Gilded Ossuaries', '', false)).toBe(MOTIFS.ossuary);
     expect(motifFor('The Unbroken Ring', '', false)).toBe(MOTIFS.ring);
   });
+
+  it('recognizes standalone household nouns in themed card names', () => {
+    expect(motifFor('The Unlabeled Bottle', '', false)).toBe(MOTIFS.bottle);
+    expect(motifFor('Half A Bottle Of Something', '', false)).toBe(MOTIFS.bottle);
+    expect(motifFor('A Bucket Under The Leak', '', false)).toBe(MOTIFS.bucket);
+  });
 });
