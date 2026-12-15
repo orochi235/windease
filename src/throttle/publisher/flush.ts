@@ -152,7 +152,9 @@ function publishWave(
   }
 
   publishGlobals(s);
-  if (publishedCount > 0 || dirty.size === 0) {
+  // If an announcement triggered a nested drain of this wave, that drain
+  // already notified subscribers. An explicitly empty flush still notifies.
+  if (publishedCount > 0 || (entries.length === 0 && dirty.size === 0)) {
     trace('throttle', `flush: published ${publishedCount}, still held ${dirty.size}`);
     notify(s);
   }

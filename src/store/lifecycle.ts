@@ -112,12 +112,10 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
   });
   const reportPending = c.publisher.stageRegistration(id, node.membership?.parentId);
   const announceRegistration = () => {
-    if (c.nodes.get(id)?.lifecycle !== lifecycle) return;
-    c.store.events.emit('node.registered', { id });
     const registered = c.nodes.get(id);
-    if (registered?.lifecycle === lifecycle && registered.membership) {
-      showArrival(c, registered.membership.parentId, id, 'registered');
-    }
+    if (registered?.lifecycle !== lifecycle) return;
+    if (registered.membership) showArrival(c, registered.membership.parentId, id, 'registered');
+    if (c.nodes.get(id)?.lifecycle === lifecycle) c.store.events.emit('node.registered', { id });
   };
   if (focus?.state === 'focused') {
     withFocusNotifications(c, () => {

@@ -52,13 +52,14 @@ function serializeNode(
 /** Direct lifecycle destruction leaves the record and its links in truth. */
 function retainedNodes(store: Store, roots: readonly NodeId[]): Map<NodeId, Node> {
   const retained = new Map<NodeId, Node>();
-  const visit = (id: NodeId) => {
+  const stack = [...roots].reverse();
+  for (let id = stack.pop(); id !== undefined; id = stack.pop()) {
     const node = store.getNodeTruth(id);
-    if (!node || node.lifecycle.state === 'destroyed' || retained.has(id)) return;
+    if (!node || node.lifecycle.state === 'destroyed' || retained.has(id)) continue;
     retained.set(id, node);
-    for (const child of node.container?.childOrder ?? []) visit(child);
-  };
-  for (const root of roots) visit(root);
+    const children = node.container?.childOrder ?? [];
+    for (let index = children.length - 1; index >= 0; index--) stack.push(children[index]!);
+  }
   return retained;
 }
 
