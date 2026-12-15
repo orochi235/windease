@@ -1,0 +1,205 @@
+{
+ "run": 218,
+ "areas": [
+  {
+   "area": "store_3",
+   "ledgerCommit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+   "size": 9,
+   "batches": [
+    {
+     "n": 1,
+     "on": "b56095b90f9382a49dfdbfef877ce31c16be9f5e",
+     "defects": [
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D85",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/store/turn.ts"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/store/turn.ts",
+        "src/store/core.ts"
+       ]
+      },
+      {
+       "id": "D77",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D76",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/pinning.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] (scour): fixed eba7c41ef9 (guided)",
+       "sha": "eba7c41ef9"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] (scour): fixed eba7c41ef9 (guided)",
+       "sha": "eba7c41ef9"
+      },
+      {
+       "id": "D85",
+       "verdict": "fixed",
+       "line": "[D85] (scour): fixed eba7c41ef9 (guided)",
+       "sha": "eba7c41ef9"
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "[D84] (scour): fixed bec9e79b20 (guided)",
+       "sha": "bec9e79b20"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] (scour): fixed bec9e79b20 (guided)",
+       "sha": "bec9e79b20"
+      },
+      {
+       "id": "D77",
+       "verdict": "not fixed",
+       "line": "[D77] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D76",
+       "verdict": "not fixed",
+       "line": "[D76] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] (scour): fixed eba7c41ef9 (guided)",
+       "sha": "eba7c41ef9"
+      },
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "[D78] (scour): fixed eba7c41ef9 (guided)",
+       "sha": "eba7c41ef9"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour218-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 10,
+      "testFiles": {
+       "failed": 0,
+       "passed": 184,
+       "total": 184
+      },
+      "tip": "99f9226639a2d922e48eacc6a6945c6f92d84d2f"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 5.003216666666667,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "store_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 1,
+   "batches": [
+    {
+     "n": 1,
+     "on": "b56095b90f9382a49dfdbfef877ce31c16be9f5e",
+     "defects": [
+      {
+       "id": "D146",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D146",
+       "verdict": "not fixed",
+       "line": "[D146] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      }
+     ],
+     "commits": 5,
+     "branch": "scour218-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 10,
+      "testFiles": {
+       "failed": 0,
+       "passed": 184,
+       "total": 184
+      },
+      "tip": "99f9226639a2d922e48eacc6a6945c6f92d84d2f"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 5.003416666666666,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "b56095b90f9382a49dfdbfef877ce31c16be9f5e",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-15T15:44:46.690Z"
+}

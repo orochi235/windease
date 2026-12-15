@@ -5,7 +5,7 @@ Repeated blind reviews of the area `store_3` (3 files, 1085 lines) at the frozen
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.21. `skulkr scour report store_3` rewrites this file from the ledger.
+Stopped: D75 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.23. `skulkr scour report store_3` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -33,6 +33,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  16 | codex  |        8 |   4 |       55 |  33 |  11 |      101.4 |   46.4 |    28.5% | $0.57 |    $0.13 |     3.1 |
 |  17 | codex  |        4 |   0 |       55 |  32 |  11 |       98.8 |   43.8 |    26.7% | $0.44 |    $0.14 |     2.0 |
 |  18 | codex  |        3 |   0 |       55 |  32 |  10 |      103.4 |   48.4 |    26.2% | $0.45 |    $0.15 |     2.3 |
+|  19 | codex  |        4 |   4 |       59 |  36 |  10 |      120.4 |   61.4 |    28.6% | $0.52 |    $0.15 |     3.3 |
+|  20 | codex  |        5 |   3 |       62 |  37 |  12 |      116.2 |   54.2 |    28.2% | $0.51 |    $0.15 |     3.0 |
+|  21 | codex  |        6 |   3 |       65 |  39 |  11 |      130.8 |   65.8 |    28.5% | $0.50 |    $0.15 |     2.9 |
+|  22 | codex  |        4 |   0 |       65 |  37 |  13 |      115.3 |   50.3 |    26.1% | $0.51 |    $0.16 |     3.0 |
+|  23 | codex  |        6 |   2 |       67 |  38 |  13 |      120.1 |   53.1 |    25.8% | $0.49 |    $0.16 |     2.7 |
 
 ## Estimates
 
@@ -41,7 +46,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        22 |       62 |       18.0 |   42.4 |    23.9% |       – |
+| codex       | Chao2     |         5 |       12 |       16.8 |    4.8 |    19.2% |       – |
+| all sources | Chao2     |        27 |       74 |       23.0 |   48.1 |    24.0% |       – |
 
 ## Defects
 
@@ -122,3 +128,15 @@ Each source's column counts the occasions that found the defect.
 | D71 | A floating pane disappears when a stack or split wrapper takes its place                                                                                | src/store/wrap.ts:217 (stackNodes), src/store/wrap.ts:335 (splitInto)                  |    16 |     1 | medium   |
 | D72 | Stacking a hidden panel into an existing stack switches the stack to an unrelated tab                                                                   | src/store/wrap.ts:184 (stackNodes)                                                     |    16 |     3 | medium   |
 | D73 | Async store subscribers that reject produce unhandled promise rejections                                                                                | src/store/store.ts:90 (constructor)                                                    |    16 |     1 | medium   |
+| D74 | Creating a new stack ignores the active tab the caller asked for                                                                                        | src/store/wrap.ts:211 (stackNodes)                                                     |    19 |     3 | medium   |
+| D75 | A float hook can throw after a stack or split wrapper has already been inserted, leaving the wrap half-applied                                          | src/store/wrap.ts:246 (stackNodes), src/store/wrap.ts:441 (splitInto)                  |    19 |     5 | medium   |
+| D76 | If a provisional wrapper is destroyed as it becomes visible, it stays in its parent's child order                                                       | src/store/wrap.ts:227 (stackNodes), src/store/wrap.ts:388 (splitInto)                  |    19 |     5 | medium   |
+| D77 | A wrap can fail halfway when the source's automatic promotion targets a container that has been destroyed                                               | src/store/wrap.ts:83 (assertWrapAllowed), src/store/wrap.ts:493 (moveIntoWrapper)      |    19 |     1 | low      |
+| D78 | Inheriting a pin clamped to the tail slot can reverse the order of the surviving pinned siblings                                                        | src/store/wrap.ts:637 (restoreWrappedSlot)                                             |    20 |     1 | medium   |
+| D79 | Splitting a pinned tab that is active by default switches the outer stack's active tab to its neighbor                                                  | src/store/wrap.ts:531 (transferWrappedSelection)                                       |    20 |     1 | medium   |
+| D80 | When a floating pane is wrapped after its parent changes layout strategy, the wrap writes the old strategy's state                                      | src/store/wrap.ts:441 (splitInto), src/store/wrap.ts:246 (stackNodes)                  |    20 |     2 | medium   |
+| D81 | A strict split can accept panes that no longer fit once wrapper callbacks have run, because the fit check is not repeated after them                    | src/store/wrap.ts:381 (splitInto)                                                      |    21 |     2 | medium   |
+| D82 | A nested tick can call the easing callback again while that same callback is still running                                                              | src/store/turn.ts:82 (tick)                                                            |    21 |     1 | low      |
+| D83 | A strict split loses the measured width of the slot it replaces                                                                                         | src/store/wrap.ts:386 (splitInto)                                                      |    21 |     2 | medium   |
+| D84 | A clock tick fired during transaction begin can lose an immediate retarget of a turn                                                                    | src/store/turn.ts:27 (turnTo)                                                          |    23 |     1 | low      |
+| D85 | Restoring an unpinned wrapper's slot can move it past a trailing sibling                                                                                | src/store/wrap.ts:627 (restoreWrappedSlot)                                             |    23 |     1 | medium   |
