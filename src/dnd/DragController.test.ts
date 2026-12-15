@@ -312,6 +312,120 @@ describe('DragController', () => {
     },
   );
 
+  it.each([false, true])(
+    'clips an absolute target only within its containing block (established=%s)',
+    (contained) => {
+      const store = buildStore();
+      const controller = new DragController(store);
+      const outer = makeFakeElement(0, 0, 250, 150);
+      const clip = Object.assign(makeFakeElement(0, 0, 100, 100), {
+        clientLeft: 0,
+        clientTop: 0,
+        clientWidth: 100,
+        clientHeight: 100,
+        parentElement: outer,
+      });
+      const target = Object.assign(makeFakeElement(125, 0, 100, 100), {
+        parentElement: clip,
+        ownerDocument: {
+          defaultView: {
+            getComputedStyle: (el: Element) => ({
+              position:
+                el === target ? 'absolute' : el === outer || contained ? 'relative' : 'static',
+              overflow: el === clip ? 'hidden' : 'visible',
+            }),
+          },
+        },
+      });
+      controller.registerDropTarget(asNodeId('z2'), target, { scrollEl: clip });
+      controller.tryBegin(asNodeId('p'));
+      controller.drop({ x: 150, y: 50 });
+      expect(store.getParentTruth(asNodeId('p'))?.id).toBe(contained ? 'z1' : 'z2');
+    },
+  );
+
+  it.each(['ltr', 'rtl'])(
+    'keeps fractional edge scrolling active in a row-reverse scroller (%s)',
+    (direction) => {
+      const frames: (() => void)[] = [];
+      vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+      vi.stubGlobal('cancelAnimationFrame', () => {});
+      const controller = new DragController(buildStore());
+      const reversed = direction === 'ltr';
+      let left = 0;
+      const scroller = Object.assign(makeFakeElement(0, 0, 150, 150), {
+        clientLeft: 0,
+        clientTop: 0,
+        clientWidth: 150,
+        clientHeight: 150,
+        scrollWidth: 500,
+        scrollHeight: 150,
+        scrollTop: 0,
+        ownerDocument: {
+          defaultView: {
+            HTMLElement: Object,
+            getComputedStyle: () => ({
+              display: 'flex',
+              direction,
+              width: 'auto',
+              height: 'auto',
+              flexDirection: 'row-reverse',
+            }),
+          },
+        },
+      });
+      Object.defineProperty(scroller, 'scrollLeft', {
+        get: () => left,
+        set: (value: number) => {
+          const offset = Math.round(value) || 0;
+          left = reversed ? Math.min(0, offset) : Math.max(0, offset);
+        },
+      });
+      controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
+      expect(controller.tryBegin(asNodeId('p'))).toBe(true);
+      controller.updateHoverByPoint(reversed ? 47 : 103, 75);
+      frames.shift()?.();
+      expect(controller.state()?.hover?.targetId).toBe('z2');
+      expect(left).toBe(0);
+      frames.shift()?.();
+      expect(left).toBe(reversed ? -1 : 1);
+      controller.cancel();
+    },
+  );
+
+  it('moves the edge-scroll offset immediately despite smooth scrolling', () => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const controller = new DragController(buildStore());
+    let top = 0;
+    const scrollTo = vi.fn(({ top: next, behavior }: ScrollToOptions) => {
+      if (behavior === 'instant' && next !== undefined) top = next;
+    });
+    const scroller = Object.assign(makeFakeElement(0, 0, 150, 150), {
+      clientLeft: 0,
+      clientTop: 0,
+      clientWidth: 150,
+      clientHeight: 150,
+      scrollWidth: 150,
+      scrollHeight: 500,
+      scrollLeft: 0,
+      scrollTo,
+    });
+    Object.defineProperty(scroller, 'scrollTop', {
+      get: () => top,
+      set: () => {},
+    });
+    controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
+    controller.tryBegin(asNodeId('p'));
+    controller.updateHoverByPoint(75, 140);
+    frames.shift()?.();
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: expect.any(Number), behavior: 'instant' });
+    expect(top).toBeGreaterThan(0);
+    controller.cancel();
+  });
+
   it('does not edge-scroll an ancestor registered in a different document', () => {
     const frames: (() => void)[] = [];
     vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
