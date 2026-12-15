@@ -18,6 +18,7 @@ export function dropStack(
   id: NodeId,
   stackConfig: Record<string, unknown> | undefined,
   from?: LayoutStrategy<unknown, string, unknown>,
+  admit?: () => boolean,
 ): void {
   try {
     const options = { id, ...(stackConfig ? { config: stackConfig } : {}) };
@@ -28,11 +29,16 @@ export function dropStack(
       };
       const dock = prepareDock(store, draggingId, destination(), from);
       store.transact(() => {
+        if (admit?.() === false) return;
         dock.recheck(destination());
         const move = { ...options, [APPLY_DOCK_METADATA]: dock.applyMetadata };
         store.stackNodes(draggingId, ontoId, move);
         dock.release();
       }, 'dockStack');
+    } else if (admit) {
+      store.transact(() => {
+        if (admit()) store.stackNodes(draggingId, ontoId, options);
+      }, 'stackNodes');
     } else {
       store.stackNodes(draggingId, ontoId, options);
     }
@@ -55,6 +61,7 @@ export interface SplitDrop {
   wrapId: () => NodeId;
   splitConfig: Record<string, unknown> | undefined;
   from?: LayoutStrategy<unknown, string, unknown>;
+  admit?: () => boolean;
 }
 
 /** The geometry a split-drop wrapper carries from the pane inside it. */
@@ -117,6 +124,7 @@ export function dropSplit(store: Store, d: SplitDrop): void {
         ? prepareDock(store, d.draggingId, wrapper, d.from)
         : undefined;
     store.transact(() => {
+      if (d.admit?.() === false) return;
       assertDestination();
       assertWrapperAvailable();
       dock?.recheck();

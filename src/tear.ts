@@ -467,6 +467,79 @@ export function dockPlacementFor(
   return { patch, record: saved?.record };
 }
 
+function carriesFloat(keys: readonly string[], placement: Readonly<Record<string, unknown>>) {
+  return (
+    readFloatSizeRecord(placement) !== undefined ||
+    keys.some((key) => key !== 'page' && Object.hasOwn(placement, key))
+  );
+}
+
+function wrapSize(incumbent: LayoutItem, position?: Size): Size | undefined {
+  return (
+    tearSizeOf(incumbent) ??
+    incumbent.natural ??
+    incumbent.hints?.preferredSize ??
+    (position ? { w: position.w, h: position.h } : undefined)
+  );
+}
+
+/** The outer placement and size adjustments shared with drag acceptance. */
+export function floatWrapProjection(store: Store, ontoId: NodeId) {
+  const pane = store.getNodeTruth(ontoId);
+  const context = floatContext(store, ontoId);
+  const hook = context?.strategy.float;
+  if (!pane || !context || !hook) return undefined;
+  const placement = pane.membership?.placement ?? {};
+  const recordKey = readFloatSizeRecord(placement)?.key;
+  const { parent, strategy, viewport, natural } = context;
+  const incumbent =
+    projectFloatItems(store, [pane], (id) => natural?.get(id))[0] ?? nodeToLayoutItem(pane);
+  const options = (parent.container?.config ?? {}) as Record<string, unknown>;
+  const explicit = carriesFloat(hook.keys, placement);
+  if (hook.replace) {
+    return explicit || hook.floats?.(incumbent, options)
+      ? { recordKey, size: wrapSize(incumbent) }
+      : { recordKey };
+  }
+  let size = explicit ? wrapSize(incumbent) : undefined;
+  if (!size && viewport && hook.release && (explicit || hook.keys.length === 0)) {
+    const items = projectFloatItems(store, store.getChildrenTruth(parent.id), (id) =>
+      natural?.get(id),
+    );
+    const state = containerStateFor(store, parent.id, strategy, { items, options });
+    if (explicit || hook.release({ id: ontoId, state }) !== state) {
+      size = wrapSize(
+        incumbent,
+        strategy.layout({ items, options, container: viewport, state }).placements.get(ontoId),
+      );
+    }
+  }
+  return { recordKey, size };
+}
+
+function wrapDock(store: Store, id: NodeId, clearSplitSizes: boolean) {
+  const from = floatContext(store, id);
+  const keys = from?.strategy.float?.keys;
+  const placement = store.getNodeTruth(id)?.membership?.placement;
+  if (!from || !keys || !placement || (keys.length > 0 && !carriesFloat(keys, placement))) {
+    return undefined;
+  }
+  const { record, patch } = dockPlacementFor(store, id, from.strategy);
+  if (clearSplitSizes) delete patch.size;
+  return { from, record, patch };
+}
+
+/** Validate pane-local float cleanup before the replacement can write it. */
+export function assertFloatWrapPlacement(
+  store: Store,
+  id: NodeId,
+  clearSplitSizes: boolean,
+  opts?: MutateOptions,
+): void {
+  const dock = wrapDock(store, id, clearSplitSizes);
+  if (dock) store.assertPlacementPatch(id, dock.patch, opts);
+}
+
 /** Move a floating parent's slot to its wrapper and clear pane-local float metadata. */
 export function prepareFloatWrap(
   store: Store,
@@ -480,9 +553,6 @@ export function prepareFloatWrap(
   const hook = context?.strategy.float;
   const placement = pane?.membership?.placement ?? {};
   const record = readFloatSizeRecord(placement);
-  const carriesFloat = (keys: readonly string[], data: Readonly<Record<string, unknown>>) =>
-    readFloatSizeRecord(data) !== undefined ||
-    keys.some((key) => key !== 'page' && Object.hasOwn(data, key));
   let size: Size | undefined;
   let replaceSlot: (() => void) | undefined;
   if (pane && context && hook) {
@@ -522,11 +592,7 @@ export function prepareFloatWrap(
     };
     const next = moveSlot(seeded);
     if (hasFloat || next !== undefined) {
-      size =
-        tearSizeOf(incumbent) ??
-        incumbent.natural ??
-        incumbent.hints?.preferredSize ??
-        (position ? { w: position.w, h: position.h } : undefined);
+      size = wrapSize(incumbent, position);
       if (next !== undefined) {
         replaceSlot = () => {
           if (!isCurrent()) return;
@@ -542,14 +608,9 @@ export function prepareFloatWrap(
 
   const wrapped = sourceId === ontoId ? [ontoId] : [sourceId, ontoId];
   const dock = wrapped.flatMap((id) => {
-    const from = floatContext(store, id);
-    const keys = from?.strategy.float?.keys;
-    const placement = store.getNodeTruth(id)?.membership?.placement;
-    if (!from || !keys || !placement || (keys.length > 0 && !carriesFloat(keys, placement))) {
-      return [];
-    }
-    const { record, patch } = dockPlacementFor(store, id, from.strategy);
-    if (clearSplitSizes) delete patch.size;
+    const preparation = wrapDock(store, id, clearSplitSizes);
+    if (!preparation) return [];
+    const { from, patch, record } = preparation;
     store.assertPlacementPatch(id, patch, { force: true });
     const release = prepareRelease(store, id, from.parent.id, wrapperId, from.strategy, {
       force: true,

@@ -80,6 +80,8 @@ export type AcceptPolicy = (ctx: AcceptContext) => boolean | undefined;
  * after edge scrolling changes the target's geometry.
  */
 export interface DropTarget {
+  /** Whether this registration can supply geometry for the active pointer. */
+  present?(): boolean;
   /** Where the target is, in the space the host samples cursors in. Null while
    *  the target has no geometry — it is skipped. */
   bounds(): Rect | null;

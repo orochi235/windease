@@ -140,6 +140,7 @@ describe('resolveMove — within one parent', () => {
       kind: 'reorder',
       id: id('b'),
       parentId: id('z'),
+      fromAt: 1,
       at: 2,
       occupant: id('c'),
     });
@@ -152,6 +153,7 @@ describe('resolveMove — within one parent', () => {
       kind: 'reorder',
       id: id('b'),
       parentId: id('z'),
+      fromAt: 1,
       at: 0,
       occupant: id('a'),
     });
@@ -169,6 +171,7 @@ describe('resolveMove — within one parent', () => {
       kind: 'reorder',
       id: id('b'),
       parentId: id(''),
+      fromAt: 1,
       at: 2,
       occupant: id('c'),
     });
@@ -217,6 +220,30 @@ describe('resolveMove — within one parent', () => {
     const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry })!;
     expect(plan).toMatchObject({ kind: 'reorder', occupant: id('c'), target: id('b') });
     store.hideNode(id('b'));
+    applyMove(store, plan);
+    expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+  });
+
+  it('expires a reorder when the source moved to the other side of its anchor', () => {
+    const { store, geometry } = row();
+    const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry })!;
+    expect(plan).toMatchObject({ fromAt: 0, at: 1, occupant: id('b') });
+    store.setChildOrder(id('z'), ['c', 'b', 'a'].map(id));
+    const commit = vi.fn();
+    applyMove(store, plan, { orderControlFor: () => commit });
+    applyMove(store, plan);
+    expect(commit).not.toHaveBeenCalled();
+    expect(order(store, 'z')).toEqual(['c', 'b', 'a']);
+  });
+
+  it('expires a pin-routed reorder when releasing the pin opens the earlier slot', () => {
+    const { store, geometry } = row();
+    const input = { store, from: id('a'), direction: 'right' as const, geometry };
+    store.setPinned(id('b'), 1);
+    const plan = resolveMove(input)!;
+    expect(plan).toMatchObject({ fromAt: 0, at: 2, target: id('b') });
+    store.unpin(id('b'));
+    expect(resolveMove(input)).toMatchObject({ at: 1 });
     applyMove(store, plan);
     expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
   });
@@ -381,6 +408,56 @@ describe('resolveMove — across parents', () => {
     store.hideNode(id('b'));
     applyMove(store, plan);
     expect(store.getParentTruth(id('b'))?.id).toBe(id('z1'));
+  });
+
+  it('ignores a deferred transfer after the source group hides', () => {
+    const { store, geometry } = twoZones();
+    store.registerNode(
+      createNode({
+        id: id('group'),
+        parentId: id('z1'),
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.showNode(id('group'));
+    store.moveNode(id('b'), id('group'));
+    const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry })!;
+    expect(plan).toMatchObject({ kind: 'reparent', parentId: id('z2') });
+    store.hideNode(id('group'));
+    expect(store.getNodeTruth(id('b'))?.lifecycle.state).toBe('visible');
+    applyMove(store, plan);
+    expect(store.getParentTruth(id('b'))?.id).toBe(id('group'));
+  });
+
+  it('ignores a deferred transfer after its destination stack shows a different tab', () => {
+    const { store, geometry } = twoZones();
+    store.setStrategy(id('z2'), 'stack');
+    store.setActiveChild(id('z2'), id('c'));
+    const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry })!;
+    expect(plan).toMatchObject({ kind: 'reparent', occupant: id('c') });
+    store.setActiveChild(id('z2'), id('d'));
+    expect(store.getNodeTruth(id('c'))?.lifecycle.state).toBe('visible');
+    applyMove(store, plan);
+    expect(store.getParentTruth(id('b'))?.id).toBe(id('z1'));
+  });
+
+  it('advertises the final transfer slot after the source group prunes', () => {
+    const { store, geometry } = row();
+    store.registerNode(
+      createNode({
+        id: id('group'),
+        parentId: id('z'),
+        container: { strategyId: 'strip', config: {}, autoPrune: true },
+      }),
+    );
+    store.showNode(id('group'));
+    store.moveNode(id('b'), id('group'));
+    store.setChildOrder(id('z'), ['group', 'a', 'c'].map(id));
+    const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry })!;
+    expect(plan).toMatchObject({ kind: 'reparent', at: 1, anchorAt: 2, occupant: id('c') });
+    applyMove(store, plan);
+    expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+    expect(store.getNodeTruth(id('group'))).toBeUndefined();
   });
 
   it('does not consult a dormant strategy when moving into a CSS-flow zone', () => {

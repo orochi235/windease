@@ -132,6 +132,32 @@ describe('reconcile decisions, with no binding present', () => {
       expect(config(s)).toEqual({ inner: { gap: 12 } });
     });
 
+    it('replaces a live scalar with the full object declaration and no old deletion markers', () => {
+      const s = build();
+      const previous = { gap: 8, headerSize: 24 };
+      reconcileContainerConfig(s, Z, previous, undefined);
+      s.updateContainerConfig(Z, 'compact');
+      reconcileContainerConfig(s, Z, { gap: 8 }, previous);
+      expect(config(s)).toStrictEqual({ gap: 8 });
+    });
+
+    it('switches to flat options and carries over gesture keys that have no flat owner', () => {
+      const s = build();
+      const previous = { inner: { resizable: false, gap: 4 } };
+      reconcileContainerConfig(s, Z, previous, undefined);
+      s.updateContainerConfig(Z, {
+        inner: { resizable: false, gap: 4, tracks: { cols: [120, 80] }, rows: 4, cols: 2 },
+        rows: 6,
+      });
+      reconcileContainerConfig(s, Z, { resizable: true, cols: 3 }, previous);
+      expect(config(s)).toStrictEqual({
+        resizable: true,
+        cols: 3,
+        rows: 6,
+        tracks: { cols: [120, 80] },
+      });
+    });
+
     it('reconciles regular expression patterns and flags without rewriting equal filters', () => {
       const s = build();
       let declared = reconcileContainerConfig(s, Z, { filter: /^inbox/ }, {});

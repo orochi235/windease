@@ -29,6 +29,18 @@ section below.
 
 ### Fixed
 
+- Drag targets use geometry from the pointer's document, reject hits outside
+  paint-containment clips, and release a standalone drag on window blur.
+  Hidden targets stop edge scrolling.
+- Moves, stacks, and splits recheck drop admission after transaction observers.
+  Wrap previews account for floating size and placement, resize locks, and
+  controlled outer orders. Collapse policies evaluate tear admission at the
+  current pointer.
+- Keyboard move previews account for source-group pruning. Pending moves expire
+  when source order, pin routing, or pane visibility changes.
+- Strategy config changes preserve independently resized tracks. Wrapper
+  projections distinguish temporary slots from similarly named departing panes.
+
 - In a flow container whose config sets `raise`, a raise no longer moves the
   pane to the end of `childOrder`; it writes the pane's placement `rank`, and
   the pane's `z-index` comes from that. `childOrder` stays the on-screen order,

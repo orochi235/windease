@@ -40,7 +40,35 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
         merged[key] = typeof value === 'function' ? value.bind(layer) : value;
     }
   }
-  return merged as never as DropTarget;
+  const target = merged as unknown as DropTarget;
+  if (!layers.some((layer) => layer.present)) return target;
+
+  const newestFirst = [...layers].reverse();
+  const geometry = () => newestFirst.find((layer) => layer.present?.() ?? true);
+  return {
+    ...target,
+    present: () => geometry() !== undefined,
+    bounds: () => geometry()?.bounds() ?? null,
+    get frame() {
+      const layer = geometry();
+      return layer?.frame?.bind(layer);
+    },
+    get contentPoint() {
+      const layer = geometry();
+      return layer?.contentPoint?.bind(layer);
+    },
+    get scale() {
+      const layer = geometry();
+      return layer?.scale?.bind(layer);
+    },
+    get depth() {
+      const layer = geometry();
+      return layer?.depth?.bind(layer);
+    },
+    get scroll() {
+      return geometry()?.scroll;
+    },
+  } as DropTarget;
 }
 
 function contains(r: Rect, x: number, y: number): boolean {

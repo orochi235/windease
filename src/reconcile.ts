@@ -107,7 +107,11 @@ export function reconcileContainerConfig(
     return prev;
   }
   const current = store.getNodeTruth(id)?.container?.config;
-  store.updateContainerConfig(id, configPatch(next, prev, current));
+  const update =
+    isRecord(next) && !isRecord(current)
+      ? Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined))
+      : configPatch(next, prev, current);
+  store.updateContainerConfig(id, update);
   return next;
 }
 
@@ -123,6 +127,11 @@ function configPatch(next: unknown, prev: unknown, current?: unknown): unknown {
     const value = Object.hasOwn(declared, key) ? declared[key] : undefined;
     if (Object.hasOwn(before, key) && sameConfig(value, before[key])) continue;
     const live = isRecord(current) ? current[key] : undefined;
+    if (key === 'inner' && value === undefined && Object.hasOwn(before, key)) {
+      // A remaining inner bag would still override the new flat declaration.
+      patch.inner = undefined;
+      continue;
+    }
     if (
       (key === 'tracks' || key === 'inner') &&
       (value === undefined || isRecord(value)) &&
@@ -143,6 +152,22 @@ function configPatch(next: unknown, prev: unknown, current?: unknown): unknown {
       patch[key] = value === undefined && Object.keys(edited).length === 0 ? undefined : edited;
     } else {
       patch[key] = value;
+    }
+  }
+  if (Object.hasOwn(patch, 'inner') && patch.inner === undefined && isRecord(current)) {
+    const previousInner = Object.hasOwn(before, 'inner') ? before.inner : undefined;
+    const liveInner = Object.hasOwn(current, 'inner') ? current.inner : undefined;
+    if (isRecord(liveInner)) {
+      for (const [field, value] of Object.entries(liveInner)) {
+        if (
+          field !== 'inner' &&
+          !(isRecord(previousInner) && Object.hasOwn(previousInner, field)) &&
+          !Object.hasOwn(declared, field) &&
+          !Object.hasOwn(current, field)
+        ) {
+          patch[field] = value;
+        }
+      }
     }
   }
   return patch;

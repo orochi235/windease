@@ -28,6 +28,9 @@ export interface MoveOptions extends MutateOptions {
 export const FILL_NEW_WRAPPER = Symbol('fillNewWrapper');
 /** Keep these source containers intact while filling a replacement wrapper. */
 export const KEEP_REPLACED_SLOT_PARENT = Symbol('keepReplacedSlotParent');
+/** Recheck drag admission inside the move's transaction. */
+export const ADMIT_MOVE = Symbol('admitMove');
+
 /** Stack operations own activation even when the normal drop policy is unset. */
 export const STACK_ARRIVAL = Symbol('stackArrival');
 
@@ -43,6 +46,7 @@ export type GroupReplacementMoveOptions = MoveOptions & {
 };
 
 export type WrapperMoveOptions = MoveOptions & {
+  [ADMIT_MOVE]?: () => boolean;
   [APPLY_DOCK_METADATA]?: ((id: NodeId) => void) | undefined;
   [CHECK_MOVE_DESTINATION]?: () => void;
   [FILL_NEW_WRAPPER]?: NodeId;

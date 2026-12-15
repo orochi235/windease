@@ -12,6 +12,7 @@ import {
   stageMembershipReplacement,
 } from '../core.js';
 import {
+  ADMIT_MOVE,
   APPLY_DOCK_METADATA,
   CHECK_MOVE_DESTINATION,
   FILL_NEW_WRAPPER,
@@ -49,6 +50,7 @@ function moveOne(
   at: number | undefined,
   opts: WrapperMoveOptions | undefined,
 ): void {
+  if (opts?.[ADMIT_MOVE]?.() === false) return;
   const node = requireNode(c, id);
   if (!node.membership) {
     throw new InvariantViolationError('move-unparented', `cannot move unparented node ${id}`, {
