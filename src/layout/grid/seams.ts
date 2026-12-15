@@ -62,7 +62,8 @@ function seamAt(
       return undefined;
     let changing = i;
     let shift = 0;
-    if (alignment === 'end' && shareCount === 0) {
+    const slack = usable - along.length(0, used);
+    if (alignment === 'end' && shareCount === 0 && slack > 0) {
       // The leading edge moves with the width; the next track's far edge stays put.
       const next = tracks[i + 1];
       if (i + 1 >= used || !next || !('px' in next) || held?.[i + 1] !== undefined) {
@@ -75,7 +76,7 @@ function seamAt(
     const min = Math.min(MIN_TRACK, width);
     const room =
       shift < 0
-        ? width + Math.max(0, usable - along.length(0, used))
+        ? width + slack
         : cfg.overflowMode === 'scroll'
           ? usable
           : usable -
@@ -268,7 +269,9 @@ export function draggedTracks(
     const px =
       target !== undefined && pixelCenterAt
         ? pixelExtentAt(target, seam, pixelCenterAt)
-        : clampTrack(seam, Math.round(seam.shift < 0 ? seam.now - delta : want));
+        : pixelCenterAt && (axis === 'cols' ? cfg.justify : cfg.align) === 'end'
+          ? pixelExtentAt(seam.center + delta, seam, pixelCenterAt)
+          : clampTrack(seam, Math.round(seam.shift < 0 ? seam.now - delta : want));
     if (px === track.px) return undefined;
     out[seam.track] = px;
   } else {
