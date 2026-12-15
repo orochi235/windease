@@ -164,6 +164,13 @@ function ancestorDepth(el: Element): number {
   return n;
 }
 
+interface DropElementRegistration {
+  el: Element;
+  scrollElement: (() => Element | null) | undefined;
+  edgeScroll: EdgeScrollOptions | undefined;
+  clearScroll(owner?: DropElementRegistration): void;
+}
+
 /**
  * The DOM host for `DragEngine`: element rects instead of `bounds()`, window
  * listeners for the gestures the handle can miss, `data-drop-*` attributes for
@@ -183,14 +190,7 @@ export class DragController {
    */
   readonly splitConfig: Record<string, unknown> | undefined;
   private readonly engine: DragEngine;
-  private readonly elements = new Map<
-    NodeId,
-    {
-      el: Element;
-      scrollElement: (() => Element | null) | undefined;
-      edgeScroll: EdgeScrollOptions | undefined;
-    }[]
-  >();
+  private readonly elements = new Map<NodeId, DropElementRegistration[]>();
   private stamped: Element | null = null;
   private unbindEscape: (() => void) | null = null;
   private unbindRelease: (() => void) | null = null;
@@ -275,11 +275,20 @@ export class DragController {
     const layers = this.elements.get(id) ?? [];
     const scroll = options?.scrollEl;
     const scrollElement = typeof scroll === 'function' ? scroll : scroll ? () => scroll : undefined;
-    const registration = {
+    let lastScroll: { layer: DropElementRegistration; box: Element } | undefined;
+    let heldX = 0;
+    let heldY = 0;
+    const registration: DropElementRegistration = {
       el,
       scrollElement,
       get edgeScroll() {
         return options?.edgeScroll;
+      },
+      clearScroll(owner) {
+        if (owner !== undefined && lastScroll?.layer !== owner) return;
+        lastScroll = undefined;
+        heldX = 0;
+        heldY = 0;
       },
     };
     layers.push(registration);
@@ -293,9 +302,6 @@ export class DragController {
       return null;
     };
     const scrollingElement = () => scrollingLayer()?.box;
-    let lastScroll: Element | null = null;
-    let heldX = 0;
-    let heldY = 0;
     const off = this.engine.addDropTarget(id, {
       bounds: () => {
         // Pointer samples belong to the grip's viewport. A portal may
@@ -319,13 +325,13 @@ export class DragController {
         },
         // The rate is in screen pixels; the scroller moves in layout pixels.
         by: (dx, dy) => {
-          const box = scrollingElement();
-          if (!box) return false;
+          const scroll = scrollingLayer();
+          if (!scroll) return false;
+          const { layer, box } = scroll;
           const local = toLayoutDelta(dx, dy, elementScale(box));
-          if (box !== lastScroll) {
-            lastScroll = box;
-            heldX = 0;
-            heldY = 0;
+          if (layer !== lastScroll?.layer || box !== lastScroll.box) {
+            registration.clearScroll();
+            lastScroll = scroll;
           }
           const x = scrollAxis(box, 'x', local.dx, heldX);
           const y = scrollAxis(box, 'y', local.dy, heldY);
@@ -343,6 +349,8 @@ export class DragController {
       const at = layers.indexOf(registration);
       if (at < 0) return;
       layers.splice(at, 1);
+      registration.clearScroll();
+      for (const remaining of layers) remaining.clearScroll(registration);
       if (layers.length === 0) this.elements.delete(id);
       off();
       this.reflectHover(this.engine.state());

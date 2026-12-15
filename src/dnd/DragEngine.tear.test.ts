@@ -30,6 +30,7 @@ const ROOT_BOX: Rect = { x: 100, y: 50, z: 0, w: 600, h: 400 };
 const STACK_BOX: Rect = { x: 100, y: 50, z: 0, w: 200, h: 300 };
 
 interface Setup {
+  store?: Store;
   root?: string;
   rootConfig?: Record<string, unknown>;
   stackConfig?: Record<string, unknown>;
@@ -42,6 +43,7 @@ interface Setup {
 
 /** root → stack → a, b; the stack docked at the root's left edge. */
 function setup({
+  store: s = new Store(),
   root = 'floating-strip',
   rootConfig = {},
   stackConfig,
@@ -51,7 +53,6 @@ function setup({
   stackBounds = () => STACK_BOX,
   naturalSizeOf,
 }: Setup = {}) {
-  const s = new Store();
   s.registerNode(
     createNode({ id: ROOT, kind: 'zone', container: { strategyId: root, config: rootConfig } }),
   );
@@ -115,6 +116,41 @@ describe('DragEngine — tear: float', () => {
     expect(e.tryBegin(id('b'))).toBe(true);
     e.updateHoverByPoint(500, 190);
     expect(stackLayout).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses the current collapse extent to measure the body of an empty torn tab', () => {
+    const source = id('a');
+    let extent = 42;
+    const stackLayout = vi.fn<typeof stackStrategy.layout>(({ items }) => ({
+      placements: new Map([
+        [
+          source,
+          {
+            x: 0,
+            y: 0,
+            z: 0,
+            w: items.find((item) => item.id === source)?.collapse?.extent ?? 100,
+            h: 80,
+          },
+        ],
+      ]),
+      affordances: [],
+    }));
+    const { s, e } = setup({
+      store: new Store({ collapsePolicy: () => ({ extent }) }),
+      stackLayout,
+    });
+    s.ensureContainer(source, 'strip', {});
+    e.tryBegin(source);
+    e.updateHoverByPoint(500, 200);
+    expect(
+      stackLayout.mock.calls[0]?.[0].items.find((item) => item.id === source)?.collapse,
+    ).toEqual({ extent: 42 });
+
+    extent = 68;
+    e.drop();
+    expect(stackLayout).toHaveBeenCalledTimes(2);
+    expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 68, h: 80 });
   });
 
   it('refreshes the measured tear size when the stack resizes before release', () => {
@@ -472,6 +508,29 @@ describe('DragEngine — docking back', () => {
     expect(s.getParent(source)?.id).toBe(ROOT);
     expect(s.getPlacement(source).floating).toBe(true);
     expect(s.getNodeTruth(STACK)?.container?.strategyId).toBe('strip');
+  });
+
+  it('docks with the current floating strategy after a transaction observer changes it', () => {
+    const { s, e } = setup({ root: 'desktop' });
+    const source = id('a');
+    e.tryBegin(source);
+    e.updateHoverByPoint(500, 200);
+    e.drop();
+    e.addDropTarget(STACK, {
+      bounds: () => STACK_BOX,
+      getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
+    });
+    e.tryBegin(source);
+    e.updateHoverByPoint(150, 100);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    s.events.on('transaction.begin', ({ label }) => {
+      if (label !== 'dockStack') return;
+      s.setStrategy(ROOT, 'floating-strip');
+      s.patchPlacement(source, { x: undefined, y: undefined, floating: { x: 20, y: 30 } });
+    });
+    e.drop();
+    expect(s.getParentTruth(source)?.id).toBe(STACK);
+    expect(s.getPlacement(source)).not.toHaveProperty('floating');
   });
 
   it('refuses docking into a controlled tear stack without emitting an order change', () => {

@@ -75,6 +75,10 @@ section below.
 
 - The `dnd` trace logs each drop refusal (`checkAccept …: REJECT`) once per
   drag for each target and reason, rather than on every pointer sample.
+- Drops recheck live container policies, page assignment, and hidden panes.
+  Automatic group removal respects controlled ancestor orders. Composite
+  split drops finish filling the wrapper under the permission decision made
+  before the split.
 
 - Splitting a pane out of its own group keeps the validated target alive if a listener enables auto-pruning during wrapper registration.
 
