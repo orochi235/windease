@@ -10,6 +10,12 @@ const STORY = 'tear-out--tear-out';
 
 const floating = (page: Page) => page.getByTestId('to-floating');
 const docked = (page: Page) => page.getByTestId('to-docked');
+const studioScale = (page: Page) =>
+  page
+    .locator('[data-node-container="studio"]')
+    .evaluate(
+      (studio) => studio.getBoundingClientRect().width / (studio as HTMLElement).offsetWidth,
+    );
 
 async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
   await page.mouse.move(from.x, from.y);
@@ -70,12 +76,73 @@ test.describe('tear-out', () => {
     await expect(layers).toHaveAttribute('aria-selected', 'true');
   });
 
+  test('names the tablist and gives modified navigation back to the browser', async ({ page }) => {
+    await openStory(page, STORY);
+    const tablist = page.getByRole('tablist', { name: 'Studio panels' });
+    await expect(tablist).toBeVisible();
+    const channels = tablist.getByRole('tab', { name: 'Channels' });
+    await channels.click();
+    const delivered = await channels.evaluate((tab) =>
+      tab.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Home',
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      ),
+    );
+    expect(delivered).toBe(true);
+    await expect(channels).toBeFocused();
+    await expect(channels).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Home');
+    await expect(tablist.getByRole('tab', { name: 'Layers' })).toBeFocused();
+  });
+
+  test('hands focus to the active tab when its focused sibling tears out', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByRole('tab', { name: 'Layers' }).focus();
+    await tearOut(page, 'layers');
+    await expect(floating(page)).toHaveText('layers');
+    await expect(page.getByRole('tab', { name: 'Channels' })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    const paths = page.getByRole('tab', { name: 'Paths' });
+    await expect(paths).toBeFocused();
+    await expect(paths).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('docks a tab at the right-hand start of an RTL strip', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByTestId('stack').evaluate((stack) => stack.setAttribute('dir', 'rtl'));
+    await tearOut(page, 'paths', { x: 0.2, y: 0.5 });
+    await expect(floating(page)).toHaveText('paths');
+
+    const layers = await settledBox(page.getByTestId('tab-layers'));
+    const channels = await settledBox(page.getByTestId('tab-channels'));
+    expect(layers.x).toBeGreaterThan(channels.x);
+    const to = { x: layers.x + layers.w * 0.9, y: layers.y + layers.h / 2 };
+    await drag(page, centerOf(await settledBox(page.getByTestId('chip-paths'))), to);
+
+    await expect(floating(page)).toHaveText('');
+    await expect(docked(page)).toHaveText('paths layers channels');
+  });
+
+  test('fits both the tab source and canvas on an ordinary mobile viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openStory(page, STORY);
+    await expect(page.getByTestId('tab-layers')).toBeInViewport({ ratio: 0.99 });
+    await expect(page.getByTestId('canvas')).toBeInViewport({ ratio: 0.99 });
+    await tearOut(page, 'layers');
+    await expect(floating(page)).toHaveText('layers');
+  });
+
   test('a tab dragged onto the canvas floats with its corner at the drop point', async ({
     page,
   }) => {
     await openStory(page, STORY);
     await expect(docked(page)).toHaveText('layers channels paths');
     const stack = await settledBox(page.locator('[data-node-container="panels"]'));
+    const scale = await studioScale(page);
 
     // Near the top: a body-sized panel is nearly as tall as the canvas, and
     // any lower the strategy clamps it back inside.
@@ -84,7 +151,7 @@ test.describe('tear-out', () => {
     await expect(floating(page)).toHaveText('channels');
     await expect(docked(page)).toHaveText('layers paths');
     // The tab body's size: the stack's box less its 30px strip.
-    const want = { x: to.x, y: to.y, w: stack.w, h: stack.h - 30 };
+    const want = { x: to.x, y: to.y, w: stack.w, h: stack.h - 30 * scale };
     await expect.poll(() => drift(page, 'palette-channels', want)).toBeLessThan(0.5);
   });
 
@@ -96,8 +163,9 @@ test.describe('tear-out', () => {
     await page.locator('input[name="size"][value="fixed"]').check();
     await page.getByRole('button', { name: 'Close modal' }).click();
 
+    const scale = await studioScale(page);
     const to = await tearOut(page, 'layers', { x: 0.6, y: 0.3 });
-    const want = { x: to.x, y: to.y, w: 240, h: 200 };
+    const want = { x: to.x, y: to.y, w: 240 * scale, h: 200 * scale };
     await expect.poll(() => drift(page, 'palette-layers', want)).toBeLessThan(0.5);
     await expect.poll(() => drift(page, 'palette-channels', channels)).toBeLessThan(0.5);
   });

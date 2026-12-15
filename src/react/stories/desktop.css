@@ -97,18 +97,32 @@
   background: #f4f4f7;
 }
 
-.desktop-window__glyph {
-  width: 18px;
-  text-align: center;
+.desktop-scroller button[data-affordance^="desktop:minimize:"][aria-label^="minimize "]::before,
+.desktop-scroller[data-minimize-mode="shade"]
+  button[data-affordance^="desktop:minimize:"][aria-label^="restore "]::before {
+  content: "–";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid #94a3b8;
+  border-radius: 3px;
+  background: #f8fafc;
+  pointer-events: none;
+  font:
+    12px system-ui,
+    sans-serif;
+  color: #1e293b;
+}
+
+.desktop-scroller[data-minimize-mode="shade"]
+  button[data-affordance^="desktop:minimize:"][aria-label^="restore "]::before {
+  content: "▢";
 }
 
 .desktop-scroller [data-affordance-kind="click"]:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: -2px;
-}
-
-.desktop-scroller--no-toggle .desktop-window__glyph {
-  visibility: hidden;
 }
 
 .desktop-add {

@@ -34,6 +34,7 @@ export function spanReacher(
   rowCap: number | undefined,
   itemCap: number,
   compact: boolean,
+  shownRows = 0,
 ): (id: string) => Reach {
   if (compact) return (id) => compactReach(items, id, cols, rowCap, itemCap);
   const cellOf = items.map(explicitCell);
@@ -45,7 +46,7 @@ export function spanReacher(
   // they don't move out of the way.
   if (rowCap === undefined && !celled) {
     const rows = new Map(items.map((item) => [item.id, clampSpan(item, cols, rowCap).rows]));
-    return (id) => ({ cols, rows: Math.max(items.length, rows.get(id) ?? 1) });
+    return (id) => ({ cols, rows: Math.max(items.length, shownRows, rows.get(id) ?? 1) });
   }
 
   const baseline = reserveCells(items, cols, rowCap, itemCap).size;
@@ -232,7 +233,10 @@ export function spanReacher(
     };
     return {
       cols: reachOn('cols', cols),
-      rows: reachOn('rows', rowCap ?? Math.max(items.length, own.rows)),
+      rows: reachOn(
+        'rows',
+        rowCap ?? Math.max(items.length, own.rows, shownRows - (ownCell?.row ?? 0)),
+      ),
     };
   }
 }

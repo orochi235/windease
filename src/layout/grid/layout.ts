@@ -85,10 +85,14 @@ export function layoutGrid(
         !geom.colTracks && !geom.heldCols ? limits.max(item, 'cols', cell) : cell.cols;
       const rowReach =
         !geom.rowTracks && !geom.heldRows ? limits.max(item, 'rows', cell) : cell.rows;
+      const colFloor =
+        !geom.colTracks && !geom.heldCols ? limits.min(item, 'cols', cell) : cell.cols;
+      const rowFloor =
+        !geom.rowTracks && !geom.heldRows ? limits.min(item, 'rows', cell) : cell.rows;
       // Emit when the span can move at all, in either direction. Keying on
       // "a cell follows this one" instead would drop the handle from an item
       // spanning to the edge, leaving it grown with no way back.
-      if (!geom.colTracks && !geom.heldCols && (colReach > 1 || cell.cols > 1)) {
+      if (colReach > cell.cols || colFloor < cell.cols) {
         affordances.push({
           id: `resize-x-${item.id}`,
           kind: 'resize-x',
@@ -99,15 +103,15 @@ export function layoutGrid(
           bounds: {
             orientation: 'horizontal',
             valueNow: cell.cols,
-            valueMin: 1,
+            valueMin: colFloor,
             valueMax: colReach,
-            atMin: cell.cols <= 1,
+            atMin: cell.cols <= colFloor,
             atMax: cell.cols >= colReach,
             step: 1,
           },
         });
       }
-      if (!geom.rowTracks && !geom.heldRows && (rowReach > 1 || cell.rows > 1)) {
+      if (rowReach > cell.rows || rowFloor < cell.rows) {
         affordances.push({
           id: `resize-y-${item.id}`,
           kind: 'resize-y',
@@ -118,9 +122,9 @@ export function layoutGrid(
           bounds: {
             orientation: 'vertical',
             valueNow: cell.rows,
-            valueMin: 1,
+            valueMin: rowFloor,
             valueMax: rowReach,
-            atMin: cell.rows <= 1,
+            atMin: cell.rows <= rowFloor,
             atMax: cell.rows >= rowReach,
             step: 1,
           },

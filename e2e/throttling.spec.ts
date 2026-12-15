@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { openStory } from './fixtures.js';
 
 const BOUNCE = 'throttling--bounce';
+const FLOOD = 'throttling--cold-start-flood';
 const TRUTH = 'throttling--truth-vs-published';
 
 for (const [label, args] of [
@@ -64,6 +65,86 @@ test('Bounce reports the dwell of the published transition', async ({ page }) =>
   expect(held).toBeLessThan(190);
 });
 
+test('Bounce keeps keyboard focus and blocks replay until the final dwell publishes', async ({
+  page,
+}) => {
+  await page.goto(`/?story=${BOUNCE}`);
+  const bounce = page.getByRole('button', { name: /^Bounce/ });
+  await expect(bounce).toBeEnabled();
+  const now = new Date();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(new Date(now.getTime() + 1000));
+  await bounce.focus();
+  await page.keyboard.press('Enter');
+  await expect(bounce).toBeDisabled();
+  await expect(bounce).toBeFocused();
+  await page.clock.runFor(120);
+  const rows = page.locator('.throttling-table tbody tr');
+  await expect(rows).toHaveCount(3);
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(150);
+  await expect(rows).toHaveCount(3);
+  await expect(bounce).toBeEnabled();
+  await expect(bounce).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(300);
+  await expect(rows).toHaveCount(7);
+});
+
+test('passthrough Bounce describes and preserves its log when dwell changes', async ({ page }) => {
+  await page.goto(`/?story=${BOUNCE}&arg-throttled=false`);
+  await expect(page.getByText(/every truth transition publishes immediately/)).toBeVisible();
+  await page.getByRole('button', { name: /^Bounce/ }).click();
+  const published = page.locator('.throttling-table tbody .is-published');
+  await expect(published).toHaveCount(3);
+  await page.getByTestId('addon-control').click();
+  const dwell = page.locator('input#dwellMs');
+  await dwell.press('End');
+  await expect(dwell).toHaveValue('400');
+  await page.getByRole('button', { name: 'Close modal' }).click();
+  await expect(published).toHaveCount(3);
+});
+
+test('passthrough Flood describes immediate publication and keeps panels when timing changes', async ({
+  page,
+}) => {
+  await page.goto(`/?story=${FLOOD}&arg-throttled=false`);
+  await expect(page.getByText(/all 24 panels publish immediately/)).toBeVisible();
+  await page.getByRole('button', { name: 'Register 24 panels' }).click();
+  const count = page.getByText(/published visible:/);
+  await expect(count).toHaveText(/24 \/ 24/);
+  await page.getByTestId('addon-control').click();
+  for (const [id, max] of [
+    ['notifyMs', '200'],
+    ['staggerBatch', '25'],
+    ['staggerMs', '400'],
+  ] as const) {
+    const range = page.locator(`input#${id}`);
+    await range.press('End');
+    await expect(range).toHaveValue(max);
+  }
+  await page.getByRole('button', { name: 'Close modal' }).click();
+  await expect(count).toHaveText(/24 \/ 24/);
+});
+
+test('passthrough Truth vs Published keeps churning when inactive timing changes', async ({
+  page,
+}) => {
+  await page.goto(`/?story=${TRUTH}&arg-throttled=false`);
+  await page.getByRole('button', { name: 'Start churn' }).click();
+  await page.getByTestId('addon-control').click();
+  for (const [id, max] of [
+    ['notifyMs', '200'],
+    ['dwellMs', '400'],
+  ] as const) {
+    const range = page.locator(`input#${id}`);
+    await range.press('End');
+    await expect(range).toHaveValue(max);
+  }
+  await page.getByRole('button', { name: 'Close modal' }).click();
+  await expect(page.getByRole('button', { name: 'Stop churn' })).toBeVisible();
+});
+
 test('the readout shows a truth-only lifecycle change before it publishes', async ({ page }) => {
   await openStory(page, `${TRUTH}&arg-dwellMs=400&arg-churnMs=600`);
   const first = page.getByRole('row').filter({ hasText: 'tvp-1' });
@@ -108,4 +189,19 @@ test('the largest flood batch publishes all 24 panels in its first wave', async 
   await flood.dispatchEvent('click');
   await page.clock.runFor(100);
   await expect(page.getByText(/published visible:/)).toHaveText(/24 \/ 24/);
+});
+
+test('the parent zone takes one slot in the first flood wave', async ({ page }) => {
+  await page.goto(`/?story=${FLOOD}&arg-notifyMs=32&arg-staggerBatch=24&arg-staggerMs=400`);
+  const flood = page.getByRole('button', { name: 'Register 24 panels' });
+  await expect(page.getByText(/parent zone uses one slot/)).toBeVisible();
+  const now = new Date();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(new Date(now.getTime() + 1000));
+  await flood.dispatchEvent('click');
+  await page.clock.runFor(100);
+  const count = page.getByText(/published visible:/);
+  await expect(count).toHaveText(/23 \/ 24/);
+  await page.clock.runFor(400);
+  await expect(count).toHaveText(/24 \/ 24/);
 });

@@ -82,9 +82,9 @@ function lowestSpot(
  * spot would cross either edge goes to `unplaced`.
  *
  * With `rotate: true` an item may be turned a quarter: it takes whichever way
- * leaves its top edge lower, upright on a tie, and a way that fits the width
- * beats one that does not. Each placement then carries a `rotation` channel,
- * 90 or 0.
+ * keeps its far edge closest to the top of the container, upright on a tie.
+ * A way that fits the width beats one that does not. Each placement then
+ * carries a `rotation` channel, 90 or 0.
  *
  * Items are placed in the order given, or by `sort`, descending by that
  * measure with ties kept in input order. Size is `natural`, else

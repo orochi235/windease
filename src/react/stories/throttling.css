@@ -42,11 +42,12 @@
   cursor: pointer;
 }
 
-.throttling-toolbar button:hover:not(:disabled) {
+.throttling-toolbar button:hover:not(:disabled):not([aria-disabled="true"]) {
   background: #eef2ff;
 }
 
-.throttling-toolbar button:disabled {
+.throttling-toolbar button:disabled,
+.throttling-toolbar button[aria-disabled="true"] {
   opacity: 0.5;
   cursor: default;
 }

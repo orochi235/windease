@@ -69,6 +69,27 @@ test.describe('a drop on a preset resolves where the cursor is', () => {
     const panel = page.getByRole('tabpanel', { name: 'Alpha' });
     await expect(previous).toHaveAttribute('aria-controls', (await panel.getAttribute('id')) ?? '');
     await expect(panel.getByTestId('grip-alpha')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(panel).toBeFocused();
+  });
+
+  test('both tabs stay clickable in a narrow stack', async ({ page }) => {
+    await openStory(page, STORY);
+    const alpha = await settledBox(page.locator('[data-node="alpha"]'));
+    await dropAt(page, 'grip-charlie', centerOf(alpha));
+    const tabs = page.getByRole('tablist');
+    await expect(tabs.getByRole('tab')).toHaveCount(2);
+    const seam = await settledBox(page.locator('[data-affordance-hit^="resize-x-stack-"]'));
+    const shelf = await settledBox(page.locator('[data-node="shelf"]'));
+    await dragMouse(page, centerOf(seam), { x: shelf.x + 56, y: seam.y + seam.h / 2 });
+    await expect.poll(async () => (await settledBox(tabs)).w).toBeLessThan(70);
+
+    const first = tabs.getByRole('tab', { name: 'Alpha' });
+    await first.click();
+    await expect(first).toHaveAttribute('aria-selected', 'true');
+    const last = tabs.getByRole('tab', { name: 'Charlie' });
+    await last.click();
+    await expect(last).toHaveAttribute('aria-selected', 'true');
   });
 
   test('a drop on a pane’s cross-axis edge splits its slot', async ({ page }) => {
@@ -113,6 +134,18 @@ test.describe('a custom dropIntent replaces the hit-test', () => {
 
     await expect(page.getByTestId('dd-readout')).toHaveText(/^shelf:[a-z,]+$/);
     await expect(page.getByTestId('dd-readout')).toHaveText(/alpha/);
+  });
+
+  test('the sliver uses its rendered neighbors after a reorder', async ({ page }) => {
+    await openStory(page, STORY);
+    const readout = page.getByTestId('dd-readout');
+    const bravo = await settledBox(page.locator('[data-node="bravo"]'));
+    await dropAt(page, 'grip-charlie', { x: bravo.x + 3, y: bravo.y + bravo.h / 2 });
+    await expect(readout).toHaveText('shelf:alpha,charlie,bravo');
+
+    const sliver = await settledBox(page.locator('[data-node="charlie"]'));
+    await dropAt(page, 'grip-alpha', { x: sliver.x + sliver.w * 0.4, y: sliver.y + sliver.h / 2 });
+    await expect(readout).toHaveText('shelf:alpha,charlie,bravo');
   });
 });
 
@@ -235,4 +268,13 @@ test('mixed children share their initial numeric order and keep a drop after a r
   await expect.poll(async () => (await boxOf(pane('jsx-b'))).y).toBeGreaterThan(from.y);
   await page.getByRole('button', { name: '+ imperative panel' }).click();
   await expect.poll(async () => (await boxOf(pane('jsx-b'))).y).toBeGreaterThan(from.y);
+});
+
+test('the mixed provenance control immediately restores the JSX title', async ({ page }) => {
+  await openStory(page, 'declarative--mixed-provenance');
+  const pane = page.locator('[data-node="jsx-b"]');
+  await expect(pane).toHaveAccessibleName('jsx-b');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'setMeta(jsx-b) (should revert)' }).click();
+  await expect(pane).toHaveAccessibleName('jsx-b');
 });

@@ -3,10 +3,12 @@ export default { title: 'Tear out' };
 import type { Story } from '@ladle/react';
 import {
   type KeyboardEvent,
+  type RefCallback,
   type RefObject,
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -115,6 +117,7 @@ function Tab({
   title,
   active,
   onPick,
+  tabRef,
 }: {
   id: NodeId;
   tabId: string;
@@ -122,11 +125,13 @@ function Tab({
   title: string;
   active: boolean;
   onPick: () => void;
+  tabRef: RefCallback<HTMLButtonElement>;
 }) {
   const drag = useDragHandle(id);
   return (
     <button
       type="button"
+      ref={tabRef}
       role="tab"
       id={tabId}
       aria-controls={panelId}
@@ -169,11 +174,15 @@ function PanelStack({ node }: { node: Node }) {
 
   // Only the active tab has a body to measure, so drop between the tab labels instead.
   const dropIntent = useCallback(({ point, sourceId }: DropIntentContext): DropIntent => {
-    const labels = [...(stripRef.current?.querySelectorAll<HTMLElement>('[data-tab]') ?? [])];
+    const strip = stripRef.current;
+    if (!strip) return { kind: 'insert', index: 0 };
+    const rtl = strip.ownerDocument.defaultView?.getComputedStyle(strip).direction === 'rtl';
+    const labels = [...strip.querySelectorAll<HTMLElement>('[data-tab]')];
     const others = labels.filter((el) => el.dataset.tab !== sourceId);
     const index = others.filter((el) => {
       const r = el.getBoundingClientRect();
-      return r.left + r.width / 2 < point.x;
+      const midpoint = r.left + r.width / 2;
+      return rtl ? midpoint > point.x : midpoint < point.x;
     }).length;
     return { kind: 'insert', index };
   }, []);
@@ -207,7 +216,35 @@ function PanelStackTabs({
   stripRef: RefObject<HTMLDivElement | null>;
 }) {
   const { tabs, activeId, activate } = useStack(id);
+  const lostFocusedTab = useRef(false);
+  const tabRef = useCallback<RefCallback<HTMLButtonElement>>((element) => {
+    if (!element) return;
+    return () => {
+      if (element.ownerDocument.activeElement === element) lostFocusedTab.current = true;
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (!lostFocusedTab.current) return;
+    lostFocusedTab.current = false;
+    const strip = stripRef.current;
+    if (!strip) return;
+    const doc = strip.ownerDocument;
+    if (doc.activeElement && doc.activeElement !== doc.body) return;
+    strip
+      .querySelector<HTMLButtonElement>('[aria-selected="true"]')
+      ?.focus({ preventScroll: true });
+  });
+
   const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.defaultPrevented ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    ) {
+      return;
+    }
     const source = (event.target as HTMLElement).closest<HTMLElement>('[data-tab]');
     const at = tabs.findIndex((tab) => tab.id === source?.dataset.tab);
     if (at < 0) return;
@@ -237,7 +274,13 @@ function PanelStackTabs({
 
   return (
     <>
-      <div className="to-tabs" role="tablist" ref={stripRef} onKeyDown={onTabKeyDown}>
+      <div
+        className="to-tabs"
+        role="tablist"
+        aria-label="Studio panels"
+        ref={stripRef}
+        onKeyDown={onTabKeyDown}
+      >
         {tabs.map((tab) => (
           <Tab
             key={tab.id}
@@ -247,6 +290,7 @@ function PanelStackTabs({
             title={tab.title}
             active={tab.id === activeId}
             onPick={() => activate(tab.id)}
+            tabRef={tabRef}
           />
         ))}
       </div>
@@ -330,6 +374,7 @@ export const TearOut: Story<{ size: Size }> = ({ size }) => {
               parentId={STUDIO}
               chrome={chrome}
               viewport={VIEWPORT}
+              fit="width"
               affordances={true}
               settleMs={0}
               className="windease-zone to-studio"

@@ -42,6 +42,10 @@ section below.
   siblings that did not resize. Scroll panes with no maximum can grow past
   the viewport.
 - Strip seam bounds stop before an unplaced pane would replace a displayed one.
+- Grid seam handles stay aligned with visible tracks and clamp spans to places
+  the pane can reach. Compact grid previews check the span at its landing row.
+  Shelf packing favors an upright item on the next shelf when rotating it
+  would make the current shelf too tall.
 - Neighbor seam drags and keyboard controls stop before an intervening range
   would withhold a pane, even when the pane can be stored at zero width farther on.
 - Warped seams measure pointer overshoot in rendered pixels. Swelled tab bands
@@ -136,6 +140,8 @@ section below.
 - Raising a cascading Desktop pane keeps existing window positions.
   Workspace seams resize scaled roots in layout units. Overlapping reveal
   handles keep a pointer target, and keyboard reveal focuses the active tab.
+- Raising Desktop windows preserves a cascade position with only one saved
+  coordinate. Raising a tile keeps neighboring panes in the tiled layout.
 - Grid previews and drops share the same pin and hidden-gap rules. Gesture
   delivery drops stale previews and preserves equivalent reentrant offers.
 - Strict splits validate each pane's constraints against its actual slot and

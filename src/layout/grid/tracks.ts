@@ -79,5 +79,3 @@ export function pixelTotal(tracks: Track[]): number {
 }
 
 export const toTrackSize = (t: Track): TrackSize => ('px' in t ? t.px : { share: t.share });
-
-export const roundShare = (v: number) => Math.round(v * 1e4) / 1e4;

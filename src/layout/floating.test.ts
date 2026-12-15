@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
+import { ContainerHost } from '../container-host/index.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
-import type { LayoutItem, Rect } from '../layout-types.js';
+import type { LayoutItem, LayoutStrategy, Rect } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import {
@@ -16,6 +17,7 @@ import {
   snapCorner,
 } from './floating.js';
 import { stackStrategy } from './stack.js';
+import { stripStrategy } from './strip/index.js';
 
 const container = { w: 400, h: 300 };
 const size = { w: 100, h: 80 };
@@ -410,6 +412,38 @@ describe('floatingStrategy layer', () => {
     const s = floatingStrategy();
     const r = s.layout({ items, container, state: s.initialState(items, {}), options: {} });
     expect(r.placements.get('palette')?.z).toBeGreaterThan(r.placements.get('legend')?.z ?? 0);
+  });
+
+  it('keeps a move-locked tile tiled when another tile raises past it', () => {
+    const root = asNodeId('z');
+    const front = asNodeId('raise');
+    const locked = asNodeId('locked');
+    const store = new Store();
+    store.registerNode(
+      createNode({ kind: 'zone', id: root, container: { strategyId: 'floating', config: {} } }),
+    );
+    for (const id of [front, locked]) {
+      store.registerNode(
+        createNode({ kind: 'panel', id, parentId: root, placement: { size: { w: 100 } } }),
+      );
+      store.showNode(id);
+    }
+    store.setLock(locked, { move: true });
+    const strategy = floatingStrategy(stripStrategy);
+    const host = new ContainerHost(
+      store,
+      root,
+      new Map([['floating', strategy as LayoutStrategy<unknown, string, unknown>]]),
+    );
+    host.setViewport(container);
+    expect(host.layout().placements.get(locked)?.x).toBe(100);
+
+    store.raise(front);
+
+    expect(store.getNodeTruth(root)?.container?.childOrder).toEqual([locked, front]);
+    expect(host.layout().placements.get(locked)?.x).toBe(0);
+    expect(store.getPlacement(locked).floating).toBeUndefined();
+    host.destroy();
   });
 });
 

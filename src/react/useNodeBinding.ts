@@ -21,6 +21,7 @@ interface BindingScope {
     {
       owner: string;
       declaredParent: () => NodeId | null;
+      jsxParent: () => NodeId | null;
       rehome: () => NodeId | undefined;
       recover: () => void;
     }
@@ -80,7 +81,18 @@ function finishRecoveries(scope: BindingScope): void {
   for (const finish of recovered) finish();
 }
 
-function ownedDescendants(store: Store, scope: BindingScope, node: Node): NodeId[] {
+function belongsToJSXParent(scope: BindingScope, id: NodeId, parent: NodeId): boolean {
+  const seen = new Set<NodeId>();
+  let current = scope.mounted.get(id)?.jsxParent();
+  while (current != null && !seen.has(current)) {
+    if (current === parent) return true;
+    seen.add(current);
+    current = scope.mounted.get(current)?.jsxParent();
+  }
+  return false;
+}
+
+function declaredDescendants(store: Store, scope: BindingScope, node: Node): NodeId[] {
   const owned: NodeId[] = [];
   const parents = [node];
   for (const parent of parents) {
@@ -175,11 +187,11 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   lastIdRef.current = id;
 
   const ownerToken = `jsx:${reactId}`;
-  const latest = useRef({ opts, parentId });
+  const latest = useRef({ opts, parentId, jsxParent: parentIdFromCtx });
   const retryParent = useRef<Register | null>(null);
   useInsertionEffect(() => {
     const changedParent = latest.current.parentId !== parentId;
-    latest.current = { opts, parentId };
+    latest.current = { opts, parentId, jsxParent: parentIdFromCtx };
     if (changedParent) retryParent.current?.();
   });
   const [, rerender] = useReducer((n: number) => n + 1, 0);
@@ -270,6 +282,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         scope.mounted.set(id, {
           owner: ownerToken,
           declaredParent: () => latest.current.parentId,
+          jsxParent: () => latest.current.jsxParent,
           rehome: () => latest.current.opts.rehome,
           recover: () => attempt(true),
         });
@@ -312,15 +325,21 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       const node = store.getNodeTruth(id);
       if (node?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
       const to = rehomeTarget(store, id, latest.current.opts.rehome);
-      const descendants = ownedDescendants(store, scope, node);
+      const descendants = declaredDescendants(store, scope, node);
       // Forced teardown belongs to JSX even when the host locks user removal.
       writeDuringRender(() => {
         const removal: BindingRehomeOptions = { force: true };
         if (to !== undefined) {
           removal.rehome = to;
-          removal[DESTROY_BEFORE_REHOME] = descendants.filter(
-            (child) => scope.mounted.get(child)?.declaredParent() === id,
-          );
+          // Only the bindings rendered under this JSX parent are going away.
+          removal[DESTROY_BEFORE_REHOME] = (node.container?.childOrder ?? []).filter((childId) => {
+            const binding = scope.mounted.get(childId);
+            return (
+              binding !== undefined &&
+              store.getNodeTruth(childId)?.meta?.[JSX_OWNER_META_KEY] === binding.owner &&
+              belongsToJSXParent(scope, childId, id)
+            );
+          });
         }
         const parent = node.membership?.parentId;
         const binding = parent !== undefined ? scope.mounted.get(parent) : undefined;

@@ -73,6 +73,61 @@
    "at": "2026-12-14T23:06:46.613Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4979443,
+   "minutes": 2.6886166666666664,
+   "at": "2026-12-15T05:59:41.530Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.5302459,
+   "minutes": 2.8422666666666667,
+   "at": "2026-12-15T06:02:32.388Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5609261,
+   "minutes": 4.406783333333333,
+   "at": "2026-12-15T06:06:59.810Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.4984643,
+   "minutes": 4.7238,
+   "at": "2026-12-15T06:11:52.702Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5549164,
+   "minutes": 2.9650999999999996,
+   "at": "2026-12-15T06:14:56.959Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -851,18 +906,403 @@
      6
     ]
    }
+  },
+  {
+   "id": "D36",
+   "claim": "A single pointer move can pass the close threshold without arming the seam",
+   "where": "src/react/stories/CustomSeam.stories.tsx:113 (GripSeam.move)",
+   "severity": "medium",
+   "scenario": "Move the Files–Editor seam right 200 px in one pointermove, then release. Editor has 160 px of travel from 240 px to its 80 px floor, so the move overshoots by 40 px, above the 24 px close threshold. The resize reaches the floor but release leaves Editor open. The same travel delivered across multiple events can close it.",
+   "size": "line",
+   "cause": "missing remaining travel in the trackBury input",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "The board previews a returning Later card in the wrong lane",
+   "where": "src/react/stories/CustomStrategy.stories.tsx:43 (lanesStrategy.layout)",
+   "severity": "medium",
+   "scenario": "Drag Payroll from Later to the inbox, then hover it over the board again. The inbox move preserves its lane, and the tentative layout opens a slot in Later from that retained placement. The drop intent searches Now, and releasing lands Payroll in Now because land resets its lane. The preview should use the lane the drop will commit.",
+   "size": "function",
+   "cause": "incoming preview reads placement before the landing rule",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "The custom shelf resolver picks the wrong seam after a reorder",
+   "where": "src/react/stories/DeclarativeDrop.stories.tsx:71 (noStackOnSlivers)",
+   "severity": "medium",
+   "scenario": "Move Sliver just before Bravo so the shelf lays out Alpha, Sliver, Bravo. Then drag Alpha over the left half of Sliver's center band. The preset still supplies Bravo before Sliver in DOM order. The fallback midpoint scan encounters Bravo first and returns a seam before Bravo, leaving Alpha to the right of Sliver. The left half of Sliver should insert Alpha to its left.",
+   "size": "function",
+   "cause": "midpoint scan uses retained DOM order",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "The custom separators announce internal IDs instead of the panes they resize",
+   "where": "src/react/stories/CustomSeam.stories.tsx:182 (GripSeam)",
+   "severity": "low",
+   "scenario": "Tab to the seam between Files and Editor with a screen reader. Its accessible name is “resize resize-x-cs-files”, so the listener is given a strategy ID and no name for Editor. The custom handle should identify the adjacent panes by title, as the built-in handle does.",
+   "size": "line",
+   "cause": "accessible label interpolates the affordance ID",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Raising a shaded window moves its focused toggle out of focus",
+   "where": "src/react/stories/Desktop.stories.tsx:102 (RaiseOnFocus)",
+   "severity": "medium",
+   "scenario": "In Shade, Tab to the Minimize button for win-1 and press Enter. The click bubbles to the window, focuses it in the store, and the effect moves its wrapper to the end of the container's DOM order. Moving the focused subtree blurs the button. Shade never changes iconified, so the focus handoff does not run and a second Enter cannot restore the window.",
+   "size": "function",
+   "cause": "manual raise reorders DOM without the configured raise policy's stable slots",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Part of the drawn minimize box hits the resize or drag affordance instead of minimize",
+   "where": "src/react/stories/Desktop.stories.tsx:345 (behaviorChrome)",
+   "severity": "medium",
+   "scenario": "In Behavior with the defaults, win-1 is 200 px wide and the minimize hit box is at x=168–188 relative to the window. The visible box reserves 18 px near the right border, about x=177–195. Press near its right edge or start a slight drag there and the resize or title affordance can get the gesture instead of the minimize control.",
+   "fix": [
+    "src/react/stories/desktop.css"
+   ],
+   "size": "function",
+   "cause": "glyph position ignores the control rect and resize insets",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "The desktop tells users to scroll to win-3 though clipping disables that route",
+   "where": "src/react/stories/Desktop.stories.tsx:395 (BehaviorZone)",
+   "severity": "low",
+   "scenario": "Set overflowMode to clip and leave clamp at none. win-3 is wholly left of the desktop and the clip path reports no scroll extent, but the hint still says to scroll left to reach it. The hint should describe the route available with the current controls.",
+   "size": "line",
+   "cause": "unconditional scroll instructions",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Once armed, the custom seam stays armed when the drag is reversed back above its floor, so releasing still closes the pane",
+   "where": "src/react/stories/CustomSeam.stories.tsx:109 (GripSeam)",
+   "severity": "medium",
+   "scenario": "Push the Files–Editor seam to Editor's minimum and then another 40px to arm it. Reverse by 8px and release. The resize moves away from the clamp and grows Editor, but the overshoot only drops to 32px, so release still destroys Editor. Moving the seam off the floor should disarm it.",
+   "size": "function",
+   "cause": "reverse resize preserves overshoot",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "Resizing a stack can clip its tab strip so that tabs end up out of pointer reach",
+   "where": "src/react/stories/DeclarativeDrop.stories.tsx:99 (Tabs)",
+   "severity": "medium",
+   "scenario": "In Drop Intent, stack Alpha and Bravo and drag the seam against Charlie until the stack is about 50px wide. The generated group has no minimum width for its tab controls. The fixed single-row tablist runs out of the stack's slot and clips or falls behind Charlie, so the second tab cannot be clicked. The stack needs a reachable tab control for each child at every width its seam permits.",
+   "fix": [
+    "src/react/stories/declarative-drop.css"
+   ],
+   "size": "function",
+   "cause": "tab strip has no narrow-width handling",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Restoring a window from its icon does not raise it, so its controls can stay hidden behind another window",
+   "where": "src/react/stories/Desktop.stories.tsx:137 (DesktopWindow)",
+   "severity": "medium",
+   "scenario": "In Icon Minimize, raise win-1 and minimize it. Click win-3 to raise it, then click win-1's icon to restore it. The icon button only clears the minimized flag, so win-1 stays below win-3 and its title-bar control is covered. Restoring from the icon should bring the restored window forward like a click on its ordinary chrome.",
+   "size": "function",
+   "cause": "icon activation bypasses the focus-and-raise path",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Raising a window added to the desktop moves the other windows",
+   "where": "src/react/stories/Desktop.stories.tsx:363 (BehaviorZone)",
+   "severity": "medium",
+   "scenario": "Add two windows in Behavior. The new windows cascade to (0, 0) and (40, 40). Click the uncovered left part of new-1 to raise it. Its order changes, the next layout assigns new-2 to (0, 0) and new-1 to (40, 40), and both jump. Raising should change their stacking order while preserving their positions.",
+   "size": "function",
+   "cause": "cascade position is recalculated from stacking order for added windows",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A fitted desktop window can be dragged to where it can no longer be reached",
+   "where": "src/react/stories/Desktop.stories.tsx:546 (useFitStore)",
+   "severity": "medium",
+   "scenario": "In the default Fit story, grab Notes by its title bar and drag down until the bar sits below the bottom of the frame, then release. The unclamped desktop stores the off-frame position. The frame clips the bar and has no pan gesture in contain mode, so the user loses the control needed to move Notes back within that mode.",
+   "size": "line",
+   "cause": "unclamped title-bar dragging in a clipped fitted frame",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Clicking a window's title bar in the Behavior story does not raise the window",
+   "where": "src/react/stories/Desktop.stories.tsx:387 (BehaviorZone)",
+   "severity": "medium",
+   "scenario": "With the default drag setting, click win-1's exposed title bar without moving the pointer. Win-1 remains below win-2 where they overlap. The title-band drag affordance receives the click in a sibling layer, so it cannot bubble through the window wrapper's click-to-raise handler. Clicking the body raises the same window.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx",
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "title-band hit target bypasses the window wrapper's click handler",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Keyboard focus moves past the selected tab's panel because the panel is not a focus stop",
+   "where": "src/react/stories/DeclarativeDrop.stories.tsx:141 (Tabs)",
+   "severity": "low",
+   "scenario": "Stack Alpha and Charlie, focus the selected tab, then press Tab. The panel itself has no tab stop and the pane contains only a non-focusable drag handle and text, so focus leaves the tab widget without entering the selected panel. The panel needs a tab stop for this content.",
+   "size": "line",
+   "cause": "missing tabIndex on a tabpanel with no tabbable content",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "The metadata button for the JSX-owned panel changes the store, but the panel keeps showing the old value until another action makes it render again",
+   "where": "src/react/stories/DeclarativePlayground.stories.tsx:142 (MixedProvenance)",
+   "severity": "low",
+   "scenario": "Press “setMeta(jsx-b) (should revert)” and dismiss the alert. The pane's accessible name changes to mutated-from-outside and stays there. The control updates the store, but its story subscription selects only whether imp-1 exists and the Panel's strategy selection is unchanged, so the Panel binding does not render and reapply the declared title until an unrelated action, such as adding an imperative panel.",
+   "size": "function",
+   "cause": "mutation demo does not trigger the render it needs",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "After the raise policy is switched, a window that is already selected does not raise when it is focused again",
+   "where": "src/react/stories/Desktop.stories.tsx:489 (RaiseDesktop)",
+   "severity": "medium",
+   "scenario": "In focus mode, focus win-1. Switch to click mode and click win-2 to raise it. Switch back to focus mode and click an exposed part of win-1. Win-1 receives DOM focus but stays behind win-2, even though the story promises that focusing a window raises it.",
+   "size": "function",
+   "cause": "click mode suppresses focus input while retaining the previous store focus, which the focus handler treats as already selected on re-entry",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "The custom seam ignores pointer movement that arrives with the pointer release, so the final position of the drag is lost",
+   "where": "src/react/stories/CustomSeam.stories.tsx:133 (GripSeam)",
+   "severity": "low",
+   "scenario": "Release a touch or pen at a different x-coordinate from the last pointermove. Even in the middle of the seam's range, the seam stops at the last move sample instead of reaching the release coordinate. The built-in affordance applies that final sample before deciding whether to commit.",
+   "size": "function",
+   "cause": "the release callback discards the PointerEvent coordinates",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1611,
- "reviewAt": "72f907a9ef88dbb8bef70d4345bb868a638125aa",
+ "reviewAt": "6e224128c7f00fd3637987ba75044389b4e1ea30",
  "fixMoves": [
   {
    "run": 23,
    "after": 3,
    "from": "9ba10e819bfc88410eae84015b293a2875d5e898",
    "to": "72f907a9ef88dbb8bef70d4345bb868a638125aa",
+   "changed": true
+  },
+  {
+   "run": 145,
+   "after": 6,
+   "from": "72f907a9ef88dbb8bef70d4345bb868a638125aa",
+   "to": "2b5c14456593d694e812f63f2ba366ba73a02e95",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D36",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "2b5c14456593d694e812f63f2ba366ba73a02e95",
+   "to": "6e224128c7f00fd3637987ba75044389b4e1ea30",
    "changed": true
   }
  ]

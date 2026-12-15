@@ -74,6 +74,16 @@ describe('shelfStrategy', () => {
       expect(r.placements.get('b')).toEqual({ x: 60, y: 0, z: 0, w: 35, h: 55 });
     });
 
+    it('starts a taller bounded bin’s next shelf upright before raising a shelf by turning', () => {
+      const r = runPack(
+        shelfStrategy,
+        [sized('a', 60, 30), sized('b', 55, 35)],
+        { w: 100, h: 100 },
+        { ...turn, overflowMode: 'unplaced' },
+      );
+      expect(r.placements.get('b')).toEqual({ x: 0, y: 30, z: 0, w: 55, h: 35 });
+    });
+
     it('turns an item to finish a row it would otherwise wrap from', () => {
       const items = [sized('a', 300, 150), sized('b', 120, 60)];
       const r = runPack(shelfStrategy, items, { w: 400, h: 400 }, turn);

@@ -74,6 +74,50 @@
    "at": "2026-12-14T23:27:20.863Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.3238862,
+   "minutes": 1.7241833333333332,
+   "at": "2026-12-15T05:48:58.422Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.3624592,
+   "minutes": 1.7950166666666665,
+   "at": "2026-12-15T05:50:46.792Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4009745,
+   "minutes": 1.8600333333333334,
+   "at": "2026-12-15T05:52:39.035Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3587708,
+   "minutes": 1.6182833333333333,
+   "at": "2026-12-15T05:54:16.704Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -93,7 +137,11 @@
     3,
     4,
     5,
-    6
+    6,
+    7,
+    8,
+    9,
+    10
    ],
    "sources": {
     "codex": [
@@ -102,7 +150,11 @@
      3,
      4,
      5,
-     6
+     6,
+     7,
+     8,
+     9,
+     10
     ]
    },
    "fix": [
@@ -275,7 +327,11 @@
     2,
     3,
     4,
-    6
+    6,
+    7,
+    8,
+    9,
+    10
    ],
    "sources": {
     "codex": [
@@ -283,7 +339,11 @@
      2,
      3,
      4,
-     6
+     6,
+     7,
+     8,
+     9,
+     10
     ]
    }
   },
@@ -478,12 +538,150 @@
      6
     ]
    }
+  },
+  {
+   "id": "D17",
+   "claim": "A rotated item opens a taller bounded shelf even when it could start the next shelf upright",
+   "where": "src/layout/shelf.ts:81 (shelfStrategy.layout)",
+   "severity": "low",
+   "scenario": "In a 100×100 bin with rotation enabled, pack 60×30 followed by 55×35. The second item takes the rotated 35×55 slot on the current shelf and raises its height to 55, although it can start the next shelf upright at (0, 30). The documented exception for raising a shelf with a turned item is when turning is its only remaining bounded fit.",
+   "fix": [
+    "src/layout/shelf.test.ts"
+   ],
+   "size": "function",
+   "cause": "rotated current-row fallback runs before checking the next row",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Split preview flattens the child depths that the split strategy produces",
+   "where": "src/layout/split-preview.ts:49 (splitPreviewPlacements)",
+   "severity": "low",
+   "scenario": "Register a custom strategy under the split strategy ID, strip, that places two overlapping panes at depths 1 and 0 in that order. The committed wrapper renders the first pane above the second, but the preview gives both panes the wrapper slot's depth and loses the strategy's ordering.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/layout/split-preview.test.ts"
+   ],
+   "size": "design",
+   "cause": "flattened preview discards child depth",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "A fast reversal subtracts the old overshoot from the push at the opposite clamp",
+   "where": "src/layout/seam-bury.ts:74 (trackBury)",
+   "severity": "medium",
+   "scenario": "A custom seam host dispatches the raw pointer delta and feeds the returned overshoot back into the reducer. Start 30px past max, with 100px of travel to min. A single −140px event moves the seam to min and pushes another 40px, enough to arm at a 24px threshold. The reducer returns −10px and leaves the seam unarmed because it carries forward the overshoot from max.",
+   "fix": [
+    "src/layout/seam-bury.test.ts"
+   ],
+   "size": "function",
+   "cause": "overshoot from opposite clamps is combined",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Split previews discard a strategy's null initial state, so the preview does not start from the state the strategy declares",
+   "where": "src/layout/split-preview.ts:42 (splitPreviewPlacements)",
+   "severity": "low",
+   "scenario": "Register a custom strategy for the split group with `initialState: () => null` and a layout that distinguishes its null initial state from undefined. The ordinary container layout passes null through, while the preview substitutes undefined. A valid stateful strategy can therefore throw or produce different pane geometry only during preview.",
+   "size": "line",
+   "cause": "nullish fallback changes a valid strategy state",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Skyline's documented rotation tie-break is not the one its layout actually applies",
+   "where": "src/layout/skyline.ts:83 (skylineStrategy)",
+   "severity": "low",
+   "scenario": "Place a single 40×80 tile in a 100×100 container with `rotate: true`. Both orientations have top edge y=0, so the documented top-edge comparison and upright tie-break predict 0 degrees. The strategy instead returns 90 degrees because it compares the far edge at y=40 against y=80. The existing rotation test also describes the far-edge rule in its concrete dimensions.",
+   "size": "line",
+   "cause": "public rotation documentation names the wrong edge",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A placement observer that runs during a seam hide can leave the hide half committed",
+   "where": "src/layout/seam-bury.ts:224 (commitBury)",
+   "severity": "medium",
+   "scenario": "Hide a strip pane after both it and its neighbor were resized. A synchronous node.placementChanged observer reacts to the first restoration by setting lock.resize on the second pane, as placement observers already do in src/container-host.placement-control.test.ts. The second write throws LockedError after the first size changed and the victim never hides. The restorations and hide need a commit path that cannot fail midway when observers react to the first write.",
+   "fix": [
+    "src/container-host/placement.ts",
+    "src/store/patches.ts"
+   ],
+   "size": "design",
+   "cause": "restoration writes publish individually between permission checks and hide",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 768,
- "reviewAt": "540c54587254d24119d859a29f56ef001d90326e",
+ "reviewAt": "e3a8c2d4fe6197ce3222cabc05d7034f44783120",
  "fixMoves": [
   {
    "run": 31,
@@ -505,6 +703,13 @@
    "from": "2af46dfe04426bb98a2bdd86925eeb88330cd9a2",
    "to": "5f50291082549277a2880c1c3345436e08ff98c4",
    "changed": true
+  },
+  {
+   "run": 160,
+   "after": 6,
+   "from": "540c54587254d24119d859a29f56ef001d90326e",
+   "to": "ed5c61ec1bf2593fe154574eb3e4d1a35e20e7b2",
+   "changed": false
   }
  ],
  "spotFixes": [
@@ -533,6 +738,15 @@
    "after": 6,
    "from": "540c54587254d24119d859a29f56ef001d90326e",
    "to": "540c54587254d24119d859a29f56ef001d90326e",
+   "changed": false
+  },
+  {
+   "id": "D1",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "ed5c61ec1bf2593fe154574eb3e4d1a35e20e7b2",
+   "to": "e3a8c2d4fe6197ce3222cabc05d7034f44783120",
    "changed": false
   }
  ]

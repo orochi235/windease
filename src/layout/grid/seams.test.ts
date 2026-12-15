@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import { createNode } from '../../constructors.js';
+import { ContainerHost } from '../../container-host/index.js';
+import type { LayoutEvent, LayoutItem, Size } from '../../layout-types.js';
+import { asNodeId } from '../../node.js';
+import { Store } from '../../store/index.js';
+import type { GridConfig } from './config.js';
+import { gridGeometry } from './geometry.js';
+import { gridStrategy } from './index.js';
+import { draggedTracks } from './seams.js';
+
+const frame = { w: 400, h: 200 };
+const run = (items: LayoutItem[], options: GridConfig, container: Size = frame) =>
+  gridStrategy.layout({ items, options: { ...options }, container, state: undefined });
+
+function drawTrack(
+  items: LayoutItem[],
+  cfg: GridConfig,
+  axis: 'cols' | 'rows',
+  point: NonNullable<LayoutEvent['payload']['point']>,
+  viewport: Size = frame,
+) {
+  return draggedTracks(
+    gridGeometry(items, viewport, cfg),
+    axis,
+    0,
+    { kind: 'drag', affordanceId: axis === 'cols' ? 'track-x-0' : 'track-y-0', payload: { point } },
+    cfg,
+  );
+}
+
+describe('grid seams and occupied track geometry', () => {
+  it('grows the pixel column before a rail while keeping the rail extent', () => {
+    const items = [{ id: 'open' }, { id: 'rail', collapse: { extent: 20 } }];
+    const cfg: GridConfig = { resizable: true, tracks: { cols: [100, 100] } };
+    const before = run(items, cfg);
+    expect(before.affordances.find((a) => a.id === 'track-x-0')?.affects).toEqual(['open']);
+
+    const cols = drawTrack(items, cfg, 'cols', { x: 140, y: 0 });
+    expect(cols).toEqual([140, 100]);
+    const after = run(items, { ...cfg, tracks: { cols: cols ?? [] } });
+    expect(after.placements.get('open')).toMatchObject({ x: 0, w: 140 });
+    expect(after.placements.get('rail')).toMatchObject({ x: 140, w: 20, collapsed: true });
+  });
+
+  it.each([60, 100])('reserves the following share floor beside a %spx row', (height) => {
+    const items = [{ id: 'top' }, { id: 'bottom', hints: { minSize: { w: 0, h: 80 } } }];
+    const cfg: GridConfig = {
+      cols: 1,
+      resizable: true,
+      overflowMode: 'unplaced',
+      tracks: { rows: [height, { share: 1 }] },
+    };
+    const before = run(items, cfg);
+    expect(before.affordances.find((a) => a.id === 'track-y-0')?.bounds?.valueMax).toBe(120);
+
+    const rows = drawTrack(items, cfg, 'rows', { x: 0, y: 150 });
+    expect(rows).toEqual([120, { share: 1 }]);
+    const after = run(items, { ...cfg, tracks: { rows: rows ?? [] } });
+    expect(after.placements.get('top')).toMatchObject({ y: 0, h: 120 });
+    expect(after.placements.get('bottom')).toMatchObject({ y: 120, h: 80 });
+  });
+
+  it.each([100, { share: 1 }])('omits the end-anchored seam before empty tracks of %j', (track) => {
+    const items = [{ id: 'pane' }];
+    const viewport = { w: 300, h: 200 };
+    const cfg: GridConfig = {
+      resizable: true,
+      justify: 'end',
+      tracks: { cols: [track, track, track] },
+    };
+    expect(run(items, cfg, viewport).affordances.some((a) => a.id === 'track-x-0')).toBe(false);
+    expect(drawTrack(items, cfg, 'cols', { x: 280, y: 0 }, viewport)).toBeUndefined();
+  });
+
+  it('accounts for a trailing empty share when a centered seam follows the pointer', () => {
+    const items = [{ id: 'first' }, { id: 'second' }];
+    const viewport = { w: 500, h: 200 };
+    const cfg: GridConfig = {
+      resizable: true,
+      justify: 'center',
+      tracks: { cols: [100, { share: 1 }, { share: 1 }] },
+    };
+    const before = run(items, cfg, viewport).affordances.find((a) => a.id === 'track-x-0');
+    expect(before?.rect.x).toBe(198);
+
+    const cols = drawTrack(items, cfg, 'cols', { x: 220, y: 0 }, viewport);
+    expect(cols).toEqual([127, { share: 1 }, { share: 1 }]);
+    const after = run(items, { ...cfg, tracks: { cols: cols ?? [] } }, viewport);
+    expect(after.affordances.find((a) => a.id === 'track-x-0')?.rect.x).toBeCloseTo(218, 0);
+  });
+
+  it('protects a resize-locked spanning pane from distributed gap changes', () => {
+    const parent = asNodeId('grid');
+    const wide = asNodeId('wide');
+    const store = new Store();
+    store.registerNode(
+      createNode({
+        id: parent,
+        container: {
+          strategyId: 'grid',
+          config: { resizable: true, justify: 'between', tracks: { cols: [100, 100, 100] } },
+        },
+      }),
+    );
+    const small = asNodeId('small');
+    store.registerNode(createNode({ id: small, parentId: parent }));
+    store.registerNode(createNode({ id: wide, parentId: parent }));
+    store.setPlacement(wide, 'span', { cols: 2 });
+    store.showNode(small);
+    store.showNode(wide);
+    const host = new ContainerHost(store, parent, new Map([['grid', gridStrategy]]));
+    host.setViewport(frame);
+
+    expect(host.layout().placements.get(wide)?.w).toBe(250);
+    expect(host.layout().affordances.find((a) => a.id === 'track-x-0')?.affects).toEqual([
+      small,
+      wide,
+    ]);
+    const drag = () =>
+      host.dispatchAffordance({ affordanceId: 'track-x-0', kind: 'drag', payload: { dx: 20 } });
+    store.setLock(wide, { resize: true });
+    expect(host.layout().affordances.some((a) => a.id === 'track-x-0')).toBe(false);
+    drag();
+    expect(host.layout().placements.get(wide)?.w).toBe(250);
+    store.setLock(wide, { resize: false });
+    drag();
+    expect(host.layout().placements.get(wide)?.w).toBe(240);
+    host.destroy();
+  });
+
+  it('names the following track when an end-aligned seam changes that track', () => {
+    const items = [{ id: 'first' }, { id: 'second' }];
+    const viewport = { w: 300, h: 200 };
+    const cfg: GridConfig = { resizable: true, justify: 'end', tracks: { cols: [100, 100] } };
+    const before = run(items, cfg, viewport);
+    expect(before.affordances.find((a) => a.id === 'track-x-0')).toMatchObject({
+      name: 'resize column 2',
+      affects: ['second'],
+      bounds: { valueNow: 200, valueMin: 100, valueMax: 292 },
+    });
+    expect(drawTrack(items, cfg, 'cols', { x: 220, y: 0 }, viewport)).toEqual([100, 80]);
+  });
+});

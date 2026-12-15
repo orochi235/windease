@@ -42,6 +42,8 @@ export interface GridGeometry {
   spanRowCap: number | undefined;
   excessW: number;
   excessH: number;
+  /** Lay out changed tracks against the same occupied cells and collapse rails. */
+  projectTracks(axis: 'cols' | 'rows', tracks: Track[]): Axis;
 }
 
 /**
@@ -100,12 +102,17 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     const held = heldTracks(items, included, 'rows', count, gap);
     const heldCols = heldTracks(items, included, 'cols', cols, gap);
     const minimum = floor('h', included, heldCols, held);
-    const draw = (origin: number, extra: number, fixedGaps?: ReadonlySet<number>) => {
+    const draw = (
+      origin: number,
+      extra: number,
+      fixedGaps?: ReadonlySet<number>,
+      drawnTracks = tracks,
+    ) => {
       if (count === 0) return uniformAxis(0, 0, 0, origin, 0);
       return held
-        ? heldAxis(held, tracks, fixed.h, usableH, gap, minimum, origin, extra, fixedGaps)
-        : tracks
-          ? listedAxis(trackSizes(tracks, usableH, gap, minimum), gap, origin, extra)
+        ? heldAxis(held, drawnTracks, fixed.h, usableH, gap, minimum, origin, extra, fixedGaps)
+        : drawnTracks
+          ? listedAxis(trackSizes(drawnTracks, usableH, gap, minimum), gap, origin, extra)
           : uniformAxis(
               count,
               fixed.h ?? Math.max((usableH - gap * (count - 1)) / count, minimum),
@@ -150,16 +157,22 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     dropRowsFrom(rowsUsed);
   }
   const { held: heldRows, heldCols, minimum: floorH, tracks: rowTracks } = measuredRows;
-  let y = measuredRows.axis;
   const fixedRowGaps = heldSpanGaps(items, cells, 'rows', heldRows);
-  const rise = justifyColumns(
-    cfg.align,
-    usableH - y.length(0, y.count),
-    y.count,
-    activeGaps(y.count, heldRows, fixedRowGaps),
-  );
-  if (rise.offset !== 0 || rise.extra !== 0)
-    y = measuredRows.draw(padding + rise.offset, rise.extra, fixedRowGaps);
+  const alignRows = (drawnTracks?: Track[]) => {
+    const plain = drawnTracks
+      ? measuredRows.draw(padding, 0, undefined, drawnTracks)
+      : measuredRows.axis;
+    const rise = justifyColumns(
+      cfg.align,
+      usableH - plain.length(0, plain.count),
+      plain.count,
+      activeGaps(plain.count, heldRows, fixedRowGaps),
+    );
+    return rise.offset === 0 && rise.extra === 0
+      ? plain
+      : measuredRows.draw(padding + rise.offset, rise.extra, fixedRowGaps, drawnTracks);
+  };
+  const y = alignRows();
   const minH = fixed.h ?? floorH;
   const pixelRowCap =
     mode === 'unplaced' && (rowsUsed < rows || (y.uniform && minH + gap > 0))
@@ -172,36 +185,53 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
   const listedCols = listedTracks(cfg, 'cols');
   const floorW = floor('w', cells, heldCols, heldRows);
   const colTracks = listedCols ? resolveTracks(listedCols, cols, fixed.w, 'cols') : undefined;
-  const colSizes = colTracks ? trackSizes(colTracks, usableW, gap, floorW) : undefined;
   const cellW = fixed.w ?? Math.max((usableW - gap * (cols - 1)) / cols, floorW);
   const fixedColGaps = heldSpanGaps(items, cells, 'cols', heldCols);
-  const axisX = (origin: number, extra: number) =>
-    heldCols
-      ? heldAxis(heldCols, colTracks, fixed.w, usableW, gap, floorW, origin, extra, fixedColGaps)
-      : colSizes
-        ? listedAxis(colSizes, gap, origin, extra)
-        : uniformAxis(cols, cellW, gap, origin, extra);
-  const plain = axisX(padding, 0);
   const used = usedCols(cells);
-  let occupiedWidth = used > 0 ? plain.length(0, used) : 0;
-  if (gap < 0) {
-    for (const cell of cells.values()) {
-      occupiedWidth = Math.max(
-        occupiedWidth,
-        plain.start(cell.col) - padding + plain.length(cell.col, cell.cols),
-      );
+  const alignColumns = (drawnTracks: Track[] | undefined) => {
+    const sizes =
+      drawnTracks && !heldCols ? trackSizes(drawnTracks, usableW, gap, floorW) : undefined;
+    const draw = (origin: number, extra: number) =>
+      heldCols
+        ? heldAxis(
+            heldCols,
+            drawnTracks,
+            fixed.w,
+            usableW,
+            gap,
+            floorW,
+            origin,
+            extra,
+            fixedColGaps,
+          )
+        : sizes
+          ? listedAxis(sizes, gap, origin, extra)
+          : uniformAxis(cols, cellW, gap, origin, extra);
+    const plain = draw(padding, 0);
+    let occupiedWidth = used > 0 ? plain.length(0, used) : 0;
+    if (gap < 0) {
+      for (const cell of cells.values()) {
+        occupiedWidth = Math.max(
+          occupiedWidth,
+          plain.start(cell.col) - padding + plain.length(cell.col, cell.cols),
+        );
+      }
     }
-  }
-  const spread = justifyColumns(
-    cfg.justify,
-    usableW - occupiedWidth,
-    used,
-    activeGaps(used, heldCols, fixedColGaps),
-  );
-  const x =
-    spread.offset === 0 && spread.extra === 0
-      ? plain
-      : axisX(padding + spread.offset, spread.extra);
+    const spread = justifyColumns(
+      cfg.justify,
+      usableW - occupiedWidth,
+      used,
+      activeGaps(used, heldCols, fixedColGaps),
+    );
+    return {
+      axis:
+        spread.offset === 0 && spread.extra === 0
+          ? plain
+          : draw(padding + spread.offset, spread.extra),
+      occupiedWidth,
+    };
+  };
+  const { axis: x, occupiedWidth } = alignColumns(colTracks);
 
   return {
     cols,
@@ -223,5 +253,7 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     spanRowCap,
     excessW: used > 0 && !fitsWithin(occupiedWidth, usableW) ? occupiedWidth - usableW : 0,
     excessH: y.count > 0 && !rowsFit(y) ? y.length(0, y.count) - usableH : 0,
+    projectTracks: (axis, tracks) =>
+      axis === 'cols' ? alignColumns(tracks).axis : alignRows(tracks),
   };
 }

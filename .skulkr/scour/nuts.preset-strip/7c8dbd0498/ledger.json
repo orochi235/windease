@@ -59,6 +59,39 @@
    "at": "2026-12-14T23:14:52.756Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.3241214,
+   "minutes": 1.6112,
+   "at": "2026-12-15T05:56:18.699Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.3896918,
+   "minutes": 2.001,
+   "at": "2026-12-15T05:58:19.616Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.28407709999999997,
+   "minutes": 1.3717166666666667,
+   "at": "2026-12-15T05:59:42.154Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -237,13 +270,17 @@
    "sightings": [
     1,
     2,
-    5
+    5,
+    6,
+    8
    ],
    "sources": {
     "codex": [
      1,
      2,
-     5
+     5,
+     6,
+     8
     ]
    },
    "fix": [
@@ -547,12 +584,16 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    5
+    5,
+    7,
+    8
    ],
    "sources": {
     "codex": [
      4,
-     5
+     5,
+     7,
+     8
     ]
    }
   },
@@ -587,16 +628,20 @@
    "fix": [
     "src/nuts/preset.test.ts"
    ],
-   "size": "function",
+   "size": "design",
    "cause": "initial focus ignores effective visibility",
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5
+    5,
+    7,
+    8
    ],
    "sources": {
     "codex": [
-     5
+     5,
+     7,
+     8
     ]
    }
   },
@@ -621,18 +666,176 @@
      5
     ]
    }
+  },
+  {
+   "id": "D25",
+   "claim": "Two numeric pins that ask for the same slot are silently given different slots instead of being rejected",
+   "where": "src/nuts/preset.ts:265 (presetToStore)",
+   "severity": "medium",
+   "scenario": "A root strip with children A and B both declaring placement.pinned: 0 passes the range checks. A holds slot 0 when B is processed, so the store routes B to slot 1 and the loader silently pins it there. A declaration of two exclusive saved slots at index 0 should be rejected before mutating the supplied store.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "explicit pin validation checks bounds without checking sibling slot conflicts",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Preset properties do not report floating or minimized placement",
+   "where": "src/nuts/preset.ts:354 (presetProperties)",
+   "severity": "low",
+   "scenario": "The shipped Photoshop overlap preset marks panes with placement.floating and the Windows 3.1 preset declares a minimized pane. Their Properties tab lists strategies and some placement mechanics, but it never shows that the presets exercise per-pane floating or minimization because neither key is in the placement list.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "line",
+   "cause": "incomplete placement property list",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "A registration listener can interrupt loading partway, leaving a partial preset in the supplied store",
+   "where": "src/nuts/preset.ts:298 (presetToStore)",
+   "severity": "medium",
+   "scenario": "Load a strip root containing a nested group and its pane into a store whose synchronous node.registered listener unregisters that group when it is announced. The registration callback can remove the group before its pane is registered. Registering the pane then throws NodeNotFoundError and leaves the newly registered root behind. The store's split and stack operations reject this same structural interference while their wrappers are being populated.",
+   "fix": [
+    "src/store/store.ts",
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "design",
+   "cause": "preflight assumptions are unprotected across synchronous registration callbacks",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "An unset reorder override turns off dragging, but only for wrappers created by a drop",
+   "where": "src/nuts/preset.ts:149 (withReorder)",
+   "severity": "medium",
+   "scenario": "A split preset builds both a stack's config and its drop wrapper's config from options with an optional reorder value, producing an own reorder key with value undefined when the option is omitted. Calling withReorder(preset, 'handle') enables reorder for the initial stack but leaves it unset for the wrapper. After a split the wrapper's tabs lack the same handle-driven reorder behavior.",
+   "size": "line",
+   "cause": "the wrapper checks key presence while existing containers check the value",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Reorder defaults are not applied to containers that come from a mechanics item template",
+   "where": "src/nuts/preset.ts:159 (withReorder)",
+   "severity": "medium",
+   "scenario": "A desktop preset uses item: { strategy: 'stack' } on its strip to make each data-supplied dock window a tab group and supplies the tabs under those groups through data.children. withReorder(preset, 'handle') enables reordering on the strip but every instantiated stack lacks config.reorder, so its tab grips cannot reorder tabs. The mechanics template supplies each group's strategy and should supply the same default reorder setting while honoring per-group overrides.",
+   "size": "function",
+   "cause": "the mechanics traversal visits explicit children but never visits item templates",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "The property summary counts panes as locked even when the loader throws away their declared locks",
+   "where": "src/nuts/preset.ts:420 (presetProperties)",
+   "severity": "low",
+   "scenario": "A preset shares a lock: { accept: true } setting between a group and a pane. The group refuses drops, but the pane's unsupported lock axis is dropped by createNode. The Properties view says two nodes are locked even though the loaded tree contains only one locked node.",
+   "size": "function",
+   "cause": "the summary counts raw lock values without resolving supported axes",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "The property summary leaves out strip aspect and rotation hints",
+   "where": "src/nuts/preset.ts:353 (presetProperties)",
+   "severity": "low",
+   "scenario": "A strip fixture sets crossAlign: 'center' and gives its photo panes hints.aspect or hints.turn to exercise shaped cross-axis placement or rotated footprints. Properties reports crossAlign but omits both node hints that make the behavior observable, despite describing what the preset exercises.",
+   "size": "line",
+   "cause": "the reported hint list omits both shape hints",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "nuts",
  "lines": 1244,
- "reviewAt": "9b342b600d88b89989a6608362a3595d191050f1",
+ "reviewAt": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
  "fixMoves": [
   {
    "run": 26,
    "after": 3,
    "from": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
    "to": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+   "changed": true
+  },
+  {
+   "run": 148,
+   "after": 5,
+   "from": "9b342b600d88b89989a6608362a3595d191050f1",
+   "to": "061ccebb2d82e574e711767a220c25326c2011ed",
    "changed": true
   }
  ],
@@ -644,6 +847,15 @@
    "after": 5,
    "from": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
    "to": "9b342b600d88b89989a6608362a3595d191050f1",
+   "changed": true
+  },
+  {
+   "id": "D8",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "061ccebb2d82e574e711767a220c25326c2011ed",
+   "to": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
    "changed": true
   }
  ]

@@ -1,0 +1,374 @@
+{
+ "run": 185,
+ "areas": [
+  {
+   "area": "stories.custom-desktop",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 17,
+   "batches": [
+    {
+     "n": 1,
+     "on": "33433ea426ec12c1566055da831c22b9f63b2289",
+     "defects": [
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CustomSeam.stories.tsx"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": true,
+       "files": [
+        "src/react/stories/CustomSeam.stories.tsx"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CustomSeam.stories.tsx"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CustomSeam.stories.tsx"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DeclarativeDrop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DeclarativeDrop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": true,
+       "files": [
+        "src/react/stories/CustomStrategy.stories.tsx"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/declarative-drop.css"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DeclarativePlayground.stories.tsx"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/desktop.css"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx",
+        "src/react/affordances.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] (scour): fixed 9c74018ef4 (guided)",
+       "sha": "9c74018ef4"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] (scour): fixed 9c74018ef4 (guided)",
+       "sha": "9c74018ef4"
+      },
+      {
+       "id": "D46",
+       "verdict": "not fixed",
+       "line": "[D46] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] (scour): fixed 9c74018ef4 (guided)",
+       "sha": "9c74018ef4"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] (scour): fixed 9c74018ef4 (guided)",
+       "sha": "9c74018ef4"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] (scour): fixed 9c74018ef4 (guided)",
+       "sha": "9c74018ef4"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] (scour): fixed a966e28429 (guided)",
+       "sha": "a966e28429"
+      },
+      {
+       "id": "D36",
+       "verdict": "not fixed",
+       "line": "[D36] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] (scour): fixed a966e28429 (guided)",
+       "sha": "a966e28429"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] (scour): fixed a966e28429 (guided)",
+       "sha": "a966e28429"
+      },
+      {
+       "id": "D38",
+       "verdict": "not fixed",
+       "line": "[D38] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] (scour): fixed 35229ede9d (guided)",
+       "sha": "35229ede9d"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] (scour): fixed 35229ede9d (guided)",
+       "sha": "35229ede9d"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] (scour): fixed 35229ede9d (guided)",
+       "sha": "35229ede9d"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] (scour): fixed 35229ede9d (guided)",
+       "sha": "35229ede9d"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] (scour): fixed 9c74018ef4 (guided)",
+       "sha": "9c74018ef4"
+      },
+      {
+       "id": "D48",
+       "verdict": "not fixed",
+       "line": "[D48] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      }
+     ],
+     "commits": 5,
+     "branch": "scour185-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "testFiles": {
+       "failed": 0,
+       "passed": 6,
+       "total": 6
+      },
+      "tip": "89a143a83c1400901773ca231224c216a69ad387"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 265.71725,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "nuts.preset-strip",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 6,
+   "batches": [
+    {
+     "n": 1,
+     "on": "33433ea426ec12c1566055da831c22b9f63b2289",
+     "defects": [
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.test.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.test.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed a5ee41126d (guided)",
+       "sha": "a5ee41126d"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] (scour): fixed a5ee41126d (guided)",
+       "sha": "a5ee41126d"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] (scour): fixed a5ee41126d (guided)",
+       "sha": "a5ee41126d"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] (scour): fixed a5ee41126d (guided)",
+       "sha": "a5ee41126d"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed a5ee41126d (guided)",
+       "sha": "a5ee41126d"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] (scour): fixed a5ee41126d (guided)",
+       "sha": "a5ee41126d"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour185-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "testFiles": {
+       "failed": 0,
+       "passed": 6,
+       "total": 6
+      },
+      "tip": "89a143a83c1400901773ca231224c216a69ad387"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 265.71755,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "33433ea426ec12c1566055da831c22b9f63b2289",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-15T06:15:31.371Z"
+}
