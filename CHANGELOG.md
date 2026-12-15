@@ -31,6 +31,8 @@ section below.
   siblings that did not resize. Scroll panes with no maximum can grow past
   the viewport.
 - Strip seam bounds stop before an unplaced pane would replace a displayed one.
+- Neighbor seam drags and keyboard controls stop before an intervening range
+  would withhold a pane, even when the pane can be stored at zero width farther on.
 
 - Strips keep rotated pane sizing through upright, report overflow from
   negative gaps, and keep proportional panes free of fixed toolbar defaults.

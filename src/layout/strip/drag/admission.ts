@@ -3,7 +3,7 @@ import { PACK_EPSILON } from '../../pack.js';
 import { withPlacement } from '../../placement-of.js';
 import { fullEndFloor, neighborRange, resizeCeiling } from '../bounds.js';
 import type { StripConfig } from '../config.js';
-import { effectiveMaxAxis, effectiveMinAxis } from '../extent.js';
+import { effectiveMaxAxis, effectiveMinAxis, explicitAxis, requestedAxis } from '../extent.js';
 import { placedOf } from '../placed.js';
 import { leadShare, mainSizes, paneStart } from '../row.js';
 import { EPS, resizeTarget, stepDown, stepOf, stepUp } from '../step.js';
@@ -20,30 +20,50 @@ export type StripRow = {
   usableMain: number;
 };
 
+type ProposalsAt = (extent: number) => ReturnType<typeof placementWrites>;
+
 /** Farthest extent whose stored writes keep the same panes in the row. */
 export function admittedTarget(
   row: StripRow,
   base: number,
   target: number,
-  proposalsAt: (extent: number) => ReturnType<typeof placementWrites>,
+  proposalsAt: ProposalsAt,
+  approachAt?: ProposalsAt,
 ): number {
   const { items, placed, cfg, axis, main } = row;
   if (cfg.overflowMode !== 'unplaced' || target === base) return target;
-  const keepsRow = (extent: number) => {
-    const changes = new Map(proposalsAt(extent).map(({ id, patch }) => [String(id), patch]));
-    const draft = items.map((item) => {
+  const draftFor = (writes: ReturnType<typeof placementWrites>) => {
+    const changes = new Map(writes.map(({ id, patch }) => [String(id), patch]));
+    return items.map((item) => {
       const patch = changes.get(item.id);
       return patch ? withPlacement(item, patch) : item;
     });
+  };
+  const keepsRow = (draft: LayoutItem[]) => {
     const admitted = placedOf(draft, cfg, axis, main).placed;
     return admitted.length === placed.length && admitted.every((it, i) => it.id === placed[i]?.id);
   };
-  if (keepsRow(target)) return target;
+
+  const direction = Math.sign(target - base);
+  let changed = target;
+  const draft = draftFor(proposalsAt(target));
+  if (keepsRow(draft)) {
+    if (
+      !approachAt ||
+      !draft.some(
+        (item, i) => explicitAxis(item, axis) === 0 && requestedAxis(items[i]!, axis) === undefined,
+      )
+    )
+      return target;
+    // A zero share becomes a pixel size. Check the approach to zero before
+    // snapping: a step or End may otherwise jump over a pane being withheld.
+    const probe = Math.max(PACK_EPSILON * 2, Math.abs(target) * Number.EPSILON * 2);
+    changed = target - direction * Math.min(probe, Math.abs(target - base) / 2);
+    if (keepsRow(draftFor(approachAt(changed)))) return target;
+  }
 
   const step = stepOf(cfg);
-  const direction = Math.sign(target - base);
   let held = base;
-  let changed = target;
   for (let i = 0; i < 40; i++) {
     const midpoint = (held + changed) / 2;
     const extent =
@@ -53,7 +73,7 @@ export function admittedTarget(
           ? stepDown(midpoint, step)
           : stepUp(midpoint, step);
     if ((extent - held) * direction <= EPS || (changed - extent) * direction <= EPS) break;
-    if (keepsRow(extent)) held = extent;
+    if (keepsRow(draftFor(proposalsAt(extent)))) held = extent;
     else changed = extent;
   }
   return Math.abs(held - base) <= PACK_EPSILON ? base : held;
@@ -66,22 +86,25 @@ export function neighborResize(row: StripRow, index: number) {
   const b = placed[index + 1]!;
   const base = sizes[index]!;
   const next = sizes[index + 1]!;
-  const proposalsAt = (extent: number) => {
+  const proposalsAt = (extent: number, options = cfg) => {
     const writes = new Map([
       [a.id, extent],
       [b.id, next + base - extent],
     ]);
-    pinRest(placed, sizes, writes, cfg, axis, usableMain);
-    return placementWrites(placed, writes, cfg, axis, usableMain);
+    pinRest(placed, sizes, writes, options, axis, usableMain);
+    return placementWrites(placed, writes, options, axis, usableMain);
   };
+  const { step: _step, ...continuous } = cfg;
+  const admit = (extent: number) =>
+    admittedTarget(row, base, extent, proposalsAt, (size) => proposalsAt(size, continuous));
   const range = neighborRange(a, base, b, next, axis);
-  if (cfg.overflowMode !== 'unplaced') return { range, proposalsAt };
+  if (cfg.overflowMode !== 'unplaced') return { range, proposalsAt, admit };
 
   const step = stepOf(cfg);
   const floor = resizeTarget(base + range.lo, base, base + range.lo, base, step);
   const cap = resizeTarget(base + range.hi, base, base, base + range.hi, step);
-  const min = admittedTarget(row, base, floor, proposalsAt);
-  const max = admittedTarget(row, base, cap, proposalsAt);
+  const min = admit(floor);
+  const max = admit(cap);
   return {
     range: {
       lo: min - base,
@@ -90,6 +113,7 @@ export function neighborResize(row: StripRow, index: number) {
       reachesFloorB: range.reachesFloorB && max >= cap - EPS,
     },
     proposalsAt,
+    admit,
   };
 }
 

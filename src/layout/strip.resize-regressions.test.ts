@@ -104,6 +104,46 @@ describe('strip resize regressions', () => {
     expect(row.drag(20).layout.unplaced).toEqual(['c']);
   });
 
+  it.each([
+    [undefined, 150],
+    [10, 150],
+    [100, 100],
+  ])('cannot cross an admission gap to reach an explicit zero with step %s', (step, last) => {
+    const b = { ...preferred('b', 150), placement: { share: 1 } };
+    const row = strip([sized('a', 100), b, sized('c', 100)], 300, {
+      overflowMode: 'unplaced',
+      resizeMode: 'neighbor',
+      overshoot: 'hide',
+      step,
+    });
+    const { valueNow, valueMax } = row.seam!.bounds!;
+    expect(valueNow).toBe(100);
+    expect(valueMax).toBeCloseTo(last, 5);
+    expect(row.seam?.bury?.atMax).toBeUndefined();
+    for (const travel of [valueMax - valueNow, 200]) {
+      const { layout } = row.drag(travel);
+      expect(layout.unplaced).toEqual(['c']);
+      expect(layout.placements.get('a')?.w).toBeCloseTo(last, 5);
+      expect(layout.placements.get('b')?.w).toBeCloseTo(300 - last, 5);
+    }
+  });
+
+  it('still stores zero when the neighbor stays admitted all the way there', () => {
+    const b = { id: 'b', placement: { share: 1 } };
+    const row = strip([sized('a', 100), b, sized('c', 100)], 300, {
+      overflowMode: 'unplaced',
+      resizeMode: 'neighbor',
+      overshoot: 'hide',
+      step: 10,
+    });
+    expect(row.seam?.bounds).toMatchObject({ valueNow: 100, valueMax: 200 });
+    expect(row.seam?.bury?.atMax).toBe('b');
+    const { layout, writes } = row.drag(100);
+    expect(writes).toContainEqual({ id: 'b', patch: { size: { w: 0 } } });
+    expect(layout.placements.get('b')?.w).toBe(0);
+    expect(layout.unplaced ?? []).toEqual([]);
+  });
+
   it('retains the displayed panes when a redistribute drag approaches a withheld pane', () => {
     const rows = [sized('a', 100), sized('b', 250), sized('c', 100)];
     const row = strip(rows, 300, { overflowMode: 'unplaced' });
