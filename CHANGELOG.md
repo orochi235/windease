@@ -52,6 +52,11 @@ section below.
   Keyboard navigation skips its subtree while descendant measurements clear.
 - Overflow-origin corrections apply immediately inside smooth scrollers.
   Retained JSX panels reattach when their parent returns through the Store.
+- Published focus geometry follows nested scrolling, resize, client insets,
+  and Suspense visibility. A second renderer can update focus eligibility.
+- `useChildren` keeps the committed array stable during a suspended parent switch.
+- Duel boards keep their seeded card deal when mana displays are reordered,
+  use the intended nonland mix, and print the Aura type and costs they apply.
 - Focus succession stays on the active page in assigned page layouts. A
   strategy can report visible children with optional `shownChildren`.
 - Workspace seams respect mounted roots, initial size limits, and live
