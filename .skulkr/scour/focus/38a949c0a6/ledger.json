@@ -218,6 +218,61 @@
    "at": "2026-12-15T10:45:55.604Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.49591470000000004,
+   "minutes": 2.5599833333333333,
+   "at": "2026-12-15T14:28:16.750Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.4200921,
+   "minutes": 2.24805,
+   "at": "2026-12-15T14:30:32.241Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.5457573,
+   "minutes": 3.304066666666667,
+   "at": "2026-12-15T14:33:50.949Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.4834105000000001,
+   "minutes": 2.3407333333333336,
+   "at": "2026-12-15T14:36:11.767Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.5029874000000001,
+   "minutes": 2.790516666666667,
+   "at": "2026-12-15T14:39:00.340Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -2127,11 +2182,387 @@
      19
     ]
    }
+  },
+  {
+   "id": "D80",
+   "claim": "Move announcements count panes that the geometry excludes, so the spoken position and total are wrong",
+   "where": "src/focus/announcer.ts:97 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Bind with a GeometrySource for a CSS-flow destination whose children are Notes and a lifecycle-visible pane measured at zero width. Move the focused Editor there. Even if the host supplies current destination geometry before the deferred announcement, it says \"position 3 of 3\" because it counts the zero-width sibling. The equivalent reorder filters by geometry. The move should say \"position 2 of 2\" when that geometry is available.",
+   "size": "function",
+   "cause": "move path ignores supplied geometry",
+   "confidence": "sure",
+   "recurs": "D21",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22,
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22,
+     23,
+     24
+    ]
+   },
+   "fix": [
+    "src/focus/announcer.ts"
+   ]
+  },
+  {
+   "id": "D81",
+   "claim": "Batch moves make up the focused pane's previous grid position instead of using the old assignment",
+   "where": "src/focus/announcer.ts:124 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "In a two-column grid capped at one row, put children in order A, B, Editor and give the focused Editor an explicit cell at column 1. Call moveNodes([Editor], grid, 1). Before the move, Editor reserves column 1 and B is withheld. After the move, the cell is cleared and Editor occupies the same column in the same visible order. The announcer projects the old order using the cleared cell, concludes Editor was withheld, and announces a move. The equivalent reorderInParent call saves the old placement and stays silent.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/events.ts",
+    "src/focus/announcer.ts"
+   ],
+   "size": "design",
+   "cause": "batch reorder events lose previous placements",
+   "confidence": "sure",
+   "recurs": "D77",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    22,
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     20,
+     22,
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "Closing the last pane in an auto-pruned group can miss the pane that the removal reveals as successor",
+   "where": "src/focus/successor.ts:137 (chooseSuccessor)",
+   "severity": "medium",
+   "scenario": "A root strip with maxItems: 1 has an autoPrune group first and a focusable Logs pane second. The group contains only the focused Editor. Unregister Editor. The successor search omits Editor but still counts its group against the root's capacity, so it returns null and the announcer says nothing is left. The store then prunes the group and Logs appears without focus.",
+   "fix": [
+    "src/focus/successor.ts",
+    "src/focus/strategy-visibility.ts",
+    "src/store/focus/succession.ts"
+   ],
+   "size": "design",
+   "cause": "departure projection omits automatic group removal",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Succession can focus a pane that a wrapped layout withholds",
+   "where": "src/focus/successor.ts:46 (isShownSuccessor)",
+   "severity": "medium",
+   "scenario": "Attach a measured ContainerHost using floatingStrategy(pageStrategy(gridStrategy)) with assigned pages and three tiled panes in order Editor (page 0), Logs (page 1), Search (page 0). Hide the focused Editor on page 0. The floating wrapper provides no shownChildren query, so the successor check accepts Logs before Search. Logs has no placement on page 0 and Search is the visible successor.",
+   "fix": [
+    "src/focus/successor.ts",
+    "src/focus/strategy-visibility.ts",
+    "src/layout/floating.ts",
+    "src/layout/shelf.ts"
+   ],
+   "size": "design",
+   "cause": "unknown projected visibility is treated as eligibility",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    24
+   ],
+   "sources": {
+    "codex": [
+     20,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Reorders can announce a visible position for a pane inside a withheld subtree",
+   "where": "src/focus/announcer.ts:123 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "A non-DOM host binds the announcer without geometry. Focus Editor inside one tab of a stack and switch activeId to the other tab without changing model focus. Reorder Editor within its own tab's nested strip. The announcer reports Editor's visible ordinal from the strip even though the outer stack withholds the entire tab. No visible position changed.",
+   "size": "function",
+   "cause": "reorder visibility checks stop at the immediate parent",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "Strategy navigation never receives measured natural sizes on its items",
+   "where": "src/focus/resolve.ts:111 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "A custom strategy lays out content-sized cards using LayoutItem.natural and implements navigate to follow those same rows. After ContainerHost measures the cards, layout uses their measured widths but navigate always receives items with natural absent and falls back to unmeasured widths. The same arrow can select a different row than the strategy laid out.",
+   "fix": [
+    "src/focus/resolve.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "navigation projection supplies no natural-size map",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    22
+   ],
+   "sources": {
+    "codex": [
+     20,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "An override can move focus into a stale rect under an ancestor whose change has not been published yet",
+   "where": "src/focus/navigable.ts:53 (canNavigateTo)",
+   "severity": "medium",
+   "scenario": "With throttled publication, a child still has its published parent and a cached usable rect under that parent's closed or unplaced box. Reparent it into an open group and consult a navigation policy returning that child before the structural update publishes. The child passes the lifecycle checks and the geometry check walks only its new live ancestors, allowing a destination whose still-published box is unreachable. Cycle and geometric navigation skip the same child because the published tree walk rejects its changed parent link.",
+   "size": "function",
+   "cause": "published child geometry checked against live ancestry alone",
+   "confidence": "sure",
+   "recurs": "D68",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "Closing a grid pane can hand focus to a collapsed rail",
+   "where": "src/focus/successor.ts:46 (isShownSuccessor)",
+   "severity": "medium",
+   "scenario": "In a hosted three-column grid, give the focused Editor, a focusable empty Sidebar under collapse({ to: 24 }), and an open Preview explicit cells in distinct columns and that child order. Close Editor. The grid's shownChildren returns occupied cell IDs, including Sidebar's held column. Succession accepts Sidebar and focuses it before checking Preview, even though grid layout marks Sidebar collapsed and keyboard navigation excludes it.",
+   "fix": [
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "projected grid occupancy used as focus eligibility",
+   "confidence": "sure",
+   "recurs": "D70",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     21,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "Geometry-only grid navigation leaves out open panes when a collapse request leaves both tracks open",
+   "where": "src/focus/navigable.ts:27 (isOpenPane)",
+   "severity": "medium",
+   "scenario": "Use collapse() with the grid arrangement in src/layout/grid/collapse.test.ts where an empty container shares its row and column with open panes. The grid gives the container a full open rect because neither track can collapse. A headless GeometrySource that supplies those layout rects and omits optional isCollapsed excludes that focusable pane, while an otherwise identical source reporting isCollapsed false admits it. The fallback uses the requested zero extent even though the strategy did not apply it.",
+   "size": "design",
+   "cause": "collapse request treated as actual placement state",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "Succession after a nested focus departure can pick a pane inside a subtree that is already closing",
+   "where": "src/focus/successor.ts:38 (isShownSuccessor)",
+   "severity": "medium",
+   "scenario": "Close group G containing focused Editor and another visible, focusable tab Preview, with a focusable pane outside G. A successor policy hides Editor when called with reason destroyed and defers when called with reason hidden. During the nested hide, G still appears visible, so Preview wins as Editor's sibling. The store refuses to focus Preview because G is already departing, and the outer close sees that Editor has already blurred and stops. Focus is lost even though the outside pane was available.",
+   "fix": [
+    "src/store/focus/succession.ts"
+   ],
+   "size": "design",
+   "cause": "successor eligibility projects only the innermost departure",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "A reorder that admits a pane counts siblings that are already unreachable in the announced position and total",
+   "where": "src/focus/announcer.ts:137 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "A strip capped at three children shows [Rail, Editor, Logs] and withholds Preview. The host reports Rail as collapsed in the supplied geometry. Focus Editor and reorder Preview ahead of it so the strip now shows [Rail, Preview, Editor]. The change in the projected set disables geometry filtering for every sibling. The announcement says “position 3 of 3” when Editor is second of two reachable panes. Preview needs the projected visibility because its rect is stale, while Rail was already in the projection and still has usable collapse metadata.",
+   "size": "function",
+   "cause": "geometry fallback is applied to the entire sibling order",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "Ordinal next/previous navigation can select a pane that has already moved out of the sibling group",
+   "where": "src/focus/resolve.ts:147 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "With notifyMs throttling, publish a row [Editor, Preview, Logs] and another visible root. Move Preview into the other root, then resolve next from Editor before the queued publication. The old row and old Preview rect are still published. Preview also passes canNavigateTo because its new ancestors are open, so next selects Preview instead of Logs. F6's leaf walk already rejects the old published edge because Preview's live parent differs.",
+   "fix": [
+    "src/focus/navigable.ts",
+    "src/focus/resolve.ts"
+   ],
+   "size": "function",
+   "cause": "sibling candidates are validated without checking their live membership",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    24
+   ],
+   "sources": {
+    "codex": [
+     22,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "When the successor-policy choice has been invalidated, the close announcement says no panes remain",
+   "where": "src/focus/announcer.ts:79 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Editor, Preview and Search are focusable siblings, with a successor policy selecting Preview. A blur listener hides Preview when Editor closes. Succession honors the explicit policy result by leaving focus clear once Preview becomes unusable. Its event reports to: null without refused, so the live region says \"Nothing left to focus\" even though Search remains available.",
+   "fix": [
+    "src/store/focus/succession.ts",
+    "src/store/events.ts"
+   ],
+   "size": "design",
+   "cause": "missing focus is treated as proof of an empty focus set",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "When the host supplies only rectangles, navigation still admits a collapsed strip pane",
+   "where": "src/focus/navigable.ts:28 (isOpenPane)",
+   "severity": "medium",
+   "scenario": "Use a strip with collapse({ to: 24 }) and a focusable empty sidebar. Using the strip's positive-size placement as rectOf, a host with rectangle-only geometry can navigate into the held sidebar, because the policy's 24px extent passes the fallback check. The same placement with stock isCollapsed metadata excludes it, because the strip explicitly marks it collapsed.",
+   "size": "function",
+   "cause": "collapse fallback tests extent while metadata tests whether the pane is held",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24
+    ]
+   },
+   "fix": [
+    "src/focus/navigable.ts"
+   ]
+  },
+  {
+   "id": "D94",
+   "claim": "Policy navigation can select a pane inside a subtree that the published geometry still withholds",
+   "where": "src/focus/navigable.ts:53 (canNavigateTo)",
+   "severity": "medium",
+   "scenario": "With publication throttled, reparent a visible child from an inactive stack tab to an open group. In a node.moved listener, resolve navigation with a policy naming that child and a geometry source that still has the cached child rectangle and marks the inactive tab itself unplaced. Publication still puts the child under the inactive tab, but canNavigateTo checks geometry only along its new live ancestry and accepts it. The child should be ineligible while its published layout is withheld, as it is in the leaf walk.",
+   "size": "function",
+   "cause": "published ancestor eligibility omits geometry",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "A deferred move announcement names a replacement pane that never moved, misattributing the move",
+   "where": "src/focus/announcer.ts:91 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "Move a focused pane into Sidebar, unregister it, and register and focus a new pane with the same ID in another container in the same task. The move microtask finds focus in the replacement, looks up its new title and parent, and announces that it moved from the original pane's slot. Unregistering the original should invalidate its pending move announcement.",
+   "fix": [
+    "src/focus/announcer.ts"
+   ],
+   "size": "function",
+   "cause": "queued move tracks ID without registration identity",
+   "confidence": "sure",
+   "recurs": "D2",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 470,
- "reviewAt": "90031be13f822965ef624037b1d6115fbb6f8970",
+ "reviewAt": "f9a2490e9708089feec384d9b3d8e748567c7648",
  "fixMoves": [
   {
    "run": 16,
@@ -2187,6 +2618,13 @@
    "after": 18,
    "from": "4c20232d00e6bdbbcf0d5ed6b1d947b0ef65bd73",
    "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+   "changed": true
+  },
+  {
+   "run": 196,
+   "after": 19,
+   "from": "90031be13f822965ef624037b1d6115fbb6f8970",
+   "to": "f9a2490e9708089feec384d9b3d8e748567c7648",
    "changed": true
   }
  ],

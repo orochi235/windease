@@ -5,7 +5,7 @@ Repeated blind reviews of the area `focus` (7 files, 470 lines) at the frozen co
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.13. `skulkr scour report focus` rewrites this file from the ledger.
+Stopped: D80 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.15. `skulkr scour report focus` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -34,6 +34,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  17 | codex  |        7 |   3 |       71 |  40 |  13 |      128.9 |   57.9 |    31.0% | $0.42 |    $0.09 |     2.2 |
 |  18 | codex  |        9 |   3 |       74 |  41 |  14 |      130.7 |   56.7 |    30.1% | $0.46 |    $0.10 |     2.0 |
 |  19 | codex  |        8 |   5 |       79 |  46 |  14 |      150.6 |   71.6 |    32.7% | $0.50 |    $0.10 |     2.8 |
+|  20 | codex  |        6 |   6 |       85 |  52 |  14 |      176.7 |   91.7 |    35.6% | $0.50 |    $0.10 |     2.6 |
+|  21 | codex  |        4 |   3 |       88 |  54 |  15 |      180.6 |   92.6 |    36.0% | $0.42 |    $0.10 |     2.2 |
+|  22 | codex  |        6 |   3 |       91 |  55 |  16 |      181.2 |   90.2 |    35.2% | $0.55 |    $0.10 |     3.3 |
+|  23 | codex  |        6 |   3 |       94 |  57 |  16 |      191.1 |   97.1 |    35.2% | $0.48 |    $0.10 |     2.3 |
+|  24 | codex  |        6 |   1 |       95 |  55 |  19 |      171.3 |   76.3 |    32.6% | $0.50 |    $0.11 |     2.8 |
 
 ## Estimates
 
@@ -42,8 +47,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         1 |        5 |          – |      – |        – |       – |
-| all sources | Chao2     |        19 |       79 |       19.0 |   71.6 |    32.7% |       – |
+| codex       | Chao2     |         5 |       16 |       22.5 |    6.5 |    25.2% |       – |
+| all sources | Chao2     |        24 |       95 |       24.0 |   76.3 |    32.6% |       – |
 
 ## Defects
 
@@ -130,3 +135,19 @@ Each source's column counts the occasions that found the defect.
 | D77 | Reorder announcements rebuild the old visibility from the new grid assignment, so the before/after comparison is wrong                                          | src/focus/announcer.ts:120 (bindAnnouncer)                                                                        |    19 |     1 | low      |
 | D78 | isOpenPane reads a render-mode change that has not been published yet, so navigation drops a flow pane that is still rendered                                   | src/focus/navigable.ts:24 (isOpenPane)                                                                            |    19 |     1 | low      |
 | D79 | After unbinding, a retained cleanup function still holds the announcer's cached pane titles                                                                     | src/focus/announcer.ts:135 (bindAnnouncer)                                                                        |    19 |     1 | low      |
+| D80 | Move announcements count panes that the geometry excludes, so the spoken position and total are wrong                                                           | src/focus/announcer.ts:97 (bindAnnouncer)                                                                         |    20 |     5 | medium   |
+| D81 | Batch moves make up the focused pane's previous grid position instead of using the old assignment                                                               | src/focus/announcer.ts:124 (bindAnnouncer)                                                                        |    20 |     4 | low      |
+| D82 | Closing the last pane in an auto-pruned group can miss the pane that the removal reveals as successor                                                           | src/focus/successor.ts:137 (chooseSuccessor)                                                                      |    20 |     1 | medium   |
+| D83 | Succession can focus a pane that a wrapped layout withholds                                                                                                     | src/focus/successor.ts:46 (isShownSuccessor)                                                                      |    20 |     2 | medium   |
+| D84 | Reorders can announce a visible position for a pane inside a withheld subtree                                                                                   | src/focus/announcer.ts:123 (bindAnnouncer)                                                                        |    20 |     1 | low      |
+| D85 | Strategy navigation never receives measured natural sizes on its items                                                                                          | src/focus/resolve.ts:111 (builtinResolve)                                                                         |    20 |     2 | medium   |
+| D86 | An override can move focus into a stale rect under an ancestor whose change has not been published yet                                                          | src/focus/navigable.ts:53 (canNavigateTo)                                                                         |    21 |     1 | medium   |
+| D87 | Closing a grid pane can hand focus to a collapsed rail                                                                                                          | src/focus/successor.ts:46 (isShownSuccessor)                                                                      |    21 |     2 | medium   |
+| D88 | Geometry-only grid navigation leaves out open panes when a collapse request leaves both tracks open                                                             | src/focus/navigable.ts:27 (isOpenPane)                                                                            |    21 |     1 | medium   |
+| D89 | Succession after a nested focus departure can pick a pane inside a subtree that is already closing                                                              | src/focus/successor.ts:38 (isShownSuccessor)                                                                      |    22 |     1 | medium   |
+| D90 | A reorder that admits a pane counts siblings that are already unreachable in the announced position and total                                                   | src/focus/announcer.ts:137 (bindAnnouncer)                                                                        |    22 |     1 | low      |
+| D91 | Ordinal next/previous navigation can select a pane that has already moved out of the sibling group                                                              | src/focus/resolve.ts:147 (builtinResolve)                                                                         |    22 |     2 | medium   |
+| D92 | When the successor-policy choice has been invalidated, the close announcement says no panes remain                                                              | src/focus/announcer.ts:79 (bindAnnouncer)                                                                         |    23 |     1 | medium   |
+| D93 | When the host supplies only rectangles, navigation still admits a collapsed strip pane                                                                          | src/focus/navigable.ts:28 (isOpenPane)                                                                            |    23 |     2 | medium   |
+| D94 | Policy navigation can select a pane inside a subtree that the published geometry still withholds                                                                | src/focus/navigable.ts:53 (canNavigateTo)                                                                         |    23 |     1 | medium   |
+| D95 | A deferred move announcement names a replacement pane that never moved, misattributing the move                                                                 | src/focus/announcer.ts:91 (bindAnnouncer)                                                                         |    24 |     1 | low      |
