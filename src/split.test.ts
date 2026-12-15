@@ -54,6 +54,46 @@ describe('split slot handoff', () => {
   const first = asNodeId('first');
   const second = asNodeId('second');
 
+  it.each(['split', 'splitInto', 'stackNodes'] as const)(
+    'carries the turned footprint through %s without turning the wrapper',
+    (operation) => {
+      const store = seeded();
+      store.setHints(pane, {
+        preferredSize: { w: 120, h: 80 },
+        minSize: { w: 40, h: 30 },
+        turn: 90,
+      });
+      store.showNode(pane);
+      expect(layoutOf(store, root).placements.get(pane)).toMatchObject({
+        w: 80,
+        turn: { deg: 90 },
+      });
+      if (operation === 'split') {
+        store.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
+      } else {
+        store.registerNode(createNode({ id: first, parentId: root }));
+        store.showNode(first);
+        if (operation === 'splitInto') {
+          store.splitInto(first, pane, { id: wrapper, axis: 'y', edge: 'end' });
+        } else {
+          store.stackNodes(first, pane, { id: wrapper });
+        }
+      }
+      expect(store.getNodeTruth(wrapper)?.hints).toEqual({
+        preferredSize: { w: 80, h: 120 },
+        minSize: { w: 30, h: 40 },
+      });
+      expect(layoutOf(store, root).placements.get(wrapper)).toMatchObject({ w: 80 });
+      expect(layoutOf(store, root).placements.get(wrapper)).not.toHaveProperty('turn');
+      expect(store.getNodeTruth(pane)?.hints?.turn).toBe(90);
+      expect(store.getNodeTruth(first)?.hints?.turn).toBeUndefined();
+      if (operation !== 'stackNodes') {
+        expect(layoutOf(store, wrapper).placements.get(pane)?.turn?.deg).toBe(90);
+        expect(layoutOf(store, wrapper).placements.get(first)).not.toHaveProperty('turn');
+      }
+    },
+  );
+
   it.each([false, true])(
     'replaces an incompatible inherited cap when switching a root to grid (strict: %s)',
     (strict) => {

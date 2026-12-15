@@ -26,13 +26,14 @@ export function replacementSizingHints(
           h: sizing.h && Number.isFinite(measured.h) ? measured.h : (preferredSize?.h ?? 0),
         }
       : preferredSize;
+  const footprint = (size: Size): Size =>
+    turn === undefined ? size : turnedExtent(size.w, size.h, turn);
   const outerHints: NodeHints = {
-    ...(outerPreferred ? { preferredSize: outerPreferred } : {}),
-    ...(outerMin ? { minSize: outerMin } : {}),
+    ...(outerPreferred ? { preferredSize: footprint(outerPreferred) } : {}),
+    ...(outerMin ? { minSize: footprint(outerMin) } : {}),
     ...(maxSize ? { maxSize } : {}),
     ...(aspect === undefined ? {} : { aspect }),
     ...(sizing ? { sizing } : {}),
-    ...(turn === undefined ? {} : { turn }),
   };
 
   return Object.keys(outerHints).length ? outerHints : undefined;

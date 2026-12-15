@@ -507,7 +507,8 @@ export function prepareFloatWrap(
     }
   }
 
-  const dock = [sourceId, ontoId].flatMap((id) => {
+  const wrapped = sourceId === ontoId ? [ontoId] : [sourceId, ontoId];
+  const dock = wrapped.flatMap((id) => {
     const from = floatContext(store, id);
     const keys = from?.strategy.float?.keys;
     const placement = store.getNodeTruth(id)?.membership?.placement;
