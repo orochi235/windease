@@ -64,7 +64,7 @@ export function Panel(props: PanelProps) {
   const declaredContainer = useRef(props.container !== undefined);
   const declaredKind = useRef(props.kind ?? 'panel');
   const container = props.container;
-  const { reconcile, reconcileLock } = usePresetReconciler(
+  const { reconcile, reconcileLock, rememberPlacement } = usePresetReconciler(
     props,
     props.onPlacementChange !== undefined,
   );
@@ -155,7 +155,15 @@ export function Panel(props: PanelProps) {
   const store = useStore();
   useForceRerenderOnLockChange(store, id, 'parent');
   useForceRerenderOnLockChange(store, id);
-  usePlacementControl(id, props.onPlacementChange);
+  const onPlacementChange = props.onPlacementChange;
+  usePlacementControl(
+    id,
+    onPlacementChange &&
+      ((next, change) => {
+        rememberPlacement(store, id, next);
+        onPlacementChange(next, change);
+      }),
+  );
   // Read the parent's scope here, before PanelWithLayout provides its own.
   const measure = useMeasure(id, useLayoutContext());
 
