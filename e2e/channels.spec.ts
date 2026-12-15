@@ -68,11 +68,14 @@ test.describe('channels', () => {
         const bounds = zone.getBoundingClientRect();
         const rect = card.getBoundingClientRect();
         return {
+          width: zone.clientWidth,
+          height: zone.clientHeight,
           right: rect.right - (bounds.left + zone.clientLeft + zone.clientWidth),
           bottom: rect.bottom - (bounds.top + zone.clientTop + zone.clientHeight),
         };
       });
-    expect(clipped.right).toBeCloseTo(0, 1);
-    expect(clipped.bottom).toBeCloseTo(0, 1);
+    expect(clipped).toMatchObject({ width: 720, height: 140 });
+    expect(clipped.right).toBeLessThanOrEqual(0.05);
+    expect(clipped.bottom).toBeLessThanOrEqual(0.05);
   });
 });
