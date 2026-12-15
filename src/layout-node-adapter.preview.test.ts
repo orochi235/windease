@@ -35,7 +35,10 @@ describe('runStrategyForContainer — preview', () => {
       store.showNode(id);
       return id;
     };
-    const strip = { strategyId: 'strip', config: { fill: true, overshoot: 'hide' } };
+    const strip = {
+      strategyId: 'strip',
+      config: { fill: true, overshoot: 'hide', resizeMode: 'neighbor' },
+    };
     return { store, add, strip };
   }
 
