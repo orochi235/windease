@@ -647,6 +647,35 @@ describe('warp uses the geometry that is drawn', () => {
     expect(result.placements.get('top')!.z).toBeGreaterThan(result.placements.get('normal')!.z);
   });
 
+  it('holds the displayed origin of a tilted cascaded window through a depth raise', () => {
+    const store = new Store();
+    const parentId = asNodeId('desktop');
+    const front = asNodeId('front');
+    const held = asNodeId('held');
+    const options = { cascade: 100, raise: 'focus' };
+    const strategy = warp(desktopStrategy(), [tilt({ tilt: 1 })]);
+    store.registerNode(
+      createNode({ id: parentId, container: { strategyId: 'warp', config: options } }),
+    );
+    for (const id of [front, held]) {
+      store.registerNode(
+        createNode({ id, parentId, focus: true, placement: { size: { w: 100, h: 100 } } }),
+      );
+      store.showNode(id);
+    }
+    store.setLock(held, { move: true });
+    const host = new ContainerHost(store, parentId, new Map([['warp', strategy as never]]));
+    host.setViewport({ w: 400, h: 400 });
+    const before = host.layout().placements.get(held)!;
+    expect(before.x).toBeCloseTo(133.3333333333);
+    expect(before.y).toBeCloseTo(100);
+    store.focusNode(front);
+    expect(store.getNodeTruth(parentId)?.container?.childOrder).toEqual([held, front]);
+    expect(store.getNodeTruth(held)?.membership?.placement).toMatchObject({ x: 100, y: 100 });
+    expect(host.layout().placements.get(held)).toMatchObject({ x: before.x, y: before.y });
+    host.destroy();
+  });
+
   it('keeps a strip seam aligned with its shorter tilted pane', () => {
     const strategy = warp(stripStrategy, [tilt({ tilt: 1 })]);
     const result = strategy.layout({
