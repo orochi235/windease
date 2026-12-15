@@ -10,10 +10,12 @@ import {
   requireNode,
   type StoreCore,
   scheduleNotify,
+  stageContainerReplacement,
 } from './core.js';
 import { markPopulating } from './move/settle.js';
 import type { MutateOptions } from './options.js';
 import { clearChildPins } from './pins.js';
+import { getPinnedIndex } from './reads.js';
 
 export function updateContainerConfig(
   c: StoreCore,
@@ -54,8 +56,9 @@ export function updateContainerConfig(
   // host recomputing config from a ResizeObserver would otherwise emit and
   // notify on every tick that changed nothing.
   if (sameConfig(next, from)) return;
-  replaceContainer(c, id, (cap) => ({ ...cap, config: next }));
+  const reportPending = stageContainerReplacement(c, id, (cap) => ({ ...cap, config: next }));
   c.store.events.emit('container.configChanged', { id, from, to: next });
+  reportPending();
   scheduleNotify(c);
 }
 
@@ -90,8 +93,9 @@ export function setContainerState(
   }
   const from = node.container.state;
   if (from === state) return;
-  replaceContainer(c, id, (cap) => ({ ...cap, state }));
+  const reportPending = stageContainerReplacement(c, id, (cap) => ({ ...cap, state }));
   c.store.events.emit('container.stateChanged', { id, from, to: state });
+  reportPending();
   scheduleNotify(c);
 }
 
@@ -113,11 +117,12 @@ export function setStrategy(
   });
   const reportPending = c.publisher.stageDirty(id);
   c.store.events.emit('container.strategyChanged', { id, from, to: strategyId });
-  const current = c.nodes.get(id)?.container;
+  const current = c.nodes.get(id);
   if (
     priorState !== undefined &&
-    current?.strategyId === strategyId &&
-    current.state === undefined
+    current?.lifecycle === node.lifecycle &&
+    current.container?.strategyId === strategyId &&
+    current.container.state === undefined
   ) {
     c.store.events.emit('container.stateChanged', { id, from: priorState, to: undefined });
   }
@@ -169,7 +174,7 @@ export function removeContainer(c: StoreCore, id: NodeId, opts?: MutateOptions):
   else delete next.lock;
   c.nodes.set(id, next);
   c.populating.delete(id);
-  c.publisher.markDirty(id, { bypass: true });
+  const reportPending = c.publisher.stageDirty(id, { bypass: true });
   c.store.events.emit('container.removed', { id, strategyId });
   const live = c.nodes.get(id);
   if (
@@ -179,6 +184,7 @@ export function removeContainer(c: StoreCore, id: NodeId, opts?: MutateOptions):
   ) {
     c.store.events.emit('node.lockChanged', { id, from: { ...from }, to: { ...to } });
   }
+  reportPending();
   scheduleNotify(c);
 }
 
@@ -228,12 +234,25 @@ export function setAllowsPinning(
   const from = node.container.allowsPinning;
   if (from === allows) return;
   const cleared = allows ? [] : clearChildPins(c, node.container.childOrder);
+  const clearances = cleared.map((event) => ({
+    event,
+    lifecycle: c.nodes.get(event.id)?.lifecycle,
+  }));
   c.nodes.set(id, { ...node, container: { ...node.container, allowsPinning: allows } });
   const affected = [id, ...cleared.map((event) => event.id)];
   const reportPending = affected.map((childId) => c.publisher.stageDirty(childId));
   if (cleared.length > 0) c.publisher.joinStructuralChanges(affected);
-  for (const event of cleared) c.store.events.emit('node.pinnedChanged', event);
-  if (c.nodes.get(id)?.container?.allowsPinning === allows) {
+  for (const { event, lifecycle } of clearances) {
+    const child = c.nodes.get(event.id);
+    if (
+      child?.lifecycle === lifecycle &&
+      child?.membership?.parentId === id &&
+      getPinnedIndex(c, event.id) === null
+    )
+      c.store.events.emit('node.pinnedChanged', event);
+  }
+  const live = c.nodes.get(id);
+  if (live?.lifecycle === node.lifecycle && live.container?.allowsPinning === allows) {
     c.store.events.emit('container.allowsPinningChanged', { id, from, to: allows });
   }
   for (const report of reportPending) report();
