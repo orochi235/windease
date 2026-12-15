@@ -955,7 +955,11 @@ describe('DragEngine — config.accepts', () => {
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover?.accepted).toBe(true);
     expect(seen.map((items) => items.length)).toEqual([3, 3]);
-    expect(seen[0]).toBe(seen[1]);
+    const [policyItems, strategyItems] = seen;
+    expect(policyItems).not.toBe(strategyItems);
+    for (const [index, item] of (policyItems ?? []).entries()) {
+      expect(item).toBe(strategyItems?.[index]);
+    }
   });
 
   it('builds no child list for false or kinds alone', () => {
