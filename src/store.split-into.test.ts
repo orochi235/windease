@@ -11,6 +11,7 @@ import {
   NoSpaceError,
   Store,
   shelfStrategy,
+  stripStrategy,
 } from './index.js';
 import { serialize } from './snapshot/index.js';
 
@@ -300,6 +301,37 @@ describe('Store.splitInto', () => {
     } finally {
       host.destroy();
     }
+  });
+
+  it('keeps the preferred parent width that made a strict splitInto fit', () => {
+    const { s, z, a: source, b: target, c: sibling } = seeded();
+    const dock = id('dock');
+    const wrapper = id('wrapper');
+    s.registerNode(createNode({ id: dock, container: { strategyId: 'strip', config: {} } }));
+    s.moveNode(source, dock);
+    s.updateContainerConfig(z, { fill: true });
+    s.setHints(target, { preferredSize: { w: 500, h: 140 } });
+    const registry = new Map([['strip', stripStrategy as never]]);
+    const parent = new ContainerHost(s, z, registry);
+    parent.setViewport({ w: 800, h: 140 });
+    const slot = parent.layout().placements.get(target)!;
+    expect(slot.w).toBe(500);
+    expect(parent.layout().placements.get(sibling)?.w).toBe(300);
+    s.splitInto(source, target, {
+      id: wrapper,
+      axis: 'x',
+      edge: 'start',
+      strict: { size: { w: slot.w, h: slot.h }, minSize: { w: 220, h: 0 } },
+    });
+    const replacement = parent.layout().placements.get(wrapper)!;
+    expect(replacement.w).toBe(500);
+    const inner = new ContainerHost(s, wrapper, registry);
+    inner.setViewport({ w: replacement.w, h: replacement.h });
+    expect(inner.layout().overflow?.w ?? 0).toBe(0);
+    expect(inner.layout().placements.get(source)!.w).toBeGreaterThanOrEqual(220);
+    expect(inner.layout().placements.get(target)!.w).toBeGreaterThanOrEqual(220);
+    inner.destroy();
+    parent.destroy();
   });
 
   it('clears old sizing before arrival listeners size the new split', () => {

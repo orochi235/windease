@@ -163,6 +163,26 @@ export function reorderWasRaise(event: Reordered): boolean {
   return reorderContext.get(event)?.raised ?? false;
 }
 
+const promotedMoves = new WeakSet<StoreEvents['node.moved']>();
+
+/** @internal A promoted survivor occupies its group's existing outer slot. */
+export function emitPromotedMove(
+  events: TypedEmitter<StoreEvents>,
+  event: StoreEvents['node.moved'],
+): void {
+  promotedMoves.add(event);
+  try {
+    events.emit('node.moved', event);
+  } finally {
+    promotedMoves.delete(event);
+  }
+}
+
+/** @internal Whether this synchronous move replaced a group in its own slot. */
+export function moveWasPromotion(event: StoreEvents['node.moved']): boolean {
+  return promotedMoves.has(event);
+}
+
 /** Track synchronous observer activity without changing the emitter's public interface. */
 export class StoreEmitter extends TypedEmitter<StoreEvents> {
   readonly #core: StoreCore;

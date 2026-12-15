@@ -141,4 +141,12 @@ describe('grid seams and occupied track geometry', () => {
     });
     expect(drawTrack(items, cfg, 'cols', { x: 220, y: 0 }, viewport)).toEqual([100, 80]);
   });
+
+  it('keeps an overflowing end-aligned seam under the pointer until alignment resumes', () => {
+    const items = [{ id: 'first' }, { id: 'second' }];
+    const viewport = { w: 150, h: 200 };
+    const cfg: GridConfig = { resizable: true, justify: 'end', tracks: { cols: [100, 100] } };
+    expect(drawTrack(items, cfg, 'cols', { x: 80, y: 0 }, viewport)).toEqual([80, 100]);
+    expect(drawTrack(items, cfg, 'cols', { x: 30, y: 0 }, viewport)).toEqual([50, 100]);
+  });
 });

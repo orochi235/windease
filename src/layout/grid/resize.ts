@@ -22,18 +22,18 @@ export function spanLimits(
 ) {
   const { cols, spanRowCap, itemCap, cells } = geom;
   const dims = readDims(cfg);
-  const autoColCap =
-    dims.maxCols !== undefined &&
-    dims.cols === undefined &&
-    fitCols(cfg, dims, container) === undefined
-      ? dims.maxCols
-      : undefined;
+  const autoColumns = dims.cols === undefined && fitCols(cfg, dims, container) === undefined;
+  const autoColCap = autoColumns ? dims.maxCols : undefined;
+  const growsColumns = spanRowCap !== undefined && autoColumns;
   const compact = cfg.compact === 'up';
+  const resizeLocked = items.filter((item) => item.lock?.resize);
   const exact =
     cfg.overflowMode === 'unplaced' ||
     cfg.flow === 'column' ||
     compact ||
+    growsColumns ||
     autoColCap !== undefined ||
+    resizeLocked.length > 0 ||
     cells.size !== items.length ||
     items.some(isPinned);
   const fast = exact
@@ -44,7 +44,9 @@ export function spanLimits(
     for (const cell of cells.values()) occupied += cell.cols * cell.rows;
   }
   const spare =
-    spanRowCap === undefined ? Infinity : Math.max(0, (autoColCap ?? cols) * spanRowCap - occupied);
+    spanRowCap === undefined || (growsColumns && autoColCap === undefined)
+      ? Infinity
+      : Math.max(0, (autoColCap ?? cols) * spanRowCap - occupied);
 
   let last: { id: string; cols: number; rows: number } | undefined;
   const settled = (item: LayoutItem, axis: 'cols' | 'rows', value: number): boolean => {
@@ -53,9 +55,20 @@ export function spanLimits(
       items.map((pane) => (pane === item ? changed : pane)),
       container,
       cfg,
-    ).cells;
-    for (const id of cells.keys()) if (!next.has(id)) return false;
-    return next.get(item.id)?.[axis] === value;
+    );
+    for (const id of cells.keys()) if (!next.cells.has(id)) return false;
+    if (next.cells.get(item.id)?.[axis] !== value) return false;
+    for (const sibling of resizeLocked) {
+      const before = cells.get(sibling.id);
+      const after = next.cells.get(sibling.id);
+      if (sibling === item || !before || !after) continue;
+      if (
+        geom.x.length(before.col, before.cols) !== next.x.length(after.col, after.cols) ||
+        geom.y.length(before.row, before.rows) !== next.y.length(after.row, after.rows)
+      )
+        return false;
+    }
+    return true;
   };
   const max = (item: LayoutItem, axis: 'cols' | 'rows', cell: ReservedCell) => {
     if (fast) {
@@ -65,7 +78,7 @@ export function spanLimits(
     const at = explicitCell(item);
     const cap =
       axis === 'cols'
-        ? (autoColCap ?? cols) - (at?.col ?? 0)
+        ? (autoColCap ?? (growsColumns ? cols + items.length : cols)) - (at?.col ?? 0)
         : spanRowCap === undefined
           ? Math.max(items.length, geom.y.count - (compact ? cell.row : (at?.row ?? 0)))
           : spanRowCap - (compact ? cell.row : (at?.row ?? 0));
@@ -127,13 +140,14 @@ export function dispatchGrid({
   const current = axis === 'cols' ? cell.cols : cell.rows;
 
   let want: number;
-  const point = event.payload.point;
+  const { point, grabOffset } = event.payload;
   if (point) {
     // Resolve against the pointer rather than accumulating deltas. A span is
     // quantized, so a few pixels rounds to the span it already has and the
     // drag would never move at all.
     const origin = along.start(axis === 'cols' ? cell.col : cell.row);
-    const extent = (axis === 'cols' ? point.x : point.y) - origin;
+    const coord = axis === 'cols' ? 'x' : 'y';
+    const extent = point[coord] - (grabOffset?.[coord] ?? 0) - origin;
     // A span of n covers n strides less the space after its last cell.
     want = Math.round((extent + stride - size) / stride);
   } else {

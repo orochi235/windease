@@ -34,6 +34,12 @@ export const STACK_ARRIVAL = Symbol('stackArrival');
 /** Apply a prevalidated dock's metadata before the move announces arrival. */
 export const APPLY_DOCK_METADATA = Symbol('applyDockMetadata');
 
+/** Expand a group into its outer slot before removing its record. */
+export const REPLACE_GROUP_SLOT = Symbol('replaceGroupSlot');
+export type GroupReplacementMoveOptions = MoveOptions & {
+  [REPLACE_GROUP_SLOT]?: { groupId: NodeId; promote?: () => void };
+};
+
 export type WrapperMoveOptions = MoveOptions & {
   [APPLY_DOCK_METADATA]?: ((id: NodeId) => void) | undefined;
   [FILL_NEW_WRAPPER]?: NodeId;

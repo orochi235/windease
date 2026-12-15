@@ -1,6 +1,6 @@
 import { registerFocusStrategies } from '../focus/strategy-visibility.js';
 import type { NodeId } from '../node.js';
-import { previousOrderOfReorder, reorderWasRaise } from '../store/events.js';
+import { moveWasPromotion, previousOrderOfReorder, reorderWasRaise } from '../store/events.js';
 import { registerFloatHost } from '../tear.js';
 import { forgetNatural, recollapse } from './inputs.js';
 import { type HostState, invalidate } from './state.js';
@@ -156,7 +156,7 @@ export function wire(s: HostState): void {
   let arrivalIds: NodeId[] = [];
   s.unsubs.push(
     store.events.on('node.moved', (e) => {
-      if (e.toParentId === s.parentId && e.fromParentId !== s.parentId) {
+      if (e.toParentId === s.parentId && e.fromParentId !== s.parentId && !moveWasPromotion(e)) {
         arriving.add(e.id);
         arrivalIds.push(e.id);
       }

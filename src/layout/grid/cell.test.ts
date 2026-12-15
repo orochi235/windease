@@ -78,6 +78,27 @@ describe('grid cell capacity', () => {
 describe('grid cell drop policy', () => {
   const container = { w: 400, h: 500 };
 
+  it('ranks a compact drop after panes drawn above the target', () => {
+    const [a, b, c] = [
+      { id: 'a', placement: { cell: { col: 0, row: 10 } } },
+      { id: 'b', placement: { cell: { col: 1, row: 10 } } },
+      { id: 'c', placement: { cell: { col: 0, row: 20 } } },
+    ] as const;
+    const items = [a, b, c];
+    const options = { cols: 2, cell: { w: 100, h: 100 }, compact: 'up' };
+    const point = { x: 150, y: 150 };
+    const target = gridStrategy.cellAt?.({ items, container, options, point, sourceId: 'a' });
+    expect(target).toEqual({ col: 1, row: 11 });
+    const result = gridStrategy.layout({
+      items: [{ ...a, placement: { cell: target! } }, b, c],
+      container,
+      options,
+      state: undefined,
+    });
+    expect(result.placements.get('a')).toMatchObject({ x: 100, y: 100 });
+    expect(result.placements.get('b')).toMatchObject({ x: 100, y: 0 });
+  });
+
   it('packs a displacing drop before earlier-column occupants of the same row', () => {
     const options = { cols: 4, cell: { w: 100, h: 100 }, compact: 'up' };
     const occupant = {
