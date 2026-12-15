@@ -257,6 +257,7 @@ describe('config.reorder on <Container>', () => {
       store,
       tabChrome(() => {}, true),
     );
+    expect(getByTestId('grip-a').getAttribute('data-windease-grip-policy')).toBe('claim');
     expect(container.querySelectorAll('[data-windease-reorder="handle"]')).toHaveLength(3);
     await press(getByTestId('label-a'), { x: 50, y: 50 }, [
       { x: 60, y: 50 },
@@ -541,6 +542,7 @@ it('lets a nested implicit hold grip arm before its enclosing explicit grip', ()
         </DragProvider>
       </Provider>,
     );
+    expect(getByTestId('inner-grip').getAttribute('data-windease-grip-policy')).toBe('hold');
     act(() => {
       fireEvent.pointerDown(getByTestId('inner-grip'), {
         pointerType: 'touch',

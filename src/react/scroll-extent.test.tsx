@@ -10,6 +10,7 @@ import {
   type View,
 } from '../index.js';
 import { Container } from './Container.js';
+import { ScrollExtent } from './measure.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -161,6 +162,13 @@ describe('scroll-mode extent', () => {
     );
     expect(c.querySelector<HTMLElement>(`[data-node="${Z}"]`)?.style.height).toBe('600px');
   });
+});
+
+it('gives single-axis extent spacers a nonzero cross axis', () => {
+  const { container, rerender } = render(<ScrollExtent extent={{ height: 600 }} />);
+  expect((container.firstElementChild as HTMLElement).style.width).toBe('1px');
+  rerender(<ScrollExtent extent={{ width: 500 }} />);
+  expect((container.firstElementChild as HTMLElement).style.height).toBe('1px');
 });
 
 describe('scroll extent past the left and top edges', () => {

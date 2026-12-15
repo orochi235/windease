@@ -57,6 +57,42 @@ describe('Store construction', () => {
 });
 
 describe('Store published projection', () => {
+  it('reads the same published tree as focusedId until a move or removal publishes', () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    const a = nid('a');
+    const b = nid('b');
+    const child = nid('child');
+    store.registerNode(zone(a));
+    store.registerNode(zone(b));
+    store.registerNode(panel(child, a));
+    store.showNode(child);
+    store.focusNode(child);
+    store.flushNow();
+
+    store.moveNode(child, b);
+
+    expect(store.focusedId).toBe(child);
+    expect(store.getRoot(child)?.id).toBe(a);
+    expect(store.getParent(child)?.id).toBe(a);
+    expect(store.getAncestors(child).map((node) => node.id)).toEqual([a, child]);
+    expect(store.getChildren(a).map((node) => node.id)).toEqual([child]);
+    expect(store.getChildren(b)).toEqual([]);
+    expect(store.getRootTruth(child)?.id).toBe(b);
+    expect(store.getParentTruth(child)?.id).toBe(b);
+    expect(store.getAncestorsTruth(child).map((node) => node.id)).toEqual([b, child]);
+    expect(store.getChildrenTruth(a)).toEqual([]);
+    expect(store.getChildrenTruth(b).map((node) => node.id)).toEqual([child]);
+
+    store.flushNow();
+    expect(store.getRoot(child)?.id).toBe(b);
+
+    store.unregisterNode(child);
+    expect(store.getRoot(child)?.id).toBe(b);
+    expect(store.getRootTruth(child)).toBeUndefined();
+    store.flushNow();
+    expect(store.getRoot(child)).toBeUndefined();
+  });
+
   it.each([false, true])(
     'does not notify again for a subscriber flush (throttle: %s)',
     (throttle) => {

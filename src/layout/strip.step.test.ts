@@ -55,6 +55,14 @@ const sized = (id: string, w: number, min?: number): LayoutItem => ({
 });
 
 describe('strip step: pane sizes', () => {
+  it('keeps the pane ceiling when its minimum exceeds that ceiling', () => {
+    const items = [
+      { id: 'a', hints: { minSize: { w: 100, h: 0 }, maxSize: { w: 75, h: 100 } } },
+      { id: 'b' },
+    ];
+    expect(widths(items, { step: 10, fill: true }, 200)).toEqual({ a: 75, b: 125 });
+  });
+
   it('keeps an explicit zero closed when siblings leave rounding drift', () => {
     expect(widths([sized('a', 100), sized('b', 100), sized('c', 0)], { step: 10 }, 185)).toEqual({
       a: 90,

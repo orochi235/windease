@@ -315,6 +315,30 @@ describe('desktop zoom box', () => {
     expect(layoutOf(s).placements.get('a')?.h).toBe(300);
   });
 
+  it('keeps single side resize strips clear of the title control', () => {
+    for (const [edge, side] of [
+      ['w', 'start'],
+      ['e', 'end'],
+    ] as const) {
+      const store = desktop({ controls: ['close'], resizable: [edge], controlsSide: side }, [
+        { id: 'a', placement: { x: 10, y: 10, size: { w: 200, h: 100 } } },
+      ]);
+      const handle = affordance(store, `desktop:resize:${edge}:a`).rect;
+      const control = affordance(store, 'desktop:close:a').rect;
+      if (edge === 'w') expect(control.x).toBeGreaterThanOrEqual(handle.x + handle.w);
+      else expect(control.x + control.w).toBeLessThanOrEqual(handle.x);
+    }
+  });
+
+  it('keeps the south resize strip clear on a short window', () => {
+    const store = desktop({ controls: ['close'], resizable: ['s'] }, [
+      { id: 'a', placement: { x: 10, y: 10, size: { w: 100, h: 20 } } },
+    ]);
+    const handle = affordance(store, 'desktop:resize:s:a').rect;
+    const control = affordance(store, 'desktop:close:a').rect;
+    expect(control.y + control.h).toBeLessThanOrEqual(handle.y);
+  });
+
   it('unshades a zoomed window when restoring its original size', () => {
     const store = desktop({ controls: ['zoom', 'minimize'] }, [
       { id: 'a', placement: { x: 30, y: 40, size: { w: 150, h: 90 } } },
@@ -369,6 +393,19 @@ describe('desktop zoom box', () => {
     expect(frame.h).toBe(12);
     expect(frame.y).toBeCloseTo(50 - (18 / 22) * 12);
     expect(frame.y + frame.h).toBeGreaterThan(50);
+  });
+
+  it('keeps the grip in the visible band when dragging a shaded zoomed window', () => {
+    const store = desktop(
+      { controls: ['zoom', 'minimize'], drag: true, handleSize: 32, shadeHeight: 16 },
+      [{ id: 'a', placement: { x: 30, y: 40, size: { w: 150, h: 90 } } }],
+    );
+    send(store, 'desktop:zoom:a', 'click');
+    send(store, 'desktop:minimize:a', 'click');
+    send(store, 'desktop:drag:a', 'drag', { dx: 0, dy: 70, point: { x: 200, y: 82 } });
+    const frame = layoutOf(store).placements.get('a')!;
+    expect(frame.h).toBe(16);
+    expect(frame.y).toBeCloseTo(70);
   });
 
   it('keeps x fixed when a vertical-only drag restores a zoomed window', () => {

@@ -127,6 +127,28 @@
    "at": "2026-12-14T21:34:48.784Z",
    "matcher": "claude-opus-5-5",
    "findings": 12
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.46456700000000006,
+   "minutes": 3.0427166666666667,
+   "at": "2026-12-14T23:39:16.824Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.4208356,
+   "minutes": 2.1721666666666666,
+   "at": "2026-12-14T23:41:27.469Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -197,7 +219,8 @@
     6,
     8,
     9,
-    11
+    11,
+    12
    ],
    "sources": {
     "codex": [
@@ -207,11 +230,13 @@
      6,
      8,
      9,
-     11
+     11,
+     12
     ]
    },
    "fix": [
-    "src/split.ts"
+    "src/split.ts",
+    "src/pinning.ts"
    ]
   },
   {
@@ -250,15 +275,20 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    12
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     12
     ]
-   }
+   },
+   "fix": [
+    "src/split-fit.ts"
+   ]
   },
   {
    "id": "D6",
@@ -381,18 +411,21 @@
     1,
     2,
     3,
-    4
+    4,
+    13
    ],
    "sources": {
     "codex": [
      1,
      2,
      3,
-     4
+     4,
+     13
     ]
    },
    "fix": [
-    "src/store/move/settle.ts"
+    "src/store/move/settle.ts",
+    "src/store/wrap.ts"
    ]
   },
   {
@@ -1384,14 +1417,19 @@
    "firstOccasion": 10,
    "sightings": [
     10,
-    11
+    11,
+    12
    ],
    "sources": {
     "codex": [
      10,
-     11
+     11,
+     12
     ]
-   }
+   },
+   "fix": [
+    "src/store/patches.ts"
+   ]
   },
   {
    "id": "D53",
@@ -1433,12 +1471,158 @@
      11
     ]
    }
+  },
+  {
+   "id": "D55",
+   "claim": "Strict grid split's shortfall check rejects panes that would fit the grid's configured track sizes",
+   "where": "src/split-fit.ts:122 (gridShortfall)",
+   "severity": "medium",
+   "scenario": "Wrap a pane with an 80px width floor in a two-column grid using `cell: { w: 50 }` and `tracks: { cols: [100, 100] }` in a 200px slot. The precheck rejects 80px against 50px, although the explicitly listed tracks override the cell width and both panes fit in 100px tracks.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "uniform-cell precheck ignores track overrides",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "Strict grid split accepts configured tracks whose total extends beyond the split slot",
+   "where": "src/split.ts:533 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "Split into two grid columns with `tracks: { cols: [200, 200] }`, a 300px slot, and 50px width floors. The uniform precheck requires 100px and the actual check sees both panes at 200px, so the split succeeds even though the second pane extends 100px past the slot.",
+   "fix": [
+    "src/split-fit.ts"
+   ],
+   "size": "function",
+   "cause": "placement validation checks dimensions without checking bounds",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "Strict flatten admits a new pane whose height in the parent row falls below its floor",
+   "where": "src/split.ts:567 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "In a 600×200 filled x-strip with `crossAlign: 'center'`, a sibling has fixed width 300. The target has a preferred width of 180 and aspect 2, and its current rect is 300×150. Split the target along x with a strict 40×80 floor. The isolated simulation drops the fixed sibling, which switches the row to preferred sizing and gives the target 180×90. In the actual row the fixed sibling disables preferred sizing, so the target and new pane share the remaining 300px, leaving the target at 150×75 and below its floor.",
+   "fix": [
+    "src/split-fit.ts"
+   ],
+   "size": "design",
+   "cause": "slot-local simulation changes the parent strip's sizing mode",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Strict scroll-strip split admits panes whose placement extends beyond the available slot",
+   "where": "src/split.ts:417 (stripPlacementShortfall)",
+   "severity": "medium",
+   "scenario": "Wrap a pane with preferred width 180 in a horizontal split with overflowMode scroll, strict width 160, and a 60 px width floor for each pane. The nominal 120 px of floors fits. Scroll layout allocates the preferred 180 px and at least 60 px for the new pane, reporting overflow. Admission checks only each rectangle's dimensions, so the split commits while the new pane starts outside the supplied slot. A strict split should refuse when the layout cannot fit the panes in that slot.",
+   "size": "function",
+   "cause": "actual placement check ignores layout overflow",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Strict nested-column reconfiguration ignores the retained panes' actual geometry when checking fit",
+   "where": "src/split.ts:493 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "Reconfigure a 300×150 root with one retained pane into a 2×2 nested-column split, with crossAlign center and a 20×20 floor for new panes. Give the retained pane aspect 4 and a minimum height of 60. The three outer children receive 100 px each, so strip draws the retained pane 25 px high. The 150 px nominal cross-axis budget passes and admission checks the new columns only, so the split commits below the retained pane's floor.",
+   "size": "function",
+   "cause": "outer placement validation only visits new column groups",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Strict split trial layout omits collapsed panes' extents, so fit is judged on the wrong geometry",
+   "where": "src/split.ts:395 (proposedPane)",
+   "severity": "medium",
+   "scenario": "In a vertical parent, wrap an empty child container in a horizontal strict split with a width floor of 80 px per pane and a current width of 220 px. Configure the store's collapsePolicy to hold that child at 24 px. The trial lays it out as an ordinary pane and passes. It stays empty after the move and the real child projection gives it 24 px, below the strict floor.",
+   "size": "function",
+   "cause": "strict projection omits the store's collapse policy",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "A transaction-begin listener can change state after split validation, leaving a partially applied split",
+   "where": "src/split.ts:634 (splitNode)",
+   "severity": "medium",
+   "scenario": "A matching-axis strip split asks to mint panes b and c. A synchronous transaction.begin listener registers c when the split starts. Initial validation already passed, and applyFlatten registers b before the registration of c throws DuplicateNodeError. The failure leaves b mounted in the strip and can also leave the target's strict floor raised. The operation should reject the conflict before applying any split mutations.",
+   "size": "function",
+   "cause": "transaction begin runs observers between validation and mutation",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1531,
- "reviewAt": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+ "reviewAt": "985a6b3b7a7e5050f566bd1e086ec6716cc228ce",
  "fixMoves": [
   {
    "run": 13,
@@ -1459,6 +1643,13 @@
    "after": 8,
    "from": "969181d067caa69cb6b713f20f014d8d5827cd22",
    "to": "901abb43d6c674b4184e196cc54da3bf32509563",
+   "changed": true
+  },
+  {
+   "run": 130,
+   "after": 11,
+   "from": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+   "to": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
    "changed": true
   }
  ],
@@ -1516,6 +1707,15 @@
    "from": "c370d59e14403b0ddf57b42aaed003189a138cb1",
    "to": "c370d59e14403b0ddf57b42aaed003189a138cb1",
    "changed": false
+  },
+  {
+   "id": "D10",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
+   "to": "985a6b3b7a7e5050f566bd1e086ec6716cc228ce",
+   "changed": true
   }
  ]
 }

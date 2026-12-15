@@ -42,10 +42,20 @@ test.describe('zoom', () => {
     await openStory(page, STORY);
     await page.getByTestId('zoom-strategy').selectOption('stack');
     const body = await settledBox(pane(page, 'shell'));
+    const tabs = page.getByRole('tablist', { name: 'Stack panes' });
+    await tabs.getByRole('tab', { name: 'shell' }).press('ArrowRight');
+    await expect(tabs.getByRole('tab', { name: 'editor' })).toBeFocused();
+    await expect(pane(page, 'editor')).toBeVisible();
     await page.getByTestId('zoom-zoom-logs').click();
+    await expect(tabs).toHaveCount(0);
     await expect(pane(page, 'shell')).toHaveCount(0);
     await expect
       .poll(async () => Math.round((await settledBox(pane(page, 'logs'))).y))
       .toBe(Math.round(body.y - 28));
+    await page.getByTestId('zoom-none').click();
+    await expect(tabs.getByRole('tab', { name: 'editor' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 });

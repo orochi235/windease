@@ -17,7 +17,15 @@ function composedParent(el: Element): Element | null {
 function borderBoxSize(box: HTMLElement): { w: number; h: number } {
   const { offsetWidth, offsetHeight } = box;
   const style = box.ownerDocument?.defaultView?.getComputedStyle(box);
-  if (!style) return { w: offsetWidth || 0, h: offsetHeight || 0 };
+  if (
+    !style ||
+    (style.display === 'inline' &&
+      !box.matches(
+        'img, input, select, textarea, button, canvas, audio, video, iframe, embed, object',
+      ))
+  ) {
+    return { w: offsetWidth || 0, h: offsetHeight || 0 };
+  }
   const length = (measure: string, fallback: number, sides: string[]): number => {
     const cssSize = pixels(measure);
     if (!Number.isFinite(cssSize)) return fallback;
@@ -112,6 +120,43 @@ export function transformedPlacementBounds(matrix: LinearTransform, rect: Placed
   return { ...pane, x: pane.x + a * x + c * y, y: pane.y + b * x + d * y };
 }
 
+const ANGLE_UNITS: Readonly<Record<string, number>> = {
+  deg: Math.PI / 180,
+  grad: Math.PI / 200,
+  rad: 1,
+  turn: 2 * Math.PI,
+};
+
+function individualRotation(value: string | undefined): LinearTransform {
+  const parts = value?.trim().split(/\s+/) ?? [];
+  const angle = parts
+    .pop()
+    ?.match(/^(-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)$/i);
+  if (!angle) return IDENTITY_MATRIX;
+  const radians = Number(angle[1]) * (ANGLE_UNITS[angle[2] ?? ''] ?? 0);
+  const axis =
+    parts.length === 3
+      ? parts.map(Number)
+      : parts[0] === 'x'
+        ? [1, 0, 0]
+        : parts[0] === 'y'
+          ? [0, 1, 0]
+          : [0, 0, 1];
+  const length = Math.hypot(...axis);
+  if (!length) return IDENTITY_MATRIX;
+  const [x = 0, y = 0, z = 0] = axis.map((component) => component / length);
+  const clean = (value: number) => (Math.abs(value) < Number.EPSILON ? 0 : value);
+  const cos = clean(Math.cos(radians));
+  const sin = clean(Math.sin(radians));
+  const xy = x * y * (1 - cos);
+  return {
+    a: cos + x * x * (1 - cos),
+    b: xy + z * sin,
+    c: xy - z * sin,
+    d: cos + y * y * (1 - cos),
+  };
+}
+
 /** Compose the linear part of the element's own and ancestor transforms. */
 function linearTransform(el: Element): LinearTransform {
   const win = el.ownerDocument?.defaultView;
@@ -133,11 +178,16 @@ function linearTransform(el: Element): LinearTransform {
       const sx = fraction(x);
       const sy = fraction(y);
       const { a, b, c, d } = matrix;
+      const leftX = sx * (outer.a * a + outer.c * b);
+      const leftY = sy * (outer.b * a + outer.d * b);
+      const rightX = sx * (outer.a * c + outer.c * d);
+      const rightY = sy * (outer.b * c + outer.d * d);
+      const rotate = individualRotation(css.rotate);
       matrix = {
-        a: sx * (outer.a * a + outer.c * b),
-        b: sy * (outer.b * a + outer.d * b),
-        c: sx * (outer.a * c + outer.c * d),
-        d: sy * (outer.b * c + outer.d * d),
+        a: rotate.a * leftX + rotate.c * leftY,
+        b: rotate.b * leftX + rotate.d * leftY,
+        c: rotate.a * rightX + rotate.c * rightY,
+        d: rotate.b * rightX + rotate.d * rightY,
       };
     }
   }

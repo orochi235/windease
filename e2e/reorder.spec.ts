@@ -31,11 +31,11 @@ async function drag(page: Page, from: { x: number; y: number }, to: { x: number;
 test('a nested hold grip keeps its own touch action', async ({ page }) => {
   await page.setContent(`
     <div data-windease-reorder="handle">
-      <button id="outer" data-windease-handle>Outer grip</button>
+      <button id="outer" data-windease-handle data-windease-grip-policy="claim">Outer grip</button>
       <div data-windease-reorder="handle" data-windease-touch-scroll="hold">
-        <button id="hold" data-windease-handle>Hold grip</button>
+        <button id="hold" data-windease-handle data-windease-grip-policy="hold">Hold grip</button>
         <div data-windease-reorder="handle">
-          <button id="immediate" data-windease-handle>Immediate grip</button>
+          <button id="immediate" data-windease-handle data-windease-grip-policy="claim">Immediate grip</button>
         </div>
       </div>
     </div>`);

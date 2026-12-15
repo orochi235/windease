@@ -52,6 +52,7 @@ export interface AffordanceHandleProps {
   tabStop: boolean;
   label: string | undefined;
   onActiveChange: (active: boolean) => void;
+  canBury?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
   onBuryArmChange: (victimId: NodeId | null) => void;
   writePlacement: WritePlacement | undefined;
   childRect?: Rect | undefined;
@@ -70,6 +71,7 @@ export function AffordanceHandle({
   label,
   onActiveChange,
   onBuryArmChange,
+  canBury,
   writePlacement,
   childRect,
   clipHitArea,
@@ -122,7 +124,8 @@ export function AffordanceHandle({
     (parentId === undefined ||
       (store.getNodeTruth(id)?.membership?.parentId === parentId &&
         !store.isLocked(parentId, 'arrange'))) &&
-    (hides ? !store.isLocked(id, 'hide') : destroyBlockedBy(store, id) === null);
+    (hides ? !store.isLocked(id, 'hide') : destroyBlockedBy(store, id) === null) &&
+    (canBury?.(affordance, id) ?? true);
   const [gesture, { armed: armedId, message }] = useGesture<NodeId>({
     name: `seam ${affordance.id}`,
     // Hiding destroys nothing, so a destroy lock does not refuse it.

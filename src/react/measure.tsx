@@ -62,8 +62,8 @@ export function ScrollExtent({ extent }: { extent: CSSProperties | undefined }) 
         left: 0,
         top: 0,
         pointerEvents: 'none',
-        width: extent.width,
-        height: extent.height,
+        width: extent.width ?? 1,
+        height: extent.height ?? 1,
       }}
     />
   );

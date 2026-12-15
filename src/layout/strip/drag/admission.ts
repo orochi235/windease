@@ -1,4 +1,5 @@
 import type { LayoutItem } from '../../../layout-types.js';
+import { PACK_EPSILON } from '../../pack.js';
 import { withPlacement } from '../../placement-of.js';
 import { neighborRange } from '../bounds.js';
 import type { StripConfig } from '../config.js';
@@ -52,7 +53,7 @@ export function admittedTarget(
     if (keepsRow(extent)) held = extent;
     else changed = extent;
   }
-  return held;
+  return Math.abs(held - base) <= PACK_EPSILON ? base : held;
 }
 
 /** The proposals and endpoints shared by the neighbor seam and its drag. */

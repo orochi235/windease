@@ -26,6 +26,8 @@ export interface StoreCore {
   focusedId: NodeId | null;
   /** Keep reentrant focus notifications in transition order across machines. */
   focusNotifications: (() => void)[] | null;
+  /** Subtrees currently being removed, which cannot regain focus. */
+  readonly focusDepartures: NodeId[];
   coalescing: boolean;
   readonly subscribers: Set<() => void>;
   readonly publisher: Publisher;

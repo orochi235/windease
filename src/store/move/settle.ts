@@ -53,7 +53,7 @@ export function settle(
   const needsCoalescing = new Set(sources);
   const ancestorsFirst = new Set<NodeId>();
   for (const p of sources) {
-    for (const node of c.store.getAncestors(p)) ancestorsFirst.add(node.id);
+    for (const node of c.store.getAncestorsTruth(p)) ancestorsFirst.add(node.id);
   }
   for (const p of [...ancestorsFirst].reverse()) {
     if (p !== scope.keepSource && needsCoalescing.has(p)) {
@@ -230,6 +230,7 @@ export function showArrival(
     trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
     return;
   }
+  if (how === 'registered' && c.nodes.get(id)?.lifecycle.state === 'hidden') return;
   c.store.updateContainerConfig(parentId, config, { force: true });
   trace('store', `show: ${id} in ${parentId} (dropped)`);
 }

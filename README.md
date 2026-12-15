@@ -2052,6 +2052,9 @@ never narrated to a live region.
 
 ### Refusing a split below the floors
 
+A split that flattens into a same-axis strip parent keeps that parent's
+configuration. It ignores the split's `config` option.
+
 `strict` on `store.split` or `store.splitInto` refuses a split whose panes
 could not all stay at or above their floors, the way tmux answers "no space
 for new pane" and Emacs refuses to split below `window-min-width`. The store
@@ -2637,9 +2640,11 @@ const store = new Store({
 ```
 
 Throttling gates **observation, never truth**. `getNode()` returns the
-published view that subscribers and the React layer see; `getNodeTruth()`,
-`nodesTruth`, `rootIdsTruth`, and `focusedIdTruth` return the exact current
-state. Snapshot and history always read truth, so persistence and undo are
+published view that subscribers and the React layer see. The tree lookups
+`getRoot`, `getAncestors`, `getParent`, and `getChildren` use that same view.
+Use `getNodeTruth`, `getRootTruth`, `getAncestorsTruth`, `getParentTruth`,
+`getChildrenTruth`, `nodesTruth`, `rootIdsTruth`, and `focusedIdTruth` to read
+the exact current state. Snapshot and history always read truth, so persistence and undo are
 unaffected. `store.flushNow()` publishes everything pending immediately,
 bypassing `notifyMs`, `dwell`, and `stagger` alike.
 

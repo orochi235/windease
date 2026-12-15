@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { boxOf, centerOf, dragMouse, openStory, settledBox } from './fixtures.js';
+import { boxOf, centerOf, dragMouse, expectStill, openStory, settledBox } from './fixtures.js';
 
 const TABLE = 'grid--periodic-table';
 
@@ -36,6 +36,45 @@ test.describe('grid placement.cell — periodic table', () => {
     await expect(status).toHaveText('Unplaced: h');
     await expect(status).toBeInViewport();
     await expect(element(page, 'he')).toBeVisible();
+  });
+
+  test('a flowed element keeps its cell when the form tries to place another one there', async ({
+    page,
+  }) => {
+    await openStory(page, TABLE);
+    const before = await settledBox(element(page, 'h'));
+    const source = centerOf(await settledBox(element(page, 'o')));
+    const be = await settledBox(element(page, 'be'));
+    await dragMouse(page, source, { x: be.x + 6 * be.w, y: be.y + be.h / 2 });
+    await expect
+      .poll(async () => Math.round((await boxOf(element(page, 'o'))).y))
+      .toBe(Math.round(before.y));
+    await place(page, 'h', 1, 0);
+    await expect(page.getByTestId('unplaced')).toHaveText('Unplaced: h');
+    const oxygen = await settledBox(element(page, 'o'));
+    expect(oxygen.x).toBeCloseTo(before.x + before.w + 4, 0);
+    expect(oxygen.y).toBeCloseTo(before.y, 0);
+  });
+
+  test('requires both coordinates and restores the form defaults on reset', async ({ page }) => {
+    await openStory(page, TABLE);
+    const row = page.getByTestId('cell-row');
+    const col = page.getByTestId('cell-col');
+    const target = page.getByTestId('cell-target');
+    const neon = await settledBox(element(page, 'ne'));
+    await col.fill('2');
+    await row.fill('');
+    await page.getByRole('button', { name: 'Place' }).click();
+    await expect(row).toHaveValue('');
+    await expectStill(page, () => boxOf(element(page, 'ne')), neon);
+    await place(page, 'h', 18, 0);
+    await expect(page.getByTestId('unplaced')).toHaveText('Unplaced: h');
+    await page.getByRole('button', { name: 'Reset' }).click();
+    await expect(target).toHaveValue('ne');
+    await expect(col).toHaveValue('17');
+    await expect(row).toHaveValue('1');
+    await page.getByRole('button', { name: 'Place' }).click();
+    await expect(page.getByTestId('unplaced')).toHaveText('Unplaced: none');
   });
 
   test('a period outside the displayed table is rejected without shrinking the tiles', async ({

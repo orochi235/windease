@@ -9,6 +9,7 @@ import {
   FANTASY_NOUN,
   FARM_LINES,
   HOUSEHOLD,
+  LAND_FLAVOR_LINES,
   LAND_NAMES,
   MUNDANE_LINES,
   TYPES,
@@ -137,7 +138,7 @@ export function typeLineFor(r: () => number, kind: CardKind): string {
     case 'land':
       return 'Land';
     case 'unit':
-      return pick(r, TYPES);
+      return `Unit — ${pick(r, TYPES)}`;
     case 'artifact':
       return r() < 0.3 ? 'Artifact — Fixture' : 'Artifact';
     case 'enchantment':
@@ -152,7 +153,7 @@ export function typeLineFor(r: () => number, kind: CardKind): string {
 export function textFor(r: () => number, kind: CardKind): string {
   switch (kind) {
     case 'land':
-      return `Turn for one. ${pick(r, FARM_LINES)}`;
+      return `Turn for one. ${pick(r, LAND_FLAVOR_LINES)}`;
     case 'aura':
       return pick(r, AURA_LINES);
     case 'enchantment':

@@ -40,6 +40,39 @@
    "at": "2026-12-14T03:59:23.963Z",
    "matcher": "claude-opus-5-5",
    "findings": 10
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3676766,
+   "minutes": 1.6207333333333334,
+   "at": "2026-12-14T23:06:54.201Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3920068,
+   "minutes": 1.8223,
+   "at": "2026-12-14T23:08:43.737Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.3784185,
+   "minutes": 1.79605,
+   "at": "2026-12-14T23:10:31.963Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -56,13 +89,15 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    6
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     6
     ]
    }
   },
@@ -192,13 +227,15 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    6
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     6
     ]
    }
   },
@@ -298,9 +335,183 @@
      3
     ]
    }
+  },
+  {
+   "id": "D13",
+   "claim": "The Periodic Table's Place form puts an element on a cell that a flowed element already occupies",
+   "where": "src/react/stories/Grid.stories.tsx:349 (PeriodicTable)",
+   "severity": "medium",
+   "scenario": "With cell dropping off, drag Oxygen into the table so it loses its explicit cell and flows into column 1, row 0. Then submit Place for Hydrogen at column 1, row 0. The form only checks stored cell assignments, so Hydrogen claims the slot and Oxygen flows elsewhere. The story promises the existing occupant keeps the cell and the newcomer becomes unplaced.",
+   "size": "function",
+   "cause": "occupancy check reads assignments instead of placements",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Turning off dashboard compaction after a resize makes Network disappear",
+   "where": "src/react/stories/Grid.stories.tsx:658 (CompactToggle)",
+   "severity": "medium",
+   "scenario": "With compaction on, grow Disk down one 38px row. Network moves down and stays visible. Untick compaction as the story suggests. Disk keeps its new three-row span, while Network's stored row is still 2 in the same columns. Grid rejects Network's colliding reservation, and the story silently drops it instead of displaying Network at its stated row for the comparison.",
+   "size": "function",
+   "cause": "compaction toggle preserves spans that overlap stored cells",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Reset keeps the previous Periodic Table form values, so they can be applied again",
+   "where": "src/react/stories/Grid.stories.tsx:399 (PeriodicTable)",
+   "severity": "low",
+   "scenario": "Select H, enter column 18 and row 0, and click Place to unplace it. Reset restores H on the board, but the form still shows H at column 18. Clicking Place immediately unplaces H again. The reset should restore the initial form values along with the initial table and drop toggle.",
+   "size": "line",
+   "cause": "form state lives above the reset key",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Frozen Headers labels column A as sticky, but it scrolls away",
+   "where": "src/react/stories/Grid.stories.tsx:869 (FrozenHeaders)",
+   "severity": "low",
+   "scenario": "Scroll the sheet horizontally. The numbered gutter at column index 0 stays in place, while the A heading at index 1 moves left with the data columns. The example's description says column A receives sticky x, which gives readers the wrong freeze boundary.",
+   "size": "line",
+   "cause": "example description conflates the gutter and the first data column",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Clearing a periodic-table coordinate field silently submits zero instead of rejecting the empty value",
+   "where": "src/react/stories/Grid.stories.tsx:395 (PeriodicTable)",
+   "severity": "low",
+   "scenario": "Select Ne, set column 2, clear the Row field and press Place. The change handler converts the empty string to 0, so the form moves Ne to column 2 of period 1 even though the user deleted the row. The field should allow an empty editing state and block placement until both coordinates are supplied.",
+   "size": "function",
+   "cause": "immediate numeric conversion of an empty field",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "The navigation comparison story starts with keyboard focus on the second board instead of the first",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:50 (makeStore)",
+   "severity": "low",
+   "scenario": "Open the story and press Tab to enter a board as the instructions say. Each FocusProvider presents its store's preselected Alpha on mount, so the second board takes DOM focus and Tab moves past the comparison. Keyboard users have to reverse direction to reach the built-in board instead of entering it in forward tab order.",
+   "size": "function",
+   "cause": "both stores seed a selection that their providers present on mount",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Locking Charlie can leave the lock-refusal example with no locked node in the selection, so the refusal is never demonstrated",
+   "where": "src/react/stories/MoveNodes.stories.tsx:215 (OneBatchVersusALoop)",
+   "severity": "low",
+   "scenario": "Uncheck Charlie in either board, then follow the instructions to lock Charlie and press both move buttons. The lock switch resets both trees, but preserves the shared selection without Charlie. Both moves succeed, so neither board demonstrates the promised refusal or the difference in partial application.",
+   "size": "line",
+   "cause": "lock reset replaces stores while retaining an arbitrary selection",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "The navigation comparison story takes keyboard focus as soon as it mounts",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:50 (makeStore)",
+   "severity": "low",
+   "scenario": "Open the story by keyboard. Both stores already have Alpha focused when their FocusProviders mount, so each provider calls the DOM focus adapter. The custom board mounts second and its Alpha takes the caret. The next Tab advances beyond the boards instead of letting the user enter the comparison at the built-in board as instructed.",
+   "size": "line",
+   "cause": "both boards seed focus before their DOM adapters mount",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
- "lines": 1567
+ "lines": 1567,
+ "reviewAt": "b49d0da5272df0b512269972fe4427aee817162b",
+ "fixMoves": [
+  {
+   "run": 30,
+   "after": 3,
+   "from": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "to": "b49d0da5272df0b512269972fe4427aee817162b",
+   "changed": true
+  }
+ ]
 }

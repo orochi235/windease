@@ -86,6 +86,31 @@ describe('ContainerHost.command', () => {
 });
 
 describe('ContainerHost land', () => {
+  it('forwards a flowed arrival before the host measures its viewport', () => {
+    const store = build();
+    store.updateContainerConfig(DESK, { mode: 'flowed' });
+    const calls: unknown[] = [];
+    const inner: LayoutStrategy = {
+      name: 'requires-viewport',
+      layout({ container }) {
+        if (!(container.w > 0 && container.h > 0)) throw new Error('viewport required');
+        return { placements: new Map(), affordances: [] };
+      },
+      land({ ids, container, items }) {
+        calls.push({ ids, container, items: items.map(({ id }) => id) });
+      },
+    };
+    const h = new ContainerHost(store, DESK, new Map([['page', pageStrategy(inner) as never]]));
+    try {
+      store.moveNode(asNodeId('stray'), DESK);
+      expect(calls).toEqual([
+        { ids: ['stray'], container: null, items: expect.arrayContaining(['a', 'b']) },
+      ]);
+    } finally {
+      h.destroy();
+    }
+  });
+
   it('assigns an arrival to the current page before the host measures', () => {
     const store = build();
     const inner: LayoutStrategy = {

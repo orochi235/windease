@@ -113,6 +113,41 @@ describe('bindAnnouncer', () => {
     expect(adapter.spoken).toEqual(['Editor moved to Stack, position 1 of 1']);
   });
 
+  it('announces a move into a withheld tab without giving it a visible position', () => {
+    const store = row('source', ['editor']);
+    row('destination', ['search'], store);
+    store.setStrategy(id('destination'), 'stack');
+    store.updateContainerConfig(id('destination'), { activeId: 'search' });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(id('destination'), { title: 'Stack' });
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.focusNode(id('editor'));
+    store.moveNode(id('editor'), id('destination'));
+    expect(adapter.spoken).toEqual(['Editor moved to Stack']);
+  });
+
+  it('announces a focused pane’s new ordinal when its sibling moves across it', () => {
+    const store = row('z', ['a', 'b', 'c']);
+    store.setMeta(id('b'), { title: 'Editor' });
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.focusNode(id('b'));
+    store.reorderInParent(id('a'), 2);
+    expect(adapter.spoken).toEqual(['Editor moved to position 1 of 3']);
+  });
+
+  it('keeps a reorder silent when the same tab remains the only shown child', () => {
+    const store = row('z', ['a', 'b']);
+    store.setStrategy(id('z'), 'stack');
+    store.updateContainerConfig(id('z'), { activeId: 'a' });
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.focusNode(id('a'));
+    store.reorderInParent(id('a'), 1);
+    expect(adapter.spoken).toEqual([]);
+  });
+
   it('keeps an automatic raise silent inside an unrelated transaction', () => {
     const s = row('z', ['a', 'b']);
     s.updateContainerConfig(id('z'), { raise: 'focus' });

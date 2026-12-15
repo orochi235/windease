@@ -123,6 +123,61 @@
    "at": "2026-12-14T21:46:35.790Z",
    "matcher": "claude-opus-5-5",
    "findings": 12
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.6176562999999999,
+   "minutes": 3.674583333333333,
+   "at": "2026-12-15T00:12:16.249Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.484569,
+   "minutes": 2.4452333333333334,
+   "at": "2026-12-15T00:14:43.278Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.4718993,
+   "minutes": 2.6992833333333333,
+   "at": "2026-12-15T00:17:25.382Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.47188569999999996,
+   "minutes": 2.6502,
+   "at": "2026-12-15T00:20:04.724Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4812795000000001,
+   "minutes": 2.86515,
+   "at": "2026-12-15T00:22:56.829Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -503,7 +558,9 @@
     2,
     3,
     4,
-    10
+    10,
+    13,
+    15
    ],
    "sources": {
     "codex": [
@@ -511,7 +568,9 @@
      2,
      3,
      4,
-     10
+     10,
+     13,
+     15
     ]
    }
   },
@@ -1041,7 +1100,9 @@
     7,
     8,
     9,
-    10
+    10,
+    11,
+    15
    ],
    "sources": {
     "codex": [
@@ -1051,7 +1112,9 @@
      7,
      8,
      9,
-     10
+     10,
+     11,
+     15
     ]
    },
    "fix": [
@@ -1193,7 +1256,8 @@
    "severity": "medium",
    "scenario": "Start with [A,B,C] and A and B pinned at 0 and 1. Call setChildOrder(parent,[B,C,A]). On B's pin change to 0, a listener restores [A,B,C] with another setChildOrder call. The outer clamp resumes with its captured [B,C,A] and writes A's pin as 2 even though A is back at 0. The next unrelated insertion routes around the wrong slot.",
    "fix": [
-    "src/store/move/settle.ts"
+    "src/store/move/settle.ts",
+    "src/store/pins.ts"
    ],
    "size": "function",
    "cause": "pin updates resume against an obsolete order",
@@ -1202,13 +1266,15 @@
    "sightings": [
     5,
     6,
-    7
+    7,
+    11
    ],
    "sources": {
     "codex": [
      5,
      6,
-     7
+     7,
+     11
     ]
    },
    "movedTo": {
@@ -1756,18 +1822,27 @@
    "firstOccasion": 9,
    "sightings": [
     9,
-    10
+    10,
+    12,
+    13,
+    15
    ],
    "sources": {
     "codex": [
      9,
-     10
+     10,
+     12,
+     13,
+     15
     ]
    },
    "movedTo": {
     "area": "store_2",
     "id": "D54"
-   }
+   },
+   "fix": [
+    "src/store/move/move-nodes.ts"
+   ]
   },
   {
    "id": "D68",
@@ -1802,7 +1877,9 @@
    "severity": "medium",
    "scenario": "In a throttled store, flush to start clean and reorder a pinned pane from index 0 to index 1. A throttle.pending listener flushes when the parent first goes pending. The parent order is already changed, but the child pin still reads 0 because changePin has yet to run. Subscribers can observe this inconsistent snapshot.",
    "fix": [
-    "src/store/store.ts"
+    "src/store/store.ts",
+    "src/store/core.ts",
+    "src/store/move/settle.ts"
    ],
    "size": "function",
    "cause": "reorder has no structural flush guard",
@@ -1810,12 +1887,18 @@
    "firstOccasion": 9,
    "sightings": [
     9,
-    10
+    10,
+    11,
+    12,
+    15
    ],
    "sources": {
     "codex": [
      9,
-     10
+     10,
+     11,
+     12,
+     15
     ]
    },
    "movedTo": {
@@ -1827,21 +1910,24 @@
    "id": "D70",
    "claim": "Bulk child-order replacement publishes the new order before its pinned slots are updated, so subscribers briefly see pins at the wrong index",
    "where": "src/store/move/reorder.ts:133 (setChildOrder)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Publish parent P with order [A, B] and A pinned to slot 0, using stagger batch 1. Call `setChildOrder(P, [B, A])`. The first wave can expose [B, A] with A's published pin still 0, until a later wave publishes A. Both records describe the same atomic arrangement and should agree on the slot.",
    "fix": [
-    "src/store/move/settle.ts"
+    "src/store/move/settle.ts",
+    "src/store/store.ts"
    ],
    "size": "function",
    "cause": "pin repair is outside the parent's publication group",
    "confidence": "sure",
    "firstOccasion": 10,
    "sightings": [
-    10
+    10,
+    13
    ],
    "sources": {
     "codex": [
-     10
+     10,
+     13
     ]
    },
    "movedTo": {
@@ -1887,16 +1973,451 @@
    "confidence": "sure",
    "firstOccasion": 10,
    "sightings": [
-    10
+    10,
+    15
    ],
    "sources": {
     "codex": [
-     10
+     10,
+     15
     ]
    },
    "movedTo": {
     "area": "store_2",
     "id": "D58"
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "The lock table wrongly tells hosts that a leaf cannot lock container creation",
+   "where": "src/store/container.ts:129 (ensureContainer)",
+   "severity": "low",
+   "scenario": "A host follows the arrange row in docs/concepts.md, which lists container as a prerequisite. It gives a leaf lock: true to protect its existing capabilities, then calls ensureContainer. The leaf already has lock.arrange and the call throws LockedError. The lock table should tell hosts that arrange applies to leaves and gates adding a container.",
+   "fix": [
+    "docs/concepts.md"
+   ],
+   "size": "line",
+   "cause": "stale arrange capability documentation",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Disabling pinning publishes a cleared pin while the parent still shows pinning enabled and other children still hold pins",
+   "where": "src/store/container.ts:221 (setAllowsPinning)",
+   "severity": "medium",
+   "scenario": "Flush a throttled container holding two pinned children. A throttle.pending listener calls flushNow when the first child becomes dirty during setAllowsPinning(false). The flush publishes only that child and calls subscribers before the parent and the second child are marked or joined. A subscriber sees a partial policy change that should publish together.",
+   "fix": [
+    "src/throttle/publisher/Publisher.ts",
+    "src/store/core.ts",
+    "src/store/store.ts",
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "function",
+   "cause": "synchronous pending events before structural records are grouped",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "A flush from a focus transition listener leaves the previous focus published",
+   "where": "src/store/focus/focus.ts:166 (observeFocus)",
+   "severity": "medium",
+   "scenario": "Flush a throttled store with a visible, blurred root pane. Add a node.transitioned listener that calls flushNow when that pane gains focus. The event fires before the pane is marked dirty and the publisher declines to update focusedId until the pane publishes. flushNow returns with focusedId still null and the pane still blurred. A flush from the transition event should include the transition it reports.",
+   "fix": [
+    "src/throttle/publisher/Publisher.ts",
+    "src/store/store.ts"
+   ],
+   "size": "function",
+   "cause": "focus event delivered before its record is queued for publication",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "Focus succession can report the departing pane as its own successor",
+   "where": "src/store/focus/succession.ts:46 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "Focus A alongside visible B. A focus-blur listener restores A as part of its normal focus-restoration behavior. Unregister A. The listener runs during succession, the non-null focus index suppresses the choice of B, and focus.successor reports A to A. The cascade then removes A and leaves focus empty. The succession step should only preserve a redirected focus that survives the departure.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "reentrant focus inside the departing subtree treated as a valid redirect",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "A raw destroy through the lifecycle machine leaves a throttled pane published as visible after flushNow",
+   "where": "src/store/lifecycle.ts:84 (registerSnapshotNode)",
+   "severity": "medium",
+   "scenario": "Show and flush a pane under a throttle, call its published lifecycle machine's send('destroy'), and call flushNow. Truth reaches the terminal destroyed state, but the subscriber discards the transition as if unregisterNode were in progress. The published pane remains visible indefinitely without another mutation. Raw and store-driven destruction need distinct handling so a raw machine transition reaches the published view.",
+   "size": "design",
+   "cause": "destroyed transitions always attributed to unregister",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "src/node.ts",
+    "src/machines/lifecycle.ts"
+   ]
+  },
+  {
+   "id": "D78",
+   "claim": "Serializing from inside a claiming transition produces a snapshot that cannot be hydrated",
+   "where": "src/store/move/move-node.ts:105 (moveOne), src/store/move/move-nodes.ts:130 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Subscribe to node.transitioned and save serialize(store) when a pane moves into claiming between two roots. The source has already removed the pane from childOrder, while the pane's membership still names that source. The full snapshot preserves both halves and deserialize rejects it. A snapshot taken from a transit observer should represent a consistent committed parent, as the transit guide describes.",
+   "fix": [
+    "src/snapshot/serialize.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "design",
+   "cause": "transit callbacks exposed between the two parent-link edits",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "Serializing from inside a destroy transition produces a snapshot with dangling IDs",
+   "where": "src/store/lifecycle.ts:251 (detachAndRemove)",
+   "severity": "medium",
+   "scenario": "In a node.transitioned listener, save serialize(store) when a child reaches destroyed. Serialization excludes the child as intended, but the parent still lists it because detachAndRemove emits before unlinking. Loading that snapshot fails validation. The destroyed notification should expose a serializable tree without the child or its old order entry.",
+   "fix": [
+    "src/snapshot/serialize.ts"
+   ],
+   "size": "function",
+   "cause": "destroyed notification emitted before unlink",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "A pending listener can remove a newly promoted container before its added event is emitted",
+   "where": "src/store/container.ts:140 (ensureContainer)",
+   "severity": "medium",
+   "scenario": "Flush a throttled store with a leaf. A throttle.pending listener removes the empty container as soon as it sees the leaf promoted. ensureContainer marks dirty and calls that listener before emitting container.added. An observer sees container.removed then container.added for the same strategy, with the final node still a leaf. Order or validate the capability notifications so an added event cannot report an already removed capability.",
+   "size": "function",
+   "cause": "capability event emitted after a reentrant pending callback",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13
+    ]
+   },
+   "fix": [
+    "src/store/store.ts"
+   ]
+  },
+  {
+   "id": "D81",
+   "claim": "Registering a child can emit the parent's published event before the parent's pending event",
+   "where": "src/store/lifecycle.ts:108 (registerSnapshotNode)",
+   "severity": "medium",
+   "scenario": "Flush a throttled store containing a clean parent. Maintain a set by adding IDs on throttle.pending and removing them on throttle.published, as documented. When the new child's pending event arrives, that listener calls flushNow. markRegistration has already queued both child and parent dirty records, so the flush publishes both. markRegistration then emits the deferred parent pending event after its only published event has passed. The parent remains in the set even though getPending(parent) is null.",
+   "fix": [
+    "src/throttle/publisher/Publisher.ts",
+    "src/store/store.ts"
+   ],
+   "size": "function",
+   "cause": "deferred pending events dispatched after a reentrant drain",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "Registration overwrites the active tab that a registration listener chose",
+   "where": "src/store/lifecycle.ts:112 (registerSnapshotNode)",
+   "severity": "low",
+   "scenario": "After initial population of a stack with `show: 'dropped'`, register B while A is active. A synchronous `node.registered` listener calls `setActiveChild(stack, A)` to keep the user's current tab. The call succeeds, then registration writes B as active. The observer's later explicit tab choice should survive the arrival default.",
+   "size": "function",
+   "cause": "arrival default runs after registration observers",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Focus succession can focus a successor that a listener hid before the focus was applied",
+   "where": "src/store/focus/succession.ts:54 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "Hide focused pane A and let succession choose visible B, which would be raised in its parent. A synchronous `transaction.begin` listener for the resulting `raise` transaction hides B, for example during a view switch. B was already validated and is then focused while hidden, and `focus.successor` reports it as the successor. Succession should apply only to a candidate still shown at the time focus is assigned.",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "function",
+   "cause": "candidate visibility checked before the raise transaction begins",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "A pending listener that swaps the strategy again makes the strategy change events arrive in reverse order",
+   "where": "src/store/container.ts:110 (setStrategy)",
+   "severity": "medium",
+   "scenario": "With throttling enabled and a clean container on strip, call setStrategy to select grid. A throttle.pending listener immediately selects stack for the same container. The inner call emits grid → stack, then the outer call emits strip → grid even though stack is already current. A strategy registry listener following the events ends up on grid.",
+   "fix": [
+    "src/store/core.ts"
+   ],
+   "size": "function",
+   "cause": "Dirty marking calls synchronous observers before the strategy-change event has been delivered.",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "A reentrant focus can overwrite a newer focus memory with an older one",
+   "where": "src/store/focus/succession.ts:71 (rememberFocus)",
+   "severity": "medium",
+   "scenario": "In a throttled store, put A inside group G and B directly under G's parent P. Start from clean records and focus A. When G becomes pending from the focus-memory write, have its pending listener focus B. The nested change remembers B on P, then the outer loop resumes and overwrites P with A. Focus ends on B but P remembers A.",
+   "size": "function",
+   "cause": "The ancestor walk continues writing after a synchronous callback supersedes its focus change.",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "A registration listener can hide a tab, and registration then makes that hidden tab active",
+   "where": "src/store/lifecycle.ts:112 (registerSnapshotNode)",
+   "severity": "medium",
+   "scenario": "After a stack with show: 'dropped' and fallback: 'next' finishes its initial population, register a new tab. A node.registered listener shows the tab and then hides it based on saved preferences. Hiding it cannot apply fallback because the old tab is still active. Registration then writes the hidden tab as activeId, so showing that tab later unexpectedly steals selection.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "Arrival activation follows the registration event and checks membership without accounting for lifecycle changes made by listeners.",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "A batch move reports source indices from before the transaction after a begin listener reorders the source",
+   "where": "src/store/move/move-nodes.ts:94 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Move A and B from a source ordered [A, B] into another container. In transaction.begin for moveNodes, use setChildOrder to change the source to [B, A]. The call is allowed inside the callback and emits its reorders, but the outer batch still inserts [A, B] and reports fromIndex 0 for A. The source order at release is [B, A], with A at 1.",
+   "size": "function",
+   "cause": "The batch snapshots source order and indices before transaction.begin calls synchronous listeners.",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "Removing a container can emit a lock-change event for a node that has already been removed",
+   "where": "src/store/container.ts:168 (removeContainer)",
+   "severity": "low",
+   "scenario": "Give an empty container only `lock.accept`, then unregister it from a `container.removed` listener. The removed capability clears the last lock, leaving `next.lock` undefined. After unregistering, the guard compares the missing record's optional-chained lock to that same undefined and emits `node.lockChanged` after `node.unregistered`. An event-driven lock index can recreate an entry for the deleted ID.",
+   "size": "line",
+   "cause": "missing record indistinguishable from missing lock",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "During an unregister cascade, focus succession can pick and report a successor that the same cascade is about to destroy",
+   "where": "src/store/focus/succession.ts:56 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "Focus a pane in a group with another focusable pane, then unregister the group. A blur handler can focus the second pane, such as a host that normally restores focus to a sibling. Succession reports the second pane as the successor. The cascade deletes that pane too and clears focus even when an eligible pane survives outside the group.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "listener-selected focus skips departure-scope validation",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "A placement listener can change the order mid-reorder, so an indexed reorder announces the wrong target slot",
+   "where": "src/store/move/reorder.ts:67 (reorderInParent)",
+   "severity": "low",
+   "scenario": "In a grid ordered `[a, b, c]`, give a a cell and reorder it to index 2. A `node.placementChanged` listener reacting to cell removal restores the controlled order to `[a, b, c]` with `setChildOrder`. The outer reorder then announces a move to index 2 after the restoring reorder events have already run. A consumer applying the events in delivery order ends with the wrong slot.",
+   "size": "function",
+   "cause": "final index cached across a synchronous placement notification",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "A batch reorder publishes a pinned child's new position before its pin index is updated to follow it",
+   "where": "src/store/move/move-nodes.ts:170 (moveNodes)",
+   "severity": "low",
+   "scenario": "Pin a at index 0 in order `[a, b, c]` and call `moveNodes([a], parent, 2)`. The `node.reordered` listener sees a at 2 in the order and a pin index of 0. The batch updates the pin only in settlement, while `reorderInParent(a, 2)` updates it before reporting that same reorder.",
+   "size": "function",
+   "cause": "batch reorder events precede pin reconciliation",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
    }
   }
  ],
@@ -1943,7 +2464,7 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "81fc30ff4fd05d89227511aabe86ed9de5eacc1c",
+ "reviewAt": "941fbfd3a82dc733c36fb6f1946decef12708764",
  "fixMoves": [
   {
    "run": 36,
@@ -1978,6 +2499,13 @@
    "after": 8,
    "from": "f5bacd3d357eb977397f9906e66063c162e86a68",
    "to": "1cce97af3733365b3072c3acfa62b3eeb6044eb2",
+   "changed": true
+  },
+  {
+   "run": 137,
+   "after": 10,
+   "from": "81fc30ff4fd05d89227511aabe86ed9de5eacc1c",
+   "to": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
    "changed": true
   }
  ],
@@ -2017,6 +2545,24 @@
    "from": "1cce97af3733365b3072c3acfa62b3eeb6044eb2",
    "to": "81fc30ff4fd05d89227511aabe86ed9de5eacc1c",
    "changed": true
+  },
+  {
+   "id": "D67",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
+   "to": "941fbfd3a82dc733c36fb6f1946decef12708764",
+   "changed": true
+  },
+  {
+   "id": "D69",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "941fbfd3a82dc733c36fb6f1946decef12708764",
+   "to": "941fbfd3a82dc733c36fb6f1946decef12708764",
+   "changed": false
   }
  ]
 }

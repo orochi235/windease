@@ -50,6 +50,10 @@
   white-space: nowrap;
 }
 
+.stoplights-viewport {
+  overflow: clip;
+}
+
 .stoplights-confirm button {
   font: inherit;
 }

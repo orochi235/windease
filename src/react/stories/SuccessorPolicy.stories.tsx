@@ -75,6 +75,11 @@ function Focused() {
 
 function Pane({ id, title }: { id: NodeId; title: string }) {
   const store = useStore();
+  const focusPane = (action: HTMLElement) => {
+    if (!store.canFocus(id)) return;
+    action.closest<HTMLElement>('[data-node]')?.focus();
+    if (store.focusedIdTruth !== id) store.focusNode(id);
+  };
   return (
     <div className={id === HOME ? 'pol-pane pol-pane--home' : 'pol-pane'}>
       <header className="pol-pane__title">
@@ -85,7 +90,10 @@ function Pane({ id, title }: { id: NodeId; title: string }) {
             className="pol-pane__close"
             data-testid={`hide-${id}`}
             title="hide (reason: hidden)"
-            onClick={() => store.hideNode(id)}
+            onClick={(e) => {
+              focusPane(e.currentTarget);
+              store.hideNode(id);
+            }}
           >
             –
           </button>{' '}
@@ -95,10 +103,7 @@ function Pane({ id, title }: { id: NodeId; title: string }) {
             data-testid={`close-${id}`}
             title="destroy (reason: destroyed)"
             onClick={(e) => {
-              if (store.canFocus(id)) {
-                e.currentTarget.closest<HTMLElement>('[data-node]')?.focus();
-                if (store.focusedId !== id) store.focusNode(id);
-              }
+              focusPane(e.currentTarget);
               store.unregisterNode(id);
             }}
           >
