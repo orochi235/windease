@@ -362,14 +362,12 @@ describe("touchScroll: 'hold'", () => {
 
   it('holds back the long-press context menu while the press is tracked', () => {
     const { getByTestId } = tree();
-    down(getByTestId('row-a'), 'touch');
-    const menu = new Event('contextmenu', { cancelable: true });
-    window.dispatchEvent(menu);
-    expect(menu.defaultPrevented).toBe(true);
+    const row = getByTestId('row-a');
+    down(row, 'touch');
+    const menu = () => fireEvent.contextMenu(row, { clientX: 10, clientY: 10 });
+    expect(menu()).toBe(false);
     up();
-    const after = new Event('contextmenu', { cancelable: true });
-    window.dispatchEvent(after);
-    expect(after.defaultPrevented).toBe(false);
+    expect(menu()).toBe(true);
   });
 
   it('a mouse still drags on travel, with no hold', () => {
