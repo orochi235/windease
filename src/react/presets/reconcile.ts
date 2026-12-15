@@ -94,7 +94,7 @@ export function lifecycleFor(hidden: boolean | undefined) {
     // Truth, not the published record: a throttled store can still be
     // publishing the last transition, and resending it is illegal.
     const state = store.getNodeTruth(id)?.lifecycle.state;
-    if (state === undefined) return;
+    if (state === undefined || state === 'destroyed') return;
     if (hidden) {
       // The lifecycle reaches `hidden` only through `visible`.
       if (state === 'mounted') store.showNode(id);

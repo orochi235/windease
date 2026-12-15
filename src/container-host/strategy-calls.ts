@@ -12,6 +12,11 @@ import { trace } from '../trace.js';
 import { affectsResizeLocked, applyPlacements } from './placement.js';
 import { currentState, type HostState, incomingLayoutItem, visibleItems } from './state.js';
 
+function renderedChildren(s: HostState) {
+  const children = s.store.getChildrenTruth(s.parentId);
+  return s.includeChild ? children.filter(s.includeChild) : children;
+}
+
 /** Keep a desktop's implicit positions when only its paint order changes. */
 export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId[]): void {
   const { store, parentId, viewport } = s;
@@ -21,7 +26,7 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
   const strategy = s.registry.get(container.strategyId);
   const float = strategy?.float;
   if (!strategy || !float) return;
-  const children = store.getChildrenTruth(parentId);
+  const children = renderedChildren(s);
   const carriesPosition = (placement: Readonly<Record<string, unknown>> | undefined) =>
     placement !== undefined && float.keys.some((key) => Object.hasOwn(placement, key));
   const hasDesktopPosition = float.keys.includes('x') && float.keys.includes('y');
@@ -111,7 +116,7 @@ export function hasLiveReveal(s: HostState, held: Affordance): boolean {
   if (!strategy) return false;
   const { items, hidden } = projectLayoutChildren(
     s.store,
-    s.store.getChildrenTruth(s.parentId),
+    renderedChildren(s),
     s.natural,
     s.drag ?? undefined,
   );
@@ -181,7 +186,7 @@ export function dispatchAffordance(
   }
   const { items, hidden } = projectLayoutChildren(
     s.store,
-    s.store.getChildrenTruth(s.parentId),
+    renderedChildren(s),
     s.natural,
     s.drag ?? undefined,
   );

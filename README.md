@@ -221,7 +221,9 @@ import { preserveStoreOrder } from 'windease/react';
 ```
 
 The host still decides which children exist; the store decides how they are
-arranged. Reconcile short-circuits, so no `setChildOrder` runs — you do not
+arranged. A flow preset that still takes its order from JSX leaves sibling
+`Shift`-arrow rearrangement inactive. Reconcile short-circuits when the store
+owns the order, so no `setChildOrder` runs — you do not
 need an `arrange` lock, and you do not need to echo `node.reordered` back into
 your own state to keep the two in sync.
 
@@ -1654,7 +1656,8 @@ node's lifetime, and a preset can only host a node it created itself. The store
 move goes through, but the pane keeps rendering in the zone that declared it,
 with no rect — it does not appear in the destination at all. Where a
 drop may stack or split, register the panes on the store and render them with
-`<Zone renderImperative>` — the boxes it places are harvested by the hit-test
+`<Zone renderImperative>` or a container `<Panel renderImperative>` — the boxes
+they place are harvested by the hit-test
 like any other child.
 
 See the **Drop on edge / Split on drop** and **Declarative / Drop intent**
@@ -2576,7 +2579,8 @@ Focus rides along with the pane, and the move announces itself through the
 live region below. A move that cannot happen does nothing at all: the key is
 inert at the edge of the tree, on a `move`-locked pane, into an
 `accept`-locked container, out of a `dragOut`-locked one, inside an
-`arrange`-locked parent, or anywhere that would put a node inside itself.
+`arrange`-locked parent, between siblings of a flow preset that takes its order
+from JSX, or anywhere that would put a node inside itself.
 
 `resolveMove` and `applyMove` are exported for a host that would rather bind
 its own keys or offer a menu command:

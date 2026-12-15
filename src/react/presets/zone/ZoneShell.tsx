@@ -1,21 +1,13 @@
-import {
-  type CSSProperties,
-  type ReactNode,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type CSSProperties, useRef, useState } from 'react';
 import type { NodeId } from '../../../index.js';
-import { accessibleName, IDENTITY_VIEW, toLayoutScroll } from '../../../index.js';
-import { clickRaiseHandler } from '../../affordance-hit.js';
+import { IDENTITY_VIEW, toLayoutScroll } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
-import { useFocusBinding } from '../../focus/FocusProvider.js';
 import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
-import { useChildren, useFocusedNode } from '../../hooks.js';
+import { useChildren } from '../../hooks.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
-import { MeasuredContent, ScrollExtent } from '../../measure.js';
+import { ScrollExtent } from '../../measure.js';
+import { usePresetChildRegistry } from '../../ParentContext.js';
 import { useStore } from '../../Provider.js';
 import { ResizeGestureContext } from '../../resize-gesture.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
@@ -35,7 +27,7 @@ import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
 import { usePresetFlowLayout } from '../layout-hooks.js';
-import { AbsoluteWrapper } from '../shell/AbsoluteWrapper.js';
+import { renderedPresetLayout, useImperativeChildren } from '../shell/imperative-children.js';
 import { PresetShell } from '../shell/PresetShell.js';
 import { SplitPreview } from '../shell/SplitPreview.js';
 import type { PresetShellProps } from '../shell/types.js';
@@ -50,6 +42,7 @@ export type ZoneShellProps = ZoneProps & {
 /** The same React shell owns descendants as a zone enters and leaves layout. */
 export function ZoneShell(props: ZoneShellProps) {
   const store = useStore();
+  const childrenRegistry = usePresetChildRegistry();
   const registry = useOptionalStrategyRegistry();
   const initialStrategy = props.hints?.render !== 'flow' ? props.strategyId : undefined;
   const placesChildren =
@@ -140,111 +133,38 @@ export function ZoneShell(props: ZoneShellProps) {
   };
   useOverflowOrigin(props.scrollRef, extent, props.style);
 
-  // Render store-only (imperative) children if the consumer provided a
-  // renderer. We subscribe to children here AND in PresetShell (the latter
-  // is needed for sibling-order reconciliation); the duplicate subscription
-  // is cheap and keeps both responsibilities co-located with their use.
   const allChildren = useChildren(props.id);
-  const flowLayout = usePresetFlowLayout(
-    props.id,
-    layout.mode === 'flow',
-    allChildren,
-    props.sort !== undefined,
+  Object.assign(
+    layoutInfo,
+    usePresetFlowLayout(
+      props.id,
+      layout.mode === 'flow',
+      allChildren,
+      childrenRegistry,
+      props.sort !== undefined,
+    ),
   );
-  Object.assign(layoutInfo, flowLayout);
   const renderImperative = props.renderImperative;
-  // Raising changes paint depth. Keep the DOM order the panes last committed
-  // so focus during a pointer press cannot move the pressed pane's element.
-  const imperativeOrder = useRef(new Map<NodeId, number>());
-  const renderedImperative = useRef(new Set<NodeId>());
-  const mayPlaceImperative = placesChildren && layout.mode === 'placed';
-  const flow = layout.mode === 'flow';
-  const imperativeChildren = useMemo(() => {
-    const seen = imperativeOrder.current;
-    return allChildren
-      .filter((node) => !hasJSXOwner(store, node))
-      .sort((a, b) => (seen.get(a.id) ?? seen.size) - (seen.get(b.id) ?? seen.size));
-  }, [allChildren, store]);
-  useLayoutEffect(() => {
-    imperativeOrder.current = new Map(imperativeChildren.map((node, index) => [node.id, index]));
-  }, [imperativeChildren]);
-  useLayoutEffect(() => {
-    renderedImperative.current = new Set(
-      (flow || mayPlaceImperative) && renderImperative
-        ? imperativeChildren
-            .filter(
-              (node) =>
-                renderedImperative.current.has(node.id) ||
-                layout.placements.has(node.id) ||
-                (node.lifecycle.state === 'visible' && (flow || node.hints?.sizing !== undefined)),
-            )
-            .map((node) => node.id)
-        : [],
-    );
-  }, [flow, imperativeChildren, layout.placements, mayPlaceImperative, renderImperative]);
-  const placements = useMemo(() => {
-    if (renderImperative) return layout.placements;
-    const result = new Map(layout.placements);
-    for (const child of imperativeChildren) result.delete(child.id);
-    return result;
-  }, [imperativeChildren, layout.placements, renderImperative]);
-  usePublishGeometry(props.id, ref, { ...layout, placements }, props.scrollRef);
-  const focusBinding = useFocusBinding();
-  const focusedId = useFocusedNode()?.id;
-  const rovingId = focusBinding?.entryId === undefined ? focusedId : focusBinding.entryId;
-  const imperativeRenders = useMemo(() => {
-    if (!renderImperative || (!mayPlaceImperative && !flow)) return null;
-    const out: ReactNode[] = [];
-    for (const node of imperativeChildren) {
-      const rect = layout.placements.get(node.id);
-      const sizing = node.hints?.sizing;
-      const visible = node.lifecycle.state === 'visible';
-      const measureUnplaced = !flow && !rect && sizing !== undefined && visible;
-      const hidden = flow ? !visible : !rect && !measureUnplaced;
-      if (hidden && !renderedImperative.current.has(node.id)) continue;
-      out.push(
-        <AbsoluteWrapper
-          key={`imp-${node.id}`}
-          rect={rect}
-          selfId={node.id}
-          parentId={props.id}
-          nodeId={node.id}
-          flowOrder={flowLayout.flowOrder?.get(node.id)}
-          flowDepth={flowLayout.flowDepth?.get(node.id)}
-          previewSource={layoutInfo.previewSourceId === node.id}
-          armed={buryArmedId === node.id}
-          hidden={hidden}
-          measureUnplaced={measureUnplaced}
-          clickRaise={clickRaiseHandler(store, props.id, node.id)}
-          name={node.focus ? accessibleName(store, node.id) : undefined}
-          tabIndex={node.focus ? (rovingId === node.id ? 0 : -1) : undefined}
-        >
-          <MeasuredContent
-            id={node.id}
-            markContainer={sizing !== undefined}
-            widthByContent={sizing?.w === 'content'}
-            observe={sizing ? layout.observeNatural : undefined}
-          >
-            {renderImperative(node)}
-          </MeasuredContent>
-        </AbsoluteWrapper>,
-      );
-    }
-    return out;
-  }, [
-    renderImperative,
-    flow,
-    flowLayout,
-    mayPlaceImperative,
-    imperativeChildren,
-    layout.placements,
-    layout.observeNatural,
-    layoutInfo.previewSourceId,
+  const imperative = new Set(
+    renderImperative
+      ? allChildren.filter((node) => !hasJSXOwner(store, node)).map(({ id }) => id)
+      : [],
+  );
+  const renderedLayout = renderedPresetLayout(layout, childrenRegistry, imperative);
+  usePublishGeometry(props.id, ref, renderedLayout, props.scrollRef);
+  const imperativeRenders = useImperativeChildren(
     props.id,
-    rovingId,
+    allChildren,
+    layout,
+    layoutInfo,
+    placesChildren,
+    renderImperative,
     buryArmedId,
-    store,
-  ]);
+  );
+  const readDrawnLayout = () => {
+    const base = readBaseLayout();
+    return base && renderedPresetLayout(base, childrenRegistry, imperative);
+  };
 
   return (
     <ResizeGestureContext.Provider value={resizing}>
@@ -252,6 +172,7 @@ export function ZoneShell(props: ZoneShellProps) {
         provide={layoutInfo}
         kind={props.kind ?? 'zone'}
         id={props.id}
+        registry={childrenRegistry}
         initialParentId={props.parentId}
         className={props.className}
         style={zoneStyle}
@@ -261,7 +182,7 @@ export function ZoneShell(props: ZoneShellProps) {
         sort={props.sort}
         innerRef={ref}
         acceptsDrops={props.acceptsDrops}
-        drop={dropBag(props, placesChildren ? layout : undefined, readBaseLayout)}
+        drop={dropBag(props, placesChildren ? layout : undefined, readDrawnLayout)}
         measure={props.measure}
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}

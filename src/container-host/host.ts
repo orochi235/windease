@@ -58,9 +58,15 @@ export class ContainerHost {
     store: Store,
     parentId: NodeId,
     registry: StrategyRegistry,
-    options?: { detached?: boolean },
+    options?: { detached?: boolean; includeChild?: (node: import('../node.js').Node) => boolean },
   ) {
-    this.#s = createHostState(store, parentId, registry, options?.detached ?? false);
+    this.#s = createHostState(
+      store,
+      parentId,
+      registry,
+      options?.detached ?? false,
+      options?.includeChild,
+    );
     if (!this.#s.destroyed) wire(this.#s);
   }
 

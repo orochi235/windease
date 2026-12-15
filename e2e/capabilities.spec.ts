@@ -134,6 +134,29 @@ test.describe('flow mode on a preset', () => {
 
     await expect.poll(() => focused(page)).toBe('fp-right');
   });
+
+  test('JSX-owned flow order leaves sibling Shift-arrow rearrangement inactive', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    const first = page.locator('[data-node="fp-a"]');
+    await first.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => focused(page)).toBe('fp-b');
+    await first.focus();
+    expect(
+      await first.evaluate((el) =>
+        el.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'ArrowDown',
+            shiftKey: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        ),
+      ),
+    ).toBe(true);
+  });
 });
 
 const flowZonePanes = (page: import('@playwright/test').Page) =>

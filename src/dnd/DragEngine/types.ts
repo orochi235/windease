@@ -76,8 +76,8 @@ export type AcceptPolicy = (ctx: AcceptContext) => boolean | undefined;
 
 /**
  * A registered drop target, as data. The host supplies geometry; the engine
- * never measures. `bounds` and `depth` are read once per hover sample, so keep
- * both cheap.
+ * never measures. Keep `bounds` and `depth` cheap. A hover can read them again
+ * after edge scrolling changes the target's geometry.
  */
 export interface DropTarget {
   /** Where the target is, in the space the host samples cursors in. Null while

@@ -232,6 +232,7 @@ export function usePublishGeometry(
           changed = true;
         }
       }
+      const ownsRoot = !isRoot || registry.rects.get(String(nodeId)) === written.current;
       const selfRect = getOrigin();
       const project = el ? elementTransform(el, measured) : { a: 1, b: 0, c: 0, d: 1, x: 0, y: 0 };
       const placedByParent = !isRoot && parentMode === 'placed';
@@ -262,7 +263,7 @@ export function usePublishGeometry(
       const localY = top - layout.scroll.y * addScroll;
       const held = toLayoutScroll(layout.scroll, view);
       const owned = new Map<string, PlacedRect>();
-      if (!placedByParent || selfRect) {
+      if (ownsRoot && (!placedByParent || selfRect)) {
         const offsets =
           el && scrolledSlots(el, new Set(placedChildren.map(([id]) => String(id))), scroller);
         for (const [cid, placed] of placedChildren) {
@@ -278,7 +279,8 @@ export function usePublishGeometry(
           };
           if (placed.collapsed) next.collapsed = true;
           const previous = childrenWritten.current.get(key);
-          if (previous && registry.rects.has(key) && sameRect(previous, next)) {
+          const live = registry.rects.get(key);
+          if (previous && live && (!isRoot || live === previous) && sameRect(previous, next)) {
             owned.set(key, previous);
           } else {
             owned.set(key, next);

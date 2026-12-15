@@ -646,6 +646,7 @@ describe('DragEngine — docking back', () => {
       config: { tear: 'float', activeId: source },
     });
     expect(s.getParent(onto)?.container?.childOrder).toEqual([onto, tabStack?.id]);
+    expect(tabStack?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
     expect(s.getPlacement(source)).toEqual({ size: { w: 90 } });
     expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
   });

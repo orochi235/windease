@@ -1,5 +1,5 @@
-import { type CSSProperties, useMemo, useRef, useState } from 'react';
-import type { NodeId } from '../../../index.js';
+import { type CSSProperties, useCallback, useRef, useState } from 'react';
+import type { Node, NodeId } from '../../../index.js';
 import { toLayoutScroll } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
 import { useDragHandle } from '../../dnd/useDragHandle.js';
@@ -8,6 +8,7 @@ import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
 import { useChildren } from '../../hooks.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
 import { ScrollExtent } from '../../measure.js';
+import { usePresetChildRegistry } from '../../ParentContext.js';
 import { useStore } from '../../Provider.js';
 import { ResizeGestureContext } from '../../resize-gesture.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
@@ -22,6 +23,7 @@ import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
 import { usePresetFlowLayout } from '../layout-hooks.js';
+import { renderedPresetLayout, useImperativeChildren } from '../shell/imperative-children.js';
 import { PresetShell } from '../shell/PresetShell.js';
 import { SplitPreview } from '../shell/SplitPreview.js';
 import type { PresetShellProps } from '../shell/types.js';
@@ -36,6 +38,7 @@ export interface PanelShellProps extends PanelProps {
 /** Keep pane content mounted as a panel gains a strategy and starts laying out its children. */
 export function PanelShell(props: PanelShellProps) {
   const store = useStore();
+  const childrenRegistry = usePresetChildRegistry();
   const registry = useOptionalStrategyRegistry();
   const initialStrategy = props.container?.strategyId;
   const live = store.getNodeTruth(props.id);
@@ -47,6 +50,8 @@ export function PanelShell(props: PanelShellProps) {
   const grip = useDragHandle(props.id, { enabled: props.draggable === true });
   const measuresOwnBox = props.scrollRef === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');
+  const declaredChild = useCallback((node: Node) => hasJSXOwner(store, node), [store]);
+  const renderImperative = props.renderImperative;
   const { layout, readBaseLayout, permitsReveal } = useDropContainerLayout(
     props.id,
     props.scrollRef ?? ref,
@@ -55,16 +60,29 @@ export function PanelShell(props: PanelShellProps) {
     undefined,
     hostsLayout,
     ref,
+    renderImperative ? undefined : declaredChild,
   );
   const children = useChildren(props.id);
-  const geometry = useMemo(() => {
-    const undrawn = children.filter((node) => !hasJSXOwner(store, node)).map((node) => node.id);
-    if (undrawn.length === 0) return layout;
-    const placements = new Map(layout.placements);
-    for (const id of undrawn) placements.delete(id);
-    return { ...layout, placements, unplaced: [...new Set([...layout.unplaced, ...undrawn])] };
-  }, [children, layout, store]);
-  usePublishGeometry(props.id, ref, geometry, props.scrollRef, hostsLayout);
+  const imperative = new Set(
+    renderImperative ? children.filter((node) => !declaredChild(node)).map(({ id }) => id) : [],
+  );
+  const geometry = renderedPresetLayout(layout, childrenRegistry, imperative);
+  const undrawn = children
+    .filter((node) => !childrenRegistry.entry(node.id) && !imperative.has(node.id))
+    .map(({ id }) => id);
+  const readDrawnLayout = () => {
+    const base = readBaseLayout();
+    return base && renderedPresetLayout(base, childrenRegistry, imperative);
+  };
+  usePublishGeometry(
+    props.id,
+    ref,
+    undrawn.length
+      ? { ...geometry, unplaced: [...new Set([...layout.unplaced, ...undrawn])] }
+      : geometry,
+    props.scrollRef,
+    hostsLayout,
+  );
   useScrollOffset(props.scrollRef, layout.observeScroll);
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
     props.settleMs ?? DEFAULT_SETTLE_MS,
@@ -81,7 +99,10 @@ export function PanelShell(props: PanelShellProps) {
     mode: layout.mode,
     preserveChildBoxes: true,
   };
-  Object.assign(layoutInfo, usePresetFlowLayout(props.id, layout.mode === 'flow', children));
+  Object.assign(
+    layoutInfo,
+    usePresetFlowLayout(props.id, layout.mode === 'flow', children, childrenRegistry),
+  );
   if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;
   if (layout.sticky) {
@@ -102,6 +123,15 @@ export function PanelShell(props: PanelShellProps) {
       }
     : props.style;
   useOverflowOrigin(props.scrollRef, extent, props.style);
+  const imperativeRenders = useImperativeChildren(
+    props.id,
+    children,
+    layout,
+    layoutInfo,
+    hostsLayout,
+    renderImperative,
+    buryArmedId,
+  );
 
   return (
     <ResizeGestureContext.Provider value={resizing}>
@@ -109,6 +139,7 @@ export function PanelShell(props: PanelShellProps) {
         provide={ownsChildren ? layoutInfo : undefined}
         kind="panel"
         id={props.id}
+        registry={childrenRegistry}
         initialParentId={props.parentId}
         className={props.className}
         style={
@@ -121,12 +152,13 @@ export function PanelShell(props: PanelShellProps) {
         testId={props['data-testid']}
         innerRef={ref}
         acceptsDrops={props.acceptsDrops}
-        drop={dropBag(props, hostsLayout ? layout : undefined, readBaseLayout)}
+        drop={dropBag(props, hostsLayout ? layout : undefined, readDrawnLayout)}
         measure={props.measure}
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
       >
         {props.children}
+        {imperativeRenders}
         <SplitPreview placements={layout.placements} state={dropPreview} />
         <AffordanceLayer
           render={hostsLayout ? (props.affordances ?? false) : false}

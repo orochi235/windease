@@ -1,12 +1,15 @@
+import { splitDockingFrom } from '../dnd/DragEngine/tree.js';
 import { projectDeparture } from '../drop-departure.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import {
+  getPublishedChildren,
   insertionDissolvesTarget,
   previewIncomingPin,
   projectContainerChildren,
 } from '../layout-node-adapter.js';
 import type { Affordance, LayoutStrategy, PlacedRect, StickyInset } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { dockedWrapperHints } from '../tear.js';
 import { trace } from '../trace.js';
 import { IDENTITY_VIEW } from '../view.js';
 import { collapseKey } from './inputs.js';
@@ -88,19 +91,29 @@ export function compute(s: HostState): ContainerLayout {
     departure &&
     (departure.replacement?.group.membership?.parentId === s.parentId ||
       container.childOrder.some((id) => departure.removed.has(id)));
-  const incoming =
-    projected && !projected.split
-      ? (projected.insertItem ??
-        (source && source.lifecycle.state !== 'destroyed'
-          ? incomingLayoutItem(s, source.id)
-          : undefined))
-      : undefined;
+  let incoming = projected?.insertItem;
+  if (projected && sourceId !== undefined) {
+    if (projected.split) {
+      const world = {
+        store: s.store,
+        getStrategy: (strategyId: string) => s.registry.get(strategyId),
+      };
+      const from = splitDockingFrom(world, sourceId, s.parentId);
+      if (from) {
+        const hints = dockedWrapperHints(s.store, sourceId, from);
+        incoming = { id: sourceId, ...(hints ? { hints } : {}) };
+      }
+    } else if (incoming === undefined && source && source.lifecycle.state !== 'destroyed') {
+      incoming = incomingLayoutItem(s, source.id);
+    }
+  }
   const preview = projected && incoming ? { ...projected, insertItem: incoming } : projected;
   const { items, hidden } = projectContainerChildren(
     s.store,
     s.parentId,
     s.natural,
     s.drag ?? undefined,
+    s.includeChild,
   );
   const options = (container.config ?? {}) as Record<string, unknown>;
   const state =
@@ -116,7 +129,15 @@ export function compute(s: HostState): ContainerLayout {
   ) {
     // A cell drop patches an existing child in place and appends an arrival.
     const from = preview.cell ? items.findIndex((item) => item.id === preview.insertId) : -1;
-    const insertIndex = preview.cell ? (from < 0 ? undefined : from) : preview.insertIndex;
+    let insertIndex = preview.cell ? (from < 0 ? undefined : from) : preview.insertIndex;
+    if (!preview.cell && insertIndex !== undefined && s.includeChild) {
+      // Incoming seam indices count every visible child. The renderer's
+      // fast preview receives only the items this host actually draws.
+      insertIndex = getPublishedChildren(s.store, s.parentId)
+        .filter((child) => child.id !== preview.insertId && child.lifecycle.state === 'visible')
+        .slice(0, insertIndex)
+        .filter(s.includeChild).length;
+    }
     const insertItem =
       preview.insertItem && previewIncomingPin(s.store, s.parentId, preview, preview.insertItem);
     const fast = strategy.getDropPreview({
