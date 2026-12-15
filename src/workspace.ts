@@ -196,6 +196,7 @@ interface SeamGeometry {
   total: number;
   /** The seam's position: the extent of `before`. */
   pos: number;
+  hasVisibleEndpoints: boolean;
   min: number;
   max: number;
 }
@@ -218,7 +219,6 @@ function resolveSeam(
   const x = seam.axis === 'x';
   const extentA = x ? a.w : a.h;
   const extentB = x ? b.w : b.h;
-  if (extentA <= 0 || extentB <= 0) return undefined;
   const thickness = input.seamSize ?? SEAM_SIZE;
 
   const crossStart = Math.max(x ? a.y : a.x, x ? b.y : b.x);
@@ -241,7 +241,15 @@ function resolveSeam(
     total - floorOf(read, seam.after, seam.axis),
   );
   if (!Number.isFinite(total)) return undefined;
-  return { seam, rect, total, pos: extentA, min, max };
+  return {
+    seam,
+    rect,
+    total,
+    pos: extentA,
+    min,
+    max,
+    hasVisibleEndpoints: extentA > 0 && extentB > 0,
+  };
 }
 
 interface AxisLimits {
@@ -293,7 +301,9 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
 }
 
 function constrainSeam(g: SeamGeometry, limits: AxisLimits, read: Read): SeamGeometry | undefined {
-  if (limits.min > limits.max) return undefined;
+  // A clipped endpoint still constrains the room this seam's roots share,
+  // but cannot back a visible handle or accept a stale gesture.
+  if (!g.hasVisibleEndpoints || limits.min > limits.max) return undefined;
   const after = g.seam.sizes === 'after';
   const min = after ? g.total - limits.max : limits.min;
   const max = after ? g.total - limits.min : limits.max;
