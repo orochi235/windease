@@ -321,6 +321,8 @@ export interface Affordance<TMeta = unknown> {
    * resizes.
    */
   bury?: AffordanceBury;
+  /** Pointer travel to each bury limit in the rendered layout's pixels. */
+  buryTravel?: { min: number; max: number };
   /** @deprecated Renamed `bury`, and built-in strategies set both until 3.0. */
   join?: AffordanceBury;
   /** Present on a handle that shows a hidden node rather than resizing one. */

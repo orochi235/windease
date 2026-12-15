@@ -146,6 +146,31 @@ function pointInFrame(point: Point, from: Rect, to: Rect): Point {
   };
 }
 
+type RectMapping = (
+  rect: PlacedRect,
+  id: string,
+) => {
+  rect: PlacedRect;
+  channels?: Record<string, number>;
+};
+
+function mapBuryTravel(affordance: Affordance, map: RectMapping): Affordance['buryTravel'] {
+  const { bounds, rect, id } = affordance;
+  if (!bounds || (!affordance.bury && !affordance.join)) return undefined;
+  const axis = bounds.orientation === 'horizontal' ? 'x' : 'y';
+  const extent = axis === 'x' ? 'w' : 'h';
+  const center = (mapped: Rect) => mapped[axis] + mapped[extent] / 2;
+  const origin = center(map(rect, id).rect);
+  const travel = (offset: number) =>
+    Number.isFinite(offset)
+      ? Math.abs(center(map({ ...rect, [axis]: rect[axis] + offset }, id).rect) - origin)
+      : Math.abs(offset);
+  return {
+    min: travel(-(affordance.buryTravel?.min ?? bounds.valueNow - bounds.valueMin)),
+    max: travel(affordance.buryTravel?.max ?? bounds.valueMax - bounds.valueNow),
+  };
+}
+
 function invertInFrame(point: Point, original: Rect, shown: Rect): Point {
   return pointInFrame(point, shown, original);
 }
@@ -158,7 +183,8 @@ function invertInFrame(point: Point, original: Rect, shown: Rect): Point {
  */
 function mapResult(
   result: LayoutResult<string>,
-  map: (rect: PlacedRect, id: string) => { rect: PlacedRect; channels?: Record<string, number> },
+  map: RectMapping,
+  attachChannelsToPanes = false,
 ): LayoutResult<string> {
   const placements = new Map<string, PlacedRect>();
   const emitted = new Map<string, Record<string, number>>();
@@ -173,6 +199,8 @@ function mapResult(
     const oldPane = child ? result.placements.get(child) : undefined;
     const pane = child ? placements.get(child) : undefined;
     const at = affordance.rect;
+    const buryTravel = mapBuryTravel(affordance, map);
+    const mapped = { ...affordance, ...(buryTravel ? { buryTravel } : {}) };
     let rect =
       oldPane && pane
         ? {
@@ -202,7 +230,7 @@ function mapResult(
           : { ...rect, x: span.start, w: span.size };
     }
     if (!affordance.sticky) {
-      return { ...affordance, rect, ...(bands ? { [GRID_SEAM_BANDS]: bands } : {}) };
+      return { ...mapped, rect, ...(bands ? { [GRID_SEAM_BANDS]: bands } : {}) };
     }
     const inset = child ? sticky?.insets.get(child) : undefined;
     const next = { ...affordance.sticky };
@@ -225,17 +253,22 @@ function mapResult(
         }
       }
     }
-    return { ...affordance, rect: { ...rect, z: affordance.rect.z }, sticky: next };
+    return { ...mapped, rect: { ...rect, z: affordance.rect.z }, sticky: next };
   });
   const next: LayoutResult<string> = { ...result, placements, affordances };
   if (sticky) next.sticky = sticky.insets;
+  const solePane = result.placements.size === 1 ? result.placements.keys().next().value : undefined;
   const channels = mapChannelRects(result, (rect, id, frame) => {
-    if (!frame) return map(rect, id).rect;
-    const shown = map(frame, id).rect;
+    const paneId = result.placements.has(id) ? id : solePane;
+    const pane =
+      attachChannelsToPanes && paneId !== undefined ? result.placements.get(paneId) : undefined;
+    const basis = pane ?? frame;
+    if (!basis) return map(rect, id).rect;
+    const shown = pane && paneId !== undefined ? placements.get(paneId)! : map(basis, id).rect;
     return {
-      ...pointInFrame(rect, frame, shown),
-      w: rect.w * frameScale(frame.w, shown.w),
-      h: rect.h * frameScale(frame.h, shown.h),
+      ...pointInFrame(rect, basis, shown),
+      w: rect.w * frameScale(basis.w, shown.w),
+      h: rect.h * frameScale(basis.h, shown.h),
       z: shown.z,
     };
   });
@@ -653,39 +686,43 @@ export function swell(options: SwellOptions = {}): Pass {
         trace('layout', `swell: identity (${args.pointer ? 'no gain or lift' : 'no pointer'})`);
         return result;
       }
-      const next = mapResult(result, (rect) => {
-        const main = field.axis === 'x' ? rect.x + rect.w / 2 : rect.y + rect.h / 2;
-        const cross = field.axis === 'x' ? rect.y + rect.h / 2 : rect.x + rect.w / 2;
-        const focus = focusAt(Math.abs(main - field.cursor), field);
-        const scale = 1 + field.k * focus;
-        const w = rect.w * scale;
-        const h = rect.h * scale;
-        const extent = field.axis === 'x' ? rect.w : rect.h;
-        const start = swellMain(main - extent / 2, field);
-        const end = swellMain(main + extent / 2, field);
-        const nextCross = cross - field.lift * focus;
-        const shown =
-          field.axis === 'x'
-            ? { x: start, y: nextCross - h / 2, w: end - start, h }
-            : { x: nextCross - w / 2, y: start, w, h: end - start };
-        const drawingScale = Math.min(frameScale(rect.w, shown.w), frameScale(rect.h, shown.h));
-        return {
-          rect: {
-            ...rect,
-            ...shown,
-            ...(rect.turn
-              ? {
-                  turn: {
-                    ...rect.turn,
-                    w: rect.turn.w * drawingScale,
-                    h: rect.turn.h * drawingScale,
-                  },
-                }
-              : {}),
-          },
-          channels: { focus, lift: field.lift * focus },
-        };
-      });
+      const next = mapResult(
+        result,
+        (rect) => {
+          const main = field.axis === 'x' ? rect.x + rect.w / 2 : rect.y + rect.h / 2;
+          const cross = field.axis === 'x' ? rect.y + rect.h / 2 : rect.x + rect.w / 2;
+          const focus = focusAt(Math.abs(main - field.cursor), field);
+          const scale = 1 + field.k * focus;
+          const w = rect.w * scale;
+          const h = rect.h * scale;
+          const extent = field.axis === 'x' ? rect.w : rect.h;
+          const start = swellMain(main - extent / 2, field);
+          const end = swellMain(main + extent / 2, field);
+          const nextCross = cross - field.lift * focus;
+          const shown =
+            field.axis === 'x'
+              ? { x: start, y: nextCross - h / 2, w: end - start, h }
+              : { x: nextCross - w / 2, y: start, w, h: end - start };
+          const drawingScale = Math.min(frameScale(rect.w, shown.w), frameScale(rect.h, shown.h));
+          return {
+            rect: {
+              ...rect,
+              ...shown,
+              ...(rect.turn
+                ? {
+                    turn: {
+                      ...rect.turn,
+                      w: rect.turn.w * drawingScale,
+                      h: rect.turn.h * drawingScale,
+                    },
+                  }
+                : {}),
+            },
+            channels: { focus, lift: field.lift * focus },
+          };
+        },
+        true,
+      );
       trace(
         'layout',
         `swell: ${result.placements.size} rects around ${field.axis}=${field.cursor} (reach ${field.reach}, gain ${1 + field.k}, lift ${field.lift})`,
@@ -996,7 +1033,7 @@ function deformedOverflow(
  * const hand = warp(stripStrategy, [bow(0.4), swell({ reach: 160, lift: 28 })]);
  * ```
  *
- * The composed `configSpec` is the base's keys plus each pass's, so a typo in
+ * When the base declares a `configSpec`, the composed spec adds each pass's keys, so a typo in
  * a camera key is caught like any other. Gestures run the passes' inverses in
  * reverse, so `reduce` and `dispatchAffordance` reach the base strategy in the
  * space it laid out in.
@@ -1020,8 +1057,9 @@ export function warp<TState, TMeta = unknown>(
     }
   }
 
-  const configSpec: Record<string, ConfigSpec[string]> = { ...strategy.configSpec };
-  for (const pass of passes) Object.assign(configSpec, pass.configSpec);
+  const configSpec =
+    strategy.configSpec &&
+    Object.assign({}, strategy.configSpec, ...passes.map((pass) => pass.configSpec));
 
   const contentPasses = passes.filter((pass) => pass.affectsOverflow !== false);
   const name = `warp(${[strategy.name, ...passes.map((p) => p.name)].join(', ')})`;
@@ -1120,7 +1158,7 @@ export function warp<TState, TMeta = unknown>(
 
   const composed: LayoutStrategy<TState, string, TMeta> = {
     name,
-    configSpec,
+    ...(configSpec ? { configSpec } : {}),
     ...(strategy.configConflicts ? { configConflicts: strategy.configConflicts } : {}),
     layout: (input) =>
       compose(input, (i) => strategy.layout(i) as LayoutResult<string>) as LayoutResult<

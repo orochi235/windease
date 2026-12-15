@@ -26,6 +26,17 @@ section below.
 
 ### Fixed
 
+- React bindings recover when a retained pane changes parents, preserve declared
+  order when siblings are memoized, and apply parent arrange locks before
+  pinning children. A Zone still rehomes survivors when an explicitly parented
+  pane unmounts before it.
+- Fitted containers update before paint. Zoomed-out scroll surfaces end at
+  their rendered content, authored logical margins keep control of the scroll
+  origin, and turned collapsed panes clip their contents.
+- Zoomed workspace roots overlay the rest of the workspace even when the host
+  styles the normal root position. Custom seam renderers can report active
+  pointer drags through `onActive` so panes suspend settle animations.
+
 - Strip seam drags stop when the next panes cannot give up width, snap to
   the nearest stepped position in overlap rows, and preserve content-sized
   siblings that did not resize. Scroll panes with no maximum can grow past
@@ -33,6 +44,10 @@ section below.
 - Strip seam bounds stop before an unplaced pane would replace a displayed one.
 - Neighbor seam drags and keyboard controls stop before an intervening range
   would withhold a pane, even when the pane can be stored at zero width farther on.
+- Warped seams measure pointer overshoot in rendered pixels. Swelled tab bands
+  stay beside the pane, and warp preserves a custom strategy's config validation.
+- Desktop resize padding stays outside the title drag slot. Grid ignores an
+  inactive maximum track count when checking capacity options.
 
 - Strips keep rotated pane sizing through upright, report overflow from
   negative gaps, and keep proportional panes free of fixed toolbar defaults.

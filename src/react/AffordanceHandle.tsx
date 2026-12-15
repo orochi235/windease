@@ -174,9 +174,10 @@ export function AffordanceHandle({
   );
 
   const advanceBury = useCallback(
-    (delta: number) => {
+    (delta: number, pointer = false) => {
       const b = affordance.bounds;
       if (!bury || !b) return;
+      const travel = pointer ? affordance.buryTravel : undefined;
       // The lock check is the gesture's, asked only of a candidate past the
       // threshold.
       const state = trackBury({
@@ -185,14 +186,19 @@ export function AffordanceHandle({
         delta,
         atMin: b.atMin,
         atMax: b.atMax,
-        travelToEnd: Math.max(0, delta > 0 ? b.valueMax - b.valueNow : b.valueNow - b.valueMin),
+        travelToEnd: Math.max(
+          0,
+          delta > 0
+            ? (travel?.max ?? b.valueMax - b.valueNow)
+            : (travel?.min ?? b.valueNow - b.valueMin),
+        ),
         canDestroy: () => true,
       });
       overshoot.current = state.overshoot;
       buryAction.current = state.armed ? (bury.action ?? 'destroy') : null;
       gesture.offer(state.armed ? ((state.candidateId as NodeId | undefined) ?? null) : null);
     },
-    [bury, affordance.bounds, gesture],
+    [bury, affordance.bounds, affordance.buryTravel, gesture],
   );
 
   const movePointer = useCallback(
@@ -240,7 +246,7 @@ export function AffordanceHandle({
         },
         along,
       );
-      advanceBury(along);
+      advanceBury(along, true);
     },
     [dispatch, affordance.id, affordance.rect.x, affordance.rect.y, affordance.bounds, advanceBury],
   );

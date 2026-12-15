@@ -16,6 +16,7 @@ import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { desktopStrategy } from './desktop/index.js';
 import { gridStrategy } from './grid/index.js';
+import { trackBury } from './seam-bury.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
 import { bow, mergeChannels, type Pass, type Point, swell, tilt, warp } from './warp.js';
@@ -664,6 +665,68 @@ describe('warp uses the geometry that is drawn', () => {
 });
 
 describe('warp preserves strategy geometry', () => {
+  it('exposes tilted bury travel in pointer pixels without changing keyboard bounds', () => {
+    const base = fixedStrategy({});
+    const bounds = {
+      orientation: 'horizontal' as const,
+      valueNow: 100,
+      valueMin: 40,
+      valueMax: 160,
+      atMin: false,
+      atMax: false,
+    };
+    base.layout = () => ({
+      placements: new Map(),
+      affordances: [
+        {
+          id: 'seam',
+          kind: 'resize-x',
+          rect: rect(98, 0, 4),
+          bounds,
+          bury: { atMax: 'a', threshold: 24, action: 'hide' },
+        },
+      ],
+    });
+    const aff = warp(base, [tilt({ tilt: 1 })]).layout(args()).affordances[0]!;
+    expect(aff.bounds).toEqual(bounds);
+    expect(aff.buryTravel?.max).toBeCloseTo(30);
+    expect(
+      trackBury({
+        bury: aff.bury!,
+        delta: 56,
+        overshoot: 0,
+        atMin: false,
+        atMax: false,
+        travelToEnd: aff.buryTravel!.max,
+        canDestroy: () => true,
+      }),
+    ).toMatchObject({ armed: true, candidateId: 'a' });
+  });
+
+  it('keeps a swelled tab band flush with its body and shared by inactive tabs', () => {
+    const result = warp(stackStrategy, [swell({ gain: 2, lift: 0 })]).layout({
+      ...args(),
+      container: { w: 200, h: 200 },
+      items: [item('a'), item('b')],
+      pointer: { x: 100, y: 100 },
+      options: { headerSize: 40, tabs: 'stacked', tabSize: 20 },
+    });
+    const body = result.placements.get('a')!;
+    const a = result.channels!.get('a')!;
+    const b = result.channels!.get('b')!;
+    expect(a.bandY! + a.bandH!).toBeCloseTo(body.y);
+    expect(a.bandW).toBeCloseTo(body.w);
+    expect(b.bandY).toBeCloseTo(a.bandY!);
+    expect(b.tabY! + b.tabH!).toBeCloseTo(body.y);
+  });
+
+  it('leaves a custom strategy without a config spec unchecked', () => {
+    const base = fixedStrategy({});
+    expect(warp(base, [bow(0.4)]).configSpec).toBeUndefined();
+    expect(
+      warp({ ...base, configSpec: { columns: 'number' } }, [bow(0.4)]).configSpec,
+    ).toMatchObject({ columns: 'number', bow: 'number' });
+  });
   it('keeps a trailing sticky seam anchored to its grown pane', () => {
     const layout = resultOf({ a: rect(300, 0, 100, 100) });
     layout.sticky = new Map([['a', { x: 0, trailingX: true }]]);
