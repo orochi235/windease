@@ -163,24 +163,31 @@ export function reorderWasRaise(event: Reordered): boolean {
   return reorderContext.get(event)?.raised ?? false;
 }
 
-const promotedMoves = new WeakSet<StoreEvents['node.moved']>();
+type MovesSettled = (parentId: NodeId, ids: NodeId[]) => void;
+const arrivals = new WeakMap<TypedEmitter<StoreEvents>, Set<MovesSettled>>();
 
-/** @internal A promoted survivor occupies its group's existing outer slot. */
-export function emitPromotedMove(
+/** @internal Observe completed arrivals independently of mutable transit machines. */
+export function onMovesSettled(
   events: TypedEmitter<StoreEvents>,
-  event: StoreEvents['node.moved'],
-): void {
-  promotedMoves.add(event);
-  try {
-    events.emit('node.moved', event);
-  } finally {
-    promotedMoves.delete(event);
+  listen: MovesSettled,
+): () => void {
+  let listeners = arrivals.get(events);
+  if (!listeners) {
+    listeners = new Set();
+    arrivals.set(events, listeners);
   }
+  listeners.add(listen);
+  return () => listeners.delete(listen);
 }
 
-/** @internal Whether this synchronous move replaced a group in its own slot. */
-export function moveWasPromotion(event: StoreEvents['node.moved']): boolean {
-  return promotedMoves.has(event);
+export function reportMovesSettled(c: StoreCore, parentId: NodeId, ids: NodeId[]): void {
+  const listeners = arrivals.get(c.store.events);
+  if (!listeners?.size || ids.length === 0) return;
+  const residents = ids.filter((id) => c.nodes.get(id)?.membership?.parentId === parentId);
+  if (residents.length === 0) return;
+  runStoreCallback(c, () => {
+    for (const listen of [...listeners]) listen(parentId, [...residents]);
+  });
 }
 
 /** Track synchronous observer activity without changing the emitter's public interface. */

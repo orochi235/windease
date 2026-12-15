@@ -70,6 +70,16 @@ export function changePins(
   parentId: NodeId,
   writes: readonly { id: NodeId; to: number | null }[],
 ): boolean {
+  const report = stagePins(c, parentId, writes);
+  report?.();
+  return report !== undefined;
+}
+
+export function stagePins(
+  c: StoreCore,
+  parentId: NodeId,
+  writes: readonly { id: NodeId; to: number | null }[],
+): (() => void) | undefined {
   const changes = writes.flatMap(({ id, to }) => {
     const node = c.nodes.get(id);
     if (!node?.membership || node.membership.parentId !== parentId) return [];
@@ -78,20 +88,21 @@ export function changePins(
     writePin(c, id, to);
     return [{ id, from, to, lifecycle: node.lifecycle, reportPending: c.publisher.stageDirty(id) }];
   });
-  if (changes.length === 0) return false;
+  if (changes.length === 0) return undefined;
   c.publisher.joinStructuralChanges([parentId, ...changes.map(({ id }) => id)]);
-  for (const { id, from, to, lifecycle } of changes) {
-    const live = c.nodes.get(id);
-    if (
-      live?.lifecycle === lifecycle &&
-      live.membership?.parentId === parentId &&
-      getPinnedIndex(c, id) === to
-    ) {
-      c.store.events.emit('node.pinnedChanged', { id, from, to });
+  return () => {
+    for (const { id, from, to, lifecycle } of changes) {
+      const live = c.nodes.get(id);
+      if (
+        live?.lifecycle === lifecycle &&
+        live.membership?.parentId === parentId &&
+        getPinnedIndex(c, id) === to
+      ) {
+        c.store.events.emit('node.pinnedChanged', { id, from, to });
+      }
     }
-  }
-  for (const { reportPending } of changes) reportPending();
-  return true;
+    for (const { reportPending } of changes) reportPending();
+  };
 }
 
 /** Clear the truth records together. The container publishes and notifies

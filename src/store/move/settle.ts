@@ -7,7 +7,7 @@ import { stageArrival } from '../container.js';
 import { configKey, isDescendantOf, type StoreCore, scheduleNotify } from '../core.js';
 import { effectiveStackActive, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus } from '../focus/succession.js';
-import { changePins } from '../pins.js';
+import { stagePins } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
 import { emitOrderChanges, stageChildOrder } from './order.js';
 
@@ -156,6 +156,15 @@ export function clampPins(
   preserveSlots = false,
   replacement?: { id: NodeId; pinned: boolean },
 ): void {
+  stageClampedPins(c, parentId, preserveSlots, replacement)?.();
+}
+
+export function stageClampedPins(
+  c: StoreCore,
+  parentId: NodeId,
+  preserveSlots = false,
+  replacement?: { id: NodeId; pinned: boolean },
+): (() => void) | undefined {
   const parent = c.nodes.get(parentId);
   if (!parent?.container) return;
   const { allowsPinning, childOrder } = parent.container;
@@ -168,7 +177,7 @@ export function clampPins(
       reportPending = stageChildOrder(c, parentId, next);
     }
   }
-  changePins(
+  const reportPins = stagePins(
     c,
     parentId,
     order.map((id, index) => {
@@ -176,8 +185,12 @@ export function clampPins(
       return { id, to: allowsPinning && pinned ? index : null };
     }),
   );
-  if (order !== childOrder) emitOrderChanges(c, parentId, childOrder, order);
-  reportPending?.();
+  if (!reportPins && !reportPending) return;
+  return () => {
+    reportPins?.();
+    if (order !== childOrder) emitOrderChanges(c, parentId, childOrder, order);
+    reportPending?.();
+  };
 }
 
 /**

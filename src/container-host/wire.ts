@@ -1,6 +1,6 @@
 import { registerFocusStrategies } from '../focus/strategy-visibility.js';
 import type { NodeId } from '../node.js';
-import { moveWasPromotion, previousOrderOfReorder, reorderWasRaise } from '../store/events.js';
+import { onMovesSettled, previousOrderOfReorder, reorderWasRaise } from '../store/events.js';
 import { registerFloatHost } from '../tear.js';
 import { forgetNatural, recollapse } from './inputs.js';
 import { type HostState, invalidate, previewDepartureAncestors } from './state.js';
@@ -172,27 +172,9 @@ export function wire(s: HostState): void {
       if (e.parentId === s.parentId) invalidate(s);
     }),
   );
-  // Every member of a multi-move emits `node.moved` before any settles.
-  const arriving = new Set<NodeId>();
-  let arrivalIds: NodeId[] = [];
   s.unsubs.push(
-    store.events.on('node.moved', (e) => {
-      if (e.toParentId === s.parentId && e.fromParentId !== s.parentId && !moveWasPromotion(e)) {
-        arriving.add(e.id);
-        arrivalIds.push(e.id);
-      }
-    }),
-    store.events.on('node.transitioned', (e) => {
-      if (e.machine !== 'transit' || e.to !== 'idle' || !arriving.delete(e.id)) return;
-      if (arriving.size !== 0) return;
-      const ids = arrivalIds;
-      arrivalIds = [];
-      land(s, ids);
-    }),
-    store.events.on('transaction.end', ({ threw }) => {
-      if (!threw) return;
-      arriving.clear();
-      arrivalIds = [];
+    onMovesSettled(store.events, (parentId, ids) => {
+      if (wired && parentId === s.parentId) land(s, ids);
     }),
   );
   // A resize lock lands on a *child*, leaving the parent's reference

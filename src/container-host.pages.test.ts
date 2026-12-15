@@ -316,6 +316,27 @@ describe('ContainerHost land', () => {
     h.destroy();
   });
 
+  it.each(['single', 'batch'] as const)(
+    'lands a %s move after an observer settles its transit machine early',
+    (mode) => {
+      const store = build();
+      const moving = asNodeId('stray');
+      const h = host(store);
+      h.command({ type: 'page', to: 1 });
+      const transit = store.getNodeTruth(moving)?.membership?.transit;
+      transit?.subscribe((state) => {
+        if (state === 'claiming') transit.send('settle');
+      });
+
+      if (mode === 'single') store.moveNode(moving, DESK);
+      else store.moveNodes([moving], DESK);
+
+      expect(store.getPlacement(moving).page).toBe(1);
+      expect(shown(h)).toEqual(['b', moving]);
+      h.destroy();
+    },
+  );
+
   it('assigns arrivals to the page clamped against the residents this host shows', () => {
     const store = build();
     const excluded = asNodeId('b');
