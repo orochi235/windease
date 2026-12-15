@@ -43,6 +43,62 @@ test.describe('desktop window controls', () => {
     await expect(page.getByRole('button', { name: 'close notes' })).toBeFocused();
   });
 
+  test('reopening with Close disabled focuses the restored title bar', async ({ page }) => {
+    await openStory(page, STORY.replace('&mode=preview', ''));
+    await page.getByRole('button', { name: 'close notes' }).click();
+    await page.getByTestId('addon-control').click();
+    await page.locator('input#close').uncheck();
+    await page.getByRole('button', { name: 'Close modal' }).click();
+    await page.getByTestId('reopen-notes').press('Enter');
+    await expect(page.locator('[data-affordance-hit="desktop:drag:notes"]')).toBeFocused();
+  });
+
+  test('a dismissed confirmation does not reclaim focus when Close returns', async ({ page }) => {
+    await openStory(page, STORY.replace('&mode=preview', '&arg-onClose=confirm'));
+    await page.getByTestId('addon-control').click();
+    const closeSetting = page.locator('input#close');
+    const close = page.locator('[data-affordance-hit="desktop:close:notes"]');
+    await close.evaluate((el) => (el as HTMLButtonElement).click());
+    await expect(page.getByTestId('confirm-notes')).toBeVisible();
+    await closeSetting.evaluate((el) => (el as HTMLInputElement).click());
+    await expect(close).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('confirm-notes')).toHaveCount(0);
+    await closeSetting.focus();
+    await closeSetting.evaluate((el) => (el as HTMLInputElement).click());
+    await expect(close).toHaveCount(1);
+    await expect(closeSetting).toBeFocused();
+  });
+
+  test('reopening a hidden window brings it in front of a zoomed sibling', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByRole('button', { name: 'close notes' }).click();
+    await page.getByRole('button', { name: 'zoom mail' }).click();
+    await page.getByTestId('reopen-notes').click();
+    const notes = await settledBox(node(page, 'notes'));
+    const spot = centerOf(notes);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          ({ x, y }) =>
+            document.elementFromPoint(x, y)?.closest('[data-node]')?.getAttribute('data-node'),
+          spot,
+        ),
+      )
+      .toBe('notes');
+  });
+
+  test('the painted zoom light uses the actual clickable square', async ({ page }) => {
+    await openStory(page, STORY);
+    const zoom = page.getByRole('button', { name: 'zoom notes' });
+    expect(await zoom.evaluate((el) => getComputedStyle(el, '::before').backgroundColor)).toBe(
+      'rgb(34, 197, 94)',
+    );
+    const center = centerOf(await settledBox(zoom));
+    await page.mouse.click(center.x, center.y);
+    await expect(page.getByRole('button', { name: 'restore size notes' })).toBeVisible();
+  });
+
   test('close confirmation takes focus and keeps the original request', async ({ page }) => {
     await openStory(page, `${STORY}&arg-onClose=confirm`);
     const notes = page.getByRole('button', { name: 'close notes' });

@@ -101,6 +101,7 @@ export const SplitOnDrop: Story = () => {
             ? undefined
             : (store.getNode(parentId)?.container?.config as { axis?: 'x' | 'y' } | undefined);
         const edges = cfg?.axis === 'y' ? 'left or right' : 'top or bottom';
+        const insert = cfg?.axis === 'y' ? 'top or bottom' : 'left or right';
         return (
           <div className="doe-panel">
             <DragHandle nodeId={node.id}>
@@ -108,7 +109,9 @@ export const SplitOnDrop: Story = () => {
                 {String(node.meta?.title ?? node.id)}
               </header>
             </DragHandle>
-            <div className="doe-panel__body">Drop on the {edges} edge to split.</div>
+            <div className="doe-panel__body">
+              Drop on the {edges} edge to split. Drop on the {insert} edge to insert.
+            </div>
           </div>
         );
       },

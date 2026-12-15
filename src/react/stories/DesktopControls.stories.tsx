@@ -115,25 +115,21 @@ function useControlsStore(args: Args): Store {
   return store;
 }
 
-/** Draws the bar and a light under each box; the affordances over them do the work. */
+/** Draws the title beside the controls painted by the affordance buttons. */
 function chrome(controls: DesktopControl[], side: Args['side']): ChromeMap {
   return {
     window: ({ node }) => {
       const own = node.membership?.placement.controls as DesktopControl[] | undefined;
       const lights = own ?? controls;
       const title = String(node.meta?.title ?? node.id);
-      const inset = node.membership?.placement.minimized === true ? 0 : 2 * DEFAULT_EDGE_SIZE;
+      const edge = node.membership?.placement.minimized === true ? 0 : DEFAULT_EDGE_SIZE;
+      const inset = 2 * edge + lights.length * (BAR - edge);
       return (
         <div className="desktop-window">
           <header
             className={`desktop-window__bar stoplights-bar stoplights-bar--${side}`}
             style={side === 'start' ? { paddingLeft: inset } : { paddingRight: inset }}
           >
-            <span className="stoplights" aria-hidden="true">
-              {lights.map((c) => (
-                <span key={c} className={`stoplight stoplight--${c}`} />
-              ))}
-            </span>
             <span className="stoplights-title">{title}</span>
           </header>
           <div className="desktop-window__body">{String(node.id)}</div>
@@ -193,18 +189,23 @@ function ControlsDesktop(args: Args) {
     return () => popup.close();
   }, [confirming]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these states commit the controls that receive focus.
   useLayoutEffect(() => {
     const handoff = moveFocus.current;
     const root = desktop.current;
     if (!handoff || !root) return;
+    moveFocus.current = null;
     const selector =
       handoff.target === 'close'
         ? `[data-affordance-hit="desktop:close:${handoff.id}"]`
         : `[data-testid="reopen-${handoff.id}"]`;
     function focusTarget() {
-      const control = root?.querySelector<HTMLElement>(selector);
+      const control =
+        root?.querySelector<HTMLElement>(selector) ??
+        (handoff?.target === 'close'
+          ? root?.querySelector<HTMLElement>(`[data-affordance-hit="desktop:drag:${handoff.id}"]`)
+          : undefined);
       if (!control) return false;
-      moveFocus.current = null;
       control.focus({ preventScroll: true });
       return true;
     }
@@ -212,9 +213,11 @@ function ControlsDesktop(args: Args) {
     // A restored window's affordance can arrive with its next layout.
     const view = root.ownerDocument.defaultView;
     if (view === null) return;
-    const frame = view.requestAnimationFrame(focusTarget);
+    const frame = view.requestAnimationFrame(() => {
+      if (!focusTarget()) root.focus({ preventScroll: true });
+    });
     return () => view.cancelAnimationFrame(frame);
-  });
+  }, [confirming, hidden, gone]);
 
   const answer = (id: NodeId, close: boolean) => {
     pending.current = null;
@@ -226,13 +229,14 @@ function ControlsDesktop(args: Args) {
     }
   };
   const reopen = (id: NodeId, focused: boolean) => {
-    if (focused && args.close) moveFocus.current = { id, target: 'close' };
+    if (focused) moveFocus.current = { id, target: 'close' };
     if (gone.includes(id)) {
       const w = WINDOWS.find((x) => x.id === id);
       if (w) addWindow(store, w);
       setGone((g) => g.filter((x) => x !== id));
     } else {
       store.showNode(id);
+      store.raise(id);
       setHidden((h) => h.filter((x) => x !== id));
     }
   };
@@ -242,7 +246,7 @@ function ControlsDesktop(args: Args) {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div ref={desktop}>
+        <div ref={desktop} tabIndex={-1}>
           <div className="desktop-scroller stoplights-viewport">
             <Container
               parentId={ZONE}
@@ -300,7 +304,7 @@ function ControlsDesktop(args: Args) {
         </div>
         <p className="desktop-hint">
           <code>controls</code> lists the boxes each title bar carries and <code>controlsSide</code>{' '}
-          the end they sit at; this story draws a light under each. Close only asks: the story
+          the end they sit at; this story paints each control as a light. Close only asks: the story
           answers <code>node.closeRequested</code> by hiding, unregistering, or asking first, as{' '}
           <code>onClose</code> says. Zoom fills the desktop, and a second press or a drag of the
           title bar puts the window back. The palette sets <code>placement.controls: []</code>, so

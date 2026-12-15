@@ -6,6 +6,7 @@ import {
   type PresetData,
   type PresetNode,
   presetProperties,
+  presetToStore,
   presetTree,
 } from '../../nuts/preset.js';
 import { Panel, Zone } from '../index.js';
@@ -77,6 +78,7 @@ export function presetElement(preset: Preset): ReactElement {
 export function presetJsx(preset: Preset, shown = SHOWN_CHILDREN): string {
   const lines: string[] = [];
   const limit = Math.max(1, Math.trunc(shown));
+  let resolved: ReturnType<typeof presetToStore> | undefined;
   const emit = (node: PresetNode, depth: number, parentId?: string, shownSlot?: number) => {
     const pad = '  '.repeat(depth);
     const tag = node.strategy ? 'Zone' : 'Panel';
@@ -99,16 +101,39 @@ export function presetJsx(preset: Preset, shown = SHOWN_CHILDREN): string {
       lines.push(`${pad}${close.trim()}`);
     }
     if (selfClosing) return;
-    const abbreviated = children.length > limit;
-    const shownChildren = abbreviated
-      ? [...children.slice(0, limit - 1), children.at(-1)!]
-      : children;
-    for (const [index, child] of shownChildren.entries()) {
-      if (abbreviated && index === limit - 1) {
-        lines.push(`${pad}  {/* …${children.length - limit} more like these */}`);
+    if (children.length <= limit) {
+      for (const child of children) emit(child, depth + 1, node.id);
+    } else {
+      let ordered = children;
+      if (
+        node.allowsPinning !== false &&
+        children.some((child) => typeof child.placement?.pinned === 'number')
+      ) {
+        resolved ??= presetToStore(preset);
+        const byId = new Map(children.map((child) => [child.id, child]));
+        const order = resolved.getContainerView(asNodeId(node.id))?.childOrder ?? [];
+        ordered = order.map((id) => byId.get(id)!);
       }
-      // An abbreviated listing pins panes to their slots in the shown order.
-      emit(child, depth + 1, node.id, abbreviated ? index : undefined);
+      const last = ordered.length - 1;
+      const included = new Set([...ordered.slice(0, limit - 1).keys(), last]);
+      const active = node.strategy === 'stack' ? node.config?.activeId : undefined;
+      const activeIndex = ordered.findIndex((child) => child.id === active);
+      if (activeIndex >= 0 && !included.has(activeIndex)) {
+        included.delete(limit === 1 ? last : limit - 2);
+        included.add(activeIndex);
+      }
+      const omitted = (count: number) => {
+        if (count > 0) lines.push(`${pad}  {/* …${count} more like these */}`);
+      };
+      let after = 0;
+      const shownIndices = [...included].sort((a, b) => a - b);
+      for (const [slot, at] of shownIndices.entries()) {
+        omitted(at - after);
+        // Bind explicit pins to the compressed slots in the displayed order.
+        emit(ordered[at]!, depth + 1, node.id, node.allowsPinning === false ? undefined : slot);
+        after = at + 1;
+      }
+      omitted(ordered.length - after);
     }
     lines.push(`${pad}</${tag}>`);
   };
@@ -132,7 +157,9 @@ function dataShown(data: PresetData | undefined): Omit<PresetData, 'css'> | unde
 
 const IDENT = /^[A-Za-z_$][\w$]*$/;
 
-function literal(value: unknown, depth: number, shown: number, onlyChildren = false): string {
+type Listing = 'all' | 'node' | 'data' | 'data-children';
+
+function literal(value: unknown, depth: number, shown: number, listing: Listing = 'all'): string {
   if (value === undefined) return 'undefined';
   if (typeof value === 'string')
     return `'${JSON.stringify(value).slice(1, -1).replaceAll("'", "\\'")}'`;
@@ -147,10 +174,10 @@ function literal(value: unknown, depth: number, shown: number, onlyChildren = fa
   if (Array.isArray(value)) {
     const elided = value.length > shown;
     const items = elided ? value.slice(0, shown - 1) : value;
-    const parts = items.map((v) => literal(v, depth + 1, shown, onlyChildren));
+    const parts = items.map((v) => literal(v, depth + 1, shown, listing));
     if (elided) {
       parts.push(
-        `/* …${value.length - shown} more */ ${literal(value.at(-1), depth + 1, shown, onlyChildren)}`,
+        `/* …${value.length - shown} more */ ${literal(value.at(-1), depth + 1, shown, listing)}`,
       );
     }
     const flat = `[${parts.join(', ')}]`;
@@ -160,9 +187,11 @@ function literal(value: unknown, depth: number, shown: number, onlyChildren = fa
   const parts = Object.entries(value).map(([key, entry]) => {
     const property =
       key === '__proto__' ? "['__proto__']" : IDENT.test(key) ? key : literal(key, 0, shown);
-    const childTree = onlyChildren && key === 'children';
-    const limit = !onlyChildren || childTree ? shown : Infinity;
-    return `${property}: ${literal(entry, depth + 1, limit, childTree)}`;
+    if (listing === 'data' && key === 'children')
+      return `${property}: ${literal(entry, depth + 1, shown, 'data-children')}`;
+    if (listing === 'data-children' || (listing === 'node' && key === 'children'))
+      return `${property}: ${literal(entry, depth + 1, shown, 'node')}`;
+    return `${property}: ${literal(entry, depth + 1, listing === 'all' ? shown : Infinity)}`;
   });
   const flat = `{ ${parts.join(', ')} }`;
   if (parts.length === 0) return '{}';
@@ -262,7 +291,7 @@ export function PresetCode({ preset, viewport }: { preset: Preset; viewport?: Si
             <code>
               {tab === 'jsx'
                 ? presetJsx(preset)
-                : literal(preset.mechanics, 0, SHOWN_CHILDREN, true)}
+                : literal(preset.mechanics, 0, SHOWN_CHILDREN, 'node')}
             </code>
           </pre>
         )}
@@ -278,7 +307,7 @@ function PresetDataListing({ data }: { data: PresetData | undefined }) {
     <>
       {shown && (
         <pre className="preset-code__listing">
-          <code>{presetLiteral(shown)}</code>
+          <code>{literal(shown, 0, SHOWN_CHILDREN, 'data')}</code>
         </pre>
       )}
       {data?.css && (

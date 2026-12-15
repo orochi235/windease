@@ -377,9 +377,9 @@ function makeStore(): Store {
   // drawn to a different shape than any other.
   const bands: Array<[NodeId, string, Record<string, unknown>, number]> = [
     // The far hand is face-down backs, which nothing drags.
-    [OPP_HAND, "Opponent's hand", bandConfig({ peek: 26, reorder: undefined }), OPP_HAND_H],
-    [OPP_LAND, "Opponent's lands", bandConfig(), BAND_H],
-    [OPP_FIELD, "Opponent's units", bandConfig(), BAND_H],
+    [OPP_HAND, "Opponent's hand", bandConfig({ peek: 26, reorder: false }), OPP_HAND_H],
+    [OPP_LAND, "Opponent's lands", bandConfig({ reorder: false }), BAND_H],
+    [OPP_FIELD, "Opponent's units", bandConfig({ reorder: false }), BAND_H],
     [YOUR_FIELD, 'Your units', bandConfig(), BAND_H],
     [YOUR_LAND, 'Your lands', bandConfig(), BAND_H],
   ];
@@ -594,6 +594,7 @@ function CardPrint({ meta, mana }: { meta: Record<string, unknown>; mana: Mana }
   const land = meta.land === true;
   const cost = Number(meta.cost ?? 0);
   const title = String(meta.title ?? '');
+  const text = String(meta.text ?? '');
   const { nameSize, wrapped } = nameFit(title);
   return (
     <>
@@ -618,7 +619,9 @@ function CardPrint({ meta, mana }: { meta: Record<string, unknown>; mana: Mana }
         <span className="xb-card__type-label">{String(meta.type ?? (land ? 'Land' : 'Unit'))}</span>
         <SetSymbol id={String(meta.expansion ?? '')} />
       </span>
-      <span className="xb-card__rules">{String(meta.text ?? '')}</span>
+      <span className="xb-card__rules">
+        {land ? text.replace(/^Turn for one\./, 'Turn for one in Your lands.') : text}
+      </span>
       {meta.power ? <span className="xb-card__power">{String(meta.power)}</span> : null}
     </>
   );
@@ -674,7 +677,10 @@ function AuraSlot({ nodeId }: { nodeId: NodeId }) {
   const ids = children ? (children.split(',') as NodeId[]) : [];
   if (ids.length === 0) return null;
   return (
-    <span className="xb-card__auras">
+    <span
+      className="xb-card__auras xb-card__auras--resting"
+      style={{ '--xb-aura-intervals': Math.max(1, ids.length - 1) } as CSSProperties}
+    >
       {ids.map((id) => (
         <AuraTab key={id} nodeId={id} dragSource={ownedCard(store, id)} />
       ))}
@@ -715,17 +721,17 @@ function AuraTab({ nodeId, dragSource = false }: { nodeId: NodeId; dragSource?: 
       data-testid={`xb-aura-${nodeId}`}
       title={String(meta.title ?? '')}
       aria-label={String(meta.title ?? 'Aura')}
-      onClick={() => zoom(nodeId)}
+      onClick={(e) => zoom({ id: nodeId, opener: e.currentTarget })}
       onContextMenu={(e) => {
         e.preventDefault();
-        zoom(nodeId);
+        zoom({ id: nodeId, opener: e.currentTarget });
       }}
     >
       {MANA[mana].glyph}
     </button>
   );
   return dragSource ? (
-    <DragHandle nodeId={nodeId} className="xb-aura-drag">
+    <DragHandle nodeId={nodeId} className="xb-aura-drag" touchScroll="hold">
       {tab}
     </DragHandle>
   ) : (
@@ -752,38 +758,35 @@ function CardFace({ nodeId }: { nodeId: NodeId }) {
 
   return (
     <div className="xb-card-drag">
-      <button
-        type="button"
-        className={className}
-        style={
-          {
-            ...cardStyle(channels),
-            '--xb-hue': String(meta.hue ?? 200),
-          } as CSSProperties
-        }
-        data-testid={`xb-card-${nodeId}`}
-        aria-pressed={tapped}
-        data-tapped={tapped ? 'true' : undefined}
-        data-kind={String(meta.cardKind ?? 'unit')}
-        data-mana={mana}
-        onClick={() => turn(nodeId)}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          zoom(nodeId);
-        }}
-      >
-        <CardPrint meta={meta} mana={mana} />
-      </button>
-      <button
-        type="button"
-        className="xb-card__inspect"
-        aria-label={`Inspect ${String(meta.title ?? 'card')}`}
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={() => zoom(nodeId)}
-      >
-        <span aria-hidden="true">⌕</span>
-      </button>
-      {node.container ? <AuraSlot nodeId={nodeId} /> : null}
+      <div className="xb-card-frame" style={cardStyle(channels)}>
+        <button
+          type="button"
+          className={className}
+          style={{ '--xb-hue': String(meta.hue ?? 200) } as CSSProperties}
+          data-testid={`xb-card-${nodeId}`}
+          aria-pressed={tapped}
+          data-tapped={tapped ? 'true' : undefined}
+          data-kind={String(meta.cardKind ?? 'unit')}
+          data-mana={mana}
+          onClick={() => turn(nodeId)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            zoom({ id: nodeId, opener: e.currentTarget });
+          }}
+        >
+          <CardPrint meta={meta} mana={mana} />
+        </button>
+        <button
+          type="button"
+          className="xb-card__inspect"
+          aria-label={`Inspect ${String(meta.title ?? 'card')}`}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(e) => zoom({ id: nodeId, opener: e.currentTarget })}
+        >
+          <span aria-hidden="true">⌕</span>
+        </button>
+        {node.container ? <AuraSlot nodeId={nodeId} /> : null}
+      </div>
     </div>
   );
 }
@@ -923,8 +926,8 @@ interface Game {
   draw: () => void;
   library: number;
   /** The card held open in the lightbox, and how to open one. */
-  zoomed: NodeId | null;
-  zoom: (id: NodeId | null) => void;
+  zoomed: { id: NodeId; opener: HTMLElement } | null;
+  zoom: (card: Game['zoomed']) => void;
 }
 
 const GameContext = createContext<Game | null>(null);
@@ -938,8 +941,9 @@ function useGameState(store: Store): Game {
   const [pool, setPool] = useState(emptyMana);
   const currentPool = useRef(pool);
   const credited = useRef(new Map<NodeId, Mana>());
+  const spentTaps = useRef(new Set<NodeId>());
   const requestedTurns = useRef(new Map<NodeId, boolean>());
-  const [zoomed, setZoomed] = useState<NodeId | null>(null);
+  const [zoomed, zoom] = useState<Game['zoomed']>(null);
   const [library, setLibrary] = useState(DEALT_HANDS.library.length);
   const drawn = useRef(0);
 
@@ -959,41 +963,58 @@ function useGameState(store: Store): Game {
     [publishPool],
   );
 
+  const creditLand = useCallback(
+    (id: NodeId) => {
+      const card = store.getNodeTruth(id);
+      if (
+        card?.meta?.land !== true ||
+        card.membership?.parentId !== YOUR_LAND ||
+        !(requestedTurns.current.get(id) ?? isTapped(card.hints?.turn)) ||
+        credited.current.has(id) ||
+        spentTaps.current.has(id)
+      ) {
+        return;
+      }
+      const mana = (card.meta.mana ?? 'peat') as Mana;
+      credited.current.set(id, mana);
+      const pool = currentPool.current;
+      publishPool({ ...pool, [mana]: pool[mana] + 1 });
+    },
+    [store, publishPool],
+  );
+
   const turn = useCallback(
     (id: NodeId) => {
       const card = store.getNodeTruth(id);
       if (!card) return;
       const tapping = !(requestedTurns.current.get(id) ?? isTapped(card.hints?.turn));
       requestedTurns.current.set(id, tapping);
-      if (!tapping) debitLand(id);
-      else if (
-        card.meta?.land === true &&
-        card.membership?.parentId === YOUR_LAND &&
-        !credited.current.has(id)
-      ) {
-        const mana = (card.meta.mana ?? 'peat') as Mana;
-        credited.current.set(id, mana);
-        const pool = currentPool.current;
-        publishPool({ ...pool, [mana]: pool[mana] + 1 });
+      if (tapping) {
+        creditLand(id);
+      } else {
+        spentTaps.current.delete(id);
+        debitLand(id);
       }
       store.turnTo(id, tapping ? 90 : 0, { ms: 220 });
     },
-    [store, debitLand, publishPool],
+    [store, creditLand, debitLand],
   );
 
   useEffect(() => {
     const offMove = store.events.on('node.moved', ({ id, fromParentId, toParentId }) => {
       if (fromParentId === YOUR_LAND && toParentId !== YOUR_LAND) debitLand(id);
+      if (fromParentId !== YOUR_LAND && toParentId === YOUR_LAND) creditLand(id);
     });
     const offRemove = store.events.on('node.unregistered', ({ id }) => {
       requestedTurns.current.delete(id);
+      spentTaps.current.delete(id);
       debitLand(id);
     });
     return () => {
       offMove();
       offRemove();
     };
-  }, [store, debitLand]);
+  }, [store, creditLand, debitLand]);
 
   const affordable = useCallback((cost: number) => manaTotal(currentPool.current) >= cost, []);
   const spend = useCallback(
@@ -1010,6 +1031,7 @@ function useGameState(store: Store): Game {
           if (remainingCredits === 0) break;
           if (mana !== m) continue;
           credited.current.delete(id);
+          spentTaps.current.add(id);
           remainingCredits -= 1;
         }
       }
@@ -1028,8 +1050,6 @@ function useGameState(store: Store): Game {
     store.registerNode(cardNode(nid, YOUR_HAND, card));
     store.showNode(nid);
   }, [store]);
-
-  const zoom = useCallback((id: NodeId | null) => setZoomed(id), []);
 
   return { pool, turn, spend, affordable, draw, library, zoomed, zoom };
 }
@@ -1094,7 +1114,7 @@ function Lightbox() {
   const { zoomed, zoom } = useGame();
   const node = useSyncExternalStore(
     (cb) => store.subscribe(cb),
-    () => (zoomed ? store.getNode(zoomed) : undefined),
+    () => (zoomed ? store.getNode(zoomed.id) : undefined),
   );
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -1107,6 +1127,11 @@ function Lightbox() {
   }, [visible]);
 
   if (!zoomed || !node) return null;
+  const dismiss = () => {
+    dialogRef.current?.close();
+    zoomed.opener.focus({ preventScroll: true });
+    zoom(null);
+  };
   const meta = (node.meta ?? {}) as Record<string, unknown>;
   const mana = (meta.mana ?? 'peat') as Mana;
   return (
@@ -1117,17 +1142,17 @@ function Lightbox() {
       aria-label={String(meta.title ?? 'Card details')}
       onCancel={(event) => {
         event.preventDefault();
-        zoom(null);
+        dismiss();
       }}
     >
       <button
         type="button"
         className="xb-lightbox__scrim"
         aria-label="Close"
-        onClick={() => zoom(null)}
+        onClick={dismiss}
         onContextMenu={(e) => {
           e.preventDefault();
-          zoom(null);
+          dismiss();
         }}
       />
       {/* The sized box is the wrapper, never the card: a card's frame is a

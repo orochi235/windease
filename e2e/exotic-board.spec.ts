@@ -497,6 +497,26 @@ test.describe('duel board', () => {
     await expect(total).toHaveText('1');
   });
 
+  test('a tapped land contributes in Your lands and remembers an unspent tap across moves', async ({
+    page,
+  }) => {
+    const handLand = card(page, await handCardOfKind(page, 'land'));
+    await expect(handLand.locator('.xb-card__rules')).toContainText('Turn for one in Your lands.');
+    const id = 'your-land-0';
+    const land = card(page, id);
+    const total = page.getByTestId('xb-mana-total');
+    await land.press('Enter');
+    await expect(land).toHaveAttribute('data-tapped', 'true');
+    await expect(total).toHaveText('1');
+    await dragOnto(page, id, 'your-field');
+    await expect.poll(() => bandUnder(page, id)).toBe('your-field');
+    await expect(total).toHaveText('0');
+    await expect(land).toHaveAttribute('data-tapped', 'true');
+    await dragOnto(page, id, 'your-land');
+    await expect.poll(() => bandUnder(page, id)).toBe('your-land');
+    await expect(total).toHaveText('1');
+  });
+
   test('two fast clicks toggle a land back before the turn completes', async ({ page }) => {
     await card(page, 'your-land-0').evaluate((button) => {
       (button as HTMLButtonElement).click();
@@ -544,6 +564,7 @@ test.describe('duel board', () => {
     await expect(page.getByTestId('xb-lightbox')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('xb-lightbox')).toHaveCount(0);
+    await expect(auraTab).toBeFocused();
     // It is inside the creature's own box, not the row's.
     const onHost = await page.evaluate(
       ({ id, on }) => {
@@ -577,6 +598,57 @@ test.describe('duel board', () => {
     await expect.poll(() => bandUnder(page, id)).toBe('your-field');
   });
 
+  test('attached aura tabs stay inside the printed frame when their host swells in hand', async ({
+    page,
+  }) => {
+    await tapAllLands(page);
+    const auraId = await handCardOfKind(page, 'aura');
+    const hostId = await unitOnField(page);
+    await hoverCard(page, auraId);
+    const target = centerOf(await settledBox(card(page, hostId)));
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.getByTestId(`xb-aura-${auraId}`)).toBeVisible();
+    await dragOnto(page, hostId, 'your-hand');
+    await expect.poll(() => bandUnder(page, hostId)).toBe('your-hand');
+    await hoverCard(page, hostId);
+    const frame = card(page, hostId).locator('..');
+    const dimensions = await frame.evaluate((el) => {
+      const face = el.querySelector<HTMLElement>('.xb-card')!;
+      const row = el.querySelector<HTMLElement>('.xb-card__auras--resting')!;
+      return {
+        ratio: face.offsetWidth / face.offsetHeight,
+        faceBottom: face.offsetTop + face.offsetHeight,
+        auraBottom: row.offsetTop + row.offsetHeight,
+      };
+    });
+    expect(dimensions.ratio).toBeCloseTo(63 / 88, 2);
+    expect(dimensions.faceBottom - dimensions.auraBottom).toBeCloseTo(2, 0);
+    const crowded = await frame.evaluate((el) => {
+      const row = el.querySelector<HTMLElement>('.xb-card__auras--resting')!;
+      const first = row.firstElementChild as HTMLElement;
+      // Exercise the resting layout with a crowded row of the real tab chrome.
+      row.style.width = '84px';
+      row.style.setProperty('--xb-aura-intervals', '4');
+      const copies = Array.from({ length: 4 }, () => first.cloneNode(true) as HTMLElement);
+      row.append(...copies);
+      const result = {
+        step: copies[0]!.offsetLeft - first.offsetLeft,
+        tabWidth: first.offsetWidth,
+        rowWidth: row.clientWidth,
+        occupied: row.scrollWidth,
+      };
+      for (const copy of copies) copy.remove();
+      row.style.width = '';
+      row.style.setProperty('--xb-aura-intervals', '1');
+      return result;
+    });
+    expect(crowded.step).toBeLessThan(crowded.tabWidth);
+    expect(crowded.step).toBeGreaterThan(0);
+    expect(crowded.occupied).toBe(crowded.rowWidth);
+  });
+
   test('the keyboard can tap and inspect cards through separate controls', async ({ page }) => {
     const land = card(page, 'your-land-0');
     await land.focus();
@@ -592,6 +664,12 @@ test.describe('duel board', () => {
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(inspect).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page
+      .getByRole('button', { name: 'Close', exact: true })
+      .click({ position: { x: 2, y: 2 } });
+    await expect(inspect).toBeFocused();
     await expect(hand).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -616,6 +694,21 @@ test.describe('duel board', () => {
     await first.locator('xpath=ancestor::*[@data-node][1]').focus();
     await page.keyboard.press('Shift+ArrowRight');
     expect((await settledBox(second)).x - (await settledBox(first)).x).toBeGreaterThan(0);
+  });
+
+  test('opponent lands and units leave pointer gestures available to the page', async ({
+    page,
+  }) => {
+    for (const id of ['opp-land-0', 'opp-field-0']) {
+      const face = card(page, id);
+      await expect
+        .poll(() =>
+          face.evaluate(
+            (el) => el.closest('[data-windease-reorder], [data-windease-drag-handle]') !== null,
+          ),
+        )
+        .toBe(false);
+    }
   });
 
   test('right-clicking a card opens it in the lightbox', async ({ page }) => {

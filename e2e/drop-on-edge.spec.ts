@@ -60,6 +60,21 @@ test.describe('drop on edge', () => {
     await openStory(page, STORY);
     await dropOn(page, 'a', 'b', 0.5, 0.08);
     await expect(readout(page)).toContainText('split-1:a,b');
+    await expect(pane(page, 'a').locator('.doe-panel__body')).toHaveText(
+      'Drop on the left or right edge to split. Drop on the top or bottom edge to insert.',
+    );
+  });
+
+  test('a split group and its sibling fill the CSS flow row', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByRole('checkbox', { name: 'CSS flow' }).check();
+    await dropOn(page, 'a', 'b', 0.5, 0.08);
+    await expect(readout(page)).toContainText('split-1:a,b');
+    const root = await settledBox(page.locator('.doe-zone--flow'));
+    const group = await settledBox(page.getByTestId('group-split-1'));
+    const sibling = await settledBox(pane(page, 'c'));
+    expect(sibling.w).toBeCloseTo(group.w, 0);
+    expect(sibling.x + sibling.w).toBeCloseTo(root.x + root.w - 6, 0);
   });
 
   test('a drop in the bottom band puts the source second', async ({ page }) => {
