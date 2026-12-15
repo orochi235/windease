@@ -5,6 +5,7 @@ import {
   LockedError,
   NodeNotFoundError,
 } from '../errors.js';
+import { observeTransitions } from '../fsm.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
@@ -79,7 +80,7 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
   }
   if (node.container) markPopulating(c, node.id);
   const { id, lifecycle, focus } = node;
-  const offLifecycle = lifecycle.subscribeFirst((to, from) => {
+  const offLifecycle = observeTransitions(lifecycle, (to, from) => {
     // Destroy is reported by the enclosing unregister cascade.
     if (to === 'destroyed' || c.nodes.get(id)?.lifecycle !== lifecycle) return;
     replaceNode(c, id);

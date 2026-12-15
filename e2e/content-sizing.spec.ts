@@ -64,12 +64,16 @@ test.describe('content-driven sizing', () => {
 
   test('overflowing rows stay reachable inside the dock', async ({ page }) => {
     await openStory(page, STORY);
+    const dock = page.getByTestId('dock-scroll');
+    await dock.evaluate((el) => {
+      (el as HTMLElement).style.scrollbarGutter = 'stable';
+    });
     const add = page.getByTestId('add-row');
     for (let i = 0; i < 18; i++) await add.click();
-    const dock = page.getByTestId('dock-scroll');
     await expect
       .poll(() => dock.evaluate((el) => el.scrollHeight - el.clientHeight))
       .toBeGreaterThan(0);
+    await expect.poll(() => dock.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
     const last = page.getByText('row 20', { exact: true });
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport({ ratio: 1 });
@@ -94,6 +98,10 @@ test.describe('content-driven sizing', () => {
 
   test('dragging a gutter pins the pane against further measurement', async ({ page }) => {
     await openStory(page, STORY);
+    await expect(page.locator('[data-affordance-kind="resize-y"]').first()).toHaveCSS(
+      'background-color',
+      'rgb(100, 116, 139)',
+    );
     const pane = page.locator('[data-node="palette-1"]');
     const gutter = page.locator('[role="separator"]').first();
     const g = await settledBox(gutter);

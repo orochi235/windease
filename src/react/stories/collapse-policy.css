@@ -28,6 +28,11 @@
   background: #d1fae5;
 }
 
+.cp-frame [data-affordance-kind="resize-x"] {
+  background: #64748b;
+  border-radius: 2px;
+}
+
 .cp-readout {
   margin: 10px 0 0;
   font:

@@ -29,7 +29,7 @@ export function hasLiveReveal(s: HostState, held: Affordance): boolean {
   if (!strategy) return false;
   const { items, hidden } = projectLayoutChildren(
     s.store,
-    s.store.getChildren(s.parentId),
+    s.store.getChildrenTruth(s.parentId),
     s.natural,
     s.drag ?? undefined,
   );
@@ -172,7 +172,7 @@ export function land(s: HostState, ids: NodeId[]): void {
   if (!strategy?.land) return;
   const arriving = new Set(ids);
   const items = s.store
-    .getChildren(s.parentId)
+    .getChildrenTruth(s.parentId)
     .filter((child) => child.lifecycle.state === 'visible' && !arriving.has(child.id))
     .map((child) => childToLayoutItem(s.store, child, s.drag ?? undefined, s.natural));
   const options = (container.config ?? {}) as Record<string, unknown>;

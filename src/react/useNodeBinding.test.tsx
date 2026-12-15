@@ -152,6 +152,29 @@ describe('useNodeBinding', () => {
     expect(store.getNodeTruth(first)?.lifecycle.state).toBe('visible');
   });
 
+  it('recovers explicitly parented grandchildren after the root is replaced', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const middle = asNodeId('middle');
+    const leaf = asNodeId('leaf');
+    const tree = (key: string) => (
+      <Provider store={store}>
+        <Zone key={key} id={root} strategyId="stack" />
+        <Zone id={middle} parentId={root} strategyId="stack" />
+        <Panel id={leaf} parentId={middle} />
+      </Provider>
+    );
+    const { rerender } = render(tree('before'));
+    const initial = store.getNodeTruth(leaf);
+    expect(initial?.membership?.parentId).toBe(middle);
+    rerender(tree('after'));
+    expect(store.getNodeTruth(leaf)?.meta?.__windease_jsxOwner).toBe(
+      initial?.meta?.__windease_jsxOwner,
+    );
+    expect(store.getNodeTruth(leaf)?.lifecycle.state).toBe('visible');
+    expect(store.getContainerView(middle)?.childOrder).toEqual([leaf]);
+  });
+
   it('applies a numeric pin after every sibling in the commit has registered', () => {
     const store = new Store();
     const root = asNodeId('root');
@@ -180,7 +203,8 @@ describe('useNodeBinding', () => {
       </Provider>,
     );
     expect(store.getNodeTruth(root)?.lifecycle.state).toBe('visible');
-    expect(store.getChildren(root).map(({ id }) => id)).toEqual(['child']);
+    expect(store.getChildren(root)).toEqual([]);
+    expect(store.getChildrenTruth(root).map(({ id }) => id)).toEqual(['child']);
   });
 
   it('reconciles current props on the StrictMode recovery remount', () => {

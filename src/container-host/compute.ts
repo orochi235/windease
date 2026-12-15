@@ -58,7 +58,7 @@ function permitted(s: HostState, affordances: Affordance[]): Affordance[] {
 
 export function compute(s: HostState): ContainerLayout {
   s.collapsed = collapseKey(s);
-  s.cachedChildren = new Set(s.store.getChildren(s.parentId).map((c) => c.id));
+  s.cachedChildren = new Set(s.store.getChildrenTruth(s.parentId).map((c) => c.id));
   const node = s.store.getNode(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;

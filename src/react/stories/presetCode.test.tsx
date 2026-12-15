@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Node } from '../../node.js';
+import { stripStrategy } from '../../layout/strip/index.js';
+import { asNodeId, type Node } from '../../node.js';
 import { PRESETS as GRID } from '../../nuts/grid-scenarios/index.js';
 import { PRESETS as OVERLAP } from '../../nuts/overlap-scenarios/index.js';
 import { PRESETS as PACK, packItemCount } from '../../nuts/pack-scenarios/index.js';
@@ -9,6 +10,7 @@ import { PRESETS as STRIP } from '../../nuts/strip-scenarios/index.js';
 import { PRESETS as TREES } from '../../nuts/tree-scenarios/index.js';
 import { Store } from '../../store/index.js';
 import { Provider } from '../Provider.js';
+import { StrategyRegistryProvider } from '../strategies.js';
 import { JSX_OWNER_META_KEY } from '../useNodeBinding.js';
 import { PresetCode, presetElement, presetJsx, presetLiteral } from './presetCode.js';
 
@@ -69,6 +71,7 @@ describe('listings', () => {
     const jsx = presetJsx(preset);
     expect(jsx).toContain(`id={asNodeId('${preset.mechanics.id}')}`);
     expect(jsx).toContain(`strategyId="${preset.mechanics.strategy}"`);
+    expect(jsx).toContain('affordances={true}');
     expect(jsx).toContain(`meta={{ title: 'Top bar', className: 'bl-bar' }}`);
   });
 
@@ -99,6 +102,60 @@ describe('listings', () => {
     expect(presetJsx(preset)).toContain(String.raw`{ title: 'Editor\nPreview' }`);
     expect(presetLiteral([0, 1, 2, 3, 4], 3)).toBe('[0, 1, /* …2 more */ 4]');
   });
+
+  it('pins a shown pane to its displayed slot in an abbreviated JSX listing', () => {
+    const { data: _data, ...base } = STRIP[0]!;
+    const preset: Preset = {
+      ...base,
+      mechanics: {
+        id: 'root',
+        strategy: 'strip',
+        children: Array.from({ length: 9 }, (_, index) => ({
+          id: `pane-${index}`,
+          ...(index === 8 ? { placement: { pinned: 8 } } : {}),
+        })),
+      },
+    };
+    expect(presetJsx(preset)).toContain("id={asNodeId('pane-8')} pinned={7}");
+    expect(presetJsx(preset, 9)).toContain("id={asNodeId('pane-8')} pinned={8}");
+  });
+
+  it('prints an own prototype-named key as a computed property', () => {
+    expect(presetLiteral({ nodes: { ['__proto__']: { title: 'Editor' } } })).toContain(
+      "['__proto__']: { title: 'Editor' }",
+    );
+  });
+});
+
+it('renders strip affordances and restores an explicitly shown preset pane', () => {
+  const store = new Store();
+  const { data: _data, ...base } = STRIP[0]!;
+  function tree(hidden: boolean) {
+    const preset: Preset = {
+      ...base,
+      mechanics: {
+        id: 'root',
+        strategy: 'strip',
+        config: { axis: 'x', gap: 8 },
+        children: [{ id: 'editor', hidden }, { id: 'preview' }],
+      },
+    };
+    return (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          {presetElement(preset)}
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+  }
+  const { rerender } = render(tree(true));
+  expect(store.getNodeTruth(asNodeId('editor'))?.lifecycle.state).toBe('hidden');
+  act(() => {
+    rerender(tree(false));
+    store.flushNow();
+  });
+  expect(store.getNodeTruth(asNodeId('editor'))?.lifecycle.state).toBe('visible');
+  expect(screen.getByRole('separator')).toBeTruthy();
 });
 
 describe('the Mechanics and Data tabs', () => {
@@ -124,6 +181,23 @@ describe('the Mechanics and Data tabs', () => {
     fireEvent.keyDown(properties, { key: 'ArrowLeft' });
     expect(document.activeElement).toBe(data);
     expect(screen.getAllByRole('tab').filter((tab) => tab.tabIndex === 0)).toEqual([data]);
+  });
+
+  it('starts a newly selected listing at the top and gives its panel a tab stop', () => {
+    const preset = STRIP[0]!;
+    render(
+      <Provider store={presetToStore(preset)}>
+        <PresetCode preset={preset} />
+      </Provider>,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'JSX' }));
+    const jsx = screen.getByRole('tabpanel');
+    expect(jsx.tabIndex).toBe(0);
+    jsx.scrollTop = 100;
+    fireEvent.click(screen.getByRole('tab', { name: 'Mechanics' }));
+    const mechanics = screen.getByRole('tabpanel');
+    expect(mechanics.tabIndex).toBe(0);
+    expect(mechanics.scrollTop).toBe(0);
   });
 
   it('links each detail panel to the tabs in its own instance', () => {
@@ -161,6 +235,22 @@ describe('the Mechanics and Data tabs', () => {
     expect(mechanics).not.toContain('Top bar');
     cleanup();
     expect(open(preset, 'Data')).toContain(`title: 'Top bar'`);
+  });
+
+  it('abbreviates mechanics children while retaining every configured grid track', () => {
+    const { data: _data, ...base } = GRID[0]!;
+    const preset: Preset = {
+      ...base,
+      mechanics: {
+        id: 'root',
+        strategy: 'grid',
+        config: { tracks: { cols: [10, 11, 12, 13, 14, 15, 16, 17, 18] } },
+        children: Array.from({ length: 9 }, (_, index) => ({ id: `pane-${index}` })),
+      },
+    };
+    const mechanics = open(preset, 'Mechanics');
+    expect(mechanics).toContain('cols: [10, 11, 12, 13, 14, 15, 16, 17, 18]');
+    expect(mechanics).toContain("/* …1 more */ { id: 'pane-8' }");
   });
 
   it('say so when a preset has no data', () => {

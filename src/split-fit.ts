@@ -1,4 +1,4 @@
-import type { LayoutItem, Rect, Size } from './layout-types.js';
+import type { LayoutItem, LayoutResult, Size } from './layout-types.js';
 
 /** Which axis a split runs out of room on, how much its panes' floors need
  *  there, and how much there is. */
@@ -20,11 +20,12 @@ const EPSILON = 1e-6;
 const extent = (s: Size, axis: 'x' | 'y') => (axis === 'x' ? s.w : s.h);
 const other = (axis: 'x' | 'y'): 'x' | 'y' => (axis === 'x' ? 'y' : 'x');
 
-/** Check actual placement after the nominal floors fit. Capacity and shape
- *  rules can still withhold panes or draw them smaller than their floors. */
+/** Check actual placement after the nominal floors fit. The layout can still
+ *  withhold panes, draw them below their floors or extend past the slot. */
 export function placementShortfall(
   items: readonly LayoutItem[],
-  placements: ReadonlyMap<string, Rect>,
+  { placements, overflow }: Pick<LayoutResult, 'placements' | 'overflow'>,
+  size: Size,
   axis: 'x' | 'y',
 ): SplitShortfall | null {
   if (placements.size < items.length) {
@@ -38,6 +39,18 @@ export function placementShortfall(
       const needed = item.hints?.minSize?.[key] ?? 0;
       if (needed > rect[key] + EPSILON) return { axis: a, needed, available: rect[key] };
     }
+  }
+  for (const a of [axis, other(axis)]) {
+    const key = a === 'x' ? 'w' : 'h';
+    const available = size[key];
+    let start = 0;
+    let end = available;
+    for (const rect of placements.values()) {
+      start = Math.min(start, rect[a]);
+      end = Math.max(end, rect[a] + rect[key]);
+    }
+    const needed = Math.max(end - start, available + (overflow?.[key] ?? 0));
+    if (needed > available + EPSILON) return { axis: a, needed, available };
   }
   return null;
 }
@@ -103,6 +116,7 @@ export function gridShortfall(
     rows: number;
     cell?: Partial<Size>;
     spans?: readonly { cols: number; rows: number }[];
+    tracked?: Record<'x' | 'y', boolean>;
   },
 ): SplitShortfall | null {
   const rows = geometry?.rows ?? Math.ceil(floors.length / cols);
@@ -110,6 +124,9 @@ export function gridShortfall(
     ['x', cols],
     ['y', rows],
   ] as const) {
+    // Explicit and share tracks have unequal extents. Only their laid-out
+    // placements can tell whether the panes on this axis fit.
+    if (geometry?.tracked?.[axis]) continue;
     const largest = Math.max(
       0,
       ...floors.map((floor, index) => {

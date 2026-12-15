@@ -38,6 +38,51 @@ test.describe('desktop window controls', () => {
     await page.getByRole('button', { name: 'close notes' }).focus();
     await page.keyboard.press('Enter');
     await expect(node(page, 'notes')).toBeHidden();
+    await expect(page.getByTestId('reopen-notes')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'close notes' })).toBeFocused();
+  });
+
+  test('close confirmation takes focus and keeps the original request', async ({ page }) => {
+    await openStory(page, `${STORY}&arg-onClose=confirm`);
+    const notes = page.getByRole('button', { name: 'close notes' });
+    await notes.focus();
+    await page.keyboard.press('Enter');
+    const prompt = page.getByRole('dialog', { name: 'Close notes?' });
+    await expect(prompt.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect
+      .poll(() =>
+        prompt.evaluate((element) => element.contains(element.ownerDocument.activeElement)),
+      )
+      .toBe(true);
+    // A programmatic click can issue another request even while the modal blocks input.
+    await page.locator('[data-affordance-hit="desktop:close:mail"]').evaluate((el) => {
+      (el as HTMLButtonElement).click();
+    });
+    await expect(prompt).toBeVisible();
+    await expect(page.getByTestId('confirm-mail')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(prompt).toBeHidden();
+    await expect(notes).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await prompt.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByTestId('reopen-notes')).toBeFocused();
+  });
+
+  test('resize handles outside the clipped desktop leave the tab sequence', async ({ page }) => {
+    await openStory(page, STORY);
+    const win = await settledBox(node(page, 'mail'));
+    const rect = await settledBox(surface(page));
+    const from = { x: win.x + win.w / 2, y: win.y + 12 };
+    await dragMouse(page, from, { x: from.x, y: rect.y + rect.h - 14 });
+    await expect
+      .poll(async () => (await boxOf(node(page, 'mail'))).y + win.h)
+      .toBeGreaterThan(rect.y + rect.h);
+    await expect(page.locator('[data-affordance-hit="desktop:resize:s:mail"]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'close mail' })).toBeVisible();
+    expect(await page.locator('.stoplights-viewport').evaluate((el) => el.scrollTop)).toBe(0);
   });
 
   test('zoom fills the desktop, and a second press restores the window', async ({ page }) => {

@@ -48,6 +48,9 @@ test.describe("grid compact: 'up' — dashboard", () => {
     await expect
       .poll(async () => (await boxOf(panel(page, 'uptime'))).y)
       .toBeCloseTo(uptime.y + ROW, 0);
+    await page.getByTestId('compact-toggle').uncheck();
+    await expect.poll(async () => (await boxOf(panel(page, 'net'))).y).toBeCloseTo(net.y, 0);
+    await expect.poll(async () => (await boxOf(panel(page, 'disk'))).h).toBeCloseTo(disk.h, 0);
   });
 
   test('without compact the panel below stops the growth', async ({ page }) => {

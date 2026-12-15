@@ -29,7 +29,7 @@ import {
   layoutContentPointIn,
   layoutOrigin,
 } from '../view-dom.js';
-import { canCommitWorkspaceReveal } from '../workspace.js';
+import { canCommitWorkspaceBury, canCommitWorkspaceReveal } from '../workspace.js';
 import { buryArmed } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
 import { useNode } from './hooks.js';
@@ -402,6 +402,11 @@ export function Workspace({
     [],
   );
   const onActiveChange = useCallback((id: string | null) => setDragging(id !== null), []);
+  const permitsBury = useCallback(
+    (affordance: WorkspaceLayout['affordances'][number], victim: NodeId) =>
+      canCommitWorkspaceBury(latest.current, affordance.id, victim),
+    [],
+  );
   const permitsReveal = useCallback((affordance: WorkspaceLayout['affordances'][number]) => {
     const held = affordance.meta as WorkspaceSeam | undefined;
     const id = affordance.reveal?.id as NodeId | undefined;
@@ -445,6 +450,7 @@ export function Workspace({
               tabStop
               onActiveChange={onActiveChange}
               onBuryArmChange={setArmedId}
+              permitsBury={permitsBury}
               permitsReveal={permitsReveal}
               revealIdentity={workspaceRevealIdentity}
             />

@@ -3,7 +3,13 @@ export default { title: 'Strip' };
 import type { Story } from '@ladle/react';
 import { useMemo, useRef, useState } from 'react';
 import { asNodeId, createNode, Store, stackStrategy, stripStrategy } from '../../index.js';
-import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
+import {
+  type ChromeMap,
+  Container,
+  Provider,
+  StrategyRegistryProvider,
+  useStack,
+} from '../index.js';
 import './windease.css';
 import './strip.css';
 import { shareLabel } from './share-label.js';
@@ -426,6 +432,51 @@ function makeZoomStore(): Store {
   return s;
 }
 
+function ZoomStackTabs() {
+  const { tabs, activeId, activate, band } = useStack(ZOOM_ZONE);
+  if (!band) return null;
+  return (
+    <div
+      className="strip-zoom-tabs"
+      role="tablist"
+      aria-label="Stack panes"
+      style={{ left: band.x, top: band.y, width: band.w, height: band.h }}
+      onKeyDown={(event) => {
+        const selected = tabs.findIndex((tab) => tab.id === activeId);
+        const last = tabs.length - 1;
+        const next =
+          event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : event.key === 'ArrowRight'
+                ? (selected + 1) % tabs.length
+                : event.key === 'ArrowLeft'
+                  ? (selected + last) % tabs.length
+                  : undefined;
+        const tab = next === undefined ? undefined : tabs[next];
+        if (next === undefined || !tab) return;
+        event.preventDefault();
+        activate(tab.id);
+        event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+      }}
+    >
+      {tabs.map(({ id, title }) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={id === activeId}
+          tabIndex={id === activeId ? 0 : -1}
+          onClick={() => activate(id)}
+        >
+          {title}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * `zoom` names one child that fills the container while the rest keep their
  * sizes to return to, like tmux's prefix-z. Switch the zone to `stack` and a
@@ -480,6 +531,7 @@ export const Zoom: Story = () => {
             viewport={{ w: 720, h: 160 }}
             className="windease-zone"
             affordances
+            overlay={strategy === 'stack' ? <ZoomStackTabs /> : null}
           />
         </div>
         <p className="strip-hint">

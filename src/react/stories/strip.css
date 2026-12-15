@@ -73,6 +73,19 @@
   color: #fff;
 }
 
+.strip-zoom-tabs {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  background: #e2e8f0;
+}
+
+.strip-zoom-tabs [aria-selected="true"] {
+  background: #2563eb;
+  color: #fff;
+}
+
 .strip-oversize-scroller {
   width: 280px;
   height: 260px;

@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { columnStrategy } from './column.js';
 import {
@@ -353,6 +354,65 @@ describe('strategy config validation uses the strategy’s supported option shap
     ).toHaveLength(2);
     const inner = Object.assign(Object.create(null) as Record<string, unknown>, { cols: 2 });
     expect(checkStrategyConfig('grid', { inner }, spec)).toEqual([]);
+  });
+
+  it('validates nested options supplied by another realm', () => {
+    const inner: unknown = runInNewContext('({ cols: 3, gpa: 8 })');
+    const spec: ConfigSpec = { inner: { cols: 'number', gap: 'number' } };
+    expect(checkStrategyConfig('desktop', { inner }, spec)).toEqual([
+      "desktop: unknown config key 'inner.gpa' — did you mean 'inner.gap'?",
+    ]);
+  });
+
+  it('drops inactive exclusive members and restores keys they would otherwise block', () => {
+    const spec: ConfigSpec = {
+      preset: 'string',
+      columnWidth: 'number',
+      cols: 'number',
+      justify: 'string',
+      gap: 'number',
+    };
+    expect(
+      checkStrategyConfig(
+        'layout',
+        { preset: 'compact', columnWidth: 100, cols: 3, justify: 'end', gap: 4 },
+        spec,
+        [
+          { kind: 'exclusive', keys: ['cols', 'columnWidth'] },
+          { kind: 'ignored', key: 'columnWidth', when: ['preset'] },
+          { kind: 'ignored', key: 'justify', when: ['columnWidth'] },
+          { kind: 'exclusive', keys: ['justify', 'gap', 'columnWidth'] },
+        ],
+      ),
+    ).toEqual([
+      "layout: config 'columnWidth' is ignored when 'preset' is set",
+      "layout: config 'justify' and 'gap' are mutually exclusive — set one",
+    ]);
+  });
+
+  it('ignores descendant conflicts and blockers within an inactive config bag', () => {
+    const spec: ConfigSpec = {
+      preset: 'string',
+      pane: { width: 'number', cols: 'number' },
+      width: 'number',
+      align: 'string',
+    };
+    expect(
+      checkStrategyConfig(
+        'layout',
+        { preset: 'compact', pane: { width: 120, cols: 3 }, width: 40, align: 'end' },
+        spec,
+        [
+          { kind: 'ignored', key: 'pane', when: ['preset'] },
+          { kind: 'exclusive', keys: ['pane.width', 'pane.cols'] },
+          { kind: 'ignored', key: 'width', when: ['pane.width'] },
+          { kind: 'exclusive', keys: ['width', 'align'] },
+        ],
+      ),
+    ).toEqual([
+      "layout: config 'pane' is ignored when 'preset' is set",
+      "layout: config 'width' and 'align' are mutually exclusive — set one",
+    ]);
   });
 
   it('uses literal dotted keys for conflicts when the spec declares them', () => {

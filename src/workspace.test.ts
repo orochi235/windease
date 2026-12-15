@@ -8,6 +8,7 @@ import { Store } from './store/index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 import {
   arrangeWorkspace,
+  canCommitWorkspaceBury,
   canCommitWorkspaceReveal,
   dispatchWorkspaceSeam,
   type WorkspaceInput,
@@ -135,6 +136,50 @@ describe('a workspace seam beside a root with lock.resize', () => {
 });
 
 describe('arrangeWorkspace — seams', () => {
+  it('ignores a locked or hidden neighbor outside the workspace', () => {
+    const store = build({ side: { size: { w: 250 } } });
+    const detached: WorkspaceSeam = { before: SIDE, after: DOCK, axis: 'x', overshoot: 'hide' };
+    const workspace = input(store, {
+      roots: [SIDE, MAIN],
+      seams: [SIDE_SEAM, detached],
+      rects: new Map([...RECTS].filter(([id]) => id !== DOCK)),
+    });
+    store.setLock(DOCK, { resize: true });
+    expect(arrangeWorkspace(workspace).affordances.map((aff) => aff.id)).toEqual([
+      'workspace-seam-side-main',
+    ]);
+
+    store.setLock(DOCK, false);
+    store.hideNode(DOCK);
+    const { affordances, roots } = arrangeWorkspace(workspace);
+    expect(affordances.map((aff) => aff.id)).toEqual(['workspace-seam-side-main']);
+    expect(roots.get(SIDE)).toEqual({ state: 'placed', size: { w: 250 } });
+    expect(canCommitWorkspaceReveal(workspace, detached, DOCK)).toBe(false);
+  });
+
+  it('holds a saved size within the root ceiling before either endpoint is measured', () => {
+    const store = build({ side: { size: { w: 500 }, maxSize: { w: 300, h: 500 } } });
+    const unmeasured = input(store, { rects: new Map() });
+    expect(arrangeWorkspace(unmeasured).roots.get(SIDE)?.size).toEqual({ w: 300 });
+  });
+
+  it('refuses the armed hide as soon as the live seam receives a resize lock', () => {
+    const store = new Store({ throttle: { notifyMs: 50 }, clock: new FakeClock() });
+    for (const id of [SIDE, MAIN]) {
+      store.registerNode(createNode({ kind: 'zone', id }));
+      store.showNode(id);
+    }
+    store.flushNow();
+    const workspace = input(store, { seams: [{ ...SIDE_SEAM, overshoot: 'hide' }] });
+    const aff = arrangeWorkspace(workspace).affordances[0]!;
+    expect(aff.bury?.atMax).toBe(MAIN);
+    expect(canCommitWorkspaceBury(workspace, aff.id, MAIN)).toBe(true);
+
+    store.setLock(MAIN, { resize: true });
+    expect(arrangeWorkspace(workspace).affordances[0]?.bury?.atMax).toBe(MAIN);
+    expect(canCommitWorkspaceBury(workspace, aff.id, MAIN)).toBe(false);
+  });
+
   it('puts a seam in the gap between two roots, over the extent they share', () => {
     const { affordances } = arrangeWorkspace(input(build()));
     expect(affordances).toHaveLength(1);

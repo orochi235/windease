@@ -61,6 +61,18 @@ test.describe('affordanceHitPad', () => {
 });
 
 test.describe('affordanceKeyStep', () => {
+  test('the committed width readout shows a fractional keyboard step', async ({ page }) => {
+    await openStory(page, STORY);
+    const target = seam(page, 'left');
+    const leftWidth = async () =>
+      Number((await page.getByTestId('widths').textContent())?.match(/left=([^ ]+)/)?.[1]);
+    await page.getByTestId('key-step').fill('1.5');
+    await target.press('ArrowRight');
+    await expect.poll(leftWidth).toBeCloseTo(616 / 3 + 1.5);
+    await target.press('ArrowRight');
+    await expect.poll(leftWidth).toBeCloseTo(616 / 3 + 3);
+  });
+
   test('zero or cleared steps leave arrow keys usable', async ({ page }) => {
     await openStory(page, STORY);
     const target = seam(page, 'left');

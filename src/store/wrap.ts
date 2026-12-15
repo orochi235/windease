@@ -171,9 +171,13 @@ export function stackNodes(
 
   if (t.parent.container?.strategyId === STACK_STRATEGY_ID) {
     const assertDestination = () => {
+      const target = store.getNodeTruth(ontoId);
+      const parent = store.getNodeTruth(parentId);
       if (
-        store.getNodeTruth(ontoId)?.membership?.parentId !== parentId ||
-        store.getNodeTruth(parentId)?.container?.strategyId !== STACK_STRATEGY_ID
+        target?.lifecycle !== t.onto.lifecycle ||
+        target.membership?.parentId !== parentId ||
+        parent?.lifecycle !== t.parent.lifecycle ||
+        parent.container?.strategyId !== STACK_STRATEGY_ID
       ) {
         throw new InvariantViolationError(
           'stack-target-moved',
@@ -349,13 +353,13 @@ function moveIntoWrapper(
   edge: 'start' | 'end',
   fill: WrapperMoveOptions,
 ): void {
-  const parent = c.store.getParent(ontoId);
+  const parent = c.store.getParentTruth(ontoId);
   // The wrapper has already joined the row. If only its target was there
   // before this, filling the wrapper must not dissolve the original parent.
   if (
     parent?.container?.childOrder.length === 2 &&
-    c.store.getParent(wrapperId)?.id === parent.id &&
-    c.store.getParent(sourceId)?.id !== parent.id
+    c.store.getParentTruth(wrapperId)?.id === parent.id &&
+    c.store.getParentTruth(sourceId)?.id !== parent.id
   ) {
     fill = { ...fill, [KEEP_REPLACED_SLOT_PARENT]: parent.id };
   }

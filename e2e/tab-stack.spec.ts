@@ -155,6 +155,17 @@ test.describe('stack config show and fallback', () => {
   });
 });
 
+test('changing the fallback control updates the mounted stack', async ({ page }) => {
+  await openStory(page, 'tab-stack--show-and-fallback');
+  const active = page.getByTestId('ts-active');
+  await expect(active).toHaveText('license');
+  await page.getByTestId('addon-control').click();
+  await page.locator('input[name="fallback"][value="prev"]').check();
+  await page.getByRole('button', { name: 'Close modal' }).click();
+  await page.getByTestId('close-active').click();
+  await expect(active).toHaveText('readme');
+});
+
 test.describe('tabs and side', () => {
   const SIDED = 'tab-stack--tabs-and-side';
   for (const [side, key] of [

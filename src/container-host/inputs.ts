@@ -98,7 +98,7 @@ export function collapseKey(s: HostState): string {
   if (!s.store.collapsePolicy) return '';
   const drag = s.drag;
   let key = '';
-  for (const child of s.store.getChildren(s.parentId)) {
+  for (const child of s.store.getChildrenTruth(s.parentId)) {
     const input = { store: s.store, id: child.id };
     const held = resolveCollapse(drag ? { ...input, drag } : input);
     if (held) key += `${child.id}:${held.extent};`;

@@ -57,7 +57,7 @@ function firstLeafDepthFirst(store: Store, roots: readonly NodeId[], skip: NodeI
     if (!node || !rendersSubtree(node)) continue;
     const shown = shownChildren(store, node, { departing: skip });
     const children = store
-      .getChildren(rid)
+      .getChildrenTruth(rid)
       .filter((c) => c.id !== skip && (!shown || shown.has(c.id)) && rendersSubtree(c))
       .map((c) => c.id);
     if (children.length === 0 && isShownSuccessor(store, rid, skip)) return rid;
