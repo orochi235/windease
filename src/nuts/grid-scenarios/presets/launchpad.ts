@@ -1,5 +1,5 @@
 import { type Preset, styled, titles } from '../../preset.js';
-import { APP, type Halves, icons } from './nodes.js';
+import { APP, type Halves, iconColors, icons } from './nodes.js';
 
 const MAC_APPS = Array.from({ length: 40 }, (_, i) => `App ${i + 1}`);
 
@@ -7,6 +7,7 @@ const MAC_APPS = Array.from({ length: 40 }, (_, i) => `App ${i + 1}`);
 const LAUNCHPAD_CELL = { w: 112, h: 124 };
 /** The page dots under a Launchpad page. */
 const LAUNCHPAD_DOTS = 28;
+const ICON_COLORS = ['lp-silver', 'lp-orange', 'lp-blue', 'lp-red'];
 
 /**
  * Launchpad's pages above a Dock to drag apps in from; the apps are the
@@ -37,6 +38,7 @@ function launchpad(n: number): Halves {
               padding: 24,
               cell: LAUNCHPAD_CELL,
               justify: 'evenly',
+              align: 'evenly',
             },
           },
           item: APP,
@@ -54,8 +56,8 @@ function launchpad(n: number): Halves {
     data: {
       nodes: titles({ 'lp-page': `Launchpad, ${n} apps`, 'mac-dock': 'Dock' }),
       children: {
-        'lp-page': icons('lp-app', n, MAC_APPS),
-        'mac-dock': icons('dock-app', 3, ['Finder', 'Safari', 'Mail']),
+        'lp-page': iconColors(icons('lp-app', n, MAC_APPS), ICON_COLORS),
+        'mac-dock': iconColors(icons('dock-app', 3, ['Finder', 'Safari', 'Mail']), ICON_COLORS),
       },
     },
   };
@@ -80,9 +82,9 @@ const LAUNCHPAD_CSS = `
   background: linear-gradient(#f5f5f7, #c8ccd4);
   box-shadow: 0 2px 6px rgb(0 0 0 / 30%);
 }
-[data-node]:nth-child(4n + 2) > .xg-tile::before { background: linear-gradient(#ffcf5c, #ff9500); }
-[data-node]:nth-child(4n + 3) > .xg-tile::before { background: linear-gradient(#6ad8ff, #007aff); }
-[data-node]:nth-child(4n) > .xg-tile::before { background: linear-gradient(#ff8a80, #ff3b30); }
+.xg-tile.lp-orange::before { background: linear-gradient(#ffcf5c, #ff9500); }
+.xg-tile.lp-blue::before { background: linear-gradient(#6ad8ff, #007aff); }
+.xg-tile.lp-red::before { background: linear-gradient(#ff8a80, #ff3b30); }
 .lp-dock {
   border: 1px solid rgb(255 255 255 / 30%);
   border-radius: 16px;

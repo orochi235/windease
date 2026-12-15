@@ -477,7 +477,15 @@ function StoreContainer({
     splitOnDrop: splitOnDrop ?? dropCfg.split === true,
     ...(dropIntent ? { dropIntent } : {}),
     ...(dropCfg.cell === true || dropCfg.cell === 'displace'
-      ? { cellAt: layout.cellAt, requireCell: dropCfg.fit === 'refuse' }
+      ? {
+          cellAt: layout.cellAt,
+          requireCell:
+            dropCfg.fit === 'refuse'
+              ? dropCfg.cell === 'displace'
+                ? 'all'
+                : 'incoming'
+              : undefined,
+        }
       : {}),
     ...(scrollRef ? { scrollRef } : {}),
     sticky: layout.sticky,

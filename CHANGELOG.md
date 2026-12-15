@@ -357,6 +357,11 @@ section below.
   Start and Grafana presets scroll when their layouts grow. Pixel pages keep
   five rows, let full-page icons reorder, and show the intended widget in
   the fragmented page's picker. Scenario runs preserve explicit null state.
+- Pixel icons retain their cell positions and only widgets resize. Grafana
+  headings keep their full width and panel moves refuse clipped cells. The
+  Launchpad scenarios follow the saved page, dock icons keep their colors,
+  and ANSI modifier names distinguish the left and right keys. Windows 8
+  tiles can resize, and Periodic Table elements can move into empty cells.
 
 ### Split fixes
 

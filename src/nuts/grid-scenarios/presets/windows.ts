@@ -77,13 +77,13 @@ const WIN8_CSS = `
   flex-direction: column-reverse;
   padding: 6px 8px;
   border-radius: 0;
-  background: #2d89ef;
+  background: #1264b6;
   font: 12px 'Segoe UI', system-ui, sans-serif;
 }
-[data-node]:nth-child(5n + 2) .xg-tile { background: #00a300; }
-[data-node]:nth-child(5n + 3) .xg-tile { background: #da532c; }
+[data-node]:nth-child(5n + 2) .xg-tile { background: #007a00; }
+[data-node]:nth-child(5n + 3) .xg-tile { background: #a73d1b; }
 [data-node]:nth-child(5n + 4) .xg-tile { background: #603cba; }
-[data-node]:nth-child(5n) .xg-tile { background: #00aba9; }
+[data-node]:nth-child(5n) .xg-tile { background: #007878; }
 `;
 
 const WIN11_SNAP_CSS = `
@@ -147,6 +147,7 @@ export const WINDOWS_START_PRESETS: Preset[] = [
           padding: 40,
           overflowMode: 'scroll',
           reorder: true,
+          resizable: true,
         },
       },
       data: {

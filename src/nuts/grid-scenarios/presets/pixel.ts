@@ -1,22 +1,42 @@
+import type { ChildOrderCommit } from '../../../dnd/controlledOrder.js';
+import type { Store } from '../../../store/index.js';
 import { type Preset, type PresetNode, styled, titles } from '../../preset.js';
 import { APP, at, type Halves, icons, tile } from './nodes.js';
 
 const widget = (id: string, cols: number, rows: number, title: string): PresetNode => ({
   ...tile(id, cols, rows, title),
   kind: 'widget',
+  lock: { resize: false },
 });
+const PIXEL_APP = { ...APP, lock: { resize: true } };
 
-/** `nodes` at the free cells of a `cols`-wide page, row-major, skipping
- *  `taken` (as `col,row` keys): where a user left them. */
-function placed(nodes: PresetNode[], cols: number, taken: readonly string[] = []): PresetNode[] {
-  const skip = new Set(taken);
-  let i = 0;
-  return nodes.map((node) => {
-    while (skip.has(`${i % cols},${Math.floor(i / cols)}`)) i++;
-    const out = at(node, i % cols, Math.floor(i / cols));
-    i++;
-    return out;
-  });
+/** A declared home-screen cell stays empty when its occupant leaves. */
+function placed(nodes: PresetNode[], cols: number): PresetNode[] {
+  return nodes.map((node, i) => at(node, i % cols, Math.floor(i / cols)));
+}
+
+/** Apply an occupied-cell reorder to the current slots without packing the page. */
+export function pixelPageOrder(store: Store): ChildOrderCommit {
+  return (order, { movedId, fromParentId, toParentId }) => {
+    const destination = order.indexOf(movedId);
+    if (fromParentId !== toParentId) {
+      store.moveNode(movedId, toParentId, destination < 0 ? undefined : destination, {
+        clearCell: true,
+      });
+      return;
+    }
+    const before = store.getChildrenTruth(fromParentId);
+    const slots = before.map((node) => node.membership?.placement.cell);
+    if (destination === -1 || before.length !== order.length) return;
+    store.transact(() => {
+      for (const [i, id] of order.entries()) {
+        if (id !== movedId && id !== before[i]?.id) store.patchPlacement(id, { cell: slots[i] });
+      }
+      store.reorderInParent(movedId, destination, {
+        arrivalPlacement: { cell: slots[destination] },
+      });
+    }, 'pixelPageOrder');
+  };
 }
 
 // Pixel Launcher: a 4×5 workspace, a 4-slot hotseat, and the widget picker.
@@ -49,7 +69,7 @@ const PIXEL_APPS = [
  * Launcher3 divides the workspace into cells rather than fixing their size,
  * so these grids do too. The hotseat takes apps only.
  */
-function pixelHome(page: PresetNode[], weather = { cols: 4, rows: 2 }): Halves {
+function pixelHome(page: PresetNode[], weather = { cols: 4, rows: 2 }, fixedSlots = false): Halves {
   return {
     mechanics: {
       id: 'launcher',
@@ -70,7 +90,8 @@ function pixelHome(page: PresetNode[], weather = { cols: 4, rows: 2 }): Halves {
             drop: { cell: true, fit: 'refuse' },
             resizable: true,
           },
-          item: APP,
+          item: PIXEL_APP,
+          ...(fixedSlots ? { meta: { fixedPixelIconSlots: true } } : {}),
         },
         {
           id: 'hotseat',
@@ -85,7 +106,7 @@ function pixelHome(page: PresetNode[], weather = { cols: 4, rows: 2 }): Halves {
             touchScroll: 'hold',
           },
           placement: { size: { h: 72 } },
-          item: APP,
+          item: PIXEL_APP,
         },
         {
           id: 'picker',
@@ -93,7 +114,7 @@ function pixelHome(page: PresetNode[], weather = { cols: 4, rows: 2 }): Halves {
           strategy: 'grid',
           config: { cols: 4, gap: 8, reorder: true, touchScroll: 'hold' },
           placement: { size: { h: 96 } },
-          item: APP,
+          item: PIXEL_APP,
         },
       ],
     },
@@ -107,12 +128,7 @@ function pixelHome(page: PresetNode[], weather = { cols: 4, rows: 2 }): Halves {
         page,
         hotseat: icons('dock', 4, ['Phone', 'Messages', 'Chrome', 'Camera']),
         picker: [
-          widget(
-            'widget-weather',
-            weather.cols,
-            weather.rows,
-            `Weather ${weather.cols}×${weather.rows}`,
-          ),
+          widget('widget-weather', weather.cols, weather.rows, 'Weather'),
           tile('new-app', 1, 1, 'Recorder'),
         ],
       },
@@ -156,16 +172,7 @@ export const PIXEL_PRESETS: Preset[] = [
       ...pixelHome([
         at(widget('glance', 4, 1, 'At a Glance'), 0, 0),
         at(widget('weather-2x2', 2, 2, 'Weather'), 0, 1),
-        ...placed(icons('app', 12, PIXEL_APPS.slice(4)), 4, [
-          '0,0',
-          '1,0',
-          '2,0',
-          '3,0',
-          '0,1',
-          '1,1',
-          '0,2',
-          '1,2',
-        ]),
+        ...icons('app', 12, PIXEL_APPS.slice(4)),
       ]),
     },
     PIXEL_CSS,
@@ -184,7 +191,7 @@ export const PIXEL_PRESETS: Preset[] = [
       description:
         'A Pixel Launcher home screen, four columns by five rows, with an app icon in every one of its 20 cells and the four-app hotseat below. Users long-press an icon to drag it around, and dropping one icon on another makes a folder.',
       viewport: { w: 412, h: 915 },
-      ...pixelHome(icons('app', 20, PIXEL_APPS)),
+      ...pixelHome(placed(icons('app', 20, PIXEL_APPS), 4), undefined, true),
     },
     PIXEL_CSS,
     { 'widget-weather': 'px-widget', picker: 'px-picker' },

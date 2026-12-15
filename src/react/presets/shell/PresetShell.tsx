@@ -97,7 +97,15 @@ export function PresetShell({
     splitOnDrop: drop?.splitOnDrop ?? dropCfg.split === true,
     ...(drop?.dropIntent ? { dropIntent: drop.dropIntent } : {}),
     ...(drop?.cellAt && (dropCfg.cell === true || dropCfg.cell === 'displace')
-      ? { cellAt: drop.cellAt, requireCell: dropCfg.fit === 'refuse' }
+      ? {
+          cellAt: drop.cellAt,
+          requireCell:
+            dropCfg.fit === 'refuse'
+              ? dropCfg.cell === 'displace'
+                ? 'all'
+                : 'incoming'
+              : undefined,
+        }
       : {}),
     ...(drop?.acceptPolicy ? { acceptPolicy: drop.acceptPolicy } : {}),
     ...(drop?.scrollRef ? { scrollRef: drop.scrollRef } : {}),

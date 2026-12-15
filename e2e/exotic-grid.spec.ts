@@ -48,11 +48,15 @@ for (const { preset, grid, prefix } of [
     const ids = [1, 2, 3].map((index) => `${prefix}-${index}`);
     const [first, second, third] = ids as [string, string, string];
     await pick(page, preset, first);
+    const icon = node(page, second).locator('.xg-tile');
+    const paint = () => icon.evaluate((el) => getComputedStyle(el, '::before').backgroundImage);
+    const before = await paint();
     const from = centerOf(await settledBox(node(page, first)));
     const middle = centerOf(await settledBox(node(page, second)));
     const right = centerOf(await settledBox(node(page, third)));
     await dragMouse(page, from, { x: (middle.x + right.x) / 2, y: middle.y });
     await expect.poll(() => order(page, grid)).toEqual([second, first, third]);
+    expect(await paint()).toBe(before);
   });
 }
 
@@ -111,6 +115,25 @@ test.describe('Android home screen (Pixel Launcher 4×5)', () => {
     await expect.poll(async () => (await boxOf(node(page, 'app-1'))).y).toBeCloseTo(last.y);
   });
 
+  test('removing an app from a full page leaves its original cell empty', async ({ page }) => {
+    await pick(page, 'android-full-by-count', 'app-1');
+    const following = await settledBox(node(page, 'app-2'));
+    await dragOnto(page, 'app-1', { frame: 'picker' }, 'picker', 'accept');
+    await expect.poll(() => order(page, 'picker')).toContain('app-1');
+    await expectStill(page, () => boxOf(node(page, 'app-2')), following);
+  });
+
+  test('apps can reorder around fixed widgets on the page full by cells', async ({ page }) => {
+    await pick(page, 'android-full-by-cells', 'app-1');
+    const first = await settledBox(node(page, 'app-1'));
+    const last = await settledBox(node(page, 'app-12'));
+    const widget = await settledBox(node(page, 'weather-2x2'));
+    await dragMouse(page, centerOf(first), { x: last.x + last.w / 2, y: last.y + last.h * 0.8 });
+    await expect.poll(async () => (await boxOf(node(page, 'app-1'))).y).toBeCloseTo(last.y);
+    await expectStill(page, () => boxOf(node(page, 'weather-2x2')), widget);
+    await expect(unplaced(page, 'page')).toHaveText('(none)');
+  });
+
   test('dropping a Pixel icon onto an empty cell preserves its chosen position', async ({
     page,
   }) => {
@@ -121,6 +144,7 @@ test.describe('Android home screen (Pixel Launcher 4×5)', () => {
     const lastRowY = from.y + 4 * (first.h + 8);
     await dragMouse(page, from, { x: from.x, y: lastRowY });
     await expect.poll(async () => centerOf(await boxOf(icon)).y).toBeCloseTo(lastRowY, 0);
+    await expect(seam(page, 'resize-x-app-1')).toHaveCount(0);
   });
 
   test('a widget stays in the picker when a drop would clip its last row', async ({ page }) => {
@@ -144,6 +168,13 @@ test.describe('Android home screen (Pixel Launcher 4×5)', () => {
     const rowPitch = (before.h + 8) / 2;
     await dragMouse(page, edge, { x: edge.x, y: edge.y - rowPitch });
     await expect.poll(async () => (await boxOf(clock)).h).toBeCloseTo(before.h - rowPitch, 0);
+  });
+
+  test('the picker keeps the Weather widget title separate from its span', async ({ page }) => {
+    await pick(page, 'android-fragmented', 'widget-weather');
+    const weather = node(page, 'widget-weather');
+    await expect(weather.locator('.xg-tile__title')).toHaveText('Weather');
+    await expect(weather.locator('.xg-tile__span')).toHaveText('Requested 3×3');
   });
 
   test('a 4×2 widget dropped on a page full by cells is refused', async ({ page }) => {
@@ -309,6 +340,16 @@ test.describe('Windows 10 Start tiles', () => {
 });
 
 test.describe('Windows 8.1 Start screen (fixed rows)', () => {
+  test('the Desktop tile can shrink from its resize seam', async ({ page }) => {
+    await pick(page, 'win8-start-screen', 'desktop');
+    const desktop = node(page, 'desktop');
+    const before = await settledBox(desktop);
+    const handle = seam(page, 'resize-x-desktop');
+    await handle.focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(async () => (await boxOf(desktop)).w).toBeLessThan(before.w);
+  });
+
   test('places every tile, growing sideways', async ({ page }) => {
     await pick(page, 'win8-start-screen', 'desktop');
     const desktop = await settledBox(node(page, 'desktop'));
@@ -403,6 +444,22 @@ test.describe('Grafana dashboard (24 columns)', () => {
     const title = row.getByText('Quick CPU / Mem / Disk', { exact: true });
     expect((await settledBox(title)).h).toBeGreaterThanOrEqual(14);
     await expect(row.locator('.xg-tile__span')).toBeHidden();
+    await expect(seam(page, 'resize-x-row-quick')).toHaveCount(0);
+  });
+
+  test('a title drop that would clip a panel at the right edge is refused', async ({ page }) => {
+    await pick(page, 'grafana-node-exporter', 'pressure');
+    const header = await settledBox(node(page, 'row-quick'));
+    const pressure = node(page, 'pressure');
+    const before = await settledBox(pressure);
+    const from = centerOf(await settledBox(pressure.locator('[data-windease-handle]')));
+    const lastCol = header.x + header.w - ((header.w + 8) / 24 - 8) / 2;
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(lastCol, from.y, { steps: 14 });
+    await expect(frame(page, 'dashboard')).toHaveClass(/xg-frame--reject/);
+    await page.mouse.up();
+    await expectStill(page, () => boxOf(pressure), before);
   });
 
   test('growing a panel a row pushes every panel under it down a row', async ({ page }) => {
@@ -444,6 +501,16 @@ test.describe('Grafana dashboard (24 columns)', () => {
 });
 
 test.describe('periodic table and keyboard', () => {
+  test('an element can be moved into the gap in the main table', async ({ page }) => {
+    await pick(page, 'periodic-table', 'el-He');
+    const helium = node(page, 'el-He');
+    const hydrogen = await settledBox(node(page, 'el-H'));
+    const from = centerOf(await settledBox(helium));
+    const to = { x: hydrogen.x + hydrogen.w * 1.5 + 2, y: from.y };
+    await dragMouse(page, from, to);
+    await expect.poll(async () => centerOf(await boxOf(helium)).x).toBeCloseTo(to.x, 0);
+  });
+
   test('the f-block lines up under group 3 of the main table', async ({ page }) => {
     await pick(page, 'periodic-table', 'el-La');
     const ref = await settledBox(node(page, 'lanthanides-ref'));
@@ -452,6 +519,18 @@ test.describe('periodic table and keyboard', () => {
     const ne = await settledBox(node(page, 'el-Ne'));
     expect(la.x).toBeCloseTo(ref.x, 0);
     expect(he.x).toBeCloseTo(ne.x, 0);
+  });
+
+  test('modifier keys announce their side while retaining the printed legend', async ({ page }) => {
+    await pick(page, 'keyboard-ansi-60', 'key-lshift');
+    for (const side of ['left', 'right']) {
+      const key = node(page, `key-${side[0]}shift`);
+      await expect(key).toHaveAttribute(
+        'aria-label',
+        `${side[0]!.toUpperCase()}${side.slice(1)} Shift`,
+      );
+      await expect(key.locator('.xg-tile__title')).toHaveText('Shift');
+    }
   });
 
   test('renders only elements, with no spacer nodes, each at its group and period', async ({

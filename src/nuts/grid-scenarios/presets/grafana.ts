@@ -4,6 +4,10 @@ import { at, tile } from './nodes.js';
 /** A Grafana panel from its `gridPos`: `x, y` its cell, `w × h` its span. */
 const panel = (id: string, x: number, y: number, w: number, h: number, title: string) =>
   at(tile(id, w, h, title), x, y);
+const rowTitle = (id: string, y: number, title: string) => ({
+  ...panel(id, 0, y, 24, 1, title),
+  lock: { resize: true },
+});
 
 const GRAFANA_CSS = `
 & { background: #111217; border-radius: 0; }
@@ -48,7 +52,7 @@ export const GRAFANA_PRESETS: Preset[] = [
           resizable: true,
           compact: 'up',
           // A dragged panel keeps the column it is dropped in; compact floats it up.
-          drop: { cell: 'displace' },
+          drop: { cell: 'displace', fit: 'refuse' },
           // Grafana moves a panel by its title bar.
           reorder: 'handle',
         },
@@ -57,7 +61,7 @@ export const GRAFANA_PRESETS: Preset[] = [
         nodes: titles({ dashboard: 'Node Exporter Full' }),
         children: {
           dashboard: [
-            panel('row-quick', 0, 0, 24, 1, 'Quick CPU / Mem / Disk'),
+            rowTitle('row-quick', 0, 'Quick CPU / Mem / Disk'),
             panel('pressure', 0, 1, 3, 4, 'Pressure'),
             panel('cpu-busy', 3, 1, 3, 4, 'CPU Busy'),
             panel('sys-load', 6, 1, 3, 4, 'Sys Load'),
@@ -69,7 +73,7 @@ export const GRAFANA_PRESETS: Preset[] = [
             panel('rootfs-total', 18, 3, 2, 2, 'RootFS Total'),
             panel('ram-total', 20, 3, 2, 2, 'RAM Total'),
             panel('swap-total', 22, 3, 2, 2, 'SWAP Total'),
-            panel('row-basic', 0, 5, 24, 1, 'Basic CPU / Mem / Net / Disk'),
+            rowTitle('row-basic', 5, 'Basic CPU / Mem / Net / Disk'),
             panel('cpu-basic', 0, 6, 12, 7, 'CPU Basic'),
             panel('mem-basic', 12, 6, 12, 7, 'Memory Basic'),
             panel('net-basic', 0, 13, 12, 7, 'Network Traffic Basic'),
