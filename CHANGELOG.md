@@ -36,6 +36,14 @@ section below.
   Keyboard navigation skips its subtree while descendant measurements clear.
 - Focus succession stays on the active page in assigned page layouts. A
   strategy can report visible children with optional `shownChildren`.
+- Workspace seams respect mounted roots, initial size limits, and live
+  resize locks when releasing an armed hide. Geometry uses the CSS rotate
+  longhand and measures ordinary inline elements at their laid-out size.
+- Strict splits validate each pane's constraints against its actual slot and
+  recheck after transaction-begin listeners run.
+- Nested lifecycle transitions update the Store within the transaction that
+  sends them. Stacking refuses a destination replaced during transaction begin.
+
 - Batch moves apply `arrivalPlacement` to every moved pane before arrival
   hooks run. Supplying a cell places every pane in the batch on that cell.
 

@@ -180,7 +180,8 @@ describe('useNodeBinding', () => {
       </Provider>,
     );
     expect(store.getNodeTruth(root)?.lifecycle.state).toBe('visible');
-    expect(store.getChildren(root).map(({ id }) => id)).toEqual(['child']);
+    expect(store.getChildren(root)).toEqual([]);
+    expect(store.getChildrenTruth(root).map(({ id }) => id)).toEqual(['child']);
   });
 
   it('reconciles current props on the StrictMode recovery remount', () => {
