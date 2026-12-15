@@ -49,13 +49,12 @@ the gap meanwhile.
 
 Destroying is one-way. There is no reviving a destroyed node; build a new one.
 
-## Nothing throws
+## Repeated calls
 
-Showing an already-visible node, or hiding a hidden one, does nothing at all
-rather than failing. Asking for a transition that makes no sense — showing a
-destroyed node — is refused the same silent way. So you can call these without
-guarding.
+Showing an already-visible node or hiding a node that is still mounted or
+already hidden leaves its state unchanged. Hiding a visible, hide-locked pane
+throws a lock error. Showing a retained destroyed node throws because its
+lifecycle has ended.
 
-That refusal-instead-of-throw behaviour, and the machinery underneath it, is
-[§8](/?story=guide--08-state-machines--8-01-lifecycle). You do not need it to
-use any of the above.
+The [lifecycle-machine guide](/?story=guide--08-state-machines--8-01-lifecycle)
+covers the transitions supported by the underlying machine.

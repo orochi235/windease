@@ -697,6 +697,108 @@ describe('Store structural observers', () => {
     expect(events.of('focus.successor')).toEqual([{ from: active.id, to: null, reason: 'hidden' }]);
   });
 
+  it.each(['pane', 'group'] as const)(
+    'keeps a blur listener from restoring focus to the hidden %s',
+    (kind) => {
+      const store = new Store();
+      const group = zone('group');
+      store.registerNode(group);
+      store.showNode(group.id);
+      const active = panel(store, 'active', group.id);
+      const next = panel(store, 'next');
+      store.focusNode(active.id);
+      const attempt = vi.fn();
+      store.events.on('node.transitioned', ({ id: changed, machine, to }) => {
+        if (changed !== active.id || machine !== 'focus' || to !== 'blurred') return;
+        attempt();
+        store.focusNode(active.id);
+      });
+      store.hideNode(kind === 'group' ? group.id : active.id);
+      expect(attempt).toHaveBeenCalledOnce();
+      expect(store.focusedIdTruth).toBe(next.id);
+      expect(store.getNodeTruth(active.id)?.focus?.state).toBe('blurred');
+    },
+  );
+
+  it('moves focus off a pane destroyed directly by its lifecycle machine', () => {
+    const store = new Store();
+    const active = panel(store, 'active');
+    const next = panel(store, 'next');
+    store.focusNode(active.id);
+    const events = recordEvents(store, 'focus.successor');
+    active.lifecycle.send('destroy');
+    expect(store.getNodeTruth(active.id)?.lifecycle.state).toBe('destroyed');
+    expect(store.getNodeTruth(active.id)?.focus?.state).toBe('blurred');
+    expect(store.focusedIdTruth).toBe(next.id);
+    expect(events.of('focus.successor')).toEqual([
+      { from: active.id, to: next.id, reason: 'destroyed' },
+    ]);
+  });
+
+  it('leaves a newly registered pane mounted when hide is requested', () => {
+    const store = new Store();
+    const node = createNode({ id: id('mounted') });
+    store.registerNode(node);
+    const events = recordEvents(store, 'node.transitioned');
+    expect(() => store.hideNode(node.id)).not.toThrow();
+    expect(store.getNodeTruth(node.id)?.lifecycle.state).toBe('mounted');
+    expect(events.log).toEqual([]);
+  });
+
+  it('does not let a turn requested during destruction reach a replacement pane', () => {
+    const store = new Store();
+    const old = panel(store, 'pane');
+    store.events.on('node.transitioned', ({ id: changed, machine, to }) => {
+      if (changed === old.id && machine === 'lifecycle' && to === 'destroyed') {
+        store.turnTo(old.id, 90, { ms: 50 });
+      }
+    });
+    store.unregisterNode(old.id);
+    const replacement = panel(store, 'pane');
+    expect(store.tick(0)).toBe(false);
+    expect(store.tick(100)).toBe(false);
+    expect(store.getNodeTruth(replacement.id)?.hints?.turn).toBeUndefined();
+  });
+
+  it('only announces cleared pins that still belong to their original children', () => {
+    const store = new Store();
+    const parent = zone('parent');
+    store.registerNode(parent);
+    const a = panel(store, 'a', parent.id);
+    const b = panel(store, 'b', parent.id);
+    store.setPinned(a.id, 0);
+    store.setPinned(b.id, 1);
+    const events = recordEvents(store, 'node.pinnedChanged');
+    store.events.on('node.pinnedChanged', ({ id: changed, to }) => {
+      if (changed === a.id && to === null) {
+        store.setAllowsPinning(parent.id, true);
+        store.setPinned(b.id, 1);
+      }
+    });
+    store.setAllowsPinning(parent.id, false);
+    expect(events.of('node.pinnedChanged').filter(({ id }) => id === b.id)).toEqual([
+      { id: b.id, from: null, to: 1 },
+    ]);
+    expect(store.getPinnedIndex(b.id)).toBe(1);
+  });
+
+  it('does not announce cleared strategy state against a replacement node', () => {
+    const store = new Store();
+    const node = zone('reused');
+    store.registerNode(node);
+    store.setContainerState(node.id, { prior: true });
+    const events = recordEvents(store, 'container.stateChanged');
+    store.events.on('container.strategyChanged', () => {
+      store.unregisterNode(node.id);
+      store.registerNode(
+        createNode({ id: node.id, container: { strategyId: 'strip', config: {} } }),
+      );
+    });
+    store.setStrategy(node.id, 'strip');
+    expect(store.getNodeTruth(node.id)?.lifecycle).not.toBe(node.lifecycle);
+    expect(events.of('container.stateChanged')).toEqual([]);
+  });
+
   it('ignores a policy candidate under a hidden group', () => {
     const store = new Store({ successorPolicy: () => id('withheld') });
     const group = zone('group');

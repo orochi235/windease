@@ -3,7 +3,7 @@ import { trace } from '../../trace.js';
 import type { PendingPublish } from '../payloads.js';
 import type { MachineName } from '../policy.js';
 import { schedule } from './flush.js';
-import { eligibleAt } from './gate.js';
+import { eligibleAt, emitPending } from './gate.js';
 import type { DirtyEntry, PublisherState } from './state.js';
 
 /**
@@ -42,8 +42,9 @@ export function markDirty(
   s: PublisherState,
   id: NodeId,
   opts?: { machine?: MachineName; bypass?: boolean },
-  onPending = s.onPending,
-): void {
+  deferred = false,
+): DirtyEntry | undefined {
+  let created: DirtyEntry | undefined;
   if (!s.passthrough) {
     const dirty = s.dirty as Map<NodeId, DirtyEntry>;
     if (s.truth.has(id) && !s.registrationOrder?.has(id)) {
@@ -70,6 +71,7 @@ export function markDirty(
       const entry: DirtyEntry = {
         id,
         since: now,
+        pendingAnnounced: false,
         touched: now,
         dwellMs: dwellForMachine,
         // Same invariant as above: dwellForMachine > 0 implies opts.machine is set.
@@ -78,6 +80,7 @@ export function markDirty(
         coalesced: 0,
       };
       dirty.set(id, entry);
+      created = entry;
       // No dwell in the message: this fires on entry creation, and the
       // gate is raised by a later mark in the same mutation. The mark
       // that created the entry is named instead — usually 'untagged',
@@ -86,10 +89,11 @@ export function markDirty(
         'throttle',
         `pending: ${id} withheld from ${now} (mark: ${opts?.machine ?? 'untagged'}${opts?.bypass ? ', bypass' : ''})`,
       );
-      onPending?.({ id, since: now });
+      if (!deferred) emitPending(s, entry);
     }
   }
   schedule(s);
+  return created;
 }
 
 /** Publish the already-marked records of one structural mutation together. */

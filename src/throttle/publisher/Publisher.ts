@@ -1,8 +1,9 @@
 import type { Node, NodeId } from '../../node.js';
-import type { PendingPublish, ThrottlePendingPayload } from '../payloads.js';
+import type { PendingPublish } from '../payloads.js';
 import type { MachineName } from '../policy.js';
 import { reset as drainAll, flushNow as drainNow } from './drain.js';
 import { schedule as scheduleFlush } from './flush.js';
+import { emitPending } from './gate.js';
 import {
   joinStructuralChanges as joinChanges,
   markGlobalsDirty as markGlobals,
@@ -60,30 +61,27 @@ export class Publisher {
   /** Stage publication before a mutation event, then report a still-pending episode. */
   stageDirty(id: NodeId, opts?: { machine?: MachineName; bypass?: boolean }): () => void {
     const state = this.state;
-    let pending: ThrottlePendingPayload | undefined;
-    markNode(state, id, opts, (event) => {
-      pending = event;
-    });
-    const episode = state.dirty?.get(id);
+    const episode = markNode(state, id, opts, true);
     return () => {
-      if (pending && state.dirty?.get(id) === episode) state.onPending?.(pending);
+      if (episode && state.dirty?.get(id) === episode) emitPending(state, episode);
     };
   }
 
-  /** Link a registration and its parent before notifying pending observers. */
-  markRegistration(id: NodeId, parentId: NodeId | undefined): void {
+  /** Link a registration and its parent before emitting the registration event. */
+  stageRegistration(id: NodeId, parentId: NodeId | undefined): () => void {
     const state = this.state;
     const reportChild = this.stageDirty(id, { bypass: true });
     if (parentId === undefined) {
       markGlobals(state);
-      reportChild();
-    } else {
-      const reportParent = this.stageDirty(parentId, { bypass: true });
-      // A burst into one parent still staggers after the first linked child.
-      if (!state.dirty?.get(parentId)?.group) joinChanges(state, [id, parentId]);
+      return reportChild;
+    }
+    const reportParent = this.stageDirty(parentId, { bypass: true });
+    // A burst into one parent still staggers after the first linked child.
+    if (!state.dirty?.get(parentId)?.group) joinChanges(state, [id, parentId]);
+    return () => {
       reportChild();
       reportParent();
-    }
+    };
   }
 
   /** Publish the already-marked records of one structural mutation together. */

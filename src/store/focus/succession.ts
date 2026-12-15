@@ -1,11 +1,20 @@
 import { chooseSuccessor, isShownSuccessor, isWithin } from '../../focus/successor.js';
 import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { isDescendantOf, replaceContainer, runStoreCallback, type StoreCore } from '../core.js';
+import {
+  isDescendantOf,
+  replaceContainer,
+  runStoreCallback,
+  type StoreCore,
+  stageContainerReplacement,
+} from '../core.js';
 import { focusNode } from './focus.js';
 
 export function isDepartingFocus(c: StoreCore, id: NodeId): boolean {
-  return c.focusDepartures.some((root) => isWithin(c.store, id, root));
+  return (
+    c.focusDepartures.some((root) => isWithin(c.store, id, root)) ||
+    c.store.getAncestorsTruth(id).some((node) => node.lifecycle.state === 'destroyed')
+  );
 }
 
 /** Move focus out of `root`'s subtree when it holds it, choosing from outside. */
@@ -18,7 +27,12 @@ export function succeedFocusLeaving(
   if (focused === null || !isWithin(c.store, focused, root)) return;
   if (focused !== root)
     trace('store', `focus successor: ${root} (${reason}) holds focused ${focused}`);
-  succeedFocus(c, focused, reason, root);
+  c.focusDepartures.push(root);
+  try {
+    succeedFocus(c, focused, reason, root);
+  } finally {
+    c.focusDepartures.pop();
+  }
 }
 
 /** `scope` is the subtree that is departing: `from` itself, or an ancestor
@@ -68,13 +82,18 @@ function succeedFocus(
 }
 
 export function rememberFocus(c: StoreCore, id: NodeId): void {
+  const reports: (() => void)[] = [];
   let cursor = c.nodes.get(id)?.membership?.parentId;
   while (cursor !== undefined && c.focusedId === id) {
     const parent = c.nodes.get(cursor);
     if (!parent?.container) break;
-    replaceContainer(c, cursor, (cap) => ({ ...cap, lastFocusedId: id }));
+    if (parent.container.lastFocusedId !== id) {
+      reports.push(stageContainerReplacement(c, cursor, (cap) => ({ ...cap, lastFocusedId: id })));
+    }
     cursor = parent.membership?.parentId;
   }
+  if (c.focusNotifications) c.focusNotifications.push(...reports);
+  else for (const report of reports) report();
 }
 
 /** A move can invalidate different remembered children at different levels. */

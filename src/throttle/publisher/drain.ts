@@ -1,6 +1,6 @@
 import { trace } from '../../trace.js';
 import { cancelScheduled, flush, notify } from './flush.js';
-import { emitPublished, publishedRecord } from './gate.js';
+import { emitPending, emitPublished, publishedRecord } from './gate.js';
 import { publishGlobals } from './globals.js';
 import { nodesOf, type PublisherState } from './state.js';
 
@@ -62,6 +62,8 @@ export function reset(s: PublisherState): void {
     const drainedAt = s.clock.now();
     for (const [id, entry] of [...dirty]) {
       // A nested reset or flush may have drained the original episode.
+      if (dirty.get(id) !== entry) continue;
+      emitPending(s, entry);
       if (dirty.get(id) !== entry) continue;
       // The wholesale resync above already ran, so it can't see a truth
       // mutation a listener makes for an id still queued at this point —

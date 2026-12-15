@@ -56,6 +56,214 @@ describe('Store construction', () => {
   });
 });
 
+describe('Store mutation and publication event order', () => {
+  it.each(['config', 'state'] as const)(
+    'reports the outer container %s before a nested pending mutation',
+    (field) => {
+      const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+      const root = nid('root');
+      store.registerNode(zone(root));
+      const write = (n: number) =>
+        field === 'config'
+          ? store.updateContainerConfig(root, { gap: n })
+          : store.setContainerState(root, n);
+      write(4);
+      store.flushNow();
+      const events = recordEvents(store, 'container.configChanged', 'container.stateChanged');
+      store.events.on('throttle.pending', ({ id }) => {
+        if (id === root) write(12);
+      });
+      write(8);
+      const value = (n: number) => (field === 'config' ? { gap: n } : n);
+      expect(events.log.map(({ payload }) => [payload.from, payload.to])).toEqual([
+        [value(4), value(8)],
+        [value(8), value(12)],
+      ]);
+    },
+  );
+
+  it('reports removal before a pending observer installs another container', () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    const root = nid('root');
+    store.registerNode(zone(root));
+    store.flushNow();
+    const events = recordEvents(store, 'container.removed', 'container.added');
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id === root && !store.getNodeTruth(root)?.container)
+        store.ensureContainer(root, 'strip', {});
+    });
+    store.removeContainer(root);
+    expect(events.log).toEqual([
+      { name: 'container.removed', payload: { id: root, strategyId: 'grid' } },
+      { name: 'container.added', payload: { id: root, strategyId: 'strip' } },
+    ]);
+  });
+
+  it.each(['strategy', 'container', 'focus'] as const)(
+    'announces a staged %s episode before a listener’s synchronous flush',
+    (kind) => {
+      const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+      const root = nid('root');
+      const pane = nid('pane');
+      store.registerNode(zone(root));
+      store.registerNode(panel(pane, root));
+      store.showNode(pane);
+      store.flushNow();
+      const events = recordEvents(store, 'throttle.pending', 'throttle.published');
+      const id = kind === 'strategy' ? root : pane;
+      if (kind === 'strategy') {
+        store.events.on('container.strategyChanged', () => store.flushNow());
+        store.setStrategy(root, 'strip');
+      } else if (kind === 'container') {
+        store.events.on('container.added', () => store.flushNow());
+        store.ensureContainer(pane, 'strip', {});
+      } else {
+        store.events.on('node.transitioned', (event) => {
+          if (event.id === pane && event.machine === 'focus') store.flushNow();
+        });
+        store.focusNode(pane);
+      }
+      expect(
+        events.log.filter((event) => event.payload.id === id).map((event) => event.name),
+      ).toEqual(['throttle.pending', 'throttle.published']);
+    },
+  );
+
+  it('reports a hide before a pending observer reopens the pane', () => {
+    const store = new Store({
+      throttle: { notifyMs: 32, dwell: { lifecycle: 100 } },
+      clock: new FakeClock(),
+    });
+    const pane = nid('pane');
+    store.registerNode(zone(pane));
+    store.showNode(pane);
+    store.flushNow();
+    const events = recordEvents(store, 'node.transitioned');
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id === pane) store.showNode(pane);
+    });
+    store.hideNode(pane);
+    expect(events.of('node.transitioned').map(({ from, to }) => [from, to])).toEqual([
+      ['visible', 'hidden'],
+      ['hidden', 'visible'],
+    ]);
+  });
+
+  it('installs lifecycle dwell before a pending observer flushes the transition', () => {
+    const store = new Store({
+      throttle: { notifyMs: 32, dwell: { lifecycle: 100 } },
+      clock: new FakeClock(),
+    });
+    const pane = nid('pane');
+    store.registerNode(zone(pane));
+    store.showNode(pane);
+    store.flushNow();
+    const episodes = recordEvents(store, 'throttle.pending', 'throttle.published');
+    const dwell: unknown[] = [];
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id !== pane) return;
+      dwell.push(store.getPending(id)?.dwellMs);
+      store.flushNow();
+    });
+    store.hideNode(pane);
+    expect(dwell).toEqual([100]);
+    expect(episodes.log.map((event) => event.name)).toEqual([
+      'throttle.pending',
+      'throttle.published',
+    ]);
+    expect(store.getPending(pane)).toBeNull();
+  });
+
+  it('reports a raise before a pending listener restores the original order', () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    const root = nid('root');
+    const a = nid('a');
+    const b = nid('b');
+    store.registerNode(zone(root));
+    store.registerNode(panel(a, root));
+    store.registerNode(panel(b, root));
+    store.flushNow();
+    const events = recordEvents(store, 'node.reordered');
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id === root) store.setChildOrder(root, [a, b]);
+    });
+    store.raise(a);
+    expect(
+      events
+        .of('node.reordered')
+        .filter(({ id }) => id === a)
+        .map(({ toIndex }) => toIndex),
+    ).toEqual([1, 0]);
+    expect(store.getNodeTruth(root)?.container?.childOrder).toEqual([a, b]);
+  });
+
+  it('publishes a newly registered focused pane when the prior pane’s blur listener flushes', () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    const root = nid('root');
+    const a = nid('a');
+    const b = nid('b');
+    store.registerNode(zone(root));
+    store.registerNode(panel(a, root));
+    store.showNode(a);
+    store.focusNode(a);
+    store.flushNow();
+    const seen: unknown[] = [];
+    store.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === a && machine === 'focus' && to === 'blurred') {
+        store.flushNow();
+        seen.push([
+          store.focusedId,
+          store.getNode(a)?.focus?.state,
+          store.getNode(b)?.focus?.state,
+        ]);
+      }
+    });
+    const incoming = panel(b, root);
+    incoming.focus?.send('focus');
+    store.registerNode(incoming);
+    expect(seen).toEqual([[b, 'blurred', 'focused']]);
+  });
+
+  it('reports registration before a pending listener moves the new child', () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    store.registerNode(zone('old'));
+    store.registerNode(zone('new'));
+    store.flushNow();
+    const events = recordEvents(store, 'node.registered', 'node.moved');
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id === nid('child')) store.moveNode(id, nid('new'));
+    });
+    store.registerNode(panel('child', 'old'));
+    expect(events.log.map((event) => event.name)).toEqual(['node.registered', 'node.moved']);
+    expect(store.getParentTruth(nid('child'))?.id).toBe('new');
+  });
+
+  it('does not remember a focused pane in an ancestor it left during a pending notification', () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    const first = nid('first');
+    const second = nid('second');
+    const group = nid('group');
+    const pane = nid('pane');
+    store.registerNode(zone(first));
+    store.registerNode(zone(second));
+    store.registerNode(
+      createNode({ id: group, parentId: first, container: { strategyId: 'grid', config: {} } }),
+    );
+    store.registerNode(panel(pane, group));
+    store.showNode(group);
+    store.showNode(pane);
+    store.flushNow();
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id === group && store.getParentTruth(pane)?.id === group) store.moveNode(pane, second);
+    });
+    store.focusNode(pane);
+    expect(store.getParentTruth(pane)?.id).toBe(second);
+    expect(store.getNodeTruth(first)?.container?.lastFocusedId).toBeUndefined();
+    expect(store.getNodeTruth(group)?.container?.lastFocusedId).toBeUndefined();
+    expect(store.getNodeTruth(second)?.container?.lastFocusedId).toBe(pane);
+  });
+});
+
 describe('Store published projection', () => {
   it('reads the same published tree as focusedId until a move or removal publishes', () => {
     const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
@@ -766,7 +974,7 @@ describe('Store throttle.pending event', () => {
     const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
     store.registerNode(zone('z'));
     store.flushNow();
-    const events = recordEvents(store, 'node.registered');
+    const events = recordEvents(store, 'node.registered', 'node.unregistered');
     store.events.on('throttle.pending', ({ id }) => {
       if (id === nid('p')) store.unregisterNode(id);
     });
@@ -774,7 +982,10 @@ describe('Store throttle.pending event', () => {
     store.flushNow();
     expect(store.getNode(nid('p'))).toBeUndefined();
     expect(store.getNode(nid('z'))?.container?.childOrder).toEqual([]);
-    expect(events.of('node.registered')).toEqual([]);
+    expect(events.log).toEqual([
+      { name: 'node.registered', payload: { id: nid('p') } },
+      { name: 'node.unregistered', payload: { id: nid('p') } },
+    ]);
   });
 
   it('publishes a staggered registration with its parent', () => {
