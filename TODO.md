@@ -268,6 +268,18 @@ for `inner.layout` (2026-11-12). Still open:
   only way out is a direct `store.setHints`. Diff the declared hints against the
   previous render's, as `reconcileContainerConfig` does, and clear the keys it
   drops. Found writing the `CappedContentWidth` story (2026-12-15).
+- **A listener that mutates the store makes later listeners see events out of order.**
+  `TypedEmitter.emit` (`src/events.ts`) delivers depth-first: when an early
+  listener mutates the store, the event that mutation emits reaches every later
+  listener before the outer event does. A listener redirecting a strategy switch
+  makes a later one see `grid → strip` before `stack → grid` (scour store_1
+  D157); a `transaction.end` listener that starts a transaction makes history
+  see `begin(first) begin(second) end(second) end(first)`, folding the second
+  change into the first undo step (scour store_1 D160). The choice: FIFO
+  delivery of nested emissions in `StoreEmitter`, which breaks the synchronous
+  context helpers (`emitReordered`, `emitPromotedMove`) and any listener that
+  expects nested events before `emit` returns, or documenting depth-first
+  delivery and telling event mirrors to read truth rather than replay.
 - **Toggling `hints.sizing` on a preset pane remounts its content.** The
   `MeasuredContent` wrapper comes and goes with it. Keeping it always mounted
   puts a `display: contents` div inside every `.windease-panel`, which broke
