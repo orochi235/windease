@@ -14,16 +14,18 @@ function shapeTurn(item: LayoutItem): number | undefined {
   );
 }
 
-/** What a child asks for along `axis` — its preferredSize, grown to the box a
- *  turn needs. A turned child reserves the rotated extent on both axes, which
- *  is why the row makes room for a card as it turns rather than after. */
-export function preferredAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
+export function turnedPreferredAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
   const deg = shapeTurn(item);
   const box = deg === undefined ? undefined : drawnBox(item);
-  if (box !== undefined && deg !== undefined) {
-    const turned = turnedExtent(box.w, box.h, deg);
-    return axis === 'x' ? turned.w : turned.h;
-  }
+  if (box === undefined || deg === undefined) return undefined;
+  const turned = turnedExtent(box.w, box.h, deg);
+  return axis === 'x' ? turned.w : turned.h;
+}
+
+/** What a child asks for along the axis, including any turned footprint. */
+export function preferredAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
+  const turned = turnedPreferredAxis(item, axis);
+  if (turned !== undefined) return turned;
   const p = item.hints?.preferredSize;
   const v = sane(axis === 'x' ? p?.w : p?.h, item, 'preferredSize');
   return v !== undefined && v > 0 ? v : undefined;
@@ -72,26 +74,32 @@ export function crossOf(
  *  reserved more than that for a turn. */
 export function placedRect(item: LayoutItem, rect: Rect): PlacedRect {
   if (collapseOf(item) !== undefined) return { ...rect, collapsed: true };
-  const deg = turnOf(item);
+  const deg = shapeTurn(item);
   const box = deg === undefined ? undefined : drawnBox(item);
   if (box === undefined || deg === undefined) return rect;
   const drawn = turnedExtent(box.w, box.h, deg);
   const scale = Math.min(1, rect.w / drawn.w, rect.h / drawn.h);
-  return { ...rect, turn: { deg, w: box.w * scale, h: box.h * scale } };
+  return withDrawnBox(rect, deg, box.w * scale, box.h * scale);
 }
 
 /** Zoom controls the reserved box. Preserve the pane's rotation while
  *  fitting its drawn dimensions inside that box. */
 export function zoomedStripRect(item: LayoutItem, rect: Rect): PlacedRect {
-  const deg = turnOf(item);
+  const deg = shapeTurn(item);
   if (deg === undefined) return rect;
   if (rect.w === 0 || rect.h === 0) return { ...rect, turn: { deg, w: 0, h: 0 } };
   const intrinsic = drawnBox(item);
+  if (!intrinsic && deg % 360 === 0) return rect;
   if (!intrinsic && Math.abs(deg % 180) === 90) {
     return { ...rect, turn: { deg, w: rect.h, h: rect.w } };
   }
   const box = intrinsic ?? rect;
   const turned = turnedExtent(box.w, box.h, deg);
   const scale = Math.min(rect.w / turned.w, rect.h / turned.h);
-  return { ...rect, turn: { deg, w: box.w * scale, h: box.h * scale } };
+  return withDrawnBox(rect, deg, box.w * scale, box.h * scale);
+}
+
+function withDrawnBox(rect: Rect, deg: number, w: number, h: number): PlacedRect {
+  if (deg % 360 === 0 && Math.abs(w - rect.w) < 1e-9 && Math.abs(h - rect.h) < 1e-9) return rect;
+  return { ...rect, turn: { deg, w, h } };
 }

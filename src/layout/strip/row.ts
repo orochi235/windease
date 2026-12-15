@@ -9,7 +9,7 @@ import {
   requestedAxis,
   shareAxis,
 } from './extent.js';
-import { preferredAxis } from './shape.js';
+import { preferredAxis, turnedPreferredAxis } from './shape.js';
 import { stepOf, stepped } from './step.js';
 
 /** The main-axis extent every placed item receives. `layout` writes these into
@@ -31,7 +31,7 @@ export function mainSizes(
     cfg.overflowMode === 'unplaced' &&
     cfg.oversize !== 'overflow' &&
     collapseOf(first) === undefined &&
-    intrinsicAxis(first, axis, cfg, true) > usableMain
+    intrinsicAxis(first, axis, cfg, true) > usableMain + PACK_EPSILON
   ) {
     return [Math.max(0, usableMain)];
   }
@@ -76,7 +76,7 @@ export function resolveRow(
         (share === undefined
           ? usesHints
             ? hintedAxis(it, axis, cfg)
-            : defaultExtent(it, axis, cfg)
+            : unhintedAxis(it, axis, cfg)
           : undefined),
       share,
       min: effectiveMinAxis(it, axis),
@@ -92,8 +92,10 @@ export function resolveRow(
   return { sizes, shareSpace: Math.max(0, budget - pixels) };
 }
 
-/** An explicit toolbar default still applies beside a pane storing pixels. */
-function defaultExtent(item: LayoutItem, axis: 'x' | 'y', cfg: StripConfig): number | undefined {
+/** A turned footprint and toolbar defaults still reserve room beside stored pixels. */
+function unhintedAxis(item: LayoutItem, axis: 'x' | 'y', cfg: StripConfig): number | undefined {
+  const turned = turnedPreferredAxis(item, axis);
+  if (turned !== undefined) return Math.max(turned, effectiveMinAxis(item, axis));
   return !cfg.fill && cfg.defaultItemSize !== undefined && preferredAxis(item, axis) === undefined
     ? Math.max(cfg.defaultItemSize, effectiveMinAxis(item, axis))
     : undefined;
@@ -130,7 +132,11 @@ export function intrinsicAxis(
 ): number {
   const v =
     requestedAxis(item, axis) ??
-    (hinted ? hintedAxis(item, axis, cfg) : defaultExtent(item, axis, cfg)) ??
+    (shareAxis(item, axis) === undefined
+      ? hinted
+        ? hintedAxis(item, axis, cfg)
+        : unhintedAxis(item, axis, cfg)
+      : undefined) ??
     effectiveMinAxis(item, axis);
   const max = effectiveMaxAxis(item, axis);
   return max !== undefined && v > max ? max : v;

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
+import { asNodeId } from '../node.js';
+import { Store } from '../store/index.js';
 import { stripStrategy } from './strip/index.js';
 
 /** A hand's worth of room: wide enough for four cards, never for seven. */
@@ -29,6 +31,27 @@ const steps = (r: ReturnType<typeof run>) => {
 };
 
 describe('strip overflowMode: overlap', () => {
+  it('redistributes the full end-aligned row when its seam is dragged left', () => {
+    const items = hand(2, 250);
+    const options = { overflowMode: 'overlap', justify: 'end' };
+    const affordance = run(items, options).affordances[0]!;
+    expect(affordance.bounds?.valueMin).toBe(0);
+    const writes = stripStrategy.dispatchAffordance!({
+      event: { affordanceId: affordance.id, kind: 'drag', payload: { dx: -50 } },
+      affordance,
+      store: new Store(),
+      parentId: asNodeId('root'),
+      items,
+      options,
+      container: CONTAINER,
+      state: undefined,
+    });
+    expect(writes).toEqual([
+      { id: 'c1', patch: { size: { w: 200 } } },
+      { id: 'c2', patch: { size: { w: 300 } } },
+    ]);
+  });
+
   it('spends the gap before letting panes overlap', () => {
     const result = run(hand(2, 245), { gap: 20 });
     expect(xs(result)).toEqual([0, 255]);

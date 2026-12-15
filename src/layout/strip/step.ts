@@ -44,11 +44,11 @@ export function resizeTarget(
  *  under its floor stays under it, as it does unstepped. */
 function snapAxis(v: number, item: LayoutItem, axis: 'x' | 'y', step: number): number {
   const min = effectiveMinAxis(item, axis);
+  const max = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
   if (v < min - EPS) {
     const rounded = Math.round(v / step) * step;
-    return rounded < min ? rounded : v;
+    return rounded < min && rounded <= max ? rounded : v;
   }
-  const max = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
   return resizeTarget(v, v, min, max, step);
 }
 

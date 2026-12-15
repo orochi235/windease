@@ -1,5 +1,6 @@
 import type { LayoutItem } from '../../layout-types.js';
 import { readCount, selectByCapacity } from '../capacity.js';
+import { PACK_EPSILON } from '../pack.js';
 import type { StripConfig } from './config.js';
 import { collapseOf } from './extent.js';
 import { intrinsicAxis } from './row.js';
@@ -49,12 +50,13 @@ export function placedOf(
     const need = intrinsicAxis(item, axis, cfg, true) + (placed.length > 0 ? gap : 0);
     // The first pane is placed whatever its extent: an empty container hides
     // the overflow instead of showing it.
-    if (placed.length > 0 && (firstOversized || used + need > main)) {
+    if (placed.length > 0 && (firstOversized || used + need > main + PACK_EPSILON)) {
       unplaced.push(item.id);
       continue;
     }
     used += need;
-    if (placed.length === 0 && cfg.oversize !== 'overflow') firstOversized = used > main;
+    if (placed.length === 0 && cfg.oversize !== 'overflow')
+      firstOversized = used > main + PACK_EPSILON;
     placed.push(item);
   }
   const retained = new Set(placed);
