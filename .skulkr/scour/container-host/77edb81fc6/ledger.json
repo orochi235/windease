@@ -145,6 +145,61 @@
    "at": "2026-12-15T05:07:38.216Z",
    "matcher": "claude-opus-5-5",
    "findings": 10
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.6152972999999999,
+   "minutes": 3.0506,
+   "at": "2026-12-15T15:06:06.163Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.5586791,
+   "minutes": 2.9386166666666664,
+   "at": "2026-12-15T15:09:03.109Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.6386678,
+   "minutes": 3.48415,
+   "at": "2026-12-15T15:12:33.405Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.4924974,
+   "minutes": 2.5717,
+   "at": "2026-12-15T15:15:08.608Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.6431271000000001,
+   "minutes": 3.56115,
+   "at": "2026-12-15T15:18:42.995Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
   }
  ],
  "defects": [
@@ -261,15 +316,11 @@
    "cause": "pointer teardown is owned only by the returned closure",
    "confidence": "sure",
    "sightings": [
-    1,
-    2,
-    3
+    1
    ],
    "sources": {
     "codex": [
-     1,
-     2,
-     3
+     1
     ]
    },
    "carried": {
@@ -282,7 +333,11 @@
      3
     ]
    },
-   "firstOccasion": 1
+   "firstOccasion": 1,
+   "late": [
+    2,
+    3
+   ]
   },
   {
    "id": "D6",
@@ -935,21 +990,20 @@
    "sightings": [
     1,
     2,
-    3,
-    5,
-    6,
-    9
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     5,
-     6,
-     9
+     3
     ]
-   }
+   },
+   "late": [
+    5,
+    6,
+    9
+   ]
   },
   {
    "id": "D33",
@@ -964,17 +1018,18 @@
    "sightings": [
     1,
     2,
-    3,
-    6
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     6
+     3
     ]
-   }
+   },
+   "late": [
+    6
+   ]
   },
   {
    "id": "D34",
@@ -1184,15 +1239,16 @@
    "confidence": "sure",
    "firstOccasion": 3,
    "sightings": [
-    3,
-    6
+    3
    ],
    "sources": {
     "codex": [
-     3,
-     6
+     3
     ]
-   }
+   },
+   "late": [
+    6
+   ]
   },
   {
    "id": "D44",
@@ -2056,19 +2112,19 @@
    "sightings": [
     7,
     8,
-    9,
-    10,
-    12
+    9
    ],
    "sources": {
     "codex": [
      7,
      8,
-     9,
-     10,
-     12
+     9
     ]
-   }
+   },
+   "late": [
+    10,
+    12
+   ]
   },
   {
    "id": "D82",
@@ -2150,19 +2206,18 @@
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8,
-    10,
-    11,
-    12
+    8
    ],
    "sources": {
     "codex": [
-     8,
-     10,
-     11,
-     12
+     8
     ]
-   }
+   },
+   "late": [
+    10,
+    11,
+    12
+   ]
   },
   {
    "id": "D86",
@@ -2353,15 +2408,16 @@
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11,
-    12
+    11
    ],
    "sources": {
     "codex": [
-     11,
-     12
+     11
     ]
-   }
+   },
+   "late": [
+    12
+   ]
   },
   {
    "id": "D95",
@@ -2450,15 +2506,16 @@
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11,
-    12
+    11
    ],
    "sources": {
     "codex": [
-     11,
-     12
+     11
     ]
-   }
+   },
+   "late": [
+    12
+   ]
   },
   {
    "id": "D100",
@@ -2562,6 +2619,523 @@
      12
     ]
    }
+  },
+  {
+   "id": "D105",
+   "claim": "Hiding an incoming drag source leaves its cached preview visible",
+   "where": "src/container-host/wire.ts:116 (wire)",
+   "severity": "medium",
+   "scenario": "Cache a destination preview for a visible pane from a different parent, then call hideNode for that pane while the preview input remains set. The lifecycle handler ignores the pane because it is external, so the destination keeps showing the insertion. compute would suppress the preview if called again.",
+   "size": "line",
+   "cause": "lifecycle listener omits incoming preview sources",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/container-host/wire.ts"
+   ]
+  },
+  {
+   "id": "D106",
+   "claim": "Ancestor scrolling leaves pointer-driven layout centered on stale coordinates",
+   "where": "src/container-host/dom.ts:149 (observePointer)",
+   "severity": "medium",
+   "scenario": "Hover a pointer-driven layout inside an independently scrolling ancestor, then wheel-scroll that ancestor with the cursor stationary and still over the layout. Scroll events do not bubble to the layout element, and its class and style are unchanged. The strategy keeps the old content point even though the layout element moved under the pointer. observeScroll only helps for the one element explicitly tracked by this host.",
+   "size": "design",
+   "cause": "scroll subscription excludes ancestor geometry changes",
+   "confidence": "sure",
+   "recurs": "D81",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/container-host/dom.ts"
+   ]
+  },
+  {
+   "id": "D107",
+   "claim": "A headless pointer survives host teardown and reattachment",
+   "where": "src/container-host/host.ts:312 (destroy)",
+   "severity": "low",
+   "scenario": "Set a pointer on a headless host using a pointer-responsive Warp strategy, destroy the host, and attach the same host to a new binding. The first layout remains distorted around the previous binding's pointer even though the new binding has not reported one. Only the DOM pointer teardown currently clears this input.",
+   "size": "line",
+   "cause": "pointer cleanup is owned only by the DOM binding",
+   "confidence": "sure",
+   "recurs": "D73",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/container-host/host.ts"
+   ]
+  },
+  {
+   "id": "D108",
+   "claim": "Fast preview drops a source measurement when the caller supplies an item without natural size",
+   "where": "src/container-host/compute.ts:141 (compute)",
+   "severity": "medium",
+   "scenario": "Measure an incoming content-sized pane in its source host and pass a preview insertItem with its id and sizing hints, omitting the optional natural field. A destination with a getDropPreview hook receives the item without the available measurement. If the hook delegates by returning null, runStrategyForContainer fills in that same measurement from the source host. The same preview can therefore reserve different space depending on the path.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "natural size enrichment occurs only on the fallback path",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "Installing a placement owner during an atomic desktop reorder lets half the operation commit",
+   "where": "src/container-host/placement.ts:158 (applyPlacements)",
+   "severity": "medium",
+   "scenario": "Use a desktop z-order control to reorder implicit cascade windows and register placement control for one affected window from a synchronous node.reordered listener. The atomic operation checks for controls before setChildOrder, then write discovers the new control and queues a callback. If the new owner defers or declines the write, the order has already changed and that window loses its old cascade position.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts",
+    "src/container-host/placement.ts"
+   ],
+   "size": "design",
+   "cause": "atomic write can divert to an owner after the order mutation",
+   "confidence": "sure",
+   "recurs": "D98",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "Grid's fast insertion preview displaces a pane from its pinned slot",
+   "where": "src/container-host/compute.ts:131 (compute)",
+   "severity": "medium",
+   "scenario": "In a two-column grid with its only pane pinned at index 0, call setPreview for an unpinned arrival with insertIndex 0 and no insertOrder. The fast path passes index 0 directly and grid splices the arrival before the pinned pane. The canonical projection and the committed move route the arrival after the pin. The preview shows the occupied pane jumping to the second cell before it snaps back on drop.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "fast preview forwards the requested seam without settling the held slots",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "A change to a child's activity can leave a filtered layout stale",
+   "where": "src/container-host/wire.ts:101 (wire)",
+   "severity": "medium",
+   "scenario": "Create a headless host with includeChild checking a child's activity, for example filtering panes by an application activity flag, and read layout. Change that flag through store.patchActivity in an unthrottled store. This emits node.activityChanged and replaces only the child record. The host neither listens for the event nor compares child snapshots in its subscription, so the pane stays in its old inclusion state even after subscriber delivery.",
+   "size": "function",
+   "cause": "cache invalidation omits activity changes used by the child predicate",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     16
+    ]
+   },
+   "fix": [
+    "src/container-host/wire.ts"
+   ]
+  },
+  {
+   "id": "D112",
+   "claim": "Drag-dependent collapse changes can leave an incoming preview at the wrong extent",
+   "where": "src/container-host/inputs.ts:102 (collapseKey)",
+   "severity": "medium",
+   "scenario": "Preview an incoming empty group in a strip with collapse({to: 0, dragTo: 40}) and no empty incumbent groups, then update setDrag so accepts changes for the incoming group while the preview request stays fixed. The key checks only current children of the destination, so it is unchanged and the incoming preview retains its old extent. A fresh compute would build the incoming item with the new collapse answer.",
+   "size": "function",
+   "cause": "collapse invalidation omits the incoming layout item",
+   "confidence": "sure",
+   "recurs": "D40",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "An already detached host can still write desktop placement during a raise",
+   "where": "src/container-host/strategy-calls.ts:26 (holdRaisedPlacement)",
+   "severity": "medium",
+   "scenario": "Register a node.reordered listener before attaching a desktop host, and have that listener destroy the host when a window is raised. The emitter already copied the listener list, so the host's callback still runs. With implicit cascade windows and a viewport, it writes explicit x/y or strategy state after destroy. Other structural hooks, such as depart, guard this same teardown sequence.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "line",
+   "cause": "raise hook has no detached-host guard",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "A strategy change at transaction begin can commit a seam patch from the outgoing strategy",
+   "where": "src/container-host/placement.ts:147 (applyPlacements)",
+   "severity": "medium",
+   "scenario": "Dispatch a neighbor resize on a strip, and have a synchronous transaction.begin listener switch the parent to grid, for example when a responsive workspace switches modes. Both strip patches were already calculated. The transaction checks membership and locks, so it writes the outgoing strip's sizes under the new grid configuration. Switching back to strip then shows the stale resize.",
+   "fix": [
+    "src/container-host/strategy-calls.ts",
+    "src/container-host/placement.ts"
+   ],
+   "size": "function",
+   "cause": "transaction revalidates arrangement locks but not the strategy installation",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "An ancestor transform change leaves a stationary pointer in stale layout coordinates",
+   "where": "src/container-host/dom.ts:166 (observePointer)",
+   "severity": "medium",
+   "scenario": "Put a pointer-driven layout inside a container whose view can zoom. Park the pointer over the nested layout and change the ancestor's CSS transform without resizing the nested box. The nested host observes only its own style and class and keeps reporting coordinates from before the zoom until the pointer moves.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "design",
+   "cause": "pointer geometry invalidation is scoped to the measured element",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "A drop preview keeps the source pane's old natural size after it changes",
+   "where": "src/container-host/inputs.ts:21 (writeNatural)",
+   "severity": "medium",
+   "scenario": "Two attached hosts share a store. A headless binding previews a content-sized pane from the first host in the second and reads that preview. Text wraps or loads in the source pane and the first host reports a new natural size. A fresh destination layout would pick up the measurement through the source host, but the cached preview stays at the old size while the pointer is stationary.",
+   "fix": [
+    "src/container-host/inputs.ts",
+    "src/container-host/wire.ts",
+    "src/tear.ts"
+   ],
+   "size": "design",
+   "cause": "cross-host measurement reads have no invalidation path",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Landing can put a pane on a page the host does not show",
+   "where": "src/container-host/strategy-calls.ts:304 (land)",
+   "severity": "medium",
+   "scenario": "An assigned pager has a rendered child on page 0 and an excluded child on page 3. Its persisted page is 3, such as after restoring a saved state. Layout omits the excluded child and clamps the display to page 0. Move a new included child into the pager. Landing counts the excluded page and assigns the arrival to page 3, switching the display away from page 0.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "landing and layout use different resident sets",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    17
+   ],
+   "sources": {
+    "codex": [
+     14,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "A desktop focus raise writes placement directly and bypasses the controlled placement owner",
+   "where": "src/container-host/strategy-calls.ts:101 (holdRaisedPlacement)",
+   "severity": "medium",
+   "scenario": "Two desktop panes start at implicit cascade positions. A panel supplies `onPlacementChange` and the desktop uses `raise: 'focus'`. Focusing the back pane changes paint order and the host directly persists cascade coordinates for the controlled pane without consulting its owner. The controlled placement and store placement now disagree.",
+   "fix": [
+    "src/container-host/strategy-calls.ts",
+    "src/container-host/placement.ts"
+   ],
+   "size": "design",
+   "cause": "raise preservation bypasses placement ownership",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Changing the drag source group leaves obsolete auto-unsplit geometry cached in the preview",
+   "where": "src/container-host/wire.ts:144 (wire)",
+   "severity": "medium",
+   "scenario": "In a root strip, preview moving one child of a two-pane autoUnsplit group onto the root. The preview lifts the group's surviving pane. Register and show a third pane inside the group while the preview input stays set. The preview keeps drawing the lifted survivor even though the group would now survive the drop, because the root's container reference and direct-child order never change.",
+   "fix": [
+    "src/container-host/wire.ts",
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "cache invalidation ignores dependencies of projected source departure",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "A desktop depth reorder can move a locked window without applying its required position hold",
+   "where": "src/container-host/placement.ts:157 (applyPlacements)",
+   "severity": "medium",
+   "scenario": "Use the desktop depth control to send an implicit, move-locked window backward. In a synchronous node.reordered listener, register placement control for the window and defer the commit. The depth change has already reordered it when the host diverts its required x/y hold, so the locked window jumps to a different cascade position.",
+   "fix": [
+    "src/container-host/placement.ts",
+    "src/layout/desktop/dispatch.ts",
+    "src/store/move/reorder.ts"
+   ],
+   "size": "design",
+   "cause": "reorder notifications can change placement ownership before atomic writes",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    17
+   ],
+   "sources": {
+    "codex": [
+     15,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "Landing a child seeds strategy state with panes this host excludes from layout",
+   "where": "src/container-host/strategy-calls.ts:303 (land)",
+   "severity": "medium",
+   "scenario": "A headless host uses includeChild to show one lane of children and a strategy whose initialState and land hook derive capacity from the visible items. Moving in a pane makes land seed state from all existing visible children, including other lanes, and persist that result. The same host's layout and command paths seed from the filtered lane.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "arrival projection bypasses the host child filter",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "Changing a view makes the core host measure the DOM directly, breaking DOM independence",
+   "where": "src/container-host/host.ts:173 (setView)",
+   "severity": "medium",
+   "scenario": "Bind observePointer, move over the layout box, then call setView as a binding applies a zoom. The core setter immediately calls the adapter's readPointer callback, which calls getBoundingClientRect and transform measurement. This puts a synchronous DOM read on the core input path, including when it still measures the old transform before the binding has applied the new view.",
+   "fix": [
+    "src/container-host/inputs.ts",
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "view input invokes the DOM measurement callback",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "Fast grid preview leaves a group expanded even though the drop will empty it",
+   "where": "src/container-host/compute.ts:92 (compute)",
+   "severity": "medium",
+   "scenario": "Put a group with one visible pane inside a one-column grid with a collapse policy and without auto-pruning. Drag the pane from the group into a sibling slot in the grid. The group keeps its slot, so the fast preview leaves its row expanded. The committed layout collapses the empty group's row. The slow preview already projects the departure when it calculates collapse.",
+   "size": "function",
+   "cause": "fast-path eligibility checks direct child removal but misses changes to child contents",
+   "confidence": "sure",
+   "recurs": "D78",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "A combined placement-and-state affordance commits its placement but discards its state update",
+   "where": "src/container-host/strategy-calls.ts:255 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A custom strategy returns a placement patch and a matching reduce result for one drag. An application listener locks the container's arrangement when it receives the drag's first node.placementChanged event. The patch lands, then the deferred state write sees the lock and skips the companion update. The gesture leaves only half of the accepted change even though the host committed the patches under a transaction.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "design",
+   "cause": "placement and state are separated by synchronous placement notifications",
+   "confidence": "sure",
+   "recurs": "D53",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2606,7 +3180,7 @@
   "lines": 1380
  },
  "lines": 1300,
- "reviewAt": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
+ "reviewAt": "13aa00dc29b51623b19449b4c83694dfaf01e768",
  "fixMoves": [
   {
    "run": 37,
@@ -2656,6 +3230,13 @@
    "from": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
    "to": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
    "changed": true
+  },
+  {
+   "run": 186,
+   "after": 12,
+   "from": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
+   "to": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2685,6 +3266,14 @@
    "from": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
    "to": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 12,
+   "from": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
+   "to": "13aa00dc29b51623b19449b4c83694dfaf01e768",
+   "kept": 0.961
   }
  ]
 }
