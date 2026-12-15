@@ -518,6 +518,44 @@ function PublishFixture({
   return <div ref={ref} data-node-container={id} />;
 }
 
+it('keeps duplicate children with the root that owns the live origin', () => {
+  const root = asNodeId('root');
+  const child = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({
+    root: [
+      { x: 0, y: 0, w: 100, h: 100 },
+      { x: 400, y: 0, w: 100, h: 100 },
+    ],
+  });
+  const mountedOwner = (
+    <PublishFixture id={root} child={child} place={{ x: 10, y: 0, w: 20, h: 20, z: 0 }} />
+  );
+  let geometry!: GeometrySource;
+  let registry!: GeometryRegistry;
+  function Capture() {
+    geometry = useGeometrySource();
+    registry = useGeometryRegistry()!;
+    return null;
+  }
+  const view = (x: number) => (
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={child} place={{ x, y: 0, w: 20, h: 20, z: 0 }} />
+        {mountedOwner}
+        <Capture />
+      </GeometryProvider>
+    </Provider>
+  );
+  const { rerender } = render(view(10));
+  expect(geometry.rectOf(root)?.x).toBe(400);
+  expect(geometry.rectOf(child)?.x).toBe(410);
+  rerender(view(40));
+  act(() => registry.refreshFlowGeometry());
+  expect(geometry.rectOf(root)?.x).toBe(400);
+  expect(geometry.rectOf(child)?.x).toBe(410);
+});
+
 it('notifies subscribers when an unchanged publisher retakes a duplicate eligibility entry', () => {
   const store = makeStore(['root']);
   const id = asNodeId('root');
