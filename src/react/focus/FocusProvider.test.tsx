@@ -3,6 +3,7 @@ import { type ReactNode, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
 import { Container } from '../Container.js';
+import { DragProvider } from '../dnd/DragProvider.js';
 import { Context, Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { FocusProvider } from './FocusProvider.js';
@@ -120,6 +121,34 @@ it('adopts React autofocus in an unfocused layout on mount', async () => {
   await waitFor(() => expect(store.focusedId).toBe(asNodeId('b')));
 });
 
+it('selects the pane that owns an input inside a child shadow root', async () => {
+  const store = makeStore();
+  store.focusNode(asNodeId('a'));
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <FocusProvider>
+          <button type="button" data-node="a">
+            First pane
+          </button>
+          <div data-node="b" tabIndex={-1}>
+            <div data-testid="shadow-host" />
+          </div>
+        </FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const shadow = getByTestId('shadow-host').attachShadow({ mode: 'open' });
+  const input = shadow.appendChild(document.createElement('input'));
+
+  await act(async () => input.focus());
+  expect(store.focusedId).toBe(asNodeId('b'));
+  expect(shadow.activeElement).toBe(input);
+
+  await act(async () => store.blurAll());
+  expect(shadow.activeElement).toBeNull();
+});
+
 it('keeps and clears the focused input inside the layout’s shadow root', async () => {
   const store = makeStore();
   const host = document.createElement('div');
@@ -197,6 +226,41 @@ it('observes a flow pane mounted later without changing Store membership', async
 describe('FocusProvider — the caret across a remount', () => {
   const activeNode = () =>
     document.activeElement?.closest('[data-node]')?.getAttribute('data-node') ?? null;
+
+  it('proposes Shift+Arrow order changes to the controlled container host', async () => {
+    const store = makeStore();
+    const commit = vi.fn();
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <DragProvider>
+              <FocusProvider>
+                <Container
+                  parentId={asNodeId('z')}
+                  chrome={() => null}
+                  viewport={{ w: 200, h: 100 }}
+                  onChildOrderChange={commit}
+                />
+              </FocusProvider>
+            </DragProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    act(() => store.focusNode(asNodeId('a')));
+    const pane = container.querySelector<HTMLElement>('[data-node="a"]')!;
+    await waitFor(() => expect(document.activeElement).toBe(pane));
+
+    fireEvent.keyDown(pane, { key: 'ArrowRight', shiftKey: true });
+
+    expect(commit).toHaveBeenCalledWith(['b', 'a'], {
+      movedId: 'a',
+      fromParentId: 'z',
+      toParentId: 'z',
+    });
+    expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(['a', 'b']);
+  });
 
   it('navigates across a focused gutter on the axis the gutter does not resize', async () => {
     const store = twoZoneStore();

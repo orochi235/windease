@@ -16,6 +16,7 @@ import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { readCount } from './capacity.js';
 import { mapChannelRects } from './channel-rects.js';
+import { isPlainObject } from './config-check.js';
 import {
   forwardInner,
   forwardPreview,
@@ -60,12 +61,42 @@ const PAGE_PREFIX = 'page:';
 
 const isOwn = (affordanceId: string) => affordanceId.startsWith(PAGE_PREFIX);
 
+const pageInners = new WeakMap<object, object>();
+
+function boundedOptions(options: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...options,
+    overflowMode: 'unplaced',
+    ...(isPlainObject(options.inner) ? { inner: boundedOptions(options.inner) } : {}),
+  };
+}
+
+function nestedPageOptions(
+  options: Record<string, unknown>,
+  strategy: object,
+): Record<string, unknown> {
+  const inner = pageInners.get(strategy);
+  if (!inner) return options;
+  if (options.mode !== 'flowed') {
+    trace('layout', 'page: nested pager flows because its outer pager owns placement.page');
+  }
+  return {
+    ...options,
+    mode: 'flowed',
+    ...(pageInners.has(inner)
+      ? { inner: nestedPageOptions(innerConfig(options, false), inner) }
+      : {}),
+  };
+}
+
 /** The configuration passed to the wrapped layout. @internal */
-export const innerOptions = (options: unknown) => {
+export const innerOptions = (options: unknown, strategy?: object) => {
   const inner = innerConfig(options, false);
   return (options as PageConfig | undefined)?.mode === 'flowed'
-    ? { ...inner, overflowMode: 'unplaced' }
-    : inner;
+    ? boundedOptions(inner)
+    : strategy
+      ? nestedPageOptions(inner, strategy)
+      : inner;
 };
 
 function barSize(cfg: PageConfig): number {
@@ -159,7 +190,7 @@ function paginate<TInner>(
   hidden?: HiddenItem[],
 ): Paged {
   const cfg = options as PageConfig;
-  const innerOpts = innerOptions(options);
+  const innerOpts = innerOptions(options, inner);
   if (cfg.mode === 'flowed') {
     const pages: LayoutItem[][] = [];
     const flowed =
@@ -320,7 +351,10 @@ function withPage<TInner>(state: PageState<TInner>, page: number): PageState<TIn
 
 /** `inner`'s float hook, below the bar and, under `mode: 'assigned'`, on the
  *  shown page, so a tab torn out over virtual desktops lands where it is seen. */
-function pageFloat<TInner>(hook: FloatHook<TInner>): FloatHook<PageState<TInner>> {
+function pageFloat<TInner>(
+  hook: FloatHook<TInner>,
+  inner: LayoutStrategy<TInner, string, unknown>,
+): FloatHook<PageState<TInner>> {
   const out: FloatHook<PageState<TInner>> = {
     keys: [...hook.keys, 'page'],
     place({ id, at, state, options, container, items, incumbent }) {
@@ -335,7 +369,7 @@ function pageFloat<TInner>(hook: FloatHook<TInner>): FloatHook<PageState<TInner>
         id,
         at: { x: at.x, y: at.y - dy },
         state: state.inner,
-        options: innerOptions(options),
+        options: innerOptions(options, inner),
         ...(area ? { container: area.size } : {}),
         ...(incumbent ? { incumbent } : {}),
         ...(items
@@ -371,7 +405,7 @@ export function pageStrategy<TInner>(
   inner: LayoutStrategy<TInner, string, unknown>,
 ): StatefulLayoutStrategy<PageState<TInner>, string> {
   const initialInner = (items: LayoutItem[], options: Record<string, unknown>) =>
-    inner.initialState?.(items, innerOptions(options)) as TInner;
+    inner.initialState?.(items, innerOptions(options, inner)) as TInner;
 
   /** The shown page's items, for the hooks that are handed every child. */
   const shownItems = (
@@ -429,7 +463,7 @@ export function pageStrategy<TInner>(
           options,
           container,
         ),
-      options: innerOptions,
+      options: (options) => innerOptions(options, inner),
       writeOptions: (patch, options) => innerConfigPatch(patch, options, false),
       container: (c, o) => areaOf(c, o).size,
       point: (p, { container, options }) => ({ x: p.x, y: p.y - areaOf(container, options).dy }),
@@ -545,7 +579,7 @@ export function pageStrategy<TInner>(
     return out;
   };
 
-  return {
+  const strategy: StatefulLayoutStrategy<PageState<TInner>, string> = {
     name: `page(${inner.name})`,
 
     configSpec: {
@@ -559,18 +593,24 @@ export function pageStrategy<TInner>(
 
     initialState,
 
-    shownChildren({ items, state, options }) {
+    shownChildren({ items, state, options, container }) {
       const cfg = options as PageConfig;
-      if (cfg.mode === 'flowed') return undefined;
       const safe = state ?? initialState(items, options);
-      const shown = shownWithSource(items, cfg, safe.page, undefined);
-      return (
+      const body = container ? areaOf(container, cfg).size : undefined;
+      if (cfg.mode === 'flowed' && !body) return undefined;
+      const paged =
+        cfg.mode === 'flowed' && body ? paginate(inner, items, body, safe, options) : undefined;
+      const shown = paged
+        ? (paged.pages[paged.shown] ?? [])
+        : shownWithSource(items, cfg, safe.page, undefined);
+      const ids =
         inner.shownChildren?.({
           items: shown,
           state: safe.inner,
-          options: innerOptions(options),
-        }) ?? shown.map(({ id }) => id)
-      );
+          options: innerOptions(options, inner),
+          ...(body ? { container: body } : {}),
+        }) ?? shown.map(({ id }) => id);
+      return paged ? ids.filter((id) => paged.result.placements.has(id)) : ids;
     },
 
     layout: (input) => compose(input, (i) => inner.layout(i)),
@@ -619,7 +659,7 @@ export function pageStrategy<TInner>(
       return fwd.land({ ...ctx, items, state: next });
     },
 
-    ...(inner.float ? { float: pageFloat(inner.float) } : {}),
+    ...(inner.float ? { float: pageFloat(inner.float, inner) } : {}),
 
     ...(inner.canAccept
       ? {
@@ -628,7 +668,7 @@ export function pageStrategy<TInner>(
             if (cfg.mode === 'flowed') return true;
             const onPage = shownWithSource(items, cfg, context?.state?.page, context?.sourceId);
             const ok =
-              inner.canAccept?.call(inner, onPage, innerOptions(options), {
+              inner.canAccept?.call(inner, onPage, innerOptions(options, inner), {
                 ...(context?.state ? { state: context.state.inner } : {}),
                 ...(context?.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
               }) ?? true;
@@ -649,7 +689,7 @@ export function pageStrategy<TInner>(
             return inner.cellAt?.call(inner, {
               items: shownWithSource(items, cfg, state?.page, undefined),
               container: size,
-              options: innerOptions(options),
+              options: innerOptions(options, inner),
               point: { x: point.x, y },
               ...(sourceId !== undefined ? { sourceId } : {}),
               ...(insertItem ? { insertItem } : {}),
@@ -668,8 +708,10 @@ export function pageStrategy<TInner>(
       return inner.navigate({
         ...input,
         items: input.items.filter((i) => assignedPage(i) === page),
-        options: innerOptions(input.options),
+        options: innerOptions(input.options, inner),
       });
     },
   };
+  pageInners.set(strategy, inner);
+  return strategy;
 }

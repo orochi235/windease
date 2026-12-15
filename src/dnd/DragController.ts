@@ -197,6 +197,11 @@ export class DragController {
     return this.engine.acceptPolicyFor(id);
   }
 
+  /** The host callback currently responsible for committing the parent's order. */
+  orderControlFor(id: NodeId): ChildOrderCommit | undefined {
+    return this.engine.orderControlFor(id);
+  }
+
   /** Read the content size last measured by this pane's current host. */
   naturalSizeOf(parentId: NodeId, id: NodeId): Size | undefined {
     return this.naturalReaders.get(parentId)?.at(-1)?.read(id);

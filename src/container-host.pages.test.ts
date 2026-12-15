@@ -42,7 +42,57 @@ const page = (store: Store) =>
   (store.getContainerState(DESK) as PageState<unknown> | undefined)?.page;
 const shown = (h: ContainerHost) => [...h.layout().placements.keys()];
 
+it('does not move focus to a withheld flowed page after hiding a focused tile', () => {
+  const store = new Store();
+  store.registerNode(
+    createNode({
+      id: DESK,
+      container: {
+        strategyId: 'page',
+        config: { mode: 'flowed', inner: { cols: 2, maxItems: 2 } },
+      },
+    }),
+  );
+  for (const name of ['a', 'b', 'c', 'd']) {
+    const id = asNodeId(name);
+    store.registerNode(createNode({ id, parentId: DESK, focus: name !== 'd' }));
+    store.showNode(id);
+  }
+  const h = host(store);
+  try {
+    h.command({ type: 'next' });
+    expect(shown(h)).toEqual(['c', 'd']);
+    store.focusNode(asNodeId('c'));
+    expect(store.focusedId).toBe('c');
+    store.hideNode(asNodeId('c'));
+    expect(shown(h)).toEqual(['d']);
+    expect(store.focusedId).toBeNull();
+  } finally {
+    h.destroy();
+  }
+});
+
 describe('ContainerHost.command', () => {
+  it('counts pages from live children before their placement publishes', () => {
+    const clock = new FakeClock();
+    const store = build(new Store({ throttle: { notifyMs: 100 }, clock }));
+    const next = asNodeId('b');
+    store.updateContainerConfig(DESK, { pages: undefined });
+    store.patchPlacement(next, { page: 0 });
+    store.flushNow();
+    const h = host(store);
+    expect(shown(h)).toEqual(['a', 'b']);
+
+    store.patchPlacement(next, { page: 1 });
+    expect(store.getNode(next)?.membership?.placement.page).toBe(0);
+    h.command({ type: 'next' });
+
+    expect(store.getNodeTruth(DESK)?.container?.state).toMatchObject({ page: 1 });
+    clock.advance(100);
+    expect(shown(h)).toEqual(['b']);
+    h.destroy();
+  });
+
   it('switches the page a strategy shows and stores it', () => {
     const store = build();
     const h = host(store);
@@ -71,6 +121,26 @@ describe('ContainerHost.command', () => {
     h.destroy();
   });
 
+  it('checks occupied cells against the currently published page', () => {
+    const clock = new FakeClock();
+    const store = build(new Store({ throttle: { notifyMs: 100 }, clock }));
+    store.unregisterNode(asNodeId('b'));
+    store.flushNow();
+    const h = host(store);
+    const point = { x: 10, y: 10 };
+    expect(shown(h)).toEqual(['a']);
+    expect(h.cellAt(point)).toBeUndefined();
+
+    store.setContainerState(DESK, { page: 1 });
+    expect(shown(h)).toEqual(['a']);
+    expect(h.cellAt(point)).toBeUndefined();
+    clock.advance(100);
+
+    expect(shown(h)).toEqual([]);
+    expect(h.cellAt(point)).toEqual({ col: 0, row: 0 });
+    h.destroy();
+  });
+
   it('undoes as one step, like any container state write', () => {
     const store = build();
     const history = new HistoryController<ReturnType<typeof serialize>>();
@@ -86,6 +156,24 @@ describe('ContainerHost.command', () => {
 });
 
 describe('ContainerHost land', () => {
+  it('keeps an arrival on the page assigned by the outermost assigned pager', () => {
+    const store = build();
+    const strategy = pageStrategy(pageStrategy(gridStrategy));
+    store.updateContainerConfig(DESK, {
+      inner: { mode: 'assigned', inner: { cols: 2, maxItems: 2 } },
+    });
+    store.setContainerState(DESK, { page: 1, inner: { page: 0 } });
+    const h = new ContainerHost(store, DESK, new Map([['page', strategy as never]]));
+    h.setViewport({ w: 200, h: 200 });
+    try {
+      store.moveNode(asNodeId('stray'), DESK);
+      expect(store.getPlacement(asNodeId('stray'))?.page).toBe(1);
+      expect(shown(h)).toEqual(['b', 'stray']);
+    } finally {
+      h.destroy();
+    }
+  });
+
   it('forwards a flowed arrival before the host measures its viewport', () => {
     const store = build();
     store.updateContainerConfig(DESK, { mode: 'flowed' });

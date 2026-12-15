@@ -30,6 +30,7 @@ section below.
   the nearest stepped position in overlap rows, and preserve content-sized
   siblings that did not resize. Scroll panes with no maximum can grow past
   the viewport.
+- Strip seam bounds stop before an unplaced pane would replace a displayed one.
 
 - Strips keep rotated pane sizing through upright, report overflow from
   negative gaps, and keep proportional panes free of fixed toolbar defaults.
@@ -39,9 +40,15 @@ section below.
 - Assigned pages preserve drop order and keep reordered panes on their own
   page. Flowed pages preview the page count consistently and forward arrivals
   before measurement. Page bars no longer add scroll space they already occupy.
+- Nested pagers preserve the outer assigned page and apply flowed page bounds
+  to wrapped layouts. Focus succession skips tiles on withheld flowed pages.
 - Bounded justified galleries preserve the row height band when it fits and
   apply the ragged-row rule to the final visible row. Pocketed packers retain
   rotation channels when empty, and nested wrappers report ignored flat options.
+- Container hosts refresh pointer and turn geometry during scrolling and
+  animation, use live page membership for commands and published geometry
+  for cell targeting, and clear drag previews on teardown. Content sizing
+  tracks changes to pane chrome.
 
 - Split-drop previews use the geometry of the configured incoming wrapper.
 
@@ -54,11 +61,18 @@ section below.
 
 - Sending focus or hide events directly to a registered node's machines now keeps the Store's focused pane and active tab in sync.
 
+- Directional keyboard moves ask controlled order owners to commit.
+- Fast drop previews receive the hidden child slots used by regular layout.
 - Keyboard navigation uses the layout's collapsed state. Full-sized empty
   panes stay reachable when a grid keeps their shared tracks open. Custom
   hosts can supply the optional `GeometrySource.isCollapsed` method.
 - Custom hosts can report a withheld pane with `GeometrySource.isPlaced`.
   Keyboard navigation skips its subtree while descendant measurements clear.
+- Insert previews clear the source’s old grid cell, retain a survivor’s
+  new page after a group dissolves, and avoid drawing a drop in a destination
+  that will disappear.
+- Workspace seams track visible overflow, and keyboard focus stays aligned
+  with scrolled panes, nested frames, and open shadow roots.
 - Focus succession stays on the active page in assigned page layouts. A
   strategy can report visible children with optional `shownChildren`.
 - Focus succession skips panes beyond the Strip viewport, and move

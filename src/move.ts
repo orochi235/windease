@@ -1,3 +1,4 @@
+import { type ChildOrderCommit, commitControlled } from './dnd/controlledOrder.js';
 import { checkReparentPolicy } from './dnd/DragEngine/accept/check.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
 import { resolveNavigation } from './focus/resolve.js';
@@ -19,6 +20,8 @@ export interface MoveAcceptance {
   /** Resolve the host's current drop policy, if one is registered. */
   acceptPolicyFor?: (parentId: NodeId) => AcceptPolicy | undefined;
   naturalSizeOf?: DropWorld['naturalSizeOf'];
+  /** Resolve the owner of a controlled child order. */
+  orderControlFor?: (parentId: NodeId) => ChildOrderCommit | undefined;
 }
 
 /** Input to `resolveMove`: the node to move, the direction, and the geometry
@@ -120,13 +123,16 @@ export function resolveMove({
 export function applyMove(
   store: Store,
   plan: MovePlan,
-  { strategies, acceptPolicyFor, naturalSizeOf }: MoveAcceptance = {},
+  { strategies, acceptPolicyFor, naturalSizeOf, orderControlFor }: MoveAcceptance = {},
 ): void {
   if (plan.kind === 'reorder') {
     if (
       store.getNodeTruth(plan.id)?.membership?.parentId === plan.parentId &&
       !store.isLocked(plan.id, 'move') &&
-      !store.isLocked(plan.parentId, 'arrange')
+      !store.isLocked(plan.parentId, 'arrange') &&
+      !(
+        orderControlFor && commitControlled(store, orderControlFor, plan.id, plan.parentId, plan.at)
+      )
     ) {
       store.reorderInParent(plan.id, plan.at);
     }
@@ -149,7 +155,8 @@ export function applyMove(
       plan.at,
       acceptPolicyFor?.(plan.parentId),
     ) &&
-    canTransfer()
+    canTransfer() &&
+    !(orderControlFor && commitControlled(store, orderControlFor, plan.id, plan.parentId, plan.at))
   ) {
     store.moveNode(plan.id, plan.parentId, plan.at);
   }

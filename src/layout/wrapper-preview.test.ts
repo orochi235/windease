@@ -11,6 +11,45 @@ import { pageStrategy } from './page.js';
 import { stripStrategy } from './strip/index.js';
 import { swell, tilt, warp } from './warp.js';
 
+it.each([false, true])('keeps hidden slots in the fast path (wrapped: %s)', (wrapped) => {
+  const store = new Store();
+  const zone = asNodeId('zone');
+  const shown = asNodeId('shown');
+  const hiddenId = asNodeId('hidden');
+  const source = asNodeId('source');
+  store.registerNode(createNode({ id: zone, container: { strategyId: 'preview', config: {} } }));
+  for (const id of [shown, hiddenId]) {
+    store.registerNode(createNode({ id, parentId: zone }));
+    store.showNode(id);
+  }
+  store.hideNode(hiddenId);
+  const inner: LayoutStrategy<void, string> = {
+    name: 'preview',
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    getDropPreview({ items, hidden, insertId }) {
+      expect(items.map(({ id }) => id)).toEqual([shown]);
+      expect(hidden).toEqual([{ id: hiddenId, before: 1, placement: {} }]);
+      return {
+        placements: new Map([[insertId, { x: 0, y: 0, z: 0, w: 40, h: 40 }]]),
+        accepted: true,
+      };
+    },
+  };
+  const strategy = wrapped ? warp(inner, [tilt()]) : inner;
+  const host = new ContainerHost(store, zone, new Map([['preview', strategy as never]]));
+  host.setViewport({ w: 300, h: 100 });
+  host.setPreview({
+    insertId: source,
+    insertIndex: 0,
+    insertItem: { id: source },
+    cursor: { x: 25, y: 25 },
+  });
+  const preview = host.layout();
+  expect(preview.isPreview).toBe(true);
+  expect(preview.placements.has(source)).toBe(true);
+  host.destroy();
+});
+
 it('gives an index-aware fast preview the incumbent order after warp composition', () => {
   const inner: LayoutStrategy<void, string> = {
     name: 'index-aware',

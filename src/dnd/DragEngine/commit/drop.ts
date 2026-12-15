@@ -98,7 +98,16 @@ export function commitDrop(
   const at = orderIndexFor(world, draggingId, hover.targetId, hover.asked);
   const from = dockingFromFor(world, draggingId, hover.targetId);
   if (from && world.orderControls.has(hover.targetId)) return;
-  if (commitControlled(store, world.orderControls, draggingId, hover.targetId, at)) return;
+  if (
+    commitControlled(
+      store,
+      (parentId) => world.orderControls.get(parentId),
+      draggingId,
+      hover.targetId,
+      at,
+    )
+  )
+    return;
   try {
     if (from) {
       dockNode(store, draggingId, hover.targetId, {

@@ -1,10 +1,24 @@
 import { act, render } from '@testing-library/react';
+import { type ReactNode, useRef } from 'react';
 import { describe, expect, it } from 'vitest';
-import { asNodeId, createNode, type GeometrySource, Store, stripStrategy } from '../../index.js';
+import {
+  asNodeId,
+  createNode,
+  type GeometrySource,
+  type NodeId,
+  Store,
+  stripStrategy,
+} from '../../index.js';
 import { Container } from '../Container.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
-import { GeometryProvider, useGeometrySource } from './useGeometrySource.js';
+import { useFlowGeometry } from './useFlowGeometry.js';
+import {
+  GeometryProvider,
+  type GeometryRegistry,
+  useGeometryRegistry,
+  useGeometrySource,
+} from './useGeometrySource.js';
 
 function makeStore(): Store {
   const s = new Store();
@@ -33,6 +47,42 @@ function Probe({ onSource }: { onSource: (g: GeometrySource) => void }) {
   return null;
 }
 
+function Flow({ id, placed, children }: { id: NodeId; placed?: boolean; children: ReactNode }) {
+  const element = useRef<HTMLDivElement>(null);
+  useFlowGeometry(id, element, true, undefined, placed);
+  return <div ref={element}>{children}</div>;
+}
+
+function RegistryProbe({ onRegistry }: { onRegistry: (registry: GeometryRegistry) => void }) {
+  const registry = useGeometryRegistry();
+  if (registry) onRegistry(registry);
+  return null;
+}
+
+function flowRegistry(store: Store) {
+  let registry: GeometryRegistry | undefined;
+  return {
+    tree(children: ReactNode) {
+      return (
+        <Provider store={store}>
+          <GeometryProvider>
+            {children}
+            <RegistryProbe
+              onRegistry={(value) => {
+                registry = value;
+              }}
+            />
+          </GeometryProvider>
+        </Provider>
+      );
+    },
+    get registry() {
+      if (!registry) throw new Error('Geometry registry was not mounted');
+      return registry;
+    },
+  };
+}
+
 function mount(store = makeStore(), strategy = stripStrategy) {
   let geometry: GeometrySource | null = null;
   render(
@@ -54,6 +104,83 @@ function mount(store = makeStore(), strategy = stripStrategy) {
 }
 
 describe('useGeometrySource', () => {
+  it('moves flow children with a scroller inside a placed parent', () => {
+    const store = makeStore();
+    const flow = asNodeId('flow');
+    const child = asNodeId('child');
+    store.registerNode(
+      createNode({
+        id: flow,
+        parentId: asNodeId('z'),
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.registerNode(createNode({ id: child, parentId: flow }));
+    const fixture = flowRegistry(store);
+    const view = render(
+      fixture.tree(
+        <div data-node-container="z">
+          <div data-testid="scroller" style={{ overflow: 'auto' }}>
+            <div data-node={flow} data-testid="slot">
+              <Flow id={flow} placed>
+                <div data-node={child} data-testid="child" />
+              </Flow>
+            </div>
+          </div>
+        </div>,
+      ),
+    );
+    const scroller = view.getByTestId('scroller');
+    view.getByTestId('slot').getBoundingClientRect = () =>
+      new DOMRect(0, 100 - scroller.scrollTop, 80, 80);
+    view.getByTestId('child').getBoundingClientRect = () =>
+      new DOMRect(0, 115 - scroller.scrollTop, 80, 20);
+    fixture.registry.rects.set(flow, { x: 0, y: 100, z: 0, w: 80, h: 80 });
+    fixture.registry.refreshFlowGeometry();
+    expect(fixture.registry.rects.get(child)?.y).toBe(115);
+
+    scroller.scrollTop = 40;
+    fixture.registry.refreshFlowGeometry();
+    expect(fixture.registry.rects.get(child)?.y).toBe(75);
+  });
+
+  it('restores a stationary renderer’s geometry when the last writer unmounts', () => {
+    const fixture = flowRegistry(makeStore());
+    const root = asNodeId('z');
+    const surviving = (
+      <Flow id={root}>
+        <div data-node="a" data-testid="surviving" />
+      </Flow>
+    );
+    const removed = (
+      <Flow id={root}>
+        <div data-node="a" data-testid="removed" />
+      </Flow>
+    );
+    const view = render(
+      fixture.tree(
+        <>
+          {surviving}
+          {removed}
+        </>,
+      ),
+    );
+    view.getByTestId('surviving').getBoundingClientRect = () => new DOMRect(12, 0, 40, 20);
+    view.getByTestId('removed').getBoundingClientRect = () => new DOMRect(70, 0, 40, 20);
+    fixture.registry.refreshFlowGeometry();
+    expect(fixture.registry.rects.get('a')?.x).toBe(70);
+
+    view.rerender(
+      fixture.tree(
+        <>
+          {surviving}
+          {null}
+        </>,
+      ),
+    );
+    expect(fixture.registry.rects.get('a')?.x).toBe(12);
+  });
+
   it('reports a rect for every placed child', () => {
     const geometry = mount();
     expect(geometry.rectOf(asNodeId('a'))?.w).toBeGreaterThan(0);

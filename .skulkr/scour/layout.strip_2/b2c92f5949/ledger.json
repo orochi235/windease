@@ -1691,5 +1691,26 @@
   "after": 14,
   "lines": 1600
  },
- "lines": 1022
+ "lines": 1022,
+ "reviewAt": "6653678d6966033075c2cbec92391ffc15f548d7",
+ "fixMoves": [
+  {
+   "run": 153,
+   "after": 6,
+   "from": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+   "to": "6aca0dc4bc46d70072e2e7df3f15fe29f334ed67",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D45",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "6aca0dc4bc46d70072e2e7df3f15fe29f334ed67",
+   "to": "6653678d6966033075c2cbec92391ffc15f548d7",
+   "changed": false
+  }
+ ]
 }

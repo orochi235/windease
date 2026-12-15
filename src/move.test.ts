@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import type { GeometrySource } from './focus/types.js';
 import type { Rect } from './layout-types.js';
@@ -68,6 +68,45 @@ function twoZones(): { store: Store; geometry: GeometrySource } {
 
 const order = (store: Store, parent: string) =>
   store.getNode(id(parent))?.container?.childOrder.map(String);
+
+describe('controlled directional moves', () => {
+  it('proposes a reorder without writing to the Store', () => {
+    const { store, geometry } = row();
+    const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry });
+    const commit = vi.fn();
+
+    applyMove(store, plan!, {
+      orderControlFor: (parent) => (parent === id('z') ? commit : undefined),
+    });
+
+    expect(commit).toHaveBeenCalledWith([id('b'), id('a'), id('c')], {
+      movedId: id('a'),
+      fromParentId: id('z'),
+      toParentId: id('z'),
+    });
+    expect(store.getContainerView(id('z'))?.childOrder).toEqual([id('a'), id('b'), id('c')]);
+  });
+
+  it.each(['z1', 'z2'] as const)(
+    'proposes a transfer without writing when only %s is controlled',
+    (controlled) => {
+      const { store, geometry } = twoZones();
+      const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry });
+      const commit = vi.fn();
+
+      applyMove(store, plan!, {
+        orderControlFor: (parent) => (parent === id(controlled) ? commit : undefined),
+      });
+
+      expect(commit).toHaveBeenCalledWith(
+        controlled === 'z1' ? [id('a')] : [id('b'), id('c'), id('d')],
+        { movedId: id('b'), fromParentId: id('z1'), toParentId: id('z2') },
+      );
+      expect(store.getParentTruth(id('b'))?.id).toBe(id('z1'));
+      expect(store.getContainerView(id('z2'))?.childOrder).toEqual([id('c'), id('d')]);
+    },
+  );
+});
 
 describe('resolveMove — within one parent', () => {
   it('right takes the index of the node it passes', () => {

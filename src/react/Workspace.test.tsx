@@ -35,7 +35,7 @@ const BOXES: Record<string, Box> = {
 
 /** jsdom lays nothing out, so each root answers with the box its id names, or
  *  with none while the workspace has it out of view. */
-function stubRects() {
+function stubRects(nestedFrame?: Box) {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
@@ -43,9 +43,11 @@ function stubRects() {
     const shown = this.getAttribute('data-workspace-state') === 'placed';
     const b = this.classList.contains('windease-workspace')
       ? FRAME
-      : id && shown
-        ? (BOXES[id] ?? { x: 0, y: 0, w: 0, h: 0 })
-        : { x: 0, y: 0, w: 0, h: 0 };
+      : this.classList.contains('nested-frame') && nestedFrame
+        ? nestedFrame
+        : id && shown
+          ? (BOXES[id] ?? { x: 0, y: 0, w: 0, h: 0 })
+          : { x: 0, y: 0, w: 0, h: 0 };
     return {
       x: b.x,
       y: b.y,
@@ -229,6 +231,29 @@ describe('<Workspace>', () => {
     expect(seam.style.left).toBe('198px');
     expect(seam.style.height).toBe('400px');
   });
+
+  it.each([
+    { overflowX: 'visible', width: '200', position: '198px' },
+    { overflowX: 'hidden', width: '160', position: '178px' },
+  ] as const)(
+    'measures a nested workspace root with overflow-x: $overflowX',
+    ({ overflowX, width, position }) => {
+      const store = build();
+      stubRects({ ...FRAME, w: 160 });
+      const { getByRole } = render(
+        <Provider store={store}>
+          <Workspace seams={SEAMS}>
+            <div className="nested-frame" style={{ overflowX }}>
+              <WorkspaceRoot id={SIDE} />
+            </div>
+            <WorkspaceRoot id={MAIN} />
+          </Workspace>
+        </Provider>,
+      );
+      expect(getByRole('separator').getAttribute('aria-valuenow')).toBe(width);
+      expect(getByRole('separator').style.left).toBe(position);
+    },
+  );
 
   it('updates the seam name when a root title changes without moving', () => {
     const store = build();
