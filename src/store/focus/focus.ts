@@ -26,17 +26,26 @@ export function focusNode(c: StoreCore, id: NodeId, departing?: NodeId): void {
   if (!target.focus) {
     throw new CapabilityMissingError(id, 'focus', 'focusNode');
   }
-  if (isDepartingFocus(c, id) || (target.focus.state === 'focused' && c.focusedId === id)) {
+  if (
+    isDepartingFocus(c, id) ||
+    (departing !== undefined && c.focusedId !== null) ||
+    (target.focus.state === 'focused' && c.focusedId === id)
+  ) {
     return;
   }
-  const raises = pendingRaises(c, id);
+  let raises = pendingRaises(c, id);
+  if (raises.length === 0 && c.focusedId !== null) {
+    // A synchronous blur listener can change the target's rank or parent.
+    if (!blurPrevious(c, id)) return;
+    raises = pendingRaises(c, id);
+  }
   if (raises.length === 0) {
     focusInner(c, id, departing);
     return;
   }
   c.store.transact(() => {
     focusInner(c, id, departing);
-    for (const [parentId, childId] of raises) {
+    for (const [parentId, childId] of pendingRaises(c, id)) {
       if (c.focusedId !== id) break;
       if (c.nodes.get(childId)?.membership?.parentId !== parentId) continue;
       if (childId !== id && !isDescendantOf(c, id, childId)) continue;
@@ -116,13 +125,17 @@ function raiseIn(c: StoreCore, parentId: NodeId, id: NodeId, departing?: NodeId)
   scheduleNotify(c);
 }
 
+function blurPrevious(c: StoreCore, id: NodeId): boolean {
+  if (c.focusedId === null || c.focusedId === id) return true;
+  c.store.blurAll();
+  // A synchronous blur listener may have moved focus itself.
+  return c.focusedId === null;
+}
+
 function focusInner(c: StoreCore, id: NodeId, departing?: NodeId): void {
-  if (isDepartingFocus(c, id)) return;
-  if (c.focusedId !== null && c.focusedId !== id) {
-    c.store.blurAll();
-    // A synchronous blur listener may have moved focus itself.
-    if (c.focusedId !== null) return;
-  }
+  // Succession starts with no focus. A transaction listener can choose one first.
+  if (departing !== undefined && c.focusedId !== null) return;
+  if (isDepartingFocus(c, id) || !blurPrevious(c, id)) return;
   if (
     isDepartingFocus(c, id) ||
     (departing !== undefined &&
@@ -181,6 +194,7 @@ export function observeFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['
     const reportPending = c.publisher.stageDirty(id, { machine: 'focus' });
     withFocusNotifications(c, () => {
       c.focusNotifications?.push(() => {
+        if (c.nodes.get(id)?.focus !== focus) return;
         c.store.events.emit('node.transitioned', { id, machine: 'focus', from, to });
         reportPending();
       });
