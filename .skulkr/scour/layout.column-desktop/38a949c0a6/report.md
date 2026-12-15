@@ -4,7 +4,7 @@ Repeated blind reviews of the area `layout.column-desktop` (6 files, 1642 lines)
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
+finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
 Not stopped yet. The next defect should cost about $0.19. `skulkr scour report layout.column-desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
@@ -45,7 +45,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         4 |        9 |       12.0 |    3.0 |    16.7% |       – |
 | all sources | Chao2     |        22 |       66 |       22.0 |   28.7 |    20.9% |       – |
 
 ## Defects

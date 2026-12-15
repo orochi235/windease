@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.workspace-focus` (8 files, 1161 lines)
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.15. `skulkr scour report react.workspace-focus` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.17. `skulkr scour report react.workspace-focus` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -28,6 +28,9 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  11 | codex  |        8 |   5 |       49 |  21 |  12 |       65.7 |   16.7 |    18.1% | $0.47 |    $0.10 |     3.0 |
 |  12 | codex  |        5 |   3 |       52 |  24 |  12 |       74.0 |   22.0 |    20.2% | $0.41 |    $0.10 |     2.6 |
 |  13 | codex  |        9 |   6 |       58 |  29 |  12 |       90.3 |   32.3 |    23.0% | $0.65 |    $0.11 |     4.4 |
+|  14 | codex  |        8 |   5 |       63 |  34 |  11 |      111.8 |   48.8 |    25.7% | $0.54 |    $0.11 |     3.5 |
+|  15 | codex  |        8 |   3 |       66 |  34 |  13 |      107.5 |   41.5 |    24.1% | $0.55 |    $0.11 |     3.6 |
+|  16 | codex  |        6 |   1 |       67 |  34 |  12 |      112.2 |   45.2 |    23.2% | $0.55 |    $0.12 |     3.1 |
 
 ## Estimates
 
@@ -36,7 +39,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        13 |       58 |       13.0 |   32.3 |    23.0% |       – |
+| codex       | Chao2     |         3 |       14 |       19.3 |    5.3 |    24.2% |       – |
+| all sources | Chao2     |        16 |       67 |       16.0 |   45.2 |    23.2% |       – |
 
 ## Defects
 
@@ -55,7 +59,7 @@ Each source's column counts the occasions that found the defect.
 | D9  | An outer handle-reorder source disables touch scrolling on a nested hold grip                                     | src/react/styles.css:132 (handle reorder touch-action rule)             |     1 |     3 | medium   |
 | D10 | Discarded preset renders leave their store nodes registered                                                       | src/react/useNodeBinding.ts:174 (registerWithOwner)                     |     1 |     5 | medium   |
 | D11 | Retrying an abandoned preset can either reject its own ID or inherit a stale node                                 | src/react/useNodeBinding.ts:196 (useNodeBinding)                        |     1 |     3 | medium   |
-| D12 | A preset's cleanup unregisters an imperative replacement with the same ID                                         | src/react/useNodeBinding.ts:266 (useNodeBinding)                        |     1 |     2 | medium   |
+| D12 | A preset's cleanup unregisters an imperative replacement with the same ID                                         | src/react/useNodeBinding.ts:266 (useNodeBinding)                        |     1 |     3 | medium   |
 | D13 | Strict Mode replay can rehome imperative children of a zone that stays mounted                                    | src/react/useNodeBinding.ts:268 (useNodeBinding)                        |     1 |     2 | medium   |
 | D14 | Gesture events can invoke callbacks from a suspended render                                                       | src/react/useGesture.ts:13 (useGesture)                                 |     1 |     3 | medium   |
 | D15 | Hiding and revealing a container can leave resize animation suppression stuck                                     | src/react/useSettle.ts:51 (useViewportResized)                          |     1 |     3 | low      |
@@ -69,7 +73,7 @@ Each source's column counts the occasions that found the defect.
 | D23 | An outer hold source's touch policy disables text selection on grips that belong to nested sources                | src/react/styles.css:143 (hold touch policy)                            |     4 |     5 | low      |
 | D24 | With a throttled store, JSX presets re-render in a loop until React hits its update-depth limit                   | src/react/useNodeBinding.ts:182 (useNodeBinding)                        |     4 |     5 | high     |
 | D25 | A valid numeric pin can throw if it is applied before the node's siblings have registered                         | src/react/useNodeBinding.ts:135 (useNodeBinding)                        |     4 |     3 | medium   |
-| D26 | When a child replaces the element behind a ref, the binding stays on the previous element                         | src/react/useContainerLayout.ts:104 (useElementBinding)                 |     4 |    10 | medium   |
+| D26 | When a child replaces the element behind a ref, the binding stays on the previous element                         | src/react/useContainerLayout.ts:104 (useElementBinding)                 |     4 |    13 | medium   |
 | D27 | Zooming a scrolling desktop makes its left and top overflow impossible to scroll to                               | src/react/useContainerLayout.ts:409 (scrollExtentStyle)                 |     4 |     4 | medium   |
 | D28 | A child's layout effect can release a gesture using the previous render's callbacks                               | src/react/useGesture.ts:20 (useGesture)                                 |     4 |     3 | medium   |
 | D29 | A strategy-provider render that React discards can reset a live container's view                                  | src/react/strategies.tsx:39 (StrategyRegistryProvider)                  |     4 |     1 | medium   |
@@ -80,7 +84,7 @@ Each source's column counts the occasions that found the defect.
 | D34 | Content sizing measures the wrong axis in vertical writing mode                                                   | src/react/styles.css:198 (measurement box rules)                        |     6 |     2 | low      |
 | D35 | A gesture can commit an updated target while the hook still exposes the old one                                   | src/react/useGesture.ts:47 (useGesture)                                 |     7 |     2 | medium   |
 | D36 | A suspended or discarded render reorders panels in the store using an order prop that never committed             | src/react/useNodeBinding.ts:162 (useNodeBinding)                        |     7 |     2 | medium   |
-| D37 | Replacing a JSX zone permanently drops separately mounted panels that still target its id                         | src/react/useNodeBinding.ts:159 (useNodeBinding)                        |     8 |     3 | medium   |
+| D37 | Replacing a JSX zone permanently drops separately mounted panels that still target its id                         | src/react/useNodeBinding.ts:159 (useNodeBinding)                        |     8 |     5 | medium   |
 | D38 | Removing a measured element leaves its last measured viewport published indefinitely                              | src/react/useContainerLayout.ts:191 (useContainerLayout)                |     9 |     3 | medium   |
 | D39 | A preset silently loses its binding when it is moved to a replacement store that already holds a node with its id | src/react/useNodeBinding.ts:230 (useNodeBinding)                        |     9 |     1 | low      |
 | D40 | A default (unzoomed) Zone clips the negative overflow its scroll wrapper exists to reveal                         | src/react/useContainerLayout.ts:436 (scrollExtentStyle)                 |     9 |     1 | medium   |
@@ -90,7 +94,7 @@ Each source's column counts the occasions that found the defect.
 | D44 | A zoomed workspace root stays confined to its old grid area                                                       | src/react/styles.css:190 (zoomed workspace root rule)                   |    10 |     1 | medium   |
 | D45 | When a zone is replaced, a panel it keeps can have its valid pin rejected                                         | src/react/useNodeBinding.ts:188 (useNodeBinding)                        |    11 |     1 | medium   |
 | D46 | A changing overflow margin can overwrite a margin the consumer set explicitly                                     | src/react/useContainerLayout.ts:460 (useOverflowOrigin)                 |    11 |     1 | medium   |
-| D47 | The documented inline reorder grip does not claim touch swipes                                                    | src/react/styles.css:137 (handle-only reorder scope)                    |    11 |     2 | medium   |
+| D47 | The documented inline reorder grip does not claim touch swipes                                                    | src/react/styles.css:137 (handle-only reorder scope)                    |    11 |     3 | medium   |
 | D48 | A workspace root's placement margin leaves gaps when it is zoomed                                                 | src/react/styles.css:190 (zoomed workspace root rule)                   |    11 |     1 | low      |
 | D49 | Rehoming publishes store moves for panels that JSX is about to destroy                                            | src/react/useNodeBinding.ts:211 (useNodeBinding)                        |    11 |     1 | medium   |
 | D50 | Replacing a preset strands its surviving grandchildren outside the store                                          | src/react/useNodeBinding.ts:248 (useNodeBinding teardown)               |    12 |     1 | medium   |
@@ -98,7 +102,16 @@ Each source's column counts the occasions that found the defect.
 | D52 | Handle-only touch reordering loses its touch-action policy in browsers without CSS @scope support                 | src/react/styles.css:134 (handle-only reorder touch styles)             |    12 |     1 | low      |
 | D53 | React gestures bypass the store's synchronous undo transaction check                                              | src/react/useGesture.ts:37 (useGesture)                                 |    13 |     1 | medium   |
 | D54 | A parent arrange lock set in the same commit arrives too late to block a child's pin                              | src/react/useNodeBinding.ts:310 (useNodeBinding)                        |    13 |     1 | medium   |
-| D55 | A retained JSX panel does not recover when its replacement parent is registered imperatively through the store    | src/react/useNodeBinding.ts:193 (useNodeBinding)                        |    13 |     1 | medium   |
+| D55 | A retained JSX panel does not recover when its replacement parent is registered imperatively through the store    | src/react/useNodeBinding.ts:193 (useNodeBinding)                        |    13 |     3 | medium   |
 | D56 | Custom resize seams leave settle animation enabled while the pointer is moving                                    | src/react/useSettle.ts:84 (useSettle)                                   |    13 |     1 | medium   |
 | D57 | Smooth-scrolling scrollers animate the overflow-origin correction, which has to land in the same frame            | src/react/useContainerLayout.ts:565 (useOverflowOrigin)                 |    13 |     1 | medium   |
 | D58 | When only some children re-render, the declared sibling order can end up reversed                                 | src/react/useNodeBinding.ts:282 (useNodeBinding)                        |    13 |     1 | low      |
+| D59 | An abandoned preset render leaves an entry in its parent's child registry                                         | src/react/useNodeBinding.ts:313 (useNodeBinding)                        |    14 |     1 | medium   |
+| D60 | A recovered binding keeps waiting on its old parent after a prop change                                           | src/react/useNodeBinding.ts:198 (useNodeBinding)                        |    14 |     2 | medium   |
+| D61 | Logical margins can trigger overflow-origin compensation for a margin the layout did not apply                    | src/react/useContainerLayout.ts:515 (useOverflowOrigin)                 |    14 |     3 | medium   |
+| D62 | A zoomed-out scrolling layout's scroll extent lets it scroll past its rendered content                            | src/react/useContainerLayout.ts:490 (scrollExtentStyle)                 |    14 |     1 | medium   |
+| D63 | Host positioning rules can keep a zoomed workspace root in normal flow                                            | src/react/styles.css:185 (zoomed workspace root rule)                   |    14 |     2 | medium   |
+| D64 | Recovering a retained container Panel can try to promote a record that does not exist                             | src/react/useNodeBinding.ts:300 (useNodeBinding)                        |    15 |     1 | medium   |
+| D65 | Initial fitting can paint at identity before the host subscription takes effect                                   | src/react/useContainerLayout.ts:210 (useDropContainerLayout)            |    15 |     1 | medium   |
+| D66 | Rehoming can lose its surviving child when an explicit child unmounts first                                       | src/react/useNodeBinding.ts:288 (useNodeBinding)                        |    15 |     1 | medium   |
+| D67 | A turned placement silently drops its collapse clipping                                                           | src/react/useContainerLayout.ts:436 (placedPaneStyle)                   |    16 |     1 | low      |
