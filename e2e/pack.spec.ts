@@ -43,6 +43,18 @@ const atOrigin = async (page: Page) =>
   (await placed(page)).filter((b) => b.x === 0 && b.y === 0).map((b) => b.id);
 
 test.describe('the Pack story drives the packers from config', () => {
+  test('boxes can extend past the dashed viewport outline', async ({ page }) => {
+    await openStory(page, `${STORY}&arg-strategy=shelf&arg-height=120`);
+    const viewport = page.locator('.pack-demo__viewport');
+    await expect(viewport).toHaveCSS('height', '120px');
+    expect(
+      await viewport.evaluate((element) => getComputedStyle(element, '::after').outlineStyle),
+    ).toBe('dashed');
+    await expect
+      .poll(async () => Math.max(...(await placed(page)).map((box) => box.y + box.h)))
+      .toBeGreaterThan(120);
+  });
+
   test('sort decides which box packs first', async ({ page }) => {
     await openStory(page, `${STORY}&arg-strategy=shelf`);
     await expect.poll(() => atOrigin(page)).toEqual(['box-1']);
@@ -126,17 +138,20 @@ test.describe('the Pack story drives the packers from config', () => {
 
   test('cols fixes the column count and widens the columns to fill the width', async ({ page }) => {
     const xs = async () => [...new Set((await placed(page)).map((b) => b.x))].sort((a, b) => a - b);
-    await openStory(page, `${STORY}&arg-strategy=column&arg-cols=3`);
+    await openStory(page, `${STORY}&arg-strategy=column&arg-columnSizing=count&arg-columnSize=3`);
     // (480 − 2·8) / 3 ≈ 154.7 wide: every box starts on one of three columns.
     await expect.poll(xs).toEqual([0, 163, 325]);
 
-    await openStory(page, `${STORY}&arg-strategy=column&arg-cols=3&arg-width=720`);
+    await openStory(
+      page,
+      `${STORY}&arg-strategy=column&arg-columnSizing=count&arg-columnSize=3&arg-width=720`,
+    );
     await expect.poll(xs).toEqual([0, 243, 485]);
   });
 
   test('justify places fixed-width columns in the width they leave', async ({ page }) => {
     const left = async () => Math.min(...(await placed(page)).map((b) => b.x));
-    const base = `${STORY}&arg-strategy=column&arg-columnWidth=100`;
+    const base = `${STORY}&arg-strategy=column&arg-columnSizing=width&arg-columnSize=100`;
     await openStory(page, base);
     await expect.poll(left).toBe(0);
     // Four columns of 100 and three gaps of 8 leave 56 of 480.
@@ -145,6 +160,23 @@ test.describe('the Pack story drives the packers from config', () => {
     await openStory(page, `${base}&arg-justify=end`);
     await expect.poll(left).toBe(56);
   });
+});
+
+test('the Pocket story fits the full dimension label inside its smallest boxes', async ({
+  page,
+}) => {
+  await openStory(page, 'pack--pocket');
+  const label = page.getByTestId('pocket-box').getByText('20×20', { exact: true });
+  await expect(label).toBeVisible();
+  expect(
+    await label.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const text = range.getBoundingClientRect();
+      return text.left >= box.left && text.right <= box.right && text.height <= box.height;
+    }),
+  ).toBe(true);
 });
 
 test('changing a control repacks the boxes', async ({ page }) => {

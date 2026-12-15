@@ -163,7 +163,7 @@
     sans-serif;
 }
 
-.wz-column .ws-zone {
+.wz-column__body {
   flex: 1 1 0;
   min-height: 0;
 }
