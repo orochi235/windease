@@ -35,6 +35,7 @@ function makeStore(): Store {
         id: zid,
       }),
     );
+    s.showNode(zid);
   }
   const seed: Array<[string, typeof LEFT, string]> = [
     ['left-a', LEFT, 'Alpha'],

@@ -49,6 +49,7 @@ function makeBoard(): Store {
       },
     }),
   );
+  s.showNode(BOARD);
   s.registerNode(
     createNode({
       kind: 'zone',
@@ -56,6 +57,7 @@ function makeBoard(): Store {
       container: { strategyId: 'inbox', config: { axis: 'y', gap: 8, padding: 8 } },
     }),
   );
+  s.showNode(INBOX);
   const add = (id: string, parentId: NodeId, placement: Record<string, unknown>) => {
     s.registerNode(
       createNode({

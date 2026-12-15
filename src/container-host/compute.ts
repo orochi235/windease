@@ -91,6 +91,7 @@ export function compute(s: HostState): ContainerLayout {
   if (
     preview &&
     !preview.split &&
+    !preview.insertOrder &&
     strategy.getDropPreview &&
     !insertionDissolvesTarget(s.store, s.parentId, preview.insertId as NodeId)
   ) {

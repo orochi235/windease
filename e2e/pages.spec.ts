@@ -87,6 +87,43 @@ test.describe('pages — flowed', () => {
     await expect(pageButton(page, 3, 3)).toBeVisible();
   });
 
+  test('a lone tile stays on its own page after a drop into unused room', async ({ page }) => {
+    await openStory(page, FLOWED);
+    const perPage = (await shown(page, 'tiles')).length;
+    const add = page.getByRole('button', { name: 'Add a tile' });
+    for (let n = 23; n < perPage * 2 + 1; n++) await add.click();
+    await pageButton(page, 3, 3).click();
+    const last = `tile-${perPage * 2 + 1}`;
+    const tile = await settledBox(node(page, last));
+    await dragMouse(
+      page,
+      centerOf(tile),
+      dropAt({ x: tile.x + tile.w * 2, y: tile.y + tile.h / 2 }),
+    );
+    await expect.poll(() => shown(page, 'tiles')).toEqual([last]);
+    await pageButton(page, 1, 3).click();
+    await expect.poll(async () => (await shown(page, 'tiles'))[0]).toBe('tile-1');
+  });
+
+  test('changing pages while holding a drag leaves the tile order untouched', async ({ page }) => {
+    await openStory(page, FLOWED);
+    const first = await shown(page, 'tiles');
+    const from = centerOf(await settledBox(node(page, 'tile-1')));
+    const to = centerOf(await settledBox(node(page, 'tile-3')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+    await expect(page.locator('[data-node-container="tiles"]')).toHaveAttribute(
+      'data-preview',
+      'true',
+    );
+    await page.keyboard.press('PageDown');
+    await expect(pageButton(page, 2, 2)).toHaveAttribute('aria-current', 'page');
+    await page.mouse.up();
+    await pageButton(page, 1, 2).click();
+    await expect.poll(() => shown(page, 'tiles')).toEqual(first);
+  });
+
   test('a tile dropped on page 2 lands before the tile it was dropped on', async ({ page }) => {
     await openStory(page, FLOWED);
     await pageButton(page, 2, 2).click();

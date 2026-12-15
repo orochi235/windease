@@ -110,6 +110,17 @@
    "at": "2026-12-14T21:55:14.594Z",
    "matcher": "claude-opus-5-5",
    "findings": 10
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5711185000000001,
+   "minutes": 3.0976833333333333,
+   "at": "2026-12-15T00:08:23.861Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -296,12 +307,14 @@
    "confidence": "sure",
    "sightings": [
     2,
-    9
+    9,
+    10
    ],
    "sources": {
     "codex": [
      2,
-     9
+     9,
+     10
     ]
    },
    "carried": {
@@ -1368,14 +1381,16 @@
     4,
     6,
     7,
-    8
+    8,
+    10
    ],
    "sources": {
     "codex": [
      4,
      6,
      7,
-     8
+     8,
+     10
     ]
    }
   },
@@ -1498,7 +1513,8 @@
     6,
     7,
     8,
-    9
+    9,
+    10
    ],
    "sources": {
     "codex": [
@@ -1506,7 +1522,8 @@
      6,
      7,
      8,
-     9
+     9,
+     10
     ]
    }
   },
@@ -1954,6 +1971,132 @@
      9
     ]
    }
+  },
+  {
+   "id": "D79",
+   "claim": "A controlled hover surface blocks drops that change only a nested stack",
+   "where": "src/dnd/DragEngine/accept/intent.ts:64 (checkIntent)",
+   "severity": "medium",
+   "scenario": "A controlled outer container holds an uncontrolled stack. Its drop resolver returns a stack intent onto a tab in the nested stack for a panel dragged from another root. The first intent check tests the outer container's order control and refuses. The commit would append only to the nested stack, leaving the outer child order exactly as declared.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "order ownership checked against the hover surface before resolving the destination",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "Acceptance sees a group that will dissolve instead of the child that replaces it",
+   "where": "src/dnd/DragEngine/accept/prospective.ts:45 (prospectiveItems)",
+   "severity": "medium",
+   "scenario": "A two-tab group created by stacking two panels sits in a root strip. Drag one tab into the root, leaving a hidden tab in the group. The root's visible-capacity check counts the visible group plus the incoming tab. The move would auto-unsplit the group, leaving only the incoming tab visible, so a root with accepts.max set to 1 wrongly refuses this drop. With a visible survivor, policies similarly see the group's ID and hints in place of the lifted tab's.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "departure projection handles empty-group pruning only",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "A lock set when the tear transaction begins leaves the tab partially floated",
+   "where": "src/dnd/DragEngine/commit/tear.ts:24 (dropTear)",
+   "severity": "medium",
+   "scenario": "A host listens for transaction.begin and sets lock.accept on the floating destination when the floatNode transaction starts. The tear passed the earlier permission check. The transaction writes the source's new preferred size and floating placement and can write the destination's state before moveNode checks the new lock and throws. The drag ends with the tab still in the stack and those writes still applied.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "float preflight runs before the transaction's synchronous begin listeners",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "Acceptance is shown the wrong order after pruning shifts a pinned sibling",
+   "where": "src/dnd/DragEngine/accept/prospective.ts:41 (prospectiveItems)",
+   "severity": "medium",
+   "scenario": "The destination's order is [G, A, B], B is pinned at index 2, and G is an auto-pruning group containing only the dragged panel D. An insert at the front first routes around B, producing [D, G, B, A]. Acceptance simply skips G and reports [D, B, A]. The store removes G and restores B to its pinned slot, producing [D, A, B]. An order-sensitive acceptance policy can refuse the order it would actually receive.",
+   "size": "function",
+   "cause": "the projected removal skips the store's pin settlement",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "A drop target inside a shadow root can lose to an enclosing target because depth is miscounted",
+   "where": "src/dnd/DragController.ts:106 (ancestorDepth)",
+   "severity": "low",
+   "scenario": "A host registers a regular outer drop surface and another surface at the top level of a nested web component's shadow root. Both contain the cursor and both accept. The inner surface's depth stops at the shadow root because parentElement is null there. The outer surface can therefore outrank it and take the drop even when the cursor is over the inner surface.",
+   "size": "function",
+   "cause": "depth traversal stops at shadow boundaries",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Cached tear sizing still scans the source tab list on every pointer sample",
+   "where": "src/dnd/DragEngine/commit/tear.ts:104 (tearSizeReader)",
+   "severity": "low",
+   "scenario": "Hover the floating ancestor of a large stack without a fixed tearSize. Even if that ancestor has only one child and the stack and its geometry stay unchanged, every acceptance sample reconstructs and filters the stack's full child list, then compares the visible children with the cached list. The first sample also runs the source strategy's full layout. The acceptance work therefore grows with the source tab count independently of the destination item count.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "expensive source geometry and cache validation run inside destination acceptance",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1999,7 +2142,7 @@
   "lines": 1914
  },
  "lines": 1171,
- "reviewAt": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+ "reviewAt": "109a39dffd56d0be531d03f9fa1b221fa5534bcb",
  "fixMoves": [
   {
    "run": 38,
@@ -2021,6 +2164,13 @@
    "from": "901abb43d6c674b4184e196cc54da3bf32509563",
    "to": "c370d59e14403b0ddf57b42aaed003189a138cb1",
    "changed": true
+  },
+  {
+   "run": 141,
+   "after": 9,
+   "from": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+   "to": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2031,6 +2181,15 @@
    "after": 9,
    "from": "c370d59e14403b0ddf57b42aaed003189a138cb1",
    "to": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+   "changed": true
+  },
+  {
+   "id": "D53",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "to": "109a39dffd56d0be531d03f9fa1b221fa5534bcb",
    "changed": true
   }
  ]

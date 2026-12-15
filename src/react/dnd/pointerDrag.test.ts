@@ -58,6 +58,31 @@ it('consumes the release click of a drag canceled by Escape', () => {
   }
 });
 
+it('suppresses a delayed touch release click without taking keyboard activation', () => {
+  vi.useFakeTimers();
+  const drag = controller();
+  const grip = document.createElement('button');
+  document.body.append(grip);
+  const clicked = vi.fn();
+  grip.addEventListener('click', clicked);
+  try {
+    const touch = { ...start, currentTarget: grip, pointerType: 'touch' };
+    trackPress(drag, A, touch, 4, { touchHold: { delay: 50 } });
+    vi.advanceTimersByTime(50);
+    expect(drag.state()?.draggingId).toBe(A);
+    fireEvent.pointerUp(grip, touch);
+    vi.advanceTimersByTime(250);
+    fireEvent.click(grip, { detail: 0 });
+    fireEvent.click(grip, { detail: 1 });
+    expect(clicked).toHaveBeenCalledOnce();
+    fireEvent.pointerDown(grip, touch);
+    fireEvent.click(grip, { detail: 1 });
+    expect(clicked).toHaveBeenCalledTimes(2);
+  } finally {
+    grip.remove();
+  }
+});
+
 it('suppresses the release click even when the drop resolver throws', () => {
   vi.useFakeTimers();
   const drag = controller();

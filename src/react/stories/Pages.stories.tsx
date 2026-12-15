@@ -24,6 +24,7 @@ import {
   type OverlayContext,
   Provider,
   StrategyRegistryProvider,
+  useDragController,
   useStore,
 } from '../index.js';
 import { PageDots } from './PageDots.js';
@@ -45,19 +46,21 @@ const TILES = asNodeId('tiles');
 /** The switcher's dots, and Page Up / Page Down to flip pages. */
 function PageBar({ layout }: { layout: OverlayContext }) {
   const { command } = layout;
+  const drag = useDragController();
   // Page Up / Page Down flip pages from anywhere but a form control, which has
   // its own use for them.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as Element | null)?.closest?.('select, input, textarea')) return;
-      if (e.key === 'PageDown') command({ type: 'next' });
-      else if (e.key === 'PageUp') command({ type: 'prev' });
-      else return;
+      const type = e.key === 'PageDown' ? 'next' : e.key === 'PageUp' ? 'prev' : undefined;
+      if (!type) return;
       e.preventDefault();
+      drag.cancel();
+      command({ type });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [command]);
+  }, [command, drag]);
   return <PageDots layout={layout} />;
 }
 
@@ -90,6 +93,7 @@ function makeDesktops(): Store {
       container: { strategyId: 'desktops', config: { pages: PAGES, bar: BAR } },
     }),
   );
+  s.showNode(DESK);
   s.registerNode(
     createNode({
       kind: 'zone',
@@ -97,6 +101,7 @@ function makeDesktops(): Store {
       container: { strategyId: 'inbox', config: { axis: 'y', fill: true, gap: 8, padding: 8 } },
     }),
   );
+  s.showNode(INBOX);
   const add = (id: string, parentId: NodeId, placement: Record<string, unknown>) => {
     s.registerNode(
       createNode({
@@ -188,6 +193,7 @@ function makeTiles(count: number): Store {
       },
     }),
   );
+  s.showNode(TILES);
   for (let i = 1; i <= count; i++) addTile(s, i);
   return s;
 }
@@ -201,6 +207,7 @@ function addTile(s: Store, n: number): void {
 /** A launcher drops a tile before the one under the cursor, reading rows and
  *  then columns; the built-in resolver reads one axis only. */
 function beforeTileUnder({ rects, point, visibleIndex }: DropIntentContext): DropIntent {
+  if (rects.length === 0) return { kind: 'reject' };
   const seam = rects.filter(
     ({ rect: r }) => r.y + r.h <= point.y || (r.y <= point.y && r.x + r.w <= point.x),
   ).length;

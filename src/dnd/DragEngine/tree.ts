@@ -95,26 +95,36 @@ export function wraps(world: Pick<DropWorld, 'store'>, intent: DropIntent): bool
  * Pins hold `childOrder` slots, so the check runs there and the answer is
  * counted back in rendered children.
  */
-export function landingIndexFor(
+export function landingPreviewFor(
   world: DropWorld,
   dragging: NodeId | undefined,
   targetId: NodeId,
   seam: number | undefined,
-): number | undefined {
+): { insertIndex?: number; insertOrder?: readonly NodeId[] } {
   const { store } = world;
   const order = store.getNodeTruth(targetId)?.container?.childOrder;
-  if (dragging === undefined || !order) return seam;
+  const ordinary = seam === undefined ? {} : { insertIndex: seam };
+  if (dragging === undefined || !order) return ordinary;
   const pinnedIndexOf = (id: NodeId) => store.getPinnedIndex(id);
-  if (!order.some((id) => id !== dragging && pinnedIndexOf(id) !== null)) return seam;
-  const spliced = order.filter((id) => id !== dragging);
+  if (!order.some((id) => id !== dragging && pinnedIndexOf(id) !== null)) return ordinary;
+  const incumbents = order.filter((id) => id !== dragging);
   const asked =
-    seam === undefined ? spliced.length : orderIndexOfSeam(store, targetId, dragging, seam);
-  const at = Math.max(0, Math.min(asked, spliced.length));
+    seam === undefined ? incumbents.length : orderIndexOfSeam(store, targetId, dragging, seam);
+  const at = Math.max(0, Math.min(asked, incumbents.length));
+  const spliced = [...incumbents];
   spliced.splice(at, 0, dragging);
-  const landed = placeRespectingPins(spliced, dragging, at, pinnedIndexOf).indexOf(dragging);
-  const back = landed === at ? seam : seamOfOrderIndex(store, targetId, dragging, landed);
-  if (back !== seam) trace('dnd', `hover ${targetId}: ${seam ?? 'append'} → ${back} (pinned)`);
-  return back;
+  const insertOrder = placeRespectingPins(spliced, dragging, at, pinnedIndexOf);
+  const landed = insertOrder.indexOf(dragging);
+  const insertIndex = landed === at ? seam : seamOfOrderIndex(store, targetId, dragging, landed);
+  if (insertIndex !== seam)
+    trace('dnd', `hover ${targetId}: ${seam ?? 'append'} → ${insertIndex} (pinned)`);
+  const reordered = insertOrder
+    .filter((id) => id !== dragging)
+    .some((id, i) => id !== incumbents[i]);
+  return {
+    ...(insertIndex !== undefined ? { insertIndex } : {}),
+    ...(reordered ? { insertOrder } : {}),
+  };
 }
 
 /** Where in `targetId`'s `childOrder` a drop at `seam` inserts. The one

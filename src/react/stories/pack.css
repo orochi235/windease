@@ -4,8 +4,28 @@
   padding-bottom: 2em;
 }
 
-.pack-demo__zone {
+.pack-demo__viewport {
+  position: relative;
+}
+
+.pack-demo__viewport::after {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
   outline: 1px dashed currentColor;
+  pointer-events: none;
+  content: "";
+}
+
+.pack-demo__size-label {
+  display: grid;
+  height: 100%;
+  place-content: center;
+  text-align: center;
+  font:
+    600 7px / 1 ui-monospace,
+    monospace;
+  white-space: nowrap;
 }
 
 .pack-demo__readout {

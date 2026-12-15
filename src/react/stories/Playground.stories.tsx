@@ -1,7 +1,7 @@
 export default { title: 'Playground' };
 
 import type { Story } from '@ladle/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   asNodeId,
   createNode,
@@ -38,6 +38,19 @@ const MAIN = asNodeId('main');
 const SIDEBAR = asNodeId('sidebar');
 const DOCK = asNodeId('dock');
 const MAIN_DOCK_GROUP = asNodeId('main-dock');
+/** Room for the controls and a drop area below them. */
+const MAIN_MIN_HEIGHT = 300;
+
+function sidebarFull(store: Store): boolean {
+  const config = store.getNodeTruth(SIDEBAR)?.container?.config as
+    | { maxItems?: number }
+    | undefined;
+  return (
+    config?.maxItems !== undefined &&
+    store.getChildren(SIDEBAR).filter((node) => node.lifecycle.state === 'visible').length >=
+      config.maxItems
+  );
+}
 
 function makeStore(): Store {
   const s = new Store();
@@ -50,6 +63,7 @@ function makeStore(): Store {
       id: ROOT,
     }),
   );
+  s.showNode(ROOT);
   s.registerNode(
     createNode({
       kind: 'panel',
@@ -57,6 +71,7 @@ function makeStore(): Store {
       id: MAIN,
       parentId: ROOT,
       meta: { title: 'Main' },
+      hints: { minSize: { w: 0, h: MAIN_MIN_HEIGHT } },
       container: { strategyId: 'grid', config: { cols: 2, gap: 8, padding: 8 } },
     }),
   );
@@ -136,6 +151,8 @@ function PlaygroundPanel({ node, store }: { node: Node; store: Store }) {
               type="button"
               className={`pg-panel-btn pg-panel-btn--pin${pinned ? ' is-active' : ''}`}
               title={pinned ? 'Unpin' : 'Pin'}
+              aria-label={pinned ? 'Unpin' : 'Pin'}
+              aria-pressed={pinned}
               disabled={!canPin || parentId === undefined}
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => {
@@ -154,6 +171,7 @@ function PlaygroundPanel({ node, store }: { node: Node; store: Store }) {
               type="button"
               className="pg-panel-btn pg-panel-btn--close"
               title="Close"
+              aria-label="Close"
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => {
                 event.stopPropagation();
@@ -180,9 +198,13 @@ export const Playground: Story = () => {
   }, [store]);
   const [snapText, setSnapText] = useState('');
   const counter = useRef({ panel: 2, widget: 2, tool: 2 });
+  const subscribe = useCallback((notify: () => void) => store.subscribe(notify), [store]);
+  const readSidebarFull = useCallback(() => sidebarFull(store), [store]);
+  const full = useSyncExternalStore(subscribe, readSidebarFull, readSidebarFull);
 
   const addPanel = useCallback(
     (zone: ReturnType<typeof asNodeId>, kind: 'panel' | 'widget' | 'tool') => {
+      if (zone === SIDEBAR && sidebarFull(store)) return;
       counter.current[kind] += 1;
       const n = counter.current[kind];
       const id = asNodeId(`${kind}-${n}`);
@@ -245,7 +267,12 @@ export const Playground: Story = () => {
                   <button type="button" onClick={() => addPanel(MAIN, 'panel')}>
                     + Panel → Main
                   </button>
-                  <button type="button" onClick={() => addPanel(SIDEBAR, 'widget')}>
+                  <button
+                    type="button"
+                    disabled={full}
+                    title={full ? 'Sidebar is full' : undefined}
+                    onClick={() => addPanel(SIDEBAR, 'widget')}
+                  >
                     + Widget → Sidebar
                   </button>
                   <button type="button" onClick={() => addPanel(DOCK, 'tool')}>

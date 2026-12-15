@@ -55,6 +55,7 @@ type RowStatus = 'pending' | 'published' | 'suppressed';
 
 interface BounceRow {
   id: number;
+  at: number;
   truth: string;
   status: RowStatus;
   detail: string;
@@ -95,7 +96,7 @@ function buildBounceStore(throttled: boolean, dwellMs: number): Store {
  */
 function resolveRows(
   rows: readonly BounceRow[],
-  event?: { heldMs: number; forced: boolean },
+  event?: { at: number; forced: boolean },
 ): BounceRow[] {
   let landed = -1;
   for (let i = rows.length - 1; i >= 0; i--) {
@@ -111,7 +112,8 @@ function resolveRows(
   // the demo. The suppressed count below is derived from the truth log,
   // which is the number this story is actually about.
   const suppressed = rows.filter((r, i) => r.status === 'pending' && i !== landed).length;
-  const parts = [event ? `held ${event.heldMs}ms` : 'published on notification'];
+  const elapsed = event && Math.max(0, Math.round(event.at - rows[landed]!.at));
+  const parts = [elapsed === undefined ? 'published on notification' : `held ${elapsed}ms`];
   if (suppressed > 0) parts.push(`${suppressed} suppressed`);
   if (event?.forced) parts.push('forced');
   const detail = parts.join(', ');
@@ -150,6 +152,7 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
       if (payload.id !== BOUNCE_PANEL || payload.machine !== 'lifecycle') return;
       const row: BounceRow = {
         id: nextRow.current++,
+        at: performance.now(),
         truth: payload.to,
         status: 'pending',
         detail: '',
@@ -162,8 +165,9 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
     const offPublished = throttled
       ? store.events.on('throttle.published', (payload) => {
           if (payload.id !== BOUNCE_PANEL) return;
+          const event = { at: performance.now(), forced: payload.forced };
           setOpensIn(null);
-          setRows((prev) => resolveRows(prev, payload));
+          setRows((prev) => resolveRows(prev, event));
         })
       : store.subscribe(() => setRows((prev) => resolveRows(prev)));
     return () => {
@@ -234,9 +238,9 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
         installed — transitions still flow through the publish pipeline, they just have no gate to
         wait behind. Turning <strong>throttled</strong> off builds the store with no{' '}
         <code>throttle</code> option at all, so it is the identity passthrough: published{' '}
-        <em>is</em> truth, <code>store.getPending()</code> is always <code>null</code>, and neither{' '}
-        <code>throttle.pending</code> nor <code>throttle.published</code> ever fires — which is why
-        the withheld banner below never appears in that mode.
+        <em>is</em> truth, <code>store.getPending(BOUNCE_PANEL)</code> is always <code>null</code>,
+        and neither <code>throttle.pending</code> nor <code>throttle.published</code> ever fires —
+        which is why the withheld banner below never appears in that mode.
       </p>
       <div className="throttling-toolbar">
         <button type="button" onClick={bounce} disabled={running || withheld}>
@@ -451,7 +455,7 @@ ColdStartFlood.args = {
 ColdStartFlood.argTypes = {
   throttled: { control: { type: 'boolean' } },
   notifyMs: { control: { type: 'range', min: 0, max: 200, step: 8 } },
-  staggerBatch: { control: { type: 'range', min: 1, max: 24, step: 1 } },
+  staggerBatch: { control: { type: 'range', min: 1, max: FLOOD_COUNT + 1, step: 1 } },
   staggerMs: { control: { type: 'range', min: 0, max: 400, step: 10 } },
 };
 

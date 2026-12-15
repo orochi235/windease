@@ -2,7 +2,7 @@ import { placementOf } from '../../../layout/placement-of.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { Size } from '../../../layout-types.js';
 import type { NodeId } from '../../../node.js';
-import { placeRespectingPins } from '../../../pinning.js';
+import { placeRespectingPins, preservePinsAfterRemoval } from '../../../pinning.js';
 import { orderIndexFor, wraps } from '../tree.js';
 import type { AcceptItem, DropCandidate, DropWorld } from '../types.js';
 
@@ -42,9 +42,18 @@ export function prospectiveItems(
   }
 
   const pruned = prunedChild(store, targetId, destination, draggingId);
+  if (pruned !== undefined && projected.includes(pruned)) {
+    const movedPin =
+      container?.allowsPinning && store.getPinnedIndex(draggingId) !== null
+        ? projected.indexOf(draggingId)
+        : -1;
+    projected = preservePinsAfterRemoval(
+      projected.filter((id) => id !== pruned),
+      (id) => (id === draggingId && movedPin >= 0 ? movedPin : store.getPinnedIndex(id)),
+    );
+  }
   const items: AcceptItem[] = [];
   for (const [index, id] of projected.entries()) {
-    if (id === pruned) continue;
     const child = store.getNodeTruth(id);
     if (child?.lifecycle.state !== 'visible') continue;
     const item = nodeToLayoutItem(child) as AcceptItem;

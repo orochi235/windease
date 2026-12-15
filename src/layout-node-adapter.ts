@@ -361,6 +361,37 @@ export function runStrategyForContainer<TState>(
       resolvedPreview = { ...resolvedPreview, insertIndex };
     }
     items = withPreviewItem(items, resolvedPreview);
+    let usedInsertOrder = false;
+    if (!resolvedPreview.cell && resolvedPreview.insertOrder) {
+      const byId = new Map(items.map((item) => [item.id, item]));
+      const requested = resolvedPreview.insertOrder.map((id) => id as NodeId);
+      const retained = requested.filter((id) => id === sourceId || position.has(id));
+      const order =
+        retained.length === requested.length
+          ? retained
+          : preservePinsAfterRemoval(retained, (id) => store.getPinnedIndex(id));
+      const ordered = order.flatMap((id) => {
+        const item = byId.get(id);
+        return item ? [item] : [];
+      });
+      // A hover can survive a change to the target's child list. Only use
+      // its full order while it still accounts for every live layout item.
+      if (ordered.length === items.length) {
+        items = ordered;
+        usedInsertOrder = true;
+        resolvedPreview = {
+          ...resolvedPreview,
+          insertIndex: items.findIndex((item) => item.id === insertId),
+        };
+        const gaps = new Map<string, number>();
+        let visibleBefore = 0;
+        for (const id of order) {
+          gaps.set(id, visibleBefore);
+          if (byId.has(id)) visibleBefore++;
+        }
+        hidden = hidden.map((item) => ({ ...item, before: gaps.get(item.id) ?? item.before }));
+      }
+    }
     const after = items.findIndex((item) => item.id === insertId);
     incoming = source?.membership?.parentId !== parentId && before === -1 && after !== -1;
     if (incoming && config.show === 'dropped') {
@@ -375,8 +406,8 @@ export function runStrategyForContainer<TState>(
         else config.activeId = selection.activeId;
       }
     }
-    reordered = before !== -1 && before !== after;
-    if (after !== -1 && (!resolvedPreview.cell || before === -1)) {
+    reordered = before !== -1 && (before !== after || usedInsertOrder);
+    if (!usedInsertOrder && after !== -1 && (!resolvedPreview.cell || before === -1)) {
       hidden = hidden.map((item) => {
         const gap = item.before - Number(before >= 0 && before < item.before);
         return { ...item, before: gap + Number((position.get(item.id as NodeId) ?? -1) >= slot) };
