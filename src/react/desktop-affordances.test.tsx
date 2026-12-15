@@ -91,10 +91,14 @@ describe('desktop affordances in <Container>', () => {
     const west = hit('desktop:resize:w:a');
     const east = hit('desktop:resize:e:a');
     const drag = hit('desktop:drag:a');
+    const controlsStart = Number.parseFloat(hit('desktop:close:a').style.left);
+    const westEnd = Number.parseFloat(west.style.left) + Number.parseFloat(west.style.width);
     expect(Number.parseFloat(west.style.left)).toBeLessThan(0);
+    expect(westEnd).toBe(12);
+    expect(westEnd).toBeLessThan(controlsStart);
     expect(
-      Number.parseFloat(west.style.left) + Number.parseFloat(west.style.width),
-    ).toBeLessThanOrEqual(Number.parseFloat(drag.style.left));
+      Number.parseFloat(drag.style.left) + Number.parseFloat(drag.style.width),
+    ).toBeGreaterThan(westEnd);
     expect(
       Number.parseFloat(east.style.left) + Number.parseFloat(east.style.width),
     ).toBeGreaterThan(40);
