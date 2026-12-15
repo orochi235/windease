@@ -1,7 +1,14 @@
 export default { title: 'Custom seam' };
 
 import type { Story } from '@ladle/react';
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, useMemo, useRef } from 'react';
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import {
   accessibleName,
   asNodeId,
@@ -88,6 +95,10 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   const store = useStore();
   const bury = affordance.bury;
   const bounds = affordance.bounds;
+  const paneIds = affordance.affects ?? (affordance.childId ? [affordance.childId] : []);
+  const paneNames = paneIds.map((id) => accessibleName(store, id as NodeId));
+  const label =
+    affordance.name ?? (paneNames.length ? `resize ${paneNames.join(' and ')}` : 'resize');
   const overshoot = useRef(0);
   const pointer = useRef<{ id: number; x: number; grip: HTMLDivElement } | null>(null);
   const unbind = useRef<(() => void) | null>(null);
@@ -113,7 +124,8 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     const travel = pointer ? affordance.buryTravel : undefined;
     const next = trackBury({
       bury,
-      overshoot: overshoot.current,
+      // Reversing in this unstepped strip moves the seam off its previous floor.
+      overshoot: overshoot.current * dx < 0 ? 0 : overshoot.current,
       delta: dx,
       atMin: bounds.atMin,
       atMax: bounds.atMax,
@@ -129,6 +141,19 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     gesture.offer(next.armed ? ((next.candidateId as NodeId | undefined) ?? null) : null);
   };
 
+  const latestMove = useRef(move);
+  useLayoutEffect(() => {
+    latestMove.current = move;
+  });
+  const samplePointer = ({ pointerId, clientX }: Pick<PointerEvent, 'pointerId' | 'clientX'>) => {
+    const activePointer = pointer.current;
+    if (!activePointer || pointerId !== activePointer.id) return;
+    const dx = clientX - activePointer.x;
+    if (dx === 0) return;
+    activePointer.x = clientX;
+    latestMove.current(dx, true);
+  };
+
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || pointer.current !== null) return;
     if (gesture.state().active) gesture.cancel('pointer start');
@@ -139,7 +164,19 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     const targetWindow = e.currentTarget.ownerDocument.defaultView;
     const offRelease = watchRelease(
       e.pointerId,
-      { up: () => gesture.release(), cancel: () => gesture.cancel('pointercancel') },
+      {
+        up: (event) => {
+          let sampled = false;
+          try {
+            samplePointer(event);
+            sampled = true;
+          } finally {
+            if (sampled) gesture.release();
+            else gesture.cancel('release sample failed');
+          }
+        },
+        cancel: () => gesture.cancel('pointercancel'),
+      },
       { targetWindow },
     );
     const offEscape = cancelOnEscape(() => gesture.cancel('escape'), targetWindow);
@@ -147,14 +184,6 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
       offRelease();
       offEscape();
     };
-  };
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const activePointer = pointer.current;
-    if (!activePointer || e.pointerId !== activePointer.id) return;
-    const dx = e.clientX - activePointer.x;
-    if (dx === 0) return;
-    activePointer.x = e.clientX;
-    move(dx, true);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const dx = e.key === 'ArrowLeft' ? -KEY_STEP : e.key === 'ArrowRight' ? KEY_STEP : 0;
@@ -188,9 +217,9 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
       aria-valuenow={bounds ? Math.round(bounds.valueNow) : undefined}
       aria-valuemin={bounds ? Math.round(bounds.valueMin) : undefined}
       aria-valuemax={bounds ? Math.round(bounds.valueMax) : undefined}
-      aria-label={`resize ${affordance.id}`}
+      aria-label={label}
       onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
+      onPointerMove={samplePointer}
       onLostPointerCapture={(e) => {
         if (pointer.current?.id === e.pointerId) gesture.cancel('lost pointer capture');
       }}
