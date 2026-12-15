@@ -50,6 +50,9 @@ section below.
   hosts can supply the optional `GeometrySource.isCollapsed` method.
 - Custom hosts can report a withheld pane with `GeometrySource.isPlaced`.
   Keyboard navigation skips its subtree while descendant measurements clear.
+- Insert previews clear the source’s old grid cell, retain a survivor’s
+  new page after a group dissolves, and avoid drawing a drop in a destination
+  that will disappear.
 - Focus succession stays on the active page in assigned page layouts. A
   strategy can report visible children with optional `shownChildren`.
 - Workspace seams respect mounted roots, initial size limits, and live

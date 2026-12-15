@@ -3,15 +3,136 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { orderIndexOfSeam } from './dnd/seamIndex.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { pageStrategy } from './layout/page.js';
 import { shelfStrategy } from './layout/shelf.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { runStrategyForContainer } from './layout-node-adapter.js';
-import type { LayoutPreview } from './layout-types.js';
+import type { LayoutPreview, LayoutStrategy } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 
 describe('runStrategyForContainer — preview', () => {
+  it.each([false, true])(
+    'keeps the committed layout when the insertion target will dissolve (fast: %s)',
+    (fast) => {
+      const store = new Store();
+      const root = asNodeId('root');
+      const target = asNodeId('target');
+      const group = asNodeId('group');
+      const pane = asNodeId('pane');
+      const container = { strategyId: 'strip', config: { fill: true } };
+      store.registerNode(createNode({ id: root, container }));
+      store.registerNode(
+        createNode({ id: target, parentId: root, container: { ...container, autoUnsplit: true } }),
+      );
+      store.registerNode(
+        createNode({ id: group, parentId: target, container: { ...container, autoPrune: true } }),
+      );
+      store.registerNode(createNode({ id: pane, parentId: group }));
+      for (const node of [root, target, group, pane]) store.showNode(node);
+      let fastCalls = 0;
+      const strategy: LayoutStrategy<void> = fast
+        ? {
+            ...stripStrategy,
+            getDropPreview() {
+              fastCalls++;
+              return { accepted: true, placements: new Map() };
+            },
+          }
+        : stripStrategy;
+      const host = new ContainerHost(store, target, new Map([['strip', strategy as never]]));
+      host.setViewport({ w: 300, h: 100 });
+      host.setPreview({ insertId: pane, insertIndex: 0, cursor: { x: 30, y: 30 } });
+
+      expect(host.layout().isPreview).toBe(false);
+      expect(host.layout().placements.has(pane)).toBe(false);
+      expect(host.layout().placements.has(group)).toBe(true);
+      expect(fastCalls).toBe(0);
+
+      store.moveNode(pane, target, 0);
+      expect(store.getNodeTruth(target)).toBeUndefined();
+      expect(store.getParentTruth(pane)?.id).toBe(root);
+      host.destroy();
+    },
+  );
+
+  it('previews the surviving pane on the page its old group occupied', () => {
+    const store = new Store();
+    const parent = asNodeId('paged');
+    const group = asNodeId('group');
+    const source = asNodeId('source');
+    const survivor = asNodeId('survivor');
+    const config = { bar: 0, inner: { fill: true } };
+    const strategy = pageStrategy(stripStrategy);
+    const innerConfig = { strategyId: 'strip', config: { fill: true } };
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'page', config } }));
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: parent,
+        container: { ...innerConfig, autoUnsplit: true },
+      }),
+    );
+    store.registerNode(createNode({ id: source, parentId: group }));
+    store.registerNode(createNode({ id: survivor, parentId: group, placement: { page: 1 } }));
+    for (const node of [parent, group, source, survivor]) store.showNode(node);
+    const host = new ContainerHost(store, parent, new Map([['page', strategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    host.setPreview({ insertId: source, insertIndex: 1, cursor: { x: 200, y: 25 } });
+
+    const preview = host.layout();
+
+    store.moveNode(source, parent, 1);
+    host.setPreview(null);
+    const committed = host.layout();
+    expect(preview.placements.get(group)).toBeDefined();
+    expect(preview.placements.get(group)).toEqual(committed.placements.get(survivor));
+    expect(store.getPlacement(survivor)?.page).toBeUndefined();
+    host.destroy();
+  });
+
+  it('clears a same-parent insertion preview’s old cell for a custom layout', () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'custom', config: {} } }));
+    store.registerNode(
+      createNode({ id: a, parentId: parent, placement: { cell: { col: 0, row: 0 } } }),
+    );
+    store.registerNode(createNode({ id: b, parentId: parent }));
+    for (const node of [parent, a, b]) store.showNode(node);
+    const strategy: LayoutStrategy<void> = {
+      name: 'custom',
+      layout({ items }) {
+        return {
+          placements: new Map(
+            items.map(({ id, placement }, index) => {
+              const cell = placement?.cell as { col: number; row: number } | undefined;
+              return [id, { x: (cell?.col ?? index) * 50, y: 0, z: 0, w: 50, h: 100 }];
+            }),
+          ),
+          affordances: [],
+        };
+      },
+    };
+    const viewport = { w: 100, h: 100 };
+    const preview = runStrategyForContainer(store, parent, viewport, strategy, undefined, {
+      insertId: a,
+      insertIndex: 1,
+      cursor: { x: 75, y: 50 },
+    });
+
+    store.moveNode(a, parent, 1, { clearCell: true });
+
+    expect(preview.isPreview).toBe(true);
+    expect(preview.placements.get(a)?.x).toBe(50);
+    expect(preview.placements).toEqual(
+      runStrategyForContainer(store, parent, viewport, strategy, undefined).placements,
+    );
+  });
+
   it.each(['next', 'prev', 'first'] as const)(
     'previews the %s fallback when the active tab will prune',
     (fallback) => {
