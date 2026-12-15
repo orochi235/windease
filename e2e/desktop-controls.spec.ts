@@ -115,10 +115,10 @@ test.describe('desktop window controls', () => {
 
   test('close confirmation takes focus and keeps the original request', async ({ page }) => {
     await openStory(page, `${STORY}&arg-onClose=confirm`);
-    const notes = page.getByRole('button', { name: 'close notes' });
-    await notes.focus();
+    const mail = page.getByRole('button', { name: 'close mail' });
+    await mail.focus();
     await page.keyboard.press('Enter');
-    const prompt = page.getByRole('dialog', { name: 'Close notes?' });
+    const prompt = page.getByRole('dialog', { name: 'Close mail?' });
     await expect(prompt.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect
@@ -127,18 +127,18 @@ test.describe('desktop window controls', () => {
       )
       .toBe(true);
     // A programmatic click can issue another request even while the modal blocks input.
-    await page.locator('[data-affordance-hit="desktop:close:mail"]').evaluate((el) => {
+    await page.locator('[data-affordance-hit="desktop:close:notes"]').evaluate((el) => {
       (el as HTMLButtonElement).click();
     });
     await expect(prompt).toBeVisible();
-    await expect(page.getByTestId('confirm-mail')).toHaveCount(0);
+    await expect(page.getByTestId('confirm-notes')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(prompt).toBeHidden();
-    await expect(notes).toBeFocused();
+    await expect(mail).toBeFocused();
 
     await page.keyboard.press('Enter');
     await prompt.getByRole('button', { name: 'Close' }).click();
-    await expect(page.getByTestId('reopen-notes')).toBeFocused();
+    await expect(page.getByTestId('reopen-mail')).toBeFocused();
   });
 
   test('resize handles outside the clipped desktop leave the tab sequence', async ({ page }) => {
