@@ -30,6 +30,16 @@ function seeded(): { s: Store; z: NodeId; a: NodeId; b: NodeId; c: NodeId } {
 const order = (s: Store, parent: NodeId) => s.getContainerView(parent)?.childOrder ?? [];
 
 describe('Store.stackNodes', () => {
+  it('seeds a stack with its requested onto pane active', () => {
+    const { s, a, b } = seeded();
+    const stack = id('stack');
+
+    s.stackNodes(a, b, { id: stack, config: { activeId: b } });
+
+    expect(order(s, stack)).toEqual([b, a]);
+    expect(s.getContainerView(stack)?.config).toMatchObject({ activeId: b });
+  });
+
   it('does not move a replacement source into an existing stack', () => {
     const { s, z, a, b } = seeded();
     const stack = id('stack');

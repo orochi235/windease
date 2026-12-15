@@ -11,6 +11,59 @@ import { floatNode } from './tear.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
 describe('replacing a floating slot with a wrapper', () => {
+  it.each(['stack', 'splitInto', 'split'] as const)(
+    'discards a provisional %s when replacing its float slot throws',
+    (kind) => {
+      const store = new Store();
+      const root = asNodeId('root');
+      const source = asNodeId('source');
+      const target = asNodeId('target');
+      const wrapper = asNodeId('wrapper');
+      store.registerNode(createNode({ id: root, container: { strategyId: 'floats' } }));
+      store.registerNode(createNode({ id: source, parentId: root }));
+      store.registerNode(createNode({ id: target, parentId: root, placement: { floating: true } }));
+      store.showNode(source);
+      store.showNode(target);
+      const strategy = floatingStrategy(gridStrategy);
+      const hook = strategy.float!;
+      const host = new ContainerHost(
+        store,
+        root,
+        new Map([
+          [
+            'floats',
+            {
+              ...strategy,
+              float: {
+                ...hook,
+                replace: (args: Parameters<NonNullable<typeof hook.replace>>[0]) => {
+                  if (store.getContainerState(root) === 'unsupported')
+                    throw new Error('unsupported slot');
+                  return hook.replace?.(args);
+                },
+              },
+            } as never,
+          ],
+        ]),
+      );
+      host.setViewport({ w: 400, h: 300 });
+      store.events.on('node.registered', ({ id }) => {
+        if (id === wrapper) store.setContainerState(root, 'unsupported');
+      });
+      const wrap = () => {
+        if (kind === 'stack') store.stackNodes(source, target, { id: wrapper });
+        else if (kind === 'splitInto')
+          store.splitInto(source, target, { id: wrapper, axis: 'x', edge: 'end' });
+        else store.split(target, { direction: 'x', groupId: wrapper, newIds: [asNodeId('new')] });
+      };
+
+      expect(wrap).toThrow('unsupported slot');
+      expect(store.getNodeTruth(wrapper)).toBeUndefined();
+      expect(store.getChildrenTruth(root).map(({ id }) => id)).toEqual([source, target]);
+      host.destroy();
+    },
+  );
+
   it.each([
     ['split', false],
     ['split', true],
@@ -93,7 +146,9 @@ describe('replacing a floating slot with a wrapper', () => {
         h: 160,
       });
       expect(store.getContainerState(root)).not.toHaveProperty(['at', pane]);
-      expect(readFloatSizeRecord(store.getPlacement(wrapper))).toBeUndefined();
+      expect(readFloatSizeRecord(store.getPlacement(wrapper))).toMatchObject({
+        record: { wrote: { w: 240, h: 160 }, prior: { w: 120, h: 80 } },
+      });
       expect(store.getPlacement(pane)).not.toHaveProperty('floating');
       expect(readFloatSizeRecord(store.getPlacement(pane))).toBeUndefined();
       expect(store.getNodeTruth(pane)?.hints?.preferredSize).toEqual({ w: 120, h: 80 });
