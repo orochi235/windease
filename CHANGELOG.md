@@ -20,6 +20,12 @@ section below.
 
 ### Fixed
 
+- Strips keep rotated pane sizing through upright, report overflow from
+  negative gaps, and keep proportional panes free of fixed toolbar defaults.
+- Unplaced strips admit panes within the pixel tolerance and refuse drag
+  previews whose source is withheld. Strip drag and step sizing follow the
+  published limits, including full end-aligned overlap rows.
+
 - The `dnd` trace logs each drop refusal (`checkAccept …: REJECT`) once per
   drag for each target and reason, rather than on every pointer sample.
 
