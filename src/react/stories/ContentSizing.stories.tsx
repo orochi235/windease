@@ -144,6 +144,27 @@ export const GridStyledPanel: Story = () => {
   );
 };
 
+export const ContentSizedFlowZone: Story = () => (
+  <Provider>
+    <StrategyRegistryProvider strategies={STRATEGIES}>
+      <Zone strategyId="strip" config={{ axis: 'y' }} viewport={{ w: 240, h: 180 }} settleMs={0}>
+        <Zone
+          id={asNodeId('flow-palette')}
+          hints={{ render: 'flow', sizing: { h: 'content' } }}
+          style={{ display: 'flex', gap: 8 }}
+        >
+          <Panel id={asNodeId('swatch-a')} style={{ width: 80, height: 32 }}>
+            Left swatch
+          </Panel>
+          <Panel id={asNodeId('swatch-b')} style={{ width: 80, height: 32 }}>
+            Right swatch
+          </Panel>
+        </Zone>
+      </Zone>
+    </StrategyRegistryProvider>
+  </Provider>
+);
+
 const NOTE_ROW = asNodeId('note-row');
 const NOTE = asNodeId('note');
 const NOTE_CAP = { w: 140, h: 1000 };

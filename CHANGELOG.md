@@ -335,6 +335,13 @@ section below.
   container stay concealed.
 - A pane zoomed before placement control was enabled can restore when the host
   accepts the proposed placement bag.
+- Placed presets paint equal-depth panes in Store order and keep split shades
+  beside the panes they cover. Fitted Zones retain their grid and flex item
+  placement, and drop targeting reads the frame's paint depth.
+- Measured flow Zones retain their flex or grid layout. Store-owned flow panes
+  can be reordered with the keyboard, and flow-only Zones can declare a drop
+  axis. Presets rerun custom sorts after a Store swap and restore declared
+  pins when pinning becomes available again. Zone chrome follows its live kind.
 - Duplicate root renderers keep their child focus geometry with the active root.
 - The duel board keeps a card name and set's printed identity consistent across
   copies.
