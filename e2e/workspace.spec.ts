@@ -255,6 +255,23 @@ test.describe('workspace: roots the host lays out', () => {
     await expect.poll(heightOf(page, 'main')).toBe(480);
   });
 
+  test('a zoomed root neutralizes its class transform until it is restored', async ({ page }) => {
+    await openStory(page, STORY);
+    const main = root(page, 'main');
+    await page.addStyleTag({
+      content: '.class-transform-probe { transform: translateX(24px); scale: 0.9; }',
+    });
+    await main.evaluate((element) => element.classList.add('class-transform-probe'));
+    await expect(main).toHaveCSS('scale', '0.9');
+    await page.getByTestId('ws-zoom').click();
+    await expect(main).toHaveAttribute('data-workspace-state', 'zoomed');
+    await expect(main).toHaveCSS('transform', 'none');
+    await expect(main).toHaveCSS('scale', 'none');
+    await expect.poll(widthOf(page, 'main')).toBe(800);
+    await page.getByTestId('ws-zoom').click();
+    await expect(main).toHaveCSS('scale', '0.9');
+  });
+
   test('a zoomed root follows a responsive stylesheet height as the viewport shrinks', async ({
     page,
   }) => {

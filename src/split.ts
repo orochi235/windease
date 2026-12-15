@@ -36,12 +36,14 @@ import type { SplitInput, SplitStrict } from './split-types.js';
 import { assertStructuralChange, runStructuralChange, type StoreCore } from './store/core.js';
 import { type MutateOptions, STACK_STRATEGY_ID, type Store } from './store/index.js';
 import {
+  APPLY_DOCK_METADATA,
   type GroupReplacementMoveOptions,
   KEEP_REPLACED_SLOT_PARENT,
   REPLACE_GROUP_SLOT,
   type WrapperMoveOptions,
 } from './store/options.js';
 import { RESTORE_REPLACEMENT_SLOT } from './store-structure.js';
+import { prepareFloatWrap } from './tear.js';
 import { trace } from './trace.js';
 
 export type SplitMode = 'wrap' | 'flatten' | 'reconfigure';
@@ -251,6 +253,7 @@ function buildColumns(
   rows: number,
   extra: Record<string, unknown> | undefined,
   hints: NodeHints | undefined,
+  applyDockMetadata: ((id: NodeId) => void) | undefined,
 ): void {
   let cursor = 0;
   columnIds.forEach((columnId, col) => {
@@ -263,7 +266,7 @@ function buildColumns(
     store.showNode(columnId);
     for (let row = 0; row < rows; row += 1) {
       if (col === 0 && row === 0) {
-        moveIntoSplit(store, id, columnId);
+        moveIntoSplit(store, id, columnId, applyDockMetadata);
         continue;
       }
       const newId = newIds[cursor];
@@ -290,7 +293,12 @@ function buildColumns(
 }
 
 /** The wrapper owns the previous slot, including the pane's strategy-specific placement. */
-function moveIntoSplit(store: Store, id: NodeId, parentId: NodeId): void {
+function moveIntoSplit(
+  store: Store,
+  id: NodeId,
+  parentId: NodeId,
+  applyDockMetadata?: (id: NodeId) => void,
+): void {
   const membership = store.getNodeTruth(id)?.membership;
   const old = membership?.placement ?? {};
   const arrivalPlacement = Object.fromEntries(
@@ -300,6 +308,7 @@ function moveIntoSplit(store: Store, id: NodeId, parentId: NodeId): void {
   );
   const options: WrapperMoveOptions = {
     arrivalPlacement,
+    [APPLY_DOCK_METADATA]: applyDockMetadata,
     ...(membership ? { [KEEP_REPLACED_SLOT_PARENT]: new Set([membership.parentId]) } : {}),
   };
   store.moveNode(id, parentId, 0, options);
@@ -792,8 +801,13 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
   const placement = { ...(node?.membership?.placement ?? {}) };
   const pinned = store.getPinnedIndex(id);
   const selection = selectedSlot(store, parentId, id);
+  const floating = prepareFloatWrap(store, id, id, groupId, true);
   delete placement.pinned;
-  const outerHints = replacementSizingHints(node, input.strict);
+  if (floating.recordKey) delete placement[floating.recordKey];
+  const hintsForSlot = replacementSizingHints(node, input.strict);
+  const outerHints = floating.size
+    ? { ...hintsForSlot, preferredSize: floating.size }
+    : hintsForSlot;
 
   const outerConfig =
     input.direction === 'both'
@@ -821,6 +835,7 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
     selection.filter((key) => stillSelected.includes(key)),
   );
   const hints = strictHints(input.strict);
+  floating.replaceSlot?.();
 
   if (input.direction === 'both') {
     buildColumns(
@@ -832,9 +847,10 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
       input.into[1],
       input.config,
       hints,
+      floating.applyMetadata,
     );
   } else {
-    moveIntoSplit(store, id, groupId);
+    moveIntoSplit(store, id, groupId, floating.applyMetadata);
     for (const newId of input.newIds) {
       store.registerNode(
         createNode({
@@ -848,6 +864,7 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
       store.showNode(newId);
     }
   }
+  floating.release();
   store[RESTORE_REPLACEMENT_SLOT](parentId, groupId, order, at, pinned);
 
   trace(
