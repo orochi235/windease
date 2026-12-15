@@ -29,6 +29,16 @@ section below.
 
 ### Fixed
 
+- Keyboard navigation excludes withheld workspace roots and reads geometry
+  from the renderer that owns a pane. Offscreen content probes preserve the
+  pane's wrapping width.
+- Themed duel-board spells avoid ongoing effects, and rules about a card's own
+  attack or defense appear only on units.
+
+- Throttled stores keep published child order and pins consistent across staggered
+  registration and hydration, honor the notify window for subscriber edits, and
+  publish large grouped removals without repeatedly scanning the same group.
+
 - React drag previews follow the displayed panes during delayed publication and
   read current layout order. Wrapped and right-to-left flow tracks use the CSS
   insertion axis and direction. A new pointer drag samples the drop target as
