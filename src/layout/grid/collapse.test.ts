@@ -126,10 +126,12 @@ describe('gridStrategy and a collapsed child', () => {
     expect(r.placements.get('open')).toMatchObject({ x: 200, w: 100 });
   });
 
-  it('draws no track seam beside a collapsed column', () => {
+  it('only draws the boundary that can resize without changing a collapsed column', () => {
     const items = [at('a', 0, 0), at('b', 1, 0, shut()), at('c', 2, 0)];
     const r = run(items, { resizable: true, tracks: { cols: [100, 100, { share: 1 }] } });
-    expect(r.affordances.filter((a) => a.id.startsWith('track-'))).toEqual([]);
+    expect(r.affordances.filter((a) => a.id.startsWith('track-')).map((a) => a.id)).toEqual([
+      'track-x-0',
+    ]);
     const open = run([at('a', 0, 0), at('b', 1, 0), at('c', 2, 0)], {
       resizable: true,
       tracks: { cols: [100, 100, { share: 1 }] },

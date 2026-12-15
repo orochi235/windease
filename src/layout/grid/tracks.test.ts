@@ -276,6 +276,17 @@ describe('gridStrategy — track seams', () => {
     expect(configOf(s).tracks?.cols).toEqual([{ share: 0.5 }, { share: 1.5 }]);
   });
 
+  it.each([0.01, 1])('moves every keyboard step with initial shares of %s', (share) => {
+    const items = ids(2);
+    const store = storeWith(items, { resizable: true, tracks: { cols: [{ share }, { share }] } });
+    for (let step = 1; step <= 3; step++) {
+      drag(store, items, 'track-x-0', { dx: 8 }, 4000);
+      const out = run(items, configOf(store), 4000);
+      expect(rectOf(out, 'i0').w).toBeCloseTo(2000 + step * 8, 8);
+      expect(rectOf(out, 'i1').w).toBeCloseTo(2000 - step * 8, 8);
+    }
+  });
+
   it('stops a share seam at the right track floor', () => {
     const items = ids(2).map((item) => ({ ...item, hints: { minSize: { w: 40, h: 0 } } }));
     const options = {
@@ -298,6 +309,20 @@ describe('gridStrategy — track seams', () => {
     const start = seam(run(items, options, 300), 'track-x-0').rect.x + 2;
     drag(s, items, 'track-x-0', { point: { x: start + 20, y: 0 } }, 300);
     expect(seam(run(items, configOf(s), 300), 'track-x-0').rect.x + 2).toBe(start + 20);
+  });
+
+  it('accounts for the share track before a pointer-resized pixel track', () => {
+    const options = { resizable: true, tracks: { cols: [{ share: 1 }, 100, { share: 1 }] } };
+    const items = ids(3);
+    const store = storeWith(items, options);
+    const active = (config: Record<string, unknown>) =>
+      seam(run(items, config, 300), 'track-x-1').rect.x + 2;
+    expect(active(options)).toBe(200);
+    drag(store, items, 'track-x-1', { point: { x: 220, y: 0 } }, 300);
+    expect(configOf(store).tracks?.cols).toEqual([{ share: 1 }, 140, { share: 1 }]);
+    expect(active(configOf(store))).toBe(220);
+    drag(store, items, 'track-x-1', { point: { x: 205, y: 0 } }, 300);
+    expect(active(configOf(store))).toBe(205);
   });
 
   it('omits an interior pixel seam whose only share room lies before it', () => {
