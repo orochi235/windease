@@ -8,12 +8,11 @@ import { depart, land } from './strategy-calls.js';
  *  unsubscribe goes on `s.unsubs` for `destroy` to run. */
 export function wire(s: HostState): void {
   const store = s.store;
-  const parent = store.getNode(s.parentId);
-  s.containerRef = parent?.container;
-  let renderMode = parent?.hints?.render;
+  s.containerRef = store.getNode(s.parentId)?.container;
   s.unsubs.push(registerFocusStrategies(store, s.parentId, s.registry));
   let publishedChild = false;
   let wired = true;
+  let renderMode = store.getNode(s.parentId)?.hints?.render;
   s.unsubs.push(() => {
     wired = false;
   });
