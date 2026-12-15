@@ -207,6 +207,12 @@ section below.
 - Drop previews and acceptance keep locked groups in place and give lifted
   panes the same placement as the committed unsplit. Strict cell drops refuse
   panes whose requested span exceeds the destination grid.
+- Split previews keep the committed sibling order and held pins, preserve
+  measured content, and restore the docked size of a floated pane inside the
+  split. Filtered panes stay out of reorder previews.
+- Pointer release handles stopped events, canceled gestures preserve redo
+  when permission was already revoked, and a history equality callback can
+  start a transaction before the pending snapshot is written.
 - Split docks size a new tab wrapper from the pane's restored docked hints.
 - Floating and docking recheck current container state and use measured items
   when seeding placement. Docking carries a newer explicit resize with the pane.

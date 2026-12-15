@@ -82,7 +82,15 @@ export function compute(s: HostState): ContainerLayout {
 
   const sourceId = s.preview?.insertId as NodeId | undefined;
   const source = sourceId === undefined ? undefined : s.store.getNodeTruth(sourceId);
-  const projected = source && source.lifecycle.state !== 'visible' ? undefined : s.preview;
+  const projected =
+    source &&
+    (source.lifecycle.state !== 'visible' ||
+      (!s.preview?.split &&
+        source.membership?.parentId === s.parentId &&
+        s.includeChild &&
+        !s.includeChild(source)))
+      ? undefined
+      : s.preview;
   const departure =
     sourceId !== undefined && source?.membership && source.membership.parentId !== s.parentId
       ? projectDeparture(s.store, sourceId, s.parentId)
