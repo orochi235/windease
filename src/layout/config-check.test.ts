@@ -7,8 +7,10 @@ import {
   listOf,
   oneOrList,
 } from './config-check.js';
+import { floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid/index.js';
 import { compositeSpec } from './inner-config.js';
+import { pageStrategy } from './page.js';
 
 const SPEC: ConfigSpec = {
   axis: ['x', 'y'],
@@ -19,6 +21,18 @@ const SPEC: ConfigSpec = {
 };
 
 describe('checkStrategyConfig', () => {
+  it('reports ignored flat keys when an inner wrapper also declares inner', () => {
+    const strategy = floatingStrategy(pageStrategy(gridStrategy));
+    expect(
+      checkStrategyConfig(
+        strategy.name,
+        { pages: 4, inner: { pages: 2 } },
+        strategy.configSpec,
+        strategy.configConflicts,
+      ),
+    ).toEqual(["floating(page(grid)): config 'pages' is ignored when 'inner' is set"]);
+  });
+
   it('checks nested conflicts and keeps flat keys active when inner is malformed', () => {
     const strategy = compositeSpec(
       {},

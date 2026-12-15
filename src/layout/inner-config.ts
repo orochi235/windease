@@ -62,7 +62,7 @@ export function compositeSpec(
 ): { configSpec: ConfigSpec; configConflicts: ConfigConflict[] } {
   if (!inner) return { configSpec: own, configConflicts: [] };
   const innerSpec = inner.configSpec ?? {};
-  const flatOnly = Object.keys(innerSpec).filter((k) => !(k in own));
+  const flatOnly = Object.keys(innerSpec).filter((k) => k !== 'inner' && !(k in own));
   const conflicts = [
     ...flatOnly.map((key) => ({ kind: 'ignored' as const, key, when: ['inner'] })),
     ...(inner.configConflicts ?? []),

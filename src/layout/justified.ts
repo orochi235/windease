@@ -37,6 +37,7 @@ function fittingRows(
   capacity: number,
   gap: number,
   heightOf: (start: number, end: number, last: boolean) => number,
+  allowsHeight: (height: number) => boolean = () => true,
 ): number[] {
   const heights = new Array<number>(count + 1).fill(Number.POSITIVE_INFINITY);
   const previous = new Array<number>(count + 1).fill(0);
@@ -51,12 +52,17 @@ function fittingRows(
       const height = heightOf(i, j, false);
       if (!(height > 0)) break;
       const bottom = top + height;
-      if (fitsWithin(bottom, capacity) && bottom < heights[j]!) {
+      if (allowsHeight(height) && fitsWithin(bottom, capacity) && bottom < heights[j]!) {
         heights[j] = bottom;
         previous[j] = i;
       }
-      const lastBottom = top + heightOf(i, j, true);
-      if (fitsWithin(lastBottom, capacity) && (j > end || (j === end && lastBottom < minimum))) {
+      const lastHeight = heightOf(i, j, true);
+      const lastBottom = top + lastHeight;
+      if (
+        allowsHeight(lastHeight) &&
+        fitsWithin(lastBottom, capacity) &&
+        (j > end || (j === end && lastBottom < minimum))
+      ) {
         end = j;
         start = i;
         minimum = lastBottom;
@@ -202,11 +208,17 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
       bottom += gap;
     }
     if (bounded && (breaks.at(-1) ?? 0) < n) {
-      const fitting = fittingRows(n, container.h, gap, heightOf);
-      if ((fitting.at(-1) ?? 0) > (breaks.at(-1) ?? 0)) {
-        breaks = fitting;
-        last = fitting.at(-1)!;
-      }
+      const withinBand = fittingRows(
+        n,
+        container.h,
+        gap,
+        heightOf,
+        (height) => fitsWithin(minRowHeight, height) && fitsWithin(height, maxRowHeight),
+      );
+      const inBandCount = withinBand.at(-1) ?? 0;
+      const fitting = inBandCount < n ? fittingRows(n, container.h, gap, heightOf) : withinBand;
+      breaks = inBandCount === (fitting.at(-1) ?? 0) ? withinBand : fitting;
+      last = breaks.at(-1) ?? 0;
     }
 
     const placements = new Map<string, Rect>();
