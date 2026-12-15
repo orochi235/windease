@@ -60,6 +60,8 @@ section below.
 - Splitting a pane out of its own group keeps the validated target alive if a listener enables auto-pruning during wrapper registration.
 
 - Strict splits keep the parent strip’s sizing mode when checking pane floors.
+  They account for overlap, step rounding, and panes that collapse or are
+  hidden. Wrapping preserves tab and zoom changes made by departure listeners.
 
 - Sending focus or hide events directly to a registered node's machines now keeps the Store's focused pane and active tab in sync.
 
