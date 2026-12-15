@@ -52,10 +52,9 @@ jobs:
 
       - run: npm ci
 
-      # All three engines: the suite exists for pointer capture, which is where
-      # they disagree. Keep this list in step with playwright.config.ts projects.
+      # Chromium only; e2e-engines.yml runs all three nightly and on every tag.
       - name: Install browsers
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: npx playwright install --with-deps chromium
 
       # Starts Ladle itself via playwright.config.ts webServer.
       - name: E2E

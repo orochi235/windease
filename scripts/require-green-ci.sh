@@ -80,10 +80,10 @@ while :; do
   if [ "$SECONDS" -ge "$deadline" ]; then
     echo
     if [ "$status" = "none" ]; then
-      # CI is `on: push` to main only, so a tag pushed at a commit that never
-      # reached main has no run and never will.
+      # ci.yml runs on pushes to main only, so a tag pushed at a commit that
+      # never reached main has no run of it and never will.
       echo "FAIL: no $workflow run appeared for ${sha:0:7} within ${timeout}s."
-      echo "      CI runs on pushes to main — is this commit on main?"
+      echo "      Does $workflow run on this commit? ci.yml needs it on main."
     else
       echo "FAIL: $workflow at ${sha:0:7} was still '$status' after ${timeout}s."
     fi
