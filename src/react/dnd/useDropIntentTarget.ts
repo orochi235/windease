@@ -72,7 +72,7 @@ export interface DropIntentTargetOptions {
    *  A valid cell wins over an index. */
   cellAt?: ((point: Point, sourceId: NodeId) => LayoutCell | undefined) | undefined;
   /** Require a valid cell for arrivals, or for all moves including in-parent reorders. */
-  requireCell?: 'incoming' | 'all' | undefined;
+  requireCell?: boolean | 'all' | undefined;
   /** The ref to the element that scrolls this container's content. A ref, not
    *  an element: `.current` is null on the first render and the effect must
    *  read it when it runs. */
@@ -298,7 +298,7 @@ export function useDropIntentTarget(
             if (cell) return { kind: 'cell', cell };
             if (
               requireCell === 'all' ||
-              (requireCell === 'incoming' &&
+              (requireCell === true &&
                 store.getNodeTruth(sourceId)?.membership?.parentId !== parentId)
             ) {
               return { kind: 'reject' };
