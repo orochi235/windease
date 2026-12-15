@@ -4,6 +4,7 @@ import { stripStrategy } from '../layout/strip/index.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutStrategy, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
+import { preservePinsAfterRemoval } from '../pinning.js';
 import { isRecord } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
@@ -49,11 +50,16 @@ const fallbackStrategies: StrategyRegistry = new Map([
   [SPLIT_STRATEGY_ID, stripStrategy as never],
 ]);
 
+export interface FocusDeparture {
+  departing: NodeId;
+  removeSlot: boolean;
+}
+
 /** Children the strategy can show in the current or projected arrangement. */
 export function shownChildren(
   store: Store,
   parent: Node,
-  projection: { departing?: NodeId; order?: readonly NodeId[] } = {},
+  projection: Partial<FocusDeparture> & { order?: readonly NodeId[] } = {},
 ): ReadonlySet<NodeId> | undefined {
   const container = parent.container;
   if (!container || parent.hints?.render === 'flow') return undefined;
@@ -65,10 +71,22 @@ export function shownChildren(
   const { departing, order = container.childOrder } = projection;
   const omitted = departing === undefined ? undefined : new Set([departing]);
   const natural = host?.natural();
-  const items = order.flatMap((id) => {
+  const settlePins =
+    projection.removeSlot === true &&
+    container.allowsPinning &&
+    departing !== undefined &&
+    order.includes(departing);
+  const projected = settlePins
+    ? preservePinsAfterRemoval(
+        order.filter((id) => id !== departing),
+        (id) => store.getPinnedIndex(id),
+      )
+    : order;
+  const items = projected.flatMap((id, index) => {
     const child = id === departing ? undefined : store.getNodeTruth(id);
     if (child?.lifecycle.state !== 'visible') return [];
     const item = nodeToLayoutItem(child);
+    if (settlePins && typeof item.placement?.pinned === 'number') item.placement.pinned = index;
     const measured = natural?.get(id);
     if (measured && item.hints?.sizing) item.natural = measured;
     const held = resolveLiveCollapse({ store, id }, omitted);

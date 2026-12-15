@@ -22,6 +22,7 @@ export function succeedFocusLeaving(
   c: StoreCore,
   root: NodeId,
   reason: 'destroyed' | 'hidden',
+  removeSlot = false,
 ): void {
   const focused = c.focusedId;
   if (focused === null || !isWithin(c.store, focused, root)) return;
@@ -29,7 +30,7 @@ export function succeedFocusLeaving(
     trace('store', `focus successor: ${root} (${reason}) holds focused ${focused}`);
   c.focusDepartures.push(root);
   try {
-    succeedFocus(c, focused, reason, root);
+    succeedFocus(c, focused, reason, root, removeSlot);
   } finally {
     c.focusDepartures.pop();
   }
@@ -42,9 +43,11 @@ function succeedFocus(
   from: NodeId,
   reason: 'destroyed' | 'hidden' | 'moved',
   scope: NodeId = from,
+  removeSlot = false,
 ): void {
   if (c.focusedId !== from) return;
   const store = c.store;
+  const departure = { departing: scope, removeSlot };
   let chosen: NodeId | null | undefined;
   try {
     chosen = runStoreCallback(c, () => c.successorPolicy?.({ store, departing: from, reason }));
@@ -55,21 +58,21 @@ function succeedFocus(
   if (reason === 'hidden' && c.nodes.get(scope)?.lifecycle.state !== 'hidden') return;
   if (
     chosen != null &&
-    (isWithin(store, chosen, scope) || !isShownSuccessor(store, chosen, scope))
+    (isWithin(store, chosen, scope) || !isShownSuccessor(store, chosen, departure))
   ) {
     trace('store', `successor policy returned unusable ${chosen}, using built-in`);
     chosen = undefined;
   }
-  const candidate = chosen === undefined ? chooseSuccessor(store, scope) : chosen;
+  const candidate = chosen === undefined ? chooseSuccessor(store, scope, removeSlot) : chosen;
   if (c.focusedId === from) store.blurAll();
   // Blur listeners can remove, hide, or redirect focus before the candidate is applied.
   if (
     c.focusedId === null &&
     candidate !== null &&
     !isWithin(store, candidate, scope) &&
-    isShownSuccessor(store, candidate, scope)
+    isShownSuccessor(store, candidate, departure)
   ) {
-    focusNode(c, candidate, scope);
+    focusNode(c, candidate, departure);
   }
   const to = c.focusedId;
   store.events.emit('focus.successor', {

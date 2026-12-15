@@ -4,6 +4,7 @@ import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
+import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
@@ -39,6 +40,39 @@ describe('focus successor', () => {
     expect(s.focusedIdTruth).toBe(id('b'));
     expect(s.getContainerView(id('z'))?.childOrder).toEqual(['b', 'c']);
   });
+
+  it.each(['unregister', 'hide', 'retained destroy'] as const)(
+    'keeps focus on the visible pinned-stack tab after %s',
+    (operation) => {
+      const store = row(['editor', 'search', 'logs'], {
+        successorPolicy: () => id('search'),
+      });
+      const parent = id('z');
+      const editor = id('editor');
+      const search = id('search');
+      const logs = id('logs');
+      store.setStrategy(parent, 'stack');
+      store.setPinned(search, 1);
+      const host = new ContainerHost(store, parent, new Map([['stack', stackStrategy as never]]));
+      host.setViewport({ w: 300, h: 100 });
+      store.restoreFocus(editor);
+      expect([...host.layout().placements.keys()]).toEqual([editor]);
+      try {
+        if (operation === 'unregister') store.unregisterNode(editor);
+        else if (operation === 'hide') store.hideNode(editor);
+        else store.getNodeTruth(editor)?.lifecycle.send('destroy');
+
+        const successor = operation === 'unregister' ? logs : search;
+        expect(store.focusedIdTruth).toBe(successor);
+        expect([...host.layout().placements.keys()]).toEqual([successor]);
+        expect(store.getContainerView(parent)?.childOrder).toEqual(
+          operation === 'unregister' ? [logs, search] : [editor, search, logs],
+        );
+      } finally {
+        host.destroy();
+      }
+    },
+  );
 
   it('still raises a successor when its strategy keeps the pane shown', () => {
     const s = row(['a', 'b', 'c']);

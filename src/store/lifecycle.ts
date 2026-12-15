@@ -243,7 +243,7 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
     fallback(c, parentId, id, siblings, 'unregistered');
   }
   // Before the cascade, so the successor is chosen outside a subtree that still exists.
-  succeedFocusLeaving(c, id, 'destroyed');
+  succeedFocusLeaving(c, id, 'destroyed', true);
   const descendantIds: NodeId[] = [];
   if (node.container) {
     collectDescendants(c, id, descendantIds);
