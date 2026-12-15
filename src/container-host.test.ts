@@ -327,10 +327,26 @@ describe('ContainerHost', () => {
   });
 
   it('ignores a raise delivered to a desktop host already destroyed by a listener', () => {
-    const store = build();
-    store.setStrategy(Z, 'desktop');
+    const store = new Store();
+    store.registerNode(
+      createNode({
+        id: Z,
+        container: { strategyId: 'desktop', config: { raise: 'click', drag: true } },
+      }),
+    );
     const a = asNodeId('p1');
     const b = asNodeId('p2');
+    for (const id of [a, b]) {
+      store.registerNode(
+        createNode({
+          id,
+          parentId: Z,
+          kind: 'window',
+          hints: { preferredSize: { w: 100, h: 80 } },
+        }),
+      );
+      store.showNode(id);
+    }
     const removeListener = store.events.on('node.reordered', () => h.destroy());
     const h = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy() as never]]));
     h.setViewport({ w: 400, h: 400 });
