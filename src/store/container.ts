@@ -1,6 +1,6 @@
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
 import { resolveLock } from '../lock.js';
-import type { NodeId } from '../node.js';
+import type { LifecycleCap, NodeId } from '../node.js';
 import { isRecord, sameConfig } from '../same-config.js';
 import { trace } from '../trace.js';
 import {
@@ -12,12 +12,13 @@ import {
   scheduleNotify,
   stageContainerReplacement,
 } from './core.js';
-import { markPopulating } from './move/settle.js';
+import { arrivalConfig } from './move/arrival-config.js';
 import type { MutateOptions } from './options.js';
 import { clearChildPins } from './pins.js';
 import { getPinnedIndex } from './reads.js';
 
 const pendingStrategyResets = new WeakMap<StoreCore, Map<NodeId, () => void>>();
+const containerInstallations = new WeakMap<LifecycleCap, object>();
 
 function stageStrategyReset(c: StoreCore, id: NodeId, emit: () => void): () => void {
   let resets = pendingStrategyResets.get(c);
@@ -40,6 +41,16 @@ export function updateContainerConfig(
   patch: unknown,
   opts?: MutateOptions,
 ): void {
+  stageContainerConfig(c, id, patch, opts)?.();
+}
+
+/** Install config before announcing a structural operation that depends on it. */
+function stageContainerConfig(
+  c: StoreCore,
+  id: NodeId,
+  patch: unknown,
+  opts?: MutateOptions,
+): (() => void) | undefined {
   assertUnlocked(c, id, 'arrange', 'updateContainerConfig', opts);
   const node = requireNode(c, id);
   if (!node.container) {
@@ -72,11 +83,50 @@ export function updateContainerConfig(
   // Value equality, not reference: the merge branch always allocates, so a
   // host recomputing config from a ResizeObserver would otherwise emit and
   // notify on every tick that changed nothing.
-  if (sameConfig(next, from)) return;
+  if (sameConfig(next, from)) return undefined;
   const reportPending = stageContainerReplacement(c, id, (cap) => ({ ...cap, config: next }));
-  c.store.events.emit('container.configChanged', { id, from, to: next });
-  reportPending();
-  scheduleNotify(c);
+  return () => {
+    const live = c.nodes.get(id);
+    if (live?.lifecycle === node.lifecycle && live.container && live.container.config === next) {
+      c.store.events.emit('container.configChanged', { id, from, to: next });
+    }
+    reportPending();
+    scheduleNotify(c);
+  };
+}
+
+export function markPopulating(c: StoreCore, id: NodeId): void {
+  if (c.populating.size === 0) queueMicrotask(() => c.populating.clear());
+  c.populating.add(id);
+}
+
+/** Select the arriving child before exposing its new config to observers. */
+export function stageArrival(
+  c: StoreCore,
+  parentId: NodeId,
+  id: NodeId,
+  how: 'moved' | 'registered',
+  stacked = false,
+): (() => void) | undefined {
+  const child = c.nodes.get(id);
+  if (
+    child?.membership?.parentId !== parentId ||
+    child.lifecycle.state === 'hidden' ||
+    child.lifecycle.state === 'destroyed'
+  )
+    return undefined;
+  const container = c.nodes.get(parentId)?.container;
+  const config = container && arrivalConfig(container, id, stacked);
+  if (!config) return undefined;
+  if (how === 'registered' && c.populating.has(parentId)) {
+    trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
+    return undefined;
+  }
+  const report = stageContainerConfig(c, parentId, config, { force: true });
+  return () => {
+    report?.();
+    trace('store', `show: ${id} in ${parentId} (dropped)`);
+  };
 }
 
 export function setActiveChild(
@@ -109,6 +159,7 @@ export function setContainerState(
     throw new CapabilityMissingError(id, 'container', 'setContainerState');
   }
   if (node.container.state === state) return;
+  const installation = containerInstallations.get(node.lifecycle);
   // A strategy-change listener can install new state synchronously. Publish
   // the reset before reporting that nested state write.
   const reset = pendingStrategyResets.get(c)?.get(id);
@@ -116,7 +167,8 @@ export function setContainerState(
   const live = c.nodes.get(id);
   if (
     live?.lifecycle !== node.lifecycle ||
-    live.container?.strategyId !== node.container.strategyId
+    live.container?.strategyId !== node.container.strategyId ||
+    containerInstallations.get(node.lifecycle) !== installation
   )
     return;
   if (reset) assertUnlocked(c, id, 'arrange', 'setContainerState', opts);
@@ -140,6 +192,7 @@ export function setStrategy(
   const from = node.container.strategyId;
   if (from === strategyId) return;
   const priorState = node.container.state;
+  const installation = containerInstallations.get(node.lifecycle);
   c.nodes.set(id, {
     ...node,
     container: { ...node.container, strategyId, state: undefined },
@@ -152,7 +205,8 @@ export function setStrategy(
           const current = c.nodes.get(id);
           if (
             current?.lifecycle === node.lifecycle &&
-            current.container?.strategyId === strategyId
+            current.container &&
+            containerInstallations.get(node.lifecycle) === installation
           ) {
             c.store.events.emit('container.stateChanged', { id, from: priorState, to: undefined });
           }
@@ -206,6 +260,7 @@ export function removeContainer(c: StoreCore, id: NodeId, opts?: MutateOptions):
   if (Object.keys(to).length > 0) next.lock = to;
   else delete next.lock;
   c.nodes.set(id, next);
+  containerInstallations.set(node.lifecycle, {});
   c.populating.delete(id);
   const reportPending = c.publisher.stageDirty(id, { bypass: true });
   c.store.events.emit('container.removed', { id, strategyId });
