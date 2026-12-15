@@ -10,6 +10,7 @@ import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affo
 import type { DesktopConfig } from './desktop/config.js';
 import { desktopStrategy } from './desktop/index.js';
 import { flipAffordance, flipEvent, mirrorOf } from './desktop/mirror.js';
+import { layers } from './desktop/place.js';
 import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { shelfStrategy } from './shelf.js';
@@ -764,6 +765,31 @@ describe('projected desktop icons', () => {
     expect(r.affordances.filter((handle) => handle.reveal).map(({ reveal }) => reveal)).toEqual([
       { id: 'disk', direction: -1, threshold: 24 },
     ]);
+  });
+
+  it('reflects a horizontal drag reveal only when the icon layer mirrors X', () => {
+    const aff: Affordance = {
+      id: 'hidden',
+      kind: 'drag-x',
+      rect: { x: 0, y: 0, z: 0, w: 20, h: 20 },
+      reveal: { id: 'hidden', direction: 1, threshold: 24 },
+    };
+    expect(
+      flipAffordance(aff, mirrorOf({ iconFrom: 'top-right' }), CONTAINER).reveal?.direction,
+    ).toBe(-1);
+    expect(
+      flipAffordance(aff, mirrorOf({ iconFrom: 'bottom-left' }), CONTAINER).reveal?.direction,
+    ).toBe(1);
+  });
+
+  it('keeps projected icon flags under both placement keys', () => {
+    const { icons } = layers(
+      [{ id: 'w', meta: { minimized: true, size: { w: 500, h: 300 }, category: 'work' } }],
+      { minimize: 'icon' },
+      true,
+    );
+    expect(icons[0]?.meta).toEqual({ minimized: true, category: 'work' });
+    expect(icons[0]?.meta).toBe(icons[0]?.placement);
   });
 
   it('stores grid-track edits under the nested icon options', () => {
