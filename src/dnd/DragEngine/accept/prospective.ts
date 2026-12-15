@@ -2,9 +2,9 @@ import { projectDeparture } from '../../../drop-departure.js';
 import { placementOf } from '../../../layout/placement-of.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { Size } from '../../../layout-types.js';
-import type { NodeId } from '../../../node.js';
+import { asNodeId, type NodeId } from '../../../node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from '../../../pinning.js';
-import { orderIndexFor, wraps } from '../tree.js';
+import { isWithin, orderIndexFor, wraps } from '../tree.js';
 import type { AcceptItem, DropCandidate, DropWorld } from '../types.js';
 
 export interface PlacementProjection {
@@ -27,6 +27,17 @@ export function prospectiveItems(
   const order = [...(container?.childOrder ?? [])];
   const intent = drop?.intent;
   const wrap = intent !== undefined && wraps(world, intent);
+  const { removed, replacement } = projectDeparture(
+    store,
+    draggingId,
+    wrap ? undefined : destination,
+  );
+  if (wrap && (intent.kind === 'split' || intent.kind === 'stack')) {
+    const ontoId = asNodeId(intent.ontoId);
+    if (order.includes(ontoId)) {
+      return projectedWrapItems(world, order, draggingId, ontoId, removed, replacement, intent);
+    }
+  }
   const currentIndex = order.indexOf(draggingId);
   if (currentIndex !== -1) order.splice(currentIndex, 1);
   let projected = order;
@@ -42,11 +53,6 @@ export function prospectiveItems(
     }
   }
 
-  const { removed, replacement } = projectDeparture(
-    store,
-    draggingId,
-    wrap ? undefined : destination,
-  );
   const afterDeparture = projected.filter((id) => id === draggingId || !removed.has(id));
   if (afterDeparture.length !== projected.length) {
     const movedPin =
@@ -93,6 +99,82 @@ export function prospectiveItems(
       } else if (projection?.preferredSize) {
         item.hints = { ...item.hints, preferredSize: projection.preferredSize };
       }
+    }
+    items.push(item);
+  }
+  return items;
+}
+
+/** Use the actual wrapper's slot and placement while keeping its onto-id as
+ * the stable identifier for policies that run before a wrapper id exists. */
+function projectedWrapItems(
+  world: Pick<DropWorld, 'store' | 'naturalSizeOf'>,
+  original: NodeId[],
+  source: NodeId,
+  onto: NodeId,
+  departing: ReadonlySet<NodeId>,
+  replacement: ReturnType<typeof projectDeparture>['replacement'],
+  intent: { kind: 'split'; edge: 'start' | 'end' } | { kind: 'stack' },
+): AcceptItem[] {
+  const { store } = world;
+  const target = store.getNodeTruth(onto);
+  const inherited = { ...target?.membership?.placement };
+  const wrapperPin = store.getPinnedIndex(onto);
+  const orderAt = original.indexOf(onto);
+  let wrapper = asNodeId(`${onto}:wrap`);
+  while (original.includes(wrapper)) wrapper = asNodeId(`${wrapper}:`);
+  const pins = new Map<NodeId, number>();
+  for (const id of original) {
+    const pin = store.getPinnedIndex(id);
+    if (pin !== null) pins.set(id, pin);
+  }
+  const pinOf = (id: NodeId) => pins.get(id) ?? null;
+  let order = [...original, wrapper];
+  if (wrapperPin === null) order = placeRespectingPins(order, wrapper, orderAt, pinOf);
+  const remove = (removed: ReadonlySet<NodeId>) => {
+    const remaining = order.filter((id) => !removed.has(id));
+    if (remaining.length === order.length) return;
+    order = preservePinsAfterRemoval(remaining, pinOf);
+    for (const [index, id] of order.entries()) {
+      if (pins.has(id)) pins.set(id, index);
+    }
+  };
+  if ((intent.kind === 'split' && intent.edge === 'start') || isWithin(world, source, onto)) {
+    remove(departing);
+    remove(new Set([onto]));
+  } else {
+    remove(new Set([onto]));
+    remove(departing);
+  }
+  if (wrapperPin !== null) {
+    const held = Math.min(wrapperPin, order.length - 1);
+    order = placeRespectingPins(order, wrapper, held, (id) =>
+      pinOf(id) === held ? null : pinOf(id),
+    );
+    pins.set(wrapper, held);
+  }
+  const items: AcceptItem[] = [];
+  for (const [index, id] of order.entries()) {
+    if (id === wrapper) {
+      const item: AcceptItem = { id: onto };
+      if (wrapperPin === null) delete inherited.pinned;
+      else inherited.pinned = index;
+      if (Object.keys(inherited).length) item.placement = item.meta = inherited;
+      items.push(item);
+      continue;
+    }
+    const lifted = replacement?.group.id === id ? replacement.survivor : undefined;
+    const child = lifted ?? store.getNodeTruth(id);
+    if (child?.lifecycle.state !== 'visible') continue;
+    const item = nodeToLayoutItem(child) as AcceptItem;
+    const parent = lifted ? id : child.membership?.parentId;
+    if (parent !== undefined && item.hints?.sizing) {
+      const natural = world.naturalSizeOf?.(parent, child.id);
+      if (natural) item.natural = natural;
+    }
+    if (pins.has(id)) {
+      const placement = { ...placementOf(item), pinned: index };
+      item.placement = item.meta = placement;
     }
     items.push(item);
   }

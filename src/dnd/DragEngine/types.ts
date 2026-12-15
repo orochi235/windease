@@ -155,7 +155,7 @@ export interface DragEngineOptions {
   splitConfig?: Record<string, unknown>;
 }
 
-export type Listener = (state: DragState | null) => void;
+export type Listener = (state: DragState | null) => unknown;
 
 /** A hover before the accept check has answered: where the drop would land. */
 export type DropCandidate = Omit<NonNullable<DragState['hover']>, 'accepted'> & {

@@ -13,6 +13,7 @@ import { layoutBeforePreview, permitsLiveReveal } from '../container-host/host.j
 import type {
   Affordance,
   FitMode,
+  LayoutCell,
   LayoutEvent,
   LayoutPreview,
   MutateOptions,
@@ -79,10 +80,7 @@ export interface ContainerLayout extends HostLayout {
   ) => void;
   /** The empty cell under a layout-pixel point, for a drop to a cell. See
    *  `ContainerHost.cellAt`. */
-  cellAt: (
-    point: { x: number; y: number },
-    sourceId?: NodeId,
-  ) => { col: number; row: number } | undefined;
+  cellAt: (point: { x: number; y: number }, sourceId?: NodeId) => LayoutCell | undefined;
   /**
    * Track `el`'s scroll offset for this container. Returns a teardown. See
    * `ContainerHost.observeScroll` — `el` is the element that actually scrolls,

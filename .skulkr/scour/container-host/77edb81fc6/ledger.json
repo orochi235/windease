@@ -112,6 +112,28 @@
    "at": "2026-12-15T01:41:00.031Z",
    "matcher": "claude-opus-5-5",
    "findings": 11
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5819109,
+   "minutes": 3.4901666666666666,
+   "at": "2026-12-15T04:05:31.879Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5508892,
+   "minutes": 3.411216666666667,
+   "at": "2026-12-15T04:08:57.486Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
   }
  ],
  "defects": [
@@ -1899,11 +1921,17 @@
    "where": "src/container-host.ts:679 (writePlacement)",
    "severity": "medium",
    "scenario": "Start an overshoot-hide seam gesture, which captures the row's original sizes, then move one of the captured siblings to another container while keeping the victim and its seam in place. If the moved sibling's size changed, committing the hide asks writePlacement to restore it. The host patches that sibling in its new parent, even though the capture describes its old row. The regular proposal path already checks current membership before applying patches.",
-   "size": "function",
+   "size": "design",
    "cause": "direct gesture writes omit the child membership check",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   },
    "carried": {
     "area": "core.containers",
     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
@@ -1911,7 +1939,11 @@
     "sightings": [
      5
     ]
-   }
+   },
+   "firstOccasion": 10,
+   "fix": [
+    "src/store/patches.ts"
+   ]
   },
   {
    "id": "D78",
@@ -1929,13 +1961,17 @@
    "sightings": [
     7,
     8,
-    9
+    9,
+    10,
+    11
    ],
    "sources": {
     "codex": [
      7,
      8,
-     9
+     9,
+     10,
+     11
     ]
    }
   },
@@ -1943,7 +1979,7 @@
    "id": "D79",
    "claim": "Affordance dispatch uses the live strategy together with stale published geometry",
    "where": "src/container-host/strategy-calls.ts:60 (dispatchAffordance)",
-   "severity": "medium",
+   "severity": "high",
    "scenario": "With store throttling enabled, switch a strip from horizontal to vertical and dispatch a seam gesture before publication → the host selects the live vertical config for the reducer but finds the affordance using the published horizontal config in runStrategyForContainer. The legality check and gesture context can describe a different seam from the one being changed.",
    "fix": [
     "src/container-host/state.ts",
@@ -1955,12 +1991,16 @@
    "firstOccasion": 7,
    "sightings": [
     7,
-    9
+    9,
+    10,
+    11
    ],
    "sources": {
     "codex": [
      7,
-     9
+     9,
+     10,
+     11
     ]
    }
   },
@@ -2003,13 +2043,15 @@
    "sightings": [
     7,
     8,
-    9
+    9,
+    10
    ],
    "sources": {
     "codex": [
      7,
      8,
-     9
+     9,
+     10
     ]
    }
   },
@@ -2071,12 +2113,14 @@
    "firstOccasion": 8,
    "sightings": [
     8,
-    9
+    9,
+    11
    ],
    "sources": {
     "codex": [
      8,
-     9
+     9,
+     11
     ]
    }
   },
@@ -2084,18 +2128,22 @@
    "id": "D85",
    "claim": "A chrome padding change made through an ancestor class does not re-measure the pane, leaving its natural size stale",
    "where": "src/container-host/dom.ts:109 (observeNatural)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "A content-sized pane has content-box chrome with a fixed content width and padding from a theme class on an ancestor. Toggle that class to increase padding while the content dimensions stay constant. The default chrome ResizeObserver observes the content box, and the mutation observer only watches the chrome element's own attributes. Neither reports the change, so the last natural width excludes the added padding.",
-   "size": "line",
+   "size": "function",
    "cause": "chrome observation uses the box that excludes chrome decoration",
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8
+    8,
+    10,
+    11
    ],
    "sources": {
     "codex": [
-     8
+     8,
+     10,
+     11
     ]
    }
   },
@@ -2185,6 +2233,211 @@
      9
     ]
    }
+  },
+  {
+   "id": "D90",
+   "claim": "After a view change, pointer-driven layouts keep using the previous view transform",
+   "where": "src/container-host/host.ts:159 (ContainerHost.setView)",
+   "severity": "medium",
+   "scenario": "Keep the pointer over a pointer-driven container while its view changes from scale 1 to scale 2 around the same origin, for example after a fit frame resize. A screen offset of 80px should now reach the strategy as 40 layout pixels. setView republishes only the transform, and the DOM pointer adapter waits for a pointer or scroll event, so the strategy continues using 80 until that event.",
+   "fix": [
+    "src/container-host/dom.ts",
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "pointer projection is not refreshed after a view change",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "A cell preview can keep a displacement priority that no longer applies after the preview is updated",
+   "where": "src/container-host/inputs.ts:60 (setPreview)",
+   "severity": "medium",
+   "scenario": "Preview a grid drop in a compact-up, displacing grid, then raise a competing child's cell priority while the pointer stays in the same cell. Grid cell hit-testing now returns a higher priority for the incoming drop. Passing that refreshed preview with the same cursor and cell coordinates is deduplicated, leaving the preview able to lose its target cell to the competitor even though the drop displaces it.",
+   "size": "line",
+   "cause": "preview equality omits cell priority",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "The typed ContainerHost.cellAt signature does not expose displacement priority to callers",
+   "where": "src/container-host/host.ts:267 (ContainerHost.cellAt)",
+   "severity": "low",
+   "scenario": "A headless grid binding uses cellAt for a compact-up, displacing drop and wants to retain the cell's priority in its own drag state or encode it explicitly on commit. The strategy returns a LayoutCell with priority and the host forwards it at runtime, but reading cell.priority fails to typecheck against the host's declared return type. The public return type should expose the same LayoutCell that the strategy produces.",
+   "fix": [
+    "src/container-host/strategy-calls.ts",
+    "src/react/useContainerLayout.ts",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "design",
+   "cause": "narrowed cell result type discards a declared result field",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "The collapse cache can collide when a different empty group becomes the open one",
+   "where": "src/container-host/inputs.ts:100 (collapseKey)",
+   "severity": "low",
+   "scenario": "A strip contains empty groups whose caller-assigned IDs are `a`, `b` and `a:0;b`. With a collapse policy that returns extent 0 for empty groups a drag cannot enter, change the drag so that the first layout holds only a and b closed and the next holds only a:0;b closed. Both results encode as `a:0;b:0;`. The second drag leaves the old closed groups on screen because setDrag sees the same key.",
+   "size": "function",
+   "cause": "delimiter-based cache key includes unescaped node IDs",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "A lock set by a transaction-begin listener does not stop a pending seam resize from being written",
+   "where": "src/container-host/placement.ts:139 (applyPlacements)",
+   "severity": "medium",
+   "scenario": "A host switches a strip to read-only in a synchronous transaction.begin listener, setting the parent's arrange lock or a pane's resize lock. Dragging a seam that writes two extents still writes both because the resize preflight ran before the event and the patch loop forces the writes. The resize should honor the lock in effect before its first write.",
+   "size": "function",
+   "cause": "preflight precedes transaction.begin and writes bypass lock checks",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "Flow containers still execute strategy commands that should be hidden",
+   "where": "src/container-host/strategy-calls.ts:148 (command)",
+   "severity": "medium",
+   "scenario": "Change an assigned-page container to flow while it retains a measured viewport and send the same next-page shortcut. The page strategy still changes persisted state even though flow currently owns its arrangement and suppresses strategy layout and affordance dispatch. Switching back to placed mode unexpectedly shows a different page.",
+   "size": "line",
+   "cause": "command path omits the flow-mode guard",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "An attached flow host runs the dormant strategy's landing hook on arrival",
+   "where": "src/container-host/strategy-calls.ts:170 (land)",
+   "severity": "medium",
+   "scenario": "Keep a ContainerHost attached when its assigned-page container switches to CSS flow. Move a pane into the container. The dormant page strategy rewrites the pane's placement.page to the last selected page even though the container is using flow and its strategy should be bypassed.",
+   "size": "line",
+   "cause": "landing path ignores the render mode",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "A departure hook can still mutate strategy state after the host is destroyed",
+   "where": "src/container-host/wire.ts:122 (wire)",
+   "severity": "low",
+   "scenario": "Before creating a host, register a node.moved listener that destroys it when its window moves out. The emitter snapshots its listeners, so the now-unsubscribed host callback still runs later in the same emission and invokes depart, changing the old parent's persisted strategy state after the host was destroyed.",
+   "size": "line",
+   "cause": "departure callback does not check whether its wiring is still active",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "A pane that becomes controlled at transaction begin still gets its placement written directly",
+   "where": "src/container-host/placement.ts:153 (applyPlacements)",
+   "severity": "low",
+   "scenario": "A synchronous transaction.begin subscriber registers a placement control for one of the panes in a two-pane resize. The non-atomic proposal path already classified both panes as uncontrolled and writes the newly controlled pane directly without telling its owner. The desktop atomic branch checks for this exact transition before writing.",
+   "size": "function",
+   "cause": "non-atomic resize commits use a stale placement-control decision",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "A lock change on an ancestor of the target leaves a cached structural preview stale",
+   "where": "src/container-host/wire.ts:162 (wire)",
+   "severity": "low",
+   "scenario": "Preview a drop from the sole auto-pruning child group of an auto-unsplitting target. Initially the target would dissolve, so the host suppresses its preview. Set arrange on the target's parent while the pointer is stationary. The target can now survive the drop, but the host ignores the ancestor lock event and keeps its cached layout until another preview input changes.",
+   "size": "function",
+   "cause": "preview invalidation excludes an ancestor whose arrange lock governs dissolution",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2229,7 +2482,7 @@
   "lines": 1380
  },
  "lines": 1300,
- "reviewAt": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
+ "reviewAt": "0a4c54a1f6401386e127d66b27dbc80b3a4fcc71",
  "fixMoves": [
   {
    "run": 37,
@@ -2257,6 +2510,13 @@
    "after": 6,
    "from": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
    "to": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
+   "changed": true
+  },
+  {
+   "run": 162,
+   "after": 9,
+   "from": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
+   "to": "0a4c54a1f6401386e127d66b27dbc80b3a4fcc71",
    "changed": true
   }
  ],

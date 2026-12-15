@@ -172,18 +172,52 @@ it('releases only the guards belonging to the press that ended', () => {
   vi.useFakeTimers();
   const drag = controller();
   const hold = { touchHold: { delay: 400 } };
-  trackPress(drag, A, { ...start, pointerType: 'touch' }, 4, hold);
-  trackPress(drag, B, { ...start, pointerType: 'touch', pointerId: 2 }, 4, hold);
+  const grip = document.createElement('button');
+  const other = document.createElement('button');
+  document.body.append(grip, other);
+  const menu = (target: Element, pointerType: string, pointerId: number) =>
+    fireEvent(
+      target,
+      new PointerEvent('contextmenu', { bubbles: true, cancelable: true, pointerId, pointerType }),
+    );
+  trackPress(drag, A, { ...start, currentTarget: grip, pointerType: 'touch' }, 4, hold);
+  trackPress(
+    drag,
+    B,
+    { ...start, currentTarget: other, pointerType: 'touch', pointerId: 2 },
+    4,
+    hold,
+  );
+  expect(menu(other, 'mouse', 3)).toBe(true);
+  expect(menu(grip, 'mouse', 3)).toBe(true);
+  expect(menu(grip, 'touch', 1)).toBe(false);
   trackPress(drag, B, { ...start, pointerId: 3 }, 4);
   vi.advanceTimersByTime(400);
   expect(drag.state()?.draggingId).toBe(A);
   fireEvent.pointerUp(window, { pointerId: 2 });
   fireEvent.pointerUp(window, { pointerId: 3 });
-  expect(blocked('contextmenu')).toBe(true);
+  expect(menu(grip, 'touch', 1)).toBe(false);
   expect(blocked('selectstart')).toBe(true);
   fireEvent.pointerCancel(window, { pointerId: 1 });
-  expect(blocked('contextmenu')).toBe(false);
+  expect(menu(grip, 'touch', 1)).toBe(true);
   expect(blocked('selectstart')).toBe(false);
+  grip.remove();
+  other.remove();
+});
+
+it.each(['touch', 'mouse'])('samples the initial %s drag at the current pointer', (pointerType) => {
+  vi.useFakeTimers();
+  const drag = controller();
+  const sample = vi.spyOn(drag, 'updateHoverByPoint');
+  trackPress(drag, A, { ...start, pointerType }, 0, { touchHold: { delay: 50 } });
+  if (pointerType === 'touch') {
+    fireEvent.pointerMove(window, { ...start, pointerType, clientX: 7 });
+    expect(sample).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(50);
+  }
+  const x = pointerType === 'touch' ? 7 : 0;
+  expect(drag.state()?.cursor).toEqual({ x, y: 0 });
+  expect(sample).toHaveBeenCalledExactlyOnceWith(x, 0);
 });
 
 it('tracks release and Escape in the pressed element’s window', () => {

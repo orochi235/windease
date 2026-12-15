@@ -26,6 +26,17 @@ section below.
 
 ### Fixed
 
+- React drag previews follow the displayed panes during delayed publication and
+  read current layout order. Wrapped and right-to-left flow tracks use the CSS
+  insertion axis and direction. A new pointer drag samples the drop target as
+  soon as it starts, and the default cursor indicates rejected drops.
+- Pending touch holds leave unrelated context menus and editor gestures alone.
+  A held grip releases the gesture if its pane moves to another parent.
+- Workspace resize handles respect clipping ancestors and cancel held gestures
+  when the seam changes its sizing target or axis. Keyboard focus keeps a Tab
+  entry when the selected pane's wrapper disappears and leaves shadow-hosted
+  editors in charge of their arrow keys.
+
 - Strip seam drags stop when the next panes cannot give up width, snap to
   the nearest stepped position in overlap rows, and preserve content-sized
   siblings that did not resize. Scroll panes with no maximum can grow past
@@ -52,6 +63,14 @@ section below.
   for cell targeting, and clear drag previews on teardown. Content sizing
   tracks changes to pane chrome.
 
+- Container hosts reproject a stationary pointer after a view change, publish
+  immutable scroll offsets, and expose grid cell displacement priority.
+- Grid previews account for departing groups and refresh when displacement
+  priorities or ancestor locks change. CSS flow keeps dormant strategy commands
+  and arrival hooks inactive.
+- Seam resizes use live layout inputs and respect placement owners and locks
+  installed when their transaction begins.
+
 - Split-drop previews use the geometry of the configured incoming wrapper.
 
 - The `dnd` trace logs each drop refusal (`checkAccept …: REJECT`) once per
@@ -64,6 +83,11 @@ section below.
 - Sending focus or hide events directly to a registered node's machines now keeps the Store's focused pane and active tab in sync.
 
 - Directional keyboard moves ask controlled order owners to commit.
+  Move plans report the landing index after pins and become inert if the
+  destination they previewed changes. Repeated keys wait for published order.
+- Moving a node settles a pending transit state before releasing it and emits
+  only accepted Store transit transitions.
+- The first declaration of grid tracks preserves live widths on axes it omits.
 - Fast drop previews receive the hidden child slots used by regular layout.
 - Keyboard navigation uses the layout's collapsed state. Full-sized empty
   panes stay reachable when a grid keeps their shared tracks open. Custom
@@ -75,6 +99,8 @@ section below.
   that will disappear.
 - Workspace seams track visible overflow, and keyboard focus stays aligned
   with scrolled panes, nested frames, and open shadow roots.
+- View geometry measures subpixel boxes and projects CSS-collapsed axes at
+  zero extent.
 - Overflow-origin corrections apply immediately inside smooth scrollers.
   Retained JSX panels reattach when their parent returns through the Store.
 - Published focus geometry follows nested scrolling, resize, client insets,
@@ -121,6 +147,9 @@ section below.
   scrolling wrapper reach the extra panes.
 - Focus raises in CSS-flow presets change paint depth without moving the
   panes to different CSS slots.
+- Drag previews follow live target and source lifetimes, visible scroll
+  bounds, and the slots preserved by stack and split drops. Tear and dock
+  drops validate the current container and use measured content sizes.
 - Restoring a zoomed desktop window returns it to the cascade and gives its
   siblings their original cascade slots.
 - Store-driven Container chrome stays mounted when changing layout modes. Its

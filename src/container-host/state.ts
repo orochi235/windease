@@ -18,7 +18,7 @@ import { containerStateFor } from '../tear.js';
 import { IDENTITY_VIEW, type View } from '../view.js';
 import type { ContainerLayout, PlacementCommit } from './types.js';
 
-export const NO_SCROLL = { x: 0, y: 0 } as const;
+export const NO_SCROLL = Object.freeze({ x: 0, y: 0 });
 
 /**
  * Everything a `ContainerHost` knows, in one object the host's modules share.
@@ -36,7 +36,7 @@ export interface HostState {
   /** Per measured child key, how the adapter that measures it lets go. */
   readonly naturalReleases: Map<string, () => void>;
   viewport: { w: number; h: number } | null;
-  scroll: { x: number; y: number };
+  scroll: Readonly<{ x: number; y: number }>;
   view: View;
   checkedConfig: { strategy: LayoutStrategy<unknown>; config: unknown } | undefined;
   preview: LayoutPreview | null;

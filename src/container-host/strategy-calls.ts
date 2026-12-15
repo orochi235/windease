@@ -1,20 +1,16 @@
 import { withPlacement } from '../layout/placement-of.js';
-import {
-  childToLayoutItem,
-  projectContainerChildren,
-  projectLayoutChildren,
-} from '../layout-node-adapter.js';
-import type { Affordance, LayoutEvent, StrategyCommand } from '../layout-types.js';
+import { childToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
+import type {
+  Affordance,
+  LayoutCell,
+  LayoutEvent,
+  LayoutResult,
+  StrategyCommand,
+} from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { affectsResizeLocked, applyPlacements } from './placement.js';
-import {
-  currentState,
-  type HostState,
-  incomingLayoutItem,
-  runStrategy,
-  visibleItems,
-} from './state.js';
+import { currentState, type HostState, incomingLayoutItem, visibleItems } from './state.js';
 
 /** A depth-only raise must leave locked, implicitly placed windows where they showed. */
 export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId[]): void {
@@ -141,7 +137,7 @@ export function cellAt(
   s: HostState,
   point: { x: number; y: number },
   sourceId?: NodeId,
-): { col: number; row: number } | undefined {
+): LayoutCell | undefined {
   const node = s.store.getNode(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
@@ -181,15 +177,22 @@ export function dispatchAffordance(
     trace('layout', `dispatchAffordance ${s.parentId}: REJECTED (lock.arrange)`);
     return;
   }
-  const { items, hidden } = projectContainerChildren(
+  const { items, hidden } = projectLayoutChildren(
     s.store,
-    s.parentId,
+    s.store.getChildrenTruth(s.parentId),
     s.natural,
     s.drag ?? undefined,
   );
   const options = (container.config ?? {}) as Record<string, unknown>;
   const current = currentState(s, strategy, items, options);
-  const currentLayout = runStrategy(s, viewport, strategy, current);
+  const currentLayout = strategy.layout({
+    items,
+    container: viewport,
+    options,
+    state: current,
+    ...(hidden.length ? { hidden } : {}),
+    ...(s.pointer ? { pointer: s.pointer } : {}),
+  }) as LayoutResult<NodeId, unknown>;
   const aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
   if (!aff) return;
   if (affectsResizeLocked(s.store, aff.affects)) {
@@ -235,9 +238,10 @@ export function dispatchAffordance(
 }
 
 export function command(s: HostState, cmd: StrategyCommand): void {
-  const container = s.store.getNodeTruth(s.parentId)?.container;
+  const parent = s.store.getNodeTruth(s.parentId);
+  const container = parent?.container;
   const viewport = s.viewport;
-  if (!container || !viewport) return;
+  if (s.destroyed || !container || !viewport || parent.hints?.render === 'flow') return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.command) {
     trace('layout', `command ${cmd.type} on ${s.parentId}: strategy has no command`);
@@ -257,8 +261,9 @@ export function command(s: HostState, cmd: StrategyCommand): void {
 
 export function land(s: HostState, ids: NodeId[]): void {
   if (s.destroyed) return;
-  const container = s.store.getNodeTruth(s.parentId)?.container;
-  if (!container) return;
+  const parent = s.store.getNodeTruth(s.parentId);
+  const container = parent?.container;
+  if (!container || parent.hints?.render === 'flow') return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.land) return;
   const arriving = new Set(ids);
@@ -283,6 +288,7 @@ export function land(s: HostState, ids: NodeId[]): void {
 
 /** Hand the strategy a structural departure so it drops that child's state. */
 export function depart(s: HostState, id: NodeId): void {
+  if (s.destroyed) return;
   const container = s.store.getNodeTruth(s.parentId)?.container;
   if (container?.state === undefined) return;
   const strategy = s.registry.get(container.strategyId);

@@ -5,7 +5,7 @@ Repeated blind reviews of the area `container-host` (10 files, 1300 lines) at th
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (18.3%). The next defect should cost about $0.12. `skulkr scour report container-host` rewrites this file from the ledger.
+Stopped: D78 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.13. `skulkr scour report container-host` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -24,6 +24,8 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   7 | codex  |        8 |   6 |       52 |  26 |  11 |       78.3 |   26.3 |    23.7% | $0.42 |    $0.07 |     3.4 |
 |   8 | codex  |        7 |   3 |       55 |  25 |  15 |       73.2 |   18.2 |    20.7% | $0.48 |    $0.07 |     2.7 |
 |   9 | codex  |       11 |   3 |       59 |  26 |  15 |       79.0 |   20.0 |    19.9% | $0.43 |    $0.07 |     2.6 |
+|  10 | codex  |        9 |   4 |       64 |  30 |  15 |       91.0 |   27.0 |    22.0% | $0.58 |    $0.08 |     3.5 |
+|  11 | codex  |       13 |   6 |       70 |  33 |  16 |      100.9 |   30.9 |    22.1% | $0.55 |    $0.08 |     3.4 |
 
 ## Estimates
 
@@ -32,8 +34,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |       16 |       22.8 |    6.8 |    24.0% |       – |
-| all sources | Chao2     |        12 |       88 |        9.0 |   21.2 |    18.3% |       – |
+| codex       | Chao2     |         2 |       16 |       20.2 |    4.2 |    20.7% |       – |
+| all sources | Chao2     |        14 |       98 |       11.0 |   26.0 |    19.0% |       – |
 
 ## Defects
 
@@ -117,16 +119,26 @@ Each source's column counts the occasions that found the defect.
 | D74 | Split previews ignore the panes' size hints                                                                                | src/container-host.ts:933 (#applySplitPreview)                |     – |     0 | medium   |
 | D75 | The split preview can use a different axis than the group it commits                                                       | src/container-host.ts:933 (#applySplitPreview)                |     – |     0 | low      |
 | D76 | A leaf newly promoted to a container can return the cached layout from its old leaf shape                                  | src/container-host.ts:281 (#wire)                             |     – |     0 | low      |
-| D77 | A seam can restore placement into a pane that has since moved to another container                                         | src/container-host.ts:679 (writePlacement)                    |     – |     0 | medium   |
-| D78 | The fast grid preview path keeps a group in the layout even though the drop will remove it                                 | src/container-host/compute.ts:90 (compute)                    |     7 |     3 | medium   |
-| D79 | Affordance dispatch uses the live strategy together with stale published geometry                                          | src/container-host/strategy-calls.ts:60 (dispatchAffordance)  |     7 |     2 | medium   |
+| D77 | A seam can restore placement into a pane that has since moved to another container                                         | src/container-host.ts:679 (writePlacement)                    |    10 |     1 | medium   |
+| D78 | The fast grid preview path keeps a group in the layout even though the drop will remove it                                 | src/container-host/compute.ts:90 (compute)                    |     7 |     5 | medium   |
+| D79 | Affordance dispatch uses the live strategy together with stale published geometry                                          | src/container-host/strategy-calls.ts:60 (dispatchAffordance)  |     7 |     4 | high     |
 | D80 | A throttled render-mode change can leave the host stuck in its old mode                                                    | src/container-host/wire.ts:56 (wire)                          |     7 |     3 | medium   |
-| D81 | Scrolling a wrapper element leaves pointer-driven layout at the old content-space point                                    | src/container-host/dom.ts:160 (observePointer)                |     7 |     3 | medium   |
+| D81 | Scrolling a wrapper element leaves pointer-driven layout at the old content-space point                                    | src/container-host/dom.ts:160 (observePointer)                |     7 |     4 | medium   |
 | D82 | The next-page command can miss a page that already exists in the store                                                     | src/container-host/strategy-calls.ts:117 (command)            |     7 |     1 | medium   |
 | D83 | Cell picking can test occupancy on a different page from the one on screen                                                 | src/container-host/strategy-calls.ts:36 (cellAt)              |     7 |     2 | medium   |
-| D84 | A placement listener that removes the second pane mid-seam-gesture leaves the first pane's resize committed alone          | src/container-host/placement.ts:139 (applyPlacements)         |     8 |     2 | medium   |
-| D85 | A chrome padding change made through an ancestor class does not re-measure the pane, leaving its natural size stale        | src/container-host/dom.ts:109 (observeNatural)                |     8 |     1 | low      |
+| D84 | A placement listener that removes the second pane mid-seam-gesture leaves the first pane's resize committed alone          | src/container-host/placement.ts:139 (applyPlacements)         |     8 |     3 | medium   |
+| D85 | A chrome padding change made through an ancestor class does not re-measure the pane, leaving its natural size stale        | src/container-host/dom.ts:109 (observeNatural)                |     8 |     3 | medium   |
 | D86 | Passing the same scroll point object again mutates the published layout in place without notifying subscribers             | src/container-host/inputs.ts:43 (setScroll)                   |     8 |     2 | medium   |
 | D87 | Hosts without throttling skip intermediate frames of animated turns                                                        | src/container-host/wire.ts:22 (wire)                          |     9 |     1 | medium   |
 | D88 | Destroy keeps the drag preview, so a destroyed host that is reattached shows the old preview again                         | src/container-host/host.ts:285 (destroy)                      |     9 |     1 | medium   |
 | D89 | Hosts share one default scroll object, so editing it in one layout changes the scroll of every host that uses the default  | src/container-host/state.ts:69 (createHostState)              |     9 |     1 | low      |
+| D90 | After a view change, pointer-driven layouts keep using the previous view transform                                         | src/container-host/host.ts:159 (ContainerHost.setView)        |    10 |     2 | medium   |
+| D91 | A cell preview can keep a displacement priority that no longer applies after the preview is updated                        | src/container-host/inputs.ts:60 (setPreview)                  |    10 |     2 | medium   |
+| D92 | The typed ContainerHost.cellAt signature does not expose displacement priority to callers                                  | src/container-host/host.ts:267 (ContainerHost.cellAt)         |    10 |     2 | low      |
+| D93 | The collapse cache can collide when a different empty group becomes the open one                                           | src/container-host/inputs.ts:100 (collapseKey)                |    10 |     1 | low      |
+| D94 | A lock set by a transaction-begin listener does not stop a pending seam resize from being written                          | src/container-host/placement.ts:139 (applyPlacements)         |    11 |     1 | medium   |
+| D95 | Flow containers still execute strategy commands that should be hidden                                                      | src/container-host/strategy-calls.ts:148 (command)            |    11 |     1 | medium   |
+| D96 | An attached flow host runs the dormant strategy's landing hook on arrival                                                  | src/container-host/strategy-calls.ts:170 (land)               |    11 |     1 | medium   |
+| D97 | A departure hook can still mutate strategy state after the host is destroyed                                               | src/container-host/wire.ts:122 (wire)                         |    11 |     1 | low      |
+| D98 | A pane that becomes controlled at transaction begin still gets its placement written directly                              | src/container-host/placement.ts:153 (applyPlacements)         |    11 |     1 | low      |
+| D99 | A lock change on an ancestor of the target leaves a cached structural preview stale                                        | src/container-host/wire.ts:162 (wire)                         |    11 |     1 | low      |

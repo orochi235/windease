@@ -49,7 +49,7 @@ export interface ContainerLayout {
    * *visible* position subtracts this: each container answers for its own
    * scroll and the composition of the chain gives one space for the tree.
    */
-  scroll: { x: number; y: number };
+  scroll: Readonly<{ x: number; y: number }>;
   /**
    * The pan and zoom this container is shown at. Identity unless a host
    * reports otherwise through `setView`.

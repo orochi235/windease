@@ -69,7 +69,7 @@ describe('DragProvider overlay', () => {
     );
     store.ensureContainer(asNodeId('tgt'), 'stack', {});
     let controller: ReturnType<typeof useDragController> | null = null;
-    const { queryByTestId, findByTestId } = render(
+    const { queryByTestId, findByTestId, getByTestId } = render(
       <Provider store={store}>
         <DragProvider>
           <ControllerHandle
@@ -90,8 +90,11 @@ describe('DragProvider overlay', () => {
     const overlay = await findByTestId('windease-drag-overlay');
     expect(overlay.textContent).toBe('My Panel');
     expect(overlay.getAttribute('data-rejected')).toBe('false');
+    expect(getComputedStyle(getByTestId('tgt')).cursor).toBe('grabbing');
     await act(async () => store.setMeta(asNodeId('src'), { title: 'Renamed without moving' }));
     expect(overlay.textContent).toBe('Renamed without moving');
+    act(() => controller!.cancel());
+    expect(getComputedStyle(getByTestId('tgt')).cursor).not.toBe('grabbing');
   });
 
   it('passes rejected=true when the hover is rejected', async () => {

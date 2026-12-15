@@ -18,9 +18,9 @@ export const asNodeId = (s: string): NodeId => s as NodeId;
 
 /**
  * Optional consumer-defined label for what a node is. Conventional values when using the
- * shipped presets are `'panel'`, `'group'`, `'zone'`, but the core does not
- * enforce or interpret these — `kind` is a free-form string that the React
- * chrome map can dispatch on, and nothing else.
+ * shipped presets are `'panel'`, `'group'`, and `'zone'`. Drop acceptance can
+ * match any `kind` through `accepts.kinds`, and React chrome maps can dispatch
+ * on it. The node's capabilities come from its own configuration.
  */
 export type NodeKind = string;
 

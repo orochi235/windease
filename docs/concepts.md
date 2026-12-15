@@ -42,18 +42,17 @@ group: `createNode({ container: {...}, parentId })` is a zone with a parent,
 which is structurally just a group — the two are the same call with an
 optional field, not two different constructors.
 
-`createNode` never sets a default `kind` — pass one to drive React's
-`ChromeMap` dispatch and CSS classes, or omit it if nothing downstream reads
-it. The React components `<Zone>` / `<Panel>` are presets built over
+Pass a `kind` to `createNode` for drop policies using `accepts.kinds`, React
+`ChromeMap` dispatch, or preset CSS classes. The React components `<Zone>` /
+`<Panel>` are presets built over
 `createNode`: they call it with `kind: 'zone'` / `kind: 'panel'` by default
 (`<Zone>` always builds `container`; `<Panel>` always builds `membership` +
 `focus`, with `container` optional for the recursive case), and `<Zone
 kind="group">` gets the group shape's `.windease-group` styling.
 
-`node.kind` is just a free-form string — the core stores it, the React
-chrome map dispatches on it, nothing inside windease enforces it. Build
-nodes with whatever capability shape you want; the store accepts any
-internally-consistent combination.
+`node.kind` is a free-form string. A destination with
+`accepts: { kinds: ['panel'] }` accepts nodes tagged `'panel'` through that
+filter. Set any internally consistent combination of node capabilities.
 
 ## Identity
 
@@ -615,7 +614,7 @@ Hooks: `useNode(id)`, `useNodeSelector(id, select)`, `useChildren(parentId)`,
 `useFocusedNode()`, `useRootNodes()`, `useContainerLayout(parentId, ref, viewport?)`.
 
 DnD scaffolding: `<DragProvider>`, `useDragHandle(id)`, `<DragHandle>`,
-`useDropTarget(id, ref, canAccept?)`, `useDragState()`. Drop targets register
+`useDropTarget(id, ref, { acceptPolicy })`, `useDragState()`. Drop targets register
 element rects; the controller's innermost-wins hit-test runs on pointermove
 and calls `store.moveNode` on drop. The controller honors `lock.accept`
 (target), `lock.dragOut` (source's parent), `lock.move` (source), the

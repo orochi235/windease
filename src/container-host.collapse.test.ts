@@ -143,6 +143,24 @@ describe('ContainerHost with a collapse policy', () => {
     expect(host.layout()).toBe(before);
   });
 
+  it('distinguishes collapse states for IDs containing the former cache delimiters', () => {
+    const store = new Store({ collapsePolicy: collapse({ dragTo: 50 }) });
+    const children = ['a', 'b', 'a:0;b'].map(asNodeId);
+    const container = { strategyId: 'strip', config: { fill: true } };
+    store.registerNode(createNode({ id: ROOT, container }));
+    for (const id of children) {
+      store.registerNode(createNode({ id, parentId: ROOT, container }));
+      store.showNode(id);
+    }
+    const host = new ContainerHost(store, ROOT, REGISTRY);
+    host.setViewport({ w: 300, h: 100 });
+    host.setDrag({ ids: [DOC], accepts: (id) => id === children[2] });
+    expect(children.map((id) => host.layout().placements.get(id)?.w)).toEqual([0, 0, 50]);
+    host.setDrag({ ids: [DOC], accepts: (id) => id !== children[2] });
+    expect(children.map((id) => host.layout().placements.get(id)?.w)).toEqual([50, 50, 0]);
+    host.destroy();
+  });
+
   it('draws no seam against a collapsed child', () => {
     const { store, host } = scene(collapse({ to: 24 }));
     expect(host.layout().affordances).toHaveLength(1);

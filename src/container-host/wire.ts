@@ -163,7 +163,11 @@ export function wire(s: HostState): void {
   // affordances the lock forbids.
   s.unsubs.push(
     store.events.on('node.lockChanged', (e) => {
-      if (self(e) || child(e) || previewSource(e)) invalidate(s);
+      const previewAncestorChanged =
+        s.preview &&
+        e.from.arrange !== e.to.arrange &&
+        store.getAncestorsTruth(s.parentId).some(({ id }) => id === e.id);
+      if (self(e) || child(e) || previewSource(e) || previewAncestorChanged) invalidate(s);
     }),
   );
 }
