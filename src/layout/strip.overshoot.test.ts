@@ -290,6 +290,40 @@ describe('strip reveal handles', () => {
     expect(handle?.reveal?.direction).toBe(-1);
   });
 
+  it.each([
+    ['squeeze', 300],
+    ['scroll', 400],
+  ])('fits trailing reveal handles to the reachable %s edge', (overflowMode, edge) => {
+    const result = stripStrategy.layout({
+      items: ['a', 'b'].map((id) => ({ id, hints: { minSize: { w: 200, h: 0 } } })),
+      container: { w: 300, h: 100 },
+      state: undefined,
+      options: { fill: true, resizeMode: 'neighbor', overshoot: 'hide', overflowMode },
+      hidden: [{ id: 'trailing', before: 2 }],
+    });
+    expect(result.placements.get('b')).toMatchObject({ x: 200, w: 200 });
+    const [handle] = handles(result.affordances);
+    expect(handle?.rect).toMatchObject({ x: edge - 4, w: 4 });
+    expect(handle?.reveal?.direction).toBe(-1);
+  });
+
+  it('keeps hidden slot order around a narrow trailing pane', () => {
+    const result = stripStrategy.layout({
+      items: [100, 4].map((w, id) => ({ id: String(id), placement: { size: { w } } })),
+      container: { w: 104, h: 100 },
+      state: undefined,
+      options: { resizeMode: 'neighbor', overshoot: 'hide' },
+      hidden: [
+        { id: 'middle', before: 1 },
+        { id: 'trailing', before: 2 },
+      ],
+    });
+    expect(handles(result.affordances).map(({ childId, rect }) => [childId, rect.x])).toEqual([
+      ['middle', 90],
+      ['trailing', 94],
+    ]);
+  });
+
   it('opens a hidden last pane forward when the row stops short of the container', () => {
     const { affordances, placements } = withHidden([{ id: 'z', before: 2 }], {
       fill: false,

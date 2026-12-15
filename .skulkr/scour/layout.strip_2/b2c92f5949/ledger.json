@@ -77,6 +77,61 @@
    "at": "2026-12-14T23:55:15.971Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4767037,
+   "minutes": 2.6095,
+   "at": "2026-12-15T05:46:25.701Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4739929,
+   "minutes": 2.783533333333333,
+   "at": "2026-12-15T05:49:13.005Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.566403,
+   "minutes": 3.7443833333333334,
+   "at": "2026-12-15T05:52:58.473Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.4312223,
+   "minutes": 2.1723833333333333,
+   "at": "2026-12-15T05:55:09.613Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.4931666,
+   "minutes": 3.1286666666666667,
+   "at": "2026-12-15T05:58:17.899Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -262,8 +317,14 @@
    "size": "function",
    "cause": "peek validity is tested against the smallest pane instead of applied per pane",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   },
    "carried": {
     "area": "layout.strip",
     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
@@ -271,7 +332,11 @@
     "sightings": [
      3
     ]
-   }
+   },
+   "firstOccasion": 11,
+   "fix": [
+    "src/layout/strip/row.ts"
+   ]
   },
   {
    "id": "D8",
@@ -561,8 +626,14 @@
    "size": "function",
    "cause": "under-floor widths are rounded but excluded from remainder recovery",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   },
    "carried": {
     "area": "layout.strip",
     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
@@ -570,7 +641,8 @@
     "sightings": [
      9
     ]
-   }
+   },
+   "firstOccasion": 10
   },
   {
    "id": "D21",
@@ -694,8 +766,16 @@
    "size": "function",
    "cause": "reveal packing reserves space for reveals only",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    7,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     11
+    ]
+   },
    "carried": {
     "area": "layout.strip",
     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
@@ -703,7 +783,12 @@
     "sightings": [
      11
     ]
-   }
+   },
+   "firstOccasion": 7,
+   "fix": [
+    "src/react/affordances.tsx",
+    "src/layout/strip/handles.ts"
+   ]
   },
   {
    "id": "D26",
@@ -711,11 +796,17 @@
    "where": "src/layout/strip/step.ts:66 (stepped)",
    "severity": "medium",
    "scenario": "In a 185px strip with step 10 and explicit widths 100px, 100px, and 0px, squeezing produces 92.5px, 92.5px, and 0px. Snapping gives 90px, 90px, and 0px, then the remainder loop puts 5px into the last pane. An intentionally zero-width pane can thus reopen when the viewport shrinks.",
-   "size": "line",
+   "size": "function",
    "cause": "explicit zero panes can absorb rounding drift from siblings",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   },
    "carried": {
     "area": "layout.strip",
     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
@@ -723,7 +814,11 @@
     "sightings": [
      12
     ]
-   }
+   },
+   "firstOccasion": 7,
+   "fix": [
+    "src/layout/strip/row.ts"
+   ]
   },
   {
    "id": "D27",
@@ -778,13 +873,19 @@
    "id": "D29",
    "claim": "Zoomed content jumps in size at an exact quarter turn",
    "where": "src/layout/strip/shape.ts:85 (zoomedStripRect)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Zoom a pane with a 100×50 preferred box in a 300×300 strip viewport and animate it from 45° to 90°. Just before 90°, the drawn box tends toward 300×150. At exactly 90° it becomes 300×300, distorting the pane's aspect at the end of the animation.",
    "size": "function",
    "cause": "the quarter-turn shortcut bypasses intrinsic aspect fitting",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   },
    "carried": {
     "area": "layout.strip",
     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
@@ -793,7 +894,8 @@
      12,
      14
     ]
-   }
+   },
+   "firstOccasion": 10
   },
   {
    "id": "D30",
@@ -1158,8 +1260,14 @@
    "size": "function",
    "cause": "end-slot fallback assumes room before the row end",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   },
    "carried": {
     "area": "layout.strip_1",
     "commit": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
@@ -1183,7 +1291,8 @@
       ]
      }
     }
-   }
+   },
+   "firstOccasion": 10
   },
   {
    "id": "D42",
@@ -1336,13 +1445,18 @@
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
-    1
+    1,
+    11
    ],
    "sources": {
     "codex": [
-     1
+     1,
+     11
     ]
-   }
+   },
+   "fix": [
+    "src/layout/strip/placed.ts"
+   ]
   },
   {
    "id": "D47",
@@ -1496,11 +1610,15 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6
+    6,
+    8,
+    10
    ],
    "sources": {
     "codex": [
-     6
+     6,
+     8,
+     10
     ]
    }
   },
@@ -1523,6 +1641,242 @@
    "sources": {
     "codex": [
      6
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "A small shrink jumps an oversized scrolling pane straight to the viewport width",
+   "where": "src/layout/strip.ts:1394 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A 300px horizontal scroll strip has fixed 400px and 100px panes with the default redistribute mode. The first pane's seam is rendered with valueNow 400 but advertises valueMax 300. Drag left by 1px while the seam is visible after scrolling. The requested 399px clamps to 300, shrinking the pane by 100px.",
+   "size": "function",
+   "cause": "resize ceiling assumes extents cannot exceed the viewport",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip_1",
+    "commit": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+    "id": "D9",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D9",
+     "sightings": [],
+     "from": {
+      "area": "layout.strip-zoom",
+      "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+      "id": "D12",
+      "sightings": [
+       1,
+       2,
+       3
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "Focus succession can select a strip pane that has zero width",
+   "where": "src/layout/strip/strategy.ts:58 (shownChildren)",
+   "severity": "medium",
+   "scenario": "In a horizontal fill strip, put a focused pane before a focusable pane closed with the documented `placement.size: { w: 0 }` pattern, followed by another open focusable pane. Hide the focused pane. The closed pane is still returned as shown because the extent filter only reads the collapse policy, so focus succession selects it ahead of the open pane even though its rendered width is zero.",
+   "size": "function",
+   "cause": "visibility projection ignores resolved strip extents",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10,
+     11
+    ]
+   },
+   "fix": [
+    "src/layout/strip/strategy.ts"
+   ]
+  },
+  {
+   "id": "D57",
+   "claim": "In unplaced mode, strip focus succession ignores content measurements",
+   "where": "src/layout/strip/strategy.ts:56 (shownChildren)",
+   "severity": "medium",
+   "scenario": "In a hosted 300px strip with `overflowMode: 'unplaced'`, put focused A first, then nonfocusable B with a measured content width of 220px, then focusable C and D at 100px each. When A hides, the new render admits B and withholds C and D. Focus projection instead admits C and D because it sees B without its measurement, so succession can focus a pane that the strip withholds.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/container-host/index.ts"
+   ],
+   "size": "design",
+   "cause": "projected items omit the measurements used for width admission",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "When the strip overflows, the trailing reveal handle is placed outside the viewport",
+   "where": "src/layout/strip/handles.ts:73 (revealHandles)",
+   "severity": "medium",
+   "scenario": "A 300px strip with neighbor resize and hide-on-overshoot has two visible panes with 200px floors and a hidden last pane. Under the default squeeze mode the visible row ends at x=400. The reveal handle occupies x=396–400, beyond the clipped viewport, so the user cannot grab the handle to reopen the last pane. It needs a reachable position in the viewport.",
+   "size": "function",
+   "cause": "reveal packing ends at the content edge even in clipped overflow modes",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Step rounding leaves three panes off the grid when one pane could absorb the remainder",
+   "where": "src/layout/strip/step.ts:87 (stepped)",
+   "severity": "low",
+   "scenario": "Three auto-sized panes fill an 81px row with a 10px step. The second and third have 26px floors, so all start at 27px and snap to 30px. The remainder loop subtracts 4px from the last, 4px from the middle and 1px from the first, rendering 29/26/26. The first can take the entire remainder at 21px, leaving both other panes on their 30px step while preserving the row total and floors.",
+   "size": "function",
+   "cause": "the remainder loop takes partial adjustments before looking for a single pane with sufficient room",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "A pane sized by its slot ignores an explicit turn unless it is zoomed",
+   "where": "src/layout/strip/shape.ts:75 (placedRect), src/layout/strip/shape.ts:87 (zoomedStripRect)",
+   "severity": "medium",
+   "scenario": "A pane in a filled strip has a fixed placement width of 120px, a 200px cross extent and no preferred size or content measurement. Calling `store.turnTo(id, 90, ...)` leaves its rendered content upright because the normal path returns the plain rect when there is no intrinsic box. Zooming that same pane immediately applies its 90° turn using a box derived from the slot. The turn should also render in the ordinary strip.",
+   "size": "function",
+   "cause": "the normal placement path requires an intrinsic box while the zoom path can derive one from the slot",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Coincident resize seams make one divider unreachable by pointer",
+   "where": "src/layout/strip/layout.ts:140 (layoutStrip)",
+   "severity": "medium",
+   "scenario": "In a 174px horizontal overlap strip with fixed widths 120, 90 and 120, `overlapSpacing` starts the second pane at x=30. The first and second resize handles both cover x=118 through 122 for the entire cross axis, at the same depth. The React adapter gives them identical hit areas, so only the top one receives pointer input. A three-pane neighbor strip also reaches this state when its middle pane is dragged to 0px with zero gap.",
+   "fix": [
+    "src/layout/strip/layout.ts",
+    "src/layout/strip/drag/travel.ts"
+   ],
+   "size": "design",
+   "cause": "independently emitted trailing-edge hit targets can coincide",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "Reveal packing reverses the order of hidden panes around a narrow trailing pane",
+   "where": "src/layout/strip/handles.ts:120 (revealHandles)",
+   "severity": "low",
+   "scenario": "In a full 104px neighbor strip, let visible A and B be 100px and 4px, with one hidden pane before B and another after B. The middle reveal's preferred x is 102 and the trailing reveal's is 100. Sorting by these provisional positions places the trailing reveal first, then packing puts both before the resize seam, with the trailing item's handle to the left of the middle item's. Since these controls stand in for the hidden slots, their spatial order should match child order.",
+   "fix": [
+    "src/layout/strip/handles.ts"
+   ],
+   "size": "function",
+   "cause": "reveal order follows conflicting preferred coordinates instead of child order",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Extent-based overflow withholds a pinned pane before an unpinned sibling",
+   "where": "src/layout/strip/placed.ts:49 (placedOf)",
+   "severity": "medium",
+   "scenario": "In a 240px strip with `overflowMode: 'unplaced'`, put an unpinned 180px pane before a pinned 120px pane. Both survive the count pass. The extent pass admits the unpinned pane and withholds the pinned one, even though the pinned pane fits on its own. The pinning design specifies that unpinned children go to `unplaced` before pinned children.",
+   "fix": [
+    "src/layout/strip/placed.ts"
+   ],
+   "size": "function",
+   "cause": "pin priority is applied to count capacity only",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "A zoomed container with no children ignores the collapse policy",
+   "where": "src/layout/strip/layout.ts:56 (layoutStrip)",
+   "severity": "medium",
+   "scenario": "Zoom a nested strip pane and then remove or hide its last child. A parent configured with collapse() continues giving that empty pane the whole viewport and withholding every sibling. The resulting rect has no collapsed flag even though the drag hit-test still consults the collapse policy.",
+   "fix": [
+    "src/layout/strip/strategy.ts",
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "size": "design",
+   "cause": "the zoom shortcut bypasses collapse resolution",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
     ]
    }
   }
@@ -1692,13 +2046,20 @@
   "lines": 1600
  },
  "lines": 1022,
- "reviewAt": "6653678d6966033075c2cbec92391ffc15f548d7",
+ "reviewAt": "1c8424a9ea3cc184c59b3b06d5420556424b5684",
  "fixMoves": [
   {
    "run": 153,
    "after": 6,
    "from": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
    "to": "6aca0dc4bc46d70072e2e7df3f15fe29f334ed67",
+   "changed": true
+  },
+  {
+   "run": 161,
+   "after": 6,
+   "from": "6653678d6966033075c2cbec92391ffc15f548d7",
+   "to": "1c8424a9ea3cc184c59b3b06d5420556424b5684",
    "changed": true
   }
  ],

@@ -199,6 +199,32 @@ describe('DOM view measurements', () => {
     }
   });
 
+  it('converts a turned frame’s rectangle and point with the same inverse', () => {
+    const frame = document.createElement('div');
+    frame.style.cssText = 'rotate: 90deg; width: 200px; height: 100px';
+    vi.spyOn(frame, 'offsetWidth', 'get').mockReturnValue(200);
+    vi.spyOn(frame, 'offsetHeight', 'get').mockReturnValue(100);
+    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 100, 200));
+
+    expect(contentRectMapper(frame)(new DOMRect(80, 40, 20, 40))).toEqual({
+      x: 20,
+      y: 10,
+      w: 40,
+      h: 20,
+    });
+    expect(layoutPointIn({ x: 100, y: 40 }, frame)).toEqual({ x: 20, y: 10 });
+  });
+
+  it('finds the reflected origin on SVG graphics without HTML offsets', () => {
+    const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    group.style.cssText = 'display: inline; scale: -1 1';
+    const box = new DOMRect(0, 0, 100, 40);
+    Object.defineProperty(group, 'getBBox', { value: () => box });
+    vi.spyOn(group, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 30, 100, 40));
+
+    expect(layoutPointIn({ x: 30, y: 45 }, group)).toEqual({ x: 90, y: 15 });
+  });
+
   it('reads the direction from the individual CSS scale property', () => {
     const parent = document.createElement('div');
     const layout = document.createElement('div');

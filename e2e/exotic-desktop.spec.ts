@@ -331,8 +331,14 @@ test.describe('Chrome with 150 tabs', () => {
 
   test('hands keyboard focus to the newly selected tab after closing', async ({ page }) => {
     await pick(page, 'chrome-150-tabs', 'chrome-window');
-    await page.getByRole('button', { name: 'Close Tab 150', exact: true }).press('Enter');
+    const active = page.getByTestId('tab-chrome-tab-150');
+    const strip = page.getByRole('tablist').filter({ has: active });
+    await expect(strip.locator('button:not([tabindex="-1"])')).toHaveCount(1);
+    await active.press('Tab');
+    await expect(strip.locator(':focus')).toHaveCount(0);
+    await active.press('Delete');
     const previous = page.getByTestId('tab-chrome-tab-149');
+    await expect(active).toHaveCount(0);
     await expect(previous).toBeFocused();
     await expect(previous).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('ArrowLeft');

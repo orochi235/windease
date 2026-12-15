@@ -95,6 +95,61 @@ describe('scroll-mode extent', () => {
     expect(box(c).style.height).toBe('500px');
   });
 
+  it.each(['container', 'zone'] as const)(
+    'keeps authored margins outside the zoomed clip for a %s',
+    (kind) => {
+      function Scrolled({ scale }: { scale: number }) {
+        const scrollRef = useRef<HTMLDivElement>(null);
+        const props = {
+          scrollRef,
+          viewport: { w: 200, h: 100 },
+          view: { x: 0, y: 0, scale },
+          style: { marginLeft: 24, marginTop: '12px', marginInlineEnd: '1rem' },
+          'data-testid': 'zoomed-box',
+        };
+        return (
+          <div ref={scrollRef} style={{ overflow: 'auto' }}>
+            {kind === 'container' ? (
+              <Container parentId={Z} chrome={{}} {...props} />
+            ) : (
+              <Zone id={Z} strategyId="strip" {...props}>
+                <Panel id={asNodeId('a')} />
+              </Zone>
+            )}
+          </div>
+        );
+      }
+      const store = kind === 'container' ? storeWith(undefined, 20) : new Store();
+      const tree = (scale: number) => (
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <Scrolled scale={scale} />
+          </StrategyRegistryProvider>
+        </Provider>
+      );
+      const { container: rendered, getByTestId, rerender } = render(tree(0.5));
+      const root = kind === 'container' ? box(rendered) : getByTestId('zoomed-box');
+      const frame = root.parentElement!;
+      expect(frame.style.overflow).toBe('clip');
+      expect(frame.style.width).toBe('100px');
+      expect(frame.style.height).toBe('50px');
+      expect(frame.style.marginLeft).toBe('24px');
+      expect(frame.style.marginTop).toBe('12px');
+      expect(frame.style.marginInlineEnd).toBe('1rem');
+      expect(root.style.marginLeft).toBe('');
+      expect(root.style.marginTop).toBe('');
+      expect(root.style.marginInlineEnd).toBe('');
+
+      rerender(tree(1));
+
+      expect(frame.style.display).toBe('contents');
+      expect(frame.style.marginLeft).toBe('');
+      expect(root.style.marginLeft).toBe('24px');
+      expect(root.style.marginTop).toBe('12px');
+      expect(root.style.marginInlineEnd).toBe('1rem');
+    },
+  );
+
   it.each(['zone', 'panel'])('measures the outer viewport for a scrolling %s preset', (kind) => {
     class RO {
       constructor(private callback: ResizeObserverCallback) {}

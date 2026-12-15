@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useMemo } from 'react';
+import { createContext, type ReactNode, useContext, useMemo, useReducer } from 'react';
 import type { NodeId } from '../index.js';
 
 /** Current parent id for descendant presets. `null` means "root of the store". */
@@ -25,6 +25,7 @@ export interface ChildRegistryAPI {
   /** Only a committed child contributes an order value. */
   report(entry: ChildEntry): void;
   forget(id: NodeId): void;
+  entry(id: NodeId): ChildEntry | undefined;
   snapshot(): readonly ChildEntry[];
   reset(): void;
 }
@@ -33,6 +34,9 @@ const NOOP_REGISTRY: ChildRegistryAPI = {
   observe() {},
   report() {},
   forget() {},
+  entry() {
+    return undefined;
+  },
   snapshot() {
     return [];
   },
@@ -60,6 +64,9 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       forget(id) {
         observed.delete(id);
         entries.delete(id);
+      },
+      entry(id) {
+        return entries.get(id);
       },
       snapshot() {
         const prior = committed.filter((id) => entries.has(id));
@@ -102,6 +109,11 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       },
     };
   }, [onChange]);
+}
+
+export function usePresetChildRegistry(): ChildRegistryAPI {
+  const [, update] = useReducer((revision: number) => revision + 1, 0);
+  return useChildRegistry(update);
 }
 
 /**

@@ -90,8 +90,8 @@ export function moveNodes(
     for (const id of releasing) {
       const transit = c.nodes.get(id)?.membership?.transit;
       if (!transit) continue;
-      if (transit.state !== 'idle') advanceTransit(c, id, transit, 'settle');
-      advanceTransit(c, id, transit, 'beginRelease');
+      if (transit.state !== 'idle') advanceTransit(c, transit, 'settle');
+      advanceTransit(c, transit, 'beginRelease');
     }
 
     // A releasing observer may reorder the source. Use the slots that are
@@ -136,7 +136,7 @@ export function moveNodes(
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
       if (!transit) continue;
-      advanceTransit(c, id, transit, 'beginClaim');
+      advanceTransit(c, transit, 'beginClaim');
     }
 
     const landed = c.nodes.get(toParentId)?.container?.childOrder ?? [];
@@ -186,7 +186,7 @@ export function moveNodes(
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
       if (!transit) continue;
-      advanceTransit(c, id, transit, 'settle');
+      advanceTransit(c, transit, 'settle');
     }
 
     const from = [...sources].filter((p) => p !== toParentId);

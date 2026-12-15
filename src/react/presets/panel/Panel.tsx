@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import type { PlacementCommit } from '../../../index.js';
+import type { Node, PlacementCommit } from '../../../index.js';
 import { createNode, reconcileContainerConfig } from '../../../index.js';
 import { assertPlacementProp } from '../../../reconcile.js';
 import { useLayoutContext } from '../../LayoutContext.js';
@@ -29,6 +29,8 @@ export interface PanelProps extends CommonBindingProps, PresentationalProps, Aff
   /** When true, the panel's own shell is a grip for dragging it to another
    *  acceptsDrops target. */
   draggable?: boolean;
+  /** Draw store-owned children, including panes dropped into this container. */
+  renderImperative?: (node: Node) => import('react').ReactNode;
   /**
    * Makes this panel's placement controlled: a seam drag hands the bag it
    * would have written here instead of committing it, and the panel renders
@@ -144,6 +146,8 @@ export function Panel(props: PanelProps) {
       }
     },
   });
+  // Validate before any insertion effect can promote the existing record.
+  assertPlacementProp(id, props.placement);
 
   // A pending `pinned` prop that skipped because the parent was arrange-
   // locked, or a container config skipped under this node's own lock, needs a

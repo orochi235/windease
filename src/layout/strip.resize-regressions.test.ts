@@ -38,6 +38,93 @@ const preferred = (id: string, w: number): LayoutItem => ({
 });
 
 describe('strip resize regressions', () => {
+  it('stops at the first extent that exhausts end-aligned overlap travel', () => {
+    const row = strip([sized('a', 100), sized('b', 100)], 180, {
+      justify: 'end',
+      overflowMode: 'overlap',
+    });
+    const displaced = row.drag(-21).layout;
+    expect(displaced.placements.get('a')?.w).toBeCloseTo(80);
+    expect(displaced.affordances[0]?.bounds?.valueNow).toBeCloseTo(80);
+  });
+
+  it('leaves unused space after a start-aligned shrink when its trailing pane is capped', () => {
+    const row = strip(
+      [{ id: 'flex' }, sized('held', 100), sized('cap', 100, { maxSize: { w: 100, h: 200 } })],
+      300,
+    );
+    const displaced = row.drag(-20, 'held').layout;
+    expect([...displaced.placements.values()].map(({ w }) => w)).toEqual([100, 80, 100]);
+    const pane = displaced.placements.get('held')!;
+    expect(pane.x + pane.w).toBe(180);
+  });
+
+  it('keeps a preferred-size sibling when resizing an already overflowing scroll row', () => {
+    const row = strip([preferred('a', 150), preferred('b', 150)], 200, { overflowMode: 'scroll' });
+    const displaced = row.drag(20).layout;
+    expect([...displaced.placements.values()].map(({ w }) => w)).toEqual([170, 150]);
+    expect(displaced.overflow?.w).toBe(120);
+  });
+
+  it('tries the last safe whole step before a zero share would hide a pane', () => {
+    const peer = { ...preferred('b', 8), placement: { share: 1 } };
+    const row = strip([sized('a', 100), peer], 120, {
+      overflowMode: 'unplaced',
+      resizeMode: 'neighbor',
+      step: 10,
+    });
+    expect(row.seam?.bounds?.valueMax).toBe(110);
+    expect(row.drag(50).layout.placements.get('a')?.w).toBe(110);
+  });
+
+  it('uses the closest stepped seam after a centered full row gains slack', () => {
+    const row = strip([sized('a', 100), sized('b', 100)], 200, { justify: 'center', step: 10 });
+    const displaced = row.drag(-4).layout;
+    const pane = displaced.placements.get('a')!;
+    expect(pane.w).toBe(90);
+    expect(pane.x + pane.w).toBe(95);
+  });
+
+  it('advertises centered shrinking by rendered seam travel before and after admission', () => {
+    const ordinary = strip([sized('a', 100), sized('b', 100)], 400, { justify: 'center' });
+    expect(ordinary.seam?.bounds).toMatchObject({ valueNow: 100, valueMin: 50 });
+
+    const row = strip([sized('a', 100), sized('b', 250), sized('c', 100)], 300, {
+      justify: 'center',
+      overflowMode: 'unplaced',
+    });
+    const bounds = row.seam!.bounds!;
+    expect(bounds.valueNow - bounds.valueMin).toBeCloseTo(25);
+  });
+
+  it('accounts for the centered slack left by holding a resize-locked sibling', () => {
+    const locked = { ...preferred('b', 100), lock: { resize: true } };
+    const row = strip([preferred('a', 100), locked], 200, { justify: 'center' });
+    const displaced = row.drag(-20).layout;
+    const pane = displaced.placements.get('a')!;
+    expect(pane.w).toBeCloseTo(60);
+    expect(pane.x + pane.w).toBeCloseTo(80);
+    expect(displaced.placements.get('b')?.w).toBe(100);
+  });
+
+  it('keeps a centered seam held when the nearest width step moves farther than intended', () => {
+    const row = strip([sized('a', 100), sized('b', 100)], 215, { justify: 'center', step: 20 });
+    expect(row.drag(5.5).writes).toEqual([]);
+  });
+
+  it.each(['overlap', 'squeeze'])(
+    'holds an off-step neighbor seam in %s when its position is closer',
+    (overflowMode) => {
+      const row = strip([{ id: 'auto' }, sized('fixed', 50)], 104, {
+        step: 10,
+        resizeMode: 'neighbor',
+        overflowMode,
+      });
+      expect(row.layout.placements.get('auto')?.w).toBe(54);
+      expect(row.drag(2).writes).toEqual([]);
+    },
+  );
+
   it('preserves sibling width when a resize first creates overlap', () => {
     const row = strip([sized('a', 100, { maxSize: { w: 300, h: 200 } }), sized('b', 100)], 250, {
       overflowMode: 'overlap',

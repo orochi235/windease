@@ -128,6 +128,7 @@ section below.
   announcements use the destination’s settled tab and page.
 - Direct lifecycle destruction updates throttled Store views. Transit
   snapshots taken during a move contain a consistent parent and child order.
+- Migrating saved nested splits preserves the resize locks seen by outer seams.
 - Throttled Stores capture their policy at construction and measure dwell
   against a clock that keeps running through wall-clock corrections.
 - Workspace seams respect mounted roots, initial size limits, and live
@@ -154,6 +155,9 @@ section below.
 - Unsplit restores a survivor’s inherited slot and pin before publication.
 - Stacking into an existing stack revalidates the source, and a failed
   animation frame leaves any newer turn frame in place.
+- Controlled drops report the child order after pruning or unsplitting groups.
+  A registered drop intent resolver controls whether the drop uses a seam.
+- Split docks size a new tab wrapper from the pane's restored docked hints.
 
 - Desktop windows sit above the icon layer's resize handles. Window
   `rect.z` starts at 2 or higher when the desktop passes through icon handles.
@@ -185,9 +189,24 @@ section below.
 - Zoomed workspace roots overlay the rest of the workspace even when the host
   styles the normal root position. Custom seam renderers can report active
   pointer drags through `onActive` so panes suspend settle animations.
+- Zoomed roots clear authored logical size limits. Scroll compensation follows
+  both writing-mode axes, and declared grandchildren wait for locked panel promotion.
+- Container hosts compare repeated measurements by value and ignore affordance
+  dispatch after destruction. Unmounted React gestures become inactive.
+- Keyboard moves recheck hidden destinations and current permissions. Floating
+  panes preserve caller placement data and wait for allowed structural writes.
 - Declarative panels update their drop-policy kind and promote to containers
   on commit. Flow Zones honor pan and fit, and overflowing Zones let their
   scrolling wrapper reach the extra panes.
+- Flow presets use the current declared order and pinned slots. Reorders and
+  arrivals preserve unrelated panes' slots after a focus raise. Sibling
+  Shift-arrow rearrangement leaves JSX-owned flow order alone.
+- Container Panels can render store-owned panes with `renderImperative`.
+  Preset focus and drop previews skip panes without local chrome. Destroyed
+  presets are concealed, and locked drag grips leave touch scrolling available.
+- Duplicate root renderers keep their child focus geometry with the active root.
+- The duel board keeps a card name and set's printed identity consistent across
+  copies.
 - Focus raises in CSS-flow presets change paint depth without moving the
   panes to different CSS slots.
 - Drag previews follow live target and source lifetimes, visible scroll
@@ -220,6 +239,10 @@ section below.
   drop policy. Focus visibility uses measured pane sizes, and an outer pager
   keeps ownership of page assignment through nested wrappers.
 - Warped desktops preserve the displayed origin of a held floating pane.
+- Strip resize steps follow the rendered seam. Overlap stops at the first
+  extent that uses up its travel, and scroll strips preserve untouched sizes.
+- Rotated content maps pointers and rectangles through the same transform.
+  Reflected SVG targets measure their own box.
 - Flowed pagination builds each page in child order and ends it at the first
   child that does not fit. If the inner strategy sorts items, page boundaries
   can change.

@@ -121,8 +121,15 @@ export function projectContainerChildren(
   parentId: NodeId,
   natural?: ReadonlyMap<string, Size>,
   drag?: CollapseDrag,
+  includeChild?: (node: Node) => boolean,
 ): { items: LayoutItem[]; hidden: HiddenItem[] } {
-  return projectLayoutChildren(store, getPublishedChildren(store, parentId), natural, drag);
+  const children = getPublishedChildren(store, parentId);
+  return projectLayoutChildren(
+    store,
+    includeChild ? children.filter(includeChild) : children,
+    natural,
+    drag,
+  );
 }
 
 export function projectLayoutChildren(
@@ -202,6 +209,7 @@ function projectDropChildren(
   preview: LayoutPreview,
   natural?: ReadonlyMap<string, Size>,
   drag?: CollapseDrag,
+  includeChild?: (node: Node) => boolean,
 ) {
   const ontoId = preview.split?.ontoId as NodeId | undefined;
   const sourceId = preview.insertId as NodeId;
@@ -234,6 +242,7 @@ function projectDropChildren(
   const hiddenSlots = new Map<string, NodeId>();
   for (const id of order) {
     const child = byId.get(id);
+    if (!child || (includeChild && !includeChild(child))) continue;
     if (child?.lifecycle.state === 'hidden') {
       const placement = child.membership?.placement;
       hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
@@ -350,6 +359,7 @@ export function runStrategyForContainer<TState>(
   pointer?: { x: number; y: number },
   drag?: CollapseDrag,
   splitStrategy?: LayoutStrategy<unknown, string, unknown>,
+  includeChild?: (node: Node) => boolean,
 ): LayoutResult<NodeId, unknown> {
   const parent = store.getNode(parentId);
   let config = (parent?.container?.config ?? {}) as Record<string, unknown>;
@@ -371,8 +381,11 @@ export function runStrategyForContainer<TState>(
     resolvedPreview = undefined;
   }
   const drop =
-    resolvedPreview && projectDropChildren(store, parentId, resolvedPreview, natural, drag);
-  const ordinary = !drop ? projectContainerChildren(store, parentId, natural, drag) : undefined;
+    resolvedPreview &&
+    projectDropChildren(store, parentId, resolvedPreview, natural, drag, includeChild);
+  const ordinary = !drop
+    ? projectContainerChildren(store, parentId, natural, drag, includeChild)
+    : undefined;
   let items = drop?.items ?? ordinary?.items ?? [];
   let hidden = drop?.hidden ?? ordinary?.hidden ?? [];
   let incoming = false;
@@ -500,7 +513,8 @@ export function runStrategyForContainer<TState>(
   );
   const children = [preview.insertId, ontoId].flatMap((id) => {
     if (id === preview.insertId) {
-      if (source && wrap) return [{ id, hints: splitWrapperHints(source.hints) }];
+      if (source && wrap)
+        return [{ id, hints: splitWrapperHints(preview.insertItem?.hints ?? source.hints) }];
       if (preview.insertItem) return [{ ...preview.insertItem, id }];
     }
     const node = store.getNodeTruth(id as NodeId);

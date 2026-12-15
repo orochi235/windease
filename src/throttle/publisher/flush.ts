@@ -146,9 +146,13 @@ function publishWave(
     for (const parentId of affectedOrders) projectPublishedOrder(published, parentId);
     publishGlobals(s);
     publishedCount += notices.length;
-    for (const { memberId, member, removed } of notices) {
-      emitPublished(s, memberId, member, now, removed);
-    }
+    // All members published together. Announce the entire group before an
+    // observer can start a fresh episode for one of those members.
+    s.batchEpisodeEvents(() => {
+      for (const { memberId, member, removed } of notices) {
+        emitPublished(s, memberId, member, now, removed);
+      }
+    });
   }
 
   publishGlobals(s);

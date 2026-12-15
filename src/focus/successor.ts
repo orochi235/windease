@@ -1,6 +1,6 @@
 import type { Node, NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
-import { shownChildren } from './strategy-visibility.js';
+import { type FocusDeparture, shownChildren } from './strategy-visibility.js';
 
 /** A mounted container can still render a subtree when hosted as a root. */
 export function rendersSubtree(node: Node): boolean {
@@ -37,32 +37,37 @@ export function isWithin(store: Store, id: NodeId, root: NodeId): boolean {
   return false;
 }
 
-export function isShownSuccessor(store: Store, id: NodeId, departing: NodeId): boolean {
+export function isShownSuccessor(store: Store, id: NodeId, departure: FocusDeparture): boolean {
   if (!isFocusable(store, id)) return false;
   let child = store.getNodeTruth(id);
   while (child?.membership) {
     const parent = store.getNodeTruth(child.membership.parentId);
     if (!parent) return false;
-    const shown = shownChildren(store, parent, { departing });
+    const shown = shownChildren(store, parent, departure);
     if (shown && !shown.has(child.id)) return false;
     child = parent;
   }
   return true;
 }
 
-function firstLeafDepthFirst(store: Store, roots: readonly NodeId[], skip: NodeId): NodeId | null {
+function firstLeafDepthFirst(
+  store: Store,
+  roots: readonly NodeId[],
+  departure: FocusDeparture,
+): NodeId | null {
+  const skip = departure.departing;
   for (const rid of roots) {
     if (rid === skip) continue;
     const node = store.getNodeTruth(rid);
     if (!node || !rendersSubtree(node)) continue;
-    const shown = shownChildren(store, node, { departing: skip });
+    const shown = shownChildren(store, node, departure);
     const children = store
       .getChildrenTruth(rid)
       .filter((c) => c.id !== skip && (!shown || shown.has(c.id)) && rendersSubtree(c))
       .map((c) => c.id);
-    const nested = firstLeafDepthFirst(store, children, skip);
+    const nested = firstLeafDepthFirst(store, children, departure);
     if (nested !== null) return nested;
-    if (isShownSuccessor(store, rid, skip)) return rid;
+    if (isShownSuccessor(store, rid, departure)) return rid;
   }
   return null;
 }
@@ -74,41 +79,47 @@ function firstLeafDepthFirst(store: Store, roots: readonly NodeId[], skip: NodeI
  * the tree has nobody left.
  *
  * `departing` may be a container whose subtree holds focus; nothing under it
- * is chosen.
+ * is chosen. Set `removeSlot` when unregistering it, so a pinned sibling
+ * keeps its slot when the parent's remaining order settles.
  */
-export function chooseSuccessor(store: Store, departing: NodeId): NodeId | null {
+export function chooseSuccessor(
+  store: Store,
+  departing: NodeId,
+  removeSlot = false,
+): NodeId | null {
+  const departure = { departing, removeSlot };
   const node = store.getNodeTruth(departing);
   const parentId = node?.membership?.parentId;
 
   if (parentId !== undefined) {
     const parent = store.getNodeTruth(parentId);
     if (parent?.container) {
-      const shown = shownChildren(store, parent, { departing });
+      const shown = shownChildren(store, parent, departure);
       const order = parent.container.childOrder;
       const at = order.indexOf(departing);
       const neighbors = [
         ...order.slice(at + 1),
         ...order.slice(0, Math.max(0, at)).reverse(),
       ].filter((id) => !shown || shown.has(id));
-      const sibling = neighbors.find((id) => isShownSuccessor(store, id, departing));
+      const sibling = neighbors.find((id) => isShownSuccessor(store, id, departure));
       if (sibling !== undefined) return sibling;
 
-      const nested = firstLeafDepthFirst(store, neighbors, departing);
+      const nested = firstLeafDepthFirst(store, neighbors, departure);
       if (nested !== null) return nested;
       const remembered = parent.container.lastFocusedId;
       if (
         remembered !== undefined &&
         isWithin(store, remembered, parentId) &&
         !isWithin(store, remembered, departing) &&
-        isShownSuccessor(store, remembered, departing)
+        isShownSuccessor(store, remembered, departure)
       ) {
         return remembered;
       }
     }
-    if (isShownSuccessor(store, parentId, departing)) return parentId;
+    if (isShownSuccessor(store, parentId, departure)) return parentId;
   }
 
-  return firstLeafDepthFirst(store, store.rootIdsTruth, departing);
+  return firstLeafDepthFirst(store, store.rootIdsTruth, departure);
 }
 
 /**

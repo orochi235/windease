@@ -1,12 +1,22 @@
+import { observeTransitions } from '../../fsm.js';
 import type { TransitEvent } from '../../machines/transit.js';
 import type { NodeId, TransitCap } from '../../node.js';
-import { replaceNode, runStoreCallback, type StoreCore } from '../core.js';
+import { runStoreCallback, type StoreCore } from '../core.js';
 
-/** Send a transit event and report the change only if the machine accepted it. */
-export function advanceTransit(c: StoreCore, id: NodeId, transit: TransitCap, event: TransitEvent) {
-  const from = transit.state;
-  if (!runStoreCallback(c, () => transit.send(event))) return;
-  replaceNode(c, id);
-  if (event === 'settle') c.publisher.markDirty(id, { machine: 'transit', bypass: true });
-  c.store.events.emit('node.transitioned', { id, machine: 'transit', from, to: transit.state });
+export function advanceTransit(c: StoreCore, transit: TransitCap, event: TransitEvent): void {
+  runStoreCallback(c, () => transit.send(event));
+}
+
+export function observeTransit(c: StoreCore, id: NodeId, transit: TransitCap): () => void {
+  return observeTransitions(transit, (to, from, event) => {
+    const live = c.nodes.get(id);
+    if (live?.membership?.transit !== transit) return;
+    c.nodes.set(id, { ...live });
+    const reportPending = c.publisher.stageDirty(id, {
+      machine: 'transit',
+      bypass: event === 'settle',
+    });
+    c.store.events.emit('node.transitioned', { id, machine: 'transit', from, to });
+    reportPending();
+  });
 }

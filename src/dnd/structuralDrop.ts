@@ -8,7 +8,7 @@ import {
   FILL_NEW_WRAPPER,
   type WrapperMoveOptions,
 } from '../store/options.js';
-import { prepareDock } from '../tear.js';
+import { dockedWrapperHints, prepareDock } from '../tear.js';
 import { trace } from '../trace.js';
 
 /** Container keys a split drop's new group takes from the container it splits. */
@@ -114,7 +114,7 @@ export function dropSplit(store: Store, d: SplitDrop): void {
       });
       // After the split, whose checks have all run: `transact` does not roll back.
       if (wrapper !== undefined && wrap) {
-        wrapInPlace(store, d.draggingId, wrapper, wrap, dock?.applyMetadata);
+        wrapInPlace(store, d.draggingId, wrapper, wrap, dock?.applyMetadata, d.from);
         dock?.release();
       }
     }, 'splitDrop');
@@ -134,6 +134,7 @@ function wrapInPlace(
   id: NodeId,
   wrap: WrapConfig,
   applyMetadata?: (id: NodeId) => void,
+  from?: LayoutStrategy<unknown, string, unknown>,
 ): void {
   const node = store.getNodeTruth(nodeId);
   if (!node?.membership) return;
@@ -144,7 +145,7 @@ function wrapInPlace(
       id,
       kind: wrap.kind ?? 'group',
       parentId,
-      hints: splitWrapperHints(node.hints),
+      hints: splitWrapperHints(dockedWrapperHints(store, nodeId, from)),
       container: {
         strategyId: wrap.strategyId,
         config: {

@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createNode } from '../constructors.js';
+import { ContainerHost } from '../container-host/index.js';
 import type { LayoutItem } from '../layout-types.js';
+import { asNodeId } from '../node.js';
+import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { stripStrategy } from './strip/index.js';
 
@@ -57,6 +61,33 @@ describe('stripStrategy', () => {
     expect(result.placements.get('a')?.w).toBe(100);
     expect(result.placements.get('b')?.w).toBe(80);
     expect(result.placements.get('c')?.w).toBe(80);
+  });
+
+  it('skips a zero-width pane when moving focus after a sibling hides', () => {
+    const store = new Store();
+    const id = asNodeId('strip');
+    store.registerNode(
+      createNode({ id, container: { strategyId: 'strip', config: { fill: true } } }),
+    );
+    const first = asNodeId('first');
+    const closed = asNodeId('closed');
+    const open = asNodeId('open');
+    for (const child of [first, closed, open]) {
+      store.registerNode(createNode({ id: child, parentId: id, focus: true }));
+      store.showNode(child);
+    }
+    store.patchPlacement(closed, { size: { w: 0 } });
+    const host = new ContainerHost(store, id, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    try {
+      store.restoreFocus(first);
+      store.hideNode(first);
+
+      expect(host.layout().placements.get(closed)?.w).toBe(0);
+      expect(store.focusedIdTruth).toBe(open);
+    } finally {
+      host.destroy();
+    }
   });
 
   it('axis y lays out vertically', () => {

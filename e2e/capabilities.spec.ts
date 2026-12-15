@@ -71,13 +71,16 @@ test.describe('flow mode', () => {
   });
 
   test('CSS panes wrap inside a narrowed stage', async ({ page }) => {
-    await page.setViewportSize({ width: 500, height: 900 });
+    await page.setViewportSize({ width: 320, height: 900 });
     await openStory(page, STORY);
     const stage = page.locator('.cap-stage--flow-demo');
-    await expect.poll(async () => (await boxOf(stage)).w).toBeLessThanOrEqual(500);
+    await expect.poll(async () => (await boxOf(stage)).w).toBeLessThanOrEqual(320);
     const first = await settledBox(page.locator('[data-node="alpha"]'));
     const last = await settledBox(page.locator('[data-node="echo"]'));
+    expect(last.x).toBe(first.x);
     expect(last.y).toBeGreaterThan(first.y);
+    const zone = await settledBox(page.locator('.cap-flow-grid'));
+    expect(last.y + last.h).toBeLessThanOrEqual(zone.y + zone.h);
   });
 
   test('reorders by vertical position when CSS makes one column', async ({ page }) => {
@@ -130,6 +133,29 @@ test.describe('flow mode on a preset', () => {
     await page.keyboard.press('ArrowRight');
 
     await expect.poll(() => focused(page)).toBe('fp-right');
+  });
+
+  test('JSX-owned flow order leaves sibling Shift-arrow rearrangement inactive', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    const first = page.locator('[data-node="fp-a"]');
+    await first.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => focused(page)).toBe('fp-b');
+    await first.focus();
+    expect(
+      await first.evaluate((el) =>
+        el.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'ArrowDown',
+            shiftKey: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        ),
+      ),
+    ).toBe(true);
   });
 });
 

@@ -20,7 +20,7 @@ export function dropBag(
     scrollRef: props.scrollRef,
     edgeScroll: props.edgeScroll,
     hostsLayout: layout?.mode === 'placed' ? true : undefined,
-    cellAt: layout?.cellAt,
+    cellAt: layout?.mode === 'placed' ? layout.cellAt : undefined,
     sticky: layout?.sticky,
     readBaseLayout: layout?.mode === 'placed' ? readBaseLayout : undefined,
   });

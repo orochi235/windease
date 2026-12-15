@@ -11,6 +11,11 @@
   width: min(100%, 720px);
 }
 
+.cap-stage--wrapping {
+  height: auto;
+  min-height: 460px;
+}
+
 .cap-stage--narrow {
   width: 300px;
   height: 360px;

@@ -103,6 +103,20 @@ describe('strip: cross axis', () => {
 });
 
 describe('strip: turn', () => {
+  it('turns a slot-sized pane inside its ordinary placement', () => {
+    const result = stripStrategy.layout({
+      items: [{ id: 'a', placement: { size: { w: 120 } }, hints: { turn: 90 } }],
+      container: { w: 300, h: 200 },
+      options: { fill: true },
+      state: undefined,
+    });
+    expect(result.placements.get('a')).toMatchObject({
+      w: 120,
+      h: 200,
+      turn: { deg: 90, w: 200, h: 120 },
+    });
+  });
+
   it('retains a measured main extent at the exact upright angle', () => {
     const item: LayoutItem = {
       id: 'a',
@@ -196,8 +210,9 @@ describe('strip: turn', () => {
     expect(rect([card('a')], { crossAlign: 'center' }, 'a').turn).toBeUndefined();
   });
 
-  it('is inert on a child whose size the row decides', () => {
+  it('omits drawing metadata when a slot has no width', () => {
     const r = rect([{ id: 'a', hints: { turn: 90 } }], { crossAlign: 'center' }, 'a');
+    expect(r.w).toBe(0);
     expect(r.turn).toBeUndefined();
   });
 

@@ -21,6 +21,7 @@ const STRATEGIES = {
 
 const ZONE_ID = asNodeId('floating-zone');
 const LEGEND_ID = asNodeId('legend');
+const REFERENCE_ID = asNodeId('legend-reference');
 
 interface Args {
   handleSize: number;
@@ -29,7 +30,7 @@ interface Args {
   topRight: boolean;
   bottomLeft: boolean;
   bottomRight: boolean;
-  /** Register the legend before the panes, and put it on the top layer when true. */
+  /** Add a reference floater and put the legend on the top layer when true. */
   layer?: boolean;
   snap?: FloatingSnap;
   /** Give the tiled panes span seams, which drag through to the grid. */
@@ -98,7 +99,6 @@ function useZoneStore(
       );
       s.showNode(LEGEND_ID);
     };
-    // Registered first, so nothing but its z keeps it over the panes.
     if (layer !== undefined) registerLegend();
     for (let i = 0; i < 4; i++) {
       const id = asNodeId(`panel-${i + 1}`);
@@ -114,6 +114,18 @@ function useZoneStore(
       s.showNode(id);
     }
     if (layer === undefined) registerLegend();
+    else {
+      s.registerNode(
+        createNode({
+          id: REFERENCE_ID,
+          kind: 'reference',
+          parentId: ZONE_ID,
+          placement: { floating: true },
+          hints: { preferredSize: { w: 142, h: 140 } },
+        }),
+      );
+      s.showNode(REFERENCE_ID);
+    }
     return s;
   }, [handleSize, snapToPanes, corners, layer, snap, resizable]);
 }
@@ -152,6 +164,7 @@ function FloatingZone(args: Args) {
   const chrome: ChromeMap = useMemo(
     () => ({
       panel: ({ node }) => <div className="story-panel">{String(node.meta?.title ?? node.id)}</div>,
+      reference: () => <div className="floating-legend floating-legend--reference">Reference</div>,
       legend: () => (
         <div className="floating-legend">
           <div className="floating-legend__body">
@@ -252,7 +265,7 @@ SnapToPanes.args = {
   bottomRight: true,
 };
 
-/** The legend comes before the panes in child order and draws over them anyway. */
+/** The layer control raises the earlier legend above the overlapping reference. */
 export const TopLayer: Story<Args> = (args) => <FloatingZone {...args} />;
 TopLayer.args = { ...HandleBand.args, layer: true };
 

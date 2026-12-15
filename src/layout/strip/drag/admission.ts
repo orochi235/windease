@@ -66,12 +66,16 @@ export function admittedTarget(
   let held = base;
   for (let i = 0; i < 40; i++) {
     const midpoint = (held + changed) / 2;
-    const extent =
+    let extent =
       step === undefined
         ? midpoint
         : direction > 0
           ? stepDown(midpoint, step)
           : stepUp(midpoint, step);
+    if (step !== undefined && (extent - held) * direction <= EPS) {
+      const first = direction > 0 ? stepUp(held, step) : stepDown(held, step);
+      extent = (first - held) * direction > EPS ? first : first + direction * step;
+    }
     if ((extent - held) * direction <= EPS || (changed - extent) * direction <= EPS) break;
     if (keepsRow(draftFor(proposalsAt(extent)))) held = extent;
     else changed = extent;
@@ -155,30 +159,33 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
     );
   const seamAt = (extents: number[]) =>
     paneStart(cfg, extents, index, usableMain) + extents[index]!;
-  const seamAfterShrink = (extent: number) =>
-    extent === base ? seamAt(sizes) : seamAt(nominalAt(extent));
   const share = leadShare(cfg, index, placed.length);
-  const spreadsAt = (extent: number) =>
-    share > 0 &&
-    share < 1 &&
-    (roomy ||
-      (extent < base &&
-        usableMain - nominalAt(extent).reduce((sum, size) => sum + size, 0) > PACK_EPSILON));
   const proposalsAt = (extent: number, spreads: boolean) => {
     const writes = new Map([[pane.id, extent]]);
+    if (cfg.overflowMode === 'scroll') {
+      pinRest(placed, sizes, writes, cfg, axis, usableMain);
+      return placementWrites(placed, writes, cfg, axis, usableMain);
+    }
     const landed = nominalAt(extent);
     const delta = extent - base;
     // A squeezed row or leading fill pane can move the seam the wrong amount.
     // Give the delta to other panes, using those after the seam first.
     const distribute = roomy
-      ? cfg.overflowMode !== 'scroll' && delta - free > 1e-6
+      ? delta - free > 1e-6
       : placed.some(
           (item, i) => item.lock?.resize === true && Math.abs((landed[i] ?? 0) - sizes[i]!) > 1e-6,
         ) ||
         Math.abs((landed[index] ?? 0) - extent) > 1e-6 ||
         (!spreads && Math.abs(seamAt(landed) - seamAt(sizes) - delta) > 1e-6);
     if (distribute) {
-      const out = shareOut(placed, sizes, index, roomy ? delta - free : delta, axis);
+      const out = shareOut(
+        placed,
+        sizes,
+        index,
+        roomy ? delta - free : delta,
+        axis,
+        delta > 0 || share > 0,
+      );
       placed.forEach((item, i) => {
         const size = out.get(item.id);
         if (size !== undefined && Math.abs(size - sizes[i]!) > PACK_EPSILON) {
@@ -189,34 +196,60 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
     if (roomy || distribute) pinRest(placed, sizes, writes, cfg, axis, usableMain);
     return placementWrites(placed, writes, cfg, axis, usableMain);
   };
-  return { base, floor, cap, share, spreadsAt, seamAfterShrink, proposalsAt };
+  const sizesAt = (extent: number, spreads: boolean) => {
+    if (extent === base) return sizes;
+    const writes = new Map(
+      proposalsAt(extent, spreads).map(({ id, patch }) => [String(id), patch]),
+    );
+    const draft = placed.map((item) => {
+      const patch = writes.get(item.id);
+      return patch ? withPlacement(item, patch) : item;
+    });
+    return mainSizes(draft, cfg, axis, usableMain);
+  };
+  const positionAt = (extent: number, spreads: boolean) => seamAt(sizesAt(extent, spreads));
+  const seamAfterShrink = (extent: number) => positionAt(extent, true);
+  const spreadsAt = (extent: number) =>
+    share > 0 &&
+    share < 1 &&
+    (roomy ||
+      (extent < base &&
+        usableMain - sizesAt(extent, true).reduce((sum, size) => sum + size, 0) > PACK_EPSILON));
+  return { base, floor, cap, share, spreadsAt, seamAfterShrink, proposalsAt, positionAt };
 }
 
-/** A resize endpoint in an unplaced row cannot swap in a withheld pane. */
-export function admittedSeamBounds(
+/** Bound each seam by its rendered travel, keeping withheld panes out of its row. */
+export function reachableSeamBounds(
   row: StripRow,
   index: number,
   free: number,
   trailing: boolean,
   bounds: NonNullable<Affordance['bounds']>,
 ): NonNullable<Affordance['bounds']> {
+  const { cfg } = row;
+  const share = leadShare(cfg, index, row.placed.length);
+  const spreading = !trailing && share > 0 && share < 1;
+  if (cfg.overflowMode !== 'unplaced' && !spreading) return bounds;
   const { valueNow } = bounds;
+  const resize = redistributeResize(row, index, free, trailing);
   const limit = (value: number) => {
     const travel = value - valueNow;
-    if (travel === 0) return valueNow;
+    if (travel === 0 || !Number.isFinite(travel)) return value;
     if (trailing && (free > PACK_EPSILON || travel > 0)) {
       if (row.placed[index + 1]!.lock?.resize) return valueNow;
       const { base, proposalsAt } = trailingResize(row, index, free);
       return valueNow + (base - admittedTarget(row, base, base - travel, proposalsAt));
     }
     if (row.placed[index]!.lock?.resize) return valueNow;
-    const resize = redistributeResize(row, index, free, trailing);
     const extent = resize.base + travel;
     const spreads = resize.spreadsAt(extent);
     const admitted = admittedTarget(row, resize.base, extent, (size) =>
       resize.proposalsAt(size, spreads),
     );
-    return valueNow + (admitted - resize.base);
+    const movement = spreading
+      ? resize.positionAt(admitted, spreads) - resize.positionAt(resize.base, spreads)
+      : admitted - resize.base;
+    return valueNow + movement;
   };
   const valueMin = limit(bounds.valueMin);
   const valueMax = limit(bounds.valueMax);

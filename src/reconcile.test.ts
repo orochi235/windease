@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { preserveStoreOrder } from './child-sort.js';
 import { createNode } from './constructors.js';
 import { asNodeId } from './node.js';
@@ -132,6 +132,22 @@ describe('reconcile decisions, with no binding present', () => {
       s.updateContainerConfig(Z, { start: friday });
       expect(config(s)).toEqual({ start: friday });
       expect(sameConfig(friday, new Date(friday.getTime()))).toBe(true);
+    });
+
+    it('keeps a whole Date config when changing it directly or through a declaration', () => {
+      const s = new Store();
+      const monday = new Date('2026-12-14');
+      const tuesday = new Date('2026-12-15');
+      const friday = new Date('2026-12-18');
+      s.registerNode(createNode({ id: Z, container: { strategyId: 'date', config: monday } }));
+      s.updateContainerConfig(Z, tuesday);
+      expect(config(s)).toBe(tuesday);
+      reconcileContainerConfig(s, Z, friday, tuesday);
+      expect(config(s)).toBe(friday);
+      const changes = vi.fn();
+      s.events.on('container.configChanged', changes);
+      s.updateContainerConfig(Z, new Date(friday.getTime()));
+      expect(changes).not.toHaveBeenCalled();
     });
 
     it('deletes a key the declaration dropped', () => {

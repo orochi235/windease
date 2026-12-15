@@ -85,8 +85,8 @@ function moveOne(
   const events = c.store.events;
 
   const transit = node.membership.transit;
-  if (transit.state !== 'idle') advanceTransit(c, id, transit, 'settle');
-  advanceTransit(c, id, transit, 'beginRelease');
+  if (transit.state !== 'idle') advanceTransit(c, transit, 'settle');
+  advanceTransit(c, transit, 'beginRelease');
 
   const sourceOrder = c.nodes.get(fromParentId)?.container?.childOrder ?? fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
@@ -110,7 +110,7 @@ function moveOne(
   reportMember();
   reportTarget();
 
-  advanceTransit(c, id, transit, 'beginClaim');
+  advanceTransit(c, transit, 'beginClaim');
 
   if (!(arrival && 'cell' in arrival)) releaseCell(c, id);
   if (arrival) applyPlacementPatch(c, id, arrival);
@@ -120,7 +120,7 @@ function moveOne(
   events.emit('node.moved', { id, fromParentId, toParentId: newParentId, fromIndex, toIndex });
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
 
-  advanceTransit(c, id, transit, 'settle');
+  advanceTransit(c, transit, 'settle');
 
   fallback(c, fromParentId, id, sourceOrder, 'moved');
   settle(c, {

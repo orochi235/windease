@@ -36,6 +36,22 @@ describe('the duel board card pool', () => {
     expect(cards.filter((card) => !card.land && card.expansion === 'joint-filing')).toHaveLength(2);
   });
 
+  it('reuses a card’s printed identity for every themed copy in the same set', () => {
+    const first = new Map<string, object>();
+    let copies = 0;
+    for (const { id: _id, hue: _hue, foil: _foil, ...card } of cardPool()) {
+      if (card.land || card.expansion === 'core') continue;
+      const key = `${card.expansion}:${card.name}`;
+      if (first.has(key)) {
+        expect(card).toEqual(first.get(key));
+        copies++;
+      } else {
+        first.set(key, card);
+      }
+    }
+    expect(copies).toBeGreaterThan(0);
+  });
+
   it('uses the core set for ordinary nonlands and shows how themed auras are played', () => {
     const cards = cardPool();
     const coreCards = cards.filter((card) => !card.land && card.expansion === 'core');

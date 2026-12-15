@@ -196,7 +196,10 @@ function checkTargetPolicy(
     traceReject(targetId, 'acceptPolicy said no');
     return false;
   }
-  const strategy = world.getStrategy?.(container.strategyId);
+  const strategy =
+    store.getNodeTruth(targetId)?.hints?.render === 'flow'
+      ? undefined
+      : world.getStrategy?.(container.strategyId);
   const structural = drop?.intent && wraps(world, drop.intent);
   if (
     hovered !== true &&

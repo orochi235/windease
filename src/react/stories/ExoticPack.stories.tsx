@@ -1,7 +1,7 @@
 export default { title: 'Exotic / Pack' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useRef, useSyncExternalStore } from 'react';
 import { asNodeId, nodeToLayoutItem } from '../../index.js';
 import { runScenario } from '../../nuts/invariants.js';
 import {
@@ -68,6 +68,7 @@ function TurnedOverlay({ placements, channels }: OverlayContext) {
 }
 
 export const Scenarios: Story<Args> = ({ scenario, strategy: pick, width }) => {
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [preset, pickPreset] = usePresetPick(STORY_PRESETS, scenario);
   const strategy = pick === 'preset' ? ownStrategy(preset) : pick;
   const vw = width > 0 ? width : preset.viewport.w;
@@ -117,12 +118,13 @@ export const Scenarios: Story<Args> = ({ scenario, strategy: pick, width }) => {
             </p>
           </PresetInfo>
           <PresetStyle preset={preset} />
-          <div className={`exotic-pack__viewport ${presetClass(preset)}`}>
+          <div ref={scrollRef} className={`exotic-pack__viewport ${presetClass(preset)}`}>
             <DragProvider>
               <Container
                 parentId={rootId}
                 chrome={chrome}
                 viewport={{ w: vw, h: vh }}
+                scrollRef={scrollRef}
                 settleMs={0}
                 className="windease-zone windease-zone--unclipped"
                 overlay={TurnedOverlay}

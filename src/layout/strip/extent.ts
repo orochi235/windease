@@ -26,8 +26,8 @@ export function turnOf(item: LayoutItem): number | undefined {
 }
 
 /** The box a child is drawn at, before any turn — its preferredSize, else what
- *  the adapter measured. Content-sized axes prefer measurements. Undefined when it states neither, which is what makes
- *  a turn inert on a child whose size the row decides. */
+ *  the adapter measured. Content-sized axes prefer measurements. A pane
+ *  without either uses its slot for the drawn box. */
 export function drawnBox(item: LayoutItem): Size | undefined {
   const extent = (axis: 'w' | 'h') => {
     const natural = sane(item.natural?.[axis], item, 'natural');

@@ -3,9 +3,10 @@ import { readCount, selectByCapacity } from '../capacity.js';
 import { zoomedOf } from '../zoom.js';
 import type { StripConfig } from './config.js';
 import { dispatchStrip } from './drag/dispatch.js';
-import { collapseOf } from './extent.js';
+import { collapseOf, effectiveMaxAxis, requestedAxis } from './extent.js';
 import { layoutStrip } from './layout.js';
 import { placedOf } from './placed.js';
+import { mainSizes } from './row.js';
 
 /**
  * Stacks children along one axis, sharing the main-axis extent and filling the
@@ -49,12 +50,25 @@ export const stripStrategy: LayoutStrategy<void, string> = {
     if (zoomed) return [zoomed.id];
     const cfg = options as StripConfig;
     const axis = cfg.axis ?? 'x';
-    const cap = readCount(options.maxItems) ?? items.length;
-    const { placed } =
-      container && cfg.overflowMode === 'unplaced'
-        ? placedOf(items, cfg, axis, axis === 'x' ? container.w : container.h)
-        : selectByCapacity(items, Math.min(items.length, cap));
-    return placed.filter((item) => collapseOf(item) === undefined).map(({ id }) => id);
+    if (!container) {
+      const cap = readCount(cfg.maxItems) ?? items.length;
+      const { placed } = selectByCapacity(items, Math.min(items.length, cap));
+      return placed
+        .filter(
+          (item) =>
+            collapseOf(item) === undefined &&
+            requestedAxis(item, axis) !== 0 &&
+            effectiveMaxAxis(item, axis) !== 0,
+        )
+        .map(({ id }) => id);
+    }
+    const main = axis === 'x' ? container.w : container.h;
+    const { placed } = placedOf(items, cfg, axis, main);
+    const usable = main - 2 * (cfg.padding ?? 0) - (cfg.gap ?? 0) * Math.max(0, placed.length - 1);
+    const sizes = mainSizes(placed, cfg, axis, usable);
+    return placed
+      .filter((item, index) => collapseOf(item) === undefined && sizes[index]! > 0)
+      .map(({ id }) => id);
   },
   layout: layoutStrip,
   dispatchAffordance: dispatchStrip,

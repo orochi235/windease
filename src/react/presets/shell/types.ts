@@ -6,11 +6,13 @@ import type { DropIntent, NodeId, View } from '../../../index.js';
 import type { DragHandleHandlers } from '../../dnd/useDragHandle.js';
 import type { DropIntentContext, DropIntentTargetOptions } from '../../dnd/useDropIntentTarget.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
+import type { ChildRegistryAPI } from '../../ParentContext.js';
 import type { ContainerLayout } from '../../useContainerLayout.js';
 
 export interface PresetShellProps {
   kind: string;
   id: NodeId;
+  registry: ChildRegistryAPI;
   initialParentId?: NodeId | undefined;
   children?: ReactNode | undefined;
   className?: string | undefined;

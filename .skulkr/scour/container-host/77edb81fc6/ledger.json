@@ -134,6 +134,17 @@
    "at": "2026-12-15T04:08:57.486Z",
    "matcher": "claude-opus-5-5",
    "findings": 13
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5346404,
+   "minutes": 2.7972333333333332,
+   "at": "2026-12-15T05:07:38.216Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
   }
  ],
  "defects": [
@@ -1832,11 +1843,13 @@
    "cause": "teardown leaves the layout cache valid",
    "confidence": "sure",
    "sightings": [
-    7
+    7,
+    12
    ],
    "sources": {
     "codex": [
-     7
+     7,
+     12
     ]
    },
    "carried": {
@@ -2044,14 +2057,16 @@
     7,
     8,
     9,
-    10
+    10,
+    12
    ],
    "sources": {
     "codex": [
      7,
      8,
      9,
-     10
+     10,
+     12
     ]
    }
   },
@@ -2137,13 +2152,15 @@
    "sightings": [
     8,
     10,
-    11
+    11,
+    12
    ],
    "sources": {
     "codex": [
      8,
      10,
-     11
+     11,
+     12
     ]
    }
   },
@@ -2331,16 +2348,18 @@
    "where": "src/container-host/placement.ts:139 (applyPlacements)",
    "severity": "medium",
    "scenario": "A host switches a strip to read-only in a synchronous transaction.begin listener, setting the parent's arrange lock or a pane's resize lock. Dragging a seam that writes two extents still writes both because the resize preflight ran before the event and the patch loop forces the writes. The resize should honor the lock in effect before its first write.",
-   "size": "function",
+   "size": "design",
    "cause": "preflight precedes transaction.begin and writes bypass lock checks",
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11
+    11,
+    12
    ],
    "sources": {
     "codex": [
-     11
+     11,
+     12
     ]
    }
   },
@@ -2424,18 +2443,123 @@
    "id": "D99",
    "claim": "A lock change on an ancestor of the target leaves a cached structural preview stale",
    "where": "src/container-host/wire.ts:162 (wire)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Preview a drop from the sole auto-pruning child group of an auto-unsplitting target. Initially the target would dissolve, so the host suppresses its preview. Set arrange on the target's parent while the pointer is stationary. The target can now survive the drop, but the host ignores the ancestor lock event and keeps its cached layout until another preview input changes.",
    "size": "function",
    "cause": "preview invalidation excludes an ancestor whose arrange lock governs dissolution",
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11
+    11,
+    12
    ],
    "sources": {
     "codex": [
-     11
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "A destroyed host still delivers strategy actions through affordance dispatch",
+   "where": "src/container-host/strategy-calls.ts:169 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A binding retains a desktop Close affordance callback and invokes it after destroying its host while the store and container remain mounted. The viewport is retained and dispatch still calls the strategy, which emits a close request. The destroyed check in placement commit comes after the strategy has already performed the action.",
+   "size": "line",
+   "cause": "missing pre-dispatch lifecycle guard",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "Raising a desktop window can move a locked window when only one coordinate is given explicitly",
+   "where": "src/container-host/strategy-calls.ts:25 (holdRaisedPlacement)",
+   "severity": "medium",
+   "scenario": "Two desktop windows have preferred sizes and occupy successive cascade slots. The second is move-locked and declares only `x` in placement. Raising the first changes the second's cascade slot. Desktop needs both coordinates to leave the cascade, but the host treats either coordinate as an explicit position and skips the hold.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/layout/desktop/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "float write keys used as a position predicate",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "Passing the same pointer point object again suppresses layout updates",
+   "where": "src/container-host/inputs.ts:89 (setPointer)",
+   "severity": "medium",
+   "scenario": "A canvas pointer handler keeps one point object, updates its x and y from each event, and calls `setPointer(point)` after every update. After the first rendered event, each call hits the reference equality shortcut because the host retained the caller's object. Pointer-driven placements stay cached at the first position until some other input invalidates them.",
+   "size": "line",
+   "cause": "cached input aliases caller-owned coordinates",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "Passing the same natural measurement object again suppresses layout updates",
+   "where": "src/container-host/inputs.ts:21 (writeNatural)",
+   "severity": "medium",
+   "scenario": "A headless binding updates a reusable size object from its content measurement and calls `setNaturalSize` after each change. A pane grows from 100px to 140px, but the previous measurement points to the same mutated object and the subpixel check sees zero difference. The cached placement stays at 100px.",
+   "size": "line",
+   "cause": "cached measurement aliases caller-owned dimensions",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "Raising a tiled pane can turn a locked sibling into a floating pane",
+   "where": "src/container-host/strategy-calls.ts:55 (holdRaisedPlacement)",
+   "severity": "medium",
+   "scenario": "In `floatingStrategy(stripStrategy)`, tile A and B and move-lock B. Raising A reorders the tiles, changing B's proposed position. The host calls the wrapper's float hook to hold B and writes `floating: true`. B leaves the strip and can change size or overlap A. Raising A should leave B in the tiling layer.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/layout/floating.ts"
+   ],
+   "size": "design",
+   "cause": "using a mode-changing float hook to preserve position",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
     ]
    }
   }
@@ -2482,7 +2606,7 @@
   "lines": 1380
  },
  "lines": 1300,
- "reviewAt": "0a4c54a1f6401386e127d66b27dbc80b3a4fcc71",
+ "reviewAt": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
  "fixMoves": [
   {
    "run": 37,
@@ -2518,6 +2642,13 @@
    "from": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
    "to": "0a4c54a1f6401386e127d66b27dbc80b3a4fcc71",
    "changed": true
+  },
+  {
+   "run": 169,
+   "after": 11,
+   "from": "0a4c54a1f6401386e127d66b27dbc80b3a4fcc71",
+   "to": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2529,6 +2660,24 @@
    "from": "79bff6ad9310e5e89a63ba862f8938af0bbae27c",
    "to": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
    "changed": true
+  },
+  {
+   "id": "D78",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
+   "to": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
+   "changed": false
+  },
+  {
+   "id": "D81",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
+   "to": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
+   "changed": false
   }
  ]
 }

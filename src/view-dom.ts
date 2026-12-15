@@ -23,11 +23,24 @@ function isOrdinaryInline(el: Element, style: CSSStyleDeclaration): boolean {
 }
 
 /** The untransformed border box at CSS precision where the DOM exposes it. */
-function borderBoxSize(box: HTMLElement): { w: number; h: number } {
-  const { offsetWidth, offsetHeight } = box;
+function borderBoxSize(box: Element): { w: number; h: number } {
+  const html = box as HTMLElement;
+  let w = html.offsetWidth || 0;
+  let h = html.offsetHeight || 0;
   const style = box.ownerDocument?.defaultView?.getComputedStyle(box);
-  if (!style || isOrdinaryInline(box, style)) {
-    return { w: offsetWidth || 0, h: offsetHeight || 0 };
+  if (!style || isOrdinaryInline(box, style)) return { w, h };
+  if (
+    box.namespaceURI === 'http://www.w3.org/2000/svg' &&
+    (!Number.isFinite(pixels(style.width)) || !Number.isFinite(pixels(style.height)))
+  ) {
+    // Groups and paths may report auto CSS dimensions and have no HTML offsets.
+    const graphics = box as SVGGraphicsElement;
+    try {
+      const bounds = graphics.getBBox?.();
+      if (bounds) ({ width: w, height: h } = bounds);
+    } catch {
+      // Some engines cannot measure SVG graphics outside the rendered tree.
+    }
   }
   const length = (measure: string, fallback: number, sides: string[]): number => {
     const cssSize = pixels(measure);
@@ -36,13 +49,13 @@ function borderBoxSize(box: HTMLElement): { w: number; h: number } {
     return style.boxSizing === 'border-box' ? cssSize : cssSize + decoration;
   };
   return {
-    w: length(style.width, offsetWidth, [
+    w: length(style.width, w, [
       style.paddingLeft,
       style.paddingRight,
       style.borderLeftWidth,
       style.borderRightWidth,
     ]),
-    h: length(style.height, offsetHeight, [
+    h: length(style.height, h, [
       style.paddingTop,
       style.paddingBottom,
       style.borderTopWidth,
@@ -225,7 +238,7 @@ export function elementTransform(
       y: rect.y,
     };
   }
-  const { w, h } = borderBoxSize(el as HTMLElement);
+  const { w, h } = borderBoxSize(el);
   const bounds = transformedBounds(matrix, { x: 0, y: 0, w, h });
   // The computed transform omits CSS zoom. The box's actual projected
   // dimensions recover that scale even when its layout axes have turned.
@@ -263,6 +276,19 @@ function clientInsets(el: Element): { x: number; y: number } {
   };
 }
 
+function inverseFrame({ a, b, c, d, x, y }: LinearTransform & { x: number; y: number }) {
+  const determinant = a * d - b * c;
+  if (
+    determinant === 0 ||
+    !Number.isFinite(determinant) ||
+    !Number.isFinite(x) ||
+    !Number.isFinite(y)
+  ) {
+    return undefined;
+  }
+  return { a: d / determinant, b: -b / determinant, c: -c / determinant, d: a / determinant };
+}
+
 /**
  * A screen point in `el`'s own layout pixels, measured from the inside of
  * its border after undoing the element's composed transform.
@@ -272,18 +298,13 @@ export function layoutPointIn(
   el: Element,
 ): { x: number; y: number } {
   const r = el.getBoundingClientRect();
-  const { a, b, c, d, x, y } = elementTransform(el, r);
-  const determinant = a * d - b * c;
+  const frame = elementTransform(el, r);
+  const inverse = inverseFrame(frame);
   let local: { x: number; y: number };
-  if (
-    determinant !== 0 &&
-    Number.isFinite(determinant) &&
-    Number.isFinite(x) &&
-    Number.isFinite(y)
-  ) {
-    const dx = point.x - x;
-    const dy = point.y - y;
-    local = { x: (d * dx - c * dy) / determinant, y: (a * dy - b * dx) / determinant };
+  if (inverse) {
+    const dx = point.x - frame.x;
+    const dy = point.y - frame.y;
+    local = { x: inverse.a * dx + inverse.c * dy, y: inverse.b * dx + inverse.d * dy };
   } else {
     const scale = elementScale(el);
     local = toLocalPoint(point, layoutOrigin(r, scale), scale);
@@ -334,10 +355,24 @@ export function observeFit(
 
 /** Reuse one layout-element measurement to map screen rectangles to its content. */
 export function contentRectMapper(el: Element) {
-  const scale = elementScale(el);
-  const origin = layoutOrigin(el.getBoundingClientRect(), scale);
+  const outer = el.getBoundingClientRect();
+  const frame = elementTransform(el, outer);
+  const inverse = inverseFrame(frame);
   const inset = clientInsets(el);
   const offset = { x: (el.scrollLeft ?? 0) - inset.x, y: (el.scrollTop ?? 0) - inset.y };
+  if (inverse) {
+    return (rect: DOMRectReadOnly) => {
+      const local = transformedBounds(inverse, {
+        x: rect.x - frame.x,
+        y: rect.y - frame.y,
+        w: rect.width,
+        h: rect.height,
+      });
+      return { ...local, x: local.x + offset.x, y: local.y + offset.y };
+    };
+  }
+  const scale = elementScale(el);
+  const origin = layoutOrigin(outer, scale);
   return (rect: DOMRectReadOnly) => {
     const local = toLocalPoint(layoutOrigin(rect, scale), origin, scale);
     return {

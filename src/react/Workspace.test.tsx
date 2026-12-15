@@ -568,6 +568,35 @@ describe('<Workspace>', () => {
     expect(container.querySelector('[role="separator"]')).toBeNull();
   });
 
+  it('removes authored logical size limits only while a root is zoomed', () => {
+    const store = build();
+    const tree = (zoom: NodeId | null) => (
+      <Provider store={store}>
+        <style>{`.sidebar[data-workspace-root] { max-inline-size: 25rem; min-inline-size: 15rem; }`}</style>
+        <Workspace zoom={zoom}>
+          <WorkspaceRoot
+            id={SIDE}
+            className="sidebar"
+            style={{ minBlockSize: 70, maxBlockSize: 200 }}
+          />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>
+    );
+    const { container, rerender } = render(tree(null));
+    const pane = rootEl(container, 'side');
+    expect(getComputedStyle(pane).maxInlineSize).toBe('400px');
+    rerender(tree(SIDE));
+    expect(getComputedStyle(pane).maxInlineSize).toBe('none');
+    expect(Number.parseFloat(pane.style.minInlineSize)).toBe(0);
+    expect(Number.parseFloat(pane.style.minBlockSize)).toBe(0);
+    expect(pane.style.maxBlockSize).toBe('none');
+    rerender(tree(null));
+    expect(getComputedStyle(pane).maxInlineSize).toBe('400px');
+    expect(pane.style.minBlockSize).toBe('70px');
+    expect(pane.style.maxBlockSize).toBe('200px');
+  });
+
   it('takes a root with an inline display style out of layout while withheld or hidden', () => {
     const store = build();
     const tree = (zoom: NodeId | null) => (

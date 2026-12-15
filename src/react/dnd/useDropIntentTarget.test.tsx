@@ -15,7 +15,7 @@ import { FakeClock } from '../../test-utils/fake-clock.js';
 import { Provider } from '../Provider.js';
 import { DragProvider, useDragController } from './DragProvider.js';
 import { type DropIntentContext, useDropIntentTarget } from './useDropIntentTarget.js';
-import { useDropPreview } from './useDropPreview.js';
+import { previewInLayout, useDropPreview } from './useDropPreview.js';
 import { useDropTarget } from './useDropTarget.js';
 
 const Z = asNodeId('z');
@@ -52,10 +52,10 @@ function PreviewCursor({
   target: RefObject<HTMLDivElement | null>;
   observe: (point: { x: number; y: number }) => void;
 }) {
-  const cursor = useDropPreview(Z, 'none', target).preview?.cursor;
+  const { preview } = useDropPreview(Z, 'none');
   useLayoutEffect(() => {
-    if (cursor) observe(cursor);
-  }, [cursor, observe]);
+    if (preview) observe(previewInLayout(preview, target.current).cursor);
+  }, [preview, observe, target]);
   return null;
 }
 

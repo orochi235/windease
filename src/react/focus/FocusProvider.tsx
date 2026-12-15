@@ -312,6 +312,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       registry?.refreshFlowGeometry();
       const acceptance = {
         strategies,
+        ...(registry
+          ? { allowsSiblingReorder: (parentId: NodeId) => registry.allowsSiblingReorder(parentId) }
+          : {}),
         ...(drag
           ? {
               acceptPolicyFor: (parentId: NodeId) => drag.acceptPolicyFor(parentId),

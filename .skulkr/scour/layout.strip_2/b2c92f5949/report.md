@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.strip_2` (8 files, 1022 lines) at the
 `b2c92f5949`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.27. `skulkr scour report layout.strip_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
+Stopped: D56 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.36. `skulkr scour report layout.strip_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -21,6 +21,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   4 | codex  |        5 |   2 |       12 |   8 |   2 |       24.0 |   12.0 |    38.1% | $0.43 |    $0.14 |     2.7 |
 |   5 | codex  |        4 |   0 |       13 |   7 |   4 |       17.9 |    4.9 |    24.7% | $0.45 |    $0.17 |     2.6 |
 |   6 | codex  |        5 |   2 |       15 |   7 |   6 |       18.4 |    3.4 |    19.3% | $0.44 |    $0.17 |     2.6 |
+|   7 | codex  |        4 |   2 |       19 |  11 |   6 |       27.6 |    8.6 |    30.0% | $0.48 |    $0.16 |     2.6 |
+|   8 | codex  |        5 |   3 |       22 |  12 |   8 |       29.9 |    7.9 |    28.0% | $0.47 |    $0.16 |     2.8 |
+|   9 | codex  |        4 |   3 |       25 |  15 |   7 |       39.3 |   14.3 |    33.6% | $0.57 |    $0.17 |     3.7 |
+|  10 | codex  |        6 |   1 |       29 |  19 |   6 |       56.1 |   27.1 |    38.6% | $0.43 |    $0.16 |     2.2 |
+|  11 | codex  |        5 |   0 |       30 |  17 |   9 |       44.6 |   14.6 |    30.1% | $0.49 |    $0.17 |     3.1 |
 
 ## Estimates
 
@@ -29,7 +34,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        20 |       44 |        6.0 |   16.1 |    22.4% |       – |
+| codex       | Chao2     |         5 |       17 |       39.5 |   22.5 |    48.6% |       – |
+| all sources | Chao2     |        25 |       53 |       11.0 |   13.7 |    18.5% |       – |
 
 ## Defects
 
@@ -43,7 +49,7 @@ Each source's column counts the occasions that found the defect.
 | D4  | Unplaced mode shrinks preferred-size panes that should be withheld instead of withholding them               | src/layout/strip/placed.ts:46 (placedOf)                                                  |     – |     0 | medium   |
 | D5  | Stepping can pull a deliberately undersized pane up above its minimum                                        | src/layout/strip/step.ts:24 (snapAxis)                                                    |     – |     0 | low      |
 | D6  | An end-aligned seam can get stuck when the row fills exactly                                                 | src/layout/strip/row.ts:145 (resizesTrailing)                                             |     1 |     3 | medium   |
-| D7  | One narrow pane can disable a custom overlap peek for wider panes                                            | src/layout/strip/row.ts:197 (overlapSpacing)                                              |     – |     0 | low      |
+| D7  | One narrow pane can disable a custom overlap peek for wider panes                                            | src/layout/strip/row.ts:197 (overlapSpacing)                                              |    11 |     1 | low      |
 | D8  | Overlap mode reports overflow even when overlapping the panes further would absorb it                        | src/layout/strip/row.ts:194 (overlapSpacing)                                              |     – |     0 | medium   |
 | D9  | Stepping re-grows an oversized first pane after the oversize clamp, undoing the clamp                        | src/layout/strip/row.ts:27 (mainSizes)                                                    |     – |     0 | medium   |
 | D10 | Unplaced mode withholds panes that would fit at their declared shares                                        | src/layout/strip/placed.ts:48 (placedOf)                                                  |     5 |     1 | medium   |
@@ -56,16 +62,16 @@ Each source's column counts the occasions that found the defect.
 | D17 | A negative gap lets an oversized pane bypass the unplaced-mode oversize clamp                                | src/layout/strip/placed.ts:48 (placedOf)                                                  |     – |     0 | low      |
 | D18 | Full end alignment disables a seam that could still resize around a locked pane                              | src/layout/strip/layout.ts:99 (layoutStrip)                                               |     – |     0 | medium   |
 | D19 | A hidden pane's reveal handle disappears when its slot comes before a sticky pane                            | src/layout/strip/handles.ts:79 (revealHandles)                                            |     – |     0 | medium   |
-| D20 | Stepping leaves a full row short of the strip's extent when every pane is an intentional sliver              | src/layout/strip/step.ts:66 (stepped)                                                     |     – |     0 | low      |
+| D20 | Stepping leaves a full row short of the strip's extent when every pane is an intentional sliver              | src/layout/strip/step.ts:66 (stepped)                                                     |    10 |     1 | low      |
 | D21 | A sticky fill pane hides the reveal handle of a hidden pane whose slot trails it                             | src/layout/strip/handles.ts:85 (revealHandles)                                            |     – |     0 | medium   |
 | D22 | Overlap seam bounds miscount the seam's keyboard travel and its overshoot                                    | src/layout/strip/layout.ts:85 (layoutStrip)                                               |     1 |     1 | medium   |
 | D23 | Neighbor resize bounds advertise space that the strip then refuses to resize into                            | src/layout/strip/layout.ts:85 (layoutStrip)                                               |     3 |     2 | medium   |
 | D24 | When stepping rounds an off-grid fixed size, the rounding remainder is taken from a fill pane                | src/layout/strip/step.ts:87 (stepped)                                                     |     – |     0 | low      |
-| D25 | A reveal handle can cover a neighboring resize seam that is still live                                       | src/layout/strip/handles.ts:94 (revealHandles)                                            |     – |     0 | medium   |
-| D26 | Step rounding can give a deliberately zero-width pane visible space                                          | src/layout/strip/step.ts:66 (stepped)                                                     |     – |     0 | medium   |
+| D25 | A reveal handle can cover a neighboring resize seam that is still live                                       | src/layout/strip/handles.ts:94 (revealHandles)                                            |     7 |     2 | medium   |
+| D26 | Step rounding can give a deliberately zero-width pane visible space                                          | src/layout/strip/step.ts:66 (stepped)                                                     |     7 |     1 | medium   |
 | D27 | A withheld pane can stop a neighbor seam short of its floor while overshoot still buries the dragged pane    | src/layout/strip/layout.ts:102 (seamData)                                                 |     – |     0 | medium   |
 | D28 | A measured pane can lose its entire main extent on the final frame of a turn                                 | src/layout/strip/shape.ts:10 (preferredAxis)                                              |     – |     0 | medium   |
-| D29 | Zoomed content jumps in size at an exact quarter turn                                                        | src/layout/strip/shape.ts:85 (zoomedStripRect)                                            |     – |     0 | low      |
+| D29 | Zoomed content jumps in size at an exact quarter turn                                                        | src/layout/strip/shape.ts:85 (zoomedStripRect)                                            |    10 |     1 | medium   |
 | D30 | Resizing a share-sized pane beside an admitted preferred-size pane silently stores it as a fixed pixel size  | src/layout/strip/row.ts:91 (resolveRow)                                                   |     – |     0 | medium   |
 | D31 | Stepping can resize a pane held by the collapse policy                                                       | src/layout/strip.ts:270 (stepped)                                                         |     – |     0 | medium   |
 | D32 | A turned pane can draw across its siblings when its slot shrinks                                             | src/layout/strip.ts:537 (placedRect)                                                      |     – |     0 | medium   |
@@ -77,17 +83,27 @@ Each source's column counts the occasions that found the defect.
 | D38 | When extent capacity skips a pane, a collapsed child's slot is placed past the surviving siblings            | src/layout/strip.ts:1261 (stripStrategy.layout)                                           |     – |     0 | low      |
 | D39 | The stepped strip's leftover remainder can grow a pane past its maximum size                                 | src/layout/strip.ts:270 (stepped)                                                         |     – |     0 | medium   |
 | D40 | Overlap mode leaves an unused band as wide as the configured gaps instead of filling the strip               | src/layout/strip.ts:933 (overlapSpacing)                                                  |     – |     0 | medium   |
-| D41 | In an empty, narrow strip, every reveal handle can land outside the viewport                                 | src/layout/strip.ts:625 (revealHandles)                                                   |     – |     0 | medium   |
+| D41 | In an empty, narrow strip, every reveal handle can land outside the viewport                                 | src/layout/strip.ts:625 (revealHandles)                                                   |    10 |     1 | medium   |
 | D42 | An unplaced fixed pane makes preferred-size siblings squeeze in unplaced mode                                | src/layout/strip.ts:1094 (placedOf)                                                       |     – |     0 | medium   |
 | D43 | Growing a pane in a full end-aligned strip can leave its seam where it was                                   | src/layout/strip.ts:1489 (stripStrategy.dispatchAffordance)                               |     – |     0 | medium   |
 | D44 | A turned pane jumps to full cross-axis size at the end of an animation to zero                               | src/layout/strip.ts:541 (crossOf)                                                         |     – |     0 | medium   |
 | D45 | A pane's drawn size jumps when an animated turn reaches upright                                              | src/layout/strip/shape.ts:75 (placedRect), src/layout/strip/shape.ts:86 (zoomedStripRect) |     1 |     5 | medium   |
-| D46 | A negative gap places a pane past the leading edge with no overflow reported                                 | src/layout/strip/layout.ts:195 (layoutStrip)                                              |     1 |     1 | medium   |
+| D46 | A negative gap places a pane past the leading edge with no overflow reported                                 | src/layout/strip/layout.ts:195 (layoutStrip)                                              |     1 |     2 | medium   |
 | D47 | A redistribute seam advertises travel that, if used, would replace a visible pane                            | src/layout/strip/layout.ts:84 (layoutStrip / seamData)                                    |     2 |     2 | medium   |
 | D48 | Step rounding in snapAxis can push a pane past its effective maximum size                                    | src/layout/strip/step.ts:47 (snapAxis)                                                    |     2 |     2 | low      |
 | D49 | A toolbar default size makes a proportional pane overflow and scroll                                         | src/layout/strip/row.ts:55 (resolveRow)                                                   |     3 |     2 | medium   |
 | D50 | A pane is withheld when fractional pixel widths fit exactly, because the fit check has no rounding tolerance | src/layout/strip/placed.ts:52 (placedOf)                                                  |     3 |     2 | low      |
 | D51 | A drag source the strip withholds is still marked as an honored drop preview                                 | src/layout/strip/layout.ts:201 (layoutStrip)                                              |     4 |     1 | medium   |
 | D52 | In a full end-aligned overlap strip, the seam advertises leftward travel that dispatch then refuses          | src/layout/strip/layout.ts:98 (layoutStrip)                                               |     4 |     2 | medium   |
-| D53 | Share-sized panes inherit a pixel default size in intrinsicAxis, which skews the scroll and overlap budgets  | src/layout/strip/row.ts:131 (intrinsicAxis)                                               |     6 |     1 | medium   |
+| D53 | Share-sized panes inherit a pixel default size in intrinsicAxis, which skews the scroll and overlap budgets  | src/layout/strip/row.ts:131 (intrinsicAxis)                                               |     6 |     3 | medium   |
 | D54 | A pixel-sized sibling stops a turned card from reserving its rotated footprint in a scroll strip             | src/layout/strip/row.ts:54 (resolveRow)                                                   |     6 |     1 | medium   |
+| D55 | A small shrink jumps an oversized scrolling pane straight to the viewport width                              | src/layout/strip.ts:1394 (dispatchAffordance)                                             |     – |     0 | medium   |
+| D56 | Focus succession can select a strip pane that has zero width                                                 | src/layout/strip/strategy.ts:58 (shownChildren)                                           |     7 |     5 | medium   |
+| D57 | In unplaced mode, strip focus succession ignores content measurements                                        | src/layout/strip/strategy.ts:56 (shownChildren)                                           |     7 |     1 | medium   |
+| D58 | When the strip overflows, the trailing reveal handle is placed outside the viewport                          | src/layout/strip/handles.ts:73 (revealHandles)                                            |     8 |     1 | medium   |
+| D59 | Step rounding leaves three panes off the grid when one pane could absorb the remainder                       | src/layout/strip/step.ts:87 (stepped)                                                     |     8 |     1 | low      |
+| D60 | A pane sized by its slot ignores an explicit turn unless it is zoomed                                        | src/layout/strip/shape.ts:75 (placedRect), src/layout/strip/shape.ts:87 (zoomedStripRect) |     8 |     1 | medium   |
+| D61 | Coincident resize seams make one divider unreachable by pointer                                              | src/layout/strip/layout.ts:140 (layoutStrip)                                              |     9 |     2 | medium   |
+| D62 | Reveal packing reverses the order of hidden panes around a narrow trailing pane                              | src/layout/strip/handles.ts:120 (revealHandles)                                           |     9 |     1 | low      |
+| D63 | Extent-based overflow withholds a pinned pane before an unpinned sibling                                     | src/layout/strip/placed.ts:49 (placedOf)                                                  |     9 |     1 | medium   |
+| D64 | A zoomed container with no children ignores the collapse policy                                              | src/layout/strip/layout.ts:56 (layoutStrip)                                               |    10 |     1 | medium   |

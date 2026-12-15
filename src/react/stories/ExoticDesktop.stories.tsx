@@ -80,6 +80,7 @@ function Tab({
       className="xd-tab__label"
       data-testid={`tab-${id}`}
       aria-selected={active}
+      aria-keyshortcuts={tearable ? undefined : 'Delete'}
       tabIndex={active ? 0 : -1}
       onClick={onPick}
       onKeyDown={onNavigate}
@@ -119,6 +120,12 @@ function TabStrip({ node }: { node: Node }) {
   const navigate = (id: NodeId, event: React.KeyboardEvent<HTMLButtonElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const { key } = event;
+    if (key === 'Delete' && !config?.tear && id === activeId) {
+      event.preventDefault();
+      focusAfterClose.current = true;
+      store.unregisterNode(id);
+      return;
+    }
     const n = tabs.length;
     const index = tabs.findIndex((tab) => tab.id === id);
     let nextIndex: number;
@@ -155,6 +162,7 @@ function TabStrip({ node }: { node: Node }) {
             <button
               type="button"
               className="xd-tab__action"
+              tabIndex={-1}
               data-testid={`close-${tab.id}`}
               aria-label={`Close ${tab.title}`}
               onClick={(event) => {

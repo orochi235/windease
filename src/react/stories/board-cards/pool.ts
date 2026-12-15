@@ -78,6 +78,7 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
   const r = rng(seed);
   const themes = themePlan(count, r);
   const out: PoolCard[] = [];
+  const printings = new Map<string, PoolCard>();
   for (let i = 0; i < count; i++) {
     // Dealt, not rolled, so every run's share is exactly its share of the pool
     // and the land supply is a share too rather than a leftover.
@@ -88,7 +89,7 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
     const rarity = land ? 'common' : pick(r, RARITIES);
     const p = 1 + Math.floor(r() * 6);
     const t = 1 + Math.floor(r() * 6);
-    out.push({
+    const card: PoolCard = {
       id: `c${i}`,
       kind,
       land,
@@ -102,7 +103,12 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
       expansion: theme ? theme.expansion : pick(r, land ? LAND_EXPANSIONS : OPEN_EXPANSIONS),
       foil: r() < 0.04,
       hue: Math.floor(r() * 360),
-    });
+    };
+    // Keep the seeded draw stream stable while reusing the first printing.
+    const key = `${card.expansion}:${card.name}`;
+    const first = theme ? printings.get(key) : undefined;
+    if (theme && !first) printings.set(key, card);
+    out.push(first ? { ...first, id: card.id, foil: card.foil, hue: card.hue } : card);
   }
   return out;
 }

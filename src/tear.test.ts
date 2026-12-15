@@ -86,6 +86,51 @@ describe('effective container state', () => {
 });
 
 describe('floatNode', () => {
+  it('leaves hints, placement and float state untouched when a move listener tries to float', () => {
+    const s = makeStore();
+    const a = id('a');
+    const b = id('b');
+    const preferred = { w: 75, h: 45 };
+    s.setHints(b, { preferredSize: preferred });
+    s.patchPlacement(b, { custom: 'keep' });
+    const placement = s.getPlacement(b);
+    let refused: unknown;
+    s.events.on('node.moved', ({ id }) => {
+      if (id !== a) return;
+      try {
+        floatNode(s, floating as never, b, ROOT, {
+          at: { x: 40, y: 50 },
+          size: { w: 120, h: 90 },
+        });
+      } catch (error) {
+        refused = error;
+      }
+    });
+    s.moveNode(a, ROOT);
+    expect(refused).toMatchObject({ code: 'structural-reentrancy' });
+    expect(s.getParent(b)?.id).toBe(STACK);
+    expect(s.getNodeTruth(b)?.hints?.preferredSize).toEqual(preferred);
+    expect(s.getPlacement(b)).toEqual(placement);
+    expect(s.getContainerState(ROOT)).toBeUndefined();
+  });
+
+  it('preserves caller-owned sizeRecord through floating and docking with a preferred size', () => {
+    const s = makeStore();
+    const a = id('a');
+    const sizeRecord = { unit: 'px' };
+    const prior = { w: 80, h: 40 };
+    const size = { w: 140, h: 120 };
+    s.setHints(a, { preferredSize: prior });
+    s.patchPlacement(a, { sizeRecord, size: { w: 80 } });
+    floatNode(s, floating as never, a, ROOT, { at: { x: 10, y: 12 }, size });
+    expect(s.getPlacement(a).sizeRecord).toEqual(sizeRecord);
+    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual(size);
+
+    dockNode(s, a, STACK, { from: floating as never });
+    expect(s.getPlacement(a)).toEqual({ sizeRecord, size: { w: 80 } });
+    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual(prior);
+  });
+
   it('floats a tab in a floating container at the point, keeping the position in state', () => {
     const s = makeStore();
     floatNode(s, floating as never, id('a'), ROOT, {

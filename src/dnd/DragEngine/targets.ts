@@ -121,7 +121,9 @@ export function candidateFor(
   // two answers cannot disagree about where the drop lands.
   const asked =
     intent === undefined
-      ? target?.getInsertionIndex?.(point)
+      ? target?.getDropIntent
+        ? undefined
+        : target?.getInsertionIndex?.(point)
       : intent.kind === 'insert'
         ? intent.index
         : undefined;

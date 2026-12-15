@@ -1142,6 +1142,21 @@ describe('v4 → v5 split migration', () => {
     expect(store.getContainerView(top[1] as never)?.childOrder).toEqual(['b', 'c']);
   });
 
+  it('protects the outer seam when a migrated group contains a resize-locked pane', () => {
+    const snapshot = v4WithSplit();
+    const store = deserialize({
+      ...snapshot,
+      nodes: snapshot.nodes.map((node) =>
+        node.id === 'b' ? { ...node, lock: { resize: true } } : node,
+      ),
+    } as never);
+
+    const children = store.getContainerView(asNodeId('z'))?.childOrder ?? [];
+    expect(store.getNode(children[1]!)?.lock).toEqual({ resize: true });
+    expect(store.getNode(asNodeId('a'))?.lock).toBeUndefined();
+    expect(store.getNode(asNodeId('c'))?.lock).toBeUndefined();
+  });
+
   it('keeps every original leaf, none orphaned', () => {
     const store = deserialize(v4WithSplit() as never);
 

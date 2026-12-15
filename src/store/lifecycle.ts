@@ -23,6 +23,7 @@ import { adoptFocus, observeFocus, withFocusNotifications } from './focus/focus.
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { stageChildOrder } from './move/order.js';
 import { clampPins, coalesceParent, fallback, markPopulating, showArrival } from './move/settle.js';
+import { observeTransit } from './move/transit.js';
 import {
   type BindingRehomeOptions,
   DEFER_PARENT_COALESCENCE,
@@ -119,9 +120,12 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
     scheduleNotify(c);
   });
   const offFocus = focus && observeFocus(c, id, focus);
+  const transit = node.membership?.transit;
+  const offTransit = transit && observeTransit(c, id, transit);
   c.lifecycleSubscriptions.set(id, () => {
     offLifecycle();
     offFocus?.();
+    offTransit?.();
   });
   const reportPending = c.publisher.stageRegistration(id, node.membership?.parentId);
   const announceRegistration = () => {
@@ -251,7 +255,7 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
     fallback(c, parentId, id, siblings, 'unregistered');
   }
   // Before the cascade, so the successor is chosen outside a subtree that still exists.
-  succeedFocusLeaving(c, id, 'destroyed');
+  succeedFocusLeaving(c, id, 'destroyed', true);
   const descendantIds: NodeId[] = [];
   if (node.container) {
     collectDescendants(c, id, descendantIds);

@@ -147,6 +147,22 @@ describe('strip overflowMode', () => {
       expect(r.unplaced).toEqual(['p3']);
     });
 
+    it('reserves extent for pinned panes before unpinned siblings and keeps child order', () => {
+      const result = stripStrategy.layout({
+        items: [
+          { id: 'wide', placement: { size: { w: 180 } } },
+          { id: 'small', placement: { size: { w: 50 } } },
+          { id: 'pinned', placement: { size: { w: 120 }, pinned: 2 } },
+        ],
+        container: { w: 240, h: 50 },
+        options: { overflowMode: 'unplaced' },
+        state: undefined,
+      });
+      expect([...result.placements.keys()]).toEqual(['small', 'pinned']);
+      expect(result.placements.get('pinned')).toMatchObject({ x: 50, w: 120 });
+      expect(result.unplaced).toEqual(['wide']);
+    });
+
     it('keeps the panes it placed at their asked extent', () => {
       const r = run(asking(150), { axis: 'y', overflowMode: 'unplaced' });
       expect(r.overflow).toBeUndefined();

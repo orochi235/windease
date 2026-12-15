@@ -19,6 +19,7 @@ import type {
   LayoutEvent,
   LayoutPreview,
   MutateOptions,
+  Node,
   NodeId,
   PlacedRect,
   PlacementCommit,
@@ -34,6 +35,7 @@ import {
   viewTransform,
 } from '../index.js';
 import { DragContext } from './dnd/DragProvider.js';
+import { previewInLayout, type ScreenDropPreview } from './dnd/useDropPreview.js';
 import { useStore } from './Provider.js';
 import { notifyOrHold } from './renderWrites.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
@@ -187,10 +189,11 @@ export function useDropContainerLayout(
   parentId: NodeId,
   viewportRef: RefObject<Element | null> | null,
   fixedViewport?: { w: number; h: number },
-  preview?: LayoutPreview,
+  preview?: LayoutPreview | ScreenDropPreview,
   pointer?: boolean,
   enabled = true,
   pointerRef = viewportRef,
+  includeChild?: (node: Node) => boolean,
 ): {
   layout: ContainerLayout;
   readBaseLayout: () => HostLayout | undefined;
@@ -204,8 +207,13 @@ export function useDropContainerLayout(
 
   const host = useMemo(
     () =>
-      enabled && registry ? new ContainerHost(store, parentId, registry, { detached: true }) : null,
-    [enabled, store, parentId, registry],
+      enabled && registry
+        ? new ContainerHost(store, parentId, registry, {
+            detached: true,
+            ...(includeChild ? { includeChild } : {}),
+          })
+        : null,
+    [enabled, store, parentId, registry, includeChild],
   );
   useLayoutEffect(() => {
     if (!host) return;
@@ -241,11 +249,6 @@ export function useDropContainerLayout(
     };
   }, [host, fixed]);
   useElementBinding(viewportRef, observeViewport);
-
-  // The host compares the preview's inputs before invalidating its snapshot.
-  useEffect(() => {
-    host?.setPreview(preview ?? null);
-  }, [host, preview]);
 
   // A collapse policy may open an empty child for a drag, which only the drag
   // controller knows about. The host compares by identity and the controller
@@ -283,6 +286,13 @@ export function useDropContainerLayout(
   );
   const readLayout = host?.layout ?? readInactiveLayout;
   const layout = useSyncExternalStore(subscribe, readLayout, readLayout);
+
+  // On a view change the render still sees the previous DOM transform. Map
+  // the drag sample against the committed box before publishing its preview.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the view changes the DOM coordinate mapping.
+  useLayoutEffect(() => {
+    host?.setPreview(preview ? previewInLayout(preview, pointerRef?.current ?? null) : null);
+  }, [host, preview, pointerRef, layout.view]);
 
   const dispatchAffordance = useCallback(
     (event: LayoutEvent, written?: Set<NodeId>, held?: Set<NodeId>) =>
@@ -566,16 +576,49 @@ export function useOverflowExtent(
 export function zoomedScrollFrame(
   layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
   extent: CSSProperties | undefined,
-): CSSProperties | undefined {
+  style?: CSSProperties,
+): { frameStyle: CSSProperties; boxStyle: CSSProperties } | undefined {
   const { viewport, overflow, view } = layout;
   if (!viewport || view.scale >= 1) return undefined;
   const left = typeof extent?.marginLeft === 'number' ? extent.marginLeft : 0;
   const top = typeof extent?.marginTop === 'number' ? extent.marginTop : 0;
+  // Authored margins space the entire clipped footprint. Keeping them inside
+  // the clip would shift the absolute box beyond the frame's scaled extent.
+  const {
+    margin,
+    marginTop,
+    marginRight,
+    marginBottom,
+    marginLeft,
+    marginInline,
+    marginInlineStart,
+    marginInlineEnd,
+    marginBlock,
+    marginBlockStart,
+    marginBlockEnd,
+    ...boxStyle
+  } = style ?? {};
   return {
-    position: 'relative',
-    overflow: 'clip',
-    width: Math.max(0, left + view.x + (viewport.w + (overflow?.w ?? 0)) * view.scale),
-    height: Math.max(0, top + view.y + (viewport.h + (overflow?.h ?? 0)) * view.scale),
+    frameStyle: {
+      position: 'relative',
+      overflow: 'clip',
+      width: Math.max(0, left + view.x + (viewport.w + (overflow?.w ?? 0)) * view.scale),
+      height: Math.max(0, top + view.y + (viewport.h + (overflow?.h ?? 0)) * view.scale),
+      direction: style?.direction,
+      writingMode: style?.writingMode,
+      margin,
+      marginTop,
+      marginRight,
+      marginBottom,
+      marginLeft,
+      marginInline,
+      marginInlineStart,
+      marginInlineEnd,
+      marginBlock,
+      marginBlockStart,
+      marginBlockEnd,
+    },
+    boxStyle,
   };
 }
 
@@ -605,7 +648,13 @@ export function useOverflowOrigin(
     typeof extent?.marginTop === 'number'
       ? extent.marginTop
       : 0;
-  const applied = useRef<{ el: Element; left: number; top: number; range: number } | null>(null);
+  const applied = useRef<{
+    el: Element;
+    left: number;
+    top: number;
+    rangeX: number;
+    rangeY: number;
+  } | null>(null);
   // Where the browser last left the scroll. A shrinking margin shrinks the
   // extent, and the browser clamps a scroll at the far end before this hook can
   // read it, so the read alone would compensate twice.
@@ -630,30 +679,33 @@ export function useOverflowOrigin(
     const previous = applied.current?.el === el ? applied.current : null;
     const dx = left - (previous?.left ?? 0);
     const dy = top - (previous?.top ?? 0);
-    const range = Math.max(0, el.scrollWidth - el.clientWidth);
-    applied.current = { el, left, top, range };
+    const rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
+    const rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
+    applied.current = { el, left, top, rangeX, rangeY };
     if (dx === 0 && dy === 0) return;
     const k = known.current?.el === el ? known.current : null;
-    let nextLeft = el.scrollLeft;
-    let nextTop = el.scrollTop;
-    if (dx !== 0) {
-      const rtl = el.ownerDocument.defaultView?.getComputedStyle(el).direction === 'rtl';
-      if (rtl) {
-        // In RTL, zero is the right edge. Convert through the distance from
-        // the physical left edge, which moves when the leading margin grows.
-        const priorRange = previous?.range ?? Math.max(0, range - left);
-        const previousScroll = k === null ? undefined : -k.left;
-        const from = -unclamped(-el.scrollLeft, previousScroll, range, dx);
-        nextLeft = from + priorRange + dx - range;
-      } else {
-        const from = unclamped(el.scrollLeft, k?.left, range, dx);
-        nextLeft = from + dx;
-      }
-    }
-    if (dy !== 0) {
-      const from = unclamped(el.scrollTop, k?.top, el.scrollHeight - el.clientHeight, dy);
-      nextTop = from + dy;
-    }
+    const css = el.ownerDocument.defaultView?.getComputedStyle(el);
+    const writingMode = css?.writingMode ?? '';
+    const vertical = /^(vertical|sideways)-/.test(writingMode);
+    const rtl = css?.direction === 'rtl';
+    const reverseX = vertical ? writingMode.endsWith('-rl') : rtl;
+    const reverseY = vertical && rtl !== (writingMode === 'sideways-lr');
+    const nextLeft = compensatedScroll(
+      el.scrollLeft,
+      k?.left,
+      rangeX,
+      previous?.rangeX ?? Math.max(0, rangeX - left),
+      dx,
+      reverseX,
+    );
+    const nextTop = compensatedScroll(
+      el.scrollTop,
+      k?.top,
+      rangeY,
+      previous?.rangeY ?? Math.max(0, rangeY - top),
+      dy,
+      reverseY,
+    );
     // The layout margin already changed in this frame, even on a smooth
     // scroller. Keep both axes in sync with a single immediate correction.
     if (typeof el.scrollTo === 'function') {
@@ -668,6 +720,22 @@ export function useOverflowOrigin(
       `overflow origin: margin Δ(${dx}, ${dy}) → scroll (${known.current.left}, ${known.current.top})`,
     );
   });
+}
+
+function compensatedScroll(
+  now: number,
+  was: number | undefined,
+  range: number,
+  priorRange: number,
+  delta: number,
+  reversed: boolean,
+): number {
+  if (delta === 0) return now;
+  if (!reversed) return unclamped(now, was, range, delta) + delta;
+  // The leading edge is at the far end of a reversed axis. Adjust from the
+  // physical left/top edge and then return to the browser's negative range.
+  const from = unclamped(-now, was === undefined ? undefined : -was, range, delta);
+  return priorRange - from + delta - range;
 }
 
 /** The scroll offset to compensate from: `now`, unless the margin shrank and

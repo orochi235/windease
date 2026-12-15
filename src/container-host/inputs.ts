@@ -18,7 +18,7 @@ export function writeNatural(
     return;
   }
   if (prev && Math.abs(prev.w - size.w) < 0.5 && Math.abs(prev.h - size.h) < 0.5) return;
-  s.natural.set(key, size);
+  s.natural.set(key, { w: size.w, h: size.h });
   trace('layout', `natural: ${key} → ${Math.round(size.w)}×${Math.round(size.h)}`);
   invalidate(s);
 }
@@ -88,7 +88,7 @@ export function setPointer(s: HostState, p: { x: number; y: number } | null): bo
   const a = s.pointer;
   if (a === p) return false;
   if (a !== null && p !== null && a.x === p.x && a.y === p.y) return false;
-  s.pointer = p;
+  s.pointer = p && { x: p.x, y: p.y };
   invalidate(s);
   return true;
 }
