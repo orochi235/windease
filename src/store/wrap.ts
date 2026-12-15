@@ -368,8 +368,9 @@ function moveIntoWrapper(
   // Moving a descendant can empty the target before its own move.
   if (sourceInsideTarget) keepSource.add(ontoId);
   const store = c.store;
+  const options: WrapperMoveOptions = { ...fill, [KEEP_REPLACED_SLOT_PARENT]: keepSource };
   const move = (id: NodeId, at?: number) => {
-    store.moveNode(id, wrapperId, at, { ...fill, [KEEP_REPLACED_SLOT_PARENT]: keepSource });
+    store.moveNode(id, wrapperId, at, options);
     // The original pin must not route the other pane away from its edge.
     store.unpin(id, { force: true });
   };
