@@ -14,7 +14,7 @@ import {
   type StoreCore,
   stageMembershipReplacement,
 } from '../core.js';
-import { emitPromotedMove, emitReordered } from '../events.js';
+import { emitReordered, reportMovesSettled } from '../events.js';
 import { effectiveStackActive } from '../fallback.js';
 import {
   type GroupReplacementMoveOptions,
@@ -24,7 +24,7 @@ import {
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { assertMoveTarget } from './move-node.js';
 import { stageChildOrder } from './order.js';
-import { clampPins, fallback, settle, showArrival } from './settle.js';
+import { fallback, settle, showArrival, stageClampedPins } from './settle.js';
 import { advanceTransit, releaseForMove } from './transit.js';
 
 /** See `Store.moveNodes`. */
@@ -155,15 +155,17 @@ export function moveNodes(
     reports.push(stageChildOrder(c, toParentId, order));
 
     c.publisher.joinStructuralChanges([...ordered, ...sources, toParentId]);
-    clampPins(
+    const targetPins = stageClampedPins(
       c,
       toParentId,
       false,
       vacating !== undefined ? { id: vacating, pinned: false } : undefined,
     );
-    for (const parentId of sources) {
-      if (parentId !== toParentId) clampPins(c, parentId, true);
-    }
+    const sourcePins = [...sources]
+      .filter((parentId) => parentId !== toParentId)
+      .map((parentId) => stageClampedPins(c, parentId, true));
+    targetPins?.();
+    for (const report of sourcePins) report?.();
     for (const report of reports) report();
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
@@ -196,6 +198,7 @@ export function moveNodes(
     const promote = replacement?.promote;
     if (first !== undefined) promote?.();
     const keepsSelection = captureArrivalSelection(c, toParentId);
+    const arrivals: NodeId[] = [];
     for (const id of ordered) {
       const from = sourceOf.get(id) as NodeId;
       const fromIndex = fromIndexOf.get(id) ?? -1;
@@ -218,8 +221,8 @@ export function moveNodes(
           fromIndex,
           toIndex,
         };
-        if (promote && id === first) emitPromotedMove(events, move);
-        else events.emit('node.moved', move);
+        events.emit('node.moved', move);
+        if (!(promote && id === first)) arrivals.push(id);
       }
     }
 
@@ -228,6 +231,8 @@ export function moveNodes(
       if (!transit) continue;
       advanceTransit(c, transit, 'settle');
     }
+
+    reportMovesSettled(c, toParentId, arrivals);
 
     const from = [...sources].filter((p) => p !== toParentId);
     trace(

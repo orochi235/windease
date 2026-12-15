@@ -38,11 +38,12 @@ export function commitDrop(
   makers: GroupMakers,
   draggingId: NodeId,
   hover: DropCandidate,
+  live: () => boolean,
 ): void {
   const { store } = world;
-  const admit = () => checkAccept(world, draggingId, hover);
+  const admit = () => live() && checkAccept(world, draggingId, hover) && live();
   if (hover.tear) {
-    if (hover.cursor) dropTear(world, draggingId, hover.targetId, hover.cursor);
+    if (hover.cursor) dropTear(world, draggingId, hover.targetId, hover.cursor, live);
     return;
   }
   if (hover.intent?.kind === 'stack') {
@@ -56,11 +57,11 @@ export function commitDrop(
         const assertDestination = stackDestinationGuard(store, draggingId, ontoId, parent);
         assertDestination();
         store.transact(() => {
-          assertDestination();
-          if (!checkAccept(world, draggingId, hover)) {
+          if (!admit()) {
             trace('dnd', 'drop refused at commit');
             return;
           }
+          assertDestination();
           const currentFrom = dockingFromFor(world, draggingId, parent);
           if (!currentFrom) return;
           const arrival: WrapperMoveOptions = { [STACK_ARRIVAL]: true };
@@ -133,7 +134,7 @@ export function commitDrop(
     if (from) {
       // Re-read policy and seam after transaction.begin observers have run.
       store.transact(() => {
-        if (!checkAccept(world, draggingId, hover)) return;
+        if (!admit()) return;
         const currentFrom = dockingFromFor(world, draggingId, hover.targetId);
         if (!currentFrom) return;
         const index = orderIndexFor(world, draggingId, hover.targetId, hover.asked);

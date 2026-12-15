@@ -2,6 +2,7 @@ import { resolveLiveCollapse } from '../../../collapse.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { LayoutStrategy, Size } from '../../../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
+import { strategyOptions } from '../../../same-config.js';
 import { containerStateFor, type FloatInput, floatNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { toLayoutDelta, toLocalPoint } from '../../../view.js';
@@ -15,16 +16,19 @@ export function dropTear(
   draggingId: NodeId,
   targetId: NodeId,
   cursor: Point,
+  live: () => boolean,
 ): void {
   try {
     world.store.transact(() => {
-      if (!checkAccept(world, draggingId, { targetId, tear: true, cursor })) return;
+      if (!live() || !checkAccept(world, draggingId, { targetId, tear: true, cursor }) || !live())
+        return;
       const strategy = tearStrategyFor(world, draggingId, targetId);
       const input = tearInputAt(world, draggingId, targetId, cursor);
       if (!strategy || !input) {
         trace('dnd', `drop failed: tear into ${targetId} lost its strategy or bounds`);
         return;
       }
+      if (!live()) return;
       const { at } = input;
       floatNode(world.store, strategy, draggingId, targetId, input);
       trace('dnd', `drop: tear ${draggingId} → ${targetId} at (${at.x}, ${at.y})`);
@@ -77,6 +81,8 @@ function layoutFrame(target: DropTarget | undefined) {
   const box = target?.frame ? target.frame() : target?.bounds();
   if (!box) return undefined;
   const scale = target?.scale?.();
+  const measured = target?.layoutExtent?.();
+  if (measured) return { box, scale, container: measured };
   const extent = scale ? toLayoutDelta(box.w, box.h, scale) : { dx: box.w, dy: box.h };
   return { box, scale, container: { w: Math.abs(extent.dx), h: Math.abs(extent.dy) } };
 }
@@ -102,7 +108,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     const stackId = source?.membership?.parentId;
     const container = stackId === undefined ? undefined : store.getNodeTruth(stackId)?.container;
     if (stackId === undefined || !container) return undefined;
-    const config = (container.config ?? {}) as Record<string, unknown>;
+    const config = strategyOptions(container.config);
     const fixed = config.tearSize as Partial<Size> | undefined;
     if (typeof fixed?.w === 'number' && typeof fixed.h === 'number' && fixed.w > 0 && fixed.h > 0) {
       return { w: fixed.w, h: fixed.h };

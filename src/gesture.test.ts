@@ -476,7 +476,9 @@ describe('Gesture — undo', () => {
     });
 
     let allowed = true;
-    const transact = vi.fn((apply: () => void, label?: string) => store.transact(apply, label));
+    const transact = vi.fn((apply: () => void, label?: string): undefined => {
+      store.transact(apply, label);
+    });
     const { g, commit } = make({
       permits: () => allowed,
       undo: { label: () => 'move pane', transact },
@@ -510,7 +512,7 @@ describe('Gesture — undo', () => {
   });
   it('runs the commit inside one labeled transaction', () => {
     const events: string[] = [];
-    const transact = (fn: () => void, label?: string) => {
+    const transact = (fn: () => void, label?: string): undefined => {
       events.push(`begin ${label}`);
       fn();
       events.push('end');
@@ -524,7 +526,7 @@ describe('Gesture — undo', () => {
   });
 
   it('leaves the commit unbracketed when the label is undefined for that target', () => {
-    const transact = vi.fn((fn: () => void) => fn());
+    const transact = vi.fn((fn: () => undefined) => fn());
     const { g, commit } = make({ undo: { transact, label: () => undefined } });
     g.begin();
     g.offer('a');

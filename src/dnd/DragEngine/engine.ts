@@ -233,7 +233,9 @@ export class DragEngine {
           this.commitDrop(c);
       },
       undo: {
-        transact: (fn, label) => this.store.transact(fn, label),
+        transact: (fn, label) => {
+          this.store.transact(fn, label);
+        },
         // A cell drop is a move and a placement patch; every other drop is one
         // store call that is its own undo step already.
         label: (c) => (c.intent?.kind === 'cell' ? 'drop to cell' : undefined),
@@ -428,7 +430,9 @@ export class DragEngine {
 
   private commitDrop(hover: DropCandidate): void {
     if (!this.active) return;
-    commitDrop(this.world, this.makers, this.active.draggingId, hover);
+    const gesture = this.gesture;
+    const live = () => this.gesture === gesture && this.active !== null;
+    commitDrop(this.world, this.makers, this.active.draggingId, hover, live);
   }
 
   cancel(reason: DragCancelReason = 'outside'): void {

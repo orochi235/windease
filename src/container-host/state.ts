@@ -1,8 +1,9 @@
 import type { CollapseDrag } from '../collapse.js';
+import { checkStrategyConfig } from '../layout/config-check.js';
 import {
   childToLayoutItem,
   getPublishedChildren,
-  runStrategyForContainer,
+  runStrategyWithOptions,
 } from '../layout-node-adapter.js';
 import type {
   LayoutItem,
@@ -13,8 +14,10 @@ import type {
   StrategyRegistry,
 } from '../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
+import { strategyOptions } from '../same-config.js';
 import { SPLIT_STRATEGY_ID, type Store } from '../store/index.js';
 import { containerStateFor } from '../tear.js';
+import { trace } from '../trace.js';
 import { IDENTITY_VIEW, type View } from '../view.js';
 import type { ContainerLayout, PlacementCommit } from './types.js';
 
@@ -39,7 +42,9 @@ export interface HostState {
   viewport: { w: number; h: number } | null;
   scroll: Readonly<{ x: number; y: number }>;
   view: View;
-  checkedConfig: { strategy: LayoutStrategy<unknown>; config: unknown } | undefined;
+  checkedConfig:
+    | { strategy: LayoutStrategy<unknown>; config: unknown; options: Record<string, unknown> }
+    | undefined;
   preview: LayoutPreview | null;
   pointer: { x: number; y: number } | null;
   drag: CollapseDrag | null;
@@ -126,6 +131,31 @@ export function currentState(
   return containerStateFor(s.store, s.parentId, strategy, { items, options });
 }
 
+/** Cache validation and options until the strategy or supplied config changes. */
+export function hostOptions(
+  s: HostState,
+  strategy: LayoutStrategy<unknown>,
+  config: unknown,
+): Record<string, unknown> {
+  const cached = s.checkedConfig;
+  if (cached?.strategy === strategy && Object.is(cached.config, config)) return cached.options;
+  const options = strategyOptions(config);
+  s.checkedConfig = { strategy, config, options };
+  if (config !== undefined && options !== config) {
+    trace('layout', `${strategy.name}: container config is not an options record; using defaults`);
+  } else if (strategy.configSpec) {
+    for (const problem of checkStrategyConfig(
+      strategy.name,
+      options,
+      strategy.configSpec,
+      strategy.configConflicts,
+    )) {
+      trace('layout', problem);
+    }
+  }
+  return options;
+}
+
 /** The source's ancestor records that can change what departure settles. */
 export function previewDepartureAncestors(s: HostState): readonly Node[] {
   const id = s.preview?.insertId as NodeId | undefined;
@@ -155,14 +185,16 @@ export function runStrategy(
   viewport: Size,
   strategy: LayoutStrategy<unknown>,
   state: unknown,
+  options: Record<string, unknown>,
   preview?: LayoutPreview,
 ): LayoutResult<NodeId, unknown> {
-  return runStrategyForContainer(
+  return runStrategyWithOptions(
     s.store,
     s.parentId,
     viewport,
     strategy,
     state,
+    options,
     preview,
     s.natural,
     s.pointer ?? undefined,

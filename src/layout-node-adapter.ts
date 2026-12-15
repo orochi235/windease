@@ -21,7 +21,7 @@ import type {
 } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { placeRespectingPins, projectWrappedOrder } from './pinning.js';
-import { sameConfig } from './same-config.js';
+import { sameConfig, strategyOptions } from './same-config.js';
 import { replacementSizingHints } from './split-fit.js';
 import { stackFallback } from './store/fallback.js';
 import type { Store } from './store/index.js';
@@ -401,8 +401,39 @@ export function runStrategyForContainer<TState>(
   splitStrategy?: LayoutStrategy<unknown, string, unknown>,
   includeChild?: (node: Node) => boolean,
 ): LayoutResult<NodeId, unknown> {
+  return runStrategyWithOptions(
+    store,
+    parentId,
+    viewport,
+    strategy,
+    state,
+    strategyOptions(store.getNode(parentId)?.container?.config),
+    preview,
+    natural,
+    pointer,
+    drag,
+    splitStrategy,
+    includeChild,
+  );
+}
+
+/** @internal A mounted host can supply the option bag cached for its strategy. */
+export function runStrategyWithOptions<TState>(
+  store: Store,
+  parentId: NodeId,
+  viewport: Size,
+  strategy: LayoutStrategy<TState, string, unknown>,
+  state: TState,
+  options: Record<string, unknown>,
+  preview?: LayoutPreview,
+  natural?: ReadonlyMap<string, Size>,
+  pointer?: { x: number; y: number },
+  drag?: CollapseDrag,
+  splitStrategy?: LayoutStrategy<unknown, string, unknown>,
+  includeChild?: (node: Node) => boolean,
+): LayoutResult<NodeId, unknown> {
   const parent = store.getNode(parentId);
-  let config = (parent?.container?.config ?? {}) as Record<string, unknown>;
+  let config = options;
   const split = preview?.split;
   const sourceId = preview?.insertId as NodeId | undefined;
   const source = sourceId === undefined ? undefined : store.getNodeTruth(sourceId);

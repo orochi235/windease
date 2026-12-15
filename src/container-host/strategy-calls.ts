@@ -11,7 +11,13 @@ import type {
 import type { Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { affectsResizeLocked, applyPlacements, writePlacement } from './placement.js';
-import { currentState, type HostState, incomingLayoutItem, visibleItems } from './state.js';
+import {
+  currentState,
+  type HostState,
+  hostOptions,
+  incomingLayoutItem,
+  visibleItems,
+} from './state.js';
 
 function renderedChildren(s: HostState) {
   const children = s.store.getChildrenTruth(s.parentId);
@@ -28,7 +34,7 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
   const float = strategy?.float;
   if (!strategy || !float) return;
   const children = renderedChildren(s);
-  const options = (container.config ?? {}) as Record<string, unknown>;
+  const options = hostOptions(s, strategy, container.config);
   const hasImplicitPosition = (child: Node) => {
     if (float.hasImplicitPosition)
       return float.hasImplicitPosition(nodeToLayoutItem(child), options);
@@ -123,7 +129,7 @@ function liveAffordance(s: HostState, held: Affordance): Affordance | undefined 
     s.natural,
     s.drag ?? undefined,
   );
-  const options = (container.config ?? {}) as Record<string, unknown>;
+  const options = hostOptions(s, strategy, container.config);
   const layout = strategy.layout({
     items,
     container: viewport,
@@ -173,7 +179,7 @@ export function cellAt(
   if (!strategy?.cellAt) return undefined;
   const incoming = sourceId === undefined ? undefined : incomingLayoutItem(s, sourceId);
   const items = visibleItems(s);
-  const options = (container.config ?? {}) as Record<string, unknown>;
+  const options = hostOptions(s, strategy, container.config);
   return strategy.cellAt({
     items,
     container: viewport,
@@ -212,7 +218,7 @@ export function dispatchAffordance(
     s.natural,
     s.drag ?? undefined,
   );
-  const options = (container.config ?? {}) as Record<string, unknown>;
+  const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
   const currentLayout = strategy.layout({
     items,
@@ -288,7 +294,7 @@ export function command(s: HostState, cmd: StrategyCommand): void {
     return;
   }
   const items = visibleItems(s, s.store.getChildrenTruth(s.parentId));
-  const options = (container.config ?? {}) as Record<string, unknown>;
+  const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
   const next = strategy.command(current as never, cmd, { container: viewport, options, items });
   if (next === current) return;
@@ -305,7 +311,7 @@ export function land(s: HostState, ids: NodeId[]): void {
   const arriving = new Set(ids);
   const residents = s.store.getChildrenTruth(s.parentId).filter((child) => !arriving.has(child.id));
   const items = visibleItems(s, residents);
-  const options = (container.config ?? {}) as Record<string, unknown>;
+  const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
   const next = strategy.land({
     ids,

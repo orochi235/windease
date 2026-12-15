@@ -376,6 +376,32 @@ describe('Store — moveNodes', () => {
     expect(s.getNodeTruth(destination)?.container?.config).toMatchObject({ activeId: second });
   });
 
+  it.each(['single', 'batch'] as const)(
+    'stages both source and destination pins before notifying a %s move',
+    (mode) => {
+      const s = seeded();
+      const source = id('src');
+      const destination = id('dst');
+      const moving = id('a');
+      const sibling = id('d');
+      s.setAllowsPinning(source, true);
+      s.setAllowsPinning(destination, true);
+      s.setPinned(moving, 0);
+      s.setPinned(sibling, 3);
+      const reported: Array<number | null> = [];
+      s.events.on('node.pinnedChanged', ({ id }) => {
+        if (id === moving) reported.push(s.getPinnedIndex(sibling));
+      });
+
+      if (mode === 'single') s.moveNode(moving, destination, 1);
+      else s.moveNodes([moving], destination, 1);
+
+      expect(reported).toEqual([2]);
+      expect(s.getPinnedIndex(moving)).toBe(1);
+      expect(s.getPinnedIndex(sibling)).toBe(2);
+    },
+  );
+
   it('finishes a pinned reorder when an observer starts a resize lock', () => {
     const store = new Store();
     const parent = asNodeId('parent');

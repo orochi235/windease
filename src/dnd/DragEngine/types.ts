@@ -55,14 +55,20 @@ export interface DragState {
 
 export type AcceptItem = LayoutItem & { id: NodeId };
 
+type ReadonlyPolicyData<T> = T extends string | number | boolean | bigint | symbol
+  ? T
+  : T extends object
+    ? { readonly [Key in keyof T]: ReadonlyPolicyData<T[Key]> }
+    : T;
+
 /** What a drop target's `acceptPolicy` is asked about: the child list
  *  `strategy.canAccept` would see for this drop, plus who is being dropped.
  *  A stack or split intent that wraps the onto-child shows no new child: the
  *  source is absent, and the onto-child stands for the group taking its slot. */
 export interface AcceptContext {
-  items: AcceptItem[];
-  options: Record<string, unknown>;
-  sourceId: NodeId;
+  readonly items: readonly ReadonlyPolicyData<AcceptItem>[];
+  readonly options: Readonly<Record<string, unknown>>;
+  readonly sourceId: NodeId;
 }
 
 /**
@@ -87,6 +93,8 @@ export interface DropTarget {
   bounds(): Rect | null;
   /** The unclipped layout frame, in cursor coordinates. Defaults to bounds. */
   frame?(): Rect | null;
+  /** The strategy's content extent in unscaled layout pixels. Defaults to the frame extent. */
+  layoutExtent?(): Size | null;
   /** Convert the cursor to a point in the target's scrolled layout content. */
   contentPoint?(point: Point): Point;
   /** Screen pixels per layout pixel, when the target is in a scaled view. */

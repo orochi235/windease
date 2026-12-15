@@ -47,6 +47,39 @@ function buildStore(): Store {
 describe('DragController', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it('sizes a torn pane from the source stack content extent', () => {
+    const s = new Store();
+    const root = asNodeId('root');
+    const stack = asNodeId('stack');
+    const pane = asNodeId('pane');
+    const desktop = desktopStrategy();
+    s.registerNode(createNode({ id: root, container: { strategyId: 'desktop', config: {} } }));
+    s.registerNode(
+      createNode({
+        id: stack,
+        parentId: root,
+        container: { strategyId: 'stack', config: { tear: 'float', headerSize: 24 } },
+      }),
+    );
+    s.registerNode(createNode({ id: pane, parentId: stack }));
+    s.showNode(stack);
+    s.showNode(pane);
+    const c = new DragController(s, (id) => (id === 'stack' ? stackStrategy : desktop) as never);
+    c.registerDropTarget(root, makeFakeElement(0, 0, 600, 400));
+    const el = Object.assign(makeFakeElement(0, 0, 220, 320), {
+      clientWidth: 200,
+      clientHeight: 300,
+      ownerDocument: { defaultView: null },
+    });
+    c.registerDropTarget(stack, el);
+
+    c.tryBegin(pane);
+    c.drop({ x: 400, y: 200 });
+
+    expect(s.getParentTruth(pane)?.id).toBe(root);
+    expect(s.getNodeTruth(pane)?.hints?.preferredSize).toEqual({ w: 200, h: 276 });
+  });
+
   it('tryBegin succeeds for a parented unlocked node', () => {
     const s = buildStore();
     const c = new DragController(s);

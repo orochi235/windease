@@ -11,6 +11,7 @@ import {
   type StoreCore,
   stageMembershipReplacement,
 } from '../core.js';
+import { reportMovesSettled } from '../events.js';
 import {
   ADMIT_MOVE,
   APPLY_DOCK_METADATA,
@@ -22,7 +23,7 @@ import {
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { stageChildOrder } from './order.js';
 import { reorderInParent } from './reorder.js';
-import { clampPins, fallback, settle, showArrival } from './settle.js';
+import { fallback, settle, showArrival, stageClampedPins } from './settle.js';
 import { advanceTransit, releaseForMove } from './transit.js';
 
 export function moveNode(
@@ -110,8 +111,10 @@ function moveOne(
   const order = placeRespectingPins(spliced, id, insertIndex, c.pinnedIndexOf);
   const reportTarget = stageChildOrder(c, newParentId, order);
   c.publisher.joinStructuralChanges([id, fromParentId, newParentId]);
-  clampPins(c, newParentId);
-  clampPins(c, fromParentId, true);
+  const reportTargetPins = stageClampedPins(c, newParentId);
+  const reportSourcePins = stageClampedPins(c, fromParentId, true);
+  reportTargetPins?.();
+  reportSourcePins?.();
   reportSource();
   reportMember();
   reportTarget();
@@ -133,6 +136,7 @@ function moveOne(
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
 
   advanceTransit(c, transit, 'settle');
+  reportMovesSettled(c, newParentId, [id]);
 
   fallback(c, fromParentId, id, sourceOrder, 'moved', wasVisible);
   settle(c, {

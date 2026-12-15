@@ -329,6 +329,39 @@ export function layoutContentPointIn(
   return { x: local.x + (el.scrollLeft ?? 0), y: local.y + (el.scrollTop ?? 0) };
 }
 
+/** The untransformed content extent, excluding padding, borders and scrollbars. */
+export function contentBoxSize(el: Element): { w: number; h: number } {
+  const style = el.ownerDocument?.defaultView?.getComputedStyle(el);
+  const content = (client: number, declared: string, padding: string[], border: string[]) => {
+    const pad = padding.reduce((sum, side) => sum + (pixels(side) || 0), 0);
+    const size = pixels(declared);
+    if (!Number.isFinite(size)) return Math.max(0, client - pad);
+    const paddingBox =
+      style?.boxSizing === 'border-box'
+        ? size - border.reduce((sum, side) => sum + (pixels(side) || 0), 0)
+        : size + pad;
+    // Preserve fractional layout dimensions while accounting for a scrollbar
+    // that made the client box narrower than the CSS padding box.
+    const omitted = paddingBox - client;
+    const scrollbar = omitted >= 1 ? Math.round(omitted) : 0;
+    return Math.max(0, paddingBox - pad - scrollbar);
+  };
+  return {
+    w: content(
+      el.clientWidth,
+      style?.width ?? '',
+      [style?.paddingLeft ?? '', style?.paddingRight ?? ''],
+      [style?.borderLeftWidth ?? '', style?.borderRightWidth ?? ''],
+    ),
+    h: content(
+      el.clientHeight,
+      style?.height ?? '',
+      [style?.paddingTop ?? '', style?.paddingBottom ?? ''],
+      [style?.borderTopWidth ?? '', style?.borderBottomWidth ?? ''],
+    ),
+  };
+}
+
 /**
  * Measure `frame` and report the view that fits `viewport` into it, now and on
  * every resize. Returns a teardown. The DOM convenience over `fitView`.
@@ -344,35 +377,8 @@ export function observeFit(
   onView: (view: View) => void,
 ): () => void {
   const report = (w: number, h: number) => onView(fitView(viewport, { w, h }, mode));
-  const style = frame.ownerDocument.defaultView?.getComputedStyle(frame);
-  const content = (client: number, declared: string, padding: string[], border: string[]) => {
-    const pad = padding.reduce((sum, side) => sum + (pixels(side) || 0), 0);
-    const size = pixels(declared);
-    if (!Number.isFinite(size)) return Math.max(0, client - pad);
-    const paddingBox =
-      style?.boxSizing === 'border-box'
-        ? size - border.reduce((sum, side) => sum + (pixels(side) || 0), 0)
-        : size + pad;
-    // Preserve fractional layout dimensions while accounting for a scrollbar
-    // that made the client box narrower than the CSS padding box.
-    const omitted = paddingBox - client;
-    const scrollbar = omitted >= 1 ? Math.round(omitted) : 0;
-    return Math.max(0, paddingBox - pad - scrollbar);
-  };
-  report(
-    content(
-      frame.clientWidth,
-      style?.width ?? '',
-      [style?.paddingLeft ?? '', style?.paddingRight ?? ''],
-      [style?.borderLeftWidth ?? '', style?.borderRightWidth ?? ''],
-    ),
-    content(
-      frame.clientHeight,
-      style?.height ?? '',
-      [style?.paddingTop ?? '', style?.paddingBottom ?? ''],
-      [style?.borderTopWidth ?? '', style?.borderBottomWidth ?? ''],
-    ),
-  );
+  const { w, h } = contentBoxSize(frame);
+  report(w, h);
   if (typeof ResizeObserver === 'undefined') return () => {};
   const ro = new ResizeObserver((entries) => {
     const r = entries[0]?.contentRect;

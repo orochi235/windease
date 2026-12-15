@@ -1,6 +1,5 @@
 import { splitDockingFrom } from '../dnd/DragEngine/tree.js';
 import { insertionDissolvesTarget, projectDeparture } from '../drop-departure.js';
-import { checkStrategyConfig } from '../layout/config-check.js';
 import { placementOf } from '../layout/placement-of.js';
 import {
   getPublishedChildren,
@@ -8,15 +7,15 @@ import {
   projectContainerChildren,
   withPreviewNaturalSize,
 } from '../layout-node-adapter.js';
-import type { Affordance, LayoutStrategy, PlacedRect, StickyInset } from '../layout-types.js';
+import type { Affordance, PlacedRect, StickyInset } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { dockedWrapperHints } from '../tear.js';
-import { trace } from '../trace.js';
 import { IDENTITY_VIEW } from '../view.js';
 import { collapseKey } from './inputs.js';
 import { affectsResizeLocked } from './placement.js';
 import {
   type HostState,
+  hostOptions,
   incomingLayoutItem,
   NO_SCROLL,
   previewDepartureAncestors,
@@ -34,26 +33,6 @@ const emptyLayout = (): ContainerLayout => ({
   scroll: NO_SCROLL,
   view: IDENTITY_VIEW,
 });
-
-/** Report config problems once per distinct config, not once per layout —
- *  `compute` runs on every viewport change and every store notification. */
-function checkConfig(
-  s: HostState,
-  strategy: LayoutStrategy<unknown, string, unknown>,
-  config: unknown,
-): void {
-  if (s.checkedConfig?.strategy === strategy && s.checkedConfig.config === config) return;
-  s.checkedConfig = { strategy, config };
-  if (!strategy.configSpec) return;
-  for (const problem of checkStrategyConfig(
-    strategy.name,
-    config,
-    strategy.configSpec,
-    strategy.configConflicts,
-  )) {
-    trace('layout', problem);
-  }
-}
 
 /**
  * Suppress affordances the lock forbids so a gutter the user can see but
@@ -86,7 +65,7 @@ export function compute(s: HostState): ContainerLayout {
       view: s.view,
     };
   }
-  checkConfig(s, strategy, container.config);
+  const options = hostOptions(s, strategy, container.config);
 
   const sourceId = s.preview?.insertId as NodeId | undefined;
   const source = sourceId === undefined ? undefined : s.store.getNodeTruth(sourceId);
@@ -145,7 +124,6 @@ export function compute(s: HostState): ContainerLayout {
     s.drag ?? undefined,
     s.includeChild,
   );
-  const options = (container.config ?? {}) as Record<string, unknown>;
   const state =
     container.state === undefined ? strategy.initialState?.(items, options) : container.state;
   if (
@@ -209,7 +187,7 @@ export function compute(s: HostState): ContainerLayout {
     }
   }
 
-  const result = runStrategy(s, viewport, strategy, state, preview ?? undefined);
+  const result = runStrategy(s, viewport, strategy, state, options, preview ?? undefined);
   const out: ContainerLayout = {
     placements: result.placements,
     affordances: permitted(s, result.affordances),

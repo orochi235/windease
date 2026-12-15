@@ -1312,6 +1312,9 @@ code.
 <Container parentId={zoneId} acceptPolicy={({ items }) => items.length <= 4} />
 ```
 
+The policy receives a read-only view of the offered items and container config.
+To experiment with alternate inputs, copy the fields you intend to change.
+
 A target you register yourself takes the same callback:
 `useDropTarget(zoneId, ref, { acceptPolicy })`. Registering one for an id a
 `<Container>` already registered adds to it: the latest registration answers,

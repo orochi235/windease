@@ -4,6 +4,7 @@ import { ContainerHost } from './container-host/index.js';
 import { asNodeId, Store } from './index.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';
+import type { LayoutStrategy } from './layout-types.js';
 import { configureTrace } from './trace.js';
 
 const Z = asNodeId('z');
@@ -73,6 +74,56 @@ describe('ContainerHost — config problems', () => {
     store.updateContainerConfig(Z, { axsi: undefined, wobble: 1 });
     host.layout();
     expect(logged.filter((l) => l.includes('wobble'))).toHaveLength(1);
+  });
+
+  it('uses shared strategy defaults when switching from a scalar config', () => {
+    const store = new Store();
+    const child = asNodeId('p');
+    store.registerNode(
+      createNode({ id: Z, container: { strategyId: 'strip', config: 'compact' } }),
+    );
+    store.registerNode(createNode({ id: child, parentId: Z }));
+    store.showNode(child);
+    const seen: Record<string, unknown>[] = [];
+    const strategy: LayoutStrategy = {
+      name: 'record-reader',
+      layout({ items, options }) {
+        seen.push(options);
+        const gap = 'gap' in options && typeof options.gap === 'number' ? options.gap : 6;
+        return {
+          placements: new Map(items.map(({ id }) => [id, { x: gap, y: 0, z: 0, w: 100, h: 100 }])),
+          affordances: [],
+        };
+      },
+    };
+    const host = new ContainerHost(
+      store,
+      Z,
+      new Map([
+        ['strip', stripStrategy as never],
+        ['record-reader', strategy],
+      ]),
+    );
+    host.setViewport({ w: 200, h: 100 });
+    store.setStrategy(Z, 'record-reader');
+    expect(host.layout().placements.get(child)?.x).toBe(6);
+    expect(store.getNodeTruth(Z)?.container?.config).toBe('compact');
+    host.setViewport({ w: 220, h: 100 });
+    host.layout();
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.every((options) => options === seen[0])).toBe(true);
+    expect(Object.isFrozen(seen[0])).toBe(true);
+    const warnings = () =>
+      logged.filter((line) => line.includes('record-reader: container config'));
+    expect(warnings()).toHaveLength(1);
+
+    store.updateContainerConfig(Z, 'dense');
+    host.layout();
+    expect(warnings()).toHaveLength(2);
+
+    store.updateContainerConfig(Z, { gap: 18 });
+    expect(host.layout().placements.get(child)?.x).toBe(18);
+    expect(warnings()).toHaveLength(2);
   });
 });
 

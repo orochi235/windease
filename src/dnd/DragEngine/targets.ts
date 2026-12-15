@@ -27,6 +27,7 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
     const keys = [
       'bounds',
       'frame',
+      'layoutExtent',
       'contentPoint',
       'scale',
       'depth',
@@ -55,6 +56,10 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
     get frame() {
       const layer = geometry();
       return layer?.frame?.bind(layer);
+    },
+    get layoutExtent() {
+      const layer = geometry();
+      return layer?.layoutExtent?.bind(layer);
     },
     get contentPoint() {
       const layer = geometry();

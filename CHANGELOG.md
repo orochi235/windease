@@ -26,6 +26,7 @@ section below.
   See the [migration notes](README.md#next-release--zone-child-wrappers-in-css-flow).
 - TypeScript requires `strategyId` on `Zone` unless `hints.render` is explicitly
   `'flow'`.
+- Gesture undo adapters must run synchronously and return no value.
 
 ### Fixed
 
@@ -36,10 +37,15 @@ section below.
   Wrap previews account for floating size and placement, resize locks, and
   controlled outer orders. Collapse policies evaluate tear admission at the
   current pointer.
+- Canceling a drag as a drop transaction opens prevents the pending write.
+  Tear previews and commits use measured content extents. Drop acceptance
+  callbacks receive read-only layout inputs.
 - Keyboard move previews account for source-group pruning. Pending moves expire
   when source order, pin routing, or pane visibility changes.
 - Strategy config changes preserve independently resized tracks. Wrapper
   projections distinguish temporary slots from similarly named departing panes.
+- Layout hosts use default strategy options when a container holds a scalar
+  config and report the mismatch once per config change.
 
 - In a flow container whose config sets `raise`, a raise no longer moves the
   pane to the end of `childOrder`; it writes the pane's placement `rank`, and

@@ -5,7 +5,7 @@ import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { toLayoutDelta } from '../view.js';
-import { composedParent, elementScale, layoutContentPointIn } from '../view-dom.js';
+import { composedParent, contentBoxSize, elementScale, layoutContentPointIn } from '../view-dom.js';
 import {
   type AcceptPolicy,
   type ChildOrderCommit,
@@ -400,6 +400,10 @@ export class DragController {
       frame: () => {
         const el = registration.element();
         return el ? rectOf(el) : null;
+      },
+      layoutExtent: () => {
+        const el = registration.element();
+        return el && (el.clientWidth || el.clientHeight) ? contentBoxSize(el) : null;
       },
       contentPoint: (point) => {
         const el = registration.element();
