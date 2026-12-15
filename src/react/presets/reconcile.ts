@@ -53,10 +53,11 @@ export function usePresetReconciler(props: CommonBindingProps, controlledPlaceme
     declaredRender.current = props.hints?.render;
     if (props.placement !== undefined && store.getNodeTruth(id)?.membership) {
       const before = declaredPlacement.current;
-      const patch = { ...props.placement };
+      let patch = props.placement;
       if (controlledPlacement && before?.store === store && before.id === id) {
         // A complete callback bag can omit keys a previous controlled value
         // supplied. Leave other keys with the store, including its reserved pin.
+        patch = Object.assign(Object.create(null), patch);
         for (const key of before.keys) {
           if (!Object.hasOwn(patch, key)) patch[key] = undefined;
         }
