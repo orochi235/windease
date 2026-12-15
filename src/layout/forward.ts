@@ -348,6 +348,7 @@ export function forwardPreview<TState, TInner>(
       };
       const current = {
         items: input.items,
+        ...(input.hidden ? { hidden: input.hidden } : {}),
         container: input.container,
         state: input.state ?? seed(input.items, input.options),
         options: input.options,
@@ -370,6 +371,7 @@ export function forwardPreview<TState, TInner>(
                   : [...input.items].sort(
                       (a, b) => (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size),
                     ),
+                ...(input.hidden ? { hidden: input.hidden } : {}),
                 container: input.container,
                 options: input.options,
                 state: input.state,

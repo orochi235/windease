@@ -11,7 +11,7 @@ import { SEAM_SIZE } from '../seam-bury.js';
 import { zoomedOf, zoomLayout } from '../zoom.js';
 import { boundsFor, fullEndFloor, seamPositionBounds, trailingBounds } from './bounds.js';
 import type { StripConfig } from './config.js';
-import { neighborResize } from './drag/admission.js';
+import { admittedSeamBounds, neighborResize } from './drag/admission.js';
 import { overlapSeamAt } from './drag/travel.js';
 import { buryFor, revealHandles, stickTo } from './handles.js';
 import { placedOf, seamed } from './placed.js';
@@ -108,6 +108,9 @@ export function layoutStrip(
         bounds.atMax = true;
       }
       if (!item.lock?.resize) affects = next.lock?.resize ? [item.id] : [item.id, next.id];
+    }
+    if (!range && cfg.overflowMode === 'unplaced') {
+      bounds = admittedSeamBounds(row, i, free, trailing, bounds);
     }
     // The binding floor stays the cause of an endpoint after step rounding.
     const bury = range
