@@ -62,7 +62,11 @@ export function compositeSpec(
 ): { configSpec: ConfigSpec; configConflicts: ConfigConflict[] } {
   if (!inner) return { configSpec: own, configConflicts: [] };
   const innerSpec = inner.configSpec ?? {};
-  const flatOnly = Object.keys(innerSpec).filter((k) => !(k in own));
+  // The wrapper owns 'inner'. A wrapped wrapper's own 'inner' only appears
+  // underneath this one and cannot become a flat key ignored by itself.
+  const flatOnly = Object.keys(innerSpec).filter(
+    (key) => key !== 'inner' && !Object.hasOwn(own, key),
+  );
   const conflicts = [
     ...flatOnly.map((key) => ({ kind: 'ignored' as const, key, when: ['inner'] })),
     ...(inner.configConflicts ?? []),
