@@ -94,7 +94,7 @@ export interface AffordanceHandleProps {
   keyStep: number;
   tabStop: boolean;
   label: string | undefined;
-  onActiveChange: (active: boolean) => void;
+  onActiveChange: (active: boolean, finalResize?: boolean) => void;
   canBury?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
   canCommitBury?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
   onBuryArmChange: (victimId: NodeId | null) => void;
@@ -278,7 +278,7 @@ export function AffordanceHandle({
   );
 
   const finish = useCallback(
-    (id: number, commit: boolean, reason: string) => {
+    (id: number, commit: boolean, reason: string, finalResize?: boolean) => {
       const drag = pointer.current;
       if (!drag || drag.id !== id) return;
       pointer.current = null;
@@ -294,7 +294,7 @@ export function AffordanceHandle({
       try {
         endGesture(commit, reason);
       } finally {
-        onActiveChange(false);
+        onActiveChange(false, finalResize);
       }
     },
     [onActiveChange, endGesture],
@@ -318,7 +318,10 @@ export function AffordanceHandle({
   }, [armedId, affordance.bounds, bury, gesture]);
 
   const movePointer = useCallback(
-    ({ pointerId, clientX, clientY }: Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>) => {
+    (
+      { pointerId, clientX, clientY }: Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>,
+      trackFinalResize = false,
+    ) => {
       const grab = pointer.current;
       if (!last.current || !grab || grab.id !== pointerId) return;
       if (!samePress(grab, store, affordance)) {
@@ -370,9 +373,10 @@ export function AffordanceHandle({
           finish(pointerId, false, 'resize participants changed');
           return false;
         },
-        tracksWorkspaceTravel,
+        tracksWorkspaceTravel || trackFinalResize,
       );
       if (pointer.current === grab) advanceBury(along, true, wrote);
+      return wrote;
     },
     [dispatch, store, affordance, finish, advanceBury, tracksWorkspaceTravel],
   );
@@ -383,11 +387,12 @@ export function AffordanceHandle({
   const release = useCallback(
     (event: Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>) => {
       let completed = false;
+      let finalResize: boolean | undefined;
       try {
-        latestMove.current(event);
+        finalResize = latestMove.current(event, true);
         completed = true;
       } finally {
-        finish(event.pointerId, completed, 'pointerup');
+        finish(event.pointerId, completed, 'pointerup', finalResize);
       }
     },
     [finish],

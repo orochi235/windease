@@ -622,6 +622,7 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
             ),
           ),
           position: 'absolute',
+          gridArea: 'auto',
           margin: 0,
           transform: 'none',
           translate: 'none',

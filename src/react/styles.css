@@ -134,8 +134,9 @@
   touch-action: none;
 }
 
-:where(span)[data-windease-grip-policy="claim"][data-windease-handle] {
-  display: inline-block;
+[data-windease-inline-grip] {
+  /* biome-ignore lint/complexity/noImportantStyles: a non-replaced inline grip needs a box for touch-action, even with authored inline display. */
+  display: inline-block !important;
 }
 
 [data-windease-grip-policy="hold"][data-windease-handle] {
