@@ -27,12 +27,12 @@ export function checkIntent(
       store.getNodeTruth(draggingId)?.membership?.parentId === targetId
     )
       return true;
-    traceReject(targetId, `cell drop into a controlled parent`);
+    traceReject(world.rejectTraces, targetId, `cell drop into a controlled parent`);
     return false;
   }
   const ontoId = intent.ontoId as NodeId;
   if (ontoId === draggingId) {
-    traceReject(targetId, `${intent.kind} onto the dragged node`);
+    traceReject(world.rejectTraces, targetId, `${intent.kind} onto the dragged node`);
     return false;
   }
   const target = store.getNodeTruth(ontoId);
@@ -43,7 +43,7 @@ export function checkIntent(
   if (wrap && !wrapKeepsTarget(store, draggingId, ontoId)) return false;
   if (!wrap && !stackKeepsDestination(store, draggingId, onto.parentId)) return false;
   if (wrap && store.isLocked(ontoId, 'move')) {
-    traceReject(targetId, `${intent.kind} onto ${ontoId} with lock.move`);
+    traceReject(world.rejectTraces, targetId, `${intent.kind} onto ${ontoId} with lock.move`);
     return false;
   }
   if (
@@ -63,13 +63,13 @@ export function checkIntent(
       return false;
   }
   if (isWithin(world, ontoId, draggingId)) {
-    traceReject(targetId, `${intent.kind} onto own descendant ${ontoId}`);
+    traceReject(world.rejectTraces, targetId, `${intent.kind} onto own descendant ${ontoId}`);
     return false;
   }
   // A wrap creates a node the host never asked for, so it cannot be handed to
   // a parent that owns its own child order.
   if (orderControls.has(targetId)) {
-    traceReject(targetId, `${intent.kind} into a controlled parent`);
+    traceReject(world.rejectTraces, targetId, `${intent.kind} into a controlled parent`);
     return false;
   }
   return true;

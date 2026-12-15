@@ -1,0 +1,37 @@
+import { expect, it } from 'vitest';
+import { createNode } from '../constructors.js';
+import { asNodeId } from '../node.js';
+import { Store } from '../store/index.js';
+import { captureTrace } from '../test-utils/capture-trace.js';
+import { DragEngine } from './DragEngine/index.js';
+
+it('deduplicates the same refusal independently for concurrent drags', () => {
+  const source = asNodeId('source');
+  const target = asNodeId('target');
+  const pane = asNodeId('pane');
+  const createEngine = () => {
+    const store = new Store();
+    store.registerNode(createNode({ id: source, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(
+      createNode({ id: target, container: { strategyId: 'strip', config: { accepts: false } } }),
+    );
+    store.registerNode(createNode({ id: pane, parentId: source }));
+    const engine = new DragEngine(store);
+    engine.addDropTarget(target, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+    return engine;
+  };
+  const first = createEngine();
+  const second = createEngine();
+  const traces = captureTrace('dnd');
+  const refusals = () => traces.matching(/target: REJECT.*accepts: false/);
+
+  expect(first.tryBegin(pane)).toBe(true);
+  first.updateHoverByPoint(25, 25);
+  expect(refusals()).toHaveLength(1);
+  expect(second.tryBegin(pane)).toBe(true);
+  first.updateHoverByPoint(50, 50);
+  expect(refusals()).toHaveLength(1);
+  second.updateHoverByPoint(50, 50);
+  second.updateHoverByPoint(75, 75);
+  expect(refusals()).toHaveLength(2);
+});

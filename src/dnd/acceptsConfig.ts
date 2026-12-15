@@ -5,6 +5,7 @@ import { traceReject } from './reject-trace.js';
 
 /** What {@link acceptsConfigAdmits} judges one drop by. */
 export interface AcceptsConfigInput {
+  traced: Set<string> | undefined;
   store: Store;
   targetId: NodeId;
   draggingId: NodeId;
@@ -20,6 +21,7 @@ export interface AcceptsConfigInput {
 /** Whether the target's `config.accepts` admits this drop. `max` counts the
  *  same list `canAccept` sees, so a drop that wraps a child adds nothing. */
 export function acceptsConfigAdmits({
+  traced,
   store,
   targetId,
   draggingId,
@@ -30,11 +32,11 @@ export function acceptsConfigAdmits({
 }: AcceptsConfigInput): boolean {
   if (accepts === undefined || accepts === null) return true;
   if (accepts === false) {
-    traceReject(targetId, `accepts: false`);
+    traceReject(traced, targetId, `accepts: false`);
     return false;
   }
   if (accepts === 'tear') {
-    if (!tear) traceReject(targetId, `accepts: 'tear', not a tear`);
+    if (!tear) traceReject(traced, targetId, `accepts: 'tear', not a tear`);
     return tear;
   }
   if (typeof accepts !== 'object') return true;
@@ -43,6 +45,7 @@ export function acceptsConfigAdmits({
     const kind = store.getNodeTruth(draggingId)?.kind;
     if (kind === undefined || !kinds.includes(kind)) {
       traceReject(
+        traced,
         targetId,
         `accepts.kinds [${kinds.join(', ')}] has no '${kind ?? '(none)'}' for ${draggingId}`,
       );
@@ -52,7 +55,7 @@ export function acceptsConfigAdmits({
   if (typeof max === 'number' && !withinParent) {
     const count = prospectiveCount();
     if (count > max) {
-      traceReject(targetId, `accepts.max: ${count} > ${max}`);
+      traceReject(traced, targetId, `accepts.max: ${count} > ${max}`);
       return false;
     }
   }

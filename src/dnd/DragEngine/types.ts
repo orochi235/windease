@@ -168,6 +168,7 @@ export type DropCandidate = Omit<NonNullable<DragState['hover']>, 'accepted'> & 
 /** What the engine's helpers read: the store, the strategy lookup, and the
  *  engine's two registries. The maps are the engine's own, shared live. */
 export interface DropWorld {
+  readonly rejectTraces: Set<string>;
   readonly store: Store;
   readonly getStrategy: StrategyLookup | undefined;
   readonly naturalSizeOf?: DragEngineOptions['naturalSizeOf'];
