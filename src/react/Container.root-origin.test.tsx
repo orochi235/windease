@@ -426,6 +426,30 @@ describe('root container origins', () => {
     });
   });
 
+  it('stops publishing geometry for a hidden root with a fixed viewport', () => {
+    const store = makeStore(['left']);
+    const root = asNodeId('left');
+    const child = asNodeId('left-a');
+    const { geometry } = mountStore(store, [root]);
+    expect(geometry.rectOf(child)).not.toBeNull();
+    act(() => store.hideNode(root));
+    expect(geometry.rectOf(root)).toBeNull();
+    expect(geometry.rectOf(child)).toBeNull();
+    act(() => store.showNode(root));
+    expect(geometry.rectOf(child)).not.toBeNull();
+  });
+
+  it('reports collapse only when the placement was measured by a strategy', () => {
+    const root = asNodeId('left');
+    const child = asNodeId('left-a');
+    const store = makeStore(['left']);
+    const { geometry } = mountStore(store, [root]);
+    expect(geometry.isCollapsed?.(child)).toBe(false);
+    act(() => store.setHints(root, { render: 'flow' }));
+    expect(geometry.rectOf(child)).not.toBeNull();
+    expect(geometry.isCollapsed?.(child)).toBeUndefined();
+  });
+
   it('restores a surviving root renderer when the most recent publisher unmounts', () => {
     stubRects({
       left: [
@@ -476,51 +500,60 @@ function PublishFixture({
   return <div ref={ref} data-node-container={id} />;
 }
 
-it('restores child geometry from a surviving nested renderer', async () => {
-  const root = asNodeId('root');
-  const nested = asNodeId('root-a');
-  const leaf = asNodeId('leaf');
-  const store = makeStore([root]);
-  store.ensureContainer(nested, 'strip', {});
-  store.registerNode(createNode({ id: leaf, parentId: nested }));
-  store.showNode(leaf);
-  const slot = { x: 0, y: 0, z: 0, w: 100, h: 100 };
-  let geometry: GeometrySource | undefined;
-  function ToggleSecond() {
-    const [shown, setShown] = useState(true);
-    return (
-      <>
-        <button type="button" onClick={() => setShown(false)}>
-          Remove duplicate renderer
-        </button>
-        {shown && <PublishFixture id={nested} child={leaf} place={{ ...slot, w: 40 }} />}
-      </>
+it.each(['unmount', 'hide-child'] as const)(
+  'restores surviving nested geometry when a duplicate renderer changes by %s',
+  async (change) => {
+    const root = asNodeId('root');
+    const nested = asNodeId('root-a');
+    const leaf = asNodeId('leaf');
+    const store = makeStore([root]);
+    store.ensureContainer(nested, 'strip', {});
+    store.registerNode(createNode({ id: leaf, parentId: nested }));
+    store.showNode(leaf);
+    const slot = { x: 0, y: 0, z: 0, w: 100, h: 100 };
+    let geometry: GeometrySource | undefined;
+    function ToggleSecond() {
+      const [shown, setShown] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setShown(false)}>
+            Remove duplicate renderer
+          </button>
+          {(shown || change === 'hide-child') && (
+            <PublishFixture
+              id={nested}
+              child={leaf}
+              place={shown ? { ...slot, w: 40 } : undefined}
+            />
+          )}
+        </>
+      );
+    }
+    const { getByRole } = render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <PublishFixture id={root} child={nested} place={slot} />
+          <LayoutScope value={{ placements: new Map(), unplaced: [], settleMs: 0, mode: 'placed' }}>
+            <PublishFixture id={nested} child={leaf} place={slot} />
+            <ToggleSecond />
+          </LayoutScope>
+          <Probe
+            onSource={(value) => {
+              geometry = value;
+            }}
+          />
+        </GeometryProvider>
+      </Provider>,
     );
-  }
-  const { getByRole } = render(
-    <Provider store={store}>
-      <GeometryProvider>
-        <PublishFixture id={root} child={nested} place={slot} />
-        <LayoutScope value={{ placements: new Map(), unplaced: [], settleMs: 0, mode: 'placed' }}>
-          <PublishFixture id={nested} child={leaf} place={slot} />
-          <ToggleSecond />
-        </LayoutScope>
-        <Probe
-          onSource={(value) => {
-            geometry = value;
-          }}
-        />
-      </GeometryProvider>
-    </Provider>,
-  );
-  expect(geometry?.rectOf(leaf)?.w).toBe(40);
+    expect(geometry?.rectOf(leaf)?.w).toBe(40);
 
-  await act(async () =>
-    fireEvent.click(getByRole('button', { name: 'Remove duplicate renderer' })),
-  );
+    await act(async () =>
+      fireEvent.click(getByRole('button', { name: 'Remove duplicate renderer' })),
+    );
 
-  expect(geometry?.rectOf(leaf)?.w).toBe(100);
-});
+    expect(geometry?.rectOf(leaf)?.w).toBe(100);
+  },
+);
 
 it('keeps fractional updates and rejects foreign drag-preview geometry', () => {
   const source = asNodeId('source');
@@ -635,6 +668,20 @@ it('refreshes placed descendants parent-first before a keyboard read and after n
   });
   await inFrame(() => scroller.dispatchEvent(new Event('scroll')));
   expect(registry!.rects.get(pane)).toMatchObject({ x: 130, y: 15 });
+
+  // The same scroller has no effect on an absolute slot that is positioned
+  // against its containing block outside the scroller.
+  const slot = scroller.firstElementChild as HTMLElement;
+  slot.style.position = 'absolute';
+  Object.defineProperty(slot, 'offsetParent', { value: scroller.parentElement });
+  scroller.scrollTop = 80;
+  stubRects({
+    outer: { x: 100, y: 0, w: 300, h: 300 },
+    inner: shell,
+    'inner-slot': shell,
+  });
+  await inFrame(() => scroller.dispatchEvent(new Event('scroll')));
+  expect(registry!.rects.get(pane)).toMatchObject({ x: 130, y: 55 });
 });
 
 it('clears the viewport when only the measured descendant unmounts', () => {

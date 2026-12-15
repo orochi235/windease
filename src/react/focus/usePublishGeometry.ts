@@ -57,14 +57,16 @@ export function usePublishGeometry(
   const node = useNode(nodeId);
   const store = useStore();
   const { mode: parentMode } = useLayoutContext();
-  const getOrigin = () => (enabled ? registry?.rects.get(String(nodeId)) : undefined);
+  const publishes =
+    enabled && node?.lifecycle.state !== 'hidden' && node?.lifecycle.state !== 'destroyed';
+  const getOrigin = () => (publishes ? registry?.rects.get(String(nodeId)) : undefined);
   useSyncExternalStore(
-    enabled ? (registry?.subscribe ?? NO_SUBSCRIPTION) : NO_SUBSCRIPTION,
+    publishes ? (registry?.subscribe ?? NO_SUBSCRIPTION) : NO_SUBSCRIPTION,
     getOrigin,
     getOrigin,
   );
   const isRoot =
-    enabled && registry !== null && node !== undefined && node.membership === undefined;
+    publishes && registry !== null && node !== undefined && node.membership === undefined;
   // Guarding against the registry instead would let two containers sharing one
   // id answer each other's writes forever.
   const written = useRef<PlacedRect | null>(null);
@@ -74,7 +76,7 @@ export function usePublishGeometry(
   // the page. Coalesced to one measurement per frame: a scroll burst would
   // otherwise pay a full-registry commit per event.
   const observeGeometry = useMemo(() => {
-    if (!enabled || !registry) return null;
+    if (!publishes || !registry) return null;
     return (el: Element) => {
       const unregister = registerElementMeasurement(registry, el, () => publish.current());
       const win = el.ownerDocument.defaultView;
@@ -115,11 +117,11 @@ export function usePublishGeometry(
         if (frame !== null) win.cancelAnimationFrame(frame);
       };
     };
-  }, [enabled, isRoot, registry]);
+  }, [publishes, isRoot, registry]);
   useElementBinding(elementRef, observeGeometry);
 
   useEffect(() => {
-    if (!enabled || !isRoot || !registry) return;
+    if (!publishes || !isRoot || !registry) return;
     const key = String(nodeId);
     return () => {
       if (registry.rects.get(key) === written.current) {
@@ -128,12 +130,12 @@ export function usePublishGeometry(
       }
       written.current = null;
     };
-  }, [enabled, isRoot, registry, nodeId]);
+  }, [publishes, isRoot, registry, nodeId]);
 
   const childrenWritten = useRef(new Map<string, PlacedRect>());
   const unplacedWritten = useRef<readonly NodeId[] | undefined>(undefined);
   useEffect(() => {
-    if (!enabled || !registry) return;
+    if (!publishes || !registry) return;
     return () => {
       publish.current = NO_PUBLICATION;
       let changed = false;
@@ -154,16 +156,16 @@ export function usePublishGeometry(
       // element's measurement registration has been torn down.
       if (changed) queueMicrotask(() => registry.refreshFlowGeometry());
     };
-  }, [enabled, nodeId, registry]);
+  }, [publishes, nodeId, registry]);
 
   // Keep the same ownership the committed renderer drew, even if a
   // throttled move publishes while a viewport refresh is pending.
   const placedChildren =
-    enabled && registry
+    publishes && registry
       ? [...layout.placements].filter(([id]) => store.getNode(id)?.membership?.parentId === nodeId)
       : [];
   useEffect(() => {
-    if (!enabled || !registry) return;
+    if (!publishes || !registry) return;
     publish.current = () => {
       const el = elementRef.current;
       const win = el?.ownerDocument.defaultView;
@@ -225,6 +227,11 @@ export function usePublishGeometry(
         slot?.parentElement?.closest(
           `[data-node="${CSS.escape(parentId)}"], [data-node-container="${CSS.escape(parentId)}"]`,
         );
+      const slotPosition = slot && win?.getComputedStyle(slot).position;
+      const containingBlock =
+        slot && 'offsetParent' in slot && (slotPosition === 'absolute' || slotPosition === 'fixed')
+          ? (slot as HTMLElement).offsetParent
+          : null;
       let scrollXInsideParent = 0;
       let scrollYInsideParent = 0;
       if (parentShell) {
@@ -233,6 +240,8 @@ export function usePublishGeometry(
           ancestor && ancestor !== parentShell;
           ancestor = ancestor.parentElement
         ) {
+          // An out-of-flow slot skips scrollers between it and its containing block.
+          if (containingBlock && !ancestor.contains(containingBlock)) continue;
           const { scrollLeft, scrollTop } = ancestor;
           if (scrollLeft === 0 && scrollTop === 0) continue;
           const { a, b, c, d } = elementTransform(ancestor);
@@ -265,8 +274,13 @@ export function usePublishGeometry(
           const r = stuckRect(placed, layout.sticky?.get(cid), held, layout.viewport);
           const p = transformedPlacementBounds(project, { ...r, x: r.x + localX, y: r.y + localY });
           const key = String(cid);
-          const next: PlacedRect = { ...p, x: originX + p.x, y: originY + p.y, z: 0 };
-          if (placed.collapsed) next.collapsed = true;
+          const next: PlacedRect = {
+            ...p,
+            x: originX + p.x,
+            y: originY + p.y,
+            z: 0,
+            collapsed: placed.collapsed === true,
+          };
           const previous = childrenWritten.current.get(key);
           if (previous && registry.rects.has(key) && sameRect(previous, next)) {
             owned.set(key, previous);
@@ -277,14 +291,17 @@ export function usePublishGeometry(
           }
         }
       }
+      let removed = false;
       for (const [key, old] of childrenWritten.current) {
         if (!owned.has(key) && registry.rects.get(key) === old) {
           registry.rects.delete(key);
-          changed = true;
+          removed = true;
         }
       }
       childrenWritten.current = owned;
-      if (changed) registry.commit();
+      if (changed || removed) registry.commit();
+      // A second mounted renderer can still supply a rect after this one drops a child.
+      if (removed) queueMicrotask(() => registry.refreshFlowGeometry());
     };
     // Recompute the child projection even when the root border box is
     // unchanged. CSS can change its border inset without moving the box.
