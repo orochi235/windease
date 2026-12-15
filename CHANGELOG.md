@@ -30,6 +30,8 @@ section below.
   before observers run. A move keeps the active tab if a listener hides
   the arriving pane, and a nested grid reorder retains its new cell.
 - Unsplit restores a survivor’s inherited slot and pin before publication.
+- Stacking into an existing stack revalidates the source, and a failed
+  animation frame leaves any newer turn frame in place.
 - Strip seam drags stop when the next panes cannot give up width, snap to
   the nearest stepped position in overlap rows, and preserve content-sized
   siblings that did not resize. Scroll panes with no maximum can grow past

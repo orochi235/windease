@@ -225,6 +225,27 @@ describe('turnTo', () => {
     expect(store.getNode(other)?.hints?.turn).toBe(210);
   });
 
+  it('keeps a newer frame applied while handling an easing failure', () => {
+    store.turnTo(ID, 90, {
+      ms: 100,
+      ease(t) {
+        if (t === 0.5) throw new Error('easing unavailable');
+        return t;
+      },
+    });
+    store.tick(0);
+    store.tick(25);
+    expect(turnOf(store)).toBe(22.5);
+    const stop = store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'turn') store.tick(75);
+    });
+    expect(store.tick(50)).toBe(true);
+    stop();
+    expect(turnOf(store)).toBe(67.5);
+    expect(store.tick(100)).toBe(false);
+    expect(turnOf(store)).toBe(90);
+  });
+
   it('commits the final angle before a pending observer overwrites it', () => {
     const throttled = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
     throttled.registerNode(createNode({ id: ID, kind: 'card', hints: { turn: 0 } }));

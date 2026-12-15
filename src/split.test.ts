@@ -1314,6 +1314,24 @@ describe('Store.unsplit', () => {
     expect(store.getPinnedIndex(survivor)).toBeNull();
   });
 
+  it('publishes only the completed inherited slot when a move observer flushes', () => {
+    const { store, root, group, survivor, cell } = slotted(false);
+    const published = vi.fn();
+    store.subscribe(() => {
+      published(
+        store.getNode(group),
+        store.getParent(survivor)?.id,
+        store.getNode(survivor)?.membership?.placement.cell,
+      );
+    });
+    store.events.on('node.moved', ({ id }) => {
+      if (id === survivor) store.flushNow();
+    });
+    store.unsplit(group);
+    expect(published).toHaveBeenCalled();
+    for (const args of published.mock.calls) expect(args).toEqual([undefined, root, cell]);
+  });
+
   it('leaves a pane that a begin listener docks in another container', () => {
     const store = seeded();
     const root = asNodeId('z');

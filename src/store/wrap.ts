@@ -202,6 +202,7 @@ export function stackNodes(
       () =>
         runStructuralChange(c, operation, () => {
           assertDestination();
+          liveWrapTargets(c, t, operation);
           store.moveNode(sourceId, parentId, undefined, opts);
           store.updateContainerConfig(parentId, { activeId: sourceId }, { ...opts, force: true });
         }),
