@@ -56,6 +56,11 @@ const INACTIVE_LAYOUT: HostLayout = {
 };
 const noBinding = () => () => {};
 const readInactiveLayout = () => INACTIVE_LAYOUT;
+type ElementInput = RefObject<Element | null> | Element | null;
+
+function bindingElement(input: ElementInput): Element | null {
+  return input && 'current' in input ? input.current : input;
+}
 
 /** The core's `ContainerLayout` plus the React-side dispatchers a host needs
  *  to drive affordances. */
@@ -118,18 +123,18 @@ export interface ContainerLayout extends HostLayout {
  * when the element or `bind` itself changes; `null` binds nothing.
  */
 export function useElementBinding(
-  ref: RefObject<Element | null> | null,
+  ref: ElementInput,
   bind: ((el: Element) => () => void) | null,
 ): void {
   const bound = useRef<{
     el: Element;
     bind: (el: Element) => () => void;
-    ref: RefObject<Element | null> | null;
+    ref: ElementInput;
     off: () => void;
   } | null>(null);
   useLayoutEffect(() => {
     const update = () => {
-      const el = bind ? (ref?.current ?? null) : null;
+      const el = bind ? bindingElement(ref) : null;
       const cur = bound.current;
       if (cur && cur.el === el && cur.bind === bind && cur.ref === ref) return;
       cur?.off();
@@ -176,12 +181,15 @@ export function useElementBinding(
  *
  * A thin wrapper over `ContainerHost`, which owns all of the above and is
  * usable with no React present.
+ * When a child can first mount the viewport or pointer surface after the
+ * caller's commit, pass the element from a state-setting callback ref.
+ * For example, pair `useState<Element | null>(null)` with `<div ref={setElement} />`.
  *
  * @group Hooks
  */
 export function useContainerLayout(
   parentId: NodeId,
-  viewportRef: RefObject<Element | null> | null,
+  viewportRef: ElementInput,
   fixedViewport?: { w: number; h: number },
   preview?: LayoutPreview,
   pointer?: boolean,
@@ -201,7 +209,7 @@ export function useContainerLayout(
 
 export function useDropContainerLayout(
   parentId: NodeId,
-  viewportRef: RefObject<Element | null> | null,
+  viewportRef: ElementInput,
   fixedViewport?: { w: number; h: number },
   preview?: LayoutPreview | ScreenDropPreview,
   pointer?: boolean,
@@ -259,7 +267,7 @@ export function useDropContainerLayout(
     if (fixedW !== undefined && fixedH !== undefined) host?.setViewport({ w: fixedW, h: fixedH });
   }, [host, fixedW, fixedH]);
   useEffect(() => {
-    if (!fixed && !viewportRef?.current) host?.setViewport(null);
+    if (!fixed && !bindingElement(viewportRef)) host?.setViewport(null);
   });
   const observeViewport = useMemo(() => {
     if (fixed || !host) return null;
@@ -314,7 +322,7 @@ export function useDropContainerLayout(
   // the drag sample against the committed box before publishing its preview.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the view changes the DOM coordinate mapping.
   useLayoutEffect(() => {
-    host?.setPreview(preview ? previewInLayout(preview, pointerRef?.current ?? null) : null);
+    host?.setPreview(preview ? previewInLayout(preview, bindingElement(pointerRef)) : null);
   }, [host, preview, pointerRef, layout.view]);
 
   const dispatchAffordance = useCallback(
@@ -633,18 +641,28 @@ const SCROLL_FRAME_ITEM_STYLES = new Set([
   'gridRowEnd',
 ]);
 
+interface ScrollFrameMeasurement {
+  w: number;
+  h: number;
+  x: number;
+  y: number;
+  marginLeft: number;
+  marginTop: number;
+}
+
 /** Clip a zoomed-out layout box to its rendered scroll footprint.
  * Transformed elements still contribute their pre-transform bounds to overflow. */
 export function zoomedScrollFrame(
   layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
   extent: CSSProperties | undefined,
   style?: CSSProperties,
-  measured?: { w: number; h: number; x: number; y: number },
+  measured?: ScrollFrameMeasurement,
 ): { frameStyle: CSSProperties; boxStyle: CSSProperties } | undefined {
   const { viewport, overflow, view } = layout;
   if (!viewport || view.scale >= 1) return undefined;
-  const left = typeof extent?.marginLeft === 'number' ? extent.marginLeft : 0;
-  const top = typeof extent?.marginTop === 'number' ? extent.marginTop : 0;
+  const left =
+    measured?.marginLeft ?? (typeof extent?.marginLeft === 'number' ? extent.marginLeft : 0);
+  const top = measured?.marginTop ?? (typeof extent?.marginTop === 'number' ? extent.marginTop : 0);
   // Authored spacing and item placement belong to the box that takes part in
   // the parent layout. Transfer only supplied values, preserving shorthand order.
   const authored = Object.entries(style ?? {}).filter(([, value]) => value !== undefined);
@@ -681,17 +699,22 @@ export function useZoomedScrollFrame(
   enabled: boolean,
 ): ReturnType<typeof zoomedScrollFrame> {
   const clipping = enabled && layout.viewport !== null && layout.view.scale < 1;
-  const [measured, setMeasured] = useState<{ w: number; h: number; x: number; y: number }>();
+  const [measured, setMeasured] = useState<ScrollFrameMeasurement>();
   const readBox = useCallback((el: Element) => {
     const size = borderBoxSize(el);
     const inset = clientInsets(el);
+    const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+    const marginLeft = Number.parseFloat(style?.marginLeft ?? '') || 0;
+    const marginTop = Number.parseFloat(style?.marginTop ?? '') || 0;
     setMeasured((previous) =>
       previous?.w === size.w &&
       previous.h === size.h &&
       previous.x === inset.x &&
-      previous.y === inset.y
+      previous.y === inset.y &&
+      previous.marginLeft === marginLeft &&
+      previous.marginTop === marginTop
         ? previous
-        : { ...size, ...inset },
+        : { ...size, ...inset, marginLeft, marginTop },
     );
   }, []);
   const observeBox = useMemo(() => {

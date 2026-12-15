@@ -17,6 +17,7 @@ import {
   type Point,
   type StrategyLookup,
 } from './DragEngine/index.js';
+import type { DropTarget, DropTargetRegistration } from './DragEngine/types.js';
 import type { DropIntent } from './dropIntent.js';
 import type { EdgeScrollOptions } from './edgeScroll.js';
 
@@ -209,8 +210,8 @@ function ancestorDepth(el: Element): number {
 }
 
 interface DropElementRegistration {
-  el: Element;
-  scrollElement: (() => Element | null) | undefined;
+  element(): Element | null;
+  scrollElement(): Element | null;
   edgeScroll: EdgeScrollOptions | undefined;
   clearScroll(owner?: DropElementRegistration): void;
 }
@@ -238,6 +239,7 @@ export class DragController {
   private stamped: Element | null = null;
   private unbindEscape: (() => void) | null = null;
   private unbindRelease: (() => void) | null = null;
+  private unbindScroll: (() => void) | null = null;
   /** The pointer that began the drag, when the host said which. The safety
    *  net ignores every other pointer's release. */
   private pointerId: number | undefined;
@@ -251,7 +253,14 @@ export class DragController {
     splitConfig?: Record<string, unknown>,
   ) {
     const options: DragEngineOptions = {
-      schedule: rafScheduler,
+      schedule: {
+        ...rafScheduler,
+        request: (cb) =>
+          rafScheduler.request(() => {
+            cb();
+            this.reflectHover(this.engine.state(), true);
+          }),
+      },
       naturalSizeOf: (parentId, id) => this.naturalSizeOf(parentId, id),
     };
     this.splitConfig = splitConfig;
@@ -266,6 +275,7 @@ export class DragController {
       if (state) {
         this.unbindEscape ??= cancelOnEscape(() => this.cancel('escape'), this.targetWindow);
         this.bindWindowUp();
+        this.bindWindowScroll();
       } else {
         for (const layers of this.elements.values()) {
           for (const layer of layers) layer.clearScroll();
@@ -274,6 +284,8 @@ export class DragController {
         this.unbindEscape = null;
         this.unbindRelease?.();
         this.unbindRelease = null;
+        this.unbindScroll?.();
+        this.unbindScroll = null;
         this.pointerId = undefined;
         this.targetWindow = undefined;
       }
@@ -282,6 +294,11 @@ export class DragController {
 
   state(): DragState | null {
     return this.engine.state();
+  }
+
+  /** The document whose coordinates the current pointer drag uses. */
+  get dragDocument(): Document | undefined {
+    return this.targetWindow?.document;
   }
 
   subscribe(fn: (state: DragState | null) => void): () => void {
@@ -318,16 +335,26 @@ export class DragController {
     };
   }
 
-  registerDropTarget(id: NodeId, el: Element, options?: DropTargetOptions): () => void {
+  registerDropTarget(
+    id: NodeId,
+    element: Element | (() => Element | null),
+    options?: DropTargetOptions,
+  ): DropTargetRegistration<DropTargetOptions | undefined> {
     const layers = this.elements.get(id) ?? [];
-    const scroll = options?.scrollEl;
-    const scrollElement = typeof scroll === 'function' ? scroll : scroll ? () => scroll : undefined;
+    const readElement = typeof element === 'function' ? element : () => element;
     let lastScroll: { layer: DropElementRegistration; box: Element } | undefined;
     let heldX = 0;
     let heldY = 0;
     const registration: DropElementRegistration = {
-      el,
-      scrollElement,
+      element: () => {
+        const el = readElement();
+        const document = this.dragDocument;
+        return el && (!document || el.ownerDocument === document) ? el : null;
+      },
+      scrollElement: () => {
+        const scroll = options?.scrollEl;
+        return (typeof scroll === 'function' ? scroll() : scroll) ?? null;
+      },
       get edgeScroll() {
         return options?.edgeScroll;
       },
@@ -340,33 +367,46 @@ export class DragController {
     };
     layers.push(registration);
     this.elements.set(id, layers);
-    const scrollingLayer = () => {
-      const document = this.targetWindow?.document;
-      if (document && el.ownerDocument !== document) return null;
+    const scrollingLayer = (el = registration.element()) => {
+      if (!el) return null;
+      const document = this.dragDocument;
       for (let i = layers.length - 1; i >= 0; i--) {
         const layer = layers[i]!;
-        const box = layer.scrollElement?.();
+        const owner = layer.element();
+        const box = layer.scrollElement();
         if (
+          owner &&
           box &&
-          (!document || (layer.el.ownerDocument === document && box.ownerDocument === document)) &&
-          (layer.el === el || containsElement(box, el))
-        )
+          (!document || box.ownerDocument === document) &&
+          (owner === el || containsElement(box, el))
+        ) {
           return { layer, box };
+        }
       }
       return null;
     };
-    const scrollingElement = () => scrollingLayer()?.box;
-    const off = this.engine.addDropTarget(id, {
+    const target = (): DropTarget => ({
+      present: () => registration.element() !== null,
       bounds: () => {
-        // Pointer samples belong to the grip's viewport. A portal may
-        // register targets from other documents with overlapping coordinates.
-        if (this.targetWindow && el.ownerDocument !== this.targetWindow.document) return null;
-        return targetBounds(el, scrollingElement());
+        const el = registration.element();
+        return el ? targetBounds(el, scrollingLayer(el)?.box) : null;
       },
-      frame: () => rectOf(el),
-      contentPoint: (point) => layoutContentPointIn(point, el),
-      scale: () => elementScale(el),
-      depth: () => ancestorDepth(el),
+      frame: () => {
+        const el = registration.element();
+        return el ? rectOf(el) : null;
+      },
+      contentPoint: (point) => {
+        const el = registration.element();
+        return el ? layoutContentPointIn(point, el) : point;
+      },
+      scale: () => {
+        const el = registration.element();
+        return el ? elementScale(el) : { x: 1, y: 1 };
+      },
+      depth: () => {
+        const el = registration.element();
+        return el ? ancestorDepth(el) : 0;
+      },
       ...(options?.acceptPolicy ? { acceptPolicy: options.acceptPolicy } : {}),
       ...(options?.getInsertionIndex ? { getInsertionIndex: options.getInsertionIndex } : {}),
       ...(options?.getDropIntent ? { getDropIntent: options.getDropIntent } : {}),
@@ -374,7 +414,7 @@ export class DragController {
       ...(options?.cedes ? { cedes: options.cedes } : {}),
       scroll: {
         bounds: () => {
-          const box = scrollingElement();
+          const box = scrollingLayer()?.box;
           return box ? clientViewport(box) : null;
         },
         // The rate is in screen pixels; the scroller moves in layout pixels.
@@ -398,8 +438,9 @@ export class DragController {
         },
       },
     });
+    const off = this.engine.addDropTarget(id, target());
     this.reflectHover(this.engine.state());
-    return () => {
+    const dispose = () => {
       const at = layers.indexOf(registration);
       if (at < 0) return;
       layers.splice(at, 1);
@@ -409,6 +450,14 @@ export class DragController {
       off();
       this.reflectHover(this.engine.state());
     };
+    return Object.assign(dispose, {
+      update: (next: DropTargetOptions | undefined) => {
+        if (!layers.includes(registration)) return;
+        options = next;
+        off.update(target());
+        this.reflectHover(this.engine.state());
+      },
+    });
   }
 
   /** Start dragging `sourceId`. Pass the `pointerId` of the press that began
@@ -455,9 +504,14 @@ export class DragController {
 
   /** Stamp `data-drop-target` / `data-drop-rejected` onto the hovered element
    *  so CSS can paint affordances. Clears them on hover-leave / drop / cancel. */
-  private reflectHover(state: DragState | null): void {
+  private reflectHover(state: DragState | null, onlyIfElementChanged = false): void {
     const next = state?.hover ?? null;
-    const el = next ? (this.elements.get(next.targetId)?.at(-1)?.el ?? null) : null;
+    let el: Element | null = null;
+    const layers = next && this.elements.get(next.targetId);
+    for (let i = (layers?.length ?? 0) - 1; i >= 0 && !el; i--) {
+      el = layers?.[i]?.element() ?? null;
+    }
+    if (onlyIfElementChanged && this.stamped === el) return;
     if (this.stamped !== null && this.stamped !== el) {
       this.stamped.removeAttribute('data-drop-target');
       this.stamped.removeAttribute('data-drop-rejected');
@@ -494,5 +548,19 @@ export class DragController {
         ? { capture: true }
         : { capture: true, targetWindow: this.targetWindow },
     );
+  }
+
+  private bindWindowScroll(): void {
+    if (this.unbindScroll) return;
+    const view =
+      this.targetWindow === undefined
+        ? typeof window === 'undefined'
+          ? undefined
+          : window
+        : this.targetWindow;
+    if (!view) return;
+    const refresh = () => this.engine.refreshHoverGeometry();
+    view.addEventListener('scroll', refresh, true);
+    this.unbindScroll = () => view.removeEventListener('scroll', refresh, true);
   }
 }

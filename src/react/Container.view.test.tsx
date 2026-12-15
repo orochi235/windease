@@ -410,6 +410,38 @@ describe('container element bindings', () => {
 });
 
 describe('zoomed scroll frame', () => {
+  it('includes class margins in the clipped footprint', () => {
+    const store = new Store();
+    store.registerNode(
+      createNode({ id: ZONE, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(ZONE);
+    function Probe() {
+      const scroller = useRef<HTMLDivElement>(null);
+      return (
+        <div ref={scroller}>
+          <style>{'.class-margins { margin-left: 24px; margin-top: 12px; }'}</style>
+          <Container
+            parentId={ZONE}
+            scrollRef={scroller}
+            viewport={{ w: 800, h: 400 }}
+            view={{ x: 0, y: 0, scale: 0.5 }}
+            className="class-margins"
+          />
+        </div>
+      );
+    }
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Probe />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const box = container.querySelector<HTMLElement>('.class-margins')!;
+    expect(box.parentElement?.style).toMatchObject({ width: '424px', height: '212px' });
+  });
+
   it.each(['container', 'zone'] as const)(
     'uses the authored box and its flex/grid placement in a %s',
     (mode) => {

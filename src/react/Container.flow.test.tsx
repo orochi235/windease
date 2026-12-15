@@ -362,6 +362,46 @@ describe('<Container> — switching between empty, flow, and placed', () => {
     expect(observed.has(el)).toBe(true);
     expect([...observed.keys()].every((o) => o.isConnected)).toBe(true);
   });
+
+  it('measures a viewport first mounted by a child after the host commits', () => {
+    const observers = stubObserver();
+    let show = () => {};
+    function Viewport({ onElement }: { onElement(el: HTMLElement | null): void }) {
+      const [ready, setReady] = useState(false);
+      show = () => setReady(true);
+      return ready ? <div ref={onElement} data-testid="late-viewport" /> : null;
+    }
+    function Host() {
+      const [element, setElement] = useState<HTMLElement | null>(null);
+      const layout = useContainerLayout(Z, element);
+      return (
+        <>
+          <Viewport onElement={setElement} />
+          <output>{layout.viewport?.w ?? 'unmeasured'}</output>
+        </>
+      );
+    }
+    const view = render(
+      <Provider store={makeStore()}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Host />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(view.getByText('unmeasured')).toBeTruthy();
+    act(show);
+    const element = view.getByTestId('late-viewport');
+    expect(observers.has(element)).toBe(true);
+    act(() => {
+      for (const observer of observers.get(element) ?? []) {
+        observer.notify(
+          [{ target: element, contentRect: new DOMRect(0, 0, 240, 120) } as ResizeObserverEntry],
+          observer as unknown as ResizeObserver,
+        );
+      }
+    });
+    expect(view.getByText('240')).toBeTruthy();
+  });
   it('rebinds when only the viewport child renders a replacement', () => {
     const observed = stubObserver();
     let replace: () => void = () => {};
