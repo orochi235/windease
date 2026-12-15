@@ -13,6 +13,7 @@
   "src/react/presets/shell/AbsoluteWrapper.tsx",
   "src/react/presets/shell/PresetShell.tsx",
   "src/react/presets/shell/SplitPreview.tsx",
+  "src/react/presets/shell/imperative-children.tsx",
   "src/react/presets/shell/types.ts",
   "src/react/presets/zone/Zone.tsx",
   "src/react/presets/zone/ZoneShell.tsx"
@@ -269,6 +270,61 @@
    "at": "2026-12-15T04:34:54.345Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.7009306000000001,
+   "minutes": 4.236283333333334,
+   "at": "2026-12-15T15:26:20.691Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.6300772,
+   "minutes": 3.630866666666667,
+   "at": "2026-12-15T15:29:59.412Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.6289616,
+   "minutes": 3.084216666666667,
+   "at": "2026-12-15T15:33:05.283Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.6956143,
+   "minutes": 3.9410333333333334,
+   "at": "2026-12-15T15:37:02.367Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.6334194000000001,
+   "minutes": 3.4292833333333332,
+   "at": "2026-12-15T15:40:28.801Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -289,16 +345,17 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    4,
-    10
+    4
    ],
    "sources": {
     "codex": [
      1,
-     4,
-     10
+     4
     ]
-   }
+   },
+   "late": [
+    10
+   ]
   },
   {
    "id": "D2",
@@ -810,15 +867,16 @@
    "confidence": "sure",
    "firstOccasion": 3,
    "sightings": [
-    3,
-    7
+    3
    ],
    "sources": {
     "codex": [
-     3,
-     7
+     3
     ]
-   }
+   },
+   "late": [
+    7
+   ]
   },
   {
    "id": "D24",
@@ -918,21 +976,19 @@
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5,
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "late": [
     6,
     11,
     18,
     23
-   ],
-   "sources": {
-    "codex": [
-     5,
-     6,
-     11,
-     18,
-     23
-    ]
-   }
+   ]
   },
   {
    "id": "D29",
@@ -1712,17 +1768,18 @@
    "confidence": "sure",
    "firstOccasion": 7,
    "sightings": [
-    7,
-    14
+    7
    ],
    "sources": {
     "codex": [
-     7,
-     14
+     7
     ]
    },
    "fix": [
     "src/react/presets/panel/PanelShell.tsx"
+   ],
+   "late": [
+    14
    ]
   },
   {
@@ -1803,15 +1860,16 @@
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
-    9,
-    15
+    9
    ],
    "sources": {
     "codex": [
-     9,
-     15
+     9
     ]
-   }
+   },
+   "late": [
+    15
+   ]
   },
   {
    "id": "D68",
@@ -1827,15 +1885,16 @@
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
-    9,
-    20
+    9
    ],
    "sources": {
     "codex": [
-     9,
-     20
+     9
     ]
-   }
+   },
+   "late": [
+    20
+   ]
   },
   {
    "id": "D69",
@@ -2401,8 +2460,7 @@
     11,
     12,
     13,
-    14,
-    16
+    14
    ],
    "sources": {
     "codex": [
@@ -2410,10 +2468,12 @@
      11,
      12,
      13,
-     14,
-     16
+     14
     ]
-   }
+   },
+   "late": [
+    16
+   ]
   },
   {
    "id": "D95",
@@ -2643,7 +2703,11 @@
     20,
     21,
     22,
-    23
+    23,
+    24,
+    25,
+    27,
+    28
    ],
    "sources": {
     "codex": [
@@ -2657,7 +2721,11 @@
      20,
      21,
      22,
-     23
+     23,
+     24,
+     25,
+     27,
+     28
     ]
    }
   },
@@ -2734,20 +2802,21 @@
    "sightings": [
     15,
     16,
-    17,
-    18
+    17
    ],
    "sources": {
     "codex": [
      15,
      16,
-     17,
-     18
+     17
     ]
    },
    "fix": [
     "src/react/presets/shell/PresetShell.tsx",
     "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "late": [
+    18
    ]
   },
   {
@@ -2894,19 +2963,18 @@
    "confidence": "sure",
    "firstOccasion": 16,
    "sightings": [
-    16,
-    18,
-    21,
-    23
+    16
    ],
    "sources": {
     "codex": [
-     16,
-     18,
-     21,
-     23
+     16
     ]
-   }
+   },
+   "late": [
+    18,
+    21,
+    23
+   ]
   },
   {
    "id": "D116",
@@ -3319,11 +3387,326 @@
      23
     ]
    }
+  },
+  {
+   "id": "D134",
+   "claim": "Dropping a pane before a pane that was raised can leave the dragged pane in its old CSS flow slot",
+   "where": "src/react/presets/layout-hooks.ts:61 (usePresetFlowLayout)",
+   "severity": "medium",
+   "scenario": "A flow zone with focus raising and reordering displays A, B, C. Focus A, so the store order becomes B, C, A while CSS still displays A, B, C. Drag C to the leading seam before A. The hit-test routes that seam to the slot before A in store order, which is already C's store slot. No reorder event fires, so the CSS order stays A, B, C instead of becoming C, A, B.",
+   "fix": [
+    "src/react/presets/shell/PresetShell.tsx",
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/dnd/DragEngine/tree.ts"
+   ],
+   "size": "design",
+   "cause": "visual placement only updates after a store index changes",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "Reusing a child ID after that child is removed restores its stale flow slot",
+   "where": "src/react/presets/layout-hooks.ts:104 (usePresetFlowLayout)",
+   "severity": "medium",
+   "scenario": "In a flow zone with focus raising, register A, B, C and focus A. Remove B, then register a new child with ID B at the end. The store appends the new B, but the retained pre-raise order still contains B and places it back before C. Moving successive panes into the zone and then unregistering them also grows the retained list with every removed ID.",
+   "size": "function",
+   "cause": "retained flow order handles moves but ignores unregistration",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26,
+     27,
+     28
+    ]
+   },
+   "fix": [
+    "src/react/presets/layout-hooks.ts"
+   ]
+  },
+  {
+   "id": "D136",
+   "claim": "A Zone reports an unknown placement status for panes it deliberately leaves undrawn",
+   "where": "src/react/presets/zone/ZoneShell.tsx:152 (ZoneShell)",
+   "severity": "medium",
+   "scenario": "Register and show a focusable store-owned child in a strip Zone without renderImperative. The strategy gives it a rect, and the Zone removes that rect from published geometry because there is no DOM for the child. A consumer reading useGeometrySource().isPlaced(id) gets undefined instead of false. The container Panel path explicitly reports the equivalent child as unplaced.",
+   "fix": [
+    "src/react/presets/shell/imperative-children.tsx",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "function",
+   "cause": "geometry filtering drops rects without publishing their exclusion",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    26,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     26,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "Custom Zone sort functions are not re-run when imperative or pinned children change",
+   "where": "src/react/presets/shell/PresetShell.tsx:213 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Give a Zone a stable ChildSort that puts an imperatively registered Inbox before its declared panes whenever Inbox is present in currentChildIds. Register Inbox after mount. The observed JSX IDs and order keys stay the same, so the cached sort skips the new child and Inbox remains appended. The same cache misses a pin or unpin that changes which observed children the callback receives.",
+   "size": "function",
+   "cause": "sort cache omits documented callback inputs",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26,
+     28
+    ]
+   },
+   "fix": [
+    "src/react/presets/shell/PresetShell.tsx"
+   ]
+  },
+  {
+   "id": "D138",
+   "claim": "Plain flow zones do not re-render imperative children in their new order after a store reorder",
+   "where": "src/react/presets/shell/imperative-children.tsx:32 (useImperativeChildren)",
+   "severity": "medium",
+   "scenario": "Render two store-owned panes A and B in a flex flow Zone using renderImperative, with no sort, pins, reordering config or raising config. Call store.reorderInParent(B, 0). The store keeps B, A, but the imperative renderer sorts by the previous DOM order and the flow layout supplies no CSS order, so the user still sees A, B.",
+   "fix": [
+    "src/react/presets/layout-hooks.ts"
+   ],
+   "size": "function",
+   "cause": "stable paint order is applied even when nothing projects visual order",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "A Zone and a Panel reserve different amounts of layout space for the same store child that neither draws",
+   "where": "src/react/presets/panel/PanelShell.tsx:63 (PanelShell)",
+   "severity": "low",
+   "scenario": "Put a visible imperative child ahead of a JSX child in the same strip, without renderImperative. A Zone lays out both as its prop documentation promises, while a container Panel filters the imperative child out before running the strategy. Replacing the Zone with a Panel changes the JSX child's size and the positions represented in the preview even though the strategy, config and store children are equivalent.",
+   "size": "function",
+   "cause": "Panel-only layout item filter",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "In a flow zone with a raised pane, dropping after the last visible pane can insert the dragged pane at the start instead",
+   "where": "src/react/presets/layout-hooks.ts:91 (usePresetFlowLayout)",
+   "severity": "medium",
+   "scenario": "A left-to-right flow zone shows A, B, C. Raise A, giving store order B, C, A while CSS keeps A, B, C. Drop an incoming D past C. The hit-test requests the store seam after C, giving B, C, D, A. The move handler uses the next store sibling A as its insertion anchor, so CSS shows D, A, B, C instead of A, B, C, D.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/dnd/seamIndex.ts"
+   ],
+   "size": "design",
+   "cause": "store seam loses its original visual anchor",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     25,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "In a preserveStoreOrder zone, a change to the JSX children moves a pane that was raised earlier",
+   "where": "src/react/presets/shell/PresetShell.tsx:231 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Use sort={preserveStoreOrder} on a flow zone with raise enabled. Raise A in A, B, C so that the physical slots stay A, B, C while store order becomes B, C, A. Append D in JSX. The changed observed list runs preserveStoreOrder, which returns the current store order, then updateDeclaredFlowOrder copies that depth order into the CSS slots. A moves even though the sort did not request a rearrangement.",
+   "size": "line",
+   "cause": "store-preserving sort treated as a new visual order",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     25,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "After a bulk store reorder, a flow zone with a raised pane can show its panes in the wrong CSS order",
+   "where": "src/react/presets/layout-hooks.ts:68 (usePresetFlowLayout)",
+   "severity": "medium",
+   "scenario": "Start with A, B, C, D in CSS flow and raise A, yielding B, C, D, A in store. Call the public setChildOrder with A, D, B, C. The events all see the final store order but the binding treats each as a successive single-item move, leaving CSS order D, B, C, A.",
+   "fix": [
+    "src/store/events.ts",
+    "src/store/move/order.ts"
+   ],
+   "size": "function",
+   "cause": "bulk reorder notifications treated as incremental moves",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "A raised pane in a flow zone cannot be dragged into the last visible slot",
+   "where": "src/react/presets/layout-hooks.ts:65 (usePresetFlowLayout)",
+   "severity": "medium",
+   "scenario": "Enable reordering and raising in a horizontal flow zone with A, B, C. Raise A to get store order B, C, A while CSS keeps A, B, C. Drag A past C. The hit-test returns the final seam after C, which is already A's store slot, so the store emits no reorder event. A stays visibly first even after a successful drop.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/dnd/seamIndex.ts",
+    "src/react/presets/layout-hooks.ts"
+   ],
+   "size": "design",
+   "cause": "drop commits against depth order while the flow layout retains a different slot order",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D144",
+   "claim": "A controlled Panel cannot restore a window that was zoomed before control was enabled",
+   "where": "src/react/presets/reconcile.ts:70 (usePresetReconciler)",
+   "severity": "medium",
+   "scenario": "Zoom an uncontrolled Panel in a desktop Zone, then enable `onPlacementChange` with an initially empty placement bag and pass each returned bag straight back as `placement`. The restore gesture omits the size and zoom record that it would delete, but the reconciler deletes only keys from the previous prop. The zoomed store size and zoom record survive, so the window stays zoomed even though the host accepted the complete callback result.",
+   "fix": [
+    "src/react/presets/layout-hooks.ts",
+    "src/react/presets/reconcile.ts",
+    "src/react/presets/panel/Panel.tsx"
+   ],
+   "size": "function",
+   "cause": "callback deletions inferred only from prior prop keys",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "CSS flow drop hit-testing can use the inactive strategy's axis",
+   "where": "src/react/presets/shell/PresetShell.tsx:96 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Switch a vertical strip Zone to hints.render 'flow', keep its strip config, and give it a horizontal flex row. Moving the pointer from left to right across a pane at a fixed height should cross its insertion midpoint. The preset still supplies axis 'y' from the strip config, overriding CSS inference, so both positions can resolve to the same side.",
+   "size": "line",
+   "cause": "strategy axis forwarded while CSS owns placement",
+   "confidence": "sure",
+   "recurs": "D28",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "Children waiting for a locked panel's promotion render before their nodes exist in the store",
+   "where": "src/react/presets/shell/PresetShell.tsx:160 (PresetShell)",
+   "severity": "medium",
+   "scenario": "With a Panel arrange-locked, add its container prop and a child Panel with an input. Registration intentionally waits for unlock, but the child shell has never been registered, so an absent lifecycle does not conceal it. Its input renders and can take focus in the meantime even though the pane has no store record. Keep its chrome concealed until the pending parent can register it.",
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "function",
+   "cause": "missing record is concealed only after first registration",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 1248,
- "reviewAt": "6e224128c7f00fd3637987ba75044389b4e1ea30",
+ "reviewAt": "6a2bd71ec0a3c7c7334b34f61d2044f69e16c15e",
  "fixMoves": [
   {
    "run": 18,
@@ -3394,6 +3777,13 @@
    "from": "5aa0099bef2bc03a9957adaffb243a67fffeba3c",
    "to": "0837f22383065a40e4e65fa70bbd57bc6d242dd5",
    "changed": true
+  },
+  {
+   "run": 186,
+   "after": 23,
+   "from": "6e224128c7f00fd3637987ba75044389b4e1ea30",
+   "to": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -3459,6 +3849,15 @@
    "from": "6e224128c7f00fd3637987ba75044389b4e1ea30",
    "to": "6e224128c7f00fd3637987ba75044389b4e1ea30",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 23,
+   "from": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
+   "to": "6a2bd71ec0a3c7c7334b34f61d2044f69e16c15e",
+   "kept": 0.984,
+   "gained": 1
   }
  ]
 }

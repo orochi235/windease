@@ -1,0 +1,177 @@
+{
+ "run": 217,
+ "areas": [
+  {
+   "area": "react.presets",
+   "ledgerCommit": "72a4b75f23b71df430b4a7cc849112d755b690bb",
+   "size": 10,
+   "batches": [
+    {
+     "n": 1,
+     "on": "dba01877f58c7f6efba0323254abdd56e3f37b84",
+     "defects": [
+      {
+       "id": "D135",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/layout-hooks.ts"
+       ]
+      },
+      {
+       "id": "D144",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/layout-hooks.ts",
+        "src/react/presets/reconcile.ts",
+        "src/react/presets/panel/Panel.tsx"
+       ]
+      },
+      {
+       "id": "D138",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/layout-hooks.ts"
+       ]
+      },
+      {
+       "id": "D145",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D137",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D141",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D142",
+       "recurrent": false,
+       "files": [
+        "src/store/events.ts",
+        "src/store/move/order.ts"
+       ]
+      },
+      {
+       "id": "D139",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/PanelShell.tsx"
+       ]
+      },
+      {
+       "id": "D146",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D136",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/imperative-children.tsx",
+        "src/react/presets/zone/ZoneShell.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D135",
+       "verdict": "fixed",
+       "line": "[D135] (scour): fixed ae2b732293 (guided)",
+       "sha": "ae2b732293"
+      },
+      {
+       "id": "D144",
+       "verdict": "fixed",
+       "line": "[D144] (scour): fixed de5428fa8c (guided)",
+       "sha": "de5428fa8c"
+      },
+      {
+       "id": "D138",
+       "verdict": "fixed",
+       "line": "[D138] (scour): fixed ae2b732293 (guided)",
+       "sha": "ae2b732293"
+      },
+      {
+       "id": "D145",
+       "verdict": "fixed",
+       "line": "[D145] (scour): fixed ae2b732293 (guided)",
+       "sha": "ae2b732293"
+      },
+      {
+       "id": "D137",
+       "verdict": "fixed",
+       "line": "[D137] (scour): fixed ae2b732293 (guided)",
+       "sha": "ae2b732293"
+      },
+      {
+       "id": "D141",
+       "verdict": "fixed",
+       "line": "[D141] (scour): fixed ae2b732293 (guided)",
+       "sha": "ae2b732293"
+      },
+      {
+       "id": "D142",
+       "verdict": "fixed",
+       "line": "[D142] (scour): fixed ae2b732293 (guided)",
+       "sha": "ae2b732293"
+      },
+      {
+       "id": "D139",
+       "verdict": "fixed",
+       "line": "[D139] (scour): fixed ae2b732293 (guided)",
+       "sha": "ae2b732293"
+      },
+      {
+       "id": "D146",
+       "verdict": "fixed",
+       "line": "[D146] (scour): fixed ae2b732293 (guided)",
+       "sha": "ae2b732293"
+      },
+      {
+       "id": "D136",
+       "verdict": "fixed",
+       "line": "[D136] (scour): fixed ae2b732293 (guided)",
+       "sha": "ae2b732293"
+      }
+     ],
+     "commits": 20,
+     "branch": "scour217-react.presets-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "testFiles": {
+       "failed": 0,
+       "passed": 180,
+       "total": 180
+      },
+      "tip": "ef9d3c51bb31dea6b779537d8a6643090673403e"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 10.013733333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "dba01877f58c7f6efba0323254abdd56e3f37b84",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-15T15:41:40.240Z"
+}
