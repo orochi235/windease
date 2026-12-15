@@ -537,6 +537,7 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     items: LayoutItem[];
     state: TState;
     options: Record<string, unknown>;
+    container?: Size;
   }): readonly TId[] | undefined;
   layout(input: {
     items: LayoutItem[];

@@ -1,5 +1,6 @@
 import { type CollapseDrag, resolveCollapse } from './collapse.js';
 import { orderIndexOfVisibleSeam } from './dnd/seamIndex.js';
+import { splitDropWrap, splitWrapperHints } from './dnd/structuralDrop.js';
 import { projectDeparture } from './drop-departure.js';
 import { withPreviewItem } from './layout/preview-items.js';
 import { splitPreviewPlacements } from './layout/split-preview.js';
@@ -393,8 +394,16 @@ export function runStrategyForContainer<TState>(
 
   const { ontoId } = preview.split;
   const slot = result.placements.get(ontoId as NodeId);
+  const source = store.getNodeTruth(preview.insertId as NodeId);
+  const wrap = splitDropWrap(
+    store.getNodeTruth(parentId)?.container?.config,
+    source?.container?.strategyId,
+  );
   const children = [preview.insertId, ontoId].flatMap((id) => {
-    if (id === preview.insertId && preview.insertItem) return [{ ...preview.insertItem, id }];
+    if (id === preview.insertId) {
+      if (source && wrap) return [{ id, hints: splitWrapperHints(source.hints) }];
+      if (preview.insertItem) return [{ ...preview.insertItem, id }];
+    }
     const node = store.getNodeTruth(id as NodeId);
     return node ? [childToLayoutItem(store, node, undefined, natural, drop?.removed)] : [];
   });

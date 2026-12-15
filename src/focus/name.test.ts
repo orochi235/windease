@@ -47,25 +47,24 @@ describe('accessibleName', () => {
     expect(accessibleName(s, id('solo'))).toBe('solo');
   });
 
-  it('falls back to a pane’s id while a move leaves it without an ordinal', () => {
+  it('falls back to a pane’s id while destruction has unlinked its ordinal', () => {
     const store = new Store();
-    for (const group of ['source', 'destination']) {
-      store.registerNode(
-        createNode({ id: id(group), container: { strategyId: 'strip', config: {} } }),
-      );
-      store.showNode(id(group));
-    }
-    const editor = id('editor');
-    store.registerNode(createNode({ id: editor, kind: 'panel', parentId: id('source') }));
-    store.showNode(editor);
+    const parent = id('source');
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+    store.showNode(parent);
+    const editor = createNode({ id: id('editor'), kind: 'panel', parentId: parent });
+    store.registerNode(editor);
+    store.showNode(editor.id);
+    expect(accessibleName(store, editor.id)).toBe('panel 1');
     const names: string[] = [];
-    store.events.on('node.transitioned', (event) => {
-      if (event.id === editor && event.machine === 'transit' && event.to === 'claiming') {
-        names.push(accessibleName(store, editor));
+    editor.lifecycle.subscribe((state) => {
+      if (state === 'destroyed' && store.getNodeTruth(editor.id)) {
+        names.push(accessibleName(store, editor.id), announcementName(store, editor.id));
       }
     });
-    store.moveNode(editor, id('destination'));
-    expect(names).toEqual(['editor']);
-    expect(accessibleName(store, editor)).toBe('panel 1');
+
+    store.unregisterNode(editor.id);
+
+    expect(names).toEqual(['editor', 'editor']);
   });
 });

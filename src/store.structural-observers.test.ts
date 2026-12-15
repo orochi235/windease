@@ -157,6 +157,77 @@ describe('Store structural observers', () => {
     expect(store.getContainerView(parent)?.childOrder).toEqual([id('second'), first.id]);
   });
 
+  it('omits the superseded reorder when a placement observer restores controlled order', () => {
+    const store = new Store();
+    const parent = zone('parent');
+    store.registerNode(parent);
+    store.setStrategy(parent.id, 'grid');
+    const order = ['a', 'b', 'c'].map((name) => panel(store, name, parent.id).id);
+    const first = order[0]!;
+    store.patchPlacement(first, { cell: { col: 0, row: 0 } });
+    store.events.on('node.placementChanged', ({ id }) => {
+      if (id === first) store.setChildOrder(parent.id, order);
+    });
+    const events = recordEvents(store, 'node.reordered');
+
+    store.reorderInParent(first, 2);
+
+    expect(store.getContainerView(parent.id)?.childOrder).toEqual(order);
+    expect(
+      events
+        .of('node.reordered')
+        .filter(({ id }) => id === first)
+        .map(({ toIndex }) => toIndex),
+    ).toEqual([0]);
+  });
+
+  it.each(['moveNode', 'moveNodes'] as const)('%s keeps transit snapshots hydratable', (move) => {
+    const store = new Store();
+    const from = zone('from');
+    const to = zone('to');
+    store.registerNode(from);
+    store.registerNode(to);
+    const first = panel(store, 'first', from.id).id;
+    const second = panel(store, 'second', from.id).id;
+    const moving = move === 'moveNode' ? [first] : [first, second];
+    const snapshots: Array<ReturnType<typeof serialize>> = [];
+    store.events.on('node.transitioned', ({ machine, to }) => {
+      if (machine === 'transit' && (to === 'releasing' || to === 'claiming')) {
+        snapshots.push(serialize(store));
+      }
+    });
+
+    if (move === 'moveNode') store.moveNode(first, to.id);
+    else store.moveNodes(moving, to.id);
+
+    expect(snapshots).toHaveLength(2 * moving.length);
+    for (const [index, snapshot] of snapshots.entries()) {
+      const restored = deserialize(snapshot);
+      for (const id of moving) {
+        expect(restored.getParentTruth(id)?.id).toBe(index < moving.length ? from.id : to.id);
+      }
+    }
+  });
+
+  it('publishes and reports a direct machine destroy while keeping the record registered', () => {
+    const store = new Store({ throttle: { notifyMs: 250 } });
+    const node = panel(store, 'pane');
+    store.flushNow();
+    const events = recordEvents(store, 'node.transitioned', 'node.unregistered');
+
+    store.getNode(node.id)?.lifecycle.send('destroy');
+    store.flushNow();
+
+    expect(store.getNode(node.id)?.lifecycle.state).toBe('destroyed');
+    expect(store.getNodeTruth(node.id)?.lifecycle.state).toBe('destroyed');
+    expect(events.of('node.unregistered')).toEqual([]);
+    store.unregisterNode(node.id);
+    expect(events.of('node.transitioned')).toEqual([
+      { id: node.id, machine: 'lifecycle', from: 'visible', to: 'destroyed' },
+    ]);
+    expect(events.of('node.unregistered')).toEqual([{ id: node.id }]);
+  });
+
   it('streams a replacement subscription only on a subsequent publication', () => {
     const store = new Store();
     const subscriber = vi.fn(() => {

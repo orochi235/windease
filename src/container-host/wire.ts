@@ -10,7 +10,7 @@ import { depart, holdRaisedPlacement, land } from './strategy-calls.js';
 export function wire(s: HostState): void {
   const store = s.store;
   s.containerRef = store.getNode(s.parentId)?.container;
-  s.unsubs.push(registerFocusStrategies(store, s.parentId, s.registry));
+  s.unsubs.push(registerFocusStrategies(store, s.parentId, s.registry, () => s.viewport));
   let publishedChild = false;
   let wired = true;
   s.unsubs.push(() => {
