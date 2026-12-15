@@ -102,6 +102,20 @@ function measuredPreviewSize(
   );
 }
 
+/** Supply the source measurement when a host gave the preview a partial item. */
+export function withPreviewNaturalSize(
+  store: Store,
+  parentId: NodeId,
+  preview: LayoutPreview,
+  natural: ReadonlyMap<string, Size> | undefined,
+): LayoutPreview {
+  const item = preview.insertItem;
+  if (!item?.hints?.sizing || item.natural !== undefined) return preview;
+  const source = store.getNodeTruth(preview.insertId as NodeId);
+  const measured = source && measuredPreviewSize(store, source, parentId, natural);
+  return measured ? { ...preview, insertItem: { ...item, natural: measured } } : preview;
+}
+
 /** Convert a Node into the LayoutNode shape. */
 export function nodeToLayoutNode(node: Node): LayoutNode {
   const out: LayoutNode = {
@@ -424,12 +438,8 @@ export function runStrategyForContainer<TState>(
   ) {
     resolvedPreview = undefined;
   }
-  const supplied = resolvedPreview?.insertItem;
-  if (resolvedPreview && source && supplied?.hints?.sizing && supplied.natural === undefined) {
-    const measured = measuredPreviewSize(store, source, parentId, natural);
-    if (measured)
-      resolvedPreview = { ...resolvedPreview, insertItem: { ...supplied, natural: measured } };
-  }
+  if (resolvedPreview)
+    resolvedPreview = withPreviewNaturalSize(store, parentId, resolvedPreview, natural);
   const drop =
     resolvedPreview &&
     projectDropChildren(store, parentId, resolvedPreview, natural, drag, includeChild);

@@ -309,6 +309,39 @@ describe('ContainerHost', () => {
     h.destroy();
   });
 
+  it('refreshes a filtered layout after child activity changes', () => {
+    const store = build();
+    const child = asNodeId('p1');
+    const h = new ContainerHost(store, Z, REGISTRY, {
+      includeChild: (node) => node.activity?.excluded !== true,
+    });
+    h.setViewport({ w: 200, h: 400 });
+    expect(h.layout().placements.has(child)).toBe(true);
+    store.patchActivity(child, { excluded: true });
+    store.flushNow();
+    expect(h.layout().placements.has(child)).toBe(false);
+    store.patchActivity(child, { excluded: false });
+    store.flushNow();
+    expect(h.layout().placements.has(child)).toBe(true);
+    h.destroy();
+  });
+
+  it('ignores a raise delivered to a desktop host already destroyed by a listener', () => {
+    const store = build();
+    store.setStrategy(Z, 'desktop');
+    const a = asNodeId('p1');
+    const b = asNodeId('p2');
+    const removeListener = store.events.on('node.reordered', () => h.destroy());
+    const h = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy() as never]]));
+    h.setViewport({ w: 400, h: 400 });
+    expect(h.layout().placements.has(a)).toBe(true);
+    store.raise(a);
+    expect(store.getChildrenTruth(Z).map(({ id }) => id)).toEqual([b, a]);
+    expect(store.getPlacement(a)).toEqual({});
+    expect(store.getPlacement(b)).toEqual({});
+    removeListener();
+  });
+
   it('invalidates a stationary incoming preview on a source lock change', () => {
     const s = build();
     const source = asNodeId('source');

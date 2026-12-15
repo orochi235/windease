@@ -3,7 +3,7 @@ import type { NodeId } from '../node.js';
 import { moveWasPromotion, previousOrderOfReorder, reorderWasRaise } from '../store/events.js';
 import { registerFloatHost } from '../tear.js';
 import { forgetNatural, recollapse } from './inputs.js';
-import { type HostState, invalidate } from './state.js';
+import { type HostState, invalidate, previewDepartureAncestors } from './state.js';
 import { depart, holdRaisedPlacement, land } from './strategy-calls.js';
 
 /** Subscribe the host to every store change that can move its layout. Each
@@ -34,6 +34,17 @@ export function wire(s: HostState): void {
     wired = false;
   });
 
+  const invalidateDeparture = () => {
+    if (!s.preview || s.dirty) return;
+    const next = previewDepartureAncestors(s);
+    if (
+      next.length !== s.departureAncestors.length ||
+      next.some((ancestor, index) => ancestor !== s.departureAncestors[index])
+    ) {
+      invalidate(s);
+    }
+  };
+
   // A synchronous read may have cached the prior published inputs after a
   // truth event. Invalidate again when the new inputs actually publish.
   s.unsubs.push(
@@ -49,6 +60,7 @@ export function wire(s: HostState): void {
         publishedChild = false;
         invalidate(s);
       }
+      invalidateDeparture();
       recollapse(s);
     }),
   );
@@ -61,7 +73,12 @@ export function wire(s: HostState): void {
     'node.transitioned',
     'node.cascadeDestroyed',
   ] as const) {
-    s.unsubs.push(store.events.on(name, () => recollapse(s)));
+    s.unsubs.push(
+      store.events.on(name, () => {
+        invalidateDeparture();
+        recollapse(s);
+      }),
+    );
   }
   // `store.subscribe` above notifies on a later tick, so on its own it
   // leaves a window where a read taken right after a mutation sees the old
@@ -111,18 +128,21 @@ export function wire(s: HostState): void {
       store.events.on(name, (e) => (self(e) || child(e) || previewSource(e)) && invalidate(s)),
     );
   }
+  if (s.includeChild) {
+    s.unsubs.push(store.events.on('node.activityChanged', (e) => child(e) && invalidate(s)));
+  }
   // Lifecycle decides which children are visible, so it changes the item set.
   s.unsubs.push(
     store.events.on('node.transitioned', (e) => {
       if (e.machine !== 'lifecycle') return;
       if (e.to === 'destroyed' && store.getNodeTruth(e.id)?.membership?.parentId === s.parentId)
         depart(s, e.id);
-      if (self(e) || child(e)) invalidate(s);
+      if (self(e) || child(e) || previewSource(e)) invalidate(s);
     }),
   );
   s.unsubs.push(
     store.events.on('node.reordered', (e) => {
-      if (e.parentId !== s.parentId) return;
+      if (!wired || e.parentId !== s.parentId) return;
       const previous = reorderWasRaise(e) ? previousOrderOfReorder(e) : undefined;
       if (previous) holdRaisedPlacement(s, previous);
       invalidate(s);

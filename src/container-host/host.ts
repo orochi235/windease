@@ -169,11 +169,12 @@ export class ContainerHost {
    * canvas host says what it draws at, and a DOM binding applies it as a CSS
    * transform on the laid-out box.
    *
-   * Re-runs a pointer-driven layout if the observed point changes. A scale
-   * that is not a positive finite number is refused with a `layout` trace.
+   * An observed pointer is reprojected when the binding updates the layout
+   * element. A scale that is not positive and finite is refused with a
+   * `layout` trace.
    */
   setView(v: View): void {
-    setView(this.#s, v, this.#dom.readPointer ?? undefined);
+    setView(this.#s, v);
   }
 
   /** The view last set, the identity until then. */
@@ -315,7 +316,9 @@ export class ContainerHost {
     const s = this.#s;
     s.destroyed = true;
     s.preview = null;
+    s.departureAncestors = [];
     s.drag = null;
+    s.pointer = null;
     destroyDom(this.#dom);
     s.naturalReleases.clear();
     s.natural.clear();
