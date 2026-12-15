@@ -51,9 +51,9 @@ export interface NodeHints {
    * that honors it reserves the rotated axis-aligned box, so siblings flow
    * around the turn. Any angle, not just quarter turns.
    *
-   * Only `stripStrategy` honors it. `gridStrategy` fills the cell, `justified`
-   * scales to its own shape, and the packers and `desktop` place a node at the
-   * size it asked for — all four ignore a turn, as they ignore `aspect`.
+   * Only `stripStrategy` reserves room for a turn. Grid fills the cell, the
+   * packers and desktop use the requested size, and `justifiedStrategy`
+   * still uses `aspect` when supplied.
    */
   turn?: number;
   /**

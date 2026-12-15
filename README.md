@@ -165,6 +165,7 @@ stateDiagram-v2
     idle --> claiming: beginClaim
     idle --> releasing: beginRelease
     claiming --> idle: settle
+    releasing --> claiming: beginClaim
     releasing --> idle: settle
 ```
 

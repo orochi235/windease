@@ -128,6 +128,8 @@ section below.
 - Directional keyboard moves ask controlled order owners to commit.
   Move plans report the landing index after pins and become inert if the
   destination they previewed changes. Repeated keys wait for published order.
+- Keyboard moves respect controlled departure and the live sibling order
+  policy. Deferred moves expire if the source or navigation target is hidden.
 - Moving a node settles a pending transit state before releasing it and emits
   only accepted Store transit transitions.
 - The first declaration of grid tracks preserves live widths on axes it omits.
@@ -218,6 +220,9 @@ section below.
 - Reentrant Store listeners preserve the live focus handoff and lifecycle event
   order. A destroyed container rejects new child registrations.
 - DesktopConfig and FloatingConfig accept nested options for their wrapped strategies.
+- Declarative config changes preserve removed wrapper settings and detect
+  changed regular expressions. Strategy reducers receive their declared
+  affordance metadata type.
 - Stack tab models leave their tabs unselected while previewing an incoming panel.
 - Dragging a floating tab into a tear-enabled stack with `onChildOrderChange`
   is refused because docking also restores the tab's size and placement.

@@ -81,13 +81,10 @@ export interface LayoutItem {
     sizing?: { w?: 'content'; h?: 'content' };
   };
   /**
-   * Measured content extent, supplied by whatever adapter can measure. Present
-   * only for items whose `hints.sizing` asked for it and only once a
-   * measurement exists, so a strategy must still fall back when it is absent —
-   * the first layout pass always runs without it.
-   *
-   * An input, never a call: the core does not measure, and a headless caller
-   * that supplies nothing gets the pre-existing behavior.
+   * Optional measured content extent. The core does not measure. A host may
+   * collect it when `hints.sizing` requests content sizing, and a caller can
+   * supply a measurement directly without that hint. Strategies fall back
+   * when no measurement has been supplied.
    */
   natural?: Size;
   /**
@@ -588,7 +585,7 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
       options: Record<string, unknown>;
       items: LayoutItem[];
       /** The currently rendered affordance, when dispatched through a host. */
-      affordance?: Affordance;
+      affordance?: Affordance<TMeta>;
     },
   ): TState;
   /**

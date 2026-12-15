@@ -88,6 +88,29 @@ describe('controlled directional moves', () => {
     expect(store.getContainerView(id('z'))?.childOrder).toEqual([id('a'), id('b'), id('c')]);
   });
 
+  it('refuses a transfer whose departure would prune a controlled ancestor slot', () => {
+    const { store, geometry } = twoZones();
+    store.registerNode(
+      createNode({
+        id: id('group'),
+        parentId: id('z1'),
+        container: { strategyId: 'strip', config: {}, autoPrune: true },
+      }),
+    );
+    store.showNode(id('group'));
+    store.moveNode(id('b'), id('group'));
+    const input = { store, from: id('b'), direction: 'right' as const, geometry };
+    expect(resolveMove(input)).toMatchObject({ kind: 'reparent', parentId: id('z2') });
+    const controlled = vi.fn();
+    expect(
+      resolveMove({
+        ...input,
+        orderControlFor: (parent) => (parent === id('z1') ? controlled : undefined),
+      }),
+    ).toBeNull();
+    expect(controlled).not.toHaveBeenCalled();
+  });
+
   it.each(['z1', 'z2'] as const)(
     'proposes a transfer without writing when only %s is controlled',
     (controlled) => {
@@ -177,6 +200,45 @@ describe('resolveMove — within one parent', () => {
     store.moveNode(id('a'), id('z2'));
     applyMove(store, plan!);
     expect(order(store, 'z2')).toEqual(['c', 'd', 'a']);
+  });
+
+  it.each(['a', 'b'])('ignores a delayed reorder after %s hides', (hidden) => {
+    const { store, geometry } = row();
+    const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry })!;
+    expect(plan).toMatchObject({ kind: 'reorder', occupant: id('b') });
+    store.hideNode(id(hidden));
+    applyMove(store, plan);
+    expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+  });
+
+  it('checks the original navigation target when pins route a reorder past it', () => {
+    const { store, geometry } = row();
+    store.setPinned(id('b'), 1);
+    const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry })!;
+    expect(plan).toMatchObject({ kind: 'reorder', occupant: id('c'), target: id('b') });
+    store.hideNode(id('b'));
+    applyMove(store, plan);
+    expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+  });
+
+  it('rechecks live sibling order policy before applying a saved reorder', () => {
+    const { store, geometry } = row();
+    let allows = true;
+    const allowsSiblingReorder = () => allows;
+    const plan = resolveMove({
+      store,
+      from: id('a'),
+      direction: 'right',
+      geometry,
+      allowsSiblingReorder,
+    })!;
+    expect(plan.kind).toBe('reorder');
+    allows = false;
+    const controlled = vi.fn();
+    applyMove(store, plan, { allowsSiblingReorder, orderControlFor: () => controlled });
+    applyMove(store, plan, { allowsSiblingReorder });
+    expect(controlled).not.toHaveBeenCalled();
+    expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
   });
 
   it('ignores a saved reorder after its parent is locked', () => {
@@ -308,6 +370,15 @@ describe('resolveMove — across parents', () => {
     expect(plan).toMatchObject({ kind: 'reparent', occupant: id('c'), at: 0 });
     store.hideNode(id('c'));
     expect(order(store, 'z2')).toEqual(['c', 'd']);
+    applyMove(store, plan);
+    expect(store.getParentTruth(id('b'))?.id).toBe(id('z1'));
+  });
+
+  it('ignores a deferred transfer after its source hides', () => {
+    const { store, geometry } = twoZones();
+    const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry })!;
+    expect(plan.kind).toBe('reparent');
+    store.hideNode(id('b'));
     applyMove(store, plan);
     expect(store.getParentTruth(id('b'))?.id).toBe(id('z1'));
   });
