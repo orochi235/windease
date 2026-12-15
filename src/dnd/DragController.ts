@@ -81,6 +81,30 @@ function clientViewport(el: Element) {
   };
 }
 
+const FIXED_CONTAINING_PROPERTIES = [
+  'transform',
+  'perspective',
+  'filter',
+  'backdrop-filter',
+  'rotate',
+  'scale',
+  'translate',
+] as const;
+
+function containsFixedPosition(style: CSSStyleDeclaration): boolean {
+  const changed = style.willChange?.split(',').map((value) => value.trim()) ?? [];
+  return (
+    FIXED_CONTAINING_PROPERTIES.some((property) => {
+      const value = style.getPropertyValue?.(property);
+      return (value && value !== 'none') || changed.includes(property);
+    }) ||
+    /\b(?:layout|paint|strict|content)\b/.test(style.contain ?? '') ||
+    changed.includes('contain') ||
+    style.contentVisibility === 'auto' ||
+    changed.includes('content-visibility')
+  );
+}
+
 function targetBounds(el: Element, scrollEl: Element | null | undefined) {
   const bounds = rectOf(el);
   const clip = (parent: Element, x: boolean, y: boolean) => {
@@ -96,16 +120,20 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
       bounds.y = top;
     }
   };
-  if (scrollEl && containsElement(scrollEl, el)) clip(scrollEl, true, true);
   const view = el.ownerDocument?.defaultView;
+  if (scrollEl && (scrollEl === el || (!view && containsElement(scrollEl, el))))
+    clip(scrollEl, true, true);
+  let escaping = view?.getComputedStyle(el).position === 'fixed';
   for (let parent = composedParent(el); view && parent; parent = composedParent(parent)) {
-    if (
-      parent === scrollEl ||
-      parent === el.ownerDocument.documentElement ||
-      parent === el.ownerDocument.body
-    )
-      continue;
     const style = view.getComputedStyle(parent);
+    // An ancestor between a fixed pane and its containing block cannot clip it.
+    if (escaping && !containsFixedPosition(style)) continue;
+    escaping = style.position === 'fixed';
+    if (parent === scrollEl) {
+      clip(parent, true, true);
+      continue;
+    }
+    if (parent === el.ownerDocument.documentElement || parent === el.ownerDocument.body) continue;
     const clips = (value: string) => value !== '' && value !== 'visible';
     const x = clips(style.overflowX || style.overflow);
     const y = clips(style.overflowY || style.overflow);
@@ -134,10 +162,13 @@ function scrollAxis(element: Element, axis: 'x' | 'y', delta: number, held: numb
     axis === 'x'
       ? element.scrollWidth - element.clientWidth
       : element.scrollHeight - element.clientHeight;
-  const rtl =
-    axis === 'x' &&
-    element.ownerDocument?.defaultView?.getComputedStyle(element).direction === 'rtl';
-  const room = amount < 0 ? before > (rtl ? -length : 0) : before < (rtl ? 0 : length);
+  const style = element.ownerDocument?.defaultView?.getComputedStyle(element);
+  const reversed =
+    axis === 'x'
+      ? style?.direction === 'rtl'
+      : style?.flexDirection === 'column-reverse' &&
+        (style.display === 'flex' || style.display === 'inline-flex');
+  const room = amount < 0 ? before > (reversed ? -length : 0) : before < (reversed ? 0 : length);
   return { pending: room ? amount : 0, continues: room };
 }
 
@@ -223,6 +254,9 @@ export class DragController {
         this.unbindEscape ??= cancelOnEscape(() => this.cancel('escape'), this.targetWindow);
         this.bindWindowUp();
       } else {
+        for (const layers of this.elements.values()) {
+          for (const layer of layers) layer.clearScroll();
+        }
         this.unbindEscape?.();
         this.unbindEscape = null;
         this.unbindRelease?.();
@@ -294,10 +328,17 @@ export class DragController {
     layers.push(registration);
     this.elements.set(id, layers);
     const scrollingLayer = () => {
+      const document = this.targetWindow?.document;
+      if (document && el.ownerDocument !== document) return null;
       for (let i = layers.length - 1; i >= 0; i--) {
         const layer = layers[i]!;
         const box = layer.scrollElement?.();
-        if (box && (layer.el === el || containsElement(box, el))) return { layer, box };
+        if (
+          box &&
+          (!document || (layer.el.ownerDocument === document && box.ownerDocument === document)) &&
+          (layer.el === el || containsElement(box, el))
+        )
+          return { layer, box };
       }
       return null;
     };

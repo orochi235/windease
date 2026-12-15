@@ -91,24 +91,49 @@ describe('DragEngine — drop intent', () => {
   );
 
   it.each(['split', 'stack'] as const)(
-    'counts a visible %s wrapper around a hidden child',
+    'refuses to %s onto a pane hidden before the drag is released',
     (kind) => {
       const store = buildStore();
       const z = asNodeId('z');
       const ontoId = asNodeId('b');
-      store.hideNode(ontoId);
-      store.updateContainerConfig(z, { accepts: { max: 1 } });
       const engine = engineWith(store);
       const intent: DropIntent =
         kind === 'stack' ? { kind, ontoId } : { kind, ontoId, axis: 'y', edge: 'end' };
       engine.addDropTarget(z, target(intent));
       engine.tryBegin(asNodeId('p'));
       engine.updateHoverByPoint(50, 50);
-      expect(engine.state()?.hover?.accepted).toBe(false);
+      expect(engine.state()?.hover?.accepted).toBe(true);
+      store.hideNode(ontoId);
       engine.drop();
       expect(order(store, 'z')).toEqual(['a', 'b']);
     },
   );
+
+  it('only calls the ID factory when the drop creates a stack', () => {
+    const store = buildStore();
+    const existing = asNodeId('existing');
+    const created = asNodeId('created');
+    store.stackNodes(asNodeId('a'), asNodeId('b'), { id: existing });
+    const makeStackId = vi.fn(() => created);
+    const engine = engineWith(store, { makeStackId });
+    engine.addDropTarget(existing, target({ kind: 'stack', ontoId: 'b' }));
+
+    engine.tryBegin(asNodeId('p'));
+    engine.drop({ x: 50, y: 50 });
+
+    expect(makeStackId).not.toHaveBeenCalled();
+    expect(order(store, existing)).toContain('p');
+
+    const other = asNodeId('other');
+    const loose = asNodeId('loose');
+    store.registerNode(createNode({ id: loose, parentId: other }));
+    store.showNode(loose);
+    engine.addDropTarget(other, target({ kind: 'stack', ontoId: loose }, { depth: () => 2 }));
+    engine.tryBegin(asNodeId('p'));
+    engine.drop({ x: 50, y: 50 });
+    expect(makeStackId).toHaveBeenCalledTimes(1);
+    expect(order(store, other)).toEqual([created]);
+  });
 
   it('keeps a copied cell when a stack wrapper is placed back in the first slot', () => {
     const store = buildStore();

@@ -2,8 +2,15 @@ export default { title: 'Content sizing' };
 
 import type { Story } from '@ladle/react';
 import { useMemo, useRef, useState } from 'react';
-import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
-import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
+import { asNodeId, createNode, type Node, type NodeId, Store, stripStrategy } from '../../index.js';
+import {
+  type ChromeMap,
+  Container,
+  Provider,
+  StrategyRegistryProvider,
+  useNode,
+  useStore,
+} from '../index.js';
 import '../styles.css';
 import './content-sizing.css';
 
@@ -54,6 +61,28 @@ function Rows({ id, extra }: { id: string; extra: number }) {
   );
 }
 
+function placementSize(node: Node | undefined): { w?: number; h?: number } | undefined {
+  return node?.membership?.placement.size as { w?: number; h?: number } | undefined;
+}
+
+function ReleaseSize({ id, testId }: { id: NodeId; testId: string }) {
+  const store = useStore();
+  const node = useNode(id);
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      disabled={placementSize(node)?.h === undefined}
+      onClick={() => {
+        const size = placementSize(store.getNodeTruth(id));
+        if (size?.h !== undefined) store.patchPlacement(id, { size: { ...size, h: undefined } });
+      }}
+    >
+      release {String(node?.meta?.title ?? id)} back to its contents
+    </button>
+  );
+}
+
 export const ContentSizedDock: Story = () => {
   const store = useMemo(() => makeDock(), []);
   const [extra, setExtra] = useState(0);
@@ -72,13 +101,8 @@ export const ContentSizedDock: Story = () => {
         <button type="button" data-testid="add-row" onClick={() => setExtra((n) => n + 1)}>
           add a row to Palette 1
         </button>
-        <button
-          type="button"
-          data-testid="release-size"
-          onClick={() => store.patchPlacement(asNodeId('palette-1'), { size: { h: undefined } })}
-        >
-          release Palette 1 back to its contents
-        </button>
+        <ReleaseSize id={asNodeId('palette-1')} testId="release-size" />
+        <ReleaseSize id={asNodeId('palette-2')} testId="release-size-2" />
         <div ref={scrollRef} className="cs-dock-frame" data-testid="dock-scroll">
           <Container
             parentId={DOCK}

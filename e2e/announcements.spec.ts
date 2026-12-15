@@ -35,12 +35,29 @@ test('a closed pane is spoken by name', async ({ page }) => {
 test('a relocation names the destination and the position in it', async ({ page }) => {
   await openStory(page, STORY);
   await focusPane(page, 'console');
-  await page.getByTestId('move').click();
+  const move = page.getByTestId('move');
+  await move.press('Enter');
 
   await expect(region(page)).toHaveText('Console moved to Dock B, position 2 of 2');
+  await expect(move).toBeFocused();
   await expect(
     page.getByRole('region', { name: 'Dock B' }).getByRole('heading', { name: 'Dock B' }),
   ).toBeVisible();
+});
+
+test('close and move are disabled when there is no selected pane', async ({ page }) => {
+  await openStory(page, STORY);
+  const close = page.getByTestId('close');
+  const move = page.getByTestId('move');
+  await expect(close).toBeDisabled();
+  await expect(move).toBeDisabled();
+  for (const pane of ['editor', 'console', 'preview']) {
+    await focusPane(page, pane);
+    await expect(move).toBeEnabled();
+    await close.click();
+  }
+  await expect(close).toBeDisabled();
+  await expect(move).toBeDisabled();
 });
 
 test('a reorder inside the same parent speaks the new position', async ({ page }) => {

@@ -28,6 +28,10 @@
   overflow: auto;
 }
 
+.cs-dock-frame [data-node] {
+  overflow: clip;
+}
+
 .cs-dock-frame [data-affordance-kind="resize-y"] {
   background: #64748b;
   border-radius: 2px;

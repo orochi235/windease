@@ -83,10 +83,7 @@ export function prospectiveItems(
       const placement = { ...placementOf(item) };
       // Ordinary flow moves release the old grid cell, even in the same parent.
       delete placement.cell;
-      if (parentId !== targetId) {
-        delete placement.page;
-        arrival = item;
-      }
+      if (parentId !== targetId) arrival = item;
       if (intent?.kind === 'cell') placement.cell = intent.cell;
       if (store.getPinnedIndex(draggingId) !== null && container?.allowsPinning)
         placement.pinned = index;

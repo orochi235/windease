@@ -87,9 +87,9 @@ export const Placement: Story = () => {
         </p>
         <p className="cap-hint">
           Drag the seam. With the box ticked the pane follows, because the host wrote the width it
-          was handed; untick it and the seam still proposes on every pointermove while the pane
-          stays put — nothing reached the store. <b>Reset</b> proves ownership the other way: the
-          host can put the width back without touching the layout.
+          was handed. Untick it to see the seam propose widths within its travel while the pane
+          stays put. Once the seam reaches a bound the proposal stays at that width. <b>Reset</b>{' '}
+          returns the host width to its starting value.
         </p>
       </StrategyRegistryProvider>
     </Provider>

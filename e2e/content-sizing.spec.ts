@@ -118,6 +118,8 @@ test.describe('content-driven sizing', () => {
   test('releasing the size hands the pane back to measurement', async ({ page }) => {
     await openStory(page, STORY);
     const pane = page.locator('[data-node="palette-1"]');
+    const release = page.getByTestId('release-size');
+    await expect(release).toBeDisabled();
     const content = (await settledBox(pane)).h;
 
     const gutter = page.locator('[role="separator"]').first();
@@ -135,9 +137,49 @@ test.describe('content-driven sizing', () => {
 
     // Back on measurement, and measuring what it holds now — the row added
     // while pinned counts, so this is taller than the height it started at.
-    await page.getByTestId('release-size').click();
+    await release.click();
     await expect.poll(async () => (await boxOf(pane)).h).toBeGreaterThan(content);
     await expect.poll(async () => (await boxOf(pane)).h).toBeLessThan(pinned);
+    await expect(release).toBeDisabled();
+  });
+
+  test('the second gutter can pin and release Palette 2 independently', async ({ page }) => {
+    await openStory(page, STORY);
+    const second = page.locator('[data-node="palette-2"]');
+    const content = (await settledBox(second)).h;
+    const release = page.getByTestId('release-size-2');
+    await expect(release).toBeDisabled();
+    await page.locator('[role="separator"]').nth(1).press('ArrowDown');
+    await expect.poll(async () => (await boxOf(second)).h).toBeGreaterThan(content);
+    await expect(page.getByTestId('release-size')).toBeDisabled();
+    await release.click();
+    await expect(release).toBeDisabled();
+    await expect.poll(async () => (await boxOf(second)).h).toBeCloseTo(content, 0);
+  });
+
+  test('a short pinned palette clips painting while keeping its full measurement', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    const first = page.locator('[data-node="palette-1"]');
+    const release = page.getByTestId('release-size');
+    await page.locator('[role="separator"]').first().press('Home');
+    await expect(release).toBeEnabled();
+    await expect(first).toHaveCSS('overflow-y', 'clip');
+    const pinned = (await settledBox(first)).h;
+    await page.getByTestId('add-row').click();
+    await page.getByTestId('add-row').click();
+    const last = first.getByText('row 4', { exact: true });
+    const point = await settledBox(last);
+    expect(point.y).toBeGreaterThan((await settledBox(first)).y + pinned);
+    const hit = await page.evaluate(
+      ({ x, y }) =>
+        document.elementFromPoint(x, y)?.closest('[data-node]')?.getAttribute('data-node'),
+      { x: point.x + point.w / 2, y: point.y + point.h / 2 },
+    );
+    expect(hit).toBe('palette-2');
+    await release.click();
+    await expect.poll(async () => (await boxOf(first)).h).toBeGreaterThan(pinned);
   });
 });
 

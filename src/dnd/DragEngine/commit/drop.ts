@@ -5,8 +5,9 @@ import { dockNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { commitControlled } from '../../controlledOrder.js';
 import { dropSplit, dropStack } from '../../structuralDrop.js';
+import { checkAccept } from '../accept/check.js';
 import { dockingFromFor, orderIndexFor, splitDockingFrom, wraps } from '../tree.js';
-import type { DropCandidate, DropWorld, Point } from '../types.js';
+import type { DropCandidate, DropWorld } from '../types.js';
 import { dropTear } from './tear.js';
 
 /** How a drop that creates a stack or split names and configures it. */
@@ -35,12 +36,11 @@ export function commitDrop(
   world: DropWorld,
   makers: GroupMakers,
   draggingId: NodeId,
-  cursor: Point,
   hover: DropCandidate,
 ): void {
   const { store } = world;
   if (hover.tear) {
-    dropTear(world, draggingId, hover.targetId, cursor);
+    if (hover.cursor) dropTear(world, draggingId, hover.targetId, hover.cursor);
     return;
   }
   if (hover.intent?.kind === 'stack') {
@@ -55,6 +55,7 @@ export function commitDrop(
         assertDestination();
         store.transact(() => {
           assertDestination();
+          if (!checkAccept(world, draggingId, hover)) return;
           const currentFrom = dockingFromFor(world, draggingId, parent);
           if (!currentFrom) return;
           dockNode(store, draggingId, parent, { from: currentFrom });
@@ -65,7 +66,8 @@ export function commitDrop(
       }
       return;
     }
-    dropStack(store, draggingId, ontoId, makers.makeStackId(), world.newStackConfig, from);
+    const stackId = newStack ? makers.makeStackId() : parent;
+    dropStack(store, draggingId, ontoId, stackId, world.newStackConfig, from);
     return;
   }
   if (hover.intent?.kind === 'split') {

@@ -44,4 +44,38 @@ test.describe('channels', () => {
       .poll(() => opacities(page))
       .toEqual(['1.00', '0.84', '0.68', '0.52', '0.36', '0.20']);
   });
+
+  test('the count controls stop at two and nine cards', async ({ page }) => {
+    await openStory(page, STORY);
+    const add = page.getByRole('button', { name: 'add card' });
+    const remove = page.getByRole('button', { name: 'remove card' });
+    for (let count = 5; count < 9; count++) await add.click();
+    await expect(page.getByTestId('card')).toHaveCount(9);
+    await expect(add).toBeDisabled();
+    for (let count = 9; count > 2; count--) await remove.click();
+    await expect(page.getByTestId('card')).toHaveCount(2);
+    await expect(remove).toBeDisabled();
+    await expect(add).toBeEnabled();
+  });
+
+  test('the zone frame leaves room for the full layout viewport', async ({ page }) => {
+    await openStory(page, STORY);
+    const clipped = await page
+      .getByTestId('card')
+      .last()
+      .evaluate((card) => {
+        const zone = card.closest<HTMLElement>('.windease-zone')!;
+        const bounds = zone.getBoundingClientRect();
+        const rect = card.getBoundingClientRect();
+        return {
+          width: zone.clientWidth,
+          height: zone.clientHeight,
+          right: rect.right - (bounds.left + zone.clientLeft + zone.clientWidth),
+          bottom: rect.bottom - (bounds.top + zone.clientTop + zone.clientHeight),
+        };
+      });
+    expect(clipped).toMatchObject({ width: 720, height: 140 });
+    expect(clipped.right).toBeLessThanOrEqual(0.05);
+    expect(clipped.bottom).toBeLessThanOrEqual(0.05);
+  });
 });
