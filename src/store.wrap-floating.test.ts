@@ -45,7 +45,7 @@ describe('replacing a floating slot with a wrapper', () => {
         store.splitInto(source, target, { id: wrapper, axis: 'x', edge: 'start' });
       else store.stackNodes(source, target, { id: wrapper });
 
-      expect(store.getContainerView(root)?.strategyId).toBe(again ? 'floats' : 'strip');
+      expect(store.getNodeTruth(root)?.container?.strategyId).toBe(again ? 'floats' : 'strip');
       expect(store.getContainerState(root)).toBeUndefined();
       expect(store.getParentTruth(target)?.id).toBe(wrapper);
       host.destroy();
