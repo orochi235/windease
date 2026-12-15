@@ -27,7 +27,7 @@ describe('checkStrategyConfig', () => {
       checkStrategyConfig(
         strategy.name,
         { pages: 4, inner: { pages: 2 } },
-        strategy.configSpec,
+        strategy.configSpec!,
         strategy.configConflicts,
       ),
     ).toEqual(["floating(page(grid)): config 'pages' is ignored when 'inner' is set"]);
