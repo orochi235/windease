@@ -24,6 +24,8 @@ section below.
 
 ### Fixed
 
+- Split-drop previews use the geometry of the configured incoming wrapper.
+
 - The `dnd` trace logs each drop refusal (`checkAccept …: REJECT`) once per
   drag for each target and reason, rather than on every pointer sample.
 
