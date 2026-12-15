@@ -2,6 +2,9 @@
  *  any payload. Supply your own interface for checked event names. */
 export type EventMap = Record<string, unknown>;
 
+/** Pair each event name with its own payload, including union-valued events. */
+export type EventEmission<M, K extends keyof M> = { [P in K]: [event: P, payload: M[P]] }[K];
+
 /**
  * Small synchronous emitter with event names and payloads checked against `M`.
  * Each call to `on` registers one listener and returns its own unsubscribe.
@@ -26,7 +29,7 @@ export class TypedEmitter<M extends object = EventMap> {
     };
   }
 
-  emit<K extends keyof M>(event: K, payload: M[K]): void {
+  emit<K extends keyof M>(...[event, payload]: EventEmission<M, K>): void {
     const set = this.listeners.get(event);
     if (!set) return;
     const report = (err: unknown) => console.error('[windease] event listener threw', err);

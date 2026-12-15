@@ -1,7 +1,29 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TypedEmitter } from './events.js';
+import { type EventEmission, TypedEmitter } from './events.js';
+import { asNodeId, Store } from './index.js';
 
 type E = { ping: { n: number }; pong: { s: string } };
+
+function checkEmissions(choosePing: boolean) {
+  const em = new TypedEmitter<E>();
+  const event = choosePing ? 'ping' : 'pong';
+  const emission: EventEmission<E, keyof E> = choosePing
+    ? ['ping', { n: 7 }]
+    : ['pong', { s: 'ok' }];
+  em.emit(...emission);
+  // @ts-expect-error The payload only matches one of the possible event names.
+  em.emit(event, { n: 7 });
+  // @ts-expect-error Selecting a literal event requires its corresponding payload.
+  em.emit('pong', { n: 7 });
+
+  const eventName = choosePing ? 'node.registered' : 'node.hintsChanged';
+  const id = asNodeId('pane');
+  const { events } = new Store();
+  events.emit('node.registered', { id });
+  // @ts-expect-error The Store emitter preserves the same key/payload correlation.
+  events.emit(eventName, { id });
+}
+void checkEmissions;
 
 describe('TypedEmitter', () => {
   it('delivers event to matching listener with payload', () => {

@@ -152,7 +152,7 @@ export class Gesture<T> {
     );
   }
 
-  /** Commit the armed target, if any, and end. Answers whether it committed. */
+  /** Commit the armed target, if any, and end. Answers whether it ended as a commit. */
   release(): boolean {
     const generation = this.generation;
     if (!this.current.active || this.releasing === generation) return false;
@@ -193,12 +193,13 @@ export class Gesture<T> {
       }
       throw error;
     }
+    const endedAsCommit = committed && this.isCurrent(generation);
     this.finishRelease(
       generation,
-      committed ? 'commit' : 'cancel',
+      endedAsCommit ? 'commit' : 'cancel',
       'armed target no longer permitted',
     );
-    return committed;
+    return endedAsCommit;
   }
 
   private isCurrent(generation: number): boolean {

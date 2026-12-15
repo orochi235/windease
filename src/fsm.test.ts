@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
-import { Machine } from './fsm.js';
+import { Machine, observeTransitions } from './fsm.js';
 import { Store } from './index.js';
 import { asNodeId } from './node.js';
 import { captureTrace } from './test-utils/capture-trace.js';
@@ -38,6 +38,34 @@ describe('Machine', () => {
     m.send('go');
     expect(states).toEqual(['b', 'c', 'b', 'c']);
   });
+
+  it.each([false, true])(
+    'skips stale entry hooks after a nested observer transition, reopen=%s',
+    (reopen) => {
+      const visible = vi.fn();
+      const hidden = vi.fn();
+      const machine = new Machine<'hidden' | 'visible', 'show' | 'hide'>({
+        initial: 'hidden',
+        transitions: { hidden: { show: 'visible' }, visible: { hide: 'hidden' } },
+        onEnter: { hidden, visible },
+      });
+      let first = true;
+      observeTransitions(machine, (next) => {
+        if (next !== 'visible' || !first) return;
+        first = false;
+        machine.send('hide');
+        if (reopen) machine.send('show');
+      });
+      const states: string[] = [];
+      machine.subscribe((next) => states.push(next));
+
+      expect(machine.send('show')).toBe(true);
+
+      expect(hidden).toHaveBeenCalledOnce();
+      expect(visible).toHaveBeenCalledTimes(Number(reopen));
+      expect(states).toEqual(reopen ? ['visible', 'hidden', 'visible'] : ['visible', 'hidden']);
+    },
+  );
 
   it('keeps a replacement subscription after its predecessor unsubscribes again', () => {
     const machine = new Machine<S, E>(def);

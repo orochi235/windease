@@ -1,4 +1,4 @@
-import { TypedEmitter } from '../events.js';
+import { type EventEmission, TypedEmitter } from '../events.js';
 import type { LockSet } from '../lock.js';
 import type { NodeId, NodeKind } from '../node.js';
 import type {
@@ -172,7 +172,7 @@ export class StoreEmitter extends TypedEmitter<StoreEvents> {
     this.#core = core;
   }
 
-  override emit<K extends keyof StoreEvents>(event: K, payload: StoreEvents[K]): void {
-    runStoreCallback(this.#core, () => super.emit(event, payload));
+  override emit<K extends keyof StoreEvents>(...args: EventEmission<StoreEvents, K>): void {
+    runStoreCallback(this.#core, () => super.emit<K>(...args));
   }
 }
