@@ -1,4 +1,5 @@
 import { LockedError } from '../../errors.js';
+import { usesStackStrategy } from '../../focus/strategy-visibility.js';
 import type { NodeId } from '../../node.js';
 import { preservePinsAfterRemoval } from '../../pinning.js';
 import { trace } from '../../trace.js';
@@ -194,10 +195,11 @@ export function fallback(
   reason: 'unregistered' | 'hidden' | 'moved',
   wasVisible = c.nodes.get(id)?.lifecycle.state === 'visible',
 ): void {
-  const container = c.nodes.get(parentId)?.container;
-  if (!container) return;
+  const parent = c.nodes.get(parentId);
+  const container = parent?.container;
+  if (!parent || !container) return;
   const active = configKey(container.config, 'activeId');
-  const stack = container.strategyId === 'stack';
+  const stack = usesStackStrategy(c.store, parent);
   if (stack ? !wasVisible : active !== id) return;
   const visible = new Set(
     container.childOrder.filter(

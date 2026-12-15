@@ -2,10 +2,10 @@ import { CycleError, InvariantViolationError } from '../../errors.js';
 import type { Node, NodeId } from '../../node.js';
 import { placeRespectingPins } from '../../pinning.js';
 import { trace } from '../../trace.js';
+import { captureArrivalSelection } from '../container.js';
 import {
   assertUnlocked,
   clampIndex,
-  configKey,
   isDescendantOf,
   requireNode,
   type StoreCore,
@@ -22,7 +22,7 @@ import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patch
 import { stageChildOrder } from './order.js';
 import { reorderInParent } from './reorder.js';
 import { clampPins, fallback, settle, showArrival } from './settle.js';
-import { advanceTransit } from './transit.js';
+import { advanceTransit, releaseForMove } from './transit.js';
 
 export function moveNode(
   c: StoreCore,
@@ -32,8 +32,9 @@ export function moveNode(
   opts?: WrapperMoveOptions,
 ): void {
   const from = c.nodes.get(id)?.membership?.parentId;
-  const source = from === undefined ? undefined : c.nodes.get(from)?.container;
-  if (from !== newParentId && (source?.autoPrune || source?.autoUnsplit)) {
+  // A move listener can enable coalescing before settle, so bracket every
+  // transfer. The resulting cleanup belongs to the same history step.
+  if (from !== undefined && from !== newParentId) {
     c.store.transact(() => moveOne(c, id, newParentId, at, opts), 'moveNode');
     return;
   }
@@ -74,13 +75,10 @@ function moveOne(
   if (fromParentId === newParentId) {
     // Same-parent moves keep their existing move permissions.
     const index = at ?? fromContainer.childOrder.length - 1;
-    const previousSelection = configKey(fromContainer.config, 'activeId');
+    const keepsSelection = captureArrivalSelection(c, newParentId);
     reorderInParent(c, id, index, { ...opts, force: true });
     opts?.[APPLY_DOCK_METADATA]?.(id);
-    if (
-      opts?.[STACK_ARRIVAL] === true &&
-      configKey(c.nodes.get(newParentId)?.container?.config, 'activeId') === previousSelection
-    ) {
+    if (opts?.[STACK_ARRIVAL] === true && keepsSelection()) {
       showArrival(c, newParentId, id, 'moved', true);
     }
     return;
@@ -88,12 +86,13 @@ function moveOne(
   const events = c.store.events;
 
   const transit = node.membership.transit;
-  if (transit.state !== 'idle') advanceTransit(c, transit, 'settle');
-  advanceTransit(c, transit, 'beginRelease');
+  releaseForMove(c, [transit], () => assertMoveTarget(requireNode(c, newParentId), id));
 
   const sourceOrder = c.nodes.get(fromParentId)?.container?.childOrder ?? fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
-  const carriedCell = c.nodes.get(id)?.membership?.placement.cell;
+  const released = c.nodes.get(id);
+  const wasVisible = released?.lifecycle.state === 'visible';
+  const carriedCell = released?.membership?.placement.cell;
   // Remove from old parent
   const reportSource = stageChildOrder(
     c,
@@ -126,25 +125,21 @@ function moveOne(
   if (arrival) applyPlacementPatch(c, id, arrival);
   opts?.[APPLY_DOCK_METADATA]?.(id);
 
-  const previousSelection = configKey(c.nodes.get(newParentId)?.container?.config, 'activeId');
+  const keepsSelection = captureArrivalSelection(c, newParentId);
   const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
   events.emit('node.moved', { id, fromParentId, toParentId: newParentId, fromIndex, toIndex });
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
 
   advanceTransit(c, transit, 'settle');
 
-  fallback(c, fromParentId, id, sourceOrder, 'moved');
+  fallback(c, fromParentId, id, sourceOrder, 'moved', wasVisible);
   settle(c, {
     removedFrom: [fromParentId],
     addedTo: [newParentId],
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });
-  if (
-    opts?.[STACK_ARRIVAL] !== false &&
-    (opts?.[STACK_ARRIVAL] !== true ||
-      configKey(c.nodes.get(newParentId)?.container?.config, 'activeId') === previousSelection)
-  ) {
+  if (opts?.[STACK_ARRIVAL] !== false && keepsSelection()) {
     showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);
   }
 }

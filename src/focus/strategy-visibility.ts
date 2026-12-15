@@ -50,6 +50,14 @@ function focusHost(store: Store, parentId: NodeId): AttachedHost | undefined {
   return hosts && [...hosts].at(-1);
 }
 
+/** Recognize a stack registered under a host-specific strategy ID. */
+export function usesStackStrategy(store: Store, node: Node): boolean {
+  const id = node.container?.strategyId;
+  if (id === undefined) return false;
+  const strategy = focusHost(store, node.id)?.registry.get(id);
+  return strategy ? strategy.name === stackStrategy.name : id === STACK_STRATEGY_ID;
+}
+
 /** The intrinsic measurements used by the attached layout for this container. */
 export function focusNaturalSizes(
   store: Store,
