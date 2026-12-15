@@ -39,7 +39,7 @@ import {
   hasLiveBury,
   hasLiveReveal,
 } from './strategy-calls.js';
-import type { ContainerLayout, PlacementCommit } from './types.js';
+import type { ContainerLayout, NaturalOptions, PlacementCommit } from './types.js';
 import { wire } from './wire.js';
 
 /** Internal projection for drop hit tests while a preview displaces the DOM. */
@@ -127,10 +127,12 @@ export class ContainerHost {
    *
    * `el` must not be the element the layout sizes, or the measurement is of
    * the extent just written and the two never converge — pass an inner element
-   * whose height is its content's.
+   * whose height is its content's. A child sized by its content's width passes
+   * `{ width: 'max-content' }`, so `el` can wrap at the width it is given while
+   * the report stays the unwrapped width.
    */
-  observeNatural(id: NodeId, el: Element, chrome?: Element): () => void {
-    return observeNatural(this.#s, this.#dom, id, el, chrome);
+  observeNatural(id: NodeId, el: Element, chrome?: Element, options?: NaturalOptions): () => void {
+    return observeNatural(this.#s, this.#dom, id, el, chrome, options);
   }
 
   /** Set the viewport directly, or clear it when no source reports a size. */

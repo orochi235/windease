@@ -336,6 +336,12 @@ strategy either way:
 host.setNaturalSize(id, { w, h }); // or host.observeNatural(id, el)
 ```
 
+A pane sized by its content's width passes `{ width: 'max-content' }` as
+`observeNatural`'s fourth argument. `el` then keeps the width layout gives it,
+so its text wraps under a `maxSize` cap or a gutter drag, and the host reads the
+unwrapped width by laying `el` out at `max-content` for a moment, again whenever
+its content changes.
+
 ### Sizing a grid to its rows
 
 `hints.sizing` sizes a pane to what is inside it. A host that instead wants the

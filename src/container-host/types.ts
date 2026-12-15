@@ -82,3 +82,14 @@ export type PlacementCommit = (
   nextPlacement: Readonly<Record<string, unknown>>,
   change: PlacementChange,
 ) => void;
+
+/** How `observeNatural` reads a child's content width. */
+export interface NaturalOptions {
+  /**
+   * `'box'` (the default) reports the element's own laid-out width. `'max-content'`
+   * reports the width its content takes unwrapped, read by briefly laying the
+   * element out at `width: max-content`, so the element itself can stay at the
+   * width layout gives it and wrap there.
+   */
+  width?: 'box' | 'max-content';
+}

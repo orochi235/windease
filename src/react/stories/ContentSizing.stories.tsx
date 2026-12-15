@@ -143,3 +143,63 @@ export const GridStyledPanel: Story = () => {
     </Provider>
   );
 };
+
+const NOTE_ROW = asNodeId('note-row');
+const NOTE = asNodeId('note');
+const NOTE_CAP = { w: 140, h: 1000 };
+const NOTE_TEXT: Record<string, string> = {
+  note: 'A note sized by its text, which wraps when capped.',
+  'note-rest': 'The rest of the row.',
+};
+
+function makeNoteRow(): Store {
+  const s = new Store();
+  s.registerNode(
+    createNode({
+      kind: 'zone',
+      container: { strategyId: 'strip', config: { axis: 'x', gap: 6 } },
+      id: NOTE_ROW,
+    }),
+  );
+  s.registerNode(
+    createNode({
+      kind: 'note',
+      id: NOTE,
+      parentId: NOTE_ROW,
+      hints: { sizing: { w: 'content' }, maxSize: NOTE_CAP },
+    }),
+  );
+  s.registerNode(createNode({ kind: 'note', id: asNodeId('note-rest'), parentId: NOTE_ROW }));
+  s.showNode(NOTE);
+  s.showNode(asNodeId('note-rest'));
+  return s;
+}
+
+/** A pane sized by its text's width, under a width cap: capped, the text wraps
+ *  at the cap; lifted, the pane grows back to the unwrapped line. */
+export const CappedContentWidth: Story = () => {
+  const store = useMemo(() => makeNoteRow(), []);
+  const [capped, setCapped] = useState(true);
+  const chrome: ChromeMap = {
+    note: ({ node }) => <p className="cs-note">{NOTE_TEXT[String(node.id)]}</p>,
+  };
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <button
+          type="button"
+          data-testid="toggle-cap"
+          onClick={() => {
+            store.setHints(NOTE, { maxSize: capped ? undefined : NOTE_CAP });
+            setCapped(!capped);
+          }}
+        >
+          {capped ? 'lift the note’s 140px width cap' : 'cap the note at 140px'}
+        </button>
+        <div className="cs-note-frame">
+          <Container parentId={NOTE_ROW} chrome={chrome} className="windease-zone" />
+        </div>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
