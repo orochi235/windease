@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { pageStrategy } from '../layout/page.js';
@@ -97,6 +97,68 @@ describe('bindAnnouncer', () => {
     s.moveNode(id('a'), id('y'));
     await Promise.resolve();
     expect(adapter.spoken).toEqual(['Editor moved to Sidebar, position 2 of 2']);
+  });
+
+  it('stays silent when a move batch returns the pane to its original slot', async () => {
+    const store = row('source', ['editor', 'logs']);
+    row('destination', [], store);
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.focusNode(id('editor'));
+
+    store.transact(() => {
+      store.moveNode(id('editor'), id('destination'));
+      store.moveNode(id('editor'), id('source'), 0);
+    });
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual([]);
+
+    store.transact(() => {
+      store.moveNode(id('editor'), id('destination'));
+      store.moveNode(id('editor'), id('source'), 1);
+    });
+    await Promise.resolve();
+    expect(adapter.spoken[0]).toContain('position 2 of 2');
+  });
+
+  it.each(['unbinds', 'throws'])('handles a queued move callback that %s', async (behavior) => {
+    const store = row('source', ['editor']);
+    row('destination', ['group'], store);
+    row('final', [], store);
+    store.ensureContainer(id('group'), 'strip', {});
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(id('group'), { title: 'Group' });
+    const failure = new Error('Announcement surface left');
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const spoken: string[] = [];
+    const off = bindAnnouncer(store, {
+      present() {},
+      announce(text) {
+        spoken.push(text);
+        if (spoken.length !== 1) return;
+        if (behavior === 'unbinds') off();
+        else throw failure;
+      },
+    });
+    try {
+      store.focusNode(id('editor'));
+      store.moveNode(id('editor'), id('group'));
+      store.moveNode(id('group'), id('final'));
+      await Promise.resolve();
+
+      expect(spoken[0]).toContain('Editor moved to Group');
+      if (behavior === 'unbinds') {
+        expect(spoken).toHaveLength(1);
+        expect(report).not.toHaveBeenCalled();
+      } else {
+        expect(spoken).toHaveLength(2);
+        expect(spoken[1]).toContain('Group moved');
+        expect(report).toHaveBeenCalledWith('[windease] event listener threw', failure);
+      }
+    } finally {
+      report.mockRestore();
+      off();
+    }
   });
 
   it('announces a dropped tab in its position after activating', async () => {
@@ -300,6 +362,19 @@ describe('bindAnnouncer', () => {
     expect(adapter.spoken).toEqual(['Editor moved to Sidebar, position 2 of 2']);
     s.reorderInParent(id('b'), 0);
     expect(adapter.spoken.at(-1)).toBe('Editor moved to position 1 of 2');
+  });
+
+  it('counts newly admitted panes before the geometry has caught up with a reorder', () => {
+    const store = row('z', ['a', 'b', 'c']);
+    store.updateContainerConfig(id('z'), { maxItems: 2 });
+    store.setMeta(id('a'), { title: 'Editor' });
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: (id) => (id === 'c' ? null : { x: 0, y: 0, z: 0, w: 100, h: 100 }),
+    });
+    store.focusNode(id('a'));
+    store.reorderInParent(id('c'), 1);
+    expect(adapter.spoken).toEqual(['Editor moved to position 1 of 2']);
   });
 
   it('uses measurable sibling geometry when the binding supplies it', () => {

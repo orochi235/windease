@@ -3,6 +3,7 @@ import { type CollapsePolicy, collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { navigableLeaves } from './navigable.js';
 import type { GeometrySource } from './types.js';
 
@@ -19,8 +20,7 @@ function rects(map: Record<string, [number, number, number, number]>): GeometryS
   };
 }
 
-function row(children: string[]): Store {
-  const s = new Store();
+function row(children: string[], s = new Store()): Store {
   s.registerNode(
     createNode({ kind: 'zone', container: { strategyId: 'strip', config: {} }, id: id('z') }),
   );
@@ -92,6 +92,23 @@ describe('navigableLeaves', () => {
     store.registerNode(createNode({ id: id('child'), parentId: id('mounted-group'), focus: true }));
     store.showNode(id('child'));
     expect(navigableLeaves(store, rects({ pane: [0, 0, 100, 100] }))).toEqual([id('pane')]);
+  });
+
+  it('treats a pane as a leaf when its last child is pending hide', () => {
+    const store = row(
+      ['a'],
+      new Store({ clock: new FakeClock(), throttle: { dwell: { lifecycle: 100 } } }),
+    );
+    store.ensureContainer(id('a'), 'strip', {});
+    store.registerNode(createNode({ id: id('child'), parentId: id('a'), focus: true }));
+    store.showNode(id('child'));
+    store.flushNow();
+    const geometry = rects({ a: [0, 0, 100, 100], child: [0, 0, 100, 100] });
+    expect(navigableLeaves(store, geometry)).toEqual([id('child')]);
+
+    store.hideNode(id('child'));
+    expect(store.getNode(id('child'))?.lifecycle.state).toBe('visible');
+    expect(navigableLeaves(store, geometry)).toEqual([id('a')]);
   });
 
   it('skips the whole subtree of a hidden container', () => {
@@ -176,6 +193,12 @@ describe('navigableLeaves', () => {
 
     it('skips a container collapsed to nothing, whatever rect is reported', () => {
       expect(navigableLeaves(withSide(collapse()), stale)).toEqual([id('a')]);
+    });
+
+    it('uses CSS flow geometry for empty panes when the host has no collapse metadata', () => {
+      const store = withSide(collapse());
+      store.setHints(id('z'), { render: 'flow' });
+      expect(navigableLeaves(store, stale)).toEqual([id('a'), id('side')]);
     });
 
     it('keeps an empty pane when its layout reports the shared tracks stayed open', () => {

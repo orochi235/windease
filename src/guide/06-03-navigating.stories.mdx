@@ -33,9 +33,11 @@ wrap; the four directions resolve geometrically.
 
 ## A strategy that knows better
 
-Cross-axis drift costs less than primary-axis distance in the geometric search,
-so a pane straight ahead beats a nearer one off to the side. A strategy whose
-arrangement makes that wrong says so:
+The geometric search scores a pixel of cross-axis drift at half the cost of
+a pixel of forward travel. The nearest pane directly ahead wins when the
+extra forward travel costs less than the drift to another pane. A strategy can
+override this search for its own children. CSS-flow containers use the
+measured geometry.
 
 ```ts
 navigate({ items, from, direction, options }) {

@@ -91,6 +91,9 @@ section below.
 - Workspace seams respect mounted roots, initial size limits, and live
   resize locks when releasing an armed hide. Geometry uses the CSS rotate
   longhand and measures ordinary inline elements at their laid-out size.
+- Focus succession skips unplaced grid panes and collapsed strip rails.
+  Keyboard navigation honors CSS flow and pending visibility changes.
+  Move announcements skip round trips and count newly placed siblings.
 - Strict splits validate each pane's constraints against its actual slot and
   recheck after transaction-begin listeners run.
 - Nested lifecycle transitions update the Store within the transaction that

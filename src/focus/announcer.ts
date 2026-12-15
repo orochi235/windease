@@ -19,21 +19,17 @@ function isFocusInside(store: Store, id: NodeId): boolean {
   return focused !== null && isWithin(store, focused, id);
 }
 
-/** Count siblings still visible in the store and placed by the binding. */
+/** Project the visible siblings for a particular structural order. */
 function visibleOrder(
   store: Store,
   parent: Node | undefined,
-  geometry?: GeometrySource,
   projection: { order?: readonly NodeId[] } = {},
 ): NodeId[] {
   const order = projection.order ?? parent?.container?.childOrder ?? [];
   const shown = parent && shownChildren(store, parent, projection);
 
   return order.filter(
-    (cid) =>
-      (!shown || shown.has(cid)) &&
-      store.getNodeTruth(cid)?.lifecycle.state === 'visible' &&
-      (!geometry || hasReachableRect(store, geometry, cid)),
+    (cid) => (!shown || shown.has(cid)) && store.getNodeTruth(cid)?.lifecycle.state === 'visible',
   );
 }
 
@@ -57,7 +53,9 @@ export function bindAnnouncer(
   adapter: FocusAdapter,
   geometry?: GeometrySource,
 ): () => void {
+  let bound = true;
   const say = (text: string) => {
+    if (!bound) return;
     trace('store', `announce: ${text}`);
     adapter.announce(text);
   };
@@ -77,26 +75,34 @@ export function bindAnnouncer(
     say(to !== null || refused ? what : `${what}. Nothing left to focus`);
   });
 
-  const moved = new Set<NodeId>();
-  const offMoved = store.events.on('node.moved', ({ id }) => {
-    if (!isFocusInside(store, id)) return;
+  const moved = new Map<NodeId, { parent: NodeId | null; index: number }>();
+  const offMoved = store.events.on('node.moved', ({ id, fromParentId, fromIndex }) => {
+    if (!bound || !isFocusInside(store, id)) return;
     if (moved.size === 0) {
       queueMicrotask(() => {
         const ready = [...moved];
         moved.clear();
-        for (const child of ready) {
+        for (const [child, origin] of ready) {
+          if (!bound) break;
           if (!isFocusInside(store, child)) continue;
           const parent = store.getParentTruth(child);
-          if (!parent) continue;
+          if (!parent?.container) continue;
+          if (parent.id === origin.parent && parent.container.childOrder[origin.index] === child)
+            continue;
           // Arrival handlers have now committed placement and active tab.
           const order = visibleOrder(store, parent);
           const position = order.includes(child) ? `, ${describePosition(order, child)}` : '';
           const where = `${announcementName(store, parent.id)}${position}`;
-          say(`${announcementName(store, child)} moved to ${where}`);
+          try {
+            say(`${announcementName(store, child)} moved to ${where}`);
+          } catch (error) {
+            // Deferred moves run outside the store emitter's listener guard.
+            console.error('[windease] event listener threw', error);
+          }
         }
       });
     }
-    moved.add(id);
+    if (!moved.has(id)) moved.set(id, { parent: fromParentId, index: fromIndex });
   });
 
   // A bulk reorder describes the same previous order in several sibling events.
@@ -107,22 +113,27 @@ export function bindAnnouncer(
     const parent = store.getNodeTruth(parentId);
     const id = parent?.container?.childOrder.find((child) => isFocusInside(store, child));
     if (id === undefined) return;
-    const order = visibleOrder(store, parent, geometry);
-    const index = order.indexOf(id);
-    if (index < 0) return;
     const previous = previousOrderOfReorder(event);
-    if (previous) {
-      if (announcedOrders.has(previous)) return;
-      const before = visibleOrder(store, parent, geometry, { order: previous });
-      if (before.indexOf(id) === index && before.length === order.length) return;
-      announcedOrders.add(previous);
-    } else if (event.id !== id) {
-      return;
-    }
+    if (previous ? announcedOrders.has(previous) : event.id !== id) return;
+
+    const projected = visibleOrder(store, parent);
+    const before = previous ? visibleOrder(store, parent, { order: previous }) : undefined;
+    const projectedIds = new Set(projected);
+    const changed =
+      before !== undefined &&
+      (before.length !== projected.length || before.some((id) => !projectedIds.has(id)));
+    // A new projection can admit panes that have no rect in the previous layout.
+    const measured = (ids: NodeId[]) =>
+      geometry && !changed ? ids.filter((id) => hasReachableRect(store, geometry, id)) : ids;
+    const order = measured(projected);
+    const index = order.indexOf(id);
+    if (index < 0 || (before && !changed && measured(before).indexOf(id) === index)) return;
+    if (previous) announcedOrders.add(previous);
     say(`${announcementName(store, id)} moved to ${describePosition(order, id)}`);
   });
 
   return () => {
+    bound = false;
     moved.clear();
     offTransition();
     offUnregistered();

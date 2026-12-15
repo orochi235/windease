@@ -4,6 +4,7 @@ import type { LayoutStrategy, Rect } from '../layout-types.js';
 import { resolveMove } from '../move.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import type { NavigationPolicy } from './resolve.js';
 import { resolveNavigation } from './resolve.js';
 import type { GeometrySource } from './types.js';
@@ -13,8 +14,8 @@ function id(s: string): NodeId {
 }
 
 /** Three panels in a row: a | b | c. The strategy always answers 'c'. */
-function scene(policy?: NavigationPolicy) {
-  const store = new Store(policy ? { navigationPolicy: policy } : {});
+function scene(policy?: NavigationPolicy, options?: ConstructorParameters<typeof Store>[0]) {
+  const store = new Store({ ...options, ...(policy ? { navigationPolicy: policy } : {}) });
   store.registerNode(
     createNode({ kind: 'zone', container: { strategyId: 'custom', config: {} }, id: id('z') }),
   );
@@ -51,6 +52,56 @@ describe('resolveNavigation — consumer policy', () => {
     expect(resolveNavigation(input)).toBe(id(''));
     expect(resolveNavigation({ ...input, intent: 'right' })).toBe(id(''));
     store.hideNode(id(''));
+    expect(resolveNavigation({ ...input, intent: 'right' })).toBe(id('b'));
+  });
+
+  it('rejects a policy destination now under an unplaced live ancestor', () => {
+    const { store, geometry } = scene(() => id('b'), {
+      clock: new FakeClock(),
+      throttle: { notifyMs: 100 },
+    });
+    const withheld = id('withheld');
+    store.registerNode(
+      createNode({ id: withheld, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(withheld);
+    store.flushNow();
+    const measured = { ...geometry, isPlaced: (node: NodeId) => node !== withheld };
+    const duringMove: unknown[] = [];
+    store.events.on('node.moved', () => {
+      duringMove.push({
+        publishedParent: store.getParent(id('b'))?.id,
+        liveParent: store.getParentTruth(id('b'))?.id,
+        destination: resolveNavigation({
+          store,
+          from: id('a'),
+          intent: 'next',
+          geometry: measured,
+        }),
+      });
+    });
+    store.moveNode(id('b'), withheld);
+    expect(duringMove).toEqual([
+      { publishedParent: id('z'), liveParent: withheld, destination: id('c') },
+    ]);
+  });
+
+  it('rejects pending shows in sibling search and policy answers until they publish', () => {
+    const { store, geometry } = scene(({ intent }) => (intent === 'right' ? id('b') : undefined), {
+      clock: new FakeClock(),
+      throttle: { dwell: { lifecycle: 100 } },
+    });
+    store.unregisterNode(id('b'));
+    store.registerNode(createNode({ id: id('b'), parentId: id('z'), focus: true }));
+    store.reorderInParent(id('b'), 1);
+    store.flushNow();
+    store.showNode(id('b'));
+    expect(store.getNode(id('b'))?.lifecycle.state).toBe('mounted');
+    const input = { store, from: id('a'), geometry };
+    expect(resolveNavigation({ ...input, intent: 'next' })).toBe(id('c'));
+    expect(resolveNavigation({ ...input, intent: 'right' })).toBe(id('c'));
+    store.flushNow();
+    expect(resolveNavigation({ ...input, intent: 'next' })).toBe(id('b'));
     expect(resolveNavigation({ ...input, intent: 'right' })).toBe(id('b'));
   });
 

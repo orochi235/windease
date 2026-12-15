@@ -21,6 +21,7 @@ function isOpenPane(store: Store, geometry: GeometrySource, id: NodeId): boolean
   if (geometry.isPlaced?.(id) === false) return false;
   const collapsed = geometry.isCollapsed?.(id);
   if (collapsed !== undefined) return !collapsed;
+  if (store.getParentTruth(id)?.hints?.render === 'flow') return true;
   const drag = geometry.activeDrag?.();
   // A host without collapse metadata may still report an open rect.
   const held = resolveCollapse({ store, id, ...(drag ? { drag } : {}) });
@@ -36,6 +37,23 @@ export function canNavigateWithin(store: Store, geometry: GeometrySource, id: No
   );
 }
 
+/** Navigation needs both a published pane and a still-eligible live node. */
+export function isNavigationFocusable(store: Store, id: NodeId): boolean {
+  return (
+    store.getNode(id)?.lifecycle.state === 'visible' &&
+    store.getAncestors(id).every(rendersSubtree) &&
+    isFocusable(store, id)
+  );
+}
+
+export function canNavigateTo(store: Store, geometry: GeometrySource, id: NodeId): boolean {
+  return (
+    isNavigationFocusable(store, id) &&
+    hasReachableRect(store, geometry, id) &&
+    store.getAncestorsTruth(id).every((node) => canNavigateWithin(store, geometry, node.id))
+  );
+}
+
 /**
  * Every leaf that can currently take focus, in document order. Hidden and
  * destroyed subtrees are excluded, as are nodes with no measurable rect —
@@ -48,14 +66,19 @@ export function navigableLeaves(store: Store, geometry: GeometrySource): NodeId[
       const node = store.getNode(nid);
       if (!node || !rendersSubtree(node) || geometry.isPlaced?.(nid) === false) continue;
       const children = getPublishedChildren(store, nid)
-        .filter(rendersSubtree)
-        .map((c) => c.id);
+        .filter((child) => {
+          const live = store.getNodeTruth(child.id);
+          return (
+            live?.membership?.parentId === nid && rendersSubtree(child) && rendersSubtree(live)
+          );
+        })
+        .map((child) => child.id);
       if (children.length > 0) {
         if (!canNavigateWithin(store, geometry, nid)) continue;
         walk(children);
         continue;
       }
-      if (!isFocusable(store, nid) || !hasReachableRect(store, geometry, nid)) continue;
+      if (!canNavigateTo(store, geometry, nid)) continue;
       out.push(nid);
     }
   };
