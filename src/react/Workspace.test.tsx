@@ -266,6 +266,46 @@ describe('<Workspace>', () => {
     expect(getByRole('separator', { name: 'resize Explorer and Main' })).toBe(seam);
   });
 
+  it('clips the resize handle at an outer overflow frame around both workspace roots', () => {
+    const store = build();
+    stubRects({ ...FRAME, h: 100 });
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS} affordanceHitPad={0}>
+          <div className="nested-frame" style={{ overflow: 'hidden' }}>
+            <div>
+              <WorkspaceRoot id={SIDE} />
+              <WorkspaceRoot id={MAIN} />
+            </div>
+          </div>
+        </Workspace>
+      </Provider>,
+    );
+    expect(getByRole('separator').style.height).toBe('100px');
+  });
+
+  it('requires a fresh press when the same seam starts sizing the other root', () => {
+    const store = build();
+    stubRects();
+    const view = (sizes: 'before' | 'after') => (
+      <Provider store={store}>
+        <Workspace seams={[{ before: SIDE, after: MAIN, axis: 'x', sizes }]}>
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>
+    );
+    const { getByRole, container, rerender } = render(view('before'));
+    const seam = getByRole('separator');
+    fireEvent.pointerDown(seam, { pointerId: 1, clientX: 200, clientY: 20 });
+    expect(container.querySelector('[data-workspace-dragging]')).not.toBeNull();
+    rerender(view('after'));
+    expect(getByRole('separator')).not.toBe(seam);
+    expect(container.querySelector('[data-workspace-dragging]')).toBeNull();
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 240, clientY: 20 });
+    expect(store.getNodeTruth(MAIN)?.membership?.placement?.size?.w).toBeUndefined();
+  });
+
   it('writes an arrow key on the seam to the store and sizes the root from it', () => {
     const store = build();
     const { container } = mount(store);
