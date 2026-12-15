@@ -8,9 +8,10 @@ import type { SerializedNode } from '../types.js';
 export function foldLegacyPlacementLock(
   placement: (Record<string, unknown> & { locked?: boolean }) | undefined,
 ): Pick<LockSet, 'move' | 'resize' | 'destroy'> | undefined {
-  if (placement?.locked !== true) return undefined;
+  if (!placement) return undefined;
+  const locked = placement.locked === true;
   delete placement.locked;
-  return { move: true, resize: true, destroy: true };
+  return locked ? { move: true, resize: true, destroy: true } : undefined;
 }
 
 /** Back-compat: fold v3's `allowsDrop`/`allowsDragOut`/`placement.locked`

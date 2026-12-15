@@ -387,6 +387,9 @@ section below.
 - Saved placements keep independent nested values. Indexed grafts keep the
   saved cell and lock, and legacy split snapshots retain direction, gutter
   spacing, and the translated slots of their pinned panes.
+- Loading a snapshot in place records one history step. Indexed grafts
+  recheck IDs and locks after transaction listeners run and respect registration
+  callbacks. Snapshots preserve saved pin slots and migrated split limits and locks.
 - Snapshots copy nested data, keep stable tree order, and check focus before
   replacing a store. Hydration also restores unlisted roots before their children.
 - Older snapshots retain vertical stacks, binary split capacity, and nested

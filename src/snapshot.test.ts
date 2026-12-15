@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
 import { DuplicateNodeError, InvariantViolationError, WindeaseError } from './errors.js';
+import { HistoryController } from './history.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { asNodeId, type NodeHints } from './node.js';
 import {
@@ -71,6 +73,44 @@ describe('serialize / deserialize — v4 round-trip', () => {
       expect(snapshot.nodes[0]?.container?.childOrder).toEqual(['p1']);
       expect(deserialize(snapshot).getNodeTruth(root)?.container?.childOrder).toEqual(['p1']);
     }
+  });
+
+  it('saves the pin at its persisted slot after omitting a destroyed sibling', () => {
+    const store = buildSampleStore();
+    const root = asNodeId('z');
+    const pinned = asNodeId('p2');
+    store.setPinned(pinned, 1);
+    store.getNodeTruth(asNodeId('p1'))?.lifecycle.send('destroy');
+    for (const snapshot of [serialize(store), serialize(store, { root })]) {
+      expect(snapshot.nodes[0]?.container?.childOrder).toEqual(['p2']);
+      expect(snapshot.nodes.find((node) => node.id === pinned)?.membership?.placement.pinned).toBe(
+        0,
+      );
+      expect(deserialize(snapshot).getPinnedIndex(pinned)).toBe(0);
+    }
+    expect(store.getPinnedIndex(pinned)).toBe(1);
+  });
+
+  it('records an in-place workspace load as a single history step', async () => {
+    const store = new Store();
+    const incoming = new Store();
+    for (const id of ['first', 'second']) store.registerNode(createNode({ id: asNodeId(id) }));
+    incoming.registerNode(createNode({ id: asNodeId('loaded') }));
+    store.flushNow();
+    const history = new HistoryController<SerializedStore>({
+      equals: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+    });
+    history.push(serialize(store));
+    store.subscribe(() => history.push(serialize(store)));
+    store.events.on('transaction.begin', () => history.beginTransaction());
+    store.events.on('transaction.end', () => history.endTransaction(serialize(store)));
+
+    deserialize(store, serialize(incoming));
+    await Promise.resolve();
+    expect(history.current()?.rootIds).toEqual(['loaded']);
+    expect(history.undo()?.rootIds).toEqual(['first', 'second']);
+    expect(history.canUndo()).toBe(false);
+    expect(history.redo()?.rootIds).toEqual(['loaded']);
   });
 
   it('uses stable root and child order rather than node registration order', () => {
@@ -768,7 +808,7 @@ describe('deserialize — v3 migration to v4', () => {
     expect(restored.getLock(asNodeId('z'))).toEqual({});
   });
 
-  it('migrates placement.locked: true to a full move/resize/destroy lock and drops the key', () => {
+  it.each([true, false])('migrates and drops placement.locked: %s', (locked) => {
     const snap = v3Fixture(
       [
         {
@@ -786,14 +826,16 @@ describe('deserialize — v3 migration to v4', () => {
           id: 'p',
           kind: 'panel',
           lifecycle: 'mounted',
-          membership: { parentId: 'z', placement: { locked: true } },
+          membership: { parentId: 'z', placement: { locked } },
           focus: { state: 'blurred' },
         },
       ],
       ['z'],
     );
     const restored = deserialize(snap);
-    expect(restored.getLock(asNodeId('p'))).toEqual({ move: true, resize: true, destroy: true });
+    expect(restored.getLock(asNodeId('p'))).toEqual(
+      locked ? { move: true, resize: true, destroy: true } : {},
+    );
     expect(restored.getPlacement(asNodeId('p'))).not.toHaveProperty('locked');
   });
 
@@ -1155,6 +1197,47 @@ describe('v4 → v5 split migration', () => {
     expect(store.getNode(children[1]!)?.lock).toEqual({ resize: true });
     expect(store.getNode(asNodeId('a'))?.lock).toBeUndefined();
     expect(store.getNode(asNodeId('c'))?.lock).toBeUndefined();
+  });
+
+  it('keeps nested pane width floors and caps at the migrated outer seam', () => {
+    const snapshot = v4WithSplit();
+    const store = deserialize({
+      ...snapshot,
+      nodes: snapshot.nodes.map((node) =>
+        node.id === 'b' || node.id === 'c'
+          ? { ...node, hints: { minSize: { w: 200, h: 20 }, maxSize: { w: 280, h: 200 } } }
+          : node,
+      ),
+    });
+    const root = asNodeId('z');
+    const nested = asNodeId('z:s1');
+    expect(store.getNodeTruth(nested)?.hints).toMatchObject({
+      minSize: { w: 200, h: 40 },
+      maxSize: { w: 280, h: 400 },
+    });
+    const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 800, h: 160 });
+    const shrink = host.layout().affordances.find((aff) => aff.id === 'resize-x-a')!;
+    host.dispatchAffordance({ affordanceId: shrink.id, kind: 'drag', payload: { dx: 500 } });
+    expect(host.layout().placements.get(nested)?.w).toBe(200);
+    host.destroy();
+  });
+
+  it('keeps synthetic nested seams under the legacy arrangement lock', () => {
+    const snapshot = v4WithSplit();
+    const store = deserialize({
+      ...snapshot,
+      nodes: snapshot.nodes.map((node) =>
+        node.id === 'z' ? { ...node, lock: { arrange: true } } : node,
+      ),
+    });
+    const nested = asNodeId('z:s1');
+    expect(store.getLock(nested)).toEqual({ arrange: true });
+    const host = new ContainerHost(store, nested, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 200, h: 200 });
+    host.dispatchAffordance({ affordanceId: 'resize-y-b', kind: 'drag', payload: { dy: 30 } });
+    expect(store.getPlacement(asNodeId('b')).size).toBeUndefined();
+    host.destroy();
   });
 
   it('keeps every original leaf, none orphaned', () => {
