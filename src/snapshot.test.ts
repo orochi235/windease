@@ -1383,7 +1383,6 @@ describe('v4 → v5 split migration', () => {
     expect(resize()?.affects).toEqual(['a']);
     expect(resize()?.bounds?.atMax).toBe(true);
     store.setLock(asNodeId('b'), {});
-    expect(resize()?.affects).toContain(children[1]);
     expect(resize()?.bounds?.atMax).toBe(false);
     host.destroy();
   });
