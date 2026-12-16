@@ -391,9 +391,12 @@ test.describe('desktop layer', () => {
       await settledBox(node(page, 'palette')),
       await settledBox(node(page, 'win-2')),
     );
+    const readDepth = () =>
+      node(page, 'win-2').evaluate((el) => Number(getComputedStyle(el).zIndex));
+    const originalDepth = await readDepth();
     expect(await hitAt(page, p)).toBe('palette');
     await raiseWin2(page);
-    await expect(node(page, 'win-2')).toHaveCSS('z-index', '3');
+    await expect.poll(readDepth).toBeGreaterThan(originalDepth);
     expect(await hitAt(page, p)).toBe('palette');
   });
 

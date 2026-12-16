@@ -432,7 +432,7 @@ export function AffordanceHandle({
         childRect && childRect.w > 0 && childRect.h > 0
           ? { x: (point.x - childRect.x) / childRect.w, y: (point.y - childRect.y) / childRect.h }
           : null;
-      raiseOnPress(store, affordance);
+      raiseOnPress(store, affordance, parentId);
       gesture.cancel('pressed again');
       gesture.begin();
       capture();
@@ -464,7 +464,18 @@ export function AffordanceHandle({
       }
       onActiveChange(true);
     },
-    [onActiveChange, store, affordance, trackRect, childRect, capture, gesture, finish, release],
+    [
+      onActiveChange,
+      store,
+      parentId,
+      affordance,
+      trackRect,
+      childRect,
+      capture,
+      gesture,
+      finish,
+      release,
+    ],
   );
   // A cancelled gesture must not commit the bury: same shape, opposite verdict.
   const onPointerCancel = useCallback(

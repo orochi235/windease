@@ -66,6 +66,63 @@ describe('desktop affordances in <Container>', () => {
     expect(hit('desktop:drag:b').style.zIndex).toBe('2');
   });
 
+  it('raises from custom clicks only while the pane still belongs to that desktop', () => {
+    const store = new Store();
+    const destination = asNodeId('destination');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const c = asNodeId('c');
+    for (const id of [ZONE, destination]) {
+      store.registerNode(
+        createNode({ id, container: { strategyId: 'desktop', config: { raise: 'click' } } }),
+      );
+    }
+    for (const [id, parentId] of [
+      [a, ZONE],
+      [b, ZONE],
+      [c, destination],
+    ] as const) {
+      store.registerNode(createNode({ id, parentId }));
+      store.showNode(id);
+    }
+    const { getByRole } = render(
+      <AffordanceLayer
+        render={({ affordance, dispatch }) => (
+          <button
+            type="button"
+            onClick={() => dispatch({ kind: 'click', affordanceId: affordance.id, payload: {} })}
+          >
+            Minimize
+          </button>
+        )}
+        affordances={[
+          {
+            id: 'desktop:minimize:a',
+            kind: 'click',
+            childId: a,
+            rect: { x: 0, y: 0, w: 16, h: 16, z: 0 },
+          },
+        ]}
+        dispatch={() => {}}
+        store={store}
+        parentId={ZONE}
+        tabStop
+        hitPad={4}
+        keyStep={8}
+        onActiveChange={() => {}}
+      />,
+    );
+    const minimize = getByRole('button', { name: 'Minimize' });
+    fireEvent.click(minimize);
+    expect(store.getNodeTruth(ZONE)?.container?.childOrder).toEqual([b, a]);
+    act(() => {
+      store.moveNode(a, destination, 0);
+      store.flushNow();
+    });
+    fireEvent.click(minimize);
+    expect(store.getNodeTruth(destination)?.container?.childOrder).toEqual([a, c]);
+  });
+
   it('keeps existing resize edges above a newly enabled drag band', async () => {
     const { store, hit } = renderDesktop({ drag: false, resize: true });
     const top = hit('desktop:resize:n:a');
@@ -119,36 +176,45 @@ describe('desktop affordances in <Container>', () => {
     expect(Number.parseFloat(corner.style.height) - 4).toBe(Number.parseFloat(drawn.style.height));
   });
 
-  it.each([74, 76])('clips the south edge at y=%i against the page bar', (y) => {
-    const dispatch = vi.fn();
-    const { container, getByRole } = render(
-      <AffordanceLayer
-        render
-        affordances={[
-          { id: 'desktop:resize:s:a', kind: 'resize-y', rect: { x: 0, y, w: 90, h: 6, z: 30 } },
-          {
-            id: 'page:0',
-            kind: 'click',
-            rect: { x: 0, y: 80, w: 100, h: 20, z: 0 },
-            label: 'First page',
-          },
-        ]}
-        dispatch={dispatch}
-        store={new Store()}
-        hitPad={4}
-        keyStep={8}
-        tabStop
-        onActiveChange={() => {}}
-      />,
-    );
-    const edge = container.querySelector<HTMLElement>(
-      '[data-affordance-hit="desktop:resize:s:a"]',
-    )!;
-    expect(edge.style.width).toBe('90px');
-    expect(Number.parseFloat(edge.style.top) + Number.parseFloat(edge.style.height)).toBe(80);
-    fireEvent.click(getByRole('button', { name: 'First page' }));
-    expect(dispatch).toHaveBeenCalledWith({ affordanceId: 'page:0', kind: 'click', payload: {} });
-  });
+  it.each([
+    [74, 40, 80],
+    [76, 40, 80],
+    [76, 0, 86],
+  ])(
+    'clips the south edge at %i only for an occluding pager at depth %i',
+    (y, barDepth, edgeEnd) => {
+      const dispatch = vi.fn();
+      const { container, getByRole } = render(
+        <AffordanceLayer
+          render
+          affordances={[
+            { id: 'desktop:resize:s:a', kind: 'resize-y', rect: { x: 0, y, w: 90, h: 6, z: 30 } },
+            {
+              id: 'page:0',
+              kind: 'click',
+              rect: { x: 0, y: 80, w: 100, h: 20, z: barDepth },
+              label: 'First page',
+            },
+          ]}
+          dispatch={dispatch}
+          store={new Store()}
+          hitPad={4}
+          keyStep={8}
+          tabStop
+          onActiveChange={() => {}}
+        />,
+      );
+      const edge = container.querySelector<HTMLElement>(
+        '[data-affordance-hit="desktop:resize:s:a"]',
+      )!;
+      expect(edge.style.width).toBe('90px');
+      expect(Number.parseFloat(edge.style.top) + Number.parseFloat(edge.style.height)).toBe(
+        edgeEnd,
+      );
+      fireEvent.click(getByRole('button', { name: 'First page' }));
+      expect(dispatch).toHaveBeenCalledWith({ affordanceId: 'page:0', kind: 'click', payload: {} });
+    },
+  );
 
   it('retains mounted handle order after a suspended removal', async () => {
     const store = new Store();

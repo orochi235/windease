@@ -1,10 +1,10 @@
 import { type RefObject, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { childRectsForContainer } from '../../dnd/insertionIndex.js';
+import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { elementScale, type NodeId, type Rect, type View } from '../../index.js';
 import { composedParent } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
 import { useElementBinding } from '../useContainerLayout.js';
-import { closestInComposedTree } from './domFocusAdapter.js';
+import { closestInComposedTree, isVisibleFocusTarget } from './domFocusAdapter.js';
 import {
   GeometryConcealed,
   markFlowRect,
@@ -65,22 +65,29 @@ export function useFlowGeometry(
     const originY =
       isRoot || !selfOrigin ? (window?.scrollY ?? 0) : selfOrigin.y - (outer?.y ?? self.y - shiftY);
     const current = new Map<string, Rect>();
-    for (const child of childRectsForContainer(el)) {
+    for (const { id, element } of childElementsForContainer(el)) {
+      const box = element.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0 || !isVisibleFocusTarget(element)) continue;
       const rect = markFlowRect({
-        x: originX + child.rect.x,
-        y: originY + child.rect.y,
+        x: originX + box.x,
+        y: originY + box.y,
         z: 0,
-        w: child.rect.width,
-        h: child.rect.height,
+        w: box.width,
+        h: box.height,
       });
-      current.set(child.id, rect);
-      registry.rects.set(child.id, rect);
+      current.set(id, rect);
+      registry.rects.set(id, rect);
     }
+    let removed = false;
     for (const [id, rect] of published.current) {
-      if (!current.has(id) && registry.rects.get(id) === rect) registry.rects.delete(id);
+      if (!current.has(id) && registry.rects.get(id) === rect) {
+        registry.rects.delete(id);
+        removed = true;
+      }
     }
     published.current = current;
     registry.commit();
+    if (removed) queueMicrotask(() => registry.refreshFlowGeometry());
   }, [elementRef, registry, nodeId, isRoot, parentPlacesShell, viewX, viewY, viewScale, publishes]);
 
   const observeFlow = useMemo(() => {
@@ -88,6 +95,7 @@ export function useFlowGeometry(
     return (el: Element) => {
       el.addEventListener('scroll', measure, true);
       const win = el.ownerDocument.defaultView;
+      win?.addEventListener('resize', measure);
       const ancestors: EventTarget[] = win ? [win] : [];
       for (let parent = composedParent(el); parent; parent = composedParent(parent)) {
         ancestors.push(parent);
@@ -130,6 +138,7 @@ export function useFlowGeometry(
         ro?.disconnect();
         mutations?.disconnect();
         el.removeEventListener('scroll', measure, true);
+        win?.removeEventListener('resize', measure);
         for (const ancestor of ancestors) ancestor.removeEventListener('scroll', measure);
         let removed = false;
         for (const [id, rect] of published.current) {

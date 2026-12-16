@@ -20,10 +20,12 @@ import {
   trackReveal,
 } from '../index.js';
 import type { Store } from '../store/index.js';
+import { composedParent } from '../view-dom.js';
 import { CLICK_RESET, hitArea } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import {
   closestInComposedTree,
+  findInDomScope,
   findInFocusScope,
   isVisibleFocusTarget,
   visibleFocusWrapper,
@@ -67,7 +69,9 @@ function revealAndFocus(
   const view = doc.defaultView;
   // Showing the pane can synchronously remove its reveal control.
   const binding = closestInComposedTree(button, '.windease-focus-root') as HTMLElement | null;
-  const workspace = closestInComposedTree(button, '.windease-workspace');
+  const workspaceScope = closestInComposedTree(button, '.windease-workspace') as HTMLElement | null;
+  const workspace = store.getNodeTruth(id)?.membership === undefined ? workspaceScope : null;
+  const scope = binding ?? workspaceScope;
   show();
   if (
     store.getNodeTruth(id)?.lifecycle.state !== 'visible' ||
@@ -85,9 +89,11 @@ function revealAndFocus(
   let remaining = 10;
   let cancelled = false;
   let offStore: (() => void) | undefined;
+  let observer: MutationObserver | undefined;
   const cancel = () => {
     cancelled = true;
     offStore?.();
+    observer?.disconnect();
     if (frame !== undefined) view.cancelAnimationFrame(frame);
     doc.removeEventListener('focusin', onFocus, true);
     doc.removeEventListener('pointerdown', cancel, true);
@@ -99,6 +105,7 @@ function revealAndFocus(
   const retry = () => {
     if (cancelled || frame !== undefined) return;
     if (
+      scope?.isConnected === false ||
       store.focusedIdTruth !== selected ||
       store.getNodeTruth(id)?.lifecycle.state !== 'visible'
     ) {
@@ -115,8 +122,16 @@ function revealAndFocus(
     }
     if (!fallback) {
       const root = binding
-        ? (findInFocusScope(binding, rootSelector) ?? visibleFocusWrapper(binding, id))
-        : (workspace?.querySelector<HTMLElement>(rootSelector) ?? null);
+        ? (findInFocusScope(binding, rootSelector, isVisibleFocusTarget) ??
+          visibleFocusWrapper(binding, id))
+        : workspace &&
+          findInDomScope(
+            workspace,
+            rootSelector,
+            (candidate) =>
+              isVisibleFocusTarget(candidate) &&
+              closestInComposedTree(candidate, '.windease-workspace') === workspace,
+          );
       if (isVisibleFocusTarget(root)) {
         fallback = root;
         if (!root.hasAttribute('tabindex')) root.tabIndex = -1;
@@ -135,6 +150,15 @@ function revealAndFocus(
       });
     } else cancel();
   };
+  if (scope && view.MutationObserver) {
+    observer = new view.MutationObserver(() => {
+      if (!scope.isConnected) cancel();
+    });
+    const roots = new Set<Node>([doc]);
+    for (let node: Element | null = scope; node; node = composedParent(node))
+      roots.add(node.getRootNode());
+    for (const tree of roots) observer.observe(tree, { childList: true, subtree: true });
+  }
   doc.addEventListener('focusin', onFocus, true);
   doc.addEventListener('pointerdown', cancel, true);
   if (store.getNode(id)?.lifecycle.state !== 'visible') {
@@ -352,7 +376,7 @@ export function RevealHandle({
     (e: ReactKeyboardEvent<HTMLButtonElement>) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      revealWithKeyboard(e.currentTarget);
+      if (!press.current) revealWithKeyboard(e.currentTarget);
     },
     [revealWithKeyboard],
   );

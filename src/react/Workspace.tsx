@@ -14,7 +14,6 @@ import {
 import {
   arrangeWorkspace,
   dispatchWorkspaceSeam,
-  type LayoutEvent,
   type NodeId,
   type Rect,
   type Size,
@@ -26,8 +25,10 @@ import {
 import { isTraceEnabled, trace } from '../trace.js';
 import {
   borderBoxSize,
+  composedParent,
   contentRectMapper,
   elementScale,
+  establishesPositionedBlock,
   layoutContentPointIn,
   layoutOrigin,
 } from '../view-dom.js';
@@ -42,6 +43,7 @@ import { GeometryConcealed } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
 import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
+import type { ContainerLayout } from './useContainerLayout.js';
 
 type Register = (id: NodeId, el: HTMLElement | null) => void;
 type ZoomFrame = { id: NodeId; x: number; y: number; w: number; h: number };
@@ -305,21 +307,30 @@ function measure(
     // Overflow frames constrain the handle, while the full pane extent within
     // the workspace still determines the resize budget and starting size.
     let clip = budget;
-    const position = el.ownerDocument.defaultView?.getComputedStyle(el).position;
+    const view = el.ownerDocument.defaultView;
+    const position = view?.getComputedStyle(el).position;
     let containing = position === 'absolute' ? el.offsetParent : null;
+    let seekingFixedBlock = position === 'fixed';
     for (
-      let parent = el.parentElement;
+      let parent = composedParent(el);
       parent && parent !== wrapper;
-      parent = parent.parentElement
+      parent = composedParent(parent)
     ) {
+      if (!view || !(parent instanceof view.HTMLElement)) continue;
       if (parent === containing) containing = null;
+      if (seekingFixedBlock && view) {
+        const style = view.getComputedStyle(parent);
+        if (style.display !== 'contents' && establishesPositionedBlock(style))
+          seekingFixedBlock = false;
+      }
       const bounds = contentOf(parent);
-      // An absolute root can escape overflow below its containing block.
+      // A positioned root can escape overflow below its containing block.
+      const clipsRoot = !containing && !seekingFixedBlock;
       clip = clipBox(
         clip,
         bounds.padding,
-        bounds.paint || (!containing && bounds.clipX),
-        bounds.paint || (!containing && bounds.clipY),
+        bounds.paint || (clipsRoot && bounds.clipX),
+        bounds.paint || (clipsRoot && bounds.clipY),
       );
     }
     out.set(id, { ...rect, z: 0, scaleX, scaleY, clip });
@@ -374,6 +385,8 @@ function arrangementKey(store: Store, ids: readonly NodeId[]): string {
   return key;
 }
 
+let nextWorkspaceBinding = 0;
+
 /**
  * Seams, hiding and zoom for root zones the host lays out itself.
  *
@@ -399,6 +412,7 @@ export function Workspace({
   children,
 }: WorkspaceProps) {
   const store = useStore();
+  const owner = useMemo(() => ({ store, key: nextWorkspaceBinding++ }), [store]);
   const parentResizing = useContext(ResizeGestureContext);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [els, setEls] = useState<ReadonlyMap<NodeId, HTMLElement>>(() => new Map());
@@ -551,10 +565,13 @@ export function Workspace({
     return () => ro.disconnect();
   }, [els, remeasure, zoomId]);
 
-  const dispatch = useCallback(
-    (event: LayoutEvent, written?: Set<NodeId>) =>
-      dispatchWorkspaceSeam(latest.current, event, written),
-    [],
+  const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
+    (event, written, _held, permits) => {
+      if (latest.current.store === owner.store) {
+        dispatchWorkspaceSeam(latest.current, event, written, permits);
+      }
+    },
+    [owner],
   );
   const onActiveChange = useCallback((id: string | null) => setDragging(id !== null), []);
   const permitsBury = useCallback(
@@ -596,6 +613,7 @@ export function Workspace({
           >
             {children}
             <AffordanceLayer
+              key={owner.key}
               render={affordances}
               affordances={layout.affordances}
               clipHitArea={clipHitArea}

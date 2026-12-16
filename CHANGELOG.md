@@ -10,6 +10,9 @@ section below.
 
 ### Breaking changes
 
+- Navigation policies receive `from: NodeId | null` so they can accept or refuse
+  F6 and Shift+F6 before a pane has model focus.
+
 - `Store.setHints` accepts a typed `NodeHintsPatch`. Pass a `NodeHints` object
   directly, or set an individual hint to `undefined` to remove it.
 

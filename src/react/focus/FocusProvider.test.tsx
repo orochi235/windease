@@ -9,6 +9,7 @@ import { DragProvider } from '../dnd/DragProvider.js';
 import { Context, Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { FocusProvider, useFocusBinding } from './FocusProvider.js';
+import { placementScroll } from './placement-scroll.js';
 import { useFlowGeometry } from './useFlowGeometry.js';
 import { GeometryProvider, useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
 
@@ -286,6 +287,65 @@ it('observes a flow pane mounted later without changing Store membership', async
   }
 });
 
+it('keeps visible flow geometry when a second rendering of the same panes is hidden', async () => {
+  const store = makeStore();
+  let registry!: ReturnType<typeof useGeometryRegistry>;
+  function Capture() {
+    registry = useGeometryRegistry();
+    return null;
+  }
+  vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this.closest('[data-hidden-view]')) return new DOMRect();
+    return new DOMRect(60, 25, 40, 20);
+  });
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <Capture />
+        <FlowGeometryFixture>
+          <div data-node="b" />
+        </FlowGeometryFixture>
+        <div data-hidden-view="" style={{ display: 'none' }}>
+          <FlowGeometryFixture>
+            <div data-node="b" />
+          </FlowGeometryFixture>
+        </div>
+      </GeometryProvider>
+    </Provider>,
+  );
+  await act(async () => registry?.refreshFlowGeometry());
+  expect(registry?.rects.get('b')).toMatchObject({ x: 60, w: 40, h: 20 });
+});
+
+it('publishes positions changed by a viewport resize without any Store or React update', () => {
+  const store = makeStore();
+  let registry!: ReturnType<typeof useGeometryRegistry>;
+  let position = 60;
+  function Capture() {
+    registry = useGeometryRegistry();
+    return null;
+  }
+  vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(
+    () => new DOMRect(position, 20, 40, 20),
+  );
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <Capture />
+        <FlowGeometryFixture>
+          <div data-node="b" />
+        </FlowGeometryFixture>
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(registry?.rects.get('b')?.x).toBe(60);
+  position = 110;
+  act(() => window.dispatchEvent(new Event('resize')));
+  expect(registry?.rects.get('b')?.x).toBe(110);
+});
+
 /** Moving a node reparents its wrapper, which unmounts and remounts it. The
  *  adapter presents from a store subscription, and that runs before React
  *  commits — so the element it looks for may not be there yet. */
@@ -328,40 +388,51 @@ describe('FocusProvider — the caret across a remount', () => {
     },
   );
 
-  it('proposes Shift+Arrow order changes to the controlled container host', async () => {
-    const store = makeStore();
-    const commit = vi.fn();
-    const { container } = render(
-      <Provider store={store}>
-        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-          <GeometryProvider>
-            <DragProvider>
-              <FocusProvider>
-                <Container
-                  parentId={asNodeId('z')}
-                  chrome={() => null}
-                  viewport={{ w: 200, h: 100 }}
-                  onChildOrderChange={commit}
-                />
-              </FocusProvider>
-            </DragProvider>
-          </GeometryProvider>
-        </StrategyRegistryProvider>
-      </Provider>,
-    );
-    act(() => store.focusNode(asNodeId('a')));
-    const pane = container.querySelector<HTMLElement>('[data-node="a"]')!;
-    await waitFor(() => expect(document.activeElement).toBe(pane));
+  it.each([false, true])(
+    'proposes visible-target Shift+Arrow changes (hidden neighbor %s)',
+    async (hideNeighbor) => {
+      const store = makeStore();
+      const commit = vi.fn();
+      if (hideNeighbor) {
+        store.registerNode(createNode({ id: asNodeId('c'), parentId: asNodeId('z'), focus: true }));
+        store.showNode(asNodeId('c'));
+      }
+      const { container } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <GeometryProvider>
+              <DragProvider>
+                <FocusProvider>
+                  <Container
+                    parentId={asNodeId('z')}
+                    chrome={() => null}
+                    viewport={{ w: 200, h: 100 }}
+                    onChildOrderChange={commit}
+                  />
+                </FocusProvider>
+              </DragProvider>
+            </GeometryProvider>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      act(() => store.focusNode(asNodeId('a')));
+      const pane = container.querySelector<HTMLElement>('[data-node="a"]')!;
+      await waitFor(() => expect(document.activeElement).toBe(pane));
 
-    fireEvent.keyDown(pane, { key: 'ArrowRight', shiftKey: true });
+      if (hideNeighbor)
+        container.querySelector<HTMLElement>('[data-node="b"]')!.style.visibility = 'hidden';
+      fireEvent.keyDown(pane, { key: 'ArrowRight', shiftKey: true });
 
-    expect(commit).toHaveBeenCalledWith(['b', 'a'], {
-      movedId: 'a',
-      fromParentId: 'z',
-      toParentId: 'z',
-    });
-    expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(['a', 'b']);
-  });
+      expect(commit).toHaveBeenCalledWith(hideNeighbor ? ['b', 'c', 'a'] : ['b', 'a'], {
+        movedId: 'a',
+        fromParentId: 'z',
+        toParentId: 'z',
+      });
+      expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(
+        hideNeighbor ? ['a', 'b', 'c'] : ['a', 'b'],
+      );
+    },
+  );
 
   it('navigates across a focused gutter on the axis the gutter does not resize', async () => {
     const store = twoZoneStore();
@@ -458,6 +529,152 @@ describe('FocusProvider', () => {
     await act(async () => store.focusNode(asNodeId('b')));
     expect(inner.activeElement).toBe(inner.querySelector('[data-node="b"]'));
   });
+
+  it('finds a visible wrapper after an earlier hidden copy of the same pane', async () => {
+    const store = makeStore();
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <FocusProvider>
+            <div style={{ visibility: 'hidden' }}>
+              <div data-node="a" tabIndex={-1} />
+            </div>
+            <div data-node="a" tabIndex={-1} data-testid="visible" />
+          </FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await act(async () => store.focusNode(asNodeId('a')));
+    expect(document.activeElement).toBe(getByTestId('visible'));
+  });
+
+  it('updates the sole tab stop when a pane is CSS-hidden inside an open shadow root', async () => {
+    const store = makeStore();
+    store.focusNode(asNodeId('a'));
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <FocusProvider>
+              <div
+                ref={(element) => {
+                  element?.append(host);
+                }}
+              />
+              {createPortal(
+                <Container
+                  parentId={asNodeId('z')}
+                  chrome={() => null}
+                  viewport={{ w: 200, h: 100 }}
+                />,
+                shadow,
+              )}
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const a = shadow.querySelector<HTMLElement>('[data-node="a"]')!;
+    const b = shadow.querySelector<HTMLElement>('[data-node="b"]')!;
+    expect(a.tabIndex).toBe(0);
+    a.style.display = 'none';
+    await waitFor(() => expect(b.tabIndex).toBe(0));
+    expect(a.tabIndex).toBe(-1);
+  });
+
+  it('leaves an external caret alone after it moves while selected chrome is withheld', async () => {
+    const store = makeStore();
+    const strategies = { strip: stripStrategy as never };
+    const view = (show: boolean) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={strategies}>
+          <button type="button" data-testid="first-outer">
+            First
+          </button>
+          <button type="button" data-testid="second-outer">
+            Second
+          </button>
+          <FocusProvider>{show && <div data-node="b" tabIndex={-1} />}</FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { getByTestId, rerender } = render(view(false));
+    await act(async () => getByTestId('first-outer').focus());
+    await act(async () => store.focusNode(asNodeId('b')));
+    const toolbar = getByTestId('second-outer');
+    await act(async () => toolbar.focus());
+    rerender(view(true));
+    await act(async () => {});
+    expect(document.activeElement).toBe(toolbar);
+  });
+
+  it('does not reclaim focus from a nested provider in an open shadow root', async () => {
+    const outer = makeStore();
+    const inner = makeStore();
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const { getByTestId } = render(
+      <Provider store={outer}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <FocusProvider>
+            <div data-node="a" tabIndex={-1} data-testid="outer-pane" />
+            <div
+              ref={(element) => {
+                element?.append(host);
+              }}
+            />
+            {createPortal(
+              <Context.Provider value={inner}>
+                <FocusProvider>
+                  <div data-node="a" tabIndex={-1}>
+                    <input />
+                  </div>
+                </FocusProvider>
+              </Context.Provider>,
+              shadow,
+            )}
+          </FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await act(async () => getByTestId('outer-pane').focus());
+    const input = shadow.querySelector('input')!;
+    await act(async () => input.focus());
+    await act(async () => outer.setMeta(asNodeId('b'), { title: 'Updated' }));
+    expect(shadow.activeElement).toBe(input);
+    expect(outer.focusedIdTruth).toBe(asNodeId('a'));
+  });
+
+  it.each([false, true])(
+    'consults the navigation policy before the first F6 (shift %s)',
+    (shiftKey) => {
+      const policy = vi.fn(() => null);
+      const store = makeStore(new Store({ navigationPolicy: policy }));
+      const { getByRole } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <GeometryProvider>
+              <FocusProvider>
+                <button type="button">Start cycling</button>
+                <Container
+                  parentId={asNodeId('z')}
+                  chrome={() => null}
+                  viewport={{ w: 200, h: 100 }}
+                />
+              </FocusProvider>
+            </GeometryProvider>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      fireEvent.keyDown(getByRole('button'), { key: 'F6', shiftKey });
+      expect(policy).toHaveBeenCalledWith(
+        expect.objectContaining({ from: null, intent: shiftKey ? 'cyclePrev' : 'cycleNext' }),
+      );
+      expect(store.focusedIdTruth).toBeNull();
+    },
+  );
 
   it('tracks focus between panes in the same open shadow root', async () => {
     const store = makeStore();
@@ -836,4 +1053,23 @@ describe('FocusProvider', () => {
     // a blurs, b focuses. A feedback loop would keep adding pairs.
     expect(transitions).toBe(2);
   });
+});
+
+it('accounts for scrolling around a slotted absolute containing block', () => {
+  const shell = document.createElement('div');
+  const host = shell.appendChild(document.createElement('div'));
+  const shadow = host.attachShadow({ mode: 'open' });
+  const scroller = shadow.appendChild(document.createElement('div'));
+  scroller.appendChild(document.createElement('slot'));
+  const containing = host.appendChild(document.createElement('div'));
+  const pane = containing.appendChild(document.createElement('div'));
+  pane.style.position = 'absolute';
+  Object.defineProperty(pane, 'offsetParent', { value: containing });
+  scroller.scrollLeft = 37;
+  document.body.append(shell);
+  try {
+    expect(placementScroll(pane, shell)).toEqual({ x: 37, y: 0 });
+  } finally {
+    shell.remove();
+  }
 });

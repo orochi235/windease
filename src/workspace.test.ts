@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { captureSeam, commitBury, commitReveal } from './layout/seam-bury.js';
 import type { Rect } from './layout-types.js';
@@ -74,8 +74,16 @@ describe('workspace seam visibility', () => {
     const clipped = { ...initial, clips: new Map([[SIDE, rect(0, 0, 120, 400)]]) };
     expect(arrangeWorkspace(clipped).affordances).toEqual([]);
     expect(canCommitWorkspaceBury(clipped, handle.id, SIDE)).toBe(false);
-    dispatchWorkspaceSeam(clipped, drag(handle.id, 50));
+    const permits = vi.fn(() => true);
+    dispatchWorkspaceSeam(clipped, drag(handle.id, 50), undefined, permits);
+    expect(permits).toHaveBeenCalledExactlyOnceWith(undefined);
     expect(store.getNodeTruth(SIDE)?.hints?.size?.w).toBe(200);
+
+    dispatchWorkspaceSeam(partial, drag(handle.id, 50), undefined, permits);
+    expect(permits).toHaveBeenLastCalledWith(
+      expect.objectContaining({ rect: expect.objectContaining({ y: 100, h: 200 }) }),
+    );
+    expect(store.getNodeTruth(SIDE)?.hints?.size?.w).toBe(250);
   });
 
   it('does not produce a seam until both roots are shown', () => {

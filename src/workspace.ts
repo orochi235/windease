@@ -327,24 +327,29 @@ export function workspaceAffordanceClip(
   const beforeClip = input.clips?.get(seam.before);
   const afterClip = input.clips?.get(seam.after);
   if (!beforeClip && !afterClip) return undefined;
-  const before = beforeClip ?? input.rects.get(seam.before);
-  const after = afterClip ?? input.rects.get(seam.after);
+  const beforeRoot = input.rects.get(seam.before);
+  const afterRoot = input.rects.get(seam.after);
+  const before = beforeClip ?? beforeRoot;
+  const after = afterClip ?? afterRoot;
   if (!before || !after) return before ?? after;
   const clip = intersect(before, after);
-  // Separate clips can meet exactly at the seam. Keep the band on both
-  // sides of that shared edge while constraining its cross-axis extent.
+  // Separate frames can meet at the seam or leave a CSS gap. Bridge that gap
+  // only while each frame still exposes the edge facing the other root.
   const start = seam.axis;
   const length = start === 'x' ? 'w' : 'h';
   const beforeEnd = before[start] + before[length];
   const afterEnd = after[start] + after[length];
-  const shared = Math.max(before[start], after[start]);
   const center = rect[start] + rect[length] / 2;
   if (
     before[length] === 0 ||
     after[length] === 0 ||
     clip[length] > 0 ||
-    shared !== Math.min(beforeEnd, afterEnd) ||
-    Math.abs(shared - center) > 0.5
+    !beforeRoot ||
+    !afterRoot ||
+    beforeEnd < beforeRoot[start] + beforeRoot[length] - 0.5 ||
+    after[start] > afterRoot[start] + 0.5 ||
+    center < beforeEnd - 0.5 ||
+    center > after[start] + 0.5
   )
     return clip;
   const min = Math.min(before[start], after[start]);
@@ -581,7 +586,8 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
  * event while a root is zoomed, writes nothing.
  *
  * It reads the stored size before the measured one, so moves that arrive
- * faster than the host re-measures still accumulate.
+ * faster than the host re-measures still accumulate. A dispatch guard may
+ * refuse the live seam before it writes.
  *
  * @group Workspace
  */
@@ -589,21 +595,30 @@ export function dispatchWorkspaceSeam(
   input: WorkspaceInput,
   event: LayoutEvent,
   written?: Set<NodeId>,
+  permits?: (live: Affordance | undefined) => boolean,
 ): void {
   const read: Read = (id) => input.store.getNodeTruth(id);
-  if (event.kind !== 'drag' || zoomedOf(input, read) !== undefined) return;
+  if (event.kind !== 'drag' || zoomedOf(input, read) !== undefined) {
+    permits?.(undefined);
+    return;
+  }
   const seam = input.seams.find((s) => seamId(s) === event.affordanceId);
   if (
     !seam ||
     resizeLocked(read, seam, input, 'resize', (id) => input.store.isLocked(id, 'resize'))
   ) {
+    permits?.(undefined);
     return;
   }
   const { limits, geometries } = workspaceSizing(input, read);
   const raw = geometries.get(seam);
   const axis = limits.get(sizedOf(seam))?.[seam.axis];
   const g = raw && axis && constrainSeam(input, raw, axis, read);
-  if (!g) return;
+  if (!g) {
+    permits?.(undefined);
+    return;
+  }
+  if (permits && !permits(seamAffordance(input, g, read))) return;
   const delta = seam.axis === 'x' ? event.payload.dx : event.payload.dy;
   if (delta === undefined || Number.isNaN(delta)) {
     trace('workspace', `seam: ${event.affordanceId} drag delta ${delta} ignored`);

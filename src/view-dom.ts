@@ -22,6 +22,40 @@ export function composedParent(el: Element): Element | null {
   return root && 'host' in root ? (root as ShadowRoot).host : null;
 }
 
+/** Composed ancestry includes light-DOM content assigned into slots. */
+export function composedContains(parent: Element, child: Element): boolean {
+  for (let item: Element | null = child; item; item = composedParent(item)) {
+    if (item === parent) return true;
+  }
+  return false;
+}
+
+/** Whether an ancestor establishes the containing block for fixed descendants. */
+const POSITIONED_CONTAINING_PROPERTIES = [
+  'transform',
+  'perspective',
+  'filter',
+  'backdrop-filter',
+  'rotate',
+  'scale',
+  'translate',
+] as const;
+
+export function establishesPositionedBlock(style: CSSStyleDeclaration): boolean {
+  const changed = style.willChange?.split(',').map((value) => value.trim()) ?? [];
+  return (
+    POSITIONED_CONTAINING_PROPERTIES.some((property) => {
+      const value = style.getPropertyValue?.(property);
+      return (value && value !== 'none') || changed.includes(property);
+    }) ||
+    /\b(?:layout|paint|strict|content)\b/.test(style.contain ?? '') ||
+    changed.includes('contain') ||
+    style.contentVisibility === 'auto' ||
+    style.contentVisibility === 'hidden' ||
+    changed.includes('content-visibility')
+  );
+}
+
 /** Inline HTML boxes normally ignore transforms and declared width/height. */
 export function isOrdinaryInline(el: Element, style: CSSStyleDeclaration): boolean {
   return (
