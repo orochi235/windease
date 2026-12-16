@@ -79,6 +79,21 @@ test.describe('desktop minimize', () => {
       .toMatchObject({ x: before.x, y: before.y, w: before.w, h: 28 });
   });
 
+  test('keyboard focus raises the window and names its minimize and restore controls', async ({
+    page,
+  }) => {
+    await openStory(page, SHADE);
+    const toggle = page.getByRole('button', { name: 'Minimize win-1' });
+    const rect = await settledBox(toggle);
+    const point = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+    expect(await hitAt(page, point)).toBe('win-3');
+    await toggle.focus();
+    await expect(toggle).toBeFocused();
+    await expect.poll(() => hitAt(page, point)).toBe('win-1');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Restore win-1' })).toBeFocused();
+  });
+
   test('the shaded window retains keyboard focus when its control raises it', async ({ page }) => {
     await openStory(page, SHADE);
     const window = node(page, 'win-1');
@@ -266,6 +281,30 @@ test.describe('desktop behavior keys', () => {
       left: el.scrollLeft,
     }));
     expect(extent).toEqual({ over: 0, left: 0 });
+  });
+
+  test('the clipped desktop omits off-screen window controls and explains the active behavior', async ({
+    page,
+  }) => {
+    await openStory(page, `${BEHAVIOR}&arg-overflowMode=clip&arg-drag=false&arg-minimize=icon`);
+    await expect(page.locator('[data-affordance-hit$=":win-3"]')).toHaveCount(0);
+    await expect(page.locator('[data-affordance-hit^="desktop:drag:"]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'minimize win-1' })).toBeVisible();
+    const hint = page.locator('.desktop-hint');
+    await expect(hint).toContainText('Moving windows is disabled.');
+    await expect(hint).toContainText('Minimize sends the window to the icon shelf.');
+  });
+
+  test('focus cannot scroll to an out-of-frame cascade window in clip mode', async ({ page }) => {
+    await openStory(page, `${BEHAVIOR}&arg-overflowMode=clip&arg-wrap=false`);
+    for (let i = 0; i < 12; i++) await page.getByTestId('add-window').click();
+    const scroller = page.getByTestId('desktop-scroller');
+    await expect(node(page, 'new-12')).toBeAttached();
+    await expect(page.locator('[data-affordance-hit$=":new-12"]')).toHaveCount(0);
+    await scroller.evaluate((el) => {
+      el.scrollTop = 500;
+    });
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
   });
 
   test('the minimize box rolls a window up and back down', async ({ page }) => {
@@ -464,6 +503,16 @@ test.describe('desktop raise policy', () => {
       await expect.poll(() => hitAt(page, p)).toBe('win-1');
     });
   }
+
+  test('counter controls retain a window-specific name while their count changes', async ({
+    page,
+  }) => {
+    await openStory(page, RAISE);
+    const press = page.getByRole('button', { name: 'Increment counter for win-2' });
+    await expect(press).toHaveAccessibleDescription('0 presses');
+    await press.click();
+    await expect(press).toHaveAccessibleDescription('1 press');
+  });
 
   test('switching the live raise policy preserves window counters and updates how windows raise', async ({
     page,

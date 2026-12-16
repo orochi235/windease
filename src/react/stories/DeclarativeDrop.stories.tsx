@@ -99,6 +99,7 @@ function Tabs({ id, children }: { id: NodeId; children: ReactNode }) {
       <div
         className="dd-tabs"
         role="tablist"
+        aria-label={`Stacked panes: ${tabs.map((tab) => tab.title).join(', ')}`}
         onKeyDown={(event) => {
           if (tabs.length === 0) return;
           const selected = tabs.findIndex((tab) => tab.id === activeId);
@@ -291,16 +292,16 @@ export const DropIntent: Story = () => {
           <div className="dd-prose">
             <p>
               A <code>&lt;Zone&gt;</code> displays the store's panes and nested groups through{' '}
-              <code>renderImperative</code>. Drag a pane by its header onto a{' '}
-              <b>left or right seam</b> to insert it there, onto a pane's <b>middle</b> to stack the
-              two into tabs, or onto its <b>top or bottom edge</b> to split that slot.
+              <code>renderImperative</code>. Drag a pane by its header. In the horizontal shelf,
+              drop at a <b>left or right seam</b> to insert, at the <b>top or bottom edge</b> to
+              split, or in the <b>middle</b> to stack the panes into tabs. Inside a vertical group,
+              use the top or bottom seam to insert and the left or right edge to split.
             </p>
             <p>
-              Hold the drag rather than releasing it and the shelf shows what the drop would do: the
-              row opens a gap at the seam you are over, and on an edge the hovered pane shrinks to
-              the half it will actually get, with the shaded band on the half the dragged pane
-              takes. <code>element</code> shades without shrinking; <code>none</code> leaves the
-              drawing to you.
+              An insert preview opens a gap at the seam. The <code>splitPreview</code> setting
+              controls split previews: <code>layout</code> shrinks the hovered pane to its future
+              size and shades the incoming half, <code>element</code> shades without shrinking, and{' '}
+              <code>none</code> hides the split preview.
             </p>
           </div>
         </DragProvider>

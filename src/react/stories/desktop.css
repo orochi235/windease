@@ -90,7 +90,7 @@
 
 /* 'clip' reports no overflow, so nothing grows; the clipping itself is the host's. */
 .desktop-scroller--clip {
-  overflow: hidden;
+  overflow: clip;
 }
 
 .desktop-surface {

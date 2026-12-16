@@ -100,12 +100,18 @@ test('samples the final pointer position from release', async ({ page }) => {
   await page.mouse.move(start.x + 20, start.y);
   await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBe(before + 20);
 
-  await handle.evaluate(
+  const runningTransitions = await handle.evaluate(
     (element, { x, y }) => {
       const pointerId = Number(element.getAttribute('data-tested-pointer'));
+      const pane = document.querySelector('[data-node="cs-files"]')!;
+      const transitions = () =>
+        pane.getAnimations().filter((animation) => animation instanceof CSSTransition).length;
       element.dispatchEvent(
         new PointerEvent('pointerup', { bubbles: true, pointerId, clientX: x, clientY: y }),
       );
+      return new Promise<number>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(transitions())));
+      });
     },
     { x: start.x + 45, y: start.y },
   );
@@ -113,6 +119,96 @@ test('samples the final pointer position from release', async ({ page }) => {
 
   await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBe(before + 45);
   await expect(handle).not.toHaveAttribute('data-grip-active', '');
+  expect(runningTransitions).toBe(0);
+});
+
+test('a held grip cannot close a pane that another grip grows again', async ({ page }) => {
+  await openStory(page, STORY);
+  await pushPast(page, 'files', 40);
+  await expect(grip(page, 'files')).toHaveAttribute('data-grip-armed', '');
+
+  const other = grip(page, 'editor');
+  const before = await attr(page, 'editor', 'aria-valuenow');
+  await other.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => attr(page, 'editor', 'aria-valuenow')).toBeGreaterThan(before);
+
+  await page.mouse.up();
+  await expect(readout(page)).toHaveText('Files, Editor, Terminal');
+});
+
+test('a release in the same task as a move uses the updated clamp and closes the pane', async ({
+  page,
+}) => {
+  await openStory(page, STORY);
+  const handle = grip(page, 'files');
+  const start = centerOf(await settledBox(handle));
+  await handle.evaluate((element) => {
+    element.addEventListener(
+      'pointerdown',
+      (event) => {
+        element.setAttribute('data-pointer', String((event as PointerEvent).pointerId));
+      },
+      { once: true },
+    );
+  });
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await handle.evaluate((element, { x, y }) => {
+    const pointerId = Number(element.getAttribute('data-pointer'));
+    const sample = (type: string, clientX: number) =>
+      element.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerId,
+          pointerType: 'mouse',
+          clientX,
+          clientY: y,
+          buttons: type === 'pointermove' ? 1 : 0,
+        }),
+      );
+    sample('pointermove', x + 156);
+    sample('pointerup', x + 186);
+  }, start);
+  await page.mouse.up();
+  await expect(readout(page)).toHaveText('Files, Terminal');
+});
+
+test('releasing only the primary mouse button ends seam input', async ({ page }) => {
+  await openStory(page, STORY);
+  const handle = grip(page, 'files');
+  const start = centerOf(await settledBox(handle));
+  const value = await attr(page, 'files', 'aria-valuenow');
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.up();
+  await page.mouse.move(start.x + 208, start.y);
+  await page.mouse.up({ button: 'right' });
+  await expect(handle).not.toHaveAttribute('data-grip-active', '');
+  await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBe(value);
+  await expect(readout(page)).toHaveText('Files, Editor, Terminal');
+});
+
+test('Home and End reach the endpoints, and removing the focused seam hands off focus', async ({
+  page,
+}) => {
+  await openStory(page, STORY);
+  const handle = grip(page, 'files');
+  await handle.focus();
+  const max = await attr(page, 'files', 'aria-valuemax');
+  await page.keyboard.press('End');
+  await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBe(max);
+  const min = await attr(page, 'files', 'aria-valuemin');
+  await page.keyboard.press('Home');
+  await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBe(min);
+  await expect(handle).not.toHaveAttribute('data-grip-armed', '');
+
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+  await expect(handle).toHaveAttribute('data-grip-armed', '');
+  await page.keyboard.press('Enter');
+  await expect(readout(page)).toHaveText('Editor, Terminal');
+  await expect(grip(page, 'editor')).toBeFocused();
 });
 
 test('names both panes of each custom separator', async ({ page }) => {
