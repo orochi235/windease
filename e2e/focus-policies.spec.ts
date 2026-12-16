@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { boxOf, openStory } from './fixtures.js';
+import { boxOf, openStory, settledBox } from './fixtures.js';
 
 /**
  * `successorPolicy` and `navigationPolicy` both decide where the caret goes,
@@ -73,9 +73,9 @@ test.describe('navigationPolicy', () => {
   test('keeps the whole comparison visible at a 768 pixel viewport', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 780 });
     await openStory(page, `${NAVIGATION}&mode=preview`);
-    const builtIn = await boxOf(board(page, 'builtin'));
+    const builtIn = await settledBox(board(page, 'builtin'));
     const custom = board(page, 'custom');
-    const customBox = await boxOf(custom);
+    const customBox = await settledBox(custom);
     expect(customBox.y).toBeGreaterThan(builtIn.y);
     expect(customBox.x + customBox.width).toBeLessThanOrEqual(768);
     await custom.getByLabel('Alpha', { exact: true }).click();
