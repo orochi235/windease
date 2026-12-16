@@ -25,10 +25,13 @@ Tasks 4–6 are coded and committed there. **Before Task 7, two things must be t
 
 1. The whole suite is green on the branch: `onto test` from the worktree, no test edited. Its first run failed
    typecheck on one cast in `write.ts`, since fixed; no tests had run by then. Use `set -o pipefail` if piping it.
-2. The Task 4 baseline is recorded at the top of `src/store.bench.ts` (three medians, node, commit). It must be measured
-   on the Task 4 commit (`git log --grep 'rollback oracle'`), not a later one. The job is `windease-transactions-bench`,
-   run with `onto do --solo`, which waits for a node with no other job; if it was lost, launch it again from a detached
-   checkout of that commit. Benchmarks and runs of several test files are refused on this machine.
+2. The Task 4 baseline is recorded at the top of `src/store.bench.ts` (three medians, node, commit). Run it from
+   `.worktrees/transactions-base`, a detached checkout of Task 4's code whose benchmarks print medians, with
+   `onto do --solo --task windease-transactions-bench … --project node src/store.bench.ts`. The first run was thrown
+   away: a queued onto job syncs the tree when it starts, not when it is launched, so it measured Task 6's code. For
+   the same reason, leave `.worktrees/transactions` alone while a job launched from it is queued. vitest warns that its
+   module runner adds overhead to each imported call, so compare only runs made this same way. Benchmarks and runs of
+   several test files are refused on this machine.
 
 Then Task 7, the breaking switch. Choices made while building, not in the plan:
 
