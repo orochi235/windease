@@ -100,7 +100,8 @@ function useZoneStore(
       );
       s.showNode(LEGEND_ID);
     };
-    if (layer !== undefined) registerLegend();
+    const compareLayers = layer !== undefined && (snap !== 'fill' || layer);
+    if (compareLayers) registerLegend();
     for (let i = 0; i < 4; i++) {
       const id = asNodeId(`panel-${i + 1}`);
       s.registerNode(
@@ -114,7 +115,7 @@ function useZoneStore(
       );
       s.showNode(id);
     }
-    if (layer === undefined) registerLegend();
+    if (!compareLayers) registerLegend();
     else {
       s.registerNode(
         createNode({
@@ -282,7 +283,7 @@ TopLayer.args = { ...HandleBand.args, layer: true };
 
 /** `snap: 'fill'`, as FancyZones does it: a dropped legend fills the pane under the pointer. */
 export const SnapFill: Story<Args> = (args) => <FloatingZone {...args} />;
-SnapFill.args = { ...HandleBand.args, snap: 'fill' };
+SnapFill.args = { ...HandleBand.args, snap: 'fill', layer: false };
 
 /** The panes' span seams belong to the grid under the legend, and drag through to it. */
 export const ResizableTiles: Story<Args> = (args) => <FloatingZone {...args} />;

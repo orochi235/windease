@@ -42,6 +42,7 @@ test.describe("floating snap: 'fill'", () => {
     page,
   }) => {
     await openStory(page, `${STORY}&arg-layer=true`);
+    await expect(page.locator('[data-node="legend-reference"]')).toBeVisible();
     await dropOnPane(page, 1);
     const add = page.getByTestId('add-pane');
     await add.click();

@@ -56,11 +56,6 @@
   overflow: auto;
 }
 
-.floating-legend--fill .floating-legend__button {
-  flex: none;
-  order: -1;
-}
-
 .floating-legend--reference {
   padding: 8px;
   border-color: #92400e;
@@ -75,4 +70,9 @@
   border-radius: 4px;
   background: #f8fafc;
   cursor: pointer;
+}
+
+.floating-legend--fill .floating-legend__button {
+  flex: none;
+  order: -1;
 }
