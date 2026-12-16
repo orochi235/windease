@@ -328,6 +328,7 @@ export function forwardInner<TState, TInner>(
       return canAccept.call(inner, items({ items: all, options: o, state }), options(o), {
         ...(state !== undefined ? { state: unwrap(state) } : {}),
         ...(context?.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
+        ...(context?.reorder !== undefined ? { reorder: context.reorder } : {}),
       });
     };
   }

@@ -18,6 +18,8 @@ export interface GestureOptions<T> {
   permits?: (target: T) => boolean;
   /** Carry the gesture out synchronously on release while it is still active. */
   commit: (target: T) => void;
+  /** Allow a commit that performs its own admission to honor cancellation before it writes. */
+  interruptibleCommit?: boolean;
   /** Make the commit one undo step. A `label` that answers undefined for a
    *  target leaves the commit to be one already, through the store call it
    *  makes, whose own label then stands. */
@@ -72,6 +74,8 @@ export class Gesture<T> {
   private current: GestureState<T> = IDLE;
   private generation = 0;
   private releasing: number | null = null;
+  private committing = false;
+  private ending = false;
   private reportedArm: T | null = null;
   private readonly listeners = new Set<(state: GestureState<T>) => void>();
 
@@ -91,8 +95,8 @@ export class Gesture<T> {
 
   begin(): boolean {
     const { name, refuse } = this.options;
-    if (this.current.active) {
-      trace('dnd', `${name}: begin refused (already active)`);
+    if (this.current.active || this.ending) {
+      trace('dnd', `${name}: begin refused (active or ending)`);
       return false;
     }
     const previousGeneration = this.generation;
@@ -166,42 +170,48 @@ export class Gesture<T> {
     let committed = false;
     this.releasing = generation;
     try {
-      const label = undo?.label(target);
-      const targetNow = () => {
-        const current = this.current;
-        const armed = current.armed;
-        if (!this.isCurrent(generation) || armed === null || !same(target, armed)) return;
-        if (this.current === current && this.releasing === generation && !committed) {
-          return { current, armed };
+      const prepare = (previous?: { armed: T; label: string | undefined }) => {
+        // Permission and label callbacks can refresh an equivalent target.
+        // Admit and label the same stable offer, or abandon a release that
+        // keeps replacing itself.
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const current = this.current;
+          const armed = current.armed;
+          if (!this.isCurrent(generation) || armed === null || !same(target, armed)) return;
+          if (this.releasing !== generation || committed || this.current !== current) return;
+          this.reportArm(current);
+          if (this.current !== current) continue;
+          const allowed = !permits || permits(armed);
+          if (this.current !== current) continue;
+          if (!allowed) return;
+          const label = previous?.armed === armed ? previous.label : undo?.label(armed);
+          if (this.current === current) return { current, armed, label };
         }
       };
-      const apply = (): undefined => {
-        const attempt = targetNow();
-        if (!attempt) return;
+      const apply = (attempt: NonNullable<ReturnType<typeof prepare>>): undefined => {
         const { current, armed } = attempt;
-        this.reportArm(current);
-        if (this.current !== current || this.releasing !== generation) return;
-        if (permits && !permits(armed)) return;
-        if (this.current !== current || this.releasing !== generation) return;
         trace('dnd', `${name}: commit ${this.show(armed)}`);
-        if (this.current !== current || this.releasing !== generation) return;
+        if (this.current !== current || this.releasing !== generation || committed) return;
+        this.committing = true;
         runSynchronous('Gesture.commit', () => commit(armed));
         committed = true;
       };
-      if (undo && label !== undefined) {
-        // A refused release has no edit to bracket. Check again inside the
-        // transaction, where its observers may have changed the target.
-        const attempt = targetNow();
-        if (
-          attempt &&
-          (!permits || permits(attempt.armed)) &&
-          this.current === attempt.current &&
-          this.releasing === generation
-        ) {
-          runSynchronous('Gesture.undo.transact', () => undo.transact(apply, label));
-        }
-      } else apply();
+      const attempt = prepare();
+      if (attempt) {
+        const { label } = attempt;
+        if (undo && label !== undefined) {
+          // Revalidate after transaction.begin. An equivalent offer whose
+          // label changed cannot commit under the transaction already open.
+          runSynchronous('Gesture.undo.transact', () =>
+            undo.transact(() => {
+              const settled = prepare(attempt);
+              if (settled?.label === label) return apply(settled);
+            }, label),
+          );
+        } else apply(attempt);
+      }
     } catch (error) {
+      this.committing = false;
       try {
         this.finishRelease(generation, 'cancel', 'commit threw');
       } catch (cleanupError) {
@@ -209,6 +219,7 @@ export class Gesture<T> {
       }
       throw error;
     }
+    this.committing = false;
     const endedAsCommit = committed && this.isCurrent(generation);
     this.finishRelease(
       generation,
@@ -228,7 +239,7 @@ export class Gesture<T> {
   }
 
   cancel(reason: string): void {
-    if (!this.current.active) return;
+    if (!this.current.active || (this.committing && !this.options.interruptibleCommit)) return;
     this.end('cancel', reason);
   }
 
@@ -236,6 +247,7 @@ export class Gesture<T> {
     const wasArmed = this.current.armed !== null || this.reportedArm !== null;
     this.reportedArm = null;
     this.current = IDLE;
+    this.ending = true;
     const generation = this.generation;
     if (how === 'cancel') trace('dnd', `${this.options.name}: cancel (${reason})`);
     try {
@@ -246,6 +258,7 @@ export class Gesture<T> {
           trace('dnd', `${this.options.name}: onEnd rejected`, error),
         );
       } finally {
+        this.ending = false;
         if (this.generation === generation) this.notify(IDLE);
       }
     }

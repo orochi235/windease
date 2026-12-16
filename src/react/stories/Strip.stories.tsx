@@ -2,7 +2,14 @@ export default { title: 'Strip' };
 
 import type { Story } from '@ladle/react';
 import { useId, useMemo, useRef, useState } from 'react';
-import { asNodeId, createNode, Store, stackStrategy, stripStrategy } from '../../index.js';
+import {
+  asNodeId,
+  createNode,
+  type Node,
+  Store,
+  stackStrategy,
+  stripStrategy,
+} from '../../index.js';
 import {
   type ChromeMap,
   Container,
@@ -10,6 +17,7 @@ import {
   StrategyRegistryProvider,
   useStack,
 } from '../index.js';
+import { useLayoutContext } from '../LayoutContext.js';
 import './windease.css';
 import './strip.css';
 import { shareLabel } from './share-label.js';
@@ -348,21 +356,21 @@ function makeStepStore(): Store {
   return s;
 }
 
-const stepChrome: ChromeMap = {
-  panel: ({ node }) => {
-    const w = (node.membership?.placement?.size as { w?: number } | undefined)?.w;
-    const cols = w === undefined ? undefined : Math.floor(w / CELL);
-    const spare = w === undefined ? 0 : w % CELL;
-    return (
-      <div className="windease-panel">
-        <header className="windease-panel__title">{String(node.meta?.title ?? node.id)}</header>
-        <span className="strip-readout" data-cols={cols}>
-          {cols === undefined ? 'fill' : `${cols} cols${spare ? ` + ${spare}px` : ''}`}
-        </span>
-      </div>
-    );
-  },
-};
+function StepPane({ node }: { node: Node }) {
+  const w = useLayoutContext().placements.get(node.id)?.w;
+  const cols = w === undefined ? undefined : Math.floor(w / CELL);
+  const spare = w === undefined ? 0 : Number((w % CELL).toFixed(2));
+  return (
+    <div className="windease-panel">
+      <header className="windease-panel__title">{String(node.meta?.title ?? node.id)}</header>
+      <span className="strip-readout" data-cols={cols}>
+        {cols === undefined ? '' : `${cols} cols${spare ? ` + ${spare}px` : ''}`}
+      </span>
+    </div>
+  );
+}
+
+const stepChrome: ChromeMap = { panel: ({ node }) => <StepPane node={node} /> };
 
 /**
  * Panes sized in 12px cells, the way tmux sizes in characters. A seam drag
@@ -468,7 +476,7 @@ function ZoomStackTabs({ prefix }: { prefix: string }) {
           id={`${prefix}-tab-${id}`}
           type="button"
           role="tab"
-          aria-controls={`${prefix}-panel-${id}`}
+          aria-controls={id === activeId ? `${prefix}-panel-${id}` : undefined}
           aria-selected={id === activeId}
           tabIndex={id === activeId ? 0 : -1}
           onClick={() => activate(id)}
@@ -617,11 +625,18 @@ const stickyChrome: ChromeMap = {
  */
 export const StickyTabs: Story = () => {
   const store = useMemo(makeStickyStore, []);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLElement | null>(null);
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div ref={scrollRef} className="strip-scroller" data-testid="sticky-scroller">
+        <section
+          ref={scrollRef}
+          className="strip-scroller"
+          data-testid="sticky-scroller"
+          aria-label="Scrollable tabs"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need a tab stop to scroll the region.
+          tabIndex={0}
+        >
           <Container
             parentId={STICKY_ZONE}
             chrome={stickyChrome}
@@ -629,7 +644,7 @@ export const StickyTabs: Story = () => {
             scrollRef={scrollRef}
             className="windease-zone"
           />
-        </div>
+        </section>
         <p className="strip-hint">
           Scroll the tab bar sideways. <b>mail</b> and <b>chat</b> set <code>placement.sticky</code>
           , so they hold at the start while the pages slide under them. The strategy never sees the
@@ -701,14 +716,20 @@ export const OversizedFirstPane: Story = () => {
             </select>
           </label>
         </div>
-        <div className="strip-oversize-scroller" data-testid="oversize-scroller">
+        <section
+          className="strip-oversize-scroller"
+          data-testid="oversize-scroller"
+          aria-label="Oversized pane"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need a tab stop to scroll the region.
+          tabIndex={0}
+        >
           <Container
             parentId={OVERSIZE_ZONE}
             chrome={chrome}
             viewport={{ w: 260, h: 240 }}
             className="windease-zone"
           />
-        </div>
+        </section>
       </StrategyRegistryProvider>
     </Provider>
   );

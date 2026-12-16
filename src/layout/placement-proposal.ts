@@ -1,9 +1,14 @@
 import type { PlacementProposal } from '../layout-types.js';
+import type { NodeId } from '../node.js';
 
 /** Groups required holding writes with the operation they make safe. */
 export const APPLY_ATOMIC_PLACEMENT = Symbol('applyAtomicPlacement');
 
+/** A move gesture must still be permitted when deferred writes begin. */
+export const REQUIRES_UNLOCKED_MOVE = Symbol('requiresUnlockedMove');
+
 export type AtomicPlacementProposals = readonly PlacementProposal[] & {
+  [REQUIRES_UNLOCKED_MOVE]?: NodeId;
   [APPLY_ATOMIC_PLACEMENT]?: (write: () => void) => void;
 };
 

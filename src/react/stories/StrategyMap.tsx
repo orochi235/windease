@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { runStrategyForContainer } from '../../layout-node-adapter.js';
+import { projectContainerChildren, runStrategyForContainer } from '../../layout-node-adapter.js';
 import type { Rect, Size } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
+import { strategyOptions } from '../../same-config.js';
 import type { Store } from '../../store/index.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
@@ -30,46 +31,77 @@ interface Box {
   label?: string;
 }
 
+export type MapContentInsets = Readonly<
+  Record<string, { top: number; right: number; bottom: number; left: number }>
+>;
+
+function clipTo(rect: Rect, clip: Rect): Rect | undefined {
+  const x = Math.max(rect.x, clip.x);
+  const y = Math.max(rect.y, clip.y);
+  const w = Math.min(rect.x + rect.w, clip.x + clip.w) - x;
+  const h = Math.min(rect.y + rect.h, clip.y + clip.h) - y;
+  if (w > 0 && h > 0) return { ...rect, x, y, w, h };
+}
+
 /** Every node's rect in root coordinates, laying each container out at the rect its parent gave it. */
 function mapTree(
   store: Store,
   rootId: NodeId,
   viewport: Size,
   registry: ReturnType<typeof useOptionalStrategyRegistry>,
+  contentInsets: MapContentInsets | undefined,
 ): Box[] {
   const out: Box[] = [];
-  const visit = (id: NodeId, at: Rect, depth: number) => {
+  const visit = (id: NodeId, at: Rect, depth: number, clip?: Rect) => {
     const node = store.getNode(id);
-    if (!node) return;
+    const visible = clip ? clipTo(at, clip) : at;
+    if (!node || !visible) return;
     const c = node.container;
     if (!c) {
-      out.push({ id, rect: at, depth });
+      out.push({ id, rect: visible, depth });
       return;
     }
-    const config = (c.config ?? {}) as Record<string, unknown>;
+    const config = strategyOptions(c.config);
     const detail = ['axis', 'cols', 'rows', 'maxCols', 'maxRows', 'resizeMode', 'overflowMode']
       .filter((k) => config[k] !== undefined)
       .map((k) => `${k} ${String(config[k])}`)
       .join(', ');
     out.push({
       id,
-      rect: at,
+      rect: visible,
       depth,
       strategy: c.strategyId,
       label: detail ? `${c.strategyId} · ${detail}` : c.strategyId,
     });
     const strategy = registry?.get(c.strategyId);
     if (!strategy) return;
-    const state = c.state ?? strategy.initialState?.([], config);
+    const inset = contentInsets?.[id];
+    const content = inset
+      ? {
+          ...at,
+          x: at.x + inset.left,
+          y: at.y + inset.top,
+          w: Math.max(0, at.w - inset.left - inset.right),
+          h: Math.max(0, at.h - inset.top - inset.bottom),
+        }
+      : at;
+    const clipsChildren = config.overflowMode === 'clip';
+    const childClip =
+      clipsChildren && clip ? clipTo(content, clip) : clipsChildren ? content : clip;
+    if (clipsChildren && !childClip) return;
     let result: ReturnType<typeof runStrategyForContainer>;
     try {
-      result = runStrategyForContainer(store, id, { w: at.w, h: at.h }, strategy, state);
+      const state =
+        c.state !== undefined
+          ? c.state
+          : strategy.initialState?.(projectContainerChildren(store, id).items, config);
+      result = runStrategyForContainer(store, id, { w: content.w, h: content.h }, strategy, state);
     } catch {
       return;
     }
     const children = [...result.placements].sort(([, a], [, b]) => a.z - b.z);
     for (const [childId, r] of children) {
-      visit(childId, { ...r, x: at.x + r.x, y: at.y + r.y }, depth + 1);
+      visit(childId, { ...r, x: content.x + r.x, y: content.y + r.y }, depth + 1, childClip);
     }
   };
   visit(rootId, { x: 0, y: 0, z: 0, w: viewport.w, h: viewport.h }, 0);
@@ -81,15 +113,23 @@ function mapTree(
  * strategy that places its children, every pane a plain box. Laid out
  * headlessly from the store, so it redraws as the example changes.
  */
-export function StrategyMap({ rootId, viewport }: { rootId: string; viewport: Size }) {
+export function StrategyMap({
+  rootId,
+  viewport,
+  contentInsets,
+}: {
+  rootId: string;
+  viewport: Size;
+  contentInsets?: MapContentInsets | undefined;
+}) {
   const store = useStore();
   const registry = useOptionalStrategyRegistry();
   const [tick, setTick] = useState(0);
   useEffect(() => store.subscribe(() => setTick((t) => t + 1)), [store]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is the store-changed signal.
   const boxes = useMemo(
-    () => mapTree(store, asNodeId(rootId), viewport, registry),
-    [store, rootId, viewport.w, viewport.h, registry, tick],
+    () => mapTree(store, asNodeId(rootId), viewport, registry, contentInsets),
+    [store, rootId, viewport.w, viewport.h, registry, contentInsets, tick],
   );
   const used = [...new Set(boxes.flatMap((b) => (b.strategy ? [b.strategy] : [])))];
   let left = 0;
@@ -121,10 +161,13 @@ export function StrategyMap({ rootId, viewport }: { rootId: string; viewport: Si
   const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
   const labels = [...containers]
     .sort((a, b) => b.depth - a.depth)
-    .map((box) => {
-      const text = box.label ?? '';
-      const fits = (box.rect.w * 0.92) / Math.max(text.length * 0.6, 1);
-      const size = Math.max(Math.min(14 / scale, fits), 9 / scale);
+    .flatMap((box) => {
+      const full = box.label ?? '';
+      const fitsText = (text: string) => (box.rect.w * 0.92) / Math.max(text.length * 0.6, 1);
+      const text = fitsText(full) < 9 / scale ? (box.strategy ?? '') : full;
+      const fits = fitsText(text);
+      const size = Math.min(14 / scale, fits);
+      if (size < 9 / scale) return [];
       const halfW = (text.length * 0.6 * size) / 2;
       const line = size * 1.3;
       const cx = box.rect.x + box.rect.w / 2;
@@ -139,7 +182,7 @@ export function StrategyMap({ rootId, viewport }: { rootId: string; viewport: Si
         y = cy + Math.ceil(step / 2) * line * (step % 2 ? 1 : -1);
       }
       placed.push({ x0: cx - halfW, x1: cx + halfW, y0: y - line / 2, y1: y + line / 2 });
-      return { box, x: cx, y, size };
+      return [{ box, text, x: cx, y, size }];
     });
   // Text and its outline can extend beyond a shallow or narrow diagram.
   const outline = 2 / scale;
@@ -178,7 +221,7 @@ export function StrategyMap({ rootId, viewport }: { rootId: string; viewport: Si
             <title>{b.label ? `${b.id}: ${b.label}` : b.id}</title>
           </rect>
         ))}
-        {labels.map(({ box, x, y, size }) => (
+        {labels.map(({ box, text, x, y, size }) => (
           <text
             key={box.id}
             className="strategy-map__label"
@@ -190,7 +233,7 @@ export function StrategyMap({ rootId, viewport }: { rootId: string; viewport: Si
             textAnchor="middle"
             dominantBaseline="central"
           >
-            {box.label}
+            {text}
           </text>
         ))}
       </svg>

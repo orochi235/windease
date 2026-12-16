@@ -3,13 +3,14 @@ import { usesStackStrategy } from '../../focus/strategy-visibility.js';
 import type { NodeId } from '../../node.js';
 import { preservePinsAfterRemoval } from '../../pinning.js';
 import { trace } from '../../trace.js';
-import { stageArrival } from '../container.js';
+import { selectStackFallback, stageArrival } from '../container.js';
 import { configKey, isDescendantOf, type StoreCore, scheduleNotify } from '../core.js';
 import { effectiveStackActive, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus } from '../focus/succession.js';
 import { stagePins } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
 import { emitOrderChanges, stageChildOrder } from './order.js';
+import { isUnavailableMoveTarget } from './transit.js';
 
 /**
  * Repair what a structural change disturbed, once, after the last node has
@@ -115,8 +116,11 @@ export function coalesceParent(
   try {
     c.store.unsplit(parentId);
   } catch (e) {
-    if (!(e instanceof LockedError)) throw e;
-    trace('store', `autoUnsplit: ${parentId} refused (${e.axis})`);
+    if (!(e instanceof LockedError) && !isUnavailableMoveTarget(c, grandparent.id, e)) throw e;
+    trace(
+      'store',
+      `autoUnsplit: ${parentId} refused (${e instanceof LockedError ? e.axis : e.code})`,
+    );
   } finally {
     c.coalescing = false;
   }
@@ -232,7 +236,7 @@ export function fallback(
   const selection = stackFallback(container.config, id, siblings, visible, beforeActive);
   if (!selection) return;
   const { activeId, mode } = selection;
-  c.store.updateContainerConfig(parentId, { activeId }, { force: true });
+  selectStackFallback(c, parentId, activeId);
   trace('store', `fallback: ${id} → ${activeId ?? '(first)'} in ${parentId} (${mode}, ${reason})`);
 }
 

@@ -69,13 +69,16 @@ export function moveNodes(
     sourceOf.set(id, fromParentId);
   }
   const arrival = opts?.arrivalPlacement && { ...opts.arrivalPlacement };
-  const assertMoveAllowed = () => {
+  const assertMoveLocks = () => {
     assertUnlocked(c, toParentId, 'accept', 'moveNodes', opts);
     for (const id of run) {
       assertUnlocked(c, id, 'move', 'moveNodes', opts);
       assertUnlocked(c, sourceOf.get(id) as NodeId, 'dragOut', 'moveNodes', opts);
-      if (arrival) assertPlacementPatch(c, id, arrival, opts);
     }
+  };
+  const assertMoveAllowed = () => {
+    assertMoveLocks();
+    if (arrival) for (const id of run) assertPlacementPatch(c, id, arrival, opts);
   };
   assertMoveAllowed();
 
@@ -90,25 +93,16 @@ export function moveNodes(
     const releasing = run.filter((id) => sourceOf.get(id) !== toParentId);
     if (sources.size === 1) releasing.sort((a, b) => sourceIndex(a) - sourceIndex(b));
     const transitMachines = releasing.flatMap((id) => c.nodes.get(id)?.membership?.transit ?? []);
-    releaseForMove(c, transitMachines, () => assertMoveTarget(requireNode(c, toParentId)));
+    releaseForMove(c, transitMachines, () => {
+      assertMoveTarget(requireNode(c, toParentId));
+      assertMoveLocks();
+    });
+    const keepsSelection = captureArrivalSelection(c, toParentId);
 
     // A releasing observer may reorder the source. Use the slots that are
     // actually being removed, including their order for a single-source run.
     const sourceOrders = new Map<NodeId, readonly NodeId[]>();
     for (const p of sources) sourceOrders.set(p, c.nodes.get(p)?.container?.childOrder ?? []);
-    const sourceSelections = new Map<NodeId, NodeId>();
-    for (const [parentId, before] of sourceOrders) {
-      const parent = c.nodes.get(parentId);
-      if (!parent?.container || parentId === toParentId) continue;
-      const active = usesStackStrategy(c.store, parent)
-        ? effectiveStackActive(
-            parent.container.config,
-            before,
-            (id) => c.nodes.get(id)?.lifecycle.state === 'visible',
-          )
-        : (configKey(parent.container.config, 'activeId') as NodeId | undefined);
-      if (active !== undefined) sourceSelections.set(parentId, active);
-    }
     const visibleDepartures = new Set(
       releasing.filter((id) => c.nodes.get(id)?.lifecycle.state === 'visible'),
     );
@@ -197,7 +191,6 @@ export function moveNodes(
     const first = crossing[0];
     const promote = replacement?.promote;
     if (first !== undefined) promote?.();
-    const keepsSelection = captureArrivalSelection(c, toParentId);
     const arrivals: NodeId[] = [];
     for (const id of ordered) {
       const from = sourceOf.get(id) as NodeId;
@@ -238,9 +231,20 @@ export function moveNodes(
       `moveNodes: ${ordered.length} → ${toParentId}@${insertAt} (from ${from.join(', ') || 'itself'})`,
     );
     for (const p of from) {
-      const active = sourceSelections.get(p);
+      const parent = c.nodes.get(p);
+      if (!parent?.container) continue;
+      const before = sourceOrders.get(p) ?? [];
+      const active = usesStackStrategy(c.store, parent)
+        ? effectiveStackActive(parent.container.config, before, (id) => {
+            const child = c.nodes.get(id);
+            return (
+              visibleDepartures.has(id) ||
+              (child?.membership?.parentId === p && child.lifecycle.state === 'visible')
+            );
+          })
+        : (configKey(parent.container.config, 'activeId') as NodeId | undefined);
       if (active !== undefined && moving.has(active)) {
-        fallback(c, p, active, sourceOrders.get(p) ?? [], 'moved', visibleDepartures.has(active));
+        fallback(c, p, active, before, 'moved', visibleDepartures.has(active));
       }
     }
     settle(c, {

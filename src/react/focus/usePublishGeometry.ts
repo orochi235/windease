@@ -18,9 +18,11 @@ import {
   type View,
 } from '../../index.js';
 import {
+  bindingElement,
   clientInsets,
   composedContains,
   composedParent,
+  type ElementInput,
   elementTransform,
   transformedPlacementBounds,
 } from '../../view-dom.js';
@@ -126,7 +128,7 @@ export function usePublishGeometry(
   nodeId: NodeId,
   elementRef: RefObject<Element | null>,
   layout: PublishableLayout,
-  scrollRef?: RefObject<Element | null>,
+  scrollRef?: ElementInput,
   enabled = true,
 ): GeometryOwner | null {
   const registry = useGeometryRegistry();
@@ -308,7 +310,7 @@ export function usePublishGeometry(
       unplacedWritten.current = unplaced;
       const selfRect = getOrigin();
       const project = el ? elementTransform(el, measured) : { a: 1, b: 0, c: 0, d: 1, x: 0, y: 0 };
-      const scroller = scrollRef?.current;
+      const scroller = bindingElement(scrollRef);
       const measuredScroll = el && scroller && scroller !== el && composedContains(scroller, el);
       const addScroll = measuredScroll ? 0 : 1 / view.scale;
       const { x: left, y: top } = el ? clientInsets(el) : { x: 0, y: 0 };
