@@ -47,6 +47,37 @@ function drag(h: ContainerHost, dy: number): void {
 }
 
 describe('controlled placement', () => {
+  it('ignores a queued direct write after the host is destroyed', () => {
+    const s = build();
+    const h = host(s);
+    const commit = vi.fn();
+    h.registerPlacementControl(P1, commit);
+
+    h.destroy();
+    h.writePlacement(P1, { size: { h: 50 } }, 'custom');
+
+    expect(commit).not.toHaveBeenCalled();
+    expect(s.getPlacement(P1)).toEqual({});
+  });
+
+  it('preserves JSON metadata keys in controlled placement patches', () => {
+    const s = build();
+    const h = host(s);
+    const commit = vi.fn();
+    h.registerPlacementControl(P1, commit);
+
+    h.writePlacement(P1, { ['__proto__']: { label: 'metadata' } }, 'custom');
+
+    expect(commit).toHaveBeenCalledWith(
+      { ['__proto__']: { label: 'metadata' } },
+      { affordanceId: 'custom', parentId: Z },
+    );
+    const next = commit.mock.calls[0]?.[0];
+    expect(Object.hasOwn(next, '__proto__')).toBe(true);
+    expect(Object.getPrototypeOf(next)).toBe(Object.prototype);
+    h.destroy();
+  });
+
   it('ignores writes through a retained host after the pane changes parents', async () => {
     const s = build();
     const h = host(s);

@@ -84,7 +84,16 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
       a.split?.axis === p.split?.axis &&
       placementEqual(a.split?.config ?? {}, p.split?.config ?? {}));
   if (same) return;
-  s.preview = p;
+  s.preview = p && {
+    ...p,
+    cursor: { ...p.cursor },
+    ...(p.insertOrder ? { insertOrder: [...p.insertOrder] } : {}),
+    ...(p.insertItem ? { insertItem: { ...p.insertItem } } : {}),
+    ...(p.cell ? { cell: { ...p.cell } } : {}),
+    ...(p.split
+      ? { split: { ...p.split, ...(p.split.config ? { config: { ...p.split.config } } : {}) } }
+      : {}),
+  };
   invalidate(s);
 }
 

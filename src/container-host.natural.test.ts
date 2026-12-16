@@ -60,7 +60,7 @@ describe('ContainerHost content sizing', () => {
     }
   });
 
-  it('reads a max-content width apart from the wrapped box, and again as content changes', () => {
+  it('measures past width constraints, restores CSS priority, and observes content attributes', () => {
     let resized: ResizeObserverCallback | undefined;
     vi.stubGlobal(
       'ResizeObserver',
@@ -75,16 +75,33 @@ describe('ContainerHost content sizing', () => {
     );
     let changed: (() => void) | undefined;
     let unwrapped = 180;
-    const style = { width: '' };
+    const declarations = new Map([
+      ['width', { value: '100px', priority: 'important' }],
+      ['max-width', { value: '100%', priority: 'important' }],
+    ]);
+    const style = {
+      getPropertyValue: (key: string) => declarations.get(key)?.value ?? '',
+      getPropertyPriority: (key: string) => declarations.get(key)?.priority ?? '',
+      setProperty: (key: string, value: string, priority: string) => {
+        declarations.set(key, { value, priority });
+      },
+    };
+    const observe = vi.fn();
+    const takeRecords = vi.fn(() => []);
     const view = {
       getComputedStyle: () => ({
-        width: style.width === 'max-content' ? `${unwrapped}px` : '100px',
+        width:
+          style.getPropertyValue('width') === 'max-content' &&
+          style.getPropertyValue('max-width') === 'none'
+            ? `${unwrapped}px`
+            : '100px',
       }),
       MutationObserver: class {
         constructor(cb: () => void) {
           changed = cb;
         }
-        observe() {}
+        observe = observe;
+        takeRecords = takeRecords;
         disconnect() {}
       },
     };
@@ -95,7 +112,13 @@ describe('ContainerHost content sizing', () => {
       const entry = { target: el, contentRect: { width: 100, height: 40 } };
       resized?.([entry as ResizeObserverEntry], {} as never);
       expect(h.naturalSize(P1)).toEqual({ w: 180, h: 40 });
-      expect(style.width).toBe('');
+      expect(declarations.get('width')).toEqual({ value: '100px', priority: 'important' });
+      expect(declarations.get('max-width')).toEqual({ value: '100%', priority: 'important' });
+      expect(observe).toHaveBeenCalledWith(
+        el,
+        expect.objectContaining({ attributes: true, subtree: true }),
+      );
+      expect(takeRecords).toHaveBeenCalledTimes(1);
       unwrapped = 240;
       changed?.();
       expect(h.naturalSize(P1)).toEqual({ w: 240, h: 40 });
@@ -272,8 +295,13 @@ describe('ContainerHost content sizing in a drop preview', () => {
         insertItem: expect.objectContaining({ natural: { w: 162, h: 180 } }),
       }),
     );
-    targetHost.destroy();
+    fast.mockClear();
     sourceHost.destroy();
+    targetHost.layout();
+    expect(fast).toHaveBeenCalledWith(
+      expect.objectContaining({ insertItem: { id: P1, hints: { sizing: { h: 'content' } } } }),
+    );
+    targetHost.destroy();
   });
 
   it('hands the fast preview path the same measurements as the committed layout', () => {

@@ -115,6 +115,35 @@ describe('ContainerHost', () => {
     h.destroy();
   });
 
+  it.each(['reinstall', 'config'] as const)(
+    'discards outgoing seam patches after a transaction begin %s change',
+    (change) => {
+      const store = build();
+      const config = { axis: 'x', resizeMode: 'neighbor' };
+      store.updateContainerConfig(Z, config);
+      const registry = new Map([...REGISTRY, ['grid', gridStrategy as never]]);
+      const h = new ContainerHost(store, Z, registry);
+      h.setViewport({ w: 400, h: 400 });
+      const seam = h.layout().affordances[0]!;
+      const off = store.events.on('transaction.begin', () => {
+        if (change === 'reinstall') {
+          store.setStrategy(Z, 'grid');
+          store.setStrategy(Z, 'stack');
+          store.updateContainerConfig(Z, config);
+        } else {
+          store.updateContainerConfig(Z, { axis: 'y' });
+        }
+      });
+
+      h.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dx: 30 } });
+
+      expect(store.getPlacement(asNodeId('p1'))).toEqual({});
+      expect(store.getPlacement(asNodeId('p2'))).toEqual({});
+      off();
+      h.destroy();
+    },
+  );
+
   it('initializes strategy state for cell hit-testing and then reads the persisted value', () => {
     const s = build();
     const strategy: LayoutStrategy<number> = {

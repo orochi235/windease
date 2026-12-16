@@ -27,7 +27,8 @@ export function wire(s: HostState): void {
       viewport: () => s.viewport,
       natural: () => s.natural,
       naturalChanged: (key) => {
-        if (s.preview?.insertId === key) invalidate(s);
+        if (s.preview?.insertId === key || (s.preview && s.promotedPreviewChild === key))
+          invalidate(s);
       },
     }),
   );
@@ -99,7 +100,7 @@ export function wire(s: HostState): void {
   // publication was still held. Invalidate when that child actually lands.
   s.unsubs.push(
     store.events.on('throttle.published', (e) => {
-      if (child(e) || formerChild(e)) publishedChild = true;
+      if (child(e) || formerChild(e) || (s.includeChild && previewSource(e))) publishedChild = true;
     }),
   );
 
@@ -110,7 +111,11 @@ export function wire(s: HostState): void {
     'container.configChanged',
     'container.strategyChanged',
   ] as const) {
-    s.unsubs.push(store.events.on(name, (e) => self(e) && invalidate(s)));
+    s.unsubs.push(
+      store.events.on(name, (e) => {
+        if (self(e) || (s.includeChild && (child(e) || previewSource(e)))) invalidate(s);
+      }),
+    );
   }
   s.unsubs.push(
     store.events.on('node.unregistered', (e) => {
@@ -133,7 +138,15 @@ export function wire(s: HostState): void {
     );
   }
   if (s.includeChild) {
-    s.unsubs.push(store.events.on('node.activityChanged', (e) => child(e) && invalidate(s)));
+    s.unsubs.push(
+      store.events.on(
+        'node.activityChanged',
+        (e) => (child(e) || previewSource(e)) && invalidate(s),
+      ),
+      store.events.on('node.transitioned', (e) => {
+        if (e.machine === 'focus' && (child(e) || previewSource(e))) invalidate(s);
+      }),
+    );
   }
   // Lifecycle decides which children are visible, so it changes the item set.
   s.unsubs.push(
@@ -185,6 +198,7 @@ export function wire(s: HostState): void {
   // affordances the lock forbids.
   s.unsubs.push(
     store.events.on('node.lockChanged', (e) => {
+      invalidateDeparture();
       const previewAncestorChanged =
         s.preview &&
         e.from.arrange !== e.to.arrange &&
