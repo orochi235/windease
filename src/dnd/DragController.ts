@@ -20,6 +20,7 @@ import {
 import type { DropTarget, DropTargetRegistration } from './DragEngine/types.js';
 import type { DropIntent } from './dropIntent.js';
 import type { EdgeScrollOptions } from './edgeScroll.js';
+import { topmostAt } from './paint-stack.js';
 
 export type {
   ChildOrderChange,
@@ -268,6 +269,7 @@ export class DragController {
           }),
       },
       naturalSizeOf: (parentId, id) => this.naturalSizeOf(parentId, id),
+      topmost: (ids, point) => topmostAt(ids, point.x, point.y, (id) => this.elementOf(id)),
     };
     this.splitConfig = splitConfig;
     if (getStrategy) options.getStrategy = getStrategy;
@@ -513,15 +515,21 @@ export class DragController {
     this.engine.cancel(reason);
   }
 
+  /** The newest registration's element for `id` that is mounted. */
+  private elementOf(id: NodeId): Element | null {
+    const layers = this.elements.get(id) ?? [];
+    for (let i = layers.length - 1; i >= 0; i--) {
+      const el = layers[i]!.element();
+      if (el) return el;
+    }
+    return null;
+  }
+
   /** Stamp `data-drop-target` / `data-drop-rejected` onto the hovered element
    *  so CSS can paint affordances. Clears them on hover-leave / drop / cancel. */
   private reflectHover(state: DragState | null, onlyIfElementChanged = false): void {
     const next = state?.hover ?? null;
-    let el: Element | null = null;
-    const layers = next && this.elements.get(next.targetId);
-    for (let i = (layers?.length ?? 0) - 1; i >= 0 && !el; i--) {
-      el = layers?.[i]?.element() ?? null;
-    }
+    const el = next ? this.elementOf(next.targetId) : null;
     if (onlyIfElementChanged && this.stamped === el) return;
     if (this.stamped !== null && this.stamped !== el) {
       this.stamped.removeAttribute('data-drop-target');

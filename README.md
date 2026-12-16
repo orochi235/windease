@@ -1341,10 +1341,14 @@ engine.drop();
 ```
 
 `DragController` is that engine plus the DOM: element rects, `parentElement`
-depth for innermost-wins, the `data-drop-target` / `data-drop-rejected`
+depth for innermost-wins, the browser's paint stack to pick between
+overlapping targets at the same depth (the one drawn on top wins), the
+`data-drop-target` / `data-drop-rejected`
 attributes, the window-level Escape and pointerup safety nets, and per-frame
 coalescing of pointer samples. Samples run where they are made unless you pass
-a `schedule`.
+a `schedule`. A host of its own breaks that same-depth tie with the
+`topmost(ids, point)` engine option, which is asked only when one occurs;
+without it, the target registered first wins.
 
 ### Reordering children by drag
 

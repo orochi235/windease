@@ -636,6 +636,7 @@ Hooks: `useNode(id)`, `useNodeSelector(id, select)`, `useChildren(parentId)`,
 DnD scaffolding: `<DragProvider>`, `useDragHandle(id)`, `<DragHandle>`,
 `useDropTarget(id, ref, { acceptPolicy })`, `useDragState()`. Drop targets register
 element rects; the controller's innermost-wins hit-test runs on pointermove
+(of overlapping targets at one depth, the one painted on top wins)
 and calls `store.moveNode` on drop. The controller honors `lock.accept`
 (target), `lock.dragOut` (source's parent), `lock.move` (source), the
 target's `config.accepts`, and the destination strategy's `canAccept`, and
