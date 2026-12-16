@@ -128,8 +128,7 @@ export function prospectiveItems(
   return items;
 }
 
-/** Use the actual wrapper's slot and placement while keeping its onto-id as
- * the stable identifier for policies that run before a wrapper id exists. */
+/** Use the wrapper's projected placement and retain the onto-id for admission policies. */
 function projectedWrapItems(
   world: Pick<DropWorld, 'store' | 'naturalSizeOf' | 'readWrapperId'>,
   original: NodeId[],
@@ -156,12 +155,12 @@ function projectedWrapItems(
         onto,
         readWrapperId && (() => readWrapperId(intent.kind)),
       );
+      applyFloatWrapperRecord(inherited, floating?.recordKey, floating?.wrapperRecord);
       for (const [key, value] of Object.entries(floating?.patch ?? {})) {
         if (value === undefined) delete inherited[key];
         else inherited[key] = value;
       }
       const measured = floating?.size;
-      applyFloatWrapperRecord(inherited, floating?.recordKey, floating?.wrapperRecord);
       const baseHints = replacementSizingHints(target);
       const hints = measured ? { ...baseHints, preferredSize: measured } : baseHints;
       const item: AcceptItem = { id: onto, ...(hints ? { hints } : {}) };

@@ -1148,6 +1148,9 @@ describe('float and dock planning across synchronous edits', () => {
 });
 
 describe('floating replacement metadata', () => {
+  const a = id('a');
+  const b = id('b');
+
   it.each([false, true])('places a new indexed slot for the wrapper (replan: %s)', (replan) => {
     type Point = { x: number; y: number };
     type Slots = Record<string, Point>;
