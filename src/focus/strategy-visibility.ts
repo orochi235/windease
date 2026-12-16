@@ -119,6 +119,7 @@ export interface FocusDeparture {
 
 export interface VisibilityProjection extends Partial<FocusDeparture> {
   published?: boolean;
+  navigationDrag?: CollapseDrag;
   order?: readonly NodeId[];
   replacement?: DepartureReplacement;
   placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
@@ -162,7 +163,7 @@ export function shownChildren(
   const read = published
     ? (id: NodeId) => store.getNode(id)
     : (id: NodeId) => store.getNodeTruth(id);
-  const drag = host?.drag();
+  const drag = projection.navigationDrag ?? host?.drag();
   const omitted = departing === undefined ? undefined : new Set([departing]);
   const natural = host?.natural();
   const promotion = projection.replacement ?? projectedFocusPromotion(store, projection);
@@ -190,6 +191,7 @@ export function shownChildren(
     replacement,
   );
   const hidden: HiddenItem[] = [];
+  const openedByDrag = new Set<NodeId>();
   let visibleCount = 0;
   const items = projected.flatMap((id, index) => {
     const promoted = replacement?.survivor.id === id;
@@ -218,7 +220,13 @@ export function shownChildren(
     const measured = (promoted ? sourceNatural?.get(id) : undefined) ?? natural?.get(id);
     if (measured && item.hints?.sizing) item.natural = measured;
     const held = collapse({ store, id, parentId: parent.id, ...(drag ? { drag } : {}) });
-    if (held) item.collapse = held;
+    if (held) {
+      item.collapse = held;
+      if (projection.navigationDrag && held.extent >= MIN_NAVIGABLE_PX) {
+        const resting = collapse({ store, id, parentId: parent.id });
+        if (resting && held.extent > resting.extent) openedByDrag.add(id);
+      }
+    }
     return [item];
   });
   let options = strategyOptions(container.config);

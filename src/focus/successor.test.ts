@@ -176,6 +176,66 @@ describe('focus successor', () => {
     host.destroy();
   });
 
+  it.each([
+    { strategy: shelfStrategy, groupWidth: 100, survivorWidth: 40, width: 100, expected: 'notes' },
+    { strategy: stripStrategy, groupWidth: 60, survivorWidth: 120, width: 150, expected: null },
+  ])(
+    'projects the resized slot for all siblings when a group unsplits in $strategy.name',
+    ({ strategy, groupWidth, survivorWidth, width, expected }) => {
+      const s = new Store();
+      const root = id('z');
+      const group = id('split');
+      const editor = id('editor');
+      const notes = id('notes');
+      const survivor = id('survivor');
+      s.registerNode(
+        createNode({
+          id: root,
+          container: { strategyId: strategy.name, config: { overflowMode: 'unplaced' } },
+        }),
+      );
+      s.registerNode(
+        createNode({
+          id: group,
+          parentId: root,
+          hints: { preferredSize: { w: groupWidth, h: 40 }, minSize: { w: groupWidth, h: 40 } },
+          container: { strategyId: 'strip', autoUnsplit: true, config: {} },
+        }),
+      );
+      s.registerNode(createNode({ id: editor, parentId: group, focus: true }));
+      s.registerNode(
+        createNode({
+          id: survivor,
+          parentId: group,
+          hints: {
+            preferredSize: { w: survivorWidth, h: 40 },
+            minSize: { w: survivorWidth, h: 40 },
+          },
+        }),
+      );
+      s.registerNode(
+        createNode({
+          id: notes,
+          parentId: root,
+          focus: true,
+          hints: { preferredSize: { w: 60, h: 40 }, minSize: { w: 60, h: 40 } },
+        }),
+      );
+      for (const node of [root, group, editor, survivor, notes]) s.showNode(node);
+      const host = new ContainerHost(s, root, new Map([[strategy.name, strategy as never]]));
+      host.setViewport({ w: width, h: 40 });
+      s.focusNode(editor);
+
+      expect(host.layout().placements.has(notes)).toBe(expected === null);
+      expect(chooseSuccessor(s, editor, true)).toBe(expected);
+      s.unregisterNode(editor);
+
+      expect(host.layout().placements.has(notes)).toBe(expected !== null);
+      expect(s.focusedIdTruth).toBe(expected);
+      host.destroy();
+    },
+  );
+
   it('keeps focus on the survivor shown in the slot of a dissolving split', () => {
     const s = row(['elsewhere']);
     const root = id('z');

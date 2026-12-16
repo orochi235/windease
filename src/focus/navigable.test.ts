@@ -3,7 +3,9 @@ import { type CollapsePolicy, collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { gridStrategy } from '../layout/grid/index.js';
+import { pageStrategy } from '../layout/page.js';
 import { stripStrategy } from '../layout/strip/index.js';
+import { runStrategyForContainer } from '../layout-node-adapter.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
@@ -134,6 +136,81 @@ describe('navigableLeaves', () => {
     expect(
       navigableLeaves(s, { ...g, isPlaced: (id) => (id === 'z' ? false : undefined) }),
     ).toEqual([]);
+  });
+
+  it('omits a cached stack tab even when its geometry still says it is placed', () => {
+    const store = row(['a', 'b']);
+    const parent = id('z');
+    store.setStrategy(parent, 'stack');
+    const geometry = {
+      ...rects({ a: [0, 0, 100, 100], b: [0, 0, 100, 100] }),
+      isPlaced: () => true,
+    };
+    expect(navigableLeaves(store, geometry)).toEqual([id('a')]);
+
+    store.setActiveChild(parent, id('b'));
+
+    expect(navigableLeaves(store, geometry)).toEqual([id('b')]);
+  });
+
+  it('omits cached rectangles when the current page changes', () => {
+    const store = row(['a', 'b']);
+    const parent = id('z');
+    store.setStrategy(parent, 'page');
+    store.updateContainerConfig(parent, { mode: 'assigned', inner: { fill: true } });
+    store.patchPlacement(id('b'), { page: 1 });
+    const host = new ContainerHost(
+      store,
+      parent,
+      new Map([['page', pageStrategy(stripStrategy) as never]]),
+    );
+    host.setViewport({ w: 200, h: 100 });
+    const { placements } = host.layout();
+    const geometry = { rectOf: (id: NodeId) => placements.get(id) ?? null };
+    expect(navigableLeaves(store, geometry)).toEqual([id('a')]);
+
+    host.command({ type: 'next' });
+
+    expect(host.layout().placements.has(id('b'))).toBe(true);
+    expect(navigableLeaves(store, geometry)).toEqual([]);
+    host.destroy();
+  });
+
+  it('omits a stale grid rectangle after the host loses a cell', () => {
+    const store = row(['a', 'b']);
+    const parent = id('z');
+    store.setStrategy(parent, 'grid');
+    store.updateContainerConfig(parent, { cols: 2, maxRows: 1 });
+    const host = new ContainerHost(store, parent, new Map([['grid', gridStrategy as never]]));
+    host.setViewport({ w: 200, h: 100 });
+    const { placements } = host.layout();
+    const geometry = { rectOf: (id: NodeId) => placements.get(id) ?? null };
+    expect(navigableLeaves(store, geometry)).toEqual([id('a'), id('b')]);
+
+    store.updateContainerConfig(parent, { cols: 1 });
+
+    expect(navigableLeaves(store, geometry)).toEqual([id('a')]);
+    host.destroy();
+  });
+
+  it('omits a positive-size collapsed grid rail from rect-only headless geometry', () => {
+    const store = row(['rail', 'pane'], new Store({ collapsePolicy: collapse({ to: 24 }) }));
+    const root = id('z');
+    store.ensureContainer(id('rail'), 'strip', {});
+    store.setStrategy(root, 'grid');
+    store.updateContainerConfig(root, { cols: 2 });
+    const { placements } = runStrategyForContainer(
+      store,
+      root,
+      { w: 200, h: 100 },
+      gridStrategy,
+      undefined,
+    );
+    expect(placements.get(id('rail'))).toMatchObject({ w: 24, collapsed: true });
+
+    expect(navigableLeaves(store, { rectOf: (id) => placements.get(id) ?? null })).toEqual([
+      id('pane'),
+    ]);
   });
 
   it('skips stale descendant geometry under a collapsed rail', () => {

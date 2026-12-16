@@ -56,7 +56,7 @@ function shownBranch(store: Store, id: NodeId, geometry?: GeometrySource): boole
         const rect = geometry.rectOf(node);
         return (
           geometry.isPlaced?.(node) !== false &&
-          geometry.isCollapsed?.(node) !== true &&
+          (geometry.isCollapsed?.(node) ?? rect?.collapsed) !== true &&
           (rect === null || (rect.w >= MIN_NAVIGABLE_PX && rect.h >= MIN_NAVIGABLE_PX))
         );
       }))
@@ -151,7 +151,7 @@ export function bindAnnouncer(
                       geometry.isPlaced?.(id) !== false &&
                       ((id === child && parent.id !== origin.parent) ||
                         (shown.has(id) && geometry.rectOf(id) === null) ||
-                        hasReachableRect(store, geometry, id)),
+                        hasReachableRect(store, geometry, id, true)),
                   )
                 : projected;
             const position = order.includes(child) ? `, ${describePosition(order, child)}` : '';
@@ -192,7 +192,9 @@ export function bindAnnouncer(
     const measured = (ids: NodeId[], other?: NodeId[]) => {
       if (!geometry || !hasGeometry(geometry, ids)) return ids;
       const known = other && new Set(other);
-      return ids.filter((id) => (known && !known.has(id)) || hasReachableRect(store, geometry, id));
+      return ids.filter(
+        (id) => (known && !known.has(id)) || hasReachableRect(store, geometry, id, true),
+      );
     };
     const order = measured(projected, before);
     const oldOrder = before && measured(before, projected);
