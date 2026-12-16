@@ -106,8 +106,8 @@ describe('declarative presets', () => {
         </StrategyRegistryProvider>
       </Provider>,
     );
-    expect(getByTestId('placed')).toBeVisible();
-    expect(getByTestId('omitted')).not.toBeVisible();
+    expect(getByTestId('placed').parentElement?.style.position).toBe('absolute');
+    expect(getByTestId('omitted').parentElement?.style.display).toBe('none');
     expect(getByTestId('omitted').hasAttribute('data-node')).toBe(false);
   });
 
