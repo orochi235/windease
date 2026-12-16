@@ -267,7 +267,7 @@ export function moveNodes(
       moved: crossing,
       keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
     });
-    landOn(c, toParentId, arrivals);
+    landOn(c, toParentId, arrivals, promote ? first : undefined);
     if (!promote && keepsSelection()) crossing.some((id) => showArrival(c, toParentId, id));
   };
   c.store.transact(() => {

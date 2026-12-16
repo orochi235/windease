@@ -14,7 +14,7 @@ export interface Participant {
   /** Drop what the container's state holds for `id`, which is leaving. */
   depart(id: NodeId): void;
   /** Place `ids`, which have arrived. */
-  land(ids: NodeId[]): void;
+  land(ids: NodeId[], promotedId?: NodeId): void;
   /** A raise changed only the paint order; `previousOrder` is the one before it. */
   raised(previousOrder: readonly NodeId[]): void;
 }
@@ -75,9 +75,14 @@ export function departFrom(c: StoreCore, parentId: NodeId | undefined, id: NodeI
 }
 
 /** Tell `parentId`'s host what arrived and is still there. */
-export function landOn(c: StoreCore, parentId: NodeId, ids: readonly NodeId[]): void {
+export function landOn(
+  c: StoreCore,
+  parentId: NodeId,
+  ids: readonly NodeId[],
+  promotedId?: NodeId,
+): void {
   const residents = ids.filter((id) => c.nodes.get(id)?.membership?.parentId === parentId);
-  if (residents.length > 0) ask(c, parentId, 'land', (host) => host.land([...residents]));
+  if (residents.length > 0) ask(c, parentId, 'land', (host) => host.land(residents, promotedId));
 }
 
 /** Every host holds its own panes, since each measures its own viewport. */
