@@ -509,3 +509,29 @@ describe('Store.setActiveChild', () => {
     expect(() => s.setActiveChild(id('a'), id('b'))).toThrow(CapabilityMissingError);
   });
 });
+
+it('keeps the default tab selected when a move observer replaces the destination config', () => {
+  const { s, z, a, b } = seeded();
+  const stack = id('stack');
+  const first = id('first');
+  s.registerNode(
+    createNode({
+      id: stack,
+      parentId: z,
+      container: { strategyId: 'stack', config: { show: 'dropped', activeId: first } },
+    }),
+  );
+  s.showNode(stack);
+  s.registerNode(createNode({ id: first, parentId: stack }));
+  s.showNode(first);
+  s.moveNode(b, stack);
+  s.updateContainerConfig(stack, { activeId: b });
+  s.events.on('node.moved', ({ id: child }) => {
+    if (child !== a) return;
+    s.updateContainerConfig(stack, null);
+    s.updateContainerConfig(stack, { show: 'dropped' });
+  });
+  s.moveNode(a, stack);
+  expect(s.getContainerView(stack)?.config).toEqual({ show: 'dropped' });
+  expect(order(s, stack)[0]).toBe(first);
+});

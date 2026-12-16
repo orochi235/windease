@@ -45,9 +45,8 @@ export interface StoreCore {
   readonly turning: Map<NodeId, PendingTurn>;
   /** A nested tick supersedes the timestamp of its enclosing tick. */
   turnTickGeneration: number;
-  /** Containers registered in the current synchronous task whose `activeId`
-   *  nothing has written since: a child registered into one is part of the
-   *  build, not an arrival, so `show: 'dropped'` leaves the declared tab. */
+  /** Containers still in their initial microtask build window whose `activeId`
+   *  nothing has written since. Registration in that window leaves the declared tab. */
   readonly populating: Set<NodeId>;
   /** The lifecycle listeners attached to the store's registered nodes. */
   readonly lifecycleSubscriptions: Map<NodeId, () => void>;
@@ -235,9 +234,7 @@ export function transact(c: StoreCore, fn: () => void, label?: string): void {
   // before ending, even while an earlier set of focus events is draining.
   const priorFocusNotifications = c.focusNotifications;
   if (outermost) {
-    if (priorFocusNotifications && c.drainingFocusNotifications === priorFocusNotifications) {
-      drainFocusNotifications(c, priorFocusNotifications);
-    }
+    if (priorFocusNotifications) drainFocusNotifications(c, priorFocusNotifications);
     c.focusNotifications = null;
   }
   c.txnDepth += 1;

@@ -439,3 +439,24 @@ it('keeps a newer reorder’s placement when a pending observer supersedes the o
   expect(store.getPlacement(pane)?.cell).toEqual({ col: 2, row: 1 });
   expect(changes.of('node.reordered').map(({ id, toIndex }) => [id, toIndex])).toEqual([[pane, 0]]);
 });
+
+it('reports a pin clear even when a policy observer moves that pane', () => {
+  const store = new Store();
+  const left = asNodeId('left');
+  const right = asNodeId('right');
+  const pane = asNodeId('pane');
+  for (const id of [left, right]) {
+    store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+  }
+  store.registerNode(createNode({ id: pane, parentId: left }));
+  store.showNode(pane);
+  store.setPinned(pane, 0);
+  const cleared: unknown[] = [];
+  store.events.on('node.pinnedChanged', (event) => cleared.push(event));
+  store.events.on('container.allowsPinningChanged', ({ id, to }) => {
+    if (id === left && !to) store.moveNode(pane, right);
+  });
+  store.setAllowsPinning(left, false);
+  expect(store.getNodeTruth(pane)?.membership?.parentId).toBe(right);
+  expect(cleared).toEqual([{ id: pane, from: 0, to: null }]);
+});

@@ -108,7 +108,8 @@ function stageContainerConfig(
   } else {
     next = patch;
   }
-  if (isRecord(patch) && 'activeId' in patch) {
+  const activeChanged = configKey(from, 'activeId') !== configKey(next, 'activeId');
+  if (activeChanged || (isRecord(patch) && Object.hasOwn(patch, 'activeId'))) {
     c.populating.delete(id);
     if (supersedesArrival) activeSelectionWrites.set(node.lifecycle, {});
   }
@@ -117,7 +118,7 @@ function stageContainerConfig(
   // notify on every tick that changed nothing.
   if (sameConfig(next, from)) return undefined;
   const installation = containerInstallations.get(node.lifecycle);
-  const selection = configKey(from, 'activeId') !== configKey(next, 'activeId') ? {} : undefined;
+  const selection = activeChanged ? {} : undefined;
   if (selection) selections.set(node.lifecycle, selection);
   const reportPending = stageContainerReplacement(c, id, (cap) => ({ ...cap, config: next }));
   return () => {
@@ -145,6 +146,7 @@ function stageContainerConfig(
 }
 
 export function markPopulating(c: StoreCore, id: NodeId): void {
+  // Earlier-queued microtasks can still register children before this build window clears.
   if (c.populating.size === 0) queueMicrotask(() => c.populating.clear());
   c.populating.add(id);
 }
@@ -442,7 +444,7 @@ export function setAllowsPinning(
     const child = c.nodes.get(event.id);
     if (
       child?.lifecycle === lifecycle &&
-      child?.membership?.parentId === id &&
+      child?.lifecycle.state !== 'destroyed' &&
       getPinnedIndex(c, event.id) === null
     )
       c.store.events.emit('node.pinnedChanged', event);

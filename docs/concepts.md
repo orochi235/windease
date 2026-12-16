@@ -456,10 +456,11 @@ Built-ins:
   the band your tab strip renders in, plus `padding`. The core never measures
   the strip and never draws it; `useStack(containerId)` gives you the model.
   Two keys the store reads rather than the strategy: `show: 'dropped'` writes
-  `activeId` for a child that arrives by move or registration (a child
-  registered in the same synchronous task as the stack, before anything writes
-  `activeId`, is part of building it and changes nothing), and
-  `fallback: 'next' | 'prev' | 'first'` rewrites it when the active child is
+  `activeId` for a child that arrives by move or registration. A tab registered
+  before the first microtask queued after the stack's registration runs is part
+  of the initial build, including a registration in an earlier-queued microtask.
+  Writing `activeId` also closes that window. The
+  `fallback: 'next' | 'prev' | 'first'` policy rewrites the active tab when it is
   unregistered, hidden or moved out. A third, `tear: 'float'`, is read by the
   drag engine: a tab dropped on the stack's nearest floating ancestor floats
   there at the drop point, sized by `tearSize` or the stack's body, and a

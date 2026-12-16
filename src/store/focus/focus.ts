@@ -15,6 +15,7 @@ import {
   assertUnlocked,
   configKey,
   drainFocusNotifications,
+  holdPublication,
   isDescendantOf,
   requireNode,
   runStoreCallback,
@@ -39,6 +40,7 @@ export function focusNode(
     throw new CapabilityMissingError(id, 'focus', 'focusNode');
   }
   if (
+    target.lifecycle.state === 'destroyed' ||
     isDepartingFocus(c, id) ||
     (departure !== undefined && c.focusedId !== null) ||
     (target.focus.state === 'focused' && c.focusedId === id)
@@ -88,8 +90,9 @@ function pendingRaises(c: StoreCore, id: NodeId, includePotential = false): [Nod
     const raise = configKey(container.config, 'raise');
     if (
       (raise === 'click' || raise === 'focus') &&
-      !c.store.isLocked(parentId, 'arrange') &&
-      (includePotential || wouldRaise(c, parentId, container.childOrder, child.id))
+      (includePotential ||
+        (!c.store.isLocked(parentId, 'arrange') &&
+          wouldRaise(c, parentId, container.childOrder, child.id)))
     ) {
       out.push([parentId, child.id]);
     }
@@ -116,7 +119,7 @@ function isFlowParent(c: StoreCore, parentId: NodeId): boolean {
 function raisedRank(c: StoreCore, order: readonly NodeId[], id: NodeId): number | null {
   const rankOf = (child: NodeId) => paintRankOf(c.nodes.get(child));
   if (paintOrderFor(order, rankOf).at(-1) === id) return null;
-  return order.reduce((top, child) => Math.max(top, rankOf(child)), 0) + 1;
+  return order.reduce((top, child) => Math.max(top, rankOf(child)), Number.NEGATIVE_INFINITY) + 1;
 }
 
 /** `order` with `id` moved last, routed around other pins; null when a pin
@@ -158,16 +161,18 @@ function raiseIn(
   }
   const fromIndex = order.indexOf(id);
   const toIndex = next.indexOf(id);
-  const reportPending = stageContainerReplacement(
-    c,
-    parentId,
-    (cap) => ({ ...cap, childOrder: next }),
-    { bypass: true },
-  );
-  emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order, { raised: true });
-  reportPending();
-  trace('store', `raise: ${id} in ${parentId} ${fromIndex} → ${toIndex}`);
-  scheduleNotify(c);
+  holdPublication(c, () => {
+    const reportPending = stageContainerReplacement(
+      c,
+      parentId,
+      (cap) => ({ ...cap, childOrder: next }),
+      { bypass: true },
+    );
+    emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order, { raised: true });
+    reportPending();
+    trace('store', `raise: ${id} in ${parentId} ${fromIndex} → ${toIndex}`);
+    scheduleNotify(c);
+  });
 }
 
 function blurPrevious(c: StoreCore, id: NodeId): boolean {
@@ -185,7 +190,14 @@ function focusInner(
 ): void {
   // Succession starts with no focus. A transaction listener can choose one first.
   if (departure !== undefined && c.focusedId !== null) return;
-  if (!c.nodes.get(id)?.focus || isDepartingFocus(c, id) || !blurPrevious(c, id)) return;
+  const candidate = c.nodes.get(id);
+  if (
+    !candidate?.focus ||
+    candidate.lifecycle.state === 'destroyed' ||
+    isDepartingFocus(c, id) ||
+    !blurPrevious(c, id)
+  )
+    return;
   if (
     isDepartingFocus(c, id) ||
     (departure !== undefined &&
@@ -195,8 +207,9 @@ function focusInner(
   }
   if (admit?.() === false) return;
   // The current record may be a replacement registered during blur.
-  const focus = c.nodes.get(id)?.focus;
-  if (!focus) return;
+  const target = c.nodes.get(id);
+  const focus = target?.focus;
+  if (!focus || target.lifecycle.state === 'destroyed') return;
   if (focus.state === 'focused') setFocusedId(c, id);
   else transitionFocus(c, focus, 'focus');
   scheduleNotify(c);
@@ -224,7 +237,7 @@ function transitionFocus(c: StoreCore, focus: NonNullable<Node['focus']>, event:
 /** Reconcile a raw focus transition or a newly registered, already-focused machine. */
 export function adoptFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>): void {
   if (c.focusedId === id) return;
-  if (isDepartingFocus(c, id)) {
+  if (c.nodes.get(id)?.lifecycle.state === 'destroyed' || isDepartingFocus(c, id)) {
     transitionFocus(c, focus, 'blur');
     return;
   }
