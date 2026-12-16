@@ -182,3 +182,24 @@ describe('Store.transact', () => {
     expect(notificationCount).toBe(1);
   });
 });
+
+it('drains the older blur before a registration listener starts a new transaction', () => {
+  const s = new Store();
+  const a = asNodeId('a');
+  const b = asNodeId('b');
+  s.registerNode(createNode({ id: a, focus: true }));
+  s.showNode(a);
+  s.focusNode(a);
+  const seen: string[] = [];
+  s.events.on('node.transitioned', ({ id, machine, to }) => {
+    if (id === a && machine === 'focus') seen.push(to);
+  });
+  s.events.on('node.registered', ({ id }) => {
+    if (id === b) s.transact(() => s.focusNode(a));
+  });
+  const incoming = createNode({ id: b, focus: true });
+  incoming.focus?.send('focus');
+  s.registerNode(incoming);
+  expect(seen).toEqual(['blurred', 'focused']);
+  expect(s.focusedId).toBe(a);
+});

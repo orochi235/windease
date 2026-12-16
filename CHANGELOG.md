@@ -54,6 +54,9 @@ section below.
   restores. Replacement slots inherit tab selection and zoom through
   aliased or wrapped strategies.
 - Nested animation ticks advance the turn whose easing callback invoked them.
+- Moving declarative options between flat and nested wrappers preserves live
+  track sizes. Headless callers can supply the wrapper's `ReconcileInnerOptions`
+  to `reconcileContainerConfig`.
 - Store reorders publish order, pin, and cell together. Reapplying an unchanged
   order avoids redundant publications, and observers keep newer placement
   and pin edits.

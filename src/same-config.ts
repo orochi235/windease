@@ -8,7 +8,9 @@ export function isRecord(v: unknown): v is Record<string, unknown> {
     v !== null &&
     !Array.isArray(v) &&
     !(v instanceof Date) &&
-    !(v instanceof RegExp)
+    !(v instanceof RegExp) &&
+    !(v instanceof Map) &&
+    !(v instanceof Set)
   );
 }
 
@@ -30,6 +32,23 @@ export function sameConfig(a: unknown, b: unknown): boolean {
     return (
       a instanceof RegExp && b instanceof RegExp && a.source === b.source && a.flags === b.flags
     );
+  }
+  if (a instanceof Map || b instanceof Map) {
+    if (!(a instanceof Map) || !(b instanceof Map) || a.size !== b.size) return false;
+    const other = b.entries();
+    for (const [key, value] of a) {
+      const [otherKey, otherValue] = other.next().value!;
+      if (!Object.is(key, otherKey) || !sameConfig(value, otherValue)) return false;
+    }
+    return true;
+  }
+  if (a instanceof Set || b instanceof Set) {
+    if (!(a instanceof Set) || !(b instanceof Set) || a.size !== b.size) return false;
+    const other = b.values();
+    for (const value of a) {
+      if (!Object.is(value, other.next().value)) return false;
+    }
+    return true;
   }
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;

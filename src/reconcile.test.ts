@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { preserveStoreOrder } from './child-sort.js';
 import { createNode } from './constructors.js';
+import { desktopStrategy } from './layout/desktop/index.js';
+import { gridStrategy } from './layout/grid/index.js';
+import { pageStrategy } from './layout/page.js';
 import { asNodeId } from './node.js';
 import {
   reconcileChildOrder,
@@ -8,6 +11,7 @@ import {
   reconcileContainerState,
   reconcilePinned,
   reconcilePlacement,
+  reconciliationOptionsFor,
 } from './reconcile.js';
 import { sameConfig } from './same-config.js';
 import { Store } from './store/index.js';
@@ -371,5 +375,62 @@ describe('reconcile decisions, with no binding present', () => {
       reconcileContainerState(s, Z, { ratio: 0.7 });
       expect(s.getContainerState(Z)).toBeUndefined();
     });
+  });
+});
+
+describe('strategy options written between declarative changes', () => {
+  it('moves only forwarded live options and retains independently edited tracks in both directions', () => {
+    const store = build();
+    const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
+    const rows = [80, 80];
+    const cols = [120, 60];
+    const flat = { tracks: { rows }, resizable: true };
+    const nested = { inner: flat };
+    reconcileContainerConfig(store, Z, flat, {}, scope);
+    store.updateContainerConfig(Z, { tracks: { rows, cols }, iconFrom: 'top-right' });
+    const previous = reconcileContainerConfig(store, Z, nested, flat, scope);
+    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+      iconFrom: 'top-right',
+      inner: { tracks: { rows, cols }, resizable: true },
+    });
+    reconcileContainerConfig(store, Z, flat, previous, scope);
+    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+      iconFrom: 'top-right',
+      tracks: { rows, cols },
+      resizable: true,
+    });
+  });
+
+  it('retains undecorated live fields in a nested-only pager when the declaration removes inner', () => {
+    const store = build();
+    const scope = reconciliationOptionsFor(pageStrategy(gridStrategy));
+    const previous = { inner: { resizable: true } };
+    reconcileContainerConfig(store, Z, previous, {}, scope);
+    store.updateContainerConfig(Z, { inner: { resizable: true, tracks: { cols: [130, 70] } } });
+    reconcileContainerConfig(store, Z, {}, previous, scope);
+    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+      inner: { tracks: { cols: [130, 70] } },
+    });
+  });
+
+  it('compares and reconciles Map and Set values', () => {
+    const store = build();
+    const before = { widths: new Map([['a', 120]]), visible: new Set(['a']) };
+    const next = { widths: new Map([['a', 240]]), visible: new Set(['b']) };
+    reconcileContainerConfig(store, Z, before, {});
+    reconcileContainerConfig(store, Z, next, before);
+    expect(store.getNodeTruth(Z)?.container?.config).toEqual(next);
+    expect(sameConfig(next, { widths: new Map([['a', 240]]), visible: new Set(['b']) })).toBe(true);
+    expect(sameConfig(next, { ...next, visible: {} })).toBe(false);
+  });
+
+  it('keeps the same parent record when colliding declared pins resolve to their existing slots', () => {
+    const store = build(['left', 'right']);
+    reconcilePinned(store, asNodeId('left'), 0);
+    reconcilePinned(store, asNodeId('right'), 0);
+    const before = store.getNodeTruth(Z);
+    expect(store.getPinnedIndex(asNodeId('right'))).toBe(1);
+    reconcilePinned(store, asNodeId('right'), 0);
+    expect(store.getNodeTruth(Z)).toBe(before);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
 import type { GeometrySource } from './focus/types.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { Rect } from './layout-types.js';
@@ -268,13 +269,13 @@ describe('resolveMove — within one parent', () => {
     expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
   });
 
-  it('ignores a saved reorder after its parent is locked', () => {
+  it('applies a saved user reorder after its parent is arrange-locked', () => {
     const { store, geometry } = row();
     const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry });
     expect(plan?.kind).toBe('reorder');
     store.setLock(id('z'), { arrange: true });
     expect(() => applyMove(store, plan!)).not.toThrow();
-    expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+    expect(order(store, 'z')).toEqual(['b', 'a', 'c']);
   });
 
   it.each(['accept', 'dragOut'] as const)(
@@ -583,10 +584,13 @@ describe('resolveMove — refusals', () => {
     expect(resolveMove({ store, from: id('b'), direction: 'right', geometry })).toBeNull();
   });
 
-  it('refuses a reorder when the parent is arrange-locked', () => {
+  it('resolves a user reorder while the parent arrangement is locked', () => {
     const { store, geometry } = row();
     store.setLock(id('z'), { arrange: true });
-    expect(resolveMove({ store, from: id('b'), direction: 'right', geometry })).toBeNull();
+    expect(resolveMove({ store, from: id('b'), direction: 'right', geometry })).toMatchObject({
+      kind: 'reorder',
+      at: 2,
+    });
   });
 
   it('honors the same suspended locks as the move itself', () => {
@@ -649,5 +653,88 @@ describe('resolveMove — pins', () => {
     const plan = resolveMove({ store, from: id('b'), direction: 'left', geometry });
     if (plan) applyMove(store, plan);
     expect(order(store, 'z')?.[0]).toBe('a');
+  });
+});
+
+describe('live keyboard move admission', () => {
+  it('checks sibling acceptance at both resolution and commit', () => {
+    const { store, geometry } = row();
+    const input = { store, from: id('a'), direction: 'right' as const, geometry };
+    const plan = resolveMove(input)!;
+    store.updateContainerConfig(id('z'), { accepts: false });
+    expect(resolveMove(input)).toBeNull();
+    applyMove(store, plan);
+    expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+    store.updateContainerConfig(id('z'), { accepts: undefined });
+    const acceptPolicyFor =
+      () =>
+      ({ items }: { items: readonly { id: string }[] }) =>
+        items[0]?.id !== 'b';
+    expect(resolveMove({ ...input, acceptPolicyFor })).toBeNull();
+    applyMove(store, plan, { acceptPolicyFor });
+    expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+  });
+
+  it('uses the attached destination host strategy when no registry is passed', () => {
+    const { store, geometry } = twoZones();
+    const registry = new Map([['strip', stripStrategy as never]]);
+    store.updateContainerConfig(id('z2'), { axis: 'x', fill: true });
+    const destination = new ContainerHost(store, id('z2'), registry);
+    destination.setViewport({ w: 200, h: 100 });
+    const input = { store, from: id('b'), direction: 'right' as const, geometry };
+    const plan = resolveMove(input)!;
+    store.updateContainerConfig(id('z2'), { maxItems: 2 });
+    expect(resolveMove(input)).toBeNull();
+    applyMove(store, plan);
+    expect(order(store, 'z2')).toEqual(['c', 'd']);
+    destination.destroy();
+  });
+
+  it.each(['order', 'acceptance'] as const)(
+    'rechecks transfer %s after transaction begin',
+    (change) => {
+      const { store, geometry } = twoZones();
+      const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry })!;
+      store.events.on('transaction.begin', ({ label }) => {
+        if (label !== 'moveNode') return;
+        if (change === 'order') store.setChildOrder(id('z2'), [id('d'), id('c')]);
+        else store.updateContainerConfig(id('z2'), { accepts: false });
+      });
+      applyMove(store, plan);
+      expect(order(store, 'z1')).toEqual(['a', 'b']);
+    },
+  );
+
+  it('rejects a previous tab under throttled selection with stale geometry', () => {
+    const store = new Store({ throttle: { notifyMs: 400 } });
+    for (const z of ['z1', 'z2']) {
+      store.registerNode(
+        createNode({
+          id: id(z),
+          container: {
+            strategyId: z === 'z2' ? 'stack' : 'strip',
+            config: z === 'z2' ? { activeId: id('c') } : {},
+          },
+        }),
+      );
+      store.showNode(id(z));
+    }
+    for (const [pane, parent] of [
+      ['b', 'z1'],
+      ['c', 'z2'],
+      ['d', 'z2'],
+    ] as const) {
+      store.registerNode(createNode({ id: id(pane), parentId: id(parent), focus: true }));
+      store.showNode(id(pane));
+    }
+    store.flushNow();
+    const geometry = geometryOf({
+      b: { x: 0, y: 0, w: 100, h: 100, z: 0 },
+      c: { x: 150, y: 0, w: 100, h: 100, z: 0 },
+    });
+    const input = { store, from: id('b'), direction: 'right' as const, geometry };
+    expect(resolveMove(input)).toMatchObject({ occupant: id('c') });
+    store.updateContainerConfig(id('z2'), { activeId: id('d') });
+    expect(resolveMove(input)).toBeNull();
   });
 });

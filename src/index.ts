@@ -308,6 +308,7 @@ export { observePixelRatio } from './pixel-ratio.js';
 export { RAISE_MODES, STACK_FALLBACK, STACK_SHOW, STACK_TEAR } from './policies.js';
 export {
   type ObservedChild,
+  type ReconcileInnerOptions,
   reconcileChildOrder,
   reconcileContainerConfig,
   reconcileContainerState,
