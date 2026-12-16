@@ -11,6 +11,7 @@ import {
 } from './errors.js';
 import { usesStackStrategy } from './focus/strategy-visibility.js';
 import { readCount } from './layout/capacity.js';
+import { readFloatSizeRecord } from './layout/float-size-record.js';
 import { hasHeldTrack } from './layout/grid/axis.js';
 import type { GridConfig } from './layout/grid/config.js';
 import { gridGeometry } from './layout/grid/geometry.js';
@@ -437,7 +438,7 @@ function stripFloor(axis: 'x' | 'y') {
     const collapsed = pane.collapse?.extent;
     // An explicit floor on this split is still part of its admission request.
     const explicit = pane.requestedFloor?.[key] ?? 0;
-    if (collapsed === 0) return explicit;
+    if (collapsed === 0) return 0;
     if (collapsed !== undefined && key === (axis === 'x' ? 'w' : 'h')) return explicit;
     return (turned && pane.requestedFloor ? pane.expandedFloor : pane.hints?.minSize)?.[key] ?? 0;
   };
@@ -1139,6 +1140,12 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
         survivor === undefined
           ? undefined
           : prepareFloatWrap(store, groupId, groupId, survivor, false);
+      const floatRecord = readFloatSizeRecord(groupPlacement);
+      const promotedSize = floatRecord ? floating?.size : undefined;
+      if (survivor !== undefined && floatRecord && promotedSize) {
+        const prior = store.getNodeTruth(survivor)?.hints?.preferredSize ?? null;
+        groupPlacement[floatRecord.key] = { ...floatRecord.record, wrote: promotedSize, prior };
+      }
       const arrival: GroupReplacementMoveOptions =
         survivor === undefined
           ? { [REPLACE_GROUP_SLOT]: { groupId } }
@@ -1156,6 +1163,7 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
               [REPLACE_GROUP_SLOT]: {
                 groupId,
                 promote: () => {
+                  if (promotedSize) store.setHints(survivor, { preferredSize: promotedSize });
                   floating?.replaceSlot?.();
                   selectReplacement(
                     store,
