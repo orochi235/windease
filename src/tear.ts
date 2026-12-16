@@ -1,4 +1,4 @@
-import { resolveLiveCollapse } from './collapse.js';
+import { type CollapseDrag, resolveLiveCollapse } from './collapse.js';
 import {
   CapabilityMissingError,
   CycleError,
@@ -48,12 +48,13 @@ function projectFloatItems(
   store: Store,
   children: readonly Node[],
   naturalSizeOf?: (id: NodeId) => Size | undefined,
+  drag?: CollapseDrag,
 ): LayoutItem[] {
   return children
     .filter((child) => child.lifecycle.state === 'visible')
     .map((child) => {
       const item = nodeToLayoutItem(child);
-      const collapse = resolveLiveCollapse({ store, id: child.id });
+      const collapse = resolveLiveCollapse({ store, id: child.id, ...(drag ? { drag } : {}) });
       if (collapse) item.collapse = collapse;
       const natural = child.hints?.sizing ? naturalSizeOf?.(child.id) : undefined;
       if (natural) item.natural = { ...natural };
@@ -175,6 +176,8 @@ export interface FloatInput {
   items?: LayoutItem[];
   /** @internal Use current host measurements when projecting the destination's children. */
   naturalSizeOf?: (id: NodeId) => Size | undefined;
+  /** @internal The active drag used by the destination collapse policy. */
+  drag?: CollapseDrag;
   /** The previous parent's strategy, so a transfer releases its old state. */
   from?: AnyStrategy;
 }
@@ -265,8 +268,22 @@ export function floatNode(
       }
     }
     const children = store.getChildrenTruth(parentId);
-    const projected = projectFloatItems(store, children, input.naturalSizeOf);
-    return { node, parent, sourceId, source: store.getNodeTruth(sourceId), children, projected };
+    const projected = projectFloatDestination(store, parentId, children, input);
+    const releaseResidents =
+      input.from?.float?.release &&
+      sourceId !== parentId &&
+      store.getContainerState(sourceId) === undefined
+        ? store.getChildrenTruth(sourceId)
+        : undefined;
+    return {
+      node,
+      parent,
+      sourceId,
+      source: store.getNodeTruth(sourceId),
+      children,
+      projected,
+      releaseResidents,
+    };
   };
   const prepare = (context: ReturnType<typeof validate>) => {
     const stateBefore = store.getContainerState(parentId);
@@ -318,6 +335,10 @@ export function floatNode(
       current.node === before.node &&
       current.parent === before.parent &&
       current.source === before.source &&
+      current.releaseResidents?.length === before.releaseResidents?.length &&
+      !current.releaseResidents?.some(
+        (child, index) => child !== before.releaseResidents?.[index],
+      ) &&
       current.children.length === before.children.length &&
       current.children.every((child, index) => child === before.children[index]) &&
       current.projected.every((item, index) => {
@@ -338,14 +359,35 @@ export function floatNode(
     const move = {
       ...admitted,
       [APPLY_DOCK_METADATA]: () => {
-        if (!targetCurrent()) return;
+        const stillArriving = () => {
+          const pane = store.getNodeTruth(id);
+          return (
+            targetCurrent() &&
+            pane?.lifecycle === current.node.lifecycle &&
+            pane.lifecycle.state !== 'destroyed' &&
+            pane.membership?.parentId === parentId
+          );
+        };
+        if (!stillArriving()) return;
         let { patch, state } = plan;
-        if (store.getContainerState(parentId) !== plan.stateBefore) {
-          const children = store
-            .getChildrenTruth(parentId)
-            .filter((child) => current.sourceId === parentId || child.id !== id);
-          const items = projectFloatItems(store, children, input.naturalSizeOf);
+        const children = store.getChildrenTruth(parentId);
+        const residents = children.filter((child) => child.id !== id);
+        const previousResidents = current.children.filter((child) => child.id !== id);
+        const liveSize = store.getNodeTruth(id)?.membership?.placement.size;
+        if (
+          store.getContainerState(parentId) !== plan.stateBefore ||
+          store.getNodeTruth(parentId)?.container?.config !== current.parent.container?.config ||
+          liveSize !== current.node.membership?.placement.size ||
+          residents.length !== previousResidents.length ||
+          residents.some((child, index) => child !== previousResidents[index])
+        ) {
           try {
+            const items = projectFloatDestination(
+              store,
+              parentId,
+              current.sourceId === parentId ? children : residents,
+              input,
+            );
             ({ patch, state } = evaluateFloatPlacement(
               store,
               strategy,
@@ -361,7 +403,7 @@ export function floatNode(
             return;
           }
         }
-        if (!targetCurrent()) return;
+        if (!stillArriving()) return;
         if (Object.keys(patch).length > 0) store.patchPlacement(id, patch, admitted);
         const landed = store.getNodeTruth(id);
         if (
@@ -374,7 +416,7 @@ export function floatNode(
         ) {
           store.setHints(id, { preferredSize: input.size });
         }
-        if (state !== undefined && targetCurrent()) {
+        if (state !== undefined && stillArriving()) {
           store.setContainerState(parentId, state, admitted);
         }
       },
@@ -403,8 +445,24 @@ export function floatPlacementFor(
   parentId: NodeId,
   input: FloatInput,
 ): { patch: Record<string, unknown>; state?: unknown } {
-  const projected = projectFloatItems(store, store.getChildrenTruth(parentId), input.naturalSizeOf);
+  const projected = projectFloatDestination(
+    store,
+    parentId,
+    store.getChildrenTruth(parentId),
+    input,
+  );
   return evaluateFloatPlacement(store, strategy, id, parentId, input, projected);
+}
+
+function projectFloatDestination(
+  store: Store,
+  parentId: NodeId,
+  children: readonly Node[],
+  input: FloatInput,
+): LayoutItem[] {
+  const measured = (id: NodeId) =>
+    input.naturalSizeOf?.(id) ?? naturalSizeFromHosts(store, parentId, id);
+  return projectFloatItems(store, children, measured, input.drag);
 }
 
 function evaluateFloatPlacement(

@@ -81,6 +81,7 @@ export class DragEngine {
       orderControls: this.orderControls,
       newStackConfig: options.stackConfig,
       readTearSize: () => this.readTearSize?.(),
+      readCollapseDrag: () => this.inFlight,
       topmost: options.topmost,
     };
     this.makers = {
