@@ -20,10 +20,22 @@ export function parseSnapshot(snap: unknown, graftIds?: Iterable<string>): Seria
   }
   const src = snap as SerializedStore;
   const nodes = src.nodes.map((sn) => structuredClone(sn));
+  let rootIds = [...src.rootIds];
+  let focusedId = src.focusedId ?? null;
   normalizeLegacyChildOrder(nodes);
   normalizeLegacyMembership(nodes);
   if (version < 4) migrateToV4(nodes);
-  if (version < 5) migrateToV5(nodes, graftIds);
+  if (version < 5) {
+    // Older serializers omitted destroyed nodes but kept their links.
+    const saved = new Set(nodes.map(({ id }) => id));
+    for (const node of nodes) {
+      if (node.container)
+        node.container.childOrder = node.container.childOrder.filter((id) => saved.has(id));
+    }
+    rootIds = rootIds.filter((id) => saved.has(id));
+    if (focusedId !== null && !saved.has(focusedId)) focusedId = null;
+    migrateToV5(nodes, graftIds);
+  }
 
   let rootPlacement: Record<string, unknown> | undefined;
   if (src.rootPlacement !== undefined) {
@@ -33,7 +45,7 @@ export function parseSnapshot(snap: unknown, graftIds?: Iterable<string>): Seria
     if (version < 4 && graftIds !== undefined) {
       const placementLock = foldLegacyPlacementLock(rootPlacement);
       if (placementLock) {
-        const rootNode = nodes.find((n) => n.id === src.rootIds[0]);
+        const rootNode = nodes.find((n) => n.id === rootIds[0]);
         if (rootNode) rootNode.lock = { ...rootNode.lock, ...placementLock };
       }
     }
@@ -42,8 +54,8 @@ export function parseSnapshot(snap: unknown, graftIds?: Iterable<string>): Seria
   const out: SerializedStore = {
     version: 5,
     nodes,
-    rootIds: [...src.rootIds],
-    focusedId: src.focusedId ?? null,
+    rootIds,
+    focusedId,
   };
   if (rootPlacement !== undefined) out.rootPlacement = rootPlacement;
   return out;

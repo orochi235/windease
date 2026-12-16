@@ -480,3 +480,27 @@ describe('resize reach follows current grid geometry', () => {
     }
   });
 });
+
+it('keeps the current span when nudging to the right of the overlapping track union', () => {
+  const panes = [{ id: 'w1', placement: { span: { cols: 2 } } }];
+  const options = { ...OPTS, cols: 4, cell: { w: 20 }, gap: -30 };
+  const layout = run(panes, options);
+  const affordance = layout.affordances.find(({ id }) => id === 'resize-x-w1')!;
+  const rect = layout.placements.get('w1')!;
+  expect(rect.x + rect.w).toBe(20);
+  expect(
+    gridStrategy.dispatchAffordance?.({
+      event: {
+        affordanceId: affordance.id,
+        kind: 'drag',
+        payload: { dx: 1, point: { x: 21, y: 30 } },
+      },
+      affordance,
+      store: new Store(),
+      parentId: asNodeId('z'),
+      container: CONTAINER,
+      options,
+      items: panes,
+    }),
+  ).toBeUndefined();
+});

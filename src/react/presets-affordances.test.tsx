@@ -8,12 +8,14 @@ import {
   deserialize,
   desktopStrategy,
   type NodeId,
+  type PlacementCommit,
   Store,
   serialize,
   stripStrategy,
 } from '../index.js';
 import { hitArea } from './affordance-hit.js';
 import { type ChromeMap, Container } from './index.js';
+import { LayoutScope } from './LayoutContext.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -76,6 +78,73 @@ describe('affordances in the declarative path', () => {
     const dimension = axis === 'x' ? 'width' : 'height';
     expect(leading).toMatchObject({ [point]: 114, [dimension]: 6 });
     expect(trailing).toMatchObject({ [point]: 120, [dimension]: 6 });
+  });
+
+  it('paints each overlapping pane’s drag control at its own tied depth', () => {
+    const strategy: typeof stripStrategy = {
+      ...stripStrategy,
+      layout: ({ items }) => ({
+        placements: new Map(items.map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 80, h: 80 }])),
+        affordances: items.map(({ id }) => ({
+          id: `grip-${id}`,
+          childId: id,
+          kind: 'drag-xy',
+          rect: { x: 0, y: 0, z: 0, w: 80, h: 12 },
+        })),
+      }),
+    };
+    const { container } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ overlay: strategy as never }}>
+          <Zone id={Z} strategyId="overlay" viewport={{ w: 100, h: 100 }} affordances>
+            <Panel id={A} />
+            <Panel id={B} />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const layers = [A, B].map((id) => {
+      const pane = container.querySelector<HTMLElement>(`[data-placement-box="${id}"]`)!;
+      const grip = container.querySelector<HTMLElement>(`[data-affordance-hit="grip-${id}"]`)!;
+      expect(grip.style.zIndex).toBe(pane.style.zIndex);
+      return Number(grip.style.zIndex);
+    });
+    expect(layers).toEqual([0, 1]);
+  });
+
+  it('withholds controls for reserved windows without an imperative renderer', () => {
+    const store = new Store();
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
+          <Zone
+            id={Z}
+            strategyId="desktop"
+            config={{ controls: ['close', 'minimize'] }}
+            viewport={{ w: 500, h: 300 }}
+            affordances
+          >
+            <Panel id={A} placement={{ x: 0, y: 0, size: { w: 160, h: 100 } }} />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    act(() => {
+      store.registerNode(
+        createNode({
+          kind: 'panel',
+          id: B,
+          parentId: Z,
+          placement: { x: 180, y: 0, size: { w: 160, h: 100 } },
+        }),
+      );
+      store.showNode(B);
+      store.flushNow();
+    });
+    expect(container.querySelector('[data-affordance="desktop:close:a"]')).toBeTruthy();
+    expect(container.querySelector('[data-affordance="desktop:minimize:a"]')).toBeTruthy();
+    expect(container.querySelector('[data-affordance="desktop:close:b"]')).toBeNull();
+    expect(container.querySelector('[data-affordance="desktop:minimize:b"]')).toBeNull();
   });
 
   it('renders a seam for a Zone that asked for one', () => {
@@ -467,6 +536,67 @@ describe('controlled placement in the declarative path', () => {
 });
 
 describe('placement control registration', () => {
+  it('keeps the explicit parent controlled in a custom scope when a second view mounts', () => {
+    const store = new Store();
+    store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: CONFIG } }));
+    store.showNode(Z);
+    const handlers = new Map<NodeId, PlacementCommit>();
+    const onPlacementChange = vi.fn();
+    const layout = {
+      containerId: Z,
+      placements: new Map(),
+      unplaced: [],
+      settleMs: 0,
+      registerPlacementControl(id: NodeId, handler: PlacementCommit) {
+        handlers.set(id, handler);
+        return () => {
+          handlers.delete(id);
+        };
+      },
+    };
+    const strategies = { strip: stripStrategy as never };
+    const tree = (second: boolean) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={strategies}>
+          <LayoutScope value={layout}>
+            <Panel id={A} parentId={Z} onPlacementChange={onPlacementChange} />
+          </LayoutScope>
+          {second && <Container parentId={Z} viewport={{ w: 200, h: 400 }} />}
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { rerender } = render(tree(false));
+    const custom = handlers.get(A);
+    expect(custom).toBeDefined();
+    rerender(tree(true));
+    expect(handlers.get(A)).toBe(custom);
+    const proposal = { size: { h: 108 } };
+    const change = { parentId: Z, affordanceId: 'custom-gutter' };
+    custom?.(proposal, change);
+    expect(onPlacementChange).toHaveBeenCalledWith(proposal, change);
+  });
+
+  it('clears a controlled placement declaration while keeping unrelated store fields', () => {
+    const store = new Store();
+    const onPlacementChange = vi.fn();
+    const tree = (height: number | undefined) => (
+      <Provider store={store}>
+        <Zone id={Z} hints={{ render: 'flow' }}>
+          <Panel
+            id={A}
+            {...(height !== undefined ? { placement: { size: { h: height } } } : {})}
+            onPlacementChange={onPlacementChange}
+          />
+        </Zone>
+      </Provider>
+    );
+    const { rerender } = render(tree(100));
+    act(() => store.patchPlacement(A, { x: 9 }));
+    expect(sizeH(store, A)).toBe(100);
+    rerender(tree(undefined));
+    expect(store.getPlacement(A)).toEqual({ x: 9 });
+  });
+
   it('does not re-register on every render for an inline handler', () => {
     // An inline arrow is a new function each render; depending on its identity
     // would tear the control down and rebuild it on every one.

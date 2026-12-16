@@ -706,6 +706,20 @@ function assertSplitFits(
       : node?.lifecycle.state === 'visible'
         ? [node]
         : [];
+  const wrapper =
+    mode === 'wrap'
+      ? input.direction === 'grid'
+        ? {
+            id: input.groupId,
+            strategyId: 'grid',
+            config: gridConfig(input.cols, input.config),
+          }
+        : {
+            id: input.direction === 'both' ? input.groupIds[1] : input.groupId,
+            strategyId: 'strip',
+            config: stripConfig(input.direction === 'both' ? 'y' : input.direction, input.config),
+          }
+      : undefined;
   const existingItems = existing.map((child) =>
     proposedPane(
       store,
@@ -815,6 +829,7 @@ export function assertSplitIntoFits(
 ): void {
   const ids = edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
   const { removed } = projectDeparture(store, sourceId, ontoId);
+  const options = stripConfig(axis, config);
   const panes = ids.flatMap((id) => {
     const node = store.getNodeTruth(id)!;
     if (node.lifecycle.state !== 'visible') {
@@ -835,7 +850,7 @@ export function assertSplitIntoFits(
     ];
   });
   assertStripCapacity(ontoId, 'splitInto', config, panes.length, axis);
-  const short = strictStripShortfall(panes, strict.size, stripConfig(axis, config));
+  const short = strictStripShortfall(panes, strict.size, options);
   if (short) refuse(ontoId, 'splitInto', short);
 }
 

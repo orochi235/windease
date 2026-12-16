@@ -681,7 +681,8 @@ cell sticky on both axes draws above those sticky on one, and they draw above
 the rest. Under `tracks`, every seam draws between the two, so a column's width
 drags from the heading row, and a sticky column's seam moves with it. A seam
 scrolled under a frozen column or heading row can't be grabbed through it;
-`frozenBands` and `clipUnderBand` give a non-DOM host the same clip. See the
+`frozenPaneRects` gives a non-DOM host each frozen pane's rectangle.
+Pass the rectangles for the seam's axis to `clipUnderBands` to preserve any gap between them. See the
 **Frozen headers** grid story.
 
 The strategy never sees the scroll offset, so scrolling still doesn't re-run
@@ -1240,7 +1241,8 @@ leaves the rect alone.
 The channel keys are `scale` and `keystone` from `tilt`, `focus` and `lift` from
 `swell`, and `angle` (in degrees) from `bow`. Map those values to styles in the
 host. A strategy can also declare groups of four rectangle keys in
-`LayoutResult.channelRects`. Desktop mirroring and warp transform those
+`LayoutResult.channelRects`. Each entry needs four distinct keys that no
+other entry reuses. Desktop mirroring and warp transform those
 coordinates into the same space as the placements. Stack declares its band
 and tab coordinates this way.
 
@@ -2665,8 +2667,9 @@ it wins with must name a focusable, visible node; an id that doesn't, and a
 A consumer wanting a rule no strategy owns replaces the resolution outright with
 `new Store({ navigationPolicy })`, which is asked first — ahead of `navigate?`
 and the geometry — and answers the same three ways. It receives the
-`ResolveInput` bag (`store`, `from`, `intent`, `geometry`, `strategies`), and
-the id it returns must name a focusable, visible node; anything else is traced
+`ResolveInput` bag (`store`, `from`, `intent`, `geometry`, `strategies`).
+`from` is `NodeId | null` because F6 and Shift+F6 also invoke the policy
+before a pane has model focus. The id it returns must name a focusable, visible node; anything else is traced
 and the built-in answers instead. A policy that calls `resolveNavigation` again
 gets the built-in rather than recursing.
 

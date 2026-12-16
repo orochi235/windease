@@ -1,3 +1,4 @@
+import { MIN_NAVIGABLE_PX } from '../focus/minimum-extent.js';
 import type { LayoutItem, LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
 import { STACK_FALLBACK, STACK_SHOW, STACK_TEAR } from '../policies.js';
 import { trace } from '../trace.js';
@@ -124,10 +125,18 @@ export const stackStrategy: LayoutStrategy<void, string> = {
     tearSize: 'object',
     zoom: 'string',
   },
-  shownChildren({ items, options }) {
+  shownChildren({ items, options, container }) {
     const cfg = options as StackConfig;
-    const active = zoomedOf(items, cfg.zoom) ?? activeItem(items, cfg);
-    return active ? [active.id] : [];
+    const zoomed = zoomedOf(items, cfg.zoom);
+    const active = zoomed ?? activeItem(items, cfg);
+    if (!active) return [];
+    if (container) {
+      const body = zoomed
+        ? zoomLayout(items, zoomed, container, num(cfg.padding)).placements.get(zoomed.id)
+        : stackBands(options, container, items.length).body;
+      if (!body || body.w < MIN_NAVIGABLE_PX || body.h < MIN_NAVIGABLE_PX) return [];
+    }
+    return [active.id];
   },
   layout({
     items,

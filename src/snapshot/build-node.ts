@@ -1,9 +1,12 @@
+import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
 import { resolveLock } from '../lock.js';
 import { createFocusMachine } from '../machines/focus.js';
 import { createLifecycleMachine } from '../machines/lifecycle.js';
 import { createTransitMachine } from '../machines/transit.js';
 import { asNodeId, type Node } from '../node.js';
+import { captureContainerInstallation } from '../store/container.js';
 import type { Store } from '../store/index.js';
+import { trace } from '../trace.js';
 import type { SerializedNode } from './types.js';
 
 export function buildNodeFromSerialized(
@@ -60,12 +63,40 @@ export function buildNodeFromSerialized(
   return node;
 }
 
-/** Registration listeners can remove, replace, or demote a snapshot parent. */
-export function isLiveSnapshotContainer(store: Store, node: Node): boolean {
-  const live = store.getNodeTruth(node.id);
-  return (
-    live?.lifecycle === node.lifecycle &&
-    live.lifecycle.state !== 'destroyed' &&
-    live.container !== undefined
-  );
+/** Register in saved tree order without adding a call frame for every level. */
+export function registerSnapshotTree(
+  store: Store,
+  byId: ReadonlyMap<string, SerializedNode>,
+  roots: readonly string[],
+  label: 'deserialize' | 'graft',
+): Map<string, Node> {
+  const registered = new Map<string, Node>();
+  const pending: { id: string; parentIsLive?: () => boolean }[] = [...roots]
+    .reverse()
+    .map((id) => ({ id }));
+  while (pending.length > 0) {
+    const { id, parentIsLive } = pending.pop()!;
+    if (parentIsLive && !parentIsLive()) {
+      trace(
+        'store',
+        `${label}: skipped saved subtree ${id} after a registration callback removed its container`,
+      );
+      continue;
+    }
+    const saved = byId.get(id);
+    if (!saved) continue;
+    if (store.getNodeTruth(asNodeId(id))) {
+      trace('store', `${label}: skipped saved subtree ${id}; a registration callback used its ID`);
+      continue;
+    }
+    const node = buildNodeFromSerialized(saved, { emptyChildOrder: true });
+    const childrenAreLive = captureContainerInstallation(store, node);
+    store[REGISTER_SNAPSHOT_NODE](node, label === 'graft' && parentIsLive === undefined);
+    registered.set(id, node);
+    const children = saved.container?.childOrder ?? [];
+    for (let i = children.length - 1; i >= 0; i--) {
+      pending.push({ id: children[i]!, parentIsLive: childrenAreLive });
+    }
+  }
+  return registered;
 }

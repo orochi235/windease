@@ -101,6 +101,59 @@ describe('ContainerHost with a collapse policy', () => {
     host.destroy();
   });
 
+  it.each(['built-in', 'parent-aware'])(
+    'recomputes a promoted preview pane when the %s collapse policy would open it',
+    (policy) => {
+      const survivor = asNodeId('survivor');
+      const basePolicy = collapse({ to: 0, dragTo: 40 });
+      const parentAware: CollapsePolicy = (input) => {
+        const order = input.getNode(ROOT)?.container?.childOrder;
+        const seesDrop =
+          order?.includes(TOOL) &&
+          order.includes(survivor) &&
+          input.getNode(SIDE) === undefined &&
+          input.getNode(survivor)?.membership?.parentId === ROOT;
+        return seesDrop ? basePolicy(input) : { extent: 0 };
+      };
+      const { store, host } = scene(policy === 'built-in' ? basePolicy : parentAware);
+      store.registerNode(
+        createNode({
+          id: survivor,
+          parentId: SIDE,
+          container: { strategyId: 'strip', config: {} },
+        }),
+      );
+      store.showNode(survivor);
+      store.setAutoUnsplit(SIDE, true);
+      host.setPreview({ insertId: TOOL, insertIndex: 1, cursor: { x: 500, y: 1 } });
+      const drag = (accepted: boolean) => ({
+        ids: [TOOL],
+        accepts: (id: typeof survivor) => id === survivor && accepted,
+      });
+      host.setDrag(drag(false));
+
+      expect(host.layout().placements.get(SIDE)?.w).toBe(0);
+      host.setDrag(drag(true));
+      expect(host.layout().placements.get(SIDE)?.w).toBe(40);
+      host.destroy();
+    },
+  );
+
+  it('invalidates a stationary preview when its promoted survivor changes hints', () => {
+    const { store, host } = scene();
+    const survivor = asNodeId('survivor');
+    store.registerNode(createNode({ id: survivor, parentId: SIDE }));
+    store.showNode(survivor);
+    store.setAutoUnsplit(SIDE, true);
+    host.setPreview({ insertId: TOOL, insertIndex: 1, cursor: { x: 500, y: 1 } });
+
+    expect(host.layout().placements.get(SIDE)?.turn).toBeUndefined();
+    store.setHints(survivor, { turn: 90 });
+
+    expect(host.layout().placements.get(SIDE)?.turn?.deg).toBe(90);
+    host.destroy();
+  });
+
   it('leaves an empty child at its extent with no policy', () => {
     const { store, host } = scene();
     store.moveNode(TOOL, MAIN);

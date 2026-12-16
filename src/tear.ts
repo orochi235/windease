@@ -61,6 +61,21 @@ function projectFloatItems(
     });
 }
 
+function sameFloatMeasurements(a: LayoutItem[] | undefined, b: LayoutItem[] | undefined): boolean {
+  if (a?.length !== b?.length) return false;
+  return (
+    a?.every((item, index) => {
+      const previous = b?.[index];
+      return (
+        item.id === previous?.id &&
+        item.collapse?.extent === previous?.collapse?.extent &&
+        item.natural?.w === previous?.natural?.w &&
+        item.natural?.h === previous?.natural?.h
+      );
+    }) ?? true
+  );
+}
+
 interface FloatHost {
   registry: StrategyRegistry;
   viewport: () => Size | null;
@@ -129,13 +144,20 @@ export function floatContext(store: Store, id: NodeId) {
   const cap = parent?.container;
   if (!parent || !cap || parent.hints?.render === 'flow') return undefined;
   const hosts = floatHosts.get(store)?.get(parent.id);
+  let unmeasured: { strategy: AnyStrategy; host: FloatHost } | undefined;
   for (const host of [...(hosts ?? [])].reverse()) {
     const strategy = host.registry.get(cap.strategyId);
-    if (strategy?.float) {
-      return { parent, strategy, viewport: host.viewport() ?? undefined, natural: host.natural() };
-    }
+    if (!strategy?.float) continue;
+    const viewport = host.viewport();
+    if (viewport) return { parent, strategy, viewport, natural: host.natural() };
+    unmeasured ??= { strategy, host };
   }
   const saved = lastFloat.get(parent.lifecycle);
+  if (unmeasured) {
+    const { strategy, host } = unmeasured;
+    const viewport = saved?.strategy === strategy && saved.isCurrent() ? saved.viewport : undefined;
+    return { parent, strategy, viewport, natural: host.natural() };
+  }
   if (saved?.isCurrent()) {
     return { parent, strategy: saved.strategy, viewport: saved.viewport, natural: undefined };
   }
@@ -275,6 +297,11 @@ export function floatNode(
       store.getContainerState(sourceId) === undefined
         ? store.getChildrenTruth(sourceId)
         : undefined;
+    const releaseItems =
+      releaseResidents &&
+      projectFloatItems(store, releaseResidents, (child) =>
+        naturalSizeFromHosts(store, sourceId, child),
+      );
     return {
       node,
       parent,
@@ -283,6 +310,7 @@ export function floatNode(
       children,
       projected,
       releaseResidents,
+      releaseItems,
     };
   };
   const prepare = (context: ReturnType<typeof validate>) => {
@@ -341,14 +369,8 @@ export function floatNode(
       ) &&
       current.children.length === before.children.length &&
       current.children.every((child, index) => child === before.children[index]) &&
-      current.projected.every((item, index) => {
-        const previous = before.projected[index];
-        return (
-          item.collapse?.extent === previous?.collapse?.extent &&
-          item.natural?.w === previous?.natural?.w &&
-          item.natural?.h === previous?.natural?.h
-        );
-      })
+      sameFloatMeasurements(current.projected, before.projected) &&
+      sameFloatMeasurements(current.releaseItems, before.releaseItems)
         ? planned
         : prepare(current);
     assertTargetCurrent();
@@ -388,11 +410,14 @@ export function floatNode(
           );
         const residents = store.getChildrenTruth(parentId).filter((child) => child.id !== id);
         const previousResidents = current.children.filter((child) => child.id !== id);
-        const liveSize = store.getNodeTruth(id)?.membership?.placement.size;
+        const live = store.getNodeTruth(id);
+        const liveSize = live?.membership?.placement.size;
+        const preferredBeforePlacement = live?.hints?.preferredSize;
         if (
           store.getContainerState(parentId) !== plan.stateBefore ||
           store.getNodeTruth(parentId)?.container?.config !== current.parent.container?.config ||
           liveSize !== current.node.membership?.placement.size ||
+          preferredBeforePlacement !== current.node.hints?.preferredSize ||
           residents.length !== previousResidents.length ||
           residents.some((child, index) => child !== previousResidents[index])
         ) {
@@ -414,7 +439,7 @@ export function floatNode(
           landed?.lifecycle === current.node.lifecycle &&
           landed.lifecycle.state !== 'destroyed' &&
           landed.membership?.parentId === parentId &&
-          landed.hints?.preferredSize === current.node.hints?.preferredSize
+          landed.hints?.preferredSize === preferredBeforePlacement
         ) {
           store.setHints(id, { preferredSize: input.size });
         }
@@ -850,7 +875,10 @@ export function prepareFloatWrap(
         replaceSlot = () => {
           if (!isCurrent()) return;
           const last = store.getContainerState(parent.id);
-          const moved = last === previous ? next : moveSlot(last === undefined ? seeded : last);
+          const moved =
+            last === previous
+              ? next
+              : moveSlot(last === undefined ? strategy.initialState?.(items, options) : last);
           if (!moved || !isCurrent()) return;
           if (moved.placement && Object.keys(moved.placement).length > 0) {
             store.patchPlacement(wrapperId, moved.placement, { force: true });
@@ -1012,7 +1040,11 @@ export function prepareDock(
       if (moved !== id) return;
       const patch = { ...plan.patch };
       const livePlacement = store.getNodeTruth(id)?.membership?.placement;
-      if (plan.record && livePlacement?.size !== undefined) delete patch.size;
+      const record =
+        livePlacement && readFloatSizeRecord(livePlacement)?.record === plan.record
+          ? plan.record
+          : undefined;
+      if (plan.record && (!record || livePlacement?.size !== undefined)) delete patch.size;
       for (const [key, value] of Object.entries(patch)) {
         if (value === undefined && !Object.is(livePlacement?.[key], carriedPlacement?.[key])) {
           delete patch[key];
@@ -1021,7 +1053,7 @@ export function prepareDock(
       if (Object.keys(patch).length > 0) {
         store.patchPlacement(id, patch, { ...opts, force: true });
       }
-      const preferredSize = dockPreferredSize(store, id, plan.record);
+      const preferredSize = dockPreferredSize(store, id, record);
       if (preferredSize !== undefined) {
         store.setHints(id, { preferredSize: preferredSize ?? undefined });
       }

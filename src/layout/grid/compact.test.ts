@@ -250,3 +250,30 @@ function runLayout(
 ) {
   return gridStrategy.layout({ items, container, state: undefined as void, options });
 }
+
+describe('compact grid pin capacity', () => {
+  it('admits a pin by child order before settling its row', () => {
+    const result = run(
+      [
+        { ...at('early', { col: 0, row: 5 }), placement: { cell: { col: 0, row: 5 }, pinned: 0 } },
+        { ...at('late', { col: 1, row: 0 }), placement: { cell: { col: 1, row: 0 }, pinned: 1 } },
+      ],
+      { ...OPTS, cols: 2, maxItems: 1 },
+    );
+    expect([...result.placements.keys()]).toEqual(['early']);
+  });
+
+  it('reuses a failed pin reservation beside an explicit pane above a flowing pin', () => {
+    const result = run(
+      [
+        at('a', { col: 0, row: 0 }),
+        at('b', { col: 1, row: 0 }),
+        { id: 'deep', placement: { pinned: 2, span: { cols: 3, rows: 2 } } },
+        { id: 'shallow', placement: { pinned: 3, span: { cols: 3, rows: 1 } } },
+      ],
+      { compact: 'up', maxItems: 3, rows: 2, tracks: { cols: [10, 10, 10] } },
+    );
+    expect([...result.placements.keys()].sort()).toEqual(['a', 'b', 'shallow']);
+    expect(result.placements.get('b')?.y).toBe(0);
+  });
+});

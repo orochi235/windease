@@ -75,7 +75,7 @@ export function spanLimits(
     }
     const along = axis === 'cols' ? next.x : next.y;
     const from = axis === 'cols' ? cell.col : cell.row;
-    return along.start(from) + along.length(from, value);
+    return along.bounds(from, value).end;
   };
   const max = (item: LayoutItem, axis: 'cols' | 'rows', cell: ReservedCell) => {
     if (fast && (axis === 'cols' || rowCap !== undefined || cell.rows === 1)) {
@@ -165,13 +165,13 @@ export function dispatchGrid({
     const coord = axis === 'cols' ? 'x' : 'y';
     const target = point[coord] - (grabOffset?.[coord] ?? 0);
     const from = axis === 'cols' ? cell.col : cell.row;
-    let distance = Math.abs(target - along.start(from) - along.length(from, current));
+    let distance = Math.abs(target - along.bounds(from, current).end);
     for (let span = 1; span <= ceiling; span++) {
       if (span === current) continue;
       const edge = limits.settled(item, axis, span);
       if (edge === undefined) continue;
       const near = Math.abs(target - edge);
-      if (near < distance || (near === distance && span < next)) {
+      if (near < distance || (near === distance && next !== current && span < next)) {
         next = span;
         distance = near;
       }

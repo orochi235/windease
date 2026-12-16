@@ -189,3 +189,45 @@ describe('gridStrategy — overflowMode', () => {
     expect(out.unplaced).toContain('p3');
   });
 });
+
+describe('grid row packing at viewport edges', () => {
+  it('withholds a row extending above the viewport in unplaced mode', () => {
+    const out = gridStrategy.layout({
+      items: [{ id: 'first' }, { id: 'second' }],
+      container: { w: 100, h: 100 },
+      state: undefined,
+      options: { cols: 1, tracks: { rows: [30, 100] }, gap: -60, overflowMode: 'unplaced' },
+    });
+    expect([...out.placements.keys()]).toEqual(['first']);
+    expect(out.overflow).toBeUndefined();
+  });
+
+  it('hit-tests the empty slot on an exact-fit fractional row', () => {
+    const items = Array.from({ length: 5 }, (_, i) => ({ id: `item-${i}` }));
+    const container = { w: 200, h: 80.07 };
+    const options = { cols: 2, cell: { h: 26.69 }, overflowMode: 'unplaced' };
+    expect(
+      gridStrategy.layout({ items, container, options, state: undefined }).placements.size,
+    ).toBe(5);
+    expect(
+      gridStrategy.cellAt?.({
+        items,
+        container,
+        options,
+        point: { x: 150, y: 70 },
+        sourceId: 'incoming',
+      }),
+    ).toEqual({ col: 1, row: 2 });
+  });
+
+  it('reports no scroll overflow when the only requested cell is outside the row cap', () => {
+    const out = gridStrategy.layout({
+      items: [{ id: 'withheld', placement: { cell: { col: 0, row: 1 } } }],
+      container: { w: 200, h: 50 },
+      state: undefined,
+      options: { cols: 2, maxRows: 1, cell: { h: 100 } },
+    });
+    expect(out.placements.size).toBe(0);
+    expect(out.overflow).toBeUndefined();
+  });
+});

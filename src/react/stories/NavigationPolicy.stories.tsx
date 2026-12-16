@@ -57,7 +57,7 @@ function makeStore(navigationPolicy?: (i: ResolveInput) => NodeId | null | undef
  */
 function wrapAround({ store, from, intent }: ResolveInput): NodeId | null | undefined {
   if (intent === 'up' || intent === 'down') return null;
-  if (intent !== 'left' && intent !== 'right') return undefined;
+  if (from === null || (intent !== 'left' && intent !== 'right')) return undefined;
   const parent = store.getNode(from)?.membership?.parentId;
   if (parent === undefined) return undefined;
   const order = store
@@ -98,7 +98,7 @@ function Board({ label, note }: { label: string; note: string }) {
         <span className="pol-column__note">{note}</span>
       </header>
       <div className="pol-frame">
-        <Container parentId={ROOT} chrome={chrome} viewport={{ w: 460, h: 160 }} />
+        <Container parentId={ROOT} chrome={chrome} viewport={{ w: 460, h: 160 }} fit="width" />
       </div>
       <Focused />
     </section>
@@ -111,7 +111,7 @@ export const WrappingAtTheEnds: Story = () => {
 
   return (
     <StrategyRegistryProvider strategies={STRATEGIES}>
-      <div className="pol-row">
+      <div className="pol-row pol-row--navigation">
         <Provider store={builtin}>
           <GeometryProvider>
             <FocusProvider>
@@ -130,16 +130,15 @@ export const WrappingAtTheEnds: Story = () => {
       <div className="pol-prose">
         <p>
           Tab into either board and walk across with <kbd>←</kbd> <kbd>→</kbd>. Both start on{' '}
-          <code>Alpha</code>. Press <kbd>←</kbd> on the left board and nothing happens — the
-          built-in resolves by geometry and there is nothing to the left. The right board's{' '}
-          <code>navigationPolicy</code> wraps to <code>Delta</code> instead.
+          <code>Alpha</code>. Press <kbd>←</kbd> on the built-in board and focus stays on{' '}
+          <code>Alpha</code> because there is no pane to its left. The custom board’s{' '}
+          <code>navigationPolicy</code> wraps focus to <code>Delta</code>.
         </p>
         <p>
-          Press <kbd>↑</kbd> on the right board and nothing happens either, but for a different
-          reason: the policy returns <code>null</code>, which refuses the move outright. Returning{' '}
-          <code>undefined</code> would have fallen through to <code>strategy.navigate</code> and
-          then to geometry — the distinction is between "there is no answer here" and "do not ask
-          anyone else".
+          Press <kbd>↑</kbd> or <kbd>↓</kbd> on the custom board and focus stays on the current
+          pane. The policy returns <code>null</code> to end focus navigation for that key. The
+          browser still handles the key and may scroll the page. Returning <code>undefined</code>{' '}
+          lets <code>strategy.navigate</code> and geometry look for a destination.
         </p>
         <p>
           The id a policy returns has to name a focusable, visible node with a usable rectangle in

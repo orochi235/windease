@@ -115,11 +115,16 @@ test.describe('Android home screen (Pixel Launcher 4×5)', () => {
     await expect.poll(async () => (await boxOf(node(page, 'app-1'))).y).toBeCloseTo(last.y);
   });
 
-  test('removing an app from a full page leaves its original cell empty', async ({ page }) => {
+  test('an app removed from a full page can return to its vacant cell', async ({ page }) => {
     await pick(page, 'android-full-by-count', 'app-1');
+    const original = await settledBox(node(page, 'app-1'));
     const following = await settledBox(node(page, 'app-2'));
     await dragOnto(page, 'app-1', { frame: 'picker' }, 'picker', 'accept');
     await expect.poll(() => order(page, 'picker')).toContain('app-1');
+    await expectStill(page, () => boxOf(node(page, 'app-2')), following);
+    await dragMouse(page, centerOf(await settledBox(node(page, 'app-1'))), centerOf(original));
+    await expect.poll(() => order(page, 'page')).toContain('app-1');
+    await expectStill(page, () => boxOf(node(page, 'app-1')), original);
     await expectStill(page, () => boxOf(node(page, 'app-2')), following);
   });
 

@@ -1,7 +1,13 @@
 import type { Affordance, LayoutItem } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import type { StripConfig } from './config.js';
-import { collapseOf, effectiveMaxAxis, effectiveMinAxis, explicitAxis } from './extent.js';
+import {
+  collapseOf,
+  effectiveMaxAxis,
+  effectiveMinAxis,
+  explicitAxis,
+  requestedAxis,
+} from './extent.js';
 
 /** The row's `step`, when it is a usable one. */
 export function stepOf(cfg: StripConfig): number | undefined {
@@ -68,14 +74,19 @@ export function stepped(
   const adjustable = items
     .flatMap((item, index) =>
       collapseOf(item) === undefined &&
-      explicitAxis(item, axis) !== 0 &&
+      requests[index]?.explicit !== 0 &&
       sizes[index]! >= effectiveMinAxis(item, axis) - EPS
         ? [index]
         : [],
     )
     .reverse();
   const automatic = adjustable.filter(flexible);
-  const explicit = adjustable.filter((index) => !flexible(index));
+  const explicit = adjustable.filter(
+    (index) => !flexible(index) && requestedAxis(items[index]!, axis) !== undefined,
+  );
+  const hinted = adjustable.filter(
+    (index) => !flexible(index) && requestedAxis(items[index]!, axis) === undefined,
+  );
   // Only panes that lost a fraction during flooring can take a whole step.
   // A share written by a drag can already resolve to its exact stepped size.
   const roundedDown = automatic.filter((index) => out[index]! < sizes[index]! - EPS);
@@ -105,6 +116,7 @@ export function stepped(
   const ordered = [
     ...fractionReceivers,
     ...automatic.filter((index) => !fractionReceivers.has(index)),
+    ...hinted,
     ...offStep,
     ...explicit.filter((index) => !offStep.has(index)),
   ];

@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import type { Node, PlacementCommit } from '../../../index.js';
 import { createNode, reconcileContainerConfig } from '../../../index.js';
-import { assertPlacementProp } from '../../../reconcile.js';
+import { assertPlacementProp, reconciliationOptionsFor } from '../../../reconcile.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
@@ -59,6 +59,7 @@ export interface PanelProps extends CommonBindingProps, PresentationalProps, Aff
  * @group Components
  */
 export function Panel(props: PanelProps) {
+  const registry = useOptionalStrategyRegistry();
   const declaredConfig = useRef<unknown>(props.container?.config ?? {});
   const declaredStrategy = useRef(props.container?.strategyId);
   const declaredContainer = useRef(props.container !== undefined);
@@ -68,7 +69,7 @@ export function Panel(props: PanelProps) {
     props,
     props.onPlacementChange !== undefined,
   );
-  const { id } = useNodeBinding({
+  const { id, elementRef } = useNodeBinding({
     ...defined({
       id: props.id,
       parentId: props.parentId,
@@ -123,20 +124,24 @@ export function Panel(props: PanelProps) {
         store.setKind(id, kind);
         declaredKind.current = kind;
       }
-      if (container && store.getNodeTruth(id)?.container) {
+      const liveContainer = store.getNodeTruth(id)?.container;
+      if (container && liveContainer) {
         declaredStrategy.current = reconcileStrategy(
           store,
           id,
           container.strategyId,
-          declaredStrategy.current ??
-            store.getNodeTruth(id)?.container?.strategyId ??
-            container.strategyId,
+          declaredStrategy.current ?? liveContainer.strategyId,
         );
         declaredConfig.current = reconcileContainerConfig(
           store,
           id,
           container.config ?? {},
           declaredConfig.current,
+          reconciliationOptionsFor(
+            declaredStrategy.current === undefined
+              ? undefined
+              : registry?.get(declaredStrategy.current),
+          ),
         );
       } else if (!container && declaredContainer.current && !store.isLocked(id, 'arrange')) {
         store.removeContainer(id);
@@ -167,8 +172,15 @@ export function Panel(props: PanelProps) {
   // Read the parent's scope here, before PanelWithLayout provides its own.
   const measure = useMeasure(id, useLayoutContext());
 
-  const registry = useOptionalStrategyRegistry();
   const strategyId = usePresetStrategy(id);
   const hostsLayout = strategyId !== undefined && registry?.has(strategyId) === true;
-  return <PanelShell {...props} id={id} measure={measure} hostsLayout={hostsLayout} />;
+  return (
+    <PanelShell
+      {...props}
+      id={id}
+      elementRef={elementRef}
+      measure={measure}
+      hostsLayout={hostsLayout}
+    />
+  );
 }

@@ -1,6 +1,6 @@
 /** Themed runs about other people. */
 
-import { permanentRule, unitRule } from '../card.js';
+import { permanentRule, spellRule, tapRule, unitRule } from '../card.js';
 import type { Theme } from './index.js';
 
 export const DATING: Theme = {
@@ -45,9 +45,9 @@ export const DATING: Theme = {
     permanentRule('Return it to its owner at end of turn. It does not remember you.'),
     'Neither player can remember where they first met.',
     'You may reveal this only once, and only in a group photo.',
-    'Sacrifice a beverage: draw a card.',
+    permanentRule('Sacrifice a beverage: draw a card.'),
     permanentRule('If unanswered by the weekend, exile it.'),
-    permanentRule('Whenever you tap this, it is seen and not answered.'),
+    tapRule('Whenever you tap this, it is seen and not answered.'),
     permanentRule('Its controller may not mention the other app.'),
   ],
 };
@@ -90,8 +90,8 @@ export const DAD_JOKES: Theme = {
     permanentRule('If a player says they are hungry, this enters untapped.'),
     'Cannot be countered. It has already started.',
     unitRule('Whenever another groaner enters, this gets +1/+0.'),
-    'Its controller may not stop at the punchline.',
-    'Exile this. Return it at the next family gathering.',
+    permanentRule('Its controller may not stop at the punchline.'),
+    permanentRule('Exile this. Return it at the next family gathering.'),
     unitRule('Gets +2/+2 for as long as a teenager is embarrassed.'),
     unitRule('Whenever this deals damage, groan.'),
     'Somebody left the door open. That is the whole joke.',
@@ -124,13 +124,13 @@ export const DIVORCE: Theme = {
   ],
   types: ['Asset', 'Asset — Contested', 'Proceeding', 'Chattel', 'Settlement', 'Effect — Ongoing'],
   lines: [
-    'Divide your permanents into two piles. Your opponent chooses one.',
+    spellRule('Divide your permanents into two piles. Your opponent chooses one.'),
     'You may keep this or the sofa. Not both.',
     permanentRule('Whenever this changes control, both players lose two life.'),
     permanentRule('At end of turn, return half of this to its owner.'),
     'The doorframe still carries the marks where they measured the children.',
     permanentRule('Cannot be sacrificed. It has to be signed.'),
-    'Exile the record collection. Neither player may look at it.',
+    permanentRule('Exile the record collection. Neither player may look at it.'),
     permanentRule('When this enters, each player draws separately.'),
     permanentRule('Its controller keeps the dog.'),
     permanentRule('If this would be destroyed, it is stored instead.'),

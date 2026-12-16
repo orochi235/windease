@@ -21,11 +21,11 @@ export const AFFORDANCE_BASE: CSSProperties = {
  * never sees the press. Safe on pointerdown: the pressed element is the
  * affordance. A desktop host preserves the window's displayed position on raise.
  */
-export function raiseOnPress(store: Store, affordance: Affordance): void {
+export function raiseOnPress(store: Store, affordance: Affordance, owner?: NodeId): void {
   const id = affordance.childId as NodeId | undefined;
   if (id === undefined) return;
   const parentId = store.getNodeTruth(id)?.membership?.parentId;
-  if (parentId === undefined) return;
+  if (parentId === undefined || (owner !== undefined && parentId !== owner)) return;
   const parent = store.getNodeTruth(parentId)?.container;
   const origin = unscopedAffordanceId(affordance.id);
   // Pressing a tiled seam cannot raise one of the tiles and move the seam.
@@ -52,6 +52,14 @@ export const CLICK_RESET: CSSProperties = {
   font: 'inherit',
   color: 'inherit',
 };
+
+/** The pane a control must paint beside. Shared seam and reveal handles use their own layer. */
+export function childAffordanceOwner(affordance: Affordance): NodeId | undefined {
+  const id = affordance.childId as NodeId | undefined;
+  return !affordance.reveal && affordance.affects?.some((affected) => affected !== id) !== true
+    ? id
+    : undefined;
+}
 
 /**
  * Expands the hit area perpendicular to the gutter so a 4px line is easier to
@@ -109,7 +117,9 @@ export function hitArea(
   if (affordance.cursor) outerStyle.cursor = affordance.cursor;
   // A handle over a stacked child sits at that child's depth; later in the DOM,
   // it wins over its own child and loses to the ones above.
-  if (affordance.rect.z > 1) outerStyle.zIndex = Math.round(affordance.rect.z);
+  if (childAffordanceOwner(affordance) !== undefined || affordance.rect.z > 1) {
+    outerStyle.zIndex = Math.round(affordance.rect.z);
+  }
   const innerStyle: CSSProperties = {
     position: 'absolute',
     left: padX,

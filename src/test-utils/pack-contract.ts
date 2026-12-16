@@ -387,9 +387,8 @@ export function describePackContract(
 
         it('never changes the set of placed ids, and keys the result in input order', () => {
           const fixture = structuredClone(items);
-          const inputOrder = fixture.map(({ id }) => id);
           const result = runPack(strategy, fixture, { ...container }, { gap: 8, sort });
-          expect(fixture.map(({ id }) => id)).toEqual(inputOrder);
+          expect(fixture).toEqual(items);
           expect([...result.placements.keys()]).toEqual(boxes.map((b) => b.id));
           expect(result.unplaced).toEqual(['bare']);
         });

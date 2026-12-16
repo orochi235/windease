@@ -1,4 +1,11 @@
-import { useId, useInsertionEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import {
+  type RefObject,
+  useId,
+  useInsertionEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+} from 'react';
 import { type Node, type NodeId, reconcilePinned, type Store, trace } from '../index.js';
 import {
   type BindingRehomeOptions,
@@ -8,7 +15,7 @@ import {
 } from '../store/options.js';
 import { rehomeKeepsTarget } from '../store/reads.js';
 import { useNodeSelector } from './hooks.js';
-import { useChildRegistryFromContext, useParentId } from './ParentContext.js';
+import { useChildRegistryFromContext, useDeferInitialHide, useParentId } from './ParentContext.js';
 import { useStore } from './Provider.js';
 import { releaseHeld, writeDuringRender } from './renderWrites.js';
 
@@ -143,7 +150,7 @@ export interface NodeBindingOptions {
   /** Apply prop-derived state to the registered node after each commit. */
   reconcile?: (store: Store, id: NodeId) => void;
   /** Show or hide the node to match props. Runs after `reconcile`. */
-  lifecycle?: (store: Store, id: NodeId) => void;
+  lifecycle?: (store: Store, id: NodeId, deferInitialHide?: (hide: () => void) => void) => void;
   /** Hint used by the auto-id minter ("panel-:r1:", "zone-:r2:"). */
   kindHintForAutoId?: string;
   /** Where the node's children go when it unmounts, instead of with it. */
@@ -152,6 +159,7 @@ export interface NodeBindingOptions {
 
 export interface NodeBindingResult {
   id: NodeId;
+  elementRef: RefObject<HTMLDivElement | null>;
 }
 
 /** Owner stamped on preset nodes to distinguish duplicate and imperative mounts. */
@@ -170,8 +178,10 @@ export function hasJSXOwner(store: Store, node: Node): boolean {
 export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const store = useStore();
   const parentIdFromCtx = useParentId();
+  const deferInitialHide = useDeferInitialHide();
   const parentId = opts.parentId ?? parentIdFromCtx ?? null;
   const reactId = useId();
+  const elementRef = useRef<HTMLDivElement | null>(null);
 
   // Stable auto-id when none provided. Strip React's id-internal colons since
   // some downstream tooling treats them as CSS selectors.
@@ -195,11 +205,11 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   lastIdRef.current = id;
 
   const ownerToken = `jsx:${reactId}`;
-  const latest = useRef({ opts, parentId, jsxParent: parentIdFromCtx });
+  const latest = useRef({ opts, parentId, jsxParent: parentIdFromCtx, deferInitialHide });
   const retryParent = useRef<Register | null>(null);
   useInsertionEffect(() => {
     const changedParent = latest.current.parentId !== parentId;
-    latest.current = { opts, parentId, jsxParent: parentIdFromCtx };
+    latest.current = { opts, parentId, jsxParent: parentIdFromCtx, deferInitialHide };
     if (changedParent) retryParent.current?.();
   });
   const [, rerender] = useReducer((n: number) => n + 1, 0);
@@ -305,7 +315,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
           if (!live || node?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
           try {
             if (current.pinned !== undefined) reconcilePinned(store, id, current.pinned);
-            current.lifecycle?.(store, id);
+            current.lifecycle?.(store, id, latest.current.deferInitialHide);
           } catch (error) {
             registrationError.current = { error };
           }
@@ -415,7 +425,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const registry = useChildRegistryFromContext();
   registry.observe(id);
   useLayoutEffect(() => {
-    registry.report({ id, order: opts.order });
+    registry.report({ id, order: opts.order, element: elementRef.current });
   });
   useLayoutEffect(() => () => registry.forget(id), [registry, id]);
 
@@ -440,12 +450,12 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     if (before?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
     opts.reconcile?.(store, id);
     if (opts.pinned !== undefined) reconcilePinned(store, id, opts.pinned);
-    opts.lifecycle?.(store, id);
+    opts.lifecycle?.(store, id, deferInitialHide);
     // The initial render had no store record for this preset even if its
     // lifecycle and options left the factory record untouched.
     if (!didLayout.current || store.getNodeTruth(id) !== before) rerender();
     didLayout.current = true;
   });
 
-  return { id };
+  return { id, elementRef };
 }

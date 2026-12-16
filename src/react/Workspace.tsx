@@ -14,7 +14,6 @@ import {
 import {
   arrangeWorkspace,
   dispatchWorkspaceSeam,
-  type LayoutEvent,
   type NodeId,
   type Rect,
   type Size,
@@ -26,18 +25,25 @@ import {
 import { isTraceEnabled, trace } from '../trace.js';
 import {
   borderBoxSize,
+  composedParent,
   contentRectMapper,
   elementScale,
+  establishesPositionedBlock,
   layoutContentPointIn,
   layoutOrigin,
 } from '../view-dom.js';
-import { canCommitWorkspaceBury, canCommitWorkspaceReveal } from '../workspace.js';
+import {
+  canCommitWorkspaceBury,
+  canCommitWorkspaceReveal,
+  workspaceAffordanceClip,
+} from '../workspace.js';
 import { buryArmed } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
 import { GeometryConcealed } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
 import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
+import type { ContainerLayout } from './useContainerLayout.js';
 
 type Register = (id: NodeId, el: HTMLElement | null) => void;
 type ZoomFrame = { id: NodeId; x: number; y: number; w: number; h: number };
@@ -301,21 +307,30 @@ function measure(
     // Overflow frames constrain the handle, while the full pane extent within
     // the workspace still determines the resize budget and starting size.
     let clip = budget;
-    const position = el.ownerDocument.defaultView?.getComputedStyle(el).position;
+    const view = el.ownerDocument.defaultView;
+    const position = view?.getComputedStyle(el).position;
     let containing = position === 'absolute' ? el.offsetParent : null;
+    let seekingFixedBlock = position === 'fixed';
     for (
-      let parent = el.parentElement;
+      let parent = composedParent(el);
       parent && parent !== wrapper;
-      parent = parent.parentElement
+      parent = composedParent(parent)
     ) {
+      if (!view || !(parent instanceof view.HTMLElement)) continue;
       if (parent === containing) containing = null;
+      if (seekingFixedBlock && view) {
+        const style = view.getComputedStyle(parent);
+        if (style.display !== 'contents' && establishesPositionedBlock(style))
+          seekingFixedBlock = false;
+      }
       const bounds = contentOf(parent);
-      // An absolute root can escape overflow below its containing block.
+      // A positioned root can escape overflow below its containing block.
+      const clipsRoot = !containing && !seekingFixedBlock;
       clip = clipBox(
         clip,
         bounds.padding,
-        bounds.paint || (!containing && bounds.clipX),
-        bounds.paint || (!containing && bounds.clipY),
+        bounds.paint || (clipsRoot && bounds.clipX),
+        bounds.paint || (clipsRoot && bounds.clipY),
       );
     }
     out.set(id, { ...rect, z: 0, scaleX, scaleY, clip });
@@ -348,35 +363,6 @@ function sameRects(
   return true;
 }
 
-function affordanceClip(
-  affordance: WorkspaceLayout['affordances'][number],
-  rects: ReadonlyMap<NodeId, MeasuredRoot>,
-): Box | undefined {
-  if (affordance.reveal) {
-    const seam = affordance.meta as WorkspaceSeam | undefined;
-    if (!seam) return undefined;
-    const anchor = affordance.reveal.id === seam.before ? seam.after : seam.before;
-    return rects.get(anchor)?.clip;
-  }
-  const [first, second] = (affordance.affects ?? []).map((id) => rects.get(id as NodeId)?.clip);
-  if (!first || !second) return first ?? second;
-  const clip = clipBox(first, second);
-  // Separate clips may meet exactly at the seam. Keep the resize band on
-  // both sides of that shared edge while constraining its cross-axis extent.
-  const horizontal = affordance.kind === 'resize-x';
-  const start = horizontal ? 'x' : 'y';
-  const length = horizontal ? 'w' : 'h';
-  const firstEnd = first[start] + first[length];
-  const secondEnd = second[start] + second[length];
-  if (first[length] === 0 || second[length] === 0 || clip[length] > 0) return clip;
-  const shared = Math.max(first[start], second[start]);
-  if (shared !== Math.min(firstEnd, secondEnd)) return clip;
-  const center = affordance.rect[start] + affordance.rect[length] / 2;
-  if (Math.abs(shared - center) > 0.5) return clip;
-  const min = Math.min(first[start], second[start]);
-  return { ...clip, [start]: min, [length]: Math.max(firstEnd, secondEnd) - min };
-}
-
 /** Everything `arrangeWorkspace` reads off the store for `ids`, as a string a
  *  `useSyncExternalStore` snapshot can compare. */
 function arrangementKey(store: Store, ids: readonly NodeId[]): string {
@@ -398,6 +384,8 @@ function arrangementKey(store: Store, ids: readonly NodeId[]): string {
   }
   return key;
 }
+
+let nextWorkspaceBinding = 0;
 
 /**
  * Seams, hiding and zoom for root zones the host lays out itself.
@@ -424,6 +412,7 @@ export function Workspace({
   children,
 }: WorkspaceProps) {
   const store = useStore();
+  const owner = useMemo(() => ({ store, key: nextWorkspaceBinding++ }), [store]);
   const parentResizing = useContext(ResizeGestureContext);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [els, setEls] = useState<ReadonlyMap<NodeId, HTMLElement>>(() => new Map());
@@ -479,17 +468,16 @@ export function Workspace({
     () => arrangeWorkspace(input),
     [store, roots, seams, rects, clips, zoom, seamSize, buryThreshold, key],
   );
-  const visibleAffordances = useMemo(
-    () =>
-      layout.affordances.flatMap((affordance) => {
-        const clip = affordanceClip(affordance, rects);
-        const rect = clip ? clipBox(affordance.rect, clip) : affordance.rect;
-        return rect.w > 0 && rect.h > 0 ? [{ ...affordance, rect }] : [];
-      }),
-    [layout.affordances, rects],
-  );
   const clipHitArea = (affordance: WorkspaceLayout['affordances'][number], hit: Rect): Rect => {
-    const clip = affordanceClip(affordance, rects);
+    const seam = affordance.meta as WorkspaceSeam | undefined;
+    const clip =
+      seam &&
+      workspaceAffordanceClip(
+        input,
+        seam,
+        affordance.rect,
+        affordance.reveal?.id as NodeId | undefined,
+      );
     return clip ? clipBox(hit, clip) : hit;
   };
   const zoomId = [...layout.roots].find(([, root]) => root.state === 'zoomed')?.[0];
@@ -577,10 +565,13 @@ export function Workspace({
     return () => ro.disconnect();
   }, [els, remeasure, zoomId]);
 
-  const dispatch = useCallback(
-    (event: LayoutEvent, written?: Set<NodeId>) =>
-      dispatchWorkspaceSeam(latest.current, event, written),
-    [],
+  const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
+    (event, written, _held, permits) => {
+      if (latest.current.store === owner.store) {
+        dispatchWorkspaceSeam(latest.current, event, written, permits);
+      }
+    },
+    [owner],
   );
   const onActiveChange = useCallback((id: string | null) => setDragging(id !== null), []);
   const permitsBury = useCallback(
@@ -622,8 +613,9 @@ export function Workspace({
           >
             {children}
             <AffordanceLayer
+              key={owner.key}
               render={affordances}
-              affordances={visibleAffordances}
+              affordances={layout.affordances}
               clipHitArea={clipHitArea}
               dispatch={dispatch}
               store={store}

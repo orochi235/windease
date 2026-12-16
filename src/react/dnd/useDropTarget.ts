@@ -9,6 +9,7 @@ import {
 import type { DragController, DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { DropIntent, NodeId } from '../../index.js';
+import { composedParent } from '../../view-dom.js';
 import { DragContext } from './DragProvider.js';
 
 /** Event callbacks read the latest committed inputs without replacing their registration. */
@@ -28,23 +29,40 @@ export function useDropRegistration(
   ref: RefObject<Element | null>,
   options: DropTargetOptions,
   acceptPolicy?: AcceptPolicy,
+  intentResolver?: object,
+  indexResolver?: object,
 ): void {
-  const latest = useCommittedOptions({ ref, options, acceptPolicy });
+  const latest = useCommittedOptions({ ref, options, acceptPolicy, intentResolver, indexResolver });
   const binding = useRef<{
     registration: ReturnType<DragController['registerDropTarget']>;
     options: DropTargetOptions;
     element: Element | null;
     acceptPolicy: AcceptPolicy | undefined;
+    intentResolver: object | undefined;
+    indexResolver: object | undefined;
   } | null>(null);
   useLayoutEffect(() => {
     if (!controller || !enabled) return;
-    const { ref, options, acceptPolicy } = latest.current;
+    const { ref, options, acceptPolicy, intentResolver, indexResolver } = latest.current;
     const registration = controller.registerDropTarget(
       id,
-      () => latest.current.ref.current,
+      () => {
+        const target = latest.current.ref.current;
+        for (let node = target; node; node = composedParent(node)) {
+          if (node.hasAttribute('inert')) return null;
+        }
+        return target;
+      },
       options,
     );
-    binding.current = { registration, options, element: ref.current, acceptPolicy };
+    binding.current = {
+      registration,
+      options,
+      element: ref.current,
+      acceptPolicy,
+      intentResolver,
+      indexResolver,
+    };
     return () => {
       registration();
       binding.current = null;
@@ -57,12 +75,16 @@ export function useDropRegistration(
       !current ||
       (current.options === options &&
         current.element === element &&
-        current.acceptPolicy === acceptPolicy)
+        current.acceptPolicy === acceptPolicy &&
+        current.intentResolver === intentResolver &&
+        current.indexResolver === indexResolver)
     )
       return;
     current.options = options;
     current.element = element;
     current.acceptPolicy = acceptPolicy;
+    current.intentResolver = intentResolver;
+    current.indexResolver = indexResolver;
     // Keep the same registration order, and refresh stationary offers using committed refs.
     current.registration.update(options);
   });
@@ -134,5 +156,7 @@ export function useDropTarget(
     ref,
     registrationOptions,
     options.acceptPolicy,
+    options.getDropIntent,
+    options.getInsertionIndex,
   );
 }

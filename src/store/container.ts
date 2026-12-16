@@ -2,7 +2,7 @@ import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
 import { effectiveStack } from '../focus/strategy-visibility.js';
 import { mergeConfigRecord } from '../layout/inner-config.js';
 import { resolveLock } from '../lock.js';
-import type { LifecycleCap, NodeId } from '../node.js';
+import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { isRecord, sameConfig } from '../same-config.js';
 import { trace } from '../trace.js';
 import {
@@ -26,6 +26,24 @@ const containerInstallations = new WeakMap<LifecycleCap, object>();
 const strategyInstallations = new WeakMap<LifecycleCap, object>();
 const selections = new WeakMap<LifecycleCap, object>();
 const activeSelectionWrites = new WeakMap<LifecycleCap, object>();
+
+/** Capture even a container that is about to be registered. */
+export function captureContainerInstallation(
+  store: Store,
+  { id, lifecycle, container }: Node,
+): () => boolean {
+  const installation = containerInstallations.get(lifecycle);
+  return () => {
+    const live = store.getNodeTruth(id);
+    return (
+      container !== undefined &&
+      live?.lifecycle === lifecycle &&
+      lifecycle.state !== 'destroyed' &&
+      live.container !== undefined &&
+      containerInstallations.get(lifecycle) === installation
+    );
+  };
+}
 
 /** Check whether a planned strategy operation still belongs to its installation. */
 export function captureContainerStrategy(store: Store, id: NodeId): () => boolean {
@@ -112,15 +130,16 @@ function stageContainerConfig(
   const activeFrom = effectiveStack(c.store, node, from)?.options ?? from;
   const activePatch = effectiveStack(c.store, node, patch)?.options ?? patch;
   const activeNext = effectiveStack(c.store, node, next)?.options ?? next;
-  if (isRecord(activePatch) && 'activeId' in activePatch) {
+  const previous = configKey(activeFrom, 'activeId');
+  const activeChanged = previous !== configKey(activeNext, 'activeId');
+  if (activeChanged || (isRecord(activePatch) && Object.hasOwn(activePatch, 'activeId'))) {
     c.populating.delete(id);
     if (supersedesArrival) activeSelectionWrites.set(node.lifecycle, {});
   }
   // Hosts may recompute config without changing its value.
   if (sameConfig(next, from)) return undefined;
   const installation = containerInstallations.get(node.lifecycle);
-  const previous = configKey(activeFrom, 'activeId');
-  const selection = previous !== configKey(activeNext, 'activeId') ? {} : undefined;
+  const selection = activeChanged ? {} : undefined;
   if (selection) selections.set(node.lifecycle, selection);
   const reportPending = stageContainerReplacement(c, id, (cap) => ({ ...cap, config: next }));
   return () => {
@@ -148,6 +167,7 @@ function stageContainerConfig(
 }
 
 export function markPopulating(c: StoreCore, id: NodeId): void {
+  // Earlier-queued microtasks can still register children before this build window clears.
   if (c.populating.size === 0) queueMicrotask(() => c.populating.clear());
   c.populating.add(id);
 }
@@ -455,7 +475,7 @@ export function setAllowsPinning(
     const child = c.nodes.get(event.id);
     if (
       child?.lifecycle === lifecycle &&
-      child?.membership?.parentId === id &&
+      child?.lifecycle.state !== 'destroyed' &&
       getPinnedIndex(c, event.id) === null
     )
       c.store.events.emit('node.pinnedChanged', event);

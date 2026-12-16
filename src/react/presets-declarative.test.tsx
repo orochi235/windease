@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
 import { memo, Suspense, startTransition, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
@@ -49,6 +50,66 @@ describe('declarative presets', () => {
     expect(slots()).toEqual(['', '']);
     rerender(view(undefined, 0));
     expect(slots()).toEqual(['1', '0']);
+  });
+
+  it('draws a locked mixed flex zone in Store order', () => {
+    const store = new Store();
+    const zone = asNodeId('flow');
+    const jsx = asNodeId('jsx');
+    const imperative = asNodeId('imperative');
+    const { container, getByTestId } = render(
+      <Provider store={store}>
+        <Zone
+          id={zone}
+          hints={{ render: 'flow' }}
+          style={{ display: 'flex' }}
+          renderImperative={(node) => node.id}
+        >
+          <Panel id={jsx} data-testid="jsx" />
+        </Zone>
+      </Provider>,
+    );
+    act(() => {
+      store.registerNode(createNode({ id: imperative, parentId: zone, kind: 'panel' }));
+      store.showNode(imperative);
+      store.setLock(zone, { arrange: true });
+      store.setChildOrder(zone, [imperative, jsx], { force: true });
+      store.flushNow();
+    });
+    expect(getByTestId('jsx').style.order).toBe('1');
+    expect(container.querySelector<HTMLElement>(`[data-node="${imperative}"]`)?.style.order).toBe(
+      '0',
+    );
+  });
+
+  it('withholds a JSX pane a placed strategy omitted without listing it as unplaced', () => {
+    const store = new Store();
+    const drop = asNodeId('omitted');
+    const first = asNodeId('placed');
+    const strategy: typeof stripStrategy = {
+      ...stripStrategy,
+      layout: ({ items }) => ({
+        placements: new Map(
+          items
+            .filter(({ id }) => id !== drop)
+            .map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 80, h: 45 }]),
+        ),
+        affordances: [],
+      }),
+    };
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ sample: strategy as never }}>
+          <Zone strategyId="sample" viewport={{ w: 80, h: 90 }}>
+            <Panel id={first} data-testid="placed" />
+            <Panel id={drop} data-testid="omitted" />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(getByTestId('placed').parentElement?.style.position).toBe('absolute');
+    expect(getByTestId('omitted').parentElement?.style.display).toBe('none');
+    expect(getByTestId('omitted').hasAttribute('data-node')).toBe(false);
   });
 
   it('preserves unrelated flow slots when one raised group pane reorders or leaves', () => {
@@ -434,6 +495,79 @@ describe('declarative presets', () => {
     expect(store.isLocked(tray, 'arrange')).toBe(false);
   });
 
+  it('adopts a new JSX strategy for a Panel promoted in the store', () => {
+    const store = new Store();
+    const pane = asNodeId('promoted-panel');
+    const tree = (declare: boolean) => (
+      <Provider store={store}>
+        <Zone hints={{ render: 'flow' }}>
+          <Panel
+            id={pane}
+            {...(declare ? { container: { strategyId: 'grid', config: { cols: 2 } } } : {})}
+          />
+        </Zone>
+      </Provider>
+    );
+    const { rerender } = render(tree(false));
+    act(() => {
+      store.ensureContainer(pane, 'strip', { axis: 'x' });
+      store.flushNow();
+    });
+    expect(store.getNodeTruth(pane)?.container?.strategyId).toBe('strip');
+    rerender(tree(true));
+    expect(store.getNodeTruth(pane)?.container).toMatchObject({
+      strategyId: 'grid',
+      config: { cols: 2 },
+    });
+  });
+
+  it('stops the hidden mount transition after a visibility listener removes the pane', () => {
+    const store = new Store();
+    const pane = asNodeId('duplicate');
+    store.events.on('node.transitioned', ({ id, to }) => {
+      if (id === pane && to === 'visible') store.unregisterNode(id);
+    });
+    expect(() =>
+      render(
+        <Provider store={store}>
+          <Zone hints={{ render: 'flow' }}>
+            <Panel id={pane} hidden />
+          </Zone>
+        </Provider>,
+      ),
+    ).not.toThrow();
+    expect(store.getNodeTruth(pane)).toBeUndefined();
+  });
+
+  it('marks an undrawn imperative child of a CSS-flow Panel unavailable to focus', async () => {
+    const store = new Store();
+    const pane = asNodeId('flow-tray');
+    const imperative = asNodeId('missing-chrome');
+    let geometry!: GeometrySource;
+    function Capture() {
+      geometry = useGeometrySource();
+      return null;
+    }
+    render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <Capture />
+          <Zone hints={{ render: 'flow' }}>
+            <Panel id={pane} container={{ strategyId: 'flow' }}>
+              <Panel id={asNodeId('jsx-pane')} />
+            </Panel>
+          </Zone>
+        </GeometryProvider>
+      </Provider>,
+    );
+    act(() => {
+      store.registerNode(createNode({ id: imperative, parentId: pane, focus: true }));
+      store.showNode(imperative);
+      store.flushNow();
+    });
+    await waitFor(() => expect(geometry.isPlaced?.(imperative)).toBe(false));
+  });
+
   it.each(['jsx', 'store'] as const)(
     'waits for grandchildren until a deferred promotion through %s',
     async (through) => {
@@ -603,21 +737,31 @@ describe('declarative presets', () => {
     await waitFor(() => expect(pane?.style.order).toBe('0'));
   });
 
-  it('lays out a keyed list in its new order after the list commits local state', async () => {
+  it('lays out memoized panes in its new order after the list commits local state', async () => {
     const store = new Store();
     const root = asNodeId('locally-reordered');
+    const MemoPane = memo(function MemoPane({ id }: { id: string }) {
+      return (
+        <Panel id={asNodeId(id)}>
+          <input aria-label={id} />
+        </Panel>
+      );
+    });
     function LocalPanels() {
       const [reversed, setReversed] = useState(false);
-      const ids = reversed ? ['b', 'a'] : ['a', 'b'];
+      const [prepended, setPrepended] = useState(false);
+      const middle = reversed ? ['b', 'a'] : ['a', 'b'];
+      const ids = prepended ? ['new', ...middle] : middle;
       return (
         <>
           <button type="button" onClick={() => setReversed((value) => !value)}>
             Reverse panels
           </button>
+          <button type="button" onClick={() => setPrepended(true)}>
+            Prepend panel
+          </button>
           {ids.map((id) => (
-            <Panel key={id} id={asNodeId(id)}>
-              <input aria-label={id} />
-            </Panel>
+            <MemoPane key={id} id={id} />
           ))}
         </>
       );
@@ -653,6 +797,46 @@ describe('declarative presets', () => {
     expect([leftOf('left'), leftOf('b'), leftOf('a'), leftOf('right')]).toEqual(before);
     expect(view.getByRole('textbox', { name: 'a' })).toBe(a);
     expect(a.value).toBe('draft');
+
+    fireEvent.click(view.getByRole('button', { name: 'Prepend panel' }));
+    await waitFor(() => expect(order()).toEqual(['left', 'new', 'b', 'a', 'right']));
+    expect(view.getByRole('textbox', { name: 'a' })).toBe(a);
+  });
+
+  it('leaves sibling order intact across independent updates in the opposite order', async () => {
+    const store = new Store();
+    const root = asNodeId('independent-commits');
+    const update = new Map<string, () => void>();
+    function Pane({ id }: { id: string }) {
+      const [label, setLabel] = useState(id);
+      update.set(id, () => setLabel(id.toUpperCase()));
+      return <Panel id={asNodeId(id)}>{label}</Panel>;
+    }
+    const view = render(
+      <Provider store={store}>
+        <Zone id={root} hints={{ render: 'flow' }}>
+          <Pane id="a" />
+          <Pane id="b" />
+          <button
+            type="button"
+            onClick={() => {
+              flushSync(update.get('b')!);
+              flushSync(update.get('a')!);
+            }}
+          >
+            Update both
+          </button>
+        </Zone>
+      </Provider>,
+    );
+    const reorder = vi.fn();
+    const off = store.events.on('node.reordered', reorder);
+    await act(async () => fireEvent.click(view.getByRole('button', { name: 'Update both' })));
+    expect(view.getByText('A')).toBeDefined();
+    expect(view.getByText('B')).toBeDefined();
+    expect(store.getNodeTruth(root)?.container?.childOrder).toEqual(['a', 'b']);
+    expect(reorder).not.toHaveBeenCalled();
+    off();
   });
 
   it('keeps a flow-only Zone’s pane mounted when it gains a strategy', () => {
@@ -889,11 +1073,11 @@ describe('declarative presets', () => {
           <Zone strategyId="strip" viewport={{ w: 200, h: 100 }}>
             <Zone
               hints={{ render: 'flow', sizing: { h: 'content' } }}
-              style={{ display: 'flex', gap: 8 }}
+              style={{ display: 'grid', gridTemplateAreas: '"main side"', gap: 8 }}
               data-testid="measured-flow"
             >
-              <Panel />
-              <Panel />
+              <Panel style={{ gridArea: 'main' }} />
+              <Panel style={{ gridArea: 'side' }} />
             </Zone>
           </Zone>
         </StrategyRegistryProvider>
@@ -901,7 +1085,7 @@ describe('declarative presets', () => {
     );
     const measurement =
       getByTestId('measured-flow').querySelector<HTMLElement>('.windease-measure');
-    expect(measurement?.style).toMatchObject({ display: 'inherit', flexDirection: 'inherit' });
+    expect(measurement?.style).toMatchObject({ display: 'inherit', gridTemplateAreas: 'inherit' });
   });
 
   it('rejects going from flow to placed when the Zone has no strategy', () => {

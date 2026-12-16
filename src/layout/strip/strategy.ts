@@ -7,7 +7,7 @@ import { dispatchStrip } from './drag/dispatch.js';
 import { collapseOf, effectiveMaxAxis, requestedAxis } from './extent.js';
 import { layoutStrip } from './layout.js';
 import { placedOf } from './placed.js';
-import { mainSizes } from './row.js';
+import { mainSizes, requestedRowAxis, sizedByHints } from './row.js';
 import { crossOf } from './shape.js';
 
 /**
@@ -60,13 +60,20 @@ export const stripStrategy: LayoutStrategy<void, string> = {
     if (!container) {
       const cap = readCount(cfg.maxItems) ?? items.length;
       const { placed } = selectByCapacity(items, Math.min(items.length, cap));
+      const hinted = sizedByHints(placed, axis);
+      const fixedDefault = cfg.defaultItemSize === 0 && !cfg.fill;
       return placed
-        .filter(
-          (item) =>
+        .filter((item) => {
+          const extent =
+            (fixedDefault
+              ? requestedRowAxis(item, axis, cfg, hinted)
+              : requestedAxis(item, axis)) ?? Infinity;
+          return (
             collapseOf(item) === undefined &&
-            (requestedAxis(item, axis) ?? Infinity) >= MIN_NAVIGABLE_PX &&
-            (effectiveMaxAxis(item, axis) ?? Infinity) >= MIN_NAVIGABLE_PX,
-        )
+            extent >= MIN_NAVIGABLE_PX &&
+            (effectiveMaxAxis(item, axis) ?? Infinity) >= MIN_NAVIGABLE_PX
+          );
+        })
         .map(({ id }) => id);
     }
     const main = axis === 'x' ? container.w : container.h;

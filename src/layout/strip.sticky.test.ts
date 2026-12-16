@@ -3,7 +3,13 @@ import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { asNodeId, Store } from '../index.js';
 import type { LayoutItem } from '../layout-types.js';
-import { clipUnderBand, frozenBands, stuckRect } from './sticky.js';
+import {
+  clipUnderBand,
+  clipUnderBands,
+  frozenBands,
+  frozenPaneRects,
+  stuckRect,
+} from './sticky.js';
 import { stripStrategy } from './strip/index.js';
 
 const tab = (id: string, w: number, sticky = false): LayoutItem => ({
@@ -86,6 +92,18 @@ describe('strip placement.sticky', () => {
     },
   );
 
+  it('keeps coincident sticky seam slices side by side after scrolling', () => {
+    const items = [tab('a', 80, true), tab('b', 0, true), tab('c', 0, true), tab('d', 400)];
+    const layout = run({ overflowMode: 'scroll' }, items);
+    const seams = layout.affordances.map(({ rect, sticky }) =>
+      stuckRect(rect, sticky, { x: 100, y: 0 }),
+    );
+    expect(seams).toHaveLength(3);
+    expect(seams[0]?.x).toBeCloseTo(178);
+    expect(seams[1]?.x).toBeCloseTo(seams[0]!.x + seams[0]!.w);
+    expect(seams[2]?.x).toBeCloseTo(seams[1]!.x + seams[1]!.w);
+  });
+
   it("gives a sticky pane's seam the pane's inset, at its trailing edge", () => {
     const seam = run(SCROLL).affordances.find((a) => a.childId === 'p2');
     expect(seam?.sticky).toEqual({ x: 50 + 40 - 2 });
@@ -138,4 +156,18 @@ describe('ContainerHost carries sticky insets', () => {
     expect(host.layout().sticky?.get(asNodeId('p2'))).toEqual({ x: 50 });
     expect(host.layout().placements.get(asNodeId('p2'))?.x).toBe(50);
   });
+});
+
+it('leaves a headless seam exposed between individually frozen panes', () => {
+  const placements = new Map([
+    ['first', { x: 0, y: 0, z: 1, w: 20, h: 30 }],
+    ['last', { x: 0, y: 70, z: 1, w: 20, h: 30 }],
+  ]);
+  const sticky = new Map([
+    ['first', { x: 0 }],
+    ['last', { x: 0 }],
+  ]);
+  const { x: bands } = frozenPaneRects(placements, sticky, { x: 10, y: 0 }, { w: 100, h: 100 });
+  const seam = { x: 20, y: 0, z: 0, w: 4, h: 100 };
+  expect(clipUnderBands(seam, 'x', bands)).toEqual({ ...seam, y: 30, h: 40 });
 });

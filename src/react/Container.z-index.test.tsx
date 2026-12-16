@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, desktopStrategy, gridStrategy, Store } from '../index.js';
 import type { LayoutStrategy } from '../layout-types.js';
@@ -9,9 +9,9 @@ import { StrategyRegistryProvider } from './strategies.js';
 const ZONE = asNodeId('z');
 const CHROME: ChromeMap = { panel: ({ node }) => <div>{String(node.id)}</div> };
 
-function renderZone(strategyId: string, strategies: Record<string, unknown>) {
+function renderZone(strategyId: string, strategies: Record<string, unknown>, config = {}) {
   const store = new Store();
-  store.registerNode(createNode({ kind: 'zone', id: ZONE, container: { strategyId, config: {} } }));
+  store.registerNode(createNode({ kind: 'zone', id: ZONE, container: { strategyId, config } }));
   for (const [id, x] of [
     ['a', 0],
     ['b', 20],
@@ -36,12 +36,12 @@ function renderZone(strategyId: string, strategies: Record<string, unknown>) {
   );
   const zIndexOf = (id: string) =>
     (container.querySelector(`[data-node="${id}"]`) as HTMLElement).style.zIndex;
-  return zIndexOf;
+  return { zIndexOf, container };
 }
 
 describe('Container z-index', () => {
   it("stacks a child by its placement's z", () => {
-    const zIndexOf = renderZone('desktop', { desktop: desktopStrategy() });
+    const { zIndexOf } = renderZone('desktop', { desktop: desktopStrategy() });
     expect([zIndexOf('a'), zIndexOf('b')]).toEqual(['1', '2']);
   });
 
@@ -56,12 +56,31 @@ describe('Container z-index', () => {
         affordances: [],
       }),
     };
-    const zIndexOf = renderZone('fractional', { fractional });
+    const { zIndexOf } = renderZone('fractional', { fractional });
     expect(Number(zIndexOf('a'))).toBeGreaterThan(Number(zIndexOf('b')));
   });
 
+  it('raises matching placed depths in store order while retaining DOM slots', () => {
+    const tied: LayoutStrategy<void, string> = {
+      name: 'tied',
+      layout: () => ({
+        placements: new Map([
+          ['a', { x: 0, y: 0, z: 0, w: 100, h: 100 }],
+          ['b', { x: 40, y: 0, z: 0, w: 100, h: 100 }],
+        ]),
+        affordances: [],
+      }),
+    };
+    const { zIndexOf, container } = renderZone('tied', { tied }, { raise: 'click' });
+    const a = container.querySelector<HTMLElement>('[data-node="a"]')!;
+    expect(Number(zIndexOf('a'))).toBeLessThan(Number(zIndexOf('b')));
+    fireEvent.click(a);
+    expect(Number(zIndexOf('a'))).toBeGreaterThan(Number(zIndexOf('b')));
+    expect(container.querySelector('[data-node]')).toBe(a);
+  });
+
   it('sets no z-index on a child at depth zero', () => {
-    const zIndexOf = renderZone('grid', { grid: gridStrategy });
+    const { zIndexOf } = renderZone('grid', { grid: gridStrategy });
     expect(zIndexOf('a')).toBe('');
   });
 });

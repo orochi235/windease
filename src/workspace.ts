@@ -131,7 +131,10 @@ function resizeLocked(
     const after = read(other.after);
     if (!before || !after || before.membership || after.membership) return false;
     if (!locked(other.before) && !locked(other.after)) return false;
-    if (isHidden(read, other.before) || isHidden(read, other.after)) return mode === 'reveal';
+    if (before.lifecycle.state === 'hidden' || after.lifecycle.state === 'hidden') {
+      return mode === 'reveal' && other.before === seam.before && other.after === seam.after;
+    }
+    if (before.lifecycle.state !== 'visible' || after.lifecycle.state !== 'visible') return false;
     const measured = input.rects.has(other.before) && input.rects.has(other.after);
     return !measured || resolveSeam(input, other, read) !== undefined;
   });
@@ -148,10 +151,10 @@ function hiddenEndpoint(
   if (seam.overshoot !== 'hide' || !before || !after || before.membership || after.membership) {
     return undefined;
   }
-  const beforeHidden = before.lifecycle.state === 'hidden';
-  const afterHidden = after.lifecycle.state === 'hidden';
-  if (beforeHidden === afterHidden) return undefined;
-  return beforeHidden ? seam.before : seam.after;
+  if (before.lifecycle.state === 'hidden' && after.lifecycle.state === 'visible')
+    return seam.before;
+  if (after.lifecycle.state === 'hidden' && before.lifecycle.state === 'visible') return seam.after;
+  return undefined;
 }
 
 function revealAnchor(
@@ -209,7 +212,7 @@ function resolveSeam(
   const before = read(seam.before);
   const afterNode = read(seam.after);
   if (!before || !afterNode || before.membership || afterNode.membership) return undefined;
-  if (before.lifecycle.state === 'hidden' || afterNode.lifecycle.state === 'hidden')
+  if (before.lifecycle.state !== 'visible' || afterNode.lifecycle.state !== 'visible')
     return undefined;
   const a = rects.get(seam.before);
   const b = rects.get(seam.after);
@@ -265,7 +268,7 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
     const after = read(seam.after);
     if (!before || !after || before.membership || after.membership) continue;
     const id = sizedOf(seam);
-    if (isHidden(read, id)) continue;
+    if (read(id)?.lifecycle.state !== 'visible') continue;
     const other = seam.sizes === 'after' ? before : after;
     const root = limits.get(id) ?? {};
     limits.set(id, root);
@@ -280,6 +283,7 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
       axis.hiddenNeighbor = true;
       continue;
     }
+    if (other.lifecycle.state !== 'visible') continue;
     const g = resolveSeam(input, seam, read);
     if (!g) {
       // Missing measurements do not mean the neighbor has stopped sharing
@@ -296,17 +300,81 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
   return { limits, geometries };
 }
 
-function constrainSeam(g: SeamGeometry, limits: AxisLimits, read: Read): SeamGeometry | undefined {
+type Box = Omit<Rect, 'z'>;
+
+function intersect<T extends Box>(rect: T, clip: Box): T {
+  const x = Math.max(rect.x, clip.x);
+  const y = Math.max(rect.y, clip.y);
+  return {
+    ...rect,
+    x,
+    y,
+    w: Math.max(0, Math.min(rect.x + rect.w, clip.x + clip.w) - x),
+    h: Math.max(0, Math.min(rect.y + rect.h, clip.y + clip.h) - y),
+  };
+}
+
+/** @internal Constrain the drawn handle and its padded hit target by the same root clips. */
+export function workspaceAffordanceClip(
+  input: WorkspaceInput,
+  seam: WorkspaceSeam,
+  rect: Rect,
+  revealed?: NodeId,
+): Box | undefined {
+  if (revealed !== undefined) {
+    return input.clips?.get(revealed === seam.before ? seam.after : seam.before);
+  }
+  const beforeClip = input.clips?.get(seam.before);
+  const afterClip = input.clips?.get(seam.after);
+  if (!beforeClip && !afterClip) return undefined;
+  const beforeRoot = input.rects.get(seam.before);
+  const afterRoot = input.rects.get(seam.after);
+  const before = beforeClip ?? beforeRoot;
+  const after = afterClip ?? afterRoot;
+  if (!before || !after) return before ?? after;
+  const clip = intersect(before, after);
+  // Separate frames can meet at the seam or leave a CSS gap. Bridge that gap
+  // only while each frame still exposes the edge facing the other root.
+  const start = seam.axis;
+  const length = start === 'x' ? 'w' : 'h';
+  const beforeEnd = before[start] + before[length];
+  const afterEnd = after[start] + after[length];
+  const center = rect[start] + rect[length] / 2;
+  if (
+    before[length] === 0 ||
+    after[length] === 0 ||
+    clip[length] > 0 ||
+    !beforeRoot ||
+    !afterRoot ||
+    beforeEnd < beforeRoot[start] + beforeRoot[length] - 0.5 ||
+    after[start] > afterRoot[start] + 0.5 ||
+    center < beforeEnd - 0.5 ||
+    center > after[start] + 0.5
+  )
+    return clip;
+  const min = Math.min(before[start], after[start]);
+  return { ...clip, [start]: min, [length]: Math.max(beforeEnd, afterEnd) - min };
+}
+
+function constrainSeam(
+  input: WorkspaceInput,
+  g: SeamGeometry,
+  limits: AxisLimits,
+  read: Read,
+): SeamGeometry | undefined {
   // A clipped endpoint still constrains the room this seam's roots share,
   // but cannot back a visible handle or accept a stale gesture.
   if (!g.hasVisibleEndpoints || limits.min > limits.max) return undefined;
+  const clip = workspaceAffordanceClip(input, g.seam, g.rect);
+  const rect = clip ? intersect(g.rect, clip) : g.rect;
+  if (rect.w <= 0 || rect.h <= 0) return undefined;
   const after = g.seam.sizes === 'after';
   const min = after ? g.total - limits.max : limits.min;
   const max = after ? g.total - limits.min : limits.max;
   const saved = storedSize(read, sizedOf(g.seam), g.seam.axis);
   const pos =
     saved === undefined ? g.pos : Math.min(max, Math.max(min, after ? g.total - saved : saved));
-  return { ...g, min, max, pos };
+  return { ...g, rect, min, max, pos };
 }
 
 const thresholdOf = (input: WorkspaceInput) =>
@@ -346,7 +414,7 @@ export function canCommitWorkspaceBury(
   const { limits, geometries } = workspaceSizing(input, read);
   const raw = geometries.get(seam);
   const axis = limits.get(sizedOf(seam))?.[seam.axis];
-  const g = raw && axis && constrainSeam(raw, axis, read);
+  const g = raw && axis && constrainSeam(input, raw, axis, read);
   if (!g) return false;
   const bury = buryFor(input, g, read);
   return (
@@ -365,6 +433,7 @@ function seamAffordance(input: WorkspaceInput, g: SeamGeometry, read: Read): Aff
     rect: g.rect,
     cursor: x ? 'ew-resize' : 'ns-resize',
     childId: sizedOf(seam),
+    meta: seam,
     affects: [seam.before, seam.after],
     bounds: {
       orientation: x ? 'horizontal' : 'vertical',
@@ -393,16 +462,12 @@ function revealAffordance(
   const x = seam.axis === 'x';
   const thickness = input.seamSize ?? SEAM_SIZE;
   const at = beforeHidden ? (x ? v.x : v.y) : (x ? v.x + v.w : v.y + v.h) - thickness;
-  const rect = x
+  const band = x
     ? { x: at, y: v.y, z: 0, w: thickness, h: v.h }
     : { x: v.x, y: at, z: 0, w: v.w, h: thickness };
-  const clip = input.clips?.get(beforeHidden ? seam.after : seam.before);
-  if (
-    clip &&
-    (Math.min(rect.x + rect.w, clip.x + clip.w) <= Math.max(rect.x, clip.x) ||
-      Math.min(rect.y + rect.h, clip.y + clip.h) <= Math.max(rect.y, clip.y))
-  )
-    return undefined;
+  const clip = workspaceAffordanceClip(input, seam, band, hiddenId);
+  const rect = clip ? intersect(band, clip) : band;
+  if (rect.w <= 0 || rect.h <= 0) return undefined;
   return {
     id: `workspace-reveal-${hiddenId}`,
     kind: x ? 'resize-x' : 'resize-y',
@@ -475,7 +540,7 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
   for (const seam of input.seams) {
     const g = geometries.get(seam);
     const axis = limits.get(sizedOf(seam))?.[seam.axis];
-    const constrained = g && axis && constrainSeam(g, axis, read);
+    const constrained = g && axis && constrainSeam(input, g, axis, read);
     if (constrained && !resizeLocked(read, seam, input, 'resize')) {
       affordances.push(seamAffordance(input, constrained, read));
     }
@@ -521,7 +586,8 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
  * event while a root is zoomed, writes nothing.
  *
  * It reads the stored size before the measured one, so moves that arrive
- * faster than the host re-measures still accumulate.
+ * faster than the host re-measures still accumulate. A dispatch guard may
+ * refuse the live seam before it writes.
  *
  * @group Workspace
  */
@@ -529,21 +595,30 @@ export function dispatchWorkspaceSeam(
   input: WorkspaceInput,
   event: LayoutEvent,
   written?: Set<NodeId>,
+  permits?: (live: Affordance | undefined) => boolean,
 ): void {
   const read: Read = (id) => input.store.getNodeTruth(id);
-  if (event.kind !== 'drag' || zoomedOf(input, read) !== undefined) return;
+  if (event.kind !== 'drag' || zoomedOf(input, read) !== undefined) {
+    permits?.(undefined);
+    return;
+  }
   const seam = input.seams.find((s) => seamId(s) === event.affordanceId);
   if (
     !seam ||
     resizeLocked(read, seam, input, 'resize', (id) => input.store.isLocked(id, 'resize'))
   ) {
+    permits?.(undefined);
     return;
   }
   const { limits, geometries } = workspaceSizing(input, read);
   const raw = geometries.get(seam);
   const axis = limits.get(sizedOf(seam))?.[seam.axis];
-  const g = raw && axis && constrainSeam(raw, axis, read);
-  if (!g) return;
+  const g = raw && axis && constrainSeam(input, raw, axis, read);
+  if (!g) {
+    permits?.(undefined);
+    return;
+  }
+  if (permits && !permits(seamAffordance(input, g, read))) return;
   const delta = seam.axis === 'x' ? event.payload.dx : event.payload.dy;
   if (delta === undefined || Number.isNaN(delta)) {
     trace('workspace', `seam: ${event.affordanceId} drag delta ${delta} ignored`);

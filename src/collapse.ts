@@ -93,7 +93,13 @@ export function resolveCollapse(
 ): CollapseAnswer | null {
   return resolveCollapseFor(
     input,
-    projectCollapseNodes((id) => input.store.getNode(id), departing, replacement),
+    projectCollapseNodes(
+      (id) => input.store.getNode(id),
+      departing,
+      replacement,
+      undefined,
+      input.parentId === undefined ? undefined : input.id,
+    ),
   );
 }
 
@@ -105,7 +111,13 @@ export function resolveLiveCollapse(
 ): CollapseAnswer | null {
   return resolveCollapseFor(
     input,
-    projectCollapseNodes((id) => input.store.getNodeTruth(id), departing, replacement),
+    projectCollapseNodes(
+      (id) => input.store.getNodeTruth(id),
+      departing,
+      replacement,
+      undefined,
+      input.parentId === undefined ? undefined : input.id,
+    ),
   );
 }
 
@@ -114,12 +126,12 @@ export function liveCollapseProjection(
   store: Store,
   departing: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
-  arrival?: { parent: Node; child: Node },
+  arrival?: { parent: Node; child?: Node },
 ): (input: CollapseQuery) => CollapseAnswer | null {
   return collapseProjection(
     (id) => {
       if (id === arrival?.parent.id) return arrival.parent;
-      if (id === arrival?.child.id) return arrival.child;
+      if (id === arrival?.child?.id) return arrival.child;
       return store.getNodeTruth(id);
     },
     departing,
@@ -133,7 +145,7 @@ export function collapseProjection(
   read: (id: NodeId) => Node | undefined,
   departing?: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
-  arrival?: { parent: Node; child: Node },
+  arrival?: { parent: Node; child?: Node },
 ): (input: CollapseQuery) => CollapseAnswer | null {
   const projected = projectCollapseNodes(read, departing, replacement, arrival);
   return (input) => resolveCollapseFor(input, projected);
@@ -143,15 +155,28 @@ function projectCollapseNodes(
   read: (id: NodeId) => Node | undefined,
   departing?: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
-  arrival?: { parent: Node; child: Node },
+  arrival?: { parent: Node; child?: Node },
+  preserve?: NodeId,
 ): (id: NodeId) => Node | undefined {
   if (!departing?.size && !replacement) return read;
   const cache = new Map<NodeId, Node | undefined>();
   return (id) => {
     if (cache.has(id)) return cache.get(id);
-    const node = id === replacement?.survivor.id ? replacement.survivor : read(id);
+    const lifted = replacement?.survivor;
+    if (
+      !(
+        id === lifted?.id ||
+        id === preserve ||
+        id === arrival?.child?.id ||
+        (!departing?.has(id) && id !== replacement?.group.id)
+      )
+    ) {
+      cache.set(id, undefined);
+      return undefined;
+    }
+    const node = id === lifted?.id ? lifted : read(id);
     const container = node?.container;
-    const keep = id === arrival?.parent.id ? arrival.child.id : undefined;
+    const keep = id === arrival?.parent.id ? arrival.child?.id : undefined;
     const leaves = (child: NodeId) => child !== keep && departing?.has(child);
     let projected = node;
     if (
@@ -176,8 +201,15 @@ function resolveCollapseFor(
   const { store, id } = input;
   const policy = store.collapsePolicy;
   if (!policy) return null;
-  const parentId = input.parentId ?? read(id)?.membership?.parentId;
+  const node = read(id);
+  const parentId = input.parentId ?? node?.membership?.parentId;
   if (parentId === undefined || !emptyContainer(read, id)) return null;
+  const membership = node?.membership;
+  const projected =
+    node && membership && membership.parentId !== parentId
+      ? { ...node, membership: { ...membership, parentId } }
+      : undefined;
+  const getNode = projected ? (key: NodeId) => (key === id ? projected : read(key)) : read;
 
   let active = consulting.get(store);
   if (active?.has(id)) return null;
@@ -191,7 +223,7 @@ function resolveCollapseFor(
     const config = read(parentId)?.container;
     const parent =
       input.parent ?? (config && { strategyId: config.strategyId, config: config.config });
-    chosen = policy({ ...input, parentId, ...(parent ? { parent } : {}), getNode: read });
+    chosen = policy({ ...input, parentId, ...(parent ? { parent } : {}), getNode });
   } catch (err) {
     trace('layout', `collapse policy threw for ${id}, leaving it open`, err);
     chosen = undefined;

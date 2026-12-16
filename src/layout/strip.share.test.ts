@@ -306,7 +306,7 @@ describe('neighbor seam travel', () => {
     expect(after.b! + after.c!).toBeCloseTo(320);
   });
 
-  it('blocks growth that would withhold a shared pane outside the dragged pair', () => {
+  it('keeps a shared pane admitted without charging its preferred hint', () => {
     const rows = [
       sized('a', 20),
       shared('b', 0.5, { preferredSize: { w: 150, h: 0 } }),
@@ -315,8 +315,8 @@ describe('neighbor seam travel', () => {
     const options = { resizeMode: 'neighbor', overflowMode: 'unplaced' };
     const { before, after, patches } = dragAndRelayout(rows, 'a', 20, options, 200);
     expect(before).toEqual({ a: 20, b: 90, c: 90 });
-    expect(after).toEqual(before);
-    expect(patches.size).toBe(0);
+    expect(after).toEqual({ a: 40, b: 70, c: 90 });
+    expect(patches.has('c')).toBe(false);
   });
 
   it.each([undefined, 10])(

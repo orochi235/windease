@@ -49,14 +49,14 @@ const CHROME: ChromeMap = {
   panel: ({ node }) => <div data-testid={`p-${node.id}`}>{String(node.id)}</div>,
 };
 
-function mount(store: Store, id: string, axis: 'x' | 'y' = 'x') {
+function mount(store: Store, id: string, axis: 'x' | 'y' = 'x', width = 600) {
   const { container } = render(
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy } as never}>
         <Container
           parentId={asNodeId('root')}
           chrome={CHROME}
-          viewport={{ w: 600, h: 600 }}
+          viewport={{ w: width, h: 600 }}
           affordances
         />
       </StrategyRegistryProvider>
@@ -75,6 +75,50 @@ const up = (el: HTMLElement, x: number, y = 0) =>
   fireEvent.pointerUp(el, { pointerId: 1, clientX: x, clientY: y });
 const armed = (el: HTMLElement) => el.getAttribute('data-reveal-armed');
 const stateOf = (store: Store, id: typeof SIDE) => store.getNode(id)?.lifecycle.state;
+
+it('leaves a covered reveal as a keyboard action', () => {
+  const store = seed(['editor']);
+  for (const id of [SIDE, AUX]) {
+    store.setHints(id, { minSize: undefined });
+    store.patchPlacement(id, { size: { w: 2 } });
+  }
+  const { handle } = mount(store, 'editor', 'x', 4);
+  expect(handle.tabIndex).toBe(0);
+  expect(handle.style.pointerEvents).toBe('none');
+  fireEvent.keyDown(handle, { key: 'Enter' });
+  expect(store.getNodeTruth(asNodeId('editor'))?.lifecycle.state).toBe('visible');
+});
+
+it('clips padding on a relocated reveal at the neighboring resize seam', () => {
+  const store = seed(['editor']);
+  for (const [id, w] of [
+    [SIDE, 100],
+    [AUX, 4],
+  ] as const) {
+    store.setHints(id, { minSize: undefined });
+    store.patchPlacement(id, { size: { w } });
+  }
+  const { container, handle } = mount(store, 'editor', 'x', 104);
+  const seam = container.querySelector<HTMLElement>('[data-affordance="resize-x-side"]')!;
+  expect(Number.parseFloat(handle.style.left) + Number.parseFloat(handle.style.width)).toBe(98);
+  expect(seam).toBeDefined();
+});
+
+it('keeps the reveal available while an extent-limited strip cannot place the pane', () => {
+  const store = seed(['aux']);
+  store.updateContainerConfig(asNodeId('root'), { overflowMode: 'unplaced' });
+  store.patchPlacement(asNodeId('editor'), { size: { w: 150 } });
+  const { handle } = mount(store, 'aux', 'x', 300);
+  fireEvent.keyDown(handle, { key: 'Enter' });
+  expect(stateOf(store, AUX)).toBe('hidden');
+  expect(handle.isConnected).toBe(true);
+  act(() => {
+    store.hideNode(SIDE);
+    store.flushNow();
+  });
+  fireEvent.keyDown(handle, { key: 'Enter' });
+  expect(stateOf(store, AUX)).toBe('visible');
+});
 
 describe('reveal handle — pointer', () => {
   it('cancels the held reveal when the Store is replaced under the same handle', () => {
@@ -339,6 +383,17 @@ describe('reveal handle — keyboard', () => {
     const { handle } = mount(store, 'side');
     fireEvent.click(handle, { detail: 1 });
     expect(stateOf(store, SIDE)).toBe('hidden');
+  });
+
+  it('leaves the reveal unarmed when Space is pressed while the pointer owns it', () => {
+    const store = seed(['side']);
+    const { handle } = mount(store, 'side');
+    down(handle);
+    fireEvent.keyDown(handle, { key: ' ' });
+    expect(stateOf(store, SIDE)).toBe('hidden');
+    up(handle, 0);
+    fireEvent.keyDown(handle, { key: ' ' });
+    expect(stateOf(store, SIDE)).toBe('visible');
   });
 
   it('shows the pane through its semantic click action', () => {

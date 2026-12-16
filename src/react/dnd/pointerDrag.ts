@@ -111,35 +111,6 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: ClickP
   targetWindow.addEventListener('blur', dispose);
 }
 
-/** Preserve only click suppression after a canceled drag. */
-function consumeReleaseClick(start: PressStart, targetWindow: Window): void {
-  const dispose = () => {
-    unbind();
-    unbindMouse?.();
-    targetWindow.removeEventListener('blur', dispose);
-    targetWindow.removeEventListener('pointerdown', onPress, true);
-  };
-  const onPress = (event: PointerEvent) => {
-    if (event.pointerId === start.pointerId) dispose();
-  };
-  const up = (event: MouseEvent) => {
-    dispose();
-    swallowNextClick(targetWindow, start, event);
-  };
-  const unbind = watchRelease(
-    start.pointerId,
-    {
-      up,
-      cancel: dispose,
-    },
-    { capture: true, targetWindow },
-  );
-  const unbindMouse =
-    start.pointerType === 'mouse' ? watchPrimaryMouseUp(targetWindow, up) : undefined;
-  targetWindow.addEventListener('blur', dispose);
-  targetWindow.addEventListener('pointerdown', onPress, true);
-}
-
 export interface TrackedPress {
   dispose(): void;
   blocksTouch(other: PressStart): boolean;
@@ -176,14 +147,16 @@ export function trackPress(
   let holdPoint = { x: start.clientX, y: start.clientY };
   const suppress = (e: Event) => e.preventDefault();
   const suppressNativeDrag = (event: DragEvent) => {
-    const target = event.target;
+    const path = event.composedPath();
+    const target = path[0] ?? event.target;
     if (
       !grip ||
       !target ||
       !('nodeType' in target) ||
-      !grip.contains(target as Node) ||
+      !(path.includes(grip) || grip.contains(target as Node)) ||
       (pressed &&
         'nodeType' in pressed &&
+        !path.includes(pressed) &&
         !(target as Node).contains(pressed as Node) &&
         !(pressed as Node).contains(target as Node)) ||
       (!begun && options?.canBegin?.() === false)
@@ -192,14 +165,15 @@ export function trackPress(
     event.preventDefault();
   };
   const suppressHoldMenu = (e: MouseEvent) => {
-    const target = e.target;
+    const path = e.composedPath();
+    const target = path[0] ?? e.target;
     const owner = pressed ?? grip;
     if (
       !target ||
       !('nodeType' in target) ||
       !owner ||
       !('nodeType' in owner) ||
-      !(owner as Node).contains(target as Node)
+      !(path.includes(owner) || (owner as Node).contains(target as Node))
     ) {
       return;
     }
@@ -268,6 +242,19 @@ export function trackPress(
 
   let unbindRelease: (() => void) | null = null;
   let unbindMouse: (() => void) | undefined;
+  let consumeCanceledRelease = false;
+  const stopWatchingRelease = () => {
+    consumeCanceledRelease = false;
+    unbindMouse?.();
+    unbindMouse = undefined;
+    unbindRelease?.();
+    unbindRelease = null;
+    targetWindow.removeEventListener('blur', stopWatchingRelease);
+    targetWindow.removeEventListener('pointerdown', onNewPress, true);
+  };
+  const onNewPress = (event: PointerEvent) => {
+    if (same(event)) stopWatchingRelease();
+  };
   const stop = (reason: string, consumeRelease = false) => {
     if (stopped) return;
     stopped = true;
@@ -275,17 +262,19 @@ export function trackPress(
     unbindState?.();
     unbindState = null;
     targetWindow.removeEventListener('pointermove', onMove, true);
-    unbindMouse?.();
-    unbindMouse = undefined;
     targetWindow.removeEventListener('touchstart', onTouchStart, true);
-    unbindRelease?.();
-    unbindRelease = null;
+    if (consumeRelease && startSession) {
+      // Cancellation may happen inside a preceding capture listener for
+      // this very release. Keep the existing listener in that dispatch.
+      consumeCanceledRelease = true;
+      targetWindow.addEventListener('blur', stopWatchingRelease);
+      targetWindow.addEventListener('pointerdown', onNewPress, true);
+    } else stopWatchingRelease();
     targetWindow.removeEventListener('selectstart', suppress);
     targetWindow.removeEventListener('dragstart', suppressNativeDrag, true);
-    targetWindow.removeEventListener('contextmenu', suppressHoldMenu);
+    targetWindow.removeEventListener('contextmenu', suppressHoldMenu, true);
     targetWindow.removeEventListener('blur', onBlur);
     unbindEscape();
-    if (consumeRelease && startSession) consumeReleaseClick(start, targetWindow);
     releaseClaim?.();
     releaseClaim = null;
     releaseGuard?.();
@@ -326,6 +315,11 @@ export function trackPress(
   };
 
   const onUp = (e: Pick<MouseEvent, 'clientX' | 'clientY'>) => {
+    if (consumeCanceledRelease) {
+      stopWatchingRelease();
+      swallowNextClick(targetWindow, start, e);
+      return;
+    }
     const dragging = ours();
     stop('released before the hold — left as a click');
     if (!begun) {
@@ -338,7 +332,11 @@ export function trackPress(
     controller.drop({ x: e.clientX, y: e.clientY });
   };
   const onPointerUp = (e: PointerEvent) => {
-    if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.button > 0) {
+    if (
+      !consumeCanceledRelease &&
+      (e.pointerType === 'mouse' || e.pointerType === 'pen') &&
+      e.button > 0
+    ) {
       cancelPress('primary button already released');
       return;
     }
@@ -349,7 +347,10 @@ export function trackPress(
     stop(reason, consumeRelease);
     if (dragging) controller.cancel(reason === 'escape' ? 'escape' : 'outside');
   };
-  const onCancel = () => cancelPress('pointercancel — the browser scrolled');
+  const onCancel = () => {
+    if (consumeCanceledRelease) stopWatchingRelease();
+    else cancelPress('pointercancel — the browser scrolled');
+  };
   const onBlur = () => cancelPress('drag window blurred');
   const unbindEscape = cancelOnEscape(() => cancelPress('escape', true), targetWindow);
   targetWindow.addEventListener('blur', onBlur);
@@ -381,7 +382,7 @@ export function trackPress(
     releaseGuard = retainTouchMoveGuardFor(targetWindow);
     targetWindow.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
     // A long press is the browser's context menu gesture too.
-    targetWindow.addEventListener('contextmenu', suppressHoldMenu);
+    targetWindow.addEventListener('contextmenu', suppressHoldMenu, true);
   } else if (threshold <= 0) {
     if (begin(start.clientX, start.clientY))
       controller.updateHoverByPoint(start.clientX, start.clientY);

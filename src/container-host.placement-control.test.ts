@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { desktopStrategy } from './layout/desktop/index.js';
-import { captureSeam, commitBury } from './layout/seam-bury.js';
+import { captureSeam, commitBury, coordinatedSeamWriter } from './layout/seam-bury.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { tilt, warp } from './layout/warp.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
@@ -243,7 +243,7 @@ describe('controlled placement', () => {
     h.destroy();
   });
 
-  it('hides first and completes both restorations when the first observer adds locks', () => {
+  it('completes both restorations and hides when the first observer adds locks', () => {
     const s = build({ resizeMode: 'neighbor', overshoot: 'hide' });
     s.patchPlacement(P1, { size: { h: 200 } });
     s.patchPlacement(P2, { size: { h: 200 } });
@@ -262,7 +262,7 @@ describe('controlled placement', () => {
 
     commitBury(s, aff, P1, before, undefined, new Set([P1, P2]));
 
-    expect(seen).toHaveBeenCalledWith('hidden');
+    expect(seen).toHaveBeenCalledWith('visible');
     expect(s.getNodeTruth(P1)?.lifecycle.state).toBe('hidden');
     expect(s.getPlacement(P1).size).toEqual({ h: 200 });
     expect(s.getPlacement(P2).size).toEqual({ h: 200 });
@@ -438,6 +438,47 @@ describe('controlled placement', () => {
     expect(s.getNode(P1)?.membership?.placement).toEqual({ tag: 'keep' });
     h.destroy();
   });
+});
+
+it('restores the final layout before focus succession and notifies even throwing owners after hide', () => {
+  const store = build({ axis: 'y', resizeMode: 'neighbor', overshoot: 'hide' });
+  const third = asNodeId('third');
+  const owner = asNodeId('controlled');
+  for (const id of [owner, third]) {
+    store.registerNode(createNode({ id, parentId: Z, focus: id === third }));
+    store.showNode(id);
+  }
+  for (const [id, h] of [
+    [P1, 200],
+    [P2, 0],
+    [owner, 0],
+    [third, 100],
+  ] as const) {
+    store.patchPlacement(id, { size: { h } });
+  }
+  const h = host(store);
+  const aff = h.layout().affordances.find((item) => item.id === 'resize-y-p1')!;
+  const before = captureSeam(store, aff);
+  store.focusNode(P1);
+  store.patchPlacement(P1, { size: { h: 80 } });
+  store.patchPlacement(P2, { size: { h: 120 } });
+  store.patchPlacement(owner, { size: { h: 10 } });
+  store.patchPlacement(third, { size: { h: 90 } });
+  h.registerPlacementControl(owner, () => {
+    expect(store.getNodeTruth(P1)?.lifecycle.state).toBe('hidden');
+    expect(store.getPlacement(third).size).toEqual({ h: 100 });
+    throw new Error('owner rejected');
+  });
+  const write = coordinatedSeamWriter((id, patch, opts) =>
+    h.writePlacement(id, patch, aff.id, opts),
+  );
+  expect(() => commitBury(store, aff, P1, before, write, new Set([P1, P2, owner, third]))).toThrow(
+    'owner rejected',
+  );
+  expect(store.getPlacement(P2).size).toEqual({ h: 0 });
+  expect(store.getPlacement(third).size).toEqual({ h: 100 });
+  expect(store.focusedId).toBe(third);
+  h.destroy();
 });
 
 describe('placement transaction inputs', () => {

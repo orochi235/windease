@@ -1,9 +1,10 @@
-import { type CSSProperties, useRef, useState } from 'react';
+import { type CSSProperties, type RefObject, useState } from 'react';
 import type { NodeId } from '../../../index.js';
 import { toLayoutScroll } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
 import { useDragHandle } from '../../dnd/useDragHandle.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
+import { GeometryOwnership } from '../../focus/useGeometrySource.js';
 import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
 import { useChildren } from '../../hooks.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
@@ -23,14 +24,24 @@ import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
 import { usePresetFlowLayout } from '../layout-hooks.js';
-import { renderedPresetLayout, useImperativeChildren } from '../shell/imperative-children.js';
+import {
+  presetUnplaced,
+  renderedPresetLayout,
+  useImperativeChildren,
+} from '../shell/imperative-children.js';
 import { PresetShell } from '../shell/PresetShell.js';
-import { presetPlacedPaint, presetSplitShade } from '../shell/SplitPreview.js';
+import {
+  presetAffordances,
+  presetBasePaint,
+  presetPlacedPaint,
+  presetSplitShade,
+} from '../shell/SplitPreview.js';
 import type { PresetShellProps } from '../shell/types.js';
 import type { PanelProps } from './Panel.js';
 
 export interface PanelShellProps extends PanelProps {
   id: NodeId;
+  elementRef: RefObject<HTMLDivElement | null>;
   measure: PresetShellProps['measure'];
   hostsLayout: boolean;
 }
@@ -46,7 +57,7 @@ export function PanelShell(props: PanelShellProps) {
   const hostsLayout =
     props.hostsLayout ||
     (!live && initialStrategy !== undefined && registry?.has(initialStrategy) === true);
-  const ref = useRef<HTMLDivElement | null>(null);
+  const ref = props.elementRef;
   const grip = useDragHandle(props.id, { enabled: props.draggable === true });
   const measuresOwnBox = props.scrollRef === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');
@@ -72,16 +83,18 @@ export function PanelShell(props: PanelShellProps) {
     .map(({ id }) => id);
   const readDrawnLayout = () => {
     const base = readBaseLayout();
-    return base && renderedPresetLayout(base, childrenRegistry, imperative);
+    return (
+      base && presetBasePaint(renderedPresetLayout(base, childrenRegistry, imperative), children)
+    );
   };
-  usePublishGeometry(
+  const geometryOwner = usePublishGeometry(
     props.id,
     ref,
     undrawn.length
       ? { ...geometry, unplaced: [...new Set([...geometry.unplaced, ...undrawn])] }
       : geometry,
     props.scrollRef,
-    hostsLayout,
+    hostsLayout || (ownsChildren && undrawn.length > 0),
   );
   useScrollOffset(props.scrollRef, layout.observeScroll);
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
@@ -94,7 +107,7 @@ export function PanelShell(props: PanelShellProps) {
   const layoutInfo: LayoutInfo = {
     containerId: props.id,
     placements: layout.placements,
-    unplaced: layout.unplaced,
+    unplaced: presetUnplaced(layout, children, hostsLayout),
     viewport: layout.viewport,
     settleMs,
     registerPlacementControl: layout.registerPlacementControl,
@@ -103,7 +116,14 @@ export function PanelShell(props: PanelShellProps) {
   };
   Object.assign(
     layoutInfo,
-    usePresetFlowLayout(props.id, layout.mode === 'flow', children, childrenRegistry),
+    usePresetFlowLayout(
+      props.id,
+      layout.mode === 'flow',
+      children,
+      childrenRegistry,
+      false,
+      renderImperative !== undefined,
+    ),
   );
   if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;
@@ -162,18 +182,18 @@ export function PanelShell(props: PanelShellProps) {
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
       >
-        {props.children}
-        {imperativeRenders}
+        <GeometryOwnership.Provider value={geometryOwner}>
+          {props.children}
+          {imperativeRenders}
+        </GeometryOwnership.Provider>
         <AffordanceLayer
           render={hostsLayout ? (props.affordances ?? false) : false}
-          affordances={
-            paint
-              ? layout.affordances.map((a) => ({
-                  ...a,
-                  rect: { ...a.rect, z: paint.affordanceDepth(a.rect.z) },
-                }))
-              : layout.affordances
-          }
+          affordances={presetAffordances(
+            layout.affordances,
+            geometry.placements,
+            paint,
+            layoutInfo.previewSourceId,
+          )}
           dispatch={layout.dispatchAffordance}
           store={store}
           parentId={props.id}

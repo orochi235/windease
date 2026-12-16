@@ -132,3 +132,17 @@ describe('stack config', () => {
     expect(problems).toHaveLength(2);
   });
 });
+
+it('withholds focus eligibility when stacked tabs consume the measured body', () => {
+  const options = { tabs: 'stacked', tabSize: 24 };
+  const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  expect(
+    stackStrategy.shownChildren?.({
+      items,
+      options,
+      container: { w: 240, h: 72 },
+      state: undefined,
+    }),
+  ).toEqual([]);
+  expect(stackStrategy.shownChildren?.({ items, options, state: undefined })).toEqual(['a']);
+});

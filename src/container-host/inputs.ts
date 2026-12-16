@@ -1,11 +1,13 @@
-import { type CollapseDrag, resolveCollapse } from '../collapse.js';
+import type { CollapseDrag } from '../collapse.js';
+import { previewCollapseItems, projectContainerChildren } from '../layout-node-adapter.js';
 import type { LayoutPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { SPLIT_STRATEGY_ID } from '../store/index.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
 import { placementEqual } from './placement.js';
-import { type HostState, invalidate, republish } from './state.js';
+import { type HostState, incomingLayoutItem, invalidate, republish } from './state.js';
 
 export function writeNatural(
   s: HostState,
@@ -112,20 +114,25 @@ export function setDrag(s: HostState, drag: CollapseDrag | null): void {
   recollapse(s);
 }
 
-/** Which children the collapse policy holds, and at what extent. */
+/** Which drawn preview panes the collapse policy holds, and at what extent. */
 export function collapseKey(s: HostState): string {
-  if (!s.store.collapsePolicy) return '';
-  const drag = s.drag;
-  const heldChildren: [NodeId, number][] = [];
-  const ids = s.store.getChildrenTruth(s.parentId).map((child) => child.id);
-  const incoming = s.preview?.insertId as NodeId | undefined;
-  if (incoming !== undefined && !s.preview?.split && !ids.includes(incoming)) ids.push(incoming);
-  for (const id of ids) {
-    const input = { store: s.store, id, parentId: s.parentId };
-    const held = resolveCollapse(drag ? { ...input, drag } : input);
-    if (held) heldChildren.push([id, held.extent]);
-  }
-  return JSON.stringify(heldChildren);
+  const { store, parentId, preview, includeChild, drag } = s;
+  if (!store.collapsePolicy) return '';
+  const items =
+    (preview &&
+      previewCollapseItems(
+        store,
+        parentId,
+        preview,
+        drag ?? undefined,
+        includeChild,
+        s.registry.has(SPLIT_STRATEGY_ID),
+        () => incomingLayoutItem(s, preview.insertId as NodeId),
+      )) ||
+    projectContainerChildren(store, parentId, undefined, drag ?? undefined, includeChild).items;
+  return JSON.stringify(
+    items.flatMap(({ id, collapse }) => (collapse ? [[id, collapse.extent]] : [])),
+  );
 }
 
 /** Invalidate when the collapse policy's answers have moved since the last

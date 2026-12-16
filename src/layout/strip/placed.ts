@@ -3,7 +3,7 @@ import { isPinned, readCount, selectByCapacity } from '../capacity.js';
 import { fitsWithin } from '../pack.js';
 import type { StripConfig } from './config.js';
 import { collapseOf } from './extent.js';
-import { intrinsicAxis } from './row.js';
+import { intrinsicAxis, justified, mainSizes } from './row.js';
 
 /** A child collapsed to nothing, and how many placed panes precede it. It is
  *  out of the row — no extent, no gap, no seam — and placed at the seam it
@@ -50,7 +50,29 @@ export function placedOf(
     const need = intrinsicAxis(item, axis, cfg, true) + (retained.size > 0 ? gap : 0);
     // The first pane is placed whatever its extent: an empty container hides
     // the overflow instead of showing it.
-    if (retained.size > 0 && (firstOversized || !fitsWithin(used + need, main))) continue;
+    if (retained.size > 0) {
+      if (firstOversized || !fitsWithin(used + need, main)) continue;
+      if (gap < 0) {
+        // Check the candidate in layout order. A narrow earlier pane can
+        // carry this pane, or another already-admitted pane, before x/y = 0.
+        const row = open.filter((pane) => pane === item || retained.has(pane));
+        const usable = main - 2 * padding - gap * (row.length - 1);
+        const sizes = mainSizes(row, cfg, axis, usable);
+        const { lead, spacing } = justified(
+          cfg,
+          usable - sizes.reduce((sum, size) => sum + size, 0),
+          gap,
+          row.length,
+        );
+        let start = padding + lead;
+        const crossesStart = sizes.some((size) => {
+          const outside = !fitsWithin(0, start);
+          start += size + spacing;
+          return outside;
+        });
+        if (crossesStart) continue;
+      }
+    }
     used += need;
     if (retained.size === 0 && cfg.oversize !== 'overflow')
       firstOversized = !fitsWithin(used, main);

@@ -81,6 +81,7 @@ export class Store {
       focusedId: null,
       focusNotifications: null,
       drainingFocusNotifications: null,
+      focusAdoptionDepth: 0,
       focusDepartures: [],
       coalescing: false,
       subscribers,
@@ -250,8 +251,8 @@ export class Store {
     lifecycle.registerNode(this.#c, node);
   }
 
-  [REGISTER_SNAPSHOT_NODE](node: Node): void {
-    lifecycle.registerSnapshotNode(this.#c, node);
+  [REGISTER_SNAPSHOT_NODE](node: Node, activate: boolean): void {
+    lifecycle.registerSnapshotNode(this.#c, node, activate);
   }
 
   unregisterNode(id: NodeId, opts?: UnregisterOptions): void {

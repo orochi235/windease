@@ -72,6 +72,17 @@ describe('useStack', () => {
     expect(mount(seeded()).current?.activeId).toBe(id('a'));
   });
 
+  it('keeps the body tab selected when a sibling is a same-stack split placeholder', () => {
+    const state = mount(seeded({ activeId: 'b' }), undefined, {
+      previewSourceId: id('a'),
+      placements: new Map([
+        [id('a'), { x: 0, y: 24, z: 0, w: 100, h: 80 }],
+        [id('b'), { x: 100, y: 24, z: 0, w: 200, h: 80 }],
+      ]),
+    }).current;
+    expect(state?.activeId).toBe(id('b'));
+  });
+
   it('leaves the real tabs unselected when the only placed child is an incoming preview', () => {
     const incoming = id('incoming');
     const state = mount(seeded({ activeId: 'b' }), undefined, {
