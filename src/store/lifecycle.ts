@@ -36,6 +36,7 @@ import {
   type MutateOptions,
   REHOME_NESTED_BINDINGS,
 } from './options.js';
+import { rehomeKeepsTarget } from './reads.js';
 
 export function registerNode(c: StoreCore, node: Node, activate = true): void {
   if (node.membership && 'pinned' in node.membership.placement) {
@@ -203,8 +204,9 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
           !isDescendantOf(c, source, id) ||
           !destination?.container ||
           destination.lifecycle.state === 'destroyed' ||
-          to === id ||
-          isDescendantOf(c, to, id)
+          to === source ||
+          isDescendantOf(c, to, source) ||
+          !rehomeKeepsTarget(c.nodes, id, to, rehome, removed)
         )
           continue;
         const children = from.childOrder.filter((child) => !owned.has(child));
