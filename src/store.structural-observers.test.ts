@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ContainerHost } from './container-host/index.js';
 import {
   asNodeId,
   createNode,
@@ -8,6 +9,9 @@ import {
   serialize,
   WindeaseError,
 } from './index.js';
+import { floatingStrategy } from './layout/floating.js';
+import { stackStrategy } from './layout/stack.js';
+import { type BindingRehomeOptions, DEFER_PARENT_COALESCENCE } from './store/options.js';
 import { recordEvents } from './test-utils/record-events.js';
 
 const id = asNodeId;
@@ -52,6 +56,200 @@ describe('Store structural observers', () => {
       expect(store.getContainerView(source)?.config).toMatchObject({ activeId: next });
     },
   );
+
+  it('uses the inner stack config and tiled children for fallback and arrival', () => {
+    const store = new Store();
+    const root = zone('root', { inner: { activeId: 'b', fallback: 'next', show: 'dropped' } });
+    store.registerNode(root);
+    const host = new ContainerHost(
+      store,
+      root.id,
+      new Map([['stack', floatingStrategy(stackStrategy) as never]]),
+    );
+    panel(store, 'a', root.id);
+    const b = panel(store, 'b', root.id).id;
+    const overlay = panel(store, 'overlay', root.id).id;
+    const c = panel(store, 'c', root.id).id;
+    const arrival = panel(store, 'arrival').id;
+    store.patchPlacement(overlay, { floating: true });
+
+    store.hideNode(b);
+
+    expect(store.getContainerView(root.id)?.config).toEqual({
+      inner: { activeId: c, fallback: 'next', show: 'dropped' },
+    });
+    store.moveNode(arrival, root.id);
+    expect(store.getContainerView(root.id)?.config).toMatchObject({ inner: { activeId: arrival } });
+    host.destroy();
+  });
+
+  it('does not select a neighboring tab excluded by the stack host', () => {
+    const store = new Store();
+    const root = zone('root', { activeId: 'd', fallback: 'prev' });
+    store.registerNode(root);
+    const host = new ContainerHost(store, root.id, new Map([['stack', stackStrategy as never]]), {
+      includeChild: (child) => child.id !== id('c'),
+    });
+    panel(store, 'a', root.id);
+    const b = panel(store, 'b', root.id).id;
+    panel(store, 'c', root.id);
+    const d = panel(store, 'd', root.id).id;
+
+    store.unregisterNode(d);
+
+    expect(store.getContainerView(root.id)?.config).toMatchObject({ activeId: b });
+    host.destroy();
+  });
+
+  it.each(['normal', 'destroyed source', 'destroyed target'] as const)(
+    'owns the release until the parent links are valid with a %s',
+    (state) => {
+      for (const operation of ['moveNode', 'moveNodes'] as const) {
+        const store = new Store();
+        const source = zone('source');
+        const target = zone('target');
+        store.registerNode(source);
+        store.registerNode(target);
+        const child = panel(store, 'pane', source.id);
+        const transit = child.membership!.transit;
+        const earlyClaims: boolean[] = [];
+        const claimed: NodeId[] = [];
+        transit.subscribe((to) => {
+          if (to === 'releasing') {
+            earlyClaims.push(transit.send('beginClaim'));
+            if (state === 'destroyed source') child.lifecycle.send('destroy');
+            if (state === 'destroyed target') target.lifecycle.send('destroy');
+          }
+          if (to === 'claiming') {
+            const parent = store.getParentTruth(child.id);
+            if (parent) claimed.push(parent.id);
+          }
+        });
+
+        const move = () =>
+          operation === 'moveNode'
+            ? store.moveNode(child.id, target.id)
+            : store.moveNodes([child.id], target.id);
+        if (state === 'normal') move();
+        else
+          expect(move).toThrow(
+            expect.objectContaining({
+              code:
+                state === 'destroyed source' ? 'move-source-unavailable' : 'move-destroyed-parent',
+            }),
+          );
+
+        expect(earlyClaims).toEqual([false]);
+        expect(claimed).toEqual(state === 'normal' ? [target.id] : []);
+        expect(transit.state).toBe('idle');
+        expect(store.getParentTruth(child.id)?.id).toBe(state === 'normal' ? target.id : source.id);
+      }
+    },
+  );
+
+  it.each(['clear', 'replace'] as const)(
+    'installs order, pin, and cell together when a reorder should %s the cell',
+    (operation) => {
+      const store = new Store();
+      const root = zone('root');
+      store.registerNode(root);
+      const a = panel(store, 'a', root.id).id;
+      const b = panel(store, 'b', root.id).id;
+      const c = panel(store, 'c', root.id).id;
+      const d = panel(store, 'd', root.id).id;
+      const arrivalCell = { col: 2, row: 0 };
+      store.setPinned(a, 0);
+      store.patchPlacement(a, { cell: { col: 0, row: 0 } });
+      const seen: unknown[] = [];
+      store.events.on('node.pinnedChanged', ({ id, to }) => {
+        if (id !== a || to !== 1) return;
+        seen.push(store.getPlacement(a)?.cell);
+        store.setChildOrder(root.id, [b, a, d, c]);
+      });
+
+      store.reorderInParent(
+        a,
+        1,
+        operation === 'replace' ? { arrivalPlacement: { cell: arrivalCell } } : undefined,
+      );
+
+      const expected = operation === 'replace' ? arrivalCell : undefined;
+      expect(seen).toEqual([expected]);
+      expect(store.getPlacement(a)?.cell).toEqual(expected);
+      expect(store.getContainerView(root.id)?.childOrder).toEqual([b, a, d, c]);
+    },
+  );
+
+  it('preserves events for a real reorder and skips publication for a routed no-op', () => {
+    const store = new Store();
+    const root = zone('root');
+    store.registerNode(root);
+    const a = panel(store, 'a', root.id).id;
+    const b = panel(store, 'b', root.id).id;
+    store.setPinned(a, 0);
+    const events = recordEvents(store, 'node.reordered');
+    store.events.on('node.pinnedChanged', ({ id, to }) => {
+      if (id === a && to !== null) store.reorderInParent(id, to);
+    });
+
+    store.reorderInParent(a, 1);
+
+    expect(events.of('node.reordered')).toEqual([
+      { id: a, parentId: root.id, fromIndex: 0, toIndex: 1 },
+    ]);
+    let publications = 0;
+    store.subscribe(() => publications++);
+    store.reorderInParent(b, 1);
+    expect(publications).toBe(0);
+  });
+
+  it('does not report a batch pin write superseded by unpinning and repinning', () => {
+    const store = new Store();
+    const root = zone('root');
+    store.registerNode(root);
+    const a = panel(store, 'a', root.id).id;
+    const b = panel(store, 'b', root.id).id;
+    store.setPinned(a, 0);
+    store.setPinned(b, 1);
+    store.events.on('node.pinnedChanged', ({ id }) => {
+      if (id !== b) return;
+      store.unpin(a);
+      store.setPinned(a);
+    });
+    const events = recordEvents(store, 'node.pinnedChanged');
+
+    store.setChildOrder(root.id, [b, a]);
+
+    expect(events.of('node.pinnedChanged').filter(({ id }) => id === a)).toEqual([
+      { id: a, from: 1, to: null },
+      { id: a, from: null, to: 1 },
+    ]);
+  });
+
+  it('does not promote a newly mounted child after deferred removal emptied a group', () => {
+    const store = new Store();
+    const root = zone('root');
+    const group = createNode({
+      id: id('group'),
+      parentId: root.id,
+      container: { strategyId: 'stack', config: {}, autoUnsplit: true },
+    });
+    store.registerNode(root);
+    store.registerNode(group);
+    const child = panel(store, 'old', group.id).id;
+    let coalesce: (() => void) | undefined;
+    const opts: BindingRehomeOptions = {
+      [DEFER_PARENT_COALESCENCE]: (later) => {
+        coalesce = later;
+      },
+    };
+
+    store.unregisterNode(child, opts);
+    const replacement = panel(store, 'new', group.id).id;
+    coalesce?.();
+
+    expect(store.getParentTruth(replacement)?.id).toBe(group.id);
+  });
 
   it('keeps the active tab when an arrival observer destroys the dropped tab', () => {
     const store = new Store();

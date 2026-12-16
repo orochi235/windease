@@ -1,6 +1,6 @@
 import { CycleError, InvariantViolationError } from '../../errors.js';
-import { usesStackStrategy } from '../../focus/strategy-visibility.js';
-import type { NodeId } from '../../node.js';
+import { effectiveStack } from '../../focus/strategy-visibility.js';
+import type { Node, NodeId } from '../../node.js';
 import { placeRunRespectingPins } from '../../pinning.js';
 import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
@@ -25,7 +25,7 @@ import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patch
 import { assertMoveTarget } from './move-node.js';
 import { stageChildOrder } from './order.js';
 import { fallback, settle, showArrival, stageClampedPins } from './settle.js';
-import { advanceTransit, releaseForMove } from './transit.js';
+import { advanceTransit, assertMoveSource, releaseForMove } from './transit.js';
 
 /** See `Store.moveNodes`. */
 export function moveNodes(
@@ -48,6 +48,7 @@ export function moveNodes(
   if (run.length === 0) return;
 
   const sourceOf = new Map<NodeId, NodeId>();
+  const sourcesByChild = new Map<NodeId, Node>();
   for (const id of run) {
     const node = requireNode(c, id);
     if (!node.membership) {
@@ -66,7 +67,9 @@ export function moveNodes(
         { id, fromParentId },
       );
     }
+    assertMoveSource(c, node);
     sourceOf.set(id, fromParentId);
+    sourcesByChild.set(id, node);
   }
   const arrival = opts?.arrivalPlacement && { ...opts.arrivalPlacement };
   const assertMoveAllowed = () => {
@@ -85,12 +88,16 @@ export function moveNodes(
   const move = () => {
     assertMoveTarget(requireNode(c, toParentId));
     assertMoveAllowed();
+    for (const source of sourcesByChild.values()) assertMoveSource(c, source);
     const sourceIndex = (id: NodeId) =>
       c.nodes.get(sourceOf.get(id)!)?.container?.childOrder.indexOf(id) ?? -1;
     const releasing = run.filter((id) => sourceOf.get(id) !== toParentId);
     if (sources.size === 1) releasing.sort((a, b) => sourceIndex(a) - sourceIndex(b));
     const transitMachines = releasing.flatMap((id) => c.nodes.get(id)?.membership?.transit ?? []);
-    releaseForMove(c, transitMachines, () => assertMoveTarget(requireNode(c, toParentId)));
+    releaseForMove(c, transitMachines, () => {
+      assertMoveTarget(requireNode(c, toParentId));
+      for (const source of sourcesByChild.values()) assertMoveSource(c, source);
+    });
 
     // A releasing observer may reorder the source. Use the slots that are
     // actually being removed, including their order for a single-source run.
@@ -100,12 +107,12 @@ export function moveNodes(
     for (const [parentId, before] of sourceOrders) {
       const parent = c.nodes.get(parentId);
       if (!parent?.container || parentId === toParentId) continue;
-      const active = usesStackStrategy(c.store, parent)
-        ? effectiveStackActive(
-            parent.container.config,
-            before,
-            (id) => c.nodes.get(id)?.lifecycle.state === 'visible',
-          )
+      const stack = effectiveStack(c.store, parent);
+      const active = stack
+        ? effectiveStackActive(stack.options, before, (id) => {
+            const child = c.nodes.get(id);
+            return child?.lifecycle.state === 'visible' && stack.includes(child);
+          })
         : (configKey(parent.container.config, 'activeId') as NodeId | undefined);
       if (active !== undefined) sourceSelections.set(parentId, active);
     }

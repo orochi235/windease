@@ -1,5 +1,5 @@
 import { InvariantViolationError, PinIndexError } from '../errors.js';
-import type { NodeId } from '../node.js';
+import type { LifecycleCap, NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import {
   assertUnlocked,
@@ -12,6 +12,8 @@ import type { StoreEvents } from './events.js';
 import { reorderInParent } from './move/reorder.js';
 import type { MutateOptions } from './options.js';
 import { getPinnedIndex } from './reads.js';
+
+const pinWrites = new WeakMap<LifecycleCap, object>();
 
 export function setPinned(c: StoreCore, id: NodeId, at?: number, opts?: MutateOptions): void {
   holdPublication(c, () => applyPin(c, id, at, opts));
@@ -85,17 +87,20 @@ export function stagePins(
     if (!node?.membership || node.membership.parentId !== parentId) return [];
     const from = getPinnedIndex(c, id);
     if (from === to) return [];
-    writePin(c, id, to);
-    return [{ id, from, to, lifecycle: node.lifecycle, reportPending: c.publisher.stageDirty(id) }];
+    const write = writePin(c, id, to);
+    return [
+      { id, from, to, write, lifecycle: node.lifecycle, reportPending: c.publisher.stageDirty(id) },
+    ];
   });
   if (changes.length === 0) return undefined;
   c.publisher.joinStructuralChanges([parentId, ...changes.map(({ id }) => id)]);
   return () => {
-    for (const { id, from, to, lifecycle } of changes) {
+    for (const { id, from, to, lifecycle, write } of changes) {
       const live = c.nodes.get(id);
       if (
         live?.lifecycle === lifecycle &&
         live.membership?.parentId === parentId &&
+        pinWrites.get(lifecycle) === write &&
         getPinnedIndex(c, id) === to
       ) {
         c.store.events.emit('node.pinnedChanged', { id, from, to });
@@ -121,11 +126,14 @@ export function clearChildPins(
   return cleared;
 }
 
-function writePin(c: StoreCore, id: NodeId, at: number | null): void {
+function writePin(c: StoreCore, id: NodeId, at: number | null): object | undefined {
   const node = c.nodes.get(id);
-  if (!node?.membership) return;
+  if (!node?.membership) return undefined;
+  const write = {};
+  pinWrites.set(node.lifecycle, write);
   const placement = { ...node.membership.placement };
   if (at === null) delete placement.pinned;
   else placement.pinned = at;
   c.nodes.set(id, { ...node, membership: { ...node.membership, placement } });
+  return write;
 }

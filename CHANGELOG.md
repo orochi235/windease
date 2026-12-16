@@ -35,6 +35,17 @@ section below.
 
 ### Fixed
 
+- Store reorders publish order, pin, and cell together. Reapplying an unchanged
+  order avoids redundant publications, and observers keep newer placement
+  and pin edits.
+- Stack fallback and drop selection use the options and children forwarded by
+  the host, including stacks nested inside floating layouts.
+- Pane moves hold their release phase until the Store validates the sources
+  and destination. Deferred group cleanup only promotes the survivor it
+  identified during removal.
+- Canceling an in-progress turn reports the restored angle even when the same
+  edit changes another hint.
+
 - Responsive reorder grips recalculate their touch-action box when their
   display changes on resize.
 - Placed panes preserve fractional depth order. Split shades keep the paint

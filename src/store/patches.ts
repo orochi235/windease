@@ -88,14 +88,35 @@ export function applyPlacementPatch(
   patch: Record<string, unknown>,
   opts?: { bypass?: boolean },
 ): void {
-  const prev = c.nodes.get(id)?.membership?.placement;
-  if (!prev) return;
-  const { next, changes } = mergeFields(prev, patch);
-  if (Object.keys(changes).length === 0) return;
+  stagePlacementPatch(c, id, patch, opts)?.();
+}
+
+/** Install a placement patch before reporting a related structural change. */
+export function stagePlacementPatch(
+  c: StoreCore,
+  id: NodeId,
+  patch: Record<string, unknown>,
+  opts?: { bypass?: boolean },
+): (() => void) | undefined {
+  const node = c.nodes.get(id);
+  if (!node?.membership) return undefined;
+  const { parentId, placement } = node.membership;
+  const { next, changes } = mergeFields(placement, patch);
+  if (Object.keys(changes).length === 0) return undefined;
   const reportPending = stageMembershipReplacement(c, id, (s) => ({ ...s, placement: next }), opts);
-  c.store.events.emit('node.placementChanged', { id, changes });
-  reportPending();
-  scheduleNotify(c);
+  return () => {
+    const live = c.nodes.get(id);
+    if (live?.lifecycle === node.lifecycle && live.membership?.parentId === parentId) {
+      const remaining = Object.fromEntries(
+        Object.entries(changes).filter(([key, { to }]) => live.membership?.placement[key] === to),
+      );
+      if (Object.keys(remaining).length > 0) {
+        c.store.events.emit('node.placementChanged', { id, changes: remaining });
+      }
+    }
+    reportPending();
+    scheduleNotify(c);
+  };
 }
 
 export function setKind(c: StoreCore, id: NodeId, kind: NodeKind): void {
@@ -114,6 +135,7 @@ export function setHints(c: StoreCore, id: NodeId, patch: NodeHintsPatch): void 
   if (turn) c.turning.delete(id);
   const { next, changes } = mergeFields(prev, patch, (a, b) => stableHint(a) === stableHint(b));
   const changedFrame = Object.keys(changes).length > 0;
+  const changedTurnFrame = Object.hasOwn(changes, 'turn');
   if (turn) {
     if (turn.committed === next.turn) delete changes.turn;
     else changes.turn = { from: turn.committed, to: next.turn };
@@ -123,7 +145,9 @@ export function setHints(c: StoreCore, id: NodeId, patch: NodeHintsPatch): void 
   c.nodes.set(id, { ...node, hints: next as NodeHints });
   const reportPending = c.publisher.stageDirty(id);
   if (changedHints) c.store.events.emit('node.hintsChanged', { id, changes });
-  else if (turn) c.store.events.emit('turn.frame', { id });
+  if (turn && changedTurnFrame && !Object.hasOwn(changes, 'turn')) {
+    c.store.events.emit('turn.frame', { id });
+  }
   reportPending();
   scheduleNotify(c);
 }

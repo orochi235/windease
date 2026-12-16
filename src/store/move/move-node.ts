@@ -24,7 +24,7 @@ import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patch
 import { stageChildOrder } from './order.js';
 import { reorderInParent } from './reorder.js';
 import { fallback, settle, showArrival, stageClampedPins } from './settle.js';
-import { advanceTransit, releaseForMove } from './transit.js';
+import { advanceTransit, assertMoveSource, releaseForMove } from './transit.js';
 
 export function moveNode(
   c: StoreCore,
@@ -57,6 +57,7 @@ function moveOne(
       id,
     });
   }
+  assertMoveSource(c, node);
   assertMoveUnlocked(c, id, node.membership.parentId, newParentId, 'moveNode', opts);
   const newParent = requireNode(c, newParentId);
   if (id === newParentId || isDescendantOf(c, newParentId, id)) {
@@ -89,7 +90,10 @@ function moveOne(
   const events = c.store.events;
 
   const transit = node.membership.transit;
-  releaseForMove(c, [transit], () => assertMoveTarget(requireNode(c, newParentId), id));
+  releaseForMove(c, [transit], () => {
+    assertMoveTarget(requireNode(c, newParentId), id);
+    assertMoveSource(c, node);
+  });
 
   const sourceOrder = c.nodes.get(fromParentId)?.container?.childOrder ?? fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
