@@ -794,13 +794,17 @@ async function handBoxes(page: Page): Promise<Array<{ x: number; w: number }>> {
 test.describe('touch card inspection', () => {
   test.use({ hasTouch: true });
 
-  test('a touch hold context menu does not open card inspection', async ({ page }) => {
+  test('touch hold leaves inspection closed and right-click still opens it', async ({ page }) => {
     await openStory(page, STORY);
     const hand = card(page, 'your-hand-0');
     await hand.dispatchEvent('pointerdown', { pointerType: 'touch', pointerId: 7, button: 0 });
     await hand.dispatchEvent('contextmenu', { button: 0 });
     await hand.dispatchEvent('pointercancel', { pointerType: 'touch', pointerId: 7 });
     await expect(page.getByTestId('xb-lightbox')).toHaveCount(0);
+
+    await hand.dispatchEvent('pointerdown', { pointerType: 'mouse', pointerId: 1, button: 2 });
+    await hand.dispatchEvent('contextmenu', { button: 2 });
+    await expect(page.getByTestId('xb-lightbox-card')).toBeVisible();
   });
 
   test('a tap can inspect the first fanned card without turning it', async ({ page }) => {
