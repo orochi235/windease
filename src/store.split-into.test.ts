@@ -13,6 +13,7 @@ import {
   shelfStrategy,
   stripStrategy,
 } from './index.js';
+import { stackStrategy } from './layout/stack.js';
 import { serialize } from './snapshot/index.js';
 
 const id = (s: string) => asNodeId(s);
@@ -37,6 +38,61 @@ function seeded(): { s: Store; z: NodeId; a: NodeId; b: NodeId; c: NodeId } {
 const order = (s: Store, parent: NodeId) => s.getContainerView(parent)?.childOrder ?? [];
 
 describe('Store.splitInto', () => {
+  it('refuses a split target destroyed as the transaction opens', () => {
+    const { s, z, a, b, c } = seeded();
+    const wrapper = id('wrapper');
+    s.events.on('transaction.begin', ({ label }) => {
+      if (label === 'splitInto') s.getNodeTruth(b)?.lifecycle.send('destroy');
+    });
+
+    expect(() => s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' })).toThrow(
+      expect.objectContaining({ code: 'wrap-target-moved' }),
+    );
+    expect(s.getNodeTruth(wrapper)).toBeUndefined();
+    expect(order(s, z)).toEqual([a, b, c]);
+  });
+
+  it('transfers a selected alias stack slot to the split that replaces it', () => {
+    const { s, z, a, b, c } = seeded();
+    const target = id('target');
+    const wrapper = id('wrapper');
+    s.registerNode(
+      createNode({
+        id: target,
+        container: { strategyId: 'tabs', config: { activeId: b, fallback: 'next' } },
+      }),
+    );
+    s.moveNodes([b, c], target);
+    const host = new ContainerHost(s, target, new Map([['tabs', stackStrategy as never]]));
+
+    s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'end' });
+
+    expect(order(s, z)).toEqual([]);
+    expect(order(s, target)).toEqual([wrapper, c]);
+    expect(s.getContainerView(target)?.config).toMatchObject({ activeId: wrapper });
+    host.destroy();
+  });
+
+  it('transfers nested zoom from a tiled pane to the split that replaces it', () => {
+    const { s, a, b, c } = seeded();
+    const target = id('target');
+    const wrapper = id('wrapper');
+    s.registerNode(
+      createNode({
+        id: target,
+        container: { strategyId: 'floats', config: { inner: { zoom: b, axis: 'x' } } },
+      }),
+    );
+    const strategy = floatingStrategy(stripStrategy);
+    const host = new ContainerHost(s, target, new Map([['floats', strategy as never]]));
+    s.moveNodes([b, c], target);
+
+    s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'end' });
+
+    expect(s.getContainerView(target)?.config).toEqual({ inner: { zoom: wrapper, axis: 'x' } });
+    host.destroy();
+  });
+
   it('discards the provisional split when registration changes the panes’ floors', () => {
     const { s, z, a, b, c } = seeded();
     const wrapper = id('split');

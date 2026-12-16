@@ -10,6 +10,9 @@ section below.
 
 ### Breaking changes
 
+- Store placement records are read-only in TypeScript. Use `patchPlacement`,
+  `setPinned`, or `unpin` to change them.
+
 - `Store.setHints` accepts a typed `NodeHintsPatch`. Pass a `NodeHints` object
   directly, or set an individual hint to `undefined` to remove it.
 
@@ -36,6 +39,13 @@ section below.
   to `resolveDropIntent` to keep insertion seams aligned in mirrored layouts.
 
 ### Fixed
+
+- Stacking recognizes stacks registered under aliases and rechecks the
+  destination during release. Stack wraps retain explicit tab selections.
+- Splits reject destroyed wrap targets and check the sizes that docking
+  restores. Replacement slots inherit tab selection and zoom through
+  aliased or wrapped strategies.
+- Nested animation ticks advance the turn whose easing callback invoked them.
 
 - Responsive reorder grips recalculate their touch-action box when their
   display changes on resize.

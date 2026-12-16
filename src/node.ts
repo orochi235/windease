@@ -181,7 +181,7 @@ export interface MembershipCap {
    *     on top, ties in childOrder.
    *  Free-form keys are ignored by core; consumers may add their own.
    */
-  placement: Record<string, unknown>;
+  placement: Readonly<Record<string, unknown>>;
   transit: TransitCap;
 }
 

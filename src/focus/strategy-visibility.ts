@@ -1,11 +1,17 @@
 import { type CollapseDrag, collapseProjection } from '../collapse.js';
 import { type DepartureReplacement, projectDeparture } from '../drop-departure.js';
 import { gridStrategy } from '../layout/grid/index.js';
-import { wrappedStrategy } from '../layout/inner-config.js';
+import { innerConfig, innerConfigPatch, wrappedStrategy } from '../layout/inner-config.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
-import type { HiddenItem, LayoutStrategy, Size, StrategyRegistry } from '../layout-types.js';
+import type {
+  HiddenItem,
+  LayoutItem,
+  LayoutStrategy,
+  Size,
+  StrategyRegistry,
+} from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
 import { strategyOptions } from '../same-config.js';
@@ -104,6 +110,55 @@ export function usesStackStrategy(store: Store, node: Node): boolean {
     wrapper = wrappedStrategy(inner);
   }
   return 'name' in inner && inner.name === stackStrategy.name;
+}
+
+/** Settings of the stack or strip that owns a replaceable layout slot. */
+export function wrappedSelectionConfig(store: Store, node: Node) {
+  const container = node.container;
+  if (!container) return undefined;
+  const host = focusHost(store, node.id);
+  let strategy: object | undefined =
+    knownStrategy(store, node, host?.registry) ?? fallbackStrategies.get(container.strategyId);
+  let options = strategyOptions(container.config);
+  const outerOptions: Record<string, unknown>[] = [];
+  const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
+  while (strategy) {
+    const wrapper = wrappedStrategy(strategy);
+    if (!wrapper) break;
+    if (wrapper.items) {
+      const filter = wrapper.items;
+      const current = options;
+      filters.push((items) => filter(items, current));
+    }
+    if (wrapper.options !== 'shared') {
+      const inner = innerConfig(options, true);
+      if (inner !== options) outerOptions.push(options);
+      options = inner;
+    }
+    strategy = wrapper.inner;
+  }
+  if (
+    !strategy ||
+    !('name' in strategy) ||
+    (strategy.name !== stackStrategy.name && strategy.name !== stripStrategy.name)
+  )
+    return undefined;
+  return {
+    options,
+    stack: strategy.name === stackStrategy.name,
+    patch(delta: Record<string, unknown>): Record<string, unknown> {
+      return outerOptions.reduceRight(
+        (patch, outer) => innerConfigPatch(patch, outer, true) as Record<string, unknown>,
+        delta,
+      );
+    },
+    includes(child: Node): boolean {
+      return (
+        host?.includeChild?.(child) !== false &&
+        filters.reduce((items, filter) => filter(items), [nodeToLayoutItem(child)]).length > 0
+      );
+    },
+  };
 }
 
 const fallbackStrategies: StrategyRegistry = new Map([

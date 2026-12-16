@@ -44,7 +44,7 @@ import {
   type WrapperMoveOptions,
 } from './store/options.js';
 import { RESTORE_REPLACEMENT_SLOT } from './store-structure.js';
-import { prepareFloatWrap } from './tear.js';
+import { dockedWrapperHints, floatContext, prepareFloatWrap } from './tear.js';
 import { trace } from './trace.js';
 
 export type SplitMode = 'wrap' | 'flatten' | 'reconfigure';
@@ -706,11 +706,14 @@ export function assertSplitIntoFits(
       if (strict.minSize) checkedFloor(id, 'splitInto', node, strict.minSize, ['x', 'y']);
       return [];
     }
+    const hints = dockedWrapperHints(store, id, floatContext(store, id)?.strategy);
+    const { hints: _floatingHints, ...rest } = node;
+    const pane = hints === undefined ? rest : { ...rest, hints };
     return [
       proposedPane(
         store,
-        node,
-        checkedFloor(id, 'splitInto', node, strict.minSize, [axis]),
+        pane,
+        checkedFloor(id, 'splitInto', pane, strict.minSize, [axis]),
         false,
         strict.naturalSizes,
         removed,
