@@ -1,6 +1,6 @@
 # Store transactions that commit whole
 
-**Status: awaiting approval** (2026-12-15). A builder's read has been worked in.
+**Status: approved by Mike** (2026-12-15), not built. A builder's read has been worked in.
 
 For whoever plans and builds this in windease's store. Answers: what a transaction promises, when
 listeners run, how a failed one is undone, which existing guards go away, and in what order to build it.
