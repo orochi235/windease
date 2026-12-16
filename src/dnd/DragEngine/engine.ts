@@ -314,6 +314,7 @@ export class DragEngine {
     // A scroll step can move both the target edge and the seam inside it.
     if (scrolled) hit = hitAtPoint();
     if (!current()) return;
+    const before = this.emission;
     if (hit) {
       const target = this.dropTargets.get(hit.id);
       const candidate = candidateFor(this.world, source, hit, target, cursor);
@@ -331,7 +332,11 @@ export class DragEngine {
 
     // Publish this frame before scheduling another. An inline scheduler gets
     // one scroll step for each real sample, while a RAF can keep scrolling.
-    if (scrolled && this.gesture === gesture && this.lastSample === cursor) {
+    if (scrolled && current() && before === this.emission && this.active?.hover) {
+      this.active = { ...this.active };
+      this.emit();
+    }
+    if (scrolled && current()) {
       this.autoScrolling = true;
       try {
         this.samples.pushUnlessQueued(cursor);
