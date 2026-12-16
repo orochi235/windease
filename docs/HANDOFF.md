@@ -1,48 +1,29 @@
 # Handoff
 
-For the next session in this repo. Branch: `main`; 3.0.0 waits on `transactions` (below). Unpushed work:
+For the next session in this repo. Branch: `main`, which carries 3.0.0 unreleased (below). Unpushed work:
 `git log --oneline @{u}..HEAD`. Open work is in [`TODO.md`](../TODO.md). `skulkr` is not on PATH
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
-## Store transactions: built and green, finish 3.0.0 and merge (2026-12-16)
+## Store transactions: merged into 3.0.0, unreleased (2026-12-16)
 
 Mike, 2026-12-15 evening: "can we look through the list of windease defects and see if patterns emerge that suggest we
 should change how we architect things in some way?", then "ok, let's start implementing those fixes", "ok, write up the
-design for transactions first", to the finished design, "go", and later "resume the transactions work and anything else
-from the same batch". On 2026-12-16 (~00:28) he said "yes" to starting Task 4 with the store, split, tear and dnd scour
-areas off.
+design for transactions first", to the finished design, "go". On 2026-12-16: "fold into 3.0. drop the deprecated stuff.
+you decide on 3. pick whatever is cleanest".
 
 [Design](superpowers/specs/2026-12-15-transactions-design.md), [plan](superpowers/plans/2026-12-15-transactions.md).
-**Tasks 4–11 are done** on the branch `transactions` (worktree `.worktrees/transactions`), except turning the scour areas
-back on and cutting 3.0.0. `onto test` passed there on the last commit.
+**Fast-forwarded onto `main` at `17faca76` (2026-12-16):** store transactions, 2.6.0 folded into 3.0.0, every deprecated
+name dropped (`item.meta` is `node.meta`), and `focusNode` refusing a hidden pane or one under a hidden ancestor. Seen
+passing on the fleet before the merge: typecheck, vitest, and Playwright in Chromium. The post-merge `onto test` is the
+confirming run; read its result before deleting the `transactions` branch and `.worktrees/transactions`.
 
-**Where it stands (2026-12-16, later session, stopped at the usage limit):** items 1-3 below are written and committed
-on `transactions`: 2.6.0 folded into 3.0.0 (version files, CHANGELOG, README), deprecated names dropped, `item.meta` is
-`node.meta`, `focusNode` refuses hidden panes (`src/store.focus-hidden.test.ts`, the one test file run, passes). **The
-suite has not passed on this work:** the only `onto test` failed its typecheck at `src/snapshot.test.ts:769`
-(`hints.order`), fixed since but not rechecked, so no other test has run. Left: `onto test` (do not pipe it through
-`tail`, which hides its exit code), fix what it finds, then the rest of item 4. Found, not done: TODO "API vocabulary"
-marks one more breaking change for 3.0, `LayoutStrategy` requiring `initialState` (scour core.node-machines D71); Mike
-has not said whether it goes in.
+Open:
 
-**Mike, 2026-12-16, on what was open:** "fold into 3.0. drop the deprecated stuff. you decide on 3. pick whatever is
-cleanest". So, on the branch, in order:
-
-1. **Fold 2.6.0 into 3.0.0.** 2.6.0 is never published. Its CHANGELOG section and the README's "2.6.0 — …" and "Next
-   release" breaking-change sections become 3.0.0's.
-2. **Drop everything deprecated.** `grep -rn "@deprecated\|removed in 3.0" src` lists it: the `join` names in
-   `src/layout/seam-bury.ts`, `chooseSuccessor` / `resolveNavigation` in `src/throttle/policy.ts`, and the rest.
-   `LayoutItem.meta` then carries `node.meta`, and `placementOf` loses its `meta` fallback (TODO "API vocabulary"). Update
-   the guide, stories and README, which still use some old names, and give each removal a migration line.
-3. **`focusNode` refuses a hidden pane** (Claude's call, as asked): nothing happens when the pane or any ancestor is
-   `hidden`, as for a destroyed one. `takesFocus` in `src/store/focus/focus.ts` is the place. A pane only `mounted` still
-   takes focus. Check the raw `focus.send('focus')` path (`adoptFocus`) and a snapshot that names a hidden pane as
-   focused. The test "hands focus on from a hidden %s before a blur listener takes it back" then asserts focus stays on
-   the successor. Retire the TODO entry.
-4. `onto test`, merge to `main`, then `$S tier <area> on` for the store, split, tear and dnd areas.
-
-Mike settled what 3.0.0 holds, not when it ships: **ask before tagging or publishing.**
+- **`LayoutStrategy` requiring `initialState`** (TODO "API vocabulary", scour core.node-machines D71) is one more
+  breaking change that could go in 3.0. Mike has not said whether it does.
+- **Ask before tagging or publishing.** Mike settled what 3.0.0 holds, not when it ships.
+- The `dnd` scour area was the only one still tiered off; turn it on with `$S tier dnd on`.
 
 How it was checked, beyond the suite:
 
