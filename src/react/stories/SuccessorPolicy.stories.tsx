@@ -49,7 +49,6 @@ function makeStore(successorPolicy?: (ctx: SuccessorInput) => NodeId | null | un
     s.registerNode(createNode({ kind: 'panel', focus: true, id, parentId: ROOT, meta: { title } }));
     s.showNode(id);
   }
-  s.focusNode(asNodeId('bravo'));
   return s;
 }
 
@@ -61,7 +60,9 @@ function makeStore(successorPolicy?: (ctx: SuccessorInput) => NodeId | null | un
 function homeOnDestroy(ctx: SuccessorInput): NodeId | null | undefined {
   if (ctx.reason !== 'destroyed') return undefined;
   if (ctx.departing === HOME) return undefined;
-  return ctx.store.canFocus(HOME) ? HOME : undefined;
+  return ctx.store.getNodeTruth(HOME)?.lifecycle.state === 'visible' && ctx.store.canFocus(HOME)
+    ? HOME
+    : undefined;
 }
 
 function Focused() {
@@ -89,6 +90,7 @@ function Pane({ id, title }: { id: NodeId; title: string }) {
             type="button"
             className="pol-pane__close"
             data-testid={`hide-${id}`}
+            aria-label={`Hide ${title}`}
             title="hide (reason: hidden)"
             onClick={(e) => {
               focusPane(e.currentTarget);
@@ -101,6 +103,7 @@ function Pane({ id, title }: { id: NodeId; title: string }) {
             type="button"
             className="pol-pane__close"
             data-testid={`close-${id}`}
+            aria-label={`Close ${title}`}
             title="destroy (reason: destroyed)"
             onClick={(e) => {
               focusPane(e.currentTarget);
@@ -161,16 +164,14 @@ export const SendingFocusHome: Story = () => {
       </div>
       <div className="pol-prose">
         <p>
-          Both boards start with focus on <code>Bravo</code>. Close it with the ✕. The built-in rule
+          Use <strong>Close Bravo</strong> on each board to compare the policies. The built-in rule
           walks to the next visible sibling, so focus lands on <code>Charlie</code>; the custom{' '}
           <code>successorPolicy</code> returns <code>Home</code> instead, which is the pattern an
           editor uses when closing a tab should return you to the file tree.
         </p>
         <p>
-          Close <code>Home</code> itself on the right board and the policy returns{' '}
-          <code>undefined</code> — it has no answer once its own target is gone — so the built-in
-          decides that one. Deferring is not the same as refusing: returning <code>null</code>{' '}
-          focuses nobody, deliberately, and the readout reads <code>(nobody)</code>.
+          When <code>Home</code> is hidden or closed, the custom policy returns{' '}
+          <code>undefined</code> and lets the built-in policy choose the next pane.
         </p>
         <p>
           The ✕ destroys a pane; the – hides it. The policy branches on <code>reason</code> and only
