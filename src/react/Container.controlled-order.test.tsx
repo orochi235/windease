@@ -64,33 +64,22 @@ function tree(
   );
 }
 
-function fakeElement(x: number, y: number, w: number, h: number): Element {
-  return {
-    getBoundingClientRect: () => ({
-      left: x,
-      top: y,
-      right: x + w,
-      bottom: y + h,
-      width: w,
-      height: h,
-      x,
-      y,
-      toJSON: () => ({}),
-    }),
-    setAttribute() {},
-    removeAttribute() {},
-    parentElement: null,
-  } as unknown as Element;
-}
-
 async function dropAt(c: DragController, sourceId: string, at: number) {
+  const target = document.createElement('div');
+  document.body.append(target);
+  target.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
   c.tryBegin(asNodeId(sourceId));
-  c.registerDropTarget(Z, fakeElement(0, 0, 100, 100), {
+  const unregister = c.registerDropTarget(Z, target, {
     getInsertionIndex: () => at,
   });
-  c.updateHoverByPoint(50, 50);
-  await new Promise((r) => setTimeout(r, 20));
-  c.drop();
+  try {
+    c.updateHoverByPoint(50, 50);
+    await waitFor(() => expect(c.state()?.hover?.accepted).toBe(true));
+    c.drop();
+  } finally {
+    unregister();
+    target.remove();
+  }
 }
 
 describe('<Container onChildOrderChange>', () => {
