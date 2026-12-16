@@ -143,7 +143,7 @@ describe('floatingStrategy over a grid', () => {
     });
     expect(
       strategy.cellAt?.({ items, container, options, sourceId: 'float', point: cursor }),
-    ).toBeUndefined();
+    ).toBeNull();
     expect(preview).toEqual(base);
   });
 });

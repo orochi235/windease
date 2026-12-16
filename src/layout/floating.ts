@@ -542,15 +542,10 @@ export function floatingStrategy<TInner>(
           },
         }
       : {}),
-    ...(fwd.cellAt
-      ? {
-          cellAt: (input: Parameters<NonNullable<typeof fwd.cellAt>>[0]) => {
-            const source =
-              input.items.find((item) => item.id === input.sourceId) ?? input.insertItem;
-            return source && floats(source) ? undefined : fwd.cellAt?.(input);
-          },
-        }
-      : {}),
+    cellAt(input) {
+      const source = input.items.find((item) => item.id === input.sourceId) ?? input.insertItem;
+      return source && floats(source) ? null : fwd.cellAt?.(input);
+    },
 
     depart(id, state) {
       return forgetPosition(id, fwd.depart?.(id, state) ?? state);

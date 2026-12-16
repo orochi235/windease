@@ -198,7 +198,7 @@ export function cellAt(
   s: HostState,
   point: { x: number; y: number },
   sourceId?: NodeId,
-): LayoutCell | undefined {
+): LayoutCell | null | undefined {
   const node = s.store.getNode(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;

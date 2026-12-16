@@ -665,6 +665,7 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
    * `drop.cell` placement. The dragged child (`sourceId`) does not occupy
    * any cells during the check. Returns undefined at an invalid drop point.
    */
+  /** Return null when this source uses ordinary insertion, or undefined when it has no valid cell. */
   cellAt?(input: {
     items: LayoutItem[];
     container: Size;
@@ -677,7 +678,7 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     insertItem?: LayoutItem;
     /** The container's persisted state, or its strategy's initial state. */
     state?: TState | undefined;
-  }): LayoutCell | undefined;
+  }): LayoutCell | null | undefined;
   /**
    * Optional fast-path preview. When defined and returns non-null, the host
    * uses this instead of calling `.layout({ preview })`. Useful when preview
