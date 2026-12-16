@@ -22,7 +22,7 @@ function participant(s: HostState): Participant {
       return s.destroyed || !strategy?.[hook] ? undefined : strategy;
     },
     depart: (id) => depart(s, id),
-    land: (ids) => land(s, ids),
+    land: (ids, promotedId) => land(s, ids, promotedId),
     raised: (previousOrder) => {
       if (!s.destroyed) holdRaisedPlacement(s, previousOrder);
     },

@@ -45,6 +45,8 @@ section below.
 
 ### Fixed
 
+- Strict splits use the proposed parent for collapse, allow held pane tracks,
+  and check the live wrapper before changing selection or moving panes.
 - A store listener registered before a container's host reads the new layout from
   it, not the one before the change. `ContainerHost.subscribe` listeners hear of
   a store change after the store's own listeners.
