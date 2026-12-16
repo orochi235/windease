@@ -535,6 +535,28 @@ describe('Store.splitInto', () => {
     expect(selected).toEqual([]);
   });
 
+  it.each(['explicit selection', 'automatic fallback'] as const)(
+    'resolves split arrival against an %s',
+    (selection) => {
+      const { s, z, a, b, c } = seeded();
+      const wrapper = id('wrapper');
+      s.setStrategy(z, 'stack');
+      s.setChildOrder(z, [b, a, c]);
+      const keepBackground = selection === 'explicit selection';
+      const active = keepBackground ? c : a;
+      s.updateContainerConfig(z, { show: 'dropped', fallback: 'next', activeId: active });
+      s.events.on('node.registered', ({ id }) => {
+        if (keepBackground && id === wrapper) s.setActiveChild(z, active);
+      });
+
+      s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'end' });
+
+      expect(s.getContainerView(z)?.config).toMatchObject({
+        activeId: keepBackground ? active : wrapper,
+      });
+    },
+  );
+
   it('selects a completed split as the new tab when the destination shows drops', () => {
     const { s, z, a, b, c } = seeded();
     const wrapper = id('wrapper');

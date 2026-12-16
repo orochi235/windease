@@ -8,13 +8,17 @@ import {
 } from '../errors.js';
 import { observeTransitions } from '../fsm.js';
 import { destroyBlockedBy } from '../lock.js';
-import type { Node, NodeId } from '../node.js';
+import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
-import { markPopulating, stageArrival } from './container.js';
+import {
+  captureArrivalSelection,
+  markPopulating,
+  stageArrival,
+  stageRegistrationArrival,
+} from './container.js';
 import {
   assertStructuralChange,
   assertUnlocked,
-  configKey,
   holdPublication,
   isDescendantOf,
   requireNode,
@@ -26,7 +30,7 @@ import { adoptFocus, observeFocus, withFocusNotifications } from './focus/focus.
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { stageChildOrder } from './move/order.js';
 import { clampPins, coalesceParent, fallback } from './move/settle.js';
-import { observeTransit } from './move/transit.js';
+import { isUnavailableMoveTarget, observeTransit } from './move/transit.js';
 import {
   type BindingRehomeOptions,
   DEFER_PARENT_COALESCENCE,
@@ -37,6 +41,8 @@ import {
   REHOME_NESTED_BINDINGS,
 } from './options.js';
 import { rehomeKeepsTarget } from './reads.js';
+
+const visibleLifecycleDepartures = new WeakMap<LifecycleCap, NodeId | undefined>();
 
 export function registerNode(c: StoreCore, node: Node, activate = true): void {
   if (node.membership && 'pinned' in node.membership.placement) {
@@ -111,7 +117,13 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
       (to === 'hidden' || to === 'destroyed') && parentId !== undefined
         ? c.nodes.get(parentId)
         : undefined;
-    c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to });
+    const trackDeparture = oldParent?.container && from === 'visible';
+    if (trackDeparture) visibleLifecycleDepartures.set(lifecycle, parentId);
+    try {
+      c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to });
+    } finally {
+      if (trackDeparture) visibleLifecycleDepartures.delete(lifecycle);
+    }
     const current = c.nodes.get(id);
     if (
       (to === 'hidden' || to === 'destroyed') &&
@@ -150,7 +162,7 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
     if (registered?.lifecycle !== lifecycle) return;
     const parentId = registered.membership?.parentId;
     const reportArrival =
-      activate && parentId !== undefined ? stageArrival(c, parentId, id, 'registered') : undefined;
+      activate && parentId !== undefined ? stageRegistrationArrival(c, parentId, id) : undefined;
     c.store.events.emit('node.registered', { id });
     reportArrival?.();
   };
@@ -210,7 +222,7 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
         )
           continue;
         const children = from.childOrder.filter((child) => !owned.has(child));
-        if (children.length > 0) c.store.moveNodes(children, to, undefined, moveOptions);
+        if (children.length > 0) rehomeForRemoval(c, source, to, children, moveOptions);
       }
     }
     // Remove bindings that are unmounting before the remaining panes move.
@@ -221,13 +233,7 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
       if (doomed && isDescendantOf(c, child, id)) unregisterNodeInner(c, child, doomed);
     }
     if (rehome !== undefined && kids.length > 0) {
-      const destination = c.nodes.get(rehome);
-      if (destination?.container && destination.lifecycle.state !== 'destroyed') {
-        trace('store', `rehome: ${kids.length} children of ${id} → ${rehome}`);
-        c.store.moveNodes(kids, rehome, undefined, opts);
-      } else {
-        trace('store', `rehome: ${rehome} is no longer available during removal of ${id}`);
-      }
+      rehomeForRemoval(c, id, rehome, kids, opts);
     }
     // Rehoming can empty an `autoPrune` node, which settle has then already removed.
     const live = c.nodes.get(id);
@@ -241,6 +247,26 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
   }, 'unregisterNode');
 }
 
+function rehomeForRemoval(
+  c: StoreCore,
+  source: NodeId,
+  target: NodeId,
+  children: readonly NodeId[],
+  opts: GroupReplacementMoveOptions | undefined,
+): void {
+  const destination = c.nodes.get(target);
+  if (destination?.container && destination.lifecycle.state !== 'destroyed') {
+    try {
+      c.store.moveNodes(children, target, undefined, opts);
+      trace('store', `rehome: ${children.length} children of ${source} → ${target}`);
+      return;
+    } catch (error) {
+      if (!isUnavailableMoveTarget(c, target, error)) throw error;
+    }
+  }
+  trace('store', `rehome: ${target} is no longer available during removal of ${source}`);
+}
+
 export function discardProvisionalWrapper(store: StoreCore['store'], id: NodeId): void {
   if (store.getNodeTruth(id)) {
     const cleanup: BindingRehomeOptions = { force: true, [DEFER_PARENT_COALESCENCE]: () => {} };
@@ -252,8 +278,7 @@ export function discardProvisionalWrapper(store: StoreCore['store'], id: NodeId)
 export function registerVisibleWrapper(c: StoreCore, wrapper: Node, operation: string): () => void {
   const { id, lifecycle, membership } = wrapper;
   const parentId = membership?.parentId;
-  const parent = parentId === undefined ? undefined : c.nodes.get(parentId);
-  const active = configKey(parent?.container?.config, 'activeId');
+  const keepsSelection = parentId === undefined ? undefined : captureArrivalSelection(c, parentId);
   const cleanup = () => {
     const live = c.nodes.get(id);
     if (live?.lifecycle === lifecycle) unregisterNodeInner(c, id, live);
@@ -282,13 +307,7 @@ export function registerVisibleWrapper(c: StoreCore, wrapper: Node, operation: s
   // A provisional group becomes eligible for selection once the wrap succeeds.
   return () => {
     if (parentId === undefined || c.nodes.get(id)?.lifecycle !== lifecycle) return;
-    const current = c.nodes.get(parentId);
-    if (
-      current?.lifecycle === parent?.lifecycle &&
-      configKey(current?.container?.config, 'activeId') === active
-    ) {
-      stageArrival(c, parentId, id, 'registered')?.();
-    }
+    if (keepsSelection?.()) stageArrival(c, parentId, id, 'registered')?.();
   };
 }
 
@@ -361,7 +380,10 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
   const parentId = node.membership?.parentId;
   if (parentId !== undefined) {
     const siblings = c.nodes.get(parentId)?.container?.childOrder ?? [];
-    fallback(c, parentId, id, siblings, 'unregistered');
+    const wasVisible =
+      node.lifecycle.state === 'visible' ||
+      visibleLifecycleDepartures.get(node.lifecycle) === parentId;
+    fallback(c, parentId, id, siblings, 'unregistered', wasVisible);
   }
   // Empty ancestors can still occupy visible slots until the removal coalesces.
   let scope = id;

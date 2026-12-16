@@ -66,6 +66,17 @@ section below.
   projections distinguish temporary slots from similarly named departing panes.
 - Layout hosts use default strategy options when a container holds a scalar
   config and report the mismatch once per config change.
+- Store moves honor locks acquired during release, and reordering a pinned
+  grid pane and clearing its cell undo together. Reasserting a pin keeps
+  notifications for the rest of the reorder.
+- Stack tabs retain explicit selections made during registration, wrapping,
+  and move claiming. Automatic fallback handles tabs removed while hiding,
+  a source that becomes a stack during a batch move, and splits that should
+  become the newly selected tab.
+- Zone teardown and pane removal finish when a rehome or automatic group
+  promotion loses its destination during release.
+- Focus handoff handles panes reopened or destroyed by callbacks and panes
+  moved into another hidden group.
 
 - In a flow container whose config sets `raise`, a raise no longer moves the
   pane to the end of `childOrder`; it writes the pane's placement `rank`, and
