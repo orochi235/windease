@@ -1218,7 +1218,7 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
       else if (direction === 'both')
         s.split(id('z'), {
           direction,
-          into: [1, 1],
+          into: [1, 2],
           groupIds: [id('z'), id('col')],
           newIds,
           strict,
