@@ -27,7 +27,7 @@ import { raisedIn } from '../participants.js';
 import { applyPlacementPatch } from '../patches.js';
 import { getPinnedIndex } from '../reads.js';
 import { markGlobalsDirty, scheduleNotify, stageDirty } from '../transaction.js';
-import { noteMachine, writeFocusedId, writeNode } from '../write.js';
+import { writeFocusedId, writeNode } from '../write.js';
 import { isDepartingFocus, rememberFocus } from './succession.js';
 
 export function focusNode(
@@ -258,7 +258,6 @@ export function adoptFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['fo
 /** Keep the store's focus index synchronized with both its facade and raw machine sends. */
 export function observeFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>) {
   return observeTransitions(focus, (to, from) => {
-    noteMachine(c, focus, from);
     const live = c.nodes.get(id);
     if (live?.focus !== focus) return;
     writeNode(c, id, { ...live });

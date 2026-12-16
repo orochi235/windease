@@ -50,7 +50,6 @@ import {
   stageRegistration,
 } from './transaction.js';
 import {
-  noteMachine,
   removeNode,
   writeFocusedId,
   writeNode,
@@ -126,7 +125,6 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
   const { id, lifecycle, focus } = node;
   const observeLifecycle = () =>
     observeTransitions(lifecycle, (to, from) => {
-      noteMachine(c, lifecycle, from);
       const live = c.nodes.get(id);
       if (live?.lifecycle !== lifecycle) return;
       writeNode(c, id, { ...live });

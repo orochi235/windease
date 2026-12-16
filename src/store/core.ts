@@ -9,7 +9,13 @@ import type { ChangeChannel } from './changes.js';
 import type { StoreEmitter } from './events.js';
 import type { MutateOptions } from './options.js';
 import type { Store } from './store.js';
-import { type DeliverySession, flushNow, stageDirty, type Transaction } from './transaction.js';
+import {
+  type DeliverySession,
+  flushNow,
+  type PolicyQuestion,
+  stageDirty,
+  type Transaction,
+} from './transaction.js';
 import type { PendingTurn } from './turn.js';
 import { type Journal, type NodeRanks, type Subscription, writeNode } from './write.js';
 
@@ -32,6 +38,8 @@ export interface StoreCore {
   transaction: Transaction | null;
   /** Events reaching listeners now; what they change joins the end of it. */
   delivery: DeliverySession | null;
+  /** The policy being asked now, which may not change anything. */
+  question: PolicyQuestion | null;
   readonly changes: ChangeChannel;
   emitter: StoreEmitter;
   /** Makes a raw `send` to a registered node's machine a mutation like any other. */

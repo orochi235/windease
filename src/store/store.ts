@@ -50,7 +50,7 @@ import {
 } from './transaction.js';
 import * as turn from './turn.js';
 import { restoreWrappedSlot, type SplitWrapOptions, splitInto, stackNodes } from './wrap.js';
-import { Journal, NodeRanks } from './write.js';
+import { Journal, NodeRanks, noteMachine } from './write.js';
 
 /**
  * Store — the unified-node-model store.
@@ -96,11 +96,16 @@ export class Store {
       focusedId: null,
       transaction: null,
       delivery: null,
+      question: null,
       changes: new ChangeChannel(),
       // Assigned below: a getter here would slow every read of the core.
       emitter: undefined as never,
       machineOwner: {
-        around: (advance) => mutate(c, advance),
+        around: (machine, advance) =>
+          mutate(c, () => {
+            noteMachine(c, machine);
+            advance();
+          }),
         defer: (deliver) => afterCommit(c, MACHINE, () => runStoreCallback(c, deliver)),
       },
       focusNotifications: null,

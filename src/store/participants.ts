@@ -1,10 +1,11 @@
 import type { NodeId } from '../node.js';
 import { runStoreCallback, type StoreCore } from './core.js';
 import type { Store } from './store.js';
+import { mutate } from './transaction.js';
 
 /**
  * A container's host, called at fixed points of a move or raise so the writes
- * it makes belong to that operation.
+ * it makes belong to that operation. One that throws loses its own writes, and the operation stands.
  *
  * @internal
  */
@@ -61,7 +62,7 @@ function ask(
     const strategy = host.answers(hook);
     if (!strategy || failed.has(strategy)) continue;
     try {
-      runStoreCallback(c, () => call(host));
+      mutate(c, () => runStoreCallback(c, () => call(host)));
       return;
     } catch (error) {
       failed.add(strategy);
@@ -93,7 +94,7 @@ export function raisedIn(c: StoreCore, parentId: NodeId, previousOrder: readonly
   for (const host of [...hosts]) {
     if (!hosts.has(host)) continue;
     try {
-      runStoreCallback(c, () => host.raised(previousOrder));
+      mutate(c, () => runStoreCallback(c, () => host.raised(previousOrder)));
     } catch (error) {
       report(error);
     }

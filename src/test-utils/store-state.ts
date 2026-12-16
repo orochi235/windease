@@ -27,7 +27,8 @@ export function captureStoreState(store: Store): unknown {
     snapshot: serialize(store),
     order: ids,
     nodes: [...store.nodesTruth.values()].map(plainNode),
-    turns: ids.map((id) => turning.get(id)),
+    // Copied: a turn with nothing to undo is edited in place.
+    turns: ids.map((id) => turning.has(id) && { ...turning.get(id) }),
     rootIds: [...store.rootIdsTruth],
     focusedId: store.focusedIdTruth,
     published: {

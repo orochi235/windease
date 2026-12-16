@@ -11,11 +11,11 @@ import { trace } from '../../trace.js';
 import {
   isDescendantOf,
   replaceContainer,
-  runStoreCallback,
   type StoreCore,
   stageContainerReplacement,
 } from '../core.js';
 import { emitSuccessor } from '../events.js';
+import { askPolicy } from '../transaction.js';
 import { focusNode } from './focus.js';
 
 export function isDepartingFocus(c: StoreCore, id: NodeId): boolean {
@@ -76,7 +76,11 @@ function succeedFocus(
   const choose = () => chooseSuccessor(store, departure.departing, departure.removeSlot);
   let chosen: NodeId | null | undefined;
   try {
-    chosen = runStoreCallback(c, () => c.successorPolicy?.({ store, departing: from, reason }));
+    chosen = askPolicy(
+      store,
+      () => c.successorPolicy?.({ store, departing: from, reason }),
+      () => undefined,
+    );
   } catch (err) {
     trace('store', `successor policy threw, using built-in: ${err}`);
     chosen = undefined;

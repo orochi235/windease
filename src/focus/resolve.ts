@@ -3,6 +3,7 @@ import type { LayoutStrategy, Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
+import { askPolicy } from '../store/transaction.js';
 import { trace } from '../trace.js';
 import { canNavigateTo, isNavigationFocusable, navigableLeaves } from './navigable.js';
 import { focusHost } from './strategy-visibility.js';
@@ -212,7 +213,11 @@ export function resolveNavigation(input: ResolveInput): NodeId | null {
   let chosen: NodeId | null | undefined;
   consulting.add(store);
   try {
-    chosen = policy(input);
+    chosen = askPolicy(
+      store,
+      () => policy(input),
+      () => undefined,
+    );
   } catch (err) {
     trace('workspace', `navigation policy threw, using built-in: ${err}`);
     chosen = undefined;

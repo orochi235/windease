@@ -26,6 +26,8 @@ interface Entry {
 /** Journals this short are searched, which costs less than indexing them: most mutations write a few keys. */
 const SEARCHED = 12;
 
+export const BEFORE_WRITE = Symbol('beforeWrite');
+
 interface Savepoint {
   readonly at: number;
   readonly outer: number;
@@ -94,9 +96,13 @@ export class Journal {
     this.#mark = outer;
   }
 
+  /** @internal For tests: called before each journaled write, where a throw is a write that failed. */
+  [BEFORE_WRITE]: (() => void) | undefined;
+
   /** Keep how to put `key` of `group` back, unless this mark already has it. */
   note(group: object, key: unknown, undo: () => void): void {
     if (this.#mark === null) return;
+    this[BEFORE_WRITE]?.();
     const earlier = this.#find(group, key);
     if (earlier !== undefined && earlier >= this.#mark) return;
     this.#entries.push({ undo, group, key, earlier });
@@ -227,16 +233,18 @@ export function writeTurn(c: StoreCore, id: NodeId, turn: PendingTurn | undefine
 }
 
 /** Move a turn on to `now`. With nothing to undo it is edited in place: this runs per turn per frame. */
-export function advanceTurn(c: StoreCore, id: NodeId, turn: PendingTurn, now: number): void {
+export function advanceTurn(c: StoreCore, id: NodeId, turn: PendingTurn, now: number): PendingTurn {
   const passed = turn.lastTick === undefined ? 0 : Math.max(0, now - turn.lastTick);
   const elapsed = turn.elapsed + passed;
   if (c.journal.keeping) {
-    writeTurn(c, id, { ...turn, lastTick: now, elapsed });
-    return;
+    const next = { ...turn, lastTick: now, elapsed };
+    writeTurn(c, id, next);
+    return next;
   }
   const live = turn as { -readonly [K in keyof PendingTurn]: PendingTurn[K] };
   live.lastTick = now;
   live.elapsed = elapsed;
+  return turn;
 }
 
 /** Attach a node's machines to the store, or with no `attach` let them go. */
@@ -268,12 +276,12 @@ export function writePopulating(c: StoreCore, id: NodeId, on: boolean): void {
   put(on);
 }
 
-/** Write the token by which an operation tells whether its work was superseded. */
-export function writeIdentity<K extends object>(
+/** Write what a module remembers about a node off its record, such as the token that says its work was superseded. */
+export function writeIdentity<K extends object, V extends object>(
   c: StoreCore,
-  tokens: WeakMap<K, object>,
+  tokens: WeakMap<K, V>,
   key: K,
-  token: object,
+  token: V,
 ): void {
   const prior = tokens.get(key);
   c.journal.note(tokens, key, () => {
@@ -290,12 +298,12 @@ export function clearPopulating(c: StoreCore): void {
 
 const MACHINES = {};
 
-/** Keep the state a machine is in, or was in before the transition being observed. */
+/** Keep the state a machine is in, ahead of a transition. */
 export function noteMachine<S extends string, E extends string>(
   c: StoreCore,
   machine: Machine<S, E>,
-  state: S = machine.state,
 ): void {
+  const { state } = machine;
   c.journal.note(MACHINES, machine, () => restoreState(machine, state));
 }
 

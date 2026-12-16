@@ -1,5 +1,6 @@
 import { insertionDissolvesTarget } from '../../../drop-departure.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
+import { askPolicy } from '../../../store/transaction.js';
 import { dockPlacementFor, dockPreferredSize, floatPlacementFor } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
@@ -241,7 +242,7 @@ function checkTargetPolicy(
   const verdict =
     hovered === false || !acceptPolicy
       ? undefined
-      : policyVerdict(acceptPolicy, targetId, {
+      : policyVerdict(store, acceptPolicy, targetId, {
           items: prospective(),
           options,
           sourceId: draggingId,
@@ -289,12 +290,17 @@ function checkTargetPolicy(
 }
 
 function policyVerdict(
-  policy: AcceptPolicy | undefined,
+  store: Store,
+  policy: AcceptPolicy,
   targetId: NodeId,
   context: Parameters<AcceptPolicy>[0],
 ): boolean | undefined {
   try {
-    return policy?.(context);
+    return askPolicy(
+      store,
+      () => policy(context),
+      () => undefined,
+    );
   } catch (err) {
     trace('dnd', `checkAccept ${targetId}: acceptPolicy threw, deferring: ${err}`);
     return undefined;

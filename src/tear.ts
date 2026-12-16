@@ -18,8 +18,10 @@ import type { Node, NodeHints, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
 import { replacementSizingHints } from './split-fit.js';
 import { captureContainerStrategy } from './store/container.js';
+import { coreOf } from './store/core.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { APPLY_DOCK_METADATA } from './store/options.js';
+import { writeIdentity } from './store/write.js';
 import { ASSERT_STRUCTURAL_CHANGE } from './store-structure.js';
 import { trace } from './trace.js';
 
@@ -461,7 +463,7 @@ export function floatNode(
     store.moveNode(id, parentId, undefined, move);
     plan.release?.();
     if (targetCurrent()) {
-      lastFloat.set(current.parent.lifecycle, {
+      writeIdentity(coreOf(store), lastFloat, current.parent.lifecycle, {
         isCurrent: targetCurrent,
         strategy,
         viewport: input.container,

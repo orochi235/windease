@@ -16,6 +16,7 @@ import type {
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { SPLIT_STRATEGY_ID, type Store } from '../store/index.js';
+import { askPolicy } from '../store/transaction.js';
 import { containerStateFor } from '../tear.js';
 import { trace } from '../trace.js';
 import { IDENTITY_VIEW, type View } from '../view.js';
@@ -73,7 +74,14 @@ export function createHostState(
     store,
     parentId,
     registry,
-    includeChild,
+    includeChild:
+      includeChild &&
+      ((node) =>
+        askPolicy(
+          store,
+          () => includeChild(node),
+          () => true,
+        )),
     listeners: new Set(),
     unsubs: [],
     placementControls: new Map(),

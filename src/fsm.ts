@@ -36,8 +36,8 @@ const OWN = Symbol('ownMachine');
 
 /** The store a registered machine belongs to, which runs its transitions. */
 export interface MachineOwner {
-  /** Run a transition as a mutation, undone if it throws. */
-  around(advance: () => void): void;
+  /** Run `machine`'s transition as a mutation, undone if it throws. */
+  around<S extends string, E extends string>(machine: Machine<S, E>, advance: () => void): void;
   /** Tell the machine's entry callback and subscribers once the mutation commits. */
   defer(deliver: () => void): void;
 }
@@ -109,7 +109,7 @@ export class Machine<S extends string, E extends string = string> {
     if (next === undefined) return false;
     const { owner } = this;
     if (owner) {
-      owner.around(() => this.advance(owner, next, event));
+      owner.around(this, () => this.advance(owner, next, event));
       return true;
     }
     const prev = this.state;

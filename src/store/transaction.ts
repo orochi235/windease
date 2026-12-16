@@ -1,10 +1,12 @@
 import { InvariantViolationError, runSynchronous } from '../errors.js';
+import type { EventEmission } from '../events.js';
 import type { NodeId } from '../node.js';
 import type { MachineName } from '../throttle/index.js';
 import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.js';
 import { trace } from '../trace.js';
-import type { StoreCore, SynchronousCallback } from './core.js';
+import { coreOf, type StoreCore, type SynchronousCallback } from './core.js';
 import type { StoreEvents } from './events.js';
+import type { Store } from './store.js';
 
 /** The `transaction.begin` / `transaction.end` pair a composite operation emits. */
 export interface TransactionPair {
@@ -71,6 +73,7 @@ const nothing = () => {};
  * reach listeners once the outermost call commits, before it returns.
  */
 export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T {
+  assertMayChange(c);
   if (c.transaction) return savepoint(c, c.transaction, fn, pair);
   const tx: Transaction = {
     queue: [],
@@ -121,6 +124,45 @@ function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: Transac
   }
   c.journal.release(mark);
   return result;
+}
+
+/** A policy being asked, and the change it tried to make. */
+export interface PolicyQuestion {
+  refused: InvariantViolationError | null;
+}
+
+/** Refuse a change to the store from a policy, which may only answer. */
+export function assertMayChange(c: StoreCore): void {
+  if (!c.question) return;
+  c.question.refused ??= new InvariantViolationError(
+    'policy-mutation',
+    'a policy may not change the store; return an answer, and make the change from a listener',
+    {},
+  );
+  throw c.question.refused;
+}
+
+/**
+ * Ask a host's policy a question. One that tries to change the store is logged
+ * and answered by `builtIn`, even if it caught the refusal; any other error is
+ * the caller's to handle.
+ */
+export function askPolicy<T>(store: Store, ask: () => T, builtIn: () => T): T {
+  const c = coreOf(store);
+  const outer = c.question;
+  const question: PolicyQuestion = { refused: null };
+  c.question = question;
+  let answer: T | undefined;
+  try {
+    answer = ask();
+  } catch (error) {
+    if (!question.refused) throw error;
+  } finally {
+    c.question = outer;
+  }
+  if (!question.refused) return answer as T;
+  console.error('[windease] policy tried to change the store', question.refused);
+  return builtIn();
 }
 
 /** See `Store.transact`. */
@@ -292,6 +334,17 @@ export function stageDirty(c: StoreCore, id: NodeId, opts?: DirtyOptions): () =>
   return nothing;
 }
 
+/** Report a finished write to `id` that cannot fail, sparing it a transaction of its own. */
+export function reportWrite<K extends keyof StoreEvents>(
+  c: StoreCore,
+  id: NodeId,
+  ...event: EventEmission<StoreEvents, K>
+): void {
+  const reportPending = stageDirty(c, id);
+  c.store.events.emit<K>(...event);
+  reportPending();
+}
+
 /** Publish these records together. */
 export function linkChanges(c: StoreCore, ids: readonly NodeId[]): void {
   if (c.publisher.passthrough) return;
@@ -336,6 +389,7 @@ export function scheduleNotify(c: StoreCore): void {
 }
 
 export function flushNow(c: StoreCore): void {
+  assertMayChange(c);
   if (c.transaction) c.transaction.flush = true;
   else c.publisher.flushNow();
 }

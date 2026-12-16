@@ -1,6 +1,7 @@
 import type { DepartureReplacement } from './drop-departure.js';
 import type { Node, NodeId } from './node.js';
 import type { Store } from './store/index.js';
+import { askPolicy } from './store/transaction.js';
 import { trace } from './trace.js';
 
 /** The main-axis extent an empty container is laid out at, in pixels. */
@@ -223,7 +224,11 @@ function resolveCollapseFor(
     const config = read(parentId)?.container;
     const parent =
       input.parent ?? (config && { strategyId: config.strategyId, config: config.config });
-    chosen = policy({ ...input, parentId, ...(parent ? { parent } : {}), getNode });
+    chosen = askPolicy(
+      store,
+      () => policy({ ...input, parentId, ...(parent ? { parent } : {}), getNode }),
+      () => undefined,
+    );
   } catch (err) {
     trace('layout', `collapse policy threw for ${id}, leaving it open`, err);
     chosen = undefined;

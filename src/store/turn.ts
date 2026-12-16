@@ -2,13 +2,11 @@ import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { requireNode, type StoreCore } from './core.js';
 import type { Ease, TurnOptions } from './options.js';
-import { mutate, scheduleNotify, stageDirty } from './transaction.js';
+import { askPolicy, assertMayChange, mutate, reportWrite, stageDirty } from './transaction.js';
 import { advanceTurn, writeNode, writeTurn } from './write.js';
 
-/** A running turn. Only `advanceTurn` moves it on, keeping `run`. */
+/** A running turn. Only `advanceTurn` moves it on. */
 export interface PendingTurn {
-  /** Identifies this turn from the call that started it to its commit. */
-  readonly run: object;
   readonly from: number;
   readonly committed: number | undefined;
   readonly to: number;
@@ -17,8 +15,6 @@ export interface PendingTurn {
   readonly lastTick: number | undefined;
   readonly elapsed: number;
 }
-
-const busyRuns = new WeakSet<object>();
 
 /** Starts and ends at rest, which is what a card turning on a table does. */
 const easeInOutCubic: Ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -31,45 +27,14 @@ export function turnTo(c: StoreCore, id: NodeId, deg: number, opts: TurnOptions 
   const ms = Number.isFinite(opts.ms) && (opts.ms ?? 0) > 0 ? (opts.ms as number) : 0;
   const existing = c.turning.get(id);
   if (ms === 0) {
-    if (existing) {
-      // A transaction observer may tick before this retarget commits. Keep
-      // the earlier history baseline without letting that tick finish it.
-      const immediate = { ...existing, run: {} };
-      writeTurn(c, id, immediate);
-      busyRuns.add(immediate.run);
-      try {
-        commitTurn(c, id, immediate, deg);
-      } finally {
-        busyRuns.delete(immediate.run);
-      }
-    } else if (node.hints?.turn !== deg) {
-      c.store.transact(() => {
-        const live = c.nodes.get(id);
-        if (
-          live?.lifecycle !== node.lifecycle ||
-          live.lifecycle.state === 'destroyed' ||
-          !Object.is(live.hints?.turn, angle) ||
-          c.turning.has(id)
-        )
-          return;
-        c.store.setHints(id, { turn: deg });
-      }, 'turn');
-    }
+    if (existing) commitTurn(c, id, existing, deg);
+    else if (angle !== deg) c.store.transact(() => c.store.setHints(id, { turn: deg }), 'turn');
     return;
   }
   trace('store', `turnTo: ${id} ${from.toFixed(1)}° → ${deg.toFixed(1)}° over ${ms}ms`);
-  const live = c.nodes.get(id);
-  if (
-    live?.lifecycle !== node.lifecycle ||
-    live.lifecycle.state === 'destroyed' ||
-    !Object.is(live.hints?.turn, angle) ||
-    c.turning.get(id)?.run !== existing?.run
-  )
-    return;
   writeTurn(c, id, {
-    run: {},
     from,
-    committed: existing ? existing.committed : node.hints?.turn,
+    committed: existing ? existing.committed : angle,
     to: deg,
     ms,
     ease: opts.ease ?? easeInOutCubic,
@@ -79,63 +44,48 @@ export function turnTo(c: StoreCore, id: NodeId, deg: number, opts: TurnOptions 
   c.store.events.emit('turn.started', { id });
 }
 
+/** Each turn's frame is a change of its own, so a listener to one can tick again or retarget the rest. */
 export function tick(c: StoreCore, now: number): boolean {
   if (!Number.isFinite(now)) return c.turning.size > 0;
+  assertMayChange(c);
   const generation = ++c.turnTickGeneration;
-  for (const [id, t] of [...c.turning]) {
+  for (const [id, turn] of [...c.turning]) {
     if (generation !== c.turnTickGeneration) break;
-    if (c.turning.get(id) !== t) continue;
+    if (c.turning.get(id) !== turn) continue;
     // The first tick establishes the epoch, so a turn registered between
     // frames still gets its whole duration.
-    advanceTurn(c, id, t, now);
-    // Easing can tick the same store again. The busy turn takes the newer
-    // timestamp without recursively entering its easing callback.
-    if (!busyRuns.has(t.run)) sampleTurn(c, id, t.run);
+    sampleTurn(c, id, advanceTurn(c, id, turn, now));
   }
   return c.turning.size > 0;
 }
 
-/** The turn still running as `run`, as its last tick left it. */
-function liveTurn(c: StoreCore, id: NodeId, run: object): PendingTurn | undefined {
-  const turn = c.turning.get(id);
-  return turn?.run === run ? turn : undefined;
-}
-
-function sampleTurn(c: StoreCore, id: NodeId, run: object): void {
-  for (let turn = liveTurn(c, id, run); turn; turn = liveTurn(c, id, run)) {
-    const { elapsed } = turn;
-    if (elapsed >= turn.ms) {
-      commitTurn(c, id, turn, turn.to, c.turnTickGeneration);
-      return;
-    }
-    if (elapsed === 0) return;
-    let angle: number;
-    try {
-      angle = easedAngle(turn, elapsed);
-    } catch (error) {
-      const failedGeneration = c.turnTickGeneration;
-      trace('store', `turn: ${id} stopped because its easing callback threw`, error);
-      if (failedGeneration === c.turnTickGeneration && liveTurn(c, id, run)) {
-        commitTurn(c, id, turn, c.nodes.get(id)?.hints?.turn, failedGeneration);
-      }
-      return;
-    }
-    const live = liveTurn(c, id, run);
-    if (!live) return;
-    if (live.elapsed !== elapsed) continue;
-    if (angle === 0 && turn.from === 0 && c.nodes.get(id)?.hints?.turn === undefined) return;
-    if (setTurnAngle(c, id, angle)) publishTurnFrame(c, id);
+function sampleTurn(c: StoreCore, id: NodeId, turn: PendingTurn): void {
+  const { elapsed } = turn;
+  if (elapsed >= turn.ms) {
+    commitTurn(c, id, turn, turn.to);
     return;
   }
+  if (elapsed === 0) return;
+  let angle: number;
+  try {
+    angle = easedAngle(c, turn);
+  } catch (error) {
+    trace('store', `turn: ${id} stopped because its easing callback threw`, error);
+    commitTurn(c, id, turn, c.nodes.get(id)?.hints?.turn);
+    return;
+  }
+  if (angle === 0 && turn.from === 0 && c.nodes.get(id)?.hints?.turn === undefined) return;
+  if (setTurnAngle(c, id, angle)) reportWrite(c, id, 'turn.frame', { id });
 }
 
-function easedAngle(turn: PendingTurn, elapsed: number): number {
-  busyRuns.add(turn.run);
-  try {
-    return turn.from + (turn.to - turn.from) * turn.ease(elapsed / turn.ms);
-  } finally {
-    busyRuns.delete(turn.run);
-  }
+function easedAngle(c: StoreCore, turn: PendingTurn): number {
+  const progress = turn.elapsed / turn.ms;
+  const eased = askPolicy(
+    c.store,
+    () => turn.ease(progress),
+    () => easeInOutCubic(progress),
+  );
+  return turn.from + (turn.to - turn.from) * eased;
 }
 
 function setTurnAngle(c: StoreCore, id: NodeId, angle: number): boolean {
@@ -145,41 +95,24 @@ function setTurnAngle(c: StoreCore, id: NodeId, angle: number): boolean {
   return true;
 }
 
-function publishTurnFrame(c: StoreCore, id: NodeId): void {
-  const reportPending = stageDirty(c, id);
-  c.store.events.emit('turn.frame', { id });
-  reportPending();
-  scheduleNotify(c);
-}
-
 function commitTurn(
   c: StoreCore,
   id: NodeId,
-  turn: PendingTurn,
+  { committed }: PendingTurn,
   angle: number | undefined,
-  generation?: number,
 ): void {
   const commit = () => {
-    if (
-      !liveTurn(c, id, turn.run) ||
-      (generation !== undefined && c.turnTickGeneration !== generation)
-    )
-      return;
     writeTurn(c, id, undefined);
     const changed = angle !== undefined && setTurnAngle(c, id, angle);
-    const reportPending = changed ? stageDirty(c, id) : undefined;
-    if (turn.committed !== angle) {
+    if (changed) stageDirty(c, id);
+    if (committed !== angle) {
       c.store.events.emit('node.hintsChanged', {
         id,
-        changes: { turn: { from: turn.committed, to: angle } },
+        changes: { turn: { from: committed, to: angle } },
       });
     } else if (changed) c.store.events.emit('turn.frame', { id });
-    // A pending listener can write a newer hint, so report pending after
-    // the commit event. A listener to that event can already flush the frame.
-    reportPending?.();
-    if (changed) scheduleNotify(c);
   };
-  if (turn.committed === angle) mutate(c, commit);
+  if (committed === angle) mutate(c, commit);
   else c.store.transact(commit, 'turn');
 }
 
