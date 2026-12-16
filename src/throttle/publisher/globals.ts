@@ -13,12 +13,19 @@ export function linkedEntries(
   entry: DirtyEntry,
   dirty: ReadonlyMap<NodeId, DirtyEntry>,
   includeParents = false,
+  include?: (id: NodeId, entry: DirtyEntry) => boolean,
 ): [NodeId, DirtyEntry][] {
   const linked: [NodeId, DirtyEntry][] = [[id, entry]];
   const seen = new Set([id]);
   const expanded = new Set<Set<DirtyEntry>>();
   const add = (key: NodeId | undefined, member: DirtyEntry | undefined) => {
-    if (key === undefined || member === undefined || seen.has(key)) return;
+    if (
+      key === undefined ||
+      member === undefined ||
+      seen.has(key) ||
+      include?.(key, member) === false
+    )
+      return;
     seen.add(key);
     linked.push([key, member]);
   };
@@ -35,7 +42,7 @@ export function linkedEntries(
       const parent = pendingParent(s, key);
       if (parent !== undefined) add(parent, dirty.get(parent));
     }
-    if (oldFocus && nextFocus && oldFocus !== nextFocus) {
+    if (oldFocus !== null && nextFocus !== null && oldFocus !== nextFocus) {
       if (key === oldFocus) add(nextFocus, dirty.get(nextFocus));
       if (key === nextFocus) add(oldFocus, dirty.get(oldFocus));
     }
@@ -68,10 +75,14 @@ export function publishGlobals(s: PublisherState): void {
   const published = s.publishedNodes;
   if (!published || !s.globalsDirty) return;
   const truth = s.readGlobals();
-  const rootIds = truth.rootIds.filter((id) => published.has(id));
+  const publishedRoot = (id: NodeId) => {
+    const node = published.get(id);
+    return node !== undefined && node.membership === undefined;
+  };
+  const rootIds = truth.rootIds.filter(publishedRoot);
   for (const [index, id] of s.publishedRootIds.entries()) {
     // A removed root remains visible until its own deletion publishes.
-    if (published.has(id) && !truth.rootIds.includes(id)) rootIds.splice(index, 0, id);
+    if (publishedRoot(id) && !truth.rootIds.includes(id)) rootIds.splice(index, 0, id);
   }
   if (
     rootIds.length !== s.publishedRootIds.length ||

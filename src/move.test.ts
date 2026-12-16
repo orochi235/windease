@@ -124,7 +124,12 @@ describe('controlled directional moves', () => {
 
       expect(commit).toHaveBeenCalledWith(
         controlled === 'z1' ? [id('a')] : [id('b'), id('c'), id('d')],
-        { movedId: id('b'), fromParentId: id('z1'), toParentId: id('z2') },
+        {
+          movedId: id('b'),
+          fromParentId: id('z1'),
+          toParentId: id('z2'),
+          toOrder: [id('b'), id('c'), id('d')],
+        },
       );
       expect(store.getParentTruth(id('b'))?.id).toBe(id('z1'));
       expect(store.getContainerView(id('z2'))?.childOrder).toEqual([id('c'), id('d')]);

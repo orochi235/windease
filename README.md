@@ -262,10 +262,12 @@ Two things to know:
 - **Controlled means the store is not written at all.** If either side of a
   cross-parent drop is controlled, `moveNode` does not run and each controlled
   parent gets its own call. Moving the record — including into an uncontrolled
-  zone — is yours, because committing here *and* asking you to commit would
-  apply one gesture twice.
-- A gesture cannot automatically prune or unsplit a group when that would
-  rewrite a controlled ancestor outside the destination's order callback.
+  zone — is yours. For a cross-parent drop, the callback's `toOrder` contains
+  the settled destination order. Use it to apply the host's move, for example
+  with `store.moveNode(movedId, toParentId, toOrder.indexOf(movedId))`.
+- A gesture refuses automatic pruning or unsplitting when it would dissolve
+  a controlled destination or rewrite a controlled ancestor outside the
+  destination's order callback.
 - **Only library-mediated gestures are intercepted.** `store.reorderInParent`
   and `store.moveNode` called directly still commit; that is you acting on your
   own store, not a user gesture to approve.

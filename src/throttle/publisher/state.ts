@@ -9,6 +9,8 @@ export interface DirtyEntry {
   group?: Set<DirtyEntry>;
   /** clock.now() when this node first went dirty and has stayed dirty. */
   since: number;
+  /** End of the notification window this episode joined. */
+  notifyAt: number;
   /** A staged mutation may be flushed before its pending event is announced. */
   pendingAnnounced: boolean;
   /**
@@ -33,7 +35,7 @@ export interface DirtyEntry {
 export type ScheduledFlush = {
   kind: 'notify' | 'dwell' | 'stagger';
   at: number;
-  timer: TimerHandle | null;
+  timer?: { handle: TimerHandle };
 };
 
 export interface PublisherDeps {
@@ -86,6 +88,7 @@ export interface PublisherState {
   nextRegistration: number;
   globalsDirty: boolean;
   scheduled: ScheduledFlush | undefined;
+  notifyAt: number | undefined;
   /** Depth of flushes in progress; a stagger policy defers marks made inside one. */
   flushing: number;
   notifying: boolean;
@@ -149,6 +152,7 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     nextRegistration: 0,
     globalsDirty: false,
     scheduled: undefined,
+    notifyAt: undefined,
     flushing: 0,
     notifying: false,
     maxWaitMs: policy?.maxWaitMs ?? largestDwell * 4,
