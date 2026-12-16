@@ -17,9 +17,10 @@ plan is [`2026-12-15-transactions.md`](superpowers/plans/2026-12-15-transactions
 Its Tasks 1–3 (build step 1) are on `main`: the change channel (`src/store/changes.ts`), hosts taking part in moves and
 raises (`src/store/participants.ts`), and events keeping their context.
 
-**Next: Task 4, on a branch `transactions`, only after Mike says so.** It needs the store, split, tear and dnd scour
-areas off (`$S tier <area> off`) and their open rounds landed; guided rounds were running there. Tasks 4–11 ship
-together as 3.0.0; 2.6.0 goes without them.
+**Mike said go on 2026-12-16.** Tasks 4–6 are on the branch `transactions` (worktree `.worktrees/transactions`), and the
+store, split, tear and dnd scour areas are off until Task 11 turns them back on (`$S tier <area> on`). Next: the Task 4
+baseline recorded in `src/store.bench.ts`, the suite green on the branch, then Task 7, the breaking switch. Tasks 4–11
+ship together as 3.0.0; 2.6.0 goes without them.
 
 - **Policies may not change the store.** Mike asked whether there was a case for it and leaned against ("seems
   unequivocally messier?"); the ban stays.
