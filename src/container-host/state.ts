@@ -52,6 +52,7 @@ export interface HostState {
   cache: ContainerLayout | null;
   cachedChildren: ReadonlySet<NodeId>;
   departureAncestors: readonly Node[];
+  promotedPreviewChild: NodeId | undefined;
   dirty: boolean;
   containerRef: ContainerCap | undefined;
   destroyed: boolean;
@@ -85,6 +86,7 @@ export function createHostState(
     cache: null,
     cachedChildren: new Set(),
     departureAncestors: [],
+    promotedPreviewChild: undefined,
     dirty: false,
     containerRef: undefined,
     destroyed,

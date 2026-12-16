@@ -1,5 +1,5 @@
 import type { NodeId } from '../node.js';
-import { layoutContentPointIn } from '../view-dom.js';
+import { composedParent, layoutContentPointIn } from '../view-dom.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, NO_SCROLL } from './state.js';
 import type { NaturalOptions } from './types.js';
@@ -194,18 +194,26 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   let pointer: { x: number; y: number } | null = null;
   const read = () => pointer !== null && setPointer(s, layoutContentPointIn(pointer, el));
   const doc = el.ownerDocument;
+  const scrollRoots = new Set<Document | ShadowRoot>();
+  const ancestors = new Set<Element>();
   const scroll = (event: Event) => {
-    const target = event.target as Node | null;
-    if (target?.contains?.(el)) read();
+    const target = event.composedPath()[0] ?? event.target;
+    if (target === doc || ancestors.has(target as Element)) read();
   };
   // React and other bindings may apply the transform after calling setView.
   const Observer = doc?.defaultView?.MutationObserver ?? globalThis.MutationObserver;
   const viewChange = Observer ? new Observer(read) : null;
   const move = (e: Event) => {
     if (pointer === null) {
-      doc?.addEventListener('scroll', scroll, { capture: true, passive: true });
-      for (let node: Element | null = el; node; node = node.parentElement ?? null) {
+      if (doc) scrollRoots.add(doc);
+      for (let node: Element | null = el; node; node = composedParent(node)) {
+        ancestors.add(node);
+        const root = node.getRootNode?.();
+        if (root && 'host' in root) scrollRoots.add(root as ShadowRoot);
         viewChange?.observe(node, { attributes: true, attributeFilter: ['style', 'class'] });
+      }
+      for (const root of scrollRoots) {
+        root.addEventListener('scroll', scroll, { capture: true, passive: true });
       }
     }
     const ev = e as PointerEvent;
@@ -214,7 +222,9 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   };
   const stopWatching = () => {
     pointer = null;
-    doc?.removeEventListener('scroll', scroll, true);
+    for (const root of scrollRoots) root.removeEventListener('scroll', scroll, true);
+    scrollRoots.clear();
+    ancestors.clear();
     viewChange?.disconnect();
   };
   const leave = () => {

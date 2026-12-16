@@ -73,9 +73,10 @@ export function childToLayoutItem(
   departing?: ReadonlySet<NodeId>,
   parentId = child.membership?.parentId,
   replacement?: DepartureReplacement,
+  collapse = resolveCollapse,
 ): LayoutItem {
   const item = nodeToLayoutItem(child);
-  const held = resolveCollapse(
+  const held = collapse(
     {
       store,
       id: child.id,
@@ -183,6 +184,7 @@ export function projectLayoutChildren(
   children: readonly Node[],
   natural?: ReadonlyMap<string, Size>,
   drag?: CollapseDrag,
+  collapse = resolveCollapse,
 ): { items: LayoutItem[]; hidden: HiddenItem[] } {
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
@@ -192,7 +194,9 @@ export function projectLayoutChildren(
       hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
     }
     if (child.lifecycle.state !== 'visible') continue;
-    items.push(childToLayoutItem(store, child, drag, natural));
+    items.push(
+      childToLayoutItem(store, child, drag, natural, undefined, undefined, undefined, collapse),
+    );
   }
   return { items, hidden };
 }
