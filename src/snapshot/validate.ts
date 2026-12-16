@@ -17,9 +17,11 @@ export function validateSnapshot(
   opts: { strayRoots: boolean; focusedId: string | null },
 ): readonly string[] {
   const byId = new Map<string, SerializedNode>();
+  const children = new Map<string, Set<string>>();
   for (const sn of nodes) {
     if (byId.has(sn.id)) throw new DuplicateNodeError(asNodeId(sn.id));
     byId.set(sn.id, sn);
+    if (sn.container) children.set(sn.id, new Set(sn.container.childOrder));
   }
 
   for (const sn of nodes) {
@@ -39,7 +41,7 @@ export function validateSnapshot(
         { id: sn.id, parentId: parent.id },
       );
     }
-    if (!parent.container.childOrder.includes(sn.id)) {
+    if (!children.get(parent.id)?.has(sn.id)) {
       throw new InvariantViolationError(
         'broken-bidi-link',
         `node ${sn.id} claims parent ${parent.id} but parent doesn't list it`,
@@ -95,13 +97,14 @@ export function validateSnapshot(
   // Links agree both ways by now, so each node is listed by at most one parent
   // and a walk from the roots reaches every node exactly once.
   const reached = new Set<string>();
-  const walk = (id: string): void => {
+  const pending = [...roots];
+  while (pending.length > 0) {
+    const id = pending.pop()!;
     const sn = byId.get(id);
-    if (!sn || reached.has(id)) return;
+    if (!sn || reached.has(id)) continue;
     reached.add(id);
-    for (const cid of sn.container?.childOrder ?? []) walk(cid);
-  };
-  for (const rid of roots) walk(rid);
+    for (const cid of sn.container?.childOrder ?? []) pending.push(cid);
+  }
   for (const sn of nodes) {
     if (!reached.has(sn.id)) {
       throw new InvariantViolationError(

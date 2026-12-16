@@ -35,6 +35,10 @@ section below.
 
 ### Fixed
 
+- Strip seams honor resize locks on visible panes in nested strips. Unlocking a
+  pane also releases its inherited restriction on the outer seam after a
+  legacy snapshot migration.
+
 - Responsive reorder grips recalculate their touch-action box when their
   display changes on resize.
 - Placed panes preserve fractional depth order. Split shades keep the paint

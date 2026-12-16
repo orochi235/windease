@@ -1,4 +1,5 @@
 import { registerFocusStrategies } from '../focus/strategy-visibility.js';
+import { stripResizeDependency } from '../layout-node-adapter.js';
 import type { NodeId } from '../node.js';
 import { onMovesSettled, previousOrderOfReorder, reorderWasRaise } from '../store/events.js';
 import { registerFloatHost } from '../tear.js';
@@ -91,6 +92,8 @@ export function wire(s: HostState): void {
   // stays as the backstop: anything not enumerated here is still caught,
   // just a tick late.
   const self = (e: { id: NodeId }) => e.id === s.parentId;
+  const resizeDependency = (id: NodeId | null) =>
+    id !== null && stripResizeDependency(store, s.parentId, id);
   const child = (e: { id: NodeId }) =>
     s.store.getChildrenTruth(s.parentId).some((c) => c.id === e.id);
   // An unregistered child has already left `childOrder` when its event fires.
@@ -113,7 +116,8 @@ export function wire(s: HostState): void {
   ] as const) {
     s.unsubs.push(
       store.events.on(name, (e) => {
-        if (self(e) || (s.includeChild && (child(e) || previewSource(e)))) invalidate(s);
+        if (self(e) || resizeDependency(e.id) || (s.includeChild && (child(e) || previewSource(e))))
+          invalidate(s);
       }),
     );
   }
@@ -130,13 +134,23 @@ export function wire(s: HostState): void {
     'node.pinnedChanged',
     'node.metaChanged',
     'node.kindChanged',
-    'node.hintsChanged',
     'turn.frame',
   ] as const) {
     s.unsubs.push(
       store.events.on(name, (e) => (self(e) || child(e) || previewSource(e)) && invalidate(s)),
     );
   }
+  s.unsubs.push(
+    store.events.on('node.hintsChanged', (e) => {
+      if (
+        self(e) ||
+        child(e) ||
+        previewSource(e) ||
+        ('render' in e.changes && resizeDependency(e.id))
+      )
+        invalidate(s);
+    }),
+  );
   if (s.includeChild) {
     s.unsubs.push(
       store.events.on(
@@ -154,7 +168,7 @@ export function wire(s: HostState): void {
       if (e.machine !== 'lifecycle') return;
       if (e.to === 'destroyed' && store.getNodeTruth(e.id)?.membership?.parentId === s.parentId)
         depart(s, e.id);
-      if (self(e) || child(e) || previewSource(e)) invalidate(s);
+      if (self(e) || child(e) || previewSource(e) || resizeDependency(e.id)) invalidate(s);
     }),
   );
   s.unsubs.push(
@@ -178,14 +192,19 @@ export function wire(s: HostState): void {
         });
         depart(s, e.id);
       }
-      if (e.fromParentId === s.parentId || e.toParentId === s.parentId) {
+      if (
+        e.fromParentId === s.parentId ||
+        e.toParentId === s.parentId ||
+        resizeDependency(e.fromParentId) ||
+        resizeDependency(e.toParentId)
+      ) {
         invalidate(s);
       }
     }),
   );
   s.unsubs.push(
     store.events.on('node.cascadeDestroyed', (e) => {
-      if (e.parentId === s.parentId) invalidate(s);
+      if (e.parentId === s.parentId || resizeDependency(e.parentId)) invalidate(s);
     }),
   );
   s.unsubs.push(
@@ -203,7 +222,14 @@ export function wire(s: HostState): void {
         s.preview &&
         e.from.arrange !== e.to.arrange &&
         store.getAncestorsTruth(s.parentId).some(({ id }) => id === e.id);
-      if (self(e) || child(e) || previewSource(e) || previewAncestorChanged) invalidate(s);
+      if (
+        self(e) ||
+        child(e) ||
+        previewSource(e) ||
+        previewAncestorChanged ||
+        (e.from.resize !== e.to.resize && resizeDependency(e.id))
+      )
+        invalidate(s);
     }),
   );
 }
