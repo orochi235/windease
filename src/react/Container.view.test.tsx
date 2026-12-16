@@ -435,7 +435,7 @@ describe('container element bindings', () => {
 });
 
 describe('zoomed scroll frame', () => {
-  it('includes class margins in the clipped footprint', () => {
+  it('includes class margins and item placement in the clipped frame', () => {
     const store = new Store();
     store.registerNode(
       createNode({ id: ZONE, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
@@ -445,7 +445,7 @@ describe('zoomed scroll frame', () => {
       const scroller = useRef<HTMLDivElement>(null);
       return (
         <div ref={scroller}>
-          <style>{'.class-margins { margin-left: 24px; margin-top: 12px; }'}</style>
+          <style>{'.class-margins { margin-left: 24px; margin-top: 12px; order: -2; }'}</style>
           <Container
             parentId={ZONE}
             scrollRef={scroller}
@@ -464,7 +464,13 @@ describe('zoomed scroll frame', () => {
       </Provider>,
     );
     const box = container.querySelector<HTMLElement>('.class-margins')!;
-    expect(box.parentElement?.style).toMatchObject({ width: '424px', height: '212px' });
+    expect(box.parentElement?.style).toMatchObject({
+      width: '424px',
+      height: '212px',
+      minWidth: '424px',
+      minHeight: '212px',
+      order: '-2',
+    });
   });
 
   it.each(['container', 'zone'] as const)(
