@@ -655,6 +655,7 @@ describe('focus successor', () => {
     });
     const root = id('z');
     s.ensureContainer(tray, 'strip', {});
+    s.updateContainerConfig(root, { fill: true });
     const host = new ContainerHost(s, root, new Map([['strip', stripStrategy as never]]));
     host.setViewport({ w: 200, h: 100 });
     s.focusNode(id('editor'));

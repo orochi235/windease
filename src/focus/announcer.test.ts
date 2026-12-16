@@ -655,6 +655,7 @@ describe('bindAnnouncer', () => {
       }),
     );
     store.ensureContainer(drawer, 'strip', {});
+    store.updateContainerConfig(id('z'), { fill: true });
     const host = new ContainerHost(store, id('z'), new Map([['strip', stripStrategy as never]]));
     host.setViewport({ w: 300, h: 200 });
     store.setMeta(id('editor'), { title: 'Editor' });
@@ -670,20 +671,21 @@ describe('bindAnnouncer', () => {
     }
   });
 
-  it('counts newly admitted panes before the geometry has caught up with a reorder', () => {
-    const store = row('z', ['a', 'b', 'c']);
-    store.updateContainerConfig(id('z'), { maxItems: 2 });
-    store.setMeta(id('a'), { title: 'Editor' });
-    const adapter = spyAdapter();
-    bindAnnouncer(store, adapter, {
-      rectOf: (id) => (id === 'c' ? null : { x: 0, y: 0, z: 0, w: 100, h: 100 }),
-    });
-    store.focusNode(id('a'));
-    store.reorderInParent(id('c'), 1);
-    expect(adapter.spoken).toEqual([]);
-    store.reorderInParent(id('c'), 0);
-    expect(adapter.spoken).toEqual(['Editor moved to position 2 of 2']);
-  });
+  it.each([0, 1])(
+    'compares ordinals before geometry catches up with an admitted peer at %s',
+    (index) => {
+      const store = row('z', ['a', 'b', 'c']);
+      store.updateContainerConfig(id('z'), { maxItems: 2 });
+      store.setMeta(id('a'), { title: 'Editor' });
+      const adapter = spyAdapter();
+      bindAnnouncer(store, adapter, {
+        rectOf: (id) => (id === 'c' ? null : { x: 0, y: 0, z: 0, w: 100, h: 100 }),
+      });
+      store.focusNode(id('a'));
+      store.reorderInParent(id('c'), index);
+      expect(adapter.spoken).toEqual(index === 0 ? ['Editor moved to position 2 of 2'] : []);
+    },
+  );
 
   it('still excludes a collapsed peer when a reorder admits a new pane', () => {
     const store = row('z', ['rail', 'editor', 'logs', 'preview']);
