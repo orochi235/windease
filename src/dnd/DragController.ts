@@ -105,6 +105,7 @@ function establishesPositionedBlock(style: CSSStyleDeclaration): boolean {
     /\b(?:layout|paint|strict|content)\b/.test(style.contain ?? '') ||
     changed.includes('contain') ||
     style.contentVisibility === 'auto' ||
+    style.contentVisibility === 'hidden' ||
     changed.includes('content-visibility')
   );
 }
@@ -247,6 +248,7 @@ export class DragController {
   private unbindEscape: (() => void) | null = null;
   private unbindRelease: (() => void) | null = null;
   private unbindScroll: (() => void) | null = null;
+  private watchShadowScroll: ((element: Element) => void) | null = null;
   /** The pointer that began the drag, when the host said which. The safety
    *  net ignores every other pointer's release. */
   private pointerId: number | undefined;
@@ -294,6 +296,7 @@ export class DragController {
         this.unbindRelease = null;
         this.unbindScroll?.();
         this.unbindScroll = null;
+        this.watchShadowScroll = null;
         this.pointerId = undefined;
         this.targetWindow = undefined;
       }
@@ -357,11 +360,16 @@ export class DragController {
       element: () => {
         const el = readElement();
         const document = this.dragDocument;
-        return el && (!document || el.ownerDocument === document) ? el : null;
+        if (!el || el.isConnected === false || (document && el.ownerDocument !== document))
+          return null;
+        this.watchShadowScroll?.(el);
+        return el;
       },
       scrollElement: () => {
         const scroll = options?.scrollEl;
-        return (typeof scroll === 'function' ? scroll() : scroll) ?? null;
+        const box = (typeof scroll === 'function' ? scroll() : scroll) ?? null;
+        if (box) this.watchShadowScroll?.(box);
+        return box;
       },
       get edgeScroll() {
         return options?.edgeScroll;
@@ -482,7 +490,12 @@ export class DragController {
     if (this.state()) return false;
     // Set first: the engine notifies subscribers, which bind the safety net, inside tryBegin.
     this.pointerId = options?.pointerId;
-    this.targetWindow = options?.targetWindow;
+    this.targetWindow =
+      options?.targetWindow === undefined
+        ? typeof window === 'undefined'
+          ? undefined
+          : window
+        : options.targetWindow;
     if (this.engine.tryBegin(sourceId, options?.cursor)) return true;
     if (!this.state()) {
       this.pointerId = undefined;
@@ -588,9 +601,26 @@ export class DragController {
           ? undefined
           : window
         : this.targetWindow;
-    if (!view) return;
     const refresh = () => this.engine.refreshHoverGeometry();
-    view.addEventListener('scroll', refresh, true);
-    this.unbindScroll = () => view.removeEventListener('scroll', refresh, true);
+    const roots = new Set<ShadowRoot>();
+    this.watchShadowScroll = (element) => {
+      for (let root = element.getRootNode?.(); root && 'host' in root; ) {
+        const shadow = root as ShadowRoot;
+        if (roots.has(shadow) || !shadow.addEventListener) break;
+        roots.add(shadow);
+        shadow.addEventListener('scroll', refresh, true);
+        root = shadow.host.getRootNode?.();
+      }
+    };
+    view?.addEventListener('scroll', refresh, true);
+    this.unbindScroll = () => {
+      view?.removeEventListener('scroll', refresh, true);
+      for (const root of roots) root.removeEventListener('scroll', refresh, true);
+    };
+    for (const layers of this.elements.values()) {
+      for (const layer of layers) {
+        if (layer.element()) layer.scrollElement();
+      }
+    }
   }
 }

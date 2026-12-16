@@ -546,6 +546,60 @@ export function applyFloatWrapperRecord(
   }
 }
 
+const floatWrapLayouts = new WeakMap<
+  Node['lifecycle'],
+  {
+    container: Node['container'];
+    strategy: AnyStrategy;
+    viewport: Size;
+    children: readonly Node[];
+    items: readonly LayoutItem[];
+    placements: ReturnType<AnyStrategy['layout']>['placements'];
+  }
+>();
+
+function floatWrapPlacements(
+  parent: Node,
+  strategy: AnyStrategy,
+  viewport: Size,
+  children: readonly Node[],
+  items: LayoutItem[],
+  options: Record<string, unknown>,
+  state: unknown,
+) {
+  const cached = floatWrapLayouts.get(parent.lifecycle);
+  const matching =
+    cached &&
+    cached.container === parent.container &&
+    cached.strategy === strategy &&
+    cached.viewport.w === viewport.w &&
+    cached.viewport.h === viewport.h &&
+    cached.children.length === children.length &&
+    children.every((child, index) => child === cached.children[index]) &&
+    cached.items.length === items.length &&
+    items.every((item, index) => {
+      const previous = cached.items[index];
+      return (
+        previous?.id === item.id &&
+        previous.natural?.w === item.natural?.w &&
+        previous.natural?.h === item.natural?.h &&
+        previous.collapse?.extent === item.collapse?.extent
+      );
+    });
+  if (matching) return cached.placements;
+
+  const placements = strategy.layout({ items, options, container: viewport, state }).placements;
+  floatWrapLayouts.set(parent.lifecycle, {
+    container: parent.container,
+    strategy,
+    viewport: { ...viewport },
+    children,
+    items,
+    placements,
+  });
+  return placements;
+}
+
 /** The outer placement and size adjustments shared with drag acceptance. */
 export function floatWrapProjection(store: Store, ontoId: NodeId) {
   const pane = store.getNodeTruth(ontoId);
@@ -571,15 +625,20 @@ export function floatWrapProjection(store: Store, ontoId: NodeId) {
   }
   let size = explicit ? wrapSize(incumbent) : undefined;
   if (!size && viewport && hook.release && (explicit || hook.keys.length === 0)) {
-    const items = projectFloatItems(store, store.getChildrenTruth(parent.id), (id) =>
-      natural?.get(id),
-    );
+    const children = store.getChildrenTruth(parent.id);
+    const items = projectFloatItems(store, children, (id) => natural?.get(id));
     const state = containerStateFor(store, parent.id, strategy, { items, options });
     if (explicit || hook.release({ id: ontoId, state }) !== state) {
-      size = wrapSize(
-        incumbent,
-        strategy.layout({ items, options, container: viewport, state }).placements.get(ontoId),
+      const placements = floatWrapPlacements(
+        parent,
+        strategy,
+        viewport,
+        children,
+        items,
+        options,
+        state,
       );
+      size = wrapSize(incumbent, placements.get(ontoId));
     }
   }
   return { ...record, size };

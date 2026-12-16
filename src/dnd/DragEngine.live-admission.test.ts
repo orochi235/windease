@@ -9,7 +9,7 @@ import {
   Store,
 } from '../index.js';
 import { readFloatSizeRecord } from '../layout/float-size-record.js';
-import { floatNode } from '../tear.js';
+import { floatNode, floatWrapProjection } from '../tear.js';
 import { DragEngine } from './DragEngine/index.js';
 
 const bounds = { x: 0, y: 0, z: 0, w: 200, h: 200 };
@@ -34,6 +34,23 @@ function setup(strategyId = 'strip') {
 }
 
 describe('live drop admission', () => {
+  it.each([false, true])('refuses an insert if its target is removed (replaced: %s)', (replace) => {
+    const store = setup();
+    const engine = new DragEngine(store);
+    const target = { bounds: () => bounds };
+    const dispose = engine.addDropTarget(zone, target);
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label !== 'moveNode') return;
+      dispose();
+      if (replace) engine.addDropTarget(zone, target);
+    });
+
+    engine.tryBegin(pane);
+    engine.drop({ x: 100, y: 50 });
+
+    expect(store.getParentTruth(pane)?.id).toBe(other);
+  });
+
   it.each(['moveNode', 'stackDrop', 'splitDrop'] as const)(
     'rechecks accepts after transaction.begin for %s',
     (label) => {
@@ -110,27 +127,151 @@ describe('live drop admission', () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
-  it('stops scrolling a remembered target when the target is hidden', () => {
+  it('refuses to release a drag after its containing group hides', () => {
     const store = setup();
-    const frames: (() => void)[] = [];
-    const engine = new DragEngine(store, {
-      schedule: { request: (fn) => frames.push(fn), cancel: () => {} },
-    });
-    const by = vi.fn(() => true);
-    engine.addDropTarget(zone, { bounds: () => bounds, scroll: { bounds: () => bounds, by } });
-    engine.tryBegin(pane);
-    engine.updateHoverByPoint(190, 150);
-    frames.shift()?.();
-    expect(by).toHaveBeenCalledOnce();
-    store.showNode(zone);
-    store.hideNode(zone);
-    engine.updateHoverByPoint(220, 150);
-    frames.shift()?.();
-    expect(by).toHaveBeenCalledOnce();
+    const engine = new DragEngine(store);
+    store.showNode(other);
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    expect(engine.tryBegin(pane)).toBe(true);
+    engine.updateHoverByPoint(90, 90);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    store.hideNode(other);
+
+    engine.drop({ x: 90, y: 90 });
+    expect(store.getParentTruth(pane)?.id).toBe(other);
+    expect(engine.tryBegin(pane)).toBe(false);
   });
+
+  it('checks the rejected pointer intent when collapse asks about the hovered target', () => {
+    const store = setup();
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, {
+      bounds: () => bounds,
+      getDropIntent: ({ y }) => (y < 30 ? { kind: 'reject' } : { kind: 'insert', index: 0 }),
+    });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(100, 20);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    expect(engine.collapseDrag()?.accepts?.(zone)).toBe(false);
+    engine.updateHoverByPoint(100, 80);
+    expect(engine.collapseDrag()?.accepts?.(zone)).toBe(true);
+  });
+
+  it('abandons release when an observer immediately provides a new pointer sample', () => {
+    const store = setup();
+    const second = asNodeId('second');
+    store.registerNode(createNode({ id: second, container: { strategyId: 'strip', config: {} } }));
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    engine.addDropTarget(second, { bounds: () => ({ ...bounds, x: 200 }) });
+    engine.subscribe((state) => {
+      if (state?.hover?.targetId === zone) engine.updateHoverByPoint(250, 50);
+    });
+    engine.tryBegin(pane);
+    engine.drop({ x: 100, y: 50 });
+
+    expect(store.getParentTruth(pane)?.id).toBe(other);
+    expect(engine.state()).toBeNull();
+  });
+
+  it('translates the visible seam after a transaction listener hides a pane', () => {
+    const store = setup();
+    const second = asNodeId('second');
+    store.registerNode(createNode({ id: second, parentId: zone }));
+    store.showNode(second);
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, { bounds: () => bounds, getInsertionIndex: () => 1 });
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'moveNode') store.hideNode(onto);
+    });
+    engine.tryBegin(pane);
+    engine.drop({ x: 100, y: 50 });
+
+    expect(store.getContainerView(zone)?.childOrder).toEqual([onto, second, pane]);
+  });
+
+  it('hands an insert to the controller registered during transaction.begin', () => {
+    const store = setup();
+    const engine = new DragEngine(store);
+    const control = vi.fn();
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'moveNode') engine.registerOrderControl(zone, control);
+    });
+    engine.tryBegin(pane);
+    engine.drop({ x: 100, y: 50 });
+
+    expect(store.getParentTruth(pane)?.id).toBe(other);
+    expect(control).toHaveBeenCalledWith([onto, pane], expect.objectContaining({ movedId: pane }));
+  });
+
+  it.each([false, true])(
+    'stops scrolling when the target branch is hidden (ancestor: %s)',
+    (ancestor) => {
+      const store = setup();
+      const inside = asNodeId('inside');
+      if (ancestor) {
+        store.registerNode(
+          createNode({
+            id: inside,
+            parentId: zone,
+            container: { strategyId: 'strip', config: {} },
+          }),
+        );
+        store.showNode(inside);
+      }
+      const frames: (() => void)[] = [];
+      const engine = new DragEngine(store, {
+        schedule: { request: (fn) => frames.push(fn), cancel: () => {} },
+      });
+      const by = vi.fn(() => true);
+      engine.addDropTarget(ancestor ? inside : zone, {
+        bounds: () => bounds,
+        scroll: { bounds: () => bounds, by },
+      });
+      engine.tryBegin(pane);
+      engine.updateHoverByPoint(190, 150);
+      frames.shift()?.();
+      expect(by).toHaveBeenCalledOnce();
+      store.showNode(zone);
+      store.hideNode(zone);
+      engine.updateHoverByPoint(220, 150);
+      frames.shift()?.();
+      expect(by).toHaveBeenCalledOnce();
+    },
+  );
 });
 
 describe('float wrapper admission', () => {
+  it('reuses an unchanged state-only float layout when projecting a wrapper', () => {
+    const store = setup('floats');
+    const layout = vi.fn(({ container }: { container: { w: number; h: number } }) => ({
+      placements: new Map([[onto, { x: 0, y: 0, z: 0, w: container.w - 20, h: 40 }]]),
+      affordances: [],
+    }));
+    const strategy = {
+      name: 'state-only',
+      layout,
+      initialState: () => true,
+      float: {
+        keys: [],
+        place: () => ({ placement: {} }),
+        release: () => false,
+      },
+    };
+    const host = new ContainerHost(store, zone, new Map([['floats', strategy as never]]));
+    host.setViewport({ w: 200, h: 100 });
+
+    expect(floatWrapProjection(store, onto)?.size).toEqual({ w: 180, h: 40 });
+    expect(floatWrapProjection(store, onto)?.size).toEqual({ w: 180, h: 40 });
+    expect(layout).toHaveBeenCalledTimes(1);
+
+    host.setViewport({ w: 210, h: 100 });
+    expect(floatWrapProjection(store, onto)?.size).toEqual({ w: 190, h: 40 });
+    expect(layout).toHaveBeenCalledTimes(2);
+    host.destroy();
+  });
+
   function floatSlot() {
     const store = setup('floats');
     const strategy = floatingStrategy(gridStrategy);

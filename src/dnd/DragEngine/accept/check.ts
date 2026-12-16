@@ -33,9 +33,8 @@ export function checkAccept(
   const source = store.getNodeTruth(draggingId);
   const parentId = source?.membership?.parentId;
   if (
-    source?.lifecycle.state === 'hidden' ||
-    source?.lifecycle.state === 'destroyed' ||
     parentId === undefined ||
+    !dropBranchVisible(store, draggingId) ||
     store.isLocked(draggingId, 'move') ||
     store.isLocked(parentId, 'dragOut')
   ) {
@@ -247,10 +246,10 @@ function checkTargetPolicy(
       ? undefined
       : world.getStrategy?.(container.strategyId);
   if (
-    hovered !== true &&
     verdict !== true &&
     (!withinParent ||
       drop?.intent?.kind === 'cell' ||
+      drop?.intent?.kind === 'stack' ||
       (drop !== undefined && (drop.intent === undefined || drop.intent.kind === 'insert')) ||
       drop?.asked !== undefined ||
       structural) &&
@@ -272,7 +271,7 @@ function checkTargetPolicy(
       return false;
     }
   }
-  if ((hovered === true || verdict === true) && strategy?.canAccept) {
+  if (verdict === true && strategy?.canAccept) {
     trace('dnd', `checkAccept ${targetId}: acceptPolicy overrode ${strategy.name}.canAccept`);
   }
 

@@ -1,4 +1,8 @@
 import { expect, it, vi } from 'vitest';
+import { createNode } from '../constructors.js';
+import { asNodeId } from '../node.js';
+import { Store } from '../store/index.js';
+import { DragEngine } from './DragEngine/index.js';
 import { SampleQueue } from './DragEngine/samples.js';
 
 it('cancels the reentrant deferred request scheduled by an inline callback', () => {
@@ -29,4 +33,43 @@ it('cancels the reentrant deferred request scheduled by an inline callback', () 
   expect(received).toEqual([1]);
   callbacks.get(3)?.();
   expect(received).toEqual([1, 3]);
+});
+
+it('publishes geometry updates when auto-scroll leaves the hover and cursor unchanged', () => {
+  const store = new Store();
+  const source = asNodeId('source');
+  const destination = asNodeId('destination');
+  const moving = asNodeId('moving');
+  for (const id of [source, destination]) {
+    store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+  }
+  store.registerNode(createNode({ id: moving, parentId: source }));
+  const frames: (() => void)[] = [];
+  const engine = new DragEngine(store, {
+    schedule: { request: (frame) => frames.push(frame), cancel: () => {} },
+  });
+  const bounds = () => ({ x: 0, y: 0, w: 100, h: 100, z: 0 });
+  let scroll = 0;
+  engine.addDropTarget(destination, {
+    bounds,
+    getInsertionIndex: () => 0,
+    scroll: {
+      bounds,
+      by: () => {
+        scroll++;
+        return true;
+      },
+    },
+  });
+  engine.tryBegin(moving);
+  const visibleOffsets: number[] = [];
+  engine.subscribe((state) => {
+    if (state?.hover?.targetId === destination) visibleOffsets.push(scroll);
+  });
+  engine.updateHoverByPoint(50, 95);
+  frames.shift()?.();
+  frames.shift()?.();
+
+  expect(visibleOffsets).toEqual([1, 2]);
+  engine.cancel();
 });

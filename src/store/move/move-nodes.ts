@@ -232,8 +232,6 @@ export function moveNodes(
       advanceTransit(c, transit, 'settle');
     }
 
-    reportMovesSettled(c, toParentId, arrivals);
-
     const from = [...sources].filter((p) => p !== toParentId);
     trace(
       'store',
@@ -251,6 +249,7 @@ export function moveNodes(
       moved: crossing,
       keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
     });
+    reportMovesSettled(c, toParentId, arrivals);
     if (!promote && keepsSelection()) crossing.some((id) => showArrival(c, toParentId, id));
   };
   c.store.transact(() => {
