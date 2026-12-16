@@ -47,7 +47,7 @@ describe('resolveNavigation — strategy override', () => {
     const navigate = vi.fn(({ options }) => (Object.keys(options).length === 0 ? 'nested' : null));
     const { store, geometry, strategies } = scene(navigate);
     store.updateContainerConfig(id('z'), false);
-    store.ensureContainer(id('b'), 'strip');
+    store.ensureContainer(id('b'), 'strip', {});
     store.registerNode(createNode({ id: id('nested'), parentId: id('b'), focus: true }));
     store.showNode(id('nested'));
     const measured = {
