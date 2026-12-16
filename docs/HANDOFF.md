@@ -17,10 +17,30 @@ plan is [`2026-12-15-transactions.md`](superpowers/plans/2026-12-15-transactions
 Its Tasks 1–3 (build step 1) are on `main`: the change channel (`src/store/changes.ts`), hosts taking part in moves and
 raises (`src/store/participants.ts`), and events keeping their context.
 
-**Mike said go on 2026-12-16.** Tasks 4–6 are on the branch `transactions` (worktree `.worktrees/transactions`), and the
-store, split, tear and dnd scour areas are off until Task 11 turns them back on (`$S tier <area> on`). Next: the Task 4
-baseline recorded in `src/store.bench.ts`, the suite green on the branch, then Task 7, the breaking switch. Tasks 4–11
-ship together as 3.0.0; 2.6.0 goes without them.
+**Mike said "yes" on 2026-12-16 (~00:28)** to starting Task 4 and turning those areas off. Work is on the branch
+`transactions`, worktree `.worktrees/transactions`. The store, split, tear and dnd scour areas are off until Task 11
+turns them back on (`$S tier <area> on`). Tasks 4–11 ship together as 3.0.0; 2.6.0 goes without them.
+
+Tasks 4–6 are coded and committed there. **Before Task 7, two things must be true:**
+
+1. The whole suite is green on the branch: `onto test` from the worktree, no test edited. Its first run failed
+   typecheck on one cast in `write.ts`, since fixed; no tests had run by then. Use `set -o pipefail` if piping it.
+2. The Task 4 baseline is recorded at the top of `src/store.bench.ts` (three medians, node, commit). It must be measured
+   on the Task 4 commit (`git log --grep 'rollback oracle'`), not a later one. The job is `windease-transactions-bench`,
+   run with `onto do --solo`, which waits for a node with no other job; if it was lost, launch it again from a detached
+   checkout of that commit. Benchmarks and runs of several test files are refused on this machine.
+
+Then Task 7, the breaking switch. Choices made while building, not in the plan:
+
+- `coreOf(store)` in `src/store/core.ts` hands tests the private core; it is not exported from the package.
+- The journal keeps nothing until `mark()` and stops at `clear()`, so it costs nothing until Task 7 marks it.
+- Machine states are noted inside the store's own transition observers, so a raw `machine.send` is covered.
+- `pinWrites` in `pins.ts` is an identity token the plan missed; it is journaled too.
+- A turn's identity is now its `run` token, because `tick` replaces the entry.
+- Still outside the journal, for Task 8 to settle: `lastFloat` and `floatWrapLayouts` in `src/tear.ts`.
+
+**For Mike to stop:** windease's broken guided-drive refill watcher, pid 941 (`drive-refill.mjs`). A hook refuses killing
+it from a session. It fails on every check, so it opens nothing.
 
 - **Policies may not change the store.** Mike asked whether there was a case for it and leaned against ("seems
   unequivocally messier?"); the ban stays.
