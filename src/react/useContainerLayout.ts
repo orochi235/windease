@@ -694,6 +694,24 @@ export function zoomedScrollFrame(
   // Authored spacing and item placement belong to the box that takes part in
   // the parent layout. Transfer only supplied values, preserving shorthand order.
   const { frameItems, boxStyle } = splitFrameStyles(style);
+  const itemStyles = { ...measured?.frameItems };
+  if (frameItems.gridArea !== undefined || frameItems.gridRow !== undefined) {
+    delete itemStyles.gridRowStart;
+    delete itemStyles.gridRowEnd;
+  }
+  if (frameItems.gridArea !== undefined || frameItems.gridColumn !== undefined) {
+    delete itemStyles.gridColumnStart;
+    delete itemStyles.gridColumnEnd;
+  }
+  if (frameItems.flex !== undefined) {
+    delete itemStyles.flexGrow;
+    delete itemStyles.flexShrink;
+    delete itemStyles.flexBasis;
+  }
+  if (frameItems.placeSelf !== undefined) {
+    delete itemStyles.alignSelf;
+    delete itemStyles.justifySelf;
+  }
   const contentRight = (measured?.x ?? 0) + viewport.w + (overflow?.w ?? 0);
   const contentBottom = (measured?.y ?? 0) + viewport.h + (overflow?.h ?? 0);
   const width = Math.max(measured?.w ?? 0, contentRight) * view.scale;
@@ -710,7 +728,7 @@ export function zoomedScrollFrame(
       minHeight: frameHeight,
       direction: style?.direction,
       writingMode: style?.writingMode,
-      ...measured?.frameItems,
+      ...itemStyles,
       ...frameItems,
     },
     boxStyle,

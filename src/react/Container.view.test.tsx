@@ -375,38 +375,63 @@ describe('container element bindings', () => {
     width.mockRestore();
   });
 
-  it('keeps reversed scroll anchored when the scroller resizes before a margin update', () => {
-    const scrollTo = vi.fn();
-    let clientWidth = 100;
-    let contentWidth = 400;
-    function Probe({ margin }: { margin: number }) {
-      const ref = useRef<HTMLDivElement>(null);
-      useOverflowOrigin(ref, { marginLeft: margin });
-      return (
-        <div
-          data-testid="rtl"
-          style={{ direction: 'rtl' }}
-          ref={(el) => {
-            ref.current = el;
-            if (!el) return;
-            el.scrollTo = scrollTo;
-            Object.defineProperties(el, {
-              scrollWidth: { configurable: true, get: () => contentWidth },
-              clientWidth: { configurable: true, get: () => clientWidth },
-            });
-          }}
-        />
-      );
-    }
-    const { getByTestId, rerender } = render(<Probe margin={0} />);
-    const scroller = getByTestId('rtl');
-    scroller.scrollLeft = -100;
-    fireEvent.scroll(scroller);
-    clientWidth = 150;
-    contentWidth = 440;
-    rerender(<Probe margin={40} />);
-    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: -100, top: 0, behavior: 'instant' });
-  });
+  it.each([
+    {
+      change: 'resizes',
+      extent: 600,
+      viewport: 300,
+      left: -100,
+      nextExtent: 650,
+      nextViewport: 350,
+      nextLeft: -100,
+      margin: 50,
+    },
+    {
+      change: 'clamps',
+      extent: 700,
+      viewport: 300,
+      left: -400,
+      nextExtent: 450,
+      nextViewport: 300,
+      nextLeft: -150,
+      margin: 100,
+    },
+  ])(
+    'keeps reversed scroll anchored when the browser $change before a margin update',
+    ({ extent, viewport, left, nextExtent, nextViewport, nextLeft, margin }) => {
+      const scrollTo = vi.fn();
+      let clientWidth = viewport;
+      let contentWidth = extent;
+      function Probe({ margin }: { margin: number }) {
+        const ref = useRef<HTMLDivElement>(null);
+        useOverflowOrigin(ref, { marginLeft: margin });
+        return (
+          <div
+            data-testid="rtl"
+            style={{ direction: 'rtl' }}
+            ref={(el) => {
+              ref.current = el;
+              if (!el) return;
+              el.scrollTo = scrollTo;
+              Object.defineProperties(el, {
+                scrollWidth: { configurable: true, get: () => contentWidth },
+                clientWidth: { configurable: true, get: () => clientWidth },
+              });
+            }}
+          />
+        );
+      }
+      const { getByTestId, rerender } = render(<Probe margin={0} />);
+      const scroller = getByTestId('rtl');
+      scroller.scrollLeft = left;
+      fireEvent.scroll(scroller);
+      clientWidth = nextViewport;
+      contentWidth = nextExtent;
+      scroller.scrollLeft = nextLeft;
+      rerender(<Probe margin={margin} />);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: -50, top: 0, behavior: 'instant' });
+    },
+  );
 });
 
 describe('zoomed scroll frame', () => {
