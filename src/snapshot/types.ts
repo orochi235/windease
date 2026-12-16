@@ -5,6 +5,10 @@ import type { NodeHints, NodeKind } from '../node.js';
  * One node's JSON-safe form. Capability machines are flattened to their
  * current state name and rebuilt on hydrate; `transit` is omitted entirely,
  * since a move in flight is not a state worth restoring.
+ *
+ * JSON persistence requires JSON-safe values in metadata, activity, placement,
+ * container config, and container state. A Date survives an in-memory
+ * serialize/deserialize round trip and becomes a string after JSON encoding.
  * @group Snapshots
  */
 export interface SerializedNode {

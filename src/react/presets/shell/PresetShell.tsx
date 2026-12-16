@@ -202,6 +202,11 @@ export function PresetShell({
   );
   const onClick = clickRaiseHandler(store, parentId, id);
 
+  useLayoutEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (wrapper) return registry.bind(wrapper);
+  }, [registry, wrapperRef]);
+
   // After children render and self-report, reconcile sibling order.
   const appliedSort = useRef<{
     store: typeof store;

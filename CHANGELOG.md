@@ -43,6 +43,9 @@ section below.
 
 - Headless hosts can use `frozenPaneRects` with `clipUnderBands` to keep
   exposed seam segments between individually frozen panes.
+- Strip seams honor resize locks on visible panes in nested strips. Unlocking a
+  pane also releases its inherited restriction on the outer seam after a
+  legacy snapshot migration.
 
 - Responsive reorder grips recalculate their touch-action box when their
   display changes on resize.

@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { readDropConfig } from '../container-config.js';
+import { readDropConfig, readRaiseConfig } from '../container-config.js';
 import type { AcceptPolicy } from '../dnd/DragEngine/index.js';
 import type { DropIntent } from '../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../dnd/edgeScroll.js';
@@ -52,7 +52,8 @@ import { type LayoutInfo, LayoutScope, useLayoutContext } from './LayoutContext.
 import { MeasuredContent } from './measure.js';
 import { type Chrome, NodeRenderer, resolveChrome } from './NodeRenderer.js';
 import { ParentScope } from './ParentContext.js';
-import { useStore } from './Provider.js';
+import { Context, useStore } from './Provider.js';
+import { presetPlacedPaint } from './presets/shell/SplitPreview.js';
 import { ResizeGestureContext } from './resize-gesture.js';
 import {
   type ContainerLayout,
@@ -61,6 +62,7 @@ import {
   fitFrameStyle,
   placedPaneStyle,
   settleTransition,
+  splitFrameStyles,
   useDropContainerLayout,
   useOverflowExtent,
   useOverflowOrigin,
@@ -313,6 +315,8 @@ function DeclarativeContainer({
   className,
   style,
 }: DeclarativeContainerProps) {
+  const store = useContext(Context);
+  const content = <ParentScope parentId={parentId}>{childrenProp}</ParentScope>;
   const containerStyle: CSSProperties = viewport
     ? { ...CONTAINER_BASE, width: viewport.w, height: viewport.h, ...style }
     : { ...CONTAINER_BASE, width: '100%', height: '100%', ...style };
@@ -323,11 +327,37 @@ function DeclarativeContainer({
       data-node-container={parentId}
       data-node-container-root=""
     >
-      <LayoutScope value={{ ...DECLARATIVE_LAYOUT, containerId: parentId }}>
-        <ParentScope parentId={parentId}>{childrenProp}</ParentScope>
-      </LayoutScope>
+      {store ? (
+        <DeclarativePaint parentId={parentId}>{content}</DeclarativePaint>
+      ) : (
+        <LayoutScope value={{ ...DECLARATIVE_LAYOUT, containerId: parentId }}>
+          {content}
+        </LayoutScope>
+      )}
     </div>
   );
+}
+
+function DeclarativePaint({ parentId, children }: { parentId: NodeId; children: ReactNode }) {
+  const config = useNode(parentId)?.container?.config;
+  const flowDepth = flowPaintDepth(useChildren(parentId), readRaiseConfig(config) !== undefined);
+  return (
+    <LayoutScope
+      value={{ ...DECLARATIVE_LAYOUT, containerId: parentId, ...(flowDepth ? { flowDepth } : {}) }}
+    >
+      {children}
+    </LayoutScope>
+  );
+}
+
+function flowPaintDepth(children: ReturnType<typeof useChildren>, raises: boolean) {
+  if (!raises && !children.some((child) => paintRankOf(child) !== 0)) return undefined;
+  const ranks = new Map(
+    children
+      .filter(({ lifecycle }) => lifecycle.state === 'visible')
+      .map((child) => [child.id, paintRankOf(child)]),
+  );
+  return paintDepthsFor([...ranks.keys()], (id) => ranks.get(id) ?? 0);
 }
 
 function FlowSplitPreview({
@@ -496,19 +526,21 @@ function StoreContainer({
 
   const containerCfg = (parent?.container?.config ?? {}) as { axis?: 'x' | 'y'; raise?: string };
   const firstSeen = useRef(new Map<NodeId, number>());
-  const raises = containerCfg.raise === 'click' || containerCfg.raise === 'focus';
+  const raises = readRaiseConfig(containerCfg) !== undefined;
   const dropCfg = readDropConfig(containerCfg);
   const reorderSource = useReorderSources(parentId);
   useDropIntentTarget(parentId, ref, {
     readBaseLayout: readRenderedBaseLayout,
     enabled: active,
-    ...(containerCfg.axis ? { axis: containerCfg.axis } : {}),
+    ...((!isFlow || parent?.container?.strategyId === 'flow') && containerCfg.axis
+      ? { axis: containerCfg.axis }
+      : {}),
     ...(parent?.container?.strategyId ? { strategyId: parent.container.strategyId } : {}),
     isFlow,
     stackOnDrop: stackOnDrop ?? dropCfg.stack === true,
     splitOnDrop: splitOnDrop ?? dropCfg.split === true,
     ...(dropIntent ? { dropIntent } : {}),
-    ...(dropCfg.cell === true || dropCfg.cell === 'displace'
+    ...(!isFlow && (dropCfg.cell === true || dropCfg.cell === 'displace')
       ? {
           cellAt: layout.cellAt,
           requireCell: dropCfg.fit === 'refuse' && 'all',
@@ -541,6 +573,7 @@ function StoreContainer({
   const boxExtent = scrollFrame
     ? { marginLeft: extent?.marginLeft, marginTop: extent?.marginTop }
     : extent;
+  const fitted = effectiveFit ? splitFrameStyles(style) : undefined;
   const containerStyle: CSSProperties = viewport
     ? {
         ...CONTAINER_BASE,
@@ -550,7 +583,7 @@ function StoreContainer({
         ...boxExtent,
         ...(scrollFrame ? { overflow: 'visible' } : null),
         ...viewStyle(layout.view),
-        ...(scrollFrame?.boxStyle ?? style),
+        ...(fitted?.boxStyle ?? scrollFrame?.boxStyle ?? style),
       }
     : {
         marginLeft: leadingOverflow?.marginLeft,
@@ -573,7 +606,12 @@ function StoreContainer({
         hidden
           ? { display: 'none' }
           : effectiveFit
-            ? fitFrameStyle(effectiveFit, viewport, layout.view, unclipped)
+            ? {
+                ...fitFrameStyle(effectiveFit, viewport, layout.view, unclipped),
+                direction: style?.direction,
+                writingMode: style?.writingMode,
+                ...fitted?.frameItems,
+              }
             : (scrollFrame?.frameStyle ?? { display: 'contents' })
       }
     >
@@ -646,10 +684,7 @@ function StoreContainer({
 
   // Under flow, childOrder is the on-screen order and a raise ranks the pane
   // in its placement instead, so depth comes from the ranks alone.
-  const depth =
-    isFlow && (raises || visible.some((child) => paintRankOf(child) !== 0))
-      ? paintDepthsFor(ids, (id) => paintRankOf(store.getNode(id)))
-      : undefined;
+  const depth = isFlow ? flowPaintDepth(chromeChildren, raises) : undefined;
   // Placed: keep each pane's DOM slot while raising, so the press that
   // raises a window does not move the element being pressed.
   const seen = firstSeen.current;
@@ -678,11 +713,8 @@ function StoreContainer({
               // biome-ignore lint/a11y/useKeyWithClickEvents: a click-raise is the pointer path; the keyboard path raises on focus.
               <div
                 {...source}
-                style={
-                  depth
-                    ? { ...source.style, position: 'relative', zIndex: depth.get(id) }
-                    : source.style
-                }
+                // Keep the containing block stable as the pane acquires a paint rank.
+                style={{ ...source.style, position: 'relative', zIndex: depth?.get(id) }}
                 onClick={clickRaiseHandler(store, parentId, id)}
                 data-node={id}
                 tabIndex={rovingId === id ? 0 : -1}
@@ -722,7 +754,8 @@ function StoreContainer({
     layout.isPreview,
   );
   const shadeId = splitPreviewPane(layout.placements, dropPreview, layout.isPreview);
-  const paintDepth = placedPaintDepths(layout.placements);
+  const paint = raises ? presetPlacedPaint(layout.placements, children) : undefined;
+  const paintDepth = paint?.depths ?? placedPaintDepths(layout.placements);
 
   return box(
     <>
@@ -815,7 +848,14 @@ function StoreContainer({
       })}
       <AffordanceLayer
         render={affordances}
-        affordances={layout.affordances}
+        affordances={
+          paint
+            ? layout.affordances.map((handle) => ({
+                ...handle,
+                rect: { ...handle.rect, z: paint.affordanceDepth(handle.rect.z) },
+              }))
+            : layout.affordances
+        }
         dispatch={layout.dispatchAffordance}
         store={store}
         parentId={parentId}

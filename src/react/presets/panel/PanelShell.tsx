@@ -1,4 +1,4 @@
-import { type CSSProperties, useRef, useState } from 'react';
+import { type CSSProperties, type RefObject, useState } from 'react';
 import type { NodeId } from '../../../index.js';
 import { toLayoutScroll } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
@@ -32,6 +32,7 @@ import type { PanelProps } from './Panel.js';
 
 export interface PanelShellProps extends PanelProps {
   id: NodeId;
+  elementRef: RefObject<HTMLDivElement | null>;
   measure: PresetShellProps['measure'];
   hostsLayout: boolean;
 }
@@ -47,7 +48,7 @@ export function PanelShell(props: PanelShellProps) {
   const hostsLayout =
     props.hostsLayout ||
     (!live && initialStrategy !== undefined && registry?.has(initialStrategy) === true);
-  const ref = useRef<HTMLDivElement | null>(null);
+  const ref = props.elementRef;
   const grip = useDragHandle(props.id, { enabled: props.draggable === true });
   const measuresOwnBox = props.scrollRef === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');

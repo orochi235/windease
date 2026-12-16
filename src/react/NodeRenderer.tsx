@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Node, NodeId, Store } from '../index.js';
 import { useChildren, useNode, useRootNodes } from './hooks.js';
-import { Context } from './Provider.js';
+import { Context, useStore } from './Provider.js';
 
 /** What a {@link ChromeHandler} receives: the node to render, and its
  *  already-rendered subtree when it is a container. */
@@ -76,6 +76,7 @@ export interface NodeRendererProps {
  * @group Components
  */
 export function NodeRenderer({ id, chrome }: NodeRendererProps) {
+  const store = useStore();
   const node = useNode(id);
   const children = useChildren(id);
   if (node?.lifecycle.state !== 'visible') return null;
@@ -84,7 +85,11 @@ export function NodeRenderer({ id, chrome }: NodeRendererProps) {
     : null;
   const resolved = resolveChrome(chrome, node);
   return resolved ? (
-    <ChromeSlot key={JSON.stringify([id, resolved.key])} handler={resolved.handler} node={node}>
+    <ChromeSlot
+      key={JSON.stringify([keyOf(store), id, resolved.key])}
+      handler={resolved.handler}
+      node={node}
+    >
       {subtree}
     </ChromeSlot>
   ) : null;

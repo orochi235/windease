@@ -1,4 +1,4 @@
-import { type CSSProperties, useRef, useState } from 'react';
+import { type CSSProperties, type RefObject, useRef, useState } from 'react';
 import type { NodeId } from '../../../index.js';
 import { IDENTITY_VIEW, toLayoutScroll } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
@@ -37,6 +37,7 @@ import type { ZoneProps } from './Zone.js';
 
 export type ZoneShellProps = ZoneProps & {
   id: NodeId;
+  elementRef: RefObject<HTMLDivElement | null>;
   measure: PresetShellProps['measure'];
   placesChildren: boolean;
 };
@@ -53,7 +54,7 @@ export function ZoneShell(props: ZoneShellProps) {
     (!store.getNodeTruth(props.id) &&
       initialStrategy !== undefined &&
       registry?.has(initialStrategy) === true);
-  const ref = useRef<HTMLDivElement | null>(null);
+  const ref = props.elementRef;
   const frameRef = useRef<HTMLDivElement | null>(null);
   const measuresOwnBox = props.scrollRef === undefined && props.viewport === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');

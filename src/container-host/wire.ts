@@ -1,4 +1,5 @@
 import { registerFocusStrategies } from '../focus/strategy-visibility.js';
+import { stripResizeDependency } from '../layout-node-adapter.js';
 import type { NodeId } from '../node.js';
 import { onMovesSettled, previousOrderOfReorder, reorderWasRaise } from '../store/events.js';
 import type { Store } from '../store/index.js';
@@ -172,6 +173,8 @@ export function wire(s: HostState): void {
   // stays as the backstop: anything not enumerated here is still caught,
   // just a tick late.
   const self = (e: { id: NodeId }) => e.id === s.parentId;
+  const resizeDependency = (id: NodeId | null) =>
+    id !== null && stripResizeDependency(store, s.parentId, id);
   const child = (e: { id: NodeId }) =>
     s.store.getChildrenTruth(s.parentId).some((c) => c.id === e.id);
   // An unregistered child has already left `childOrder` when its event fires.
@@ -198,7 +201,12 @@ export function wire(s: HostState): void {
   ] as const) {
     s.unsubs.push(
       store.events.on(name, (e) => {
-        if (self(e) || (s.includeChild && (child(e) || previewParticipant(e)))) invalidate(s);
+        if (
+          self(e) ||
+          resizeDependency(e.id) ||
+          (s.includeChild && (child(e) || previewParticipant(e)))
+        )
+          invalidate(s);
       }),
     );
   }
@@ -215,13 +223,23 @@ export function wire(s: HostState): void {
     'node.pinnedChanged',
     'node.metaChanged',
     'node.kindChanged',
-    'node.hintsChanged',
     'turn.frame',
   ] as const) {
     s.unsubs.push(
       store.events.on(name, (e) => (self(e) || child(e) || previewParticipant(e)) && invalidate(s)),
     );
   }
+  s.unsubs.push(
+    store.events.on('node.hintsChanged', (e) => {
+      if (
+        self(e) ||
+        child(e) ||
+        previewParticipant(e) ||
+        ('render' in e.changes && resizeDependency(e.id))
+      )
+        invalidate(s);
+    }),
+  );
   if (s.includeChild) {
     s.unsubs.push(
       store.events.on(
@@ -237,7 +255,7 @@ export function wire(s: HostState): void {
   s.unsubs.push(
     store.events.on('node.transitioned', (e) => {
       if (e.machine !== 'lifecycle') return;
-      if (self(e) || child(e) || previewParticipant(e)) invalidate(s);
+      if (self(e) || child(e) || previewParticipant(e) || resizeDependency(e.id)) invalidate(s);
     }),
   );
   s.unsubs.push(
@@ -268,14 +286,17 @@ export function wire(s: HostState): void {
         e.fromParentId === s.parentId ||
         e.toParentId === s.parentId ||
         filterChild(e.fromParentId) ||
-        filterChild(e.toParentId)
-      )
+        filterChild(e.toParentId) ||
+        resizeDependency(e.fromParentId) ||
+        resizeDependency(e.toParentId)
+      ) {
         invalidate(s);
+      }
     }),
   );
   s.unsubs.push(
     store.events.on('node.cascadeDestroyed', (e) => {
-      if (e.parentId === s.parentId) invalidate(s);
+      if (e.parentId === s.parentId || resizeDependency(e.parentId)) invalidate(s);
     }),
   );
   // A resize lock lands on a *child*, leaving the parent's reference
@@ -288,7 +309,14 @@ export function wire(s: HostState): void {
         s.preview &&
         e.from.arrange !== e.to.arrange &&
         store.getAncestorsTruth(s.parentId).some(({ id }) => id === e.id);
-      if (self(e) || child(e) || previewParticipant(e) || previewAncestorChanged) invalidate(s);
+      if (
+        self(e) ||
+        child(e) ||
+        previewParticipant(e) ||
+        previewAncestorChanged ||
+        (e.from.resize !== e.to.resize && resizeDependency(e.id))
+      )
+        invalidate(s);
     }),
   );
 }

@@ -90,7 +90,7 @@ export function Zone({ fit, ...props }: ZoneProps) {
     }
   };
   const { reconcile, reconcileLock } = usePresetReconciler(props);
-  const { id } = useNodeBinding({
+  const { id, elementRef } = useNodeBinding({
     ...defined({
       id: props.id,
       parentId: props.parentId,
@@ -174,6 +174,7 @@ export function Zone({ fit, ...props }: ZoneProps) {
       {...props}
       {...(props.viewport && fit ? { fit } : {})}
       id={id}
+      elementRef={elementRef}
       measure={measure}
       placesChildren={canProvideLayout}
     />

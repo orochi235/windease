@@ -179,7 +179,7 @@ function CustomAffordance({
   return render({
     ...args,
     dispatch: (...event) => {
-      if (mounted.current) dispatch(...event);
+      if (mounted.current) return dispatch(...event);
     },
     ...(reveal
       ? {
@@ -328,12 +328,11 @@ export function AffordanceLayer({
             ? dispatch
             : (event, ...rest) => {
                 if (event.kind !== 'drag' || !event.payload.point) {
-                  dispatch(event, ...rest);
-                  return;
+                  return dispatch(event, ...rest);
                 }
                 const point = event.payload.point;
                 const { x, y } = point;
-                dispatch(
+                return dispatch(
                   {
                     ...event,
                     payload: {

@@ -176,6 +176,134 @@ describe('serialize / deserialize — v4 round-trip', () => {
     },
   );
 
+  it.each(['hydrate', 'graft'] as const)(
+    '%s skips a saved subtree whose ID its registration listener claims',
+    (operation) => {
+      const source = buildSampleStore();
+      const root = asNodeId('z');
+      const occupied = asNodeId('p2');
+      const target = new Store();
+      const destination = asNodeId('destination');
+      if (operation === 'graft')
+        target.registerNode(
+          createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+        );
+      const replacement = createNode({ id: occupied, parentId: root, meta: { listener: true } });
+      target.events.on('node.registered', ({ id }) => {
+        if (id === root) target.registerNode(replacement);
+      });
+
+      if (operation === 'graft') graft(target, serialize(source, { root }), destination);
+      else deserialize(target, serialize(source));
+
+      expect(target.getNodeTruth(occupied)?.meta).toEqual({ listener: true });
+      expect(target.getNodeTruth(asNodeId('leaf'))).toBeUndefined();
+      expect(target.getNodeTruth(asNodeId('p1'))).toBeDefined();
+    },
+  );
+
+  it.each(['hydrate', 'graft'] as const)(
+    '%s skips saved children when a listener reinstalls the parent container',
+    (operation) => {
+      const source = buildSampleStore();
+      const root = asNodeId('z');
+      const target = new Store();
+      const destination = asNodeId('destination');
+      if (operation === 'graft')
+        target.registerNode(
+          createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+        );
+      target.events.on('node.registered', ({ id }) => {
+        if (id !== root) return;
+        target.removeContainer(root);
+        target.ensureContainer(root, 'grid', {});
+      });
+
+      if (operation === 'graft') graft(target, serialize(source, { root }), destination);
+      else deserialize(target, serialize(source));
+
+      expect(target.getNodeTruth(root)?.container).toMatchObject({
+        strategyId: 'grid',
+        childOrder: [],
+      });
+      expect(target.getNodeTruth(asNodeId('p1'))).toBeUndefined();
+    },
+  );
+
+  it('ignores destroyed links left in legacy snapshots and rejects them in v5', () => {
+    const source = buildSampleStore();
+    const snapshot = serialize(source);
+    snapshot.rootIds.push('missing-root');
+    snapshot.focusedId = 'missing-child';
+    snapshot.nodes.find(({ id }) => id === 'z')?.container?.childOrder.push('missing-child');
+
+    const restored = deserialize({ ...snapshot, version: 4 });
+    expect(restored.rootIdsTruth).toEqual(['z']);
+    expect(restored.getNodeTruth(asNodeId('z'))?.container?.childOrder).toEqual(['p1', 'p2']);
+    expect(() => deserialize(snapshot)).toThrow(InvariantViolationError);
+  });
+
+  it('preserves the active tab selected by a hydration observer', () => {
+    const source = buildSampleStore();
+    const root = asNodeId('z');
+    const first = asNodeId('p1');
+    source.updateContainerConfig(root, { show: 'dropped' });
+    const target = new Store();
+    target.events.on('node.registered', ({ id }) => {
+      if (id === first) target.setActiveChild(root, first);
+    });
+
+    deserialize(target, serialize(source));
+
+    expect(target.getContainerView(root)?.config).toMatchObject({ activeId: first });
+  });
+
+  it('preserves observer focus when the saved focused node has been replaced', () => {
+    const source = buildSampleStore();
+    const root = asNodeId('z');
+    const first = asNodeId('p1');
+    const savedFocus = asNodeId('p2');
+    source.focusNode(savedFocus);
+    const target = new Store();
+    const replacement = createNode({ id: savedFocus, parentId: root, focus: true });
+    let handled = false;
+    target.events.on('node.registered', ({ id }) => {
+      if (id !== savedFocus || handled) return;
+      handled = true;
+      target.unregisterNode(id);
+      target.registerNode(replacement);
+      target.focusNode(first);
+    });
+
+    deserialize(target, serialize(source));
+
+    expect(target.focusedIdTruth).toBe(first);
+  });
+
+  it('hydrates a deeply nested snapshot without using the call stack as traversal state', () => {
+    const depth = 4500;
+    const nodes: SerializedNode[] = Array.from({ length: depth }, (_, index) => ({
+      id: String(index),
+      lifecycle: 'visible',
+      ...(index === 0 ? {} : { membership: { parentId: String(index - 1), placement: {} } }),
+      ...(index < depth - 1
+        ? {
+            container: {
+              strategyId: 'strip',
+              config: {},
+              childOrder: [String(index + 1)],
+              allowsPinning: true,
+            },
+          }
+        : {}),
+    }));
+    const restored = deserialize({ version: 5, rootIds: ['0'], focusedId: null, nodes });
+    expect(restored.nodesTruth.size).toBe(depth);
+    expect(restored.getNodeTruth(asNodeId(String(depth - 1)))?.membership?.parentId).toBe(
+      String(depth - 2),
+    );
+  });
+
   it('hydrates child-first records for an admitted extra root in place', () => {
     const root = 'extra';
     const child = 'child';
@@ -1244,9 +1372,19 @@ describe('v4 → v5 split migration', () => {
     } as never);
 
     const children = store.getContainerView(asNodeId('z'))?.childOrder ?? [];
-    expect(store.getNode(children[1]!)?.lock).toEqual({ resize: true });
-    expect(store.getNode(asNodeId('a'))?.lock).toBeUndefined();
-    expect(store.getNode(asNodeId('c'))?.lock).toBeUndefined();
+    expect(store.getNode(children[1]!)?.lock).toBeUndefined();
+    const host = new ContainerHost(
+      store,
+      asNodeId('z'),
+      new Map([['strip', stripStrategy as never]]),
+    );
+    host.setViewport({ w: 800, h: 400 });
+    const resize = () => host.layout().affordances.find(({ id }) => id === 'resize-x-a');
+    expect(resize()?.affects).toEqual(['a']);
+    expect(resize()?.bounds?.atMax).toBe(true);
+    store.setLock(asNodeId('b'), {});
+    expect(resize()?.bounds?.atMax).toBe(false);
+    host.destroy();
   });
 
   it('keeps nested pane width floors and caps at the migrated outer seam', () => {
@@ -1262,8 +1400,8 @@ describe('v4 → v5 split migration', () => {
     const root = asNodeId('z');
     const nested = asNodeId('z:s1');
     expect(store.getNodeTruth(nested)?.hints).toMatchObject({
-      minSize: { w: 200, h: 40 },
-      maxSize: { w: 280, h: 400 },
+      minSize: { w: 200, h: 44 },
+      maxSize: { w: 280, h: 404 },
     });
     const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
     host.setViewport({ w: 800, h: 160 });
