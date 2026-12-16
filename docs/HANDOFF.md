@@ -144,10 +144,10 @@ pass `--config .skulkr/config.mjs` literally.
 ## Approved: split warp.ts and five more large files (2026-12-15)
 
 Mike approved (2026-12-15): land each file's queued fixes first, then split it. Files and the scour area
-that covers each: `src/layout/warp.ts` 1,596 lines (`layout.strip-zoom`), `split.ts` 1,052
+that covers each: `src/layout/warp.ts` 1,596 lines (`layout.warp`, was `layout.strip-zoom`), `split.ts` 1,052
 (`core.split-snapshot`), `tear.ts` 1,026 (`core.tear-testkit`), `react/useContainerLayout.ts` 888
 (`react.workspace-focus`), `react/Container.tsx` 831 (`react.container`), `layout/page.ts` 804
-(`layout.pack-page`). Every one had fixes running or queued; `scour bump ... --fix` put strip-zoom,
+(`layout.pack-page`). Every one had fixes running or queued; `scour bump ... --fix` put warp,
 tear-testkit, and split-snapshot at the head of the fix queue. Split a file once its area shows nothing
 open or in flight in `scour fix ls`. warp's plan: `src/layout/warp/` with `options.ts` (finiteOr/clamp01),
 `map-result.ts` (mapResult, seam/channel mapping, splitGridSeams, mappedSticky), `tilt.ts`, `swell.ts`,
