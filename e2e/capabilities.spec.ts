@@ -400,7 +400,7 @@ test.describe('scrolling containers', () => {
     await page.mouse.up();
   });
 
-  test('a scrolled pane reports where it is, not where it was placed', async ({ page }) => {
+  test('keyboard navigation follows neighboring panes after scrolling', async ({ page }) => {
     await openStory(page, 'scrolling--scroll-aware-navigation');
     const pane = page.locator('[data-node="pane-1"]');
     const before = await settledBox(pane);
@@ -410,5 +410,9 @@ test.describe('scrolling containers', () => {
     await expect
       .poll(async () => Math.round((await boxOf(pane)).y))
       .toBeLessThan(Math.round(before.y));
+    const fourth = page.locator('[data-node="pane-4"]');
+    await fourth.click();
+    await fourth.press('ArrowDown');
+    await expect(page.locator('[data-node="pane-5"]')).toBeFocused();
   });
 });
