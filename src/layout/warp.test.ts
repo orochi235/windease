@@ -1150,7 +1150,7 @@ describe('warp inverts the motion of an affordance', () => {
       return { items, container, options, state: desktop.initialState(items, options) };
     };
     const layout = strategy.layout(input());
-    const affordance = layout.affordances.find(({ id }) => id === 'desktop-resize:n:window')!;
+    const affordance = layout.affordances.find(({ id }) => id === 'desktop:resize:n:window')!;
     const { x, y, w, h } = affordance.rect;
     const point = { x: x + w / 2, y: y + h / 2 - 20 };
     dispatchStrategyAffordance(strategy, {

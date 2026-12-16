@@ -459,6 +459,7 @@ export interface Camera {
 const SPLIT_GRID_SEAMS = Symbol('splitGridSeams');
 const FLAT_TRACK_SEAM = Symbol('flatTrackSeam');
 const INVERT_TRANSLATION = Symbol('invertTranslation');
+const SWELL_AXIS = Symbol('swellAxis');
 interface TranslatingPass extends Pass {
   [INVERT_TRANSLATION](
     point: Point,
@@ -758,9 +759,10 @@ function swellMainInverse(u: number, field: Field): number {
  */
 export function swell(options: SwellOptions = {}): Pass {
   const at = (point: Point, field: Field) => (field.axis === 'x' ? point.x : point.y);
-  const pass: TranslatingPass = {
+  const pass: TranslatingPass & { [SWELL_AXIS](args: PassArgs): 'x' | 'y' | undefined } = {
     name: 'swell',
     moves: true,
+    [SWELL_AXIS]: (args) => fieldOf(options, args)?.axis,
     configSpec: { reach: 'number', gain: 'number', lift: 'number', swellAxis: ['x', 'y'] },
     apply(result, args) {
       const field = fieldOf(options, args);
@@ -1261,26 +1263,38 @@ export function warp<TState, TMeta = unknown>(
     drawn: Affordance | undefined,
     frames: WarpFrames | undefined,
   ): LayoutEvent => {
-    const dx = flat.payload.dx;
     const screenPoint = screen.payload.point;
     if (
-      !(strategy.dispatchAffordance === dispatchStrip) ||
+      strategy.dispatchAffordance !== dispatchStrip ||
       !drawn ||
       !frames ||
-      drawn.kind !== 'resize-x' ||
-      !dx ||
+      (drawn.kind !== 'resize-x' && drawn.kind !== 'resize-y') ||
       !screenPoint ||
-      screen.kind !== 'drag' ||
-      !passes.some((pass) => (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(input))
+      screen.kind !== 'drag'
     )
       return flat;
-
+    const axis = drawn.kind === 'resize-x' ? 'x' : 'y';
+    const extent = axis === 'x' ? 'w' : 'h';
+    const deltaKey = axis === 'x' ? 'dx' : 'dy';
+    const change = flat.payload[deltaKey];
+    if (!change) return flat;
     const child = input.items.find(({ id }) => id === drawn.childId);
-    if (child?.hints?.aspect === undefined) return flat;
-    const center = (rect: Rect) => rect.x + rect.w / 2;
-    const target = screenPoint.x - (screen.payload.grabOffset?.x ?? 0);
+    const changingDepth =
+      axis === 'x' &&
+      child?.hints?.aspect !== undefined &&
+      passes.some((pass) => (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(input));
+    const crossSwell = passes.some(
+      (pass: Pass & { [SWELL_AXIS]?: (args: PassArgs) => 'x' | 'y' | undefined }) => {
+        const swellAxis = pass[SWELL_AXIS]?.(input);
+        return swellAxis !== undefined && swellAxis !== axis;
+      },
+    );
+    if (!changingDepth && !crossSwell) return flat;
+
+    const center = (rect: Rect) => rect[axis] + rect[extent] / 2;
+    const target = screenPoint[axis] - (screen.payload.grabOffset?.[axis] ?? 0);
     const start = center(drawn.rect);
-    if ((target - start) * dx <= 0) return flat;
+    if ((target - start) * change <= 0) return flat;
 
     const trialAt = (delta: number): LayoutEvent => {
       const { point } = flat.payload;
@@ -1288,8 +1302,8 @@ export function warp<TState, TMeta = unknown>(
         ...flat,
         payload: {
           ...flat.payload,
-          dx: delta,
-          ...(point ? { point: { ...point, x: point.x + delta - dx } } : {}),
+          [deltaKey]: delta,
+          ...(point ? { point: { ...point, [axis]: point[axis] + delta - change } } : {}),
         },
       };
     };
@@ -1317,10 +1331,10 @@ export function warp<TState, TMeta = unknown>(
 
     // A resize can change the pane's depth and thus the scale of its seam.
     // Try placement proposals in the pure strip dispatcher before committing one.
-    let best = dx;
+    let best = change;
     let error = Infinity;
     let previous = { delta: 0, position: start };
-    let delta = dx;
+    let delta = change;
     for (let trial = 0; trial < 8; trial++) {
       const position = projectAt(delta);
       const miss = Math.abs(target - position);
@@ -1331,7 +1345,7 @@ export function warp<TState, TMeta = unknown>(
       const travel = position - previous.position;
       if (miss <= 1e-5 || Math.abs(travel) <= 1e-8) break;
       const next = delta + ((target - position) * (delta - previous.delta)) / travel;
-      if (!Number.isFinite(next) || next * dx <= 0) break;
+      if (!Number.isFinite(next) || next * change <= 0) break;
       previous = { delta, position };
       delta = next;
     }
