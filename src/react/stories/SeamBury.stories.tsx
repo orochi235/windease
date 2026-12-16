@@ -115,9 +115,9 @@ export const DestroyOnOvershoot: Story = () => {
         <div className="sj-prose">
           <p>
             Drag the seam between <b>Editor</b> and <b>Preview</b> to the right. Preview shrinks to
-            its 80px floor and the seam stops — keep pushing another 24px and the gesture arms:
+            its 80px floor and the seam stops — push more than 24px beyond it and the gesture arms:
             Preview is hatched and the seam thickens. Release there and Preview is closed. Back off
-            under 24px, or press <kbd>Escape</kbd> mid-drag, and nothing is destroyed.
+            to 24px or less, or press <kbd>Escape</kbd> mid-drag, and nothing is destroyed.
           </p>
           <p>
             From the keyboard: <kbd>Tab</kbd> to a seam, then <kbd>→</kbd> past the floor until it
@@ -125,8 +125,8 @@ export const DestroyOnOvershoot: Story = () => {
             <kbd>End</kbd> goes to the far edge without ever arming.
           </p>
           <p>
-            <b>Console</b> is destroy-locked, so the seam to its left resizes normally and refuses
-            to arm however far it is pushed.
+            <b>Console</b> is destroy-locked, so pushing the seam on its left toward Console stops
+            at the floor. Pushing the same seam toward Preview can still close Preview.
           </p>
         </div>
       </StrategyRegistryProvider>
@@ -248,8 +248,9 @@ export const HideOnOvershoot: Story = () => {
         <div className="sj-prose">
           <p>
             Drag the seam right of <b>Sidebar</b> to the left. Sidebar stops at its {HIDE_MIN_W}px
-            floor; push another 24px and it arms, and releasing hides it. Editor takes the space.
-            Press <b>Show Sidebar</b> and it comes back at the width it had before the drag.
+            floor. Push more than 24px beyond it to arm the gesture, then release to hide it. Editor
+            takes the space. Press <b>Show Sidebar</b> and it comes back at the width it had before
+            the drag.
           </p>
           <p>
             From the keyboard: <kbd>Tab</kbd> to the seam, <kbd>←</kbd> past the floor until it

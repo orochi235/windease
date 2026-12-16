@@ -72,6 +72,17 @@ test.describe("touchScroll: 'hold' — a phone list", () => {
     await expect.poll(() => order(page)).toEqual(['alpha', 'bravo', 'charlie', 'delta']);
   });
 
+  test('scrolling to the end reveals the final full-height song', async ({ page }) => {
+    await openStory(page, STORY);
+    const last = page.getByTestId('song-papa');
+    await expect(last).not.toBeInViewport();
+    await page.getByTestId('phone').evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect(last).toBeInViewport({ ratio: 0.95 });
+    expect((await settledBox(last)).h).toBe(44);
+  });
+
   test('a press held still picks the row up, and the slide reorders it', async ({ page }) => {
     await openStory(page, STORY);
     await expect.poll(() => order(page)).toEqual(['alpha', 'bravo', 'charlie', 'delta']);

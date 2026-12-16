@@ -59,19 +59,18 @@ export const SplitAndUnsplit: Story = () => {
   // The store has no id generator, so a consumer mints its own. A counter is
   // all it takes; the ids just have to be unique and stable.
   const counter = useRef(1);
-  const [lastGroup, setLastGroup] = useState<NodeId | null>(null);
+  const groups = useRef<NodeId[]>([]);
   const [strict, setStrict] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   /** Runs one split, showing a strict refusal instead of throwing it at React. */
-  const attempt = (run: () => void): boolean => {
+  const attempt = (groupId: NodeId, run: () => void) => {
     try {
       run();
+      if (store.getNodeTruth(groupId)?.container) groups.current.push(groupId);
       setRefused(null);
-      return true;
     } catch (e) {
       if (!(e instanceof NoSpaceError)) throw e;
       setRefused(e.message);
-      return false;
     }
   };
   const strictOf = (id: NodeId) => (strict ? { strict: strictFor(id) } : {});
@@ -89,10 +88,11 @@ export const SplitAndUnsplit: Story = () => {
 
   const splitX = () => {
     const id = target();
-    attempt(() =>
+    const groupId = mintGroup();
+    attempt(groupId, () =>
       store.split(id, {
         direction: 'x',
-        groupId: mintGroup(),
+        groupId,
         newIds: [mintPanel()],
         ...strictOf(id),
       }),
@@ -101,16 +101,15 @@ export const SplitAndUnsplit: Story = () => {
   const splitY = () => {
     const id = target();
     const groupId = mintGroup();
-    const done = attempt(() =>
+    attempt(groupId, () =>
       store.split(id, { direction: 'y', groupId, newIds: [mintPanel()], ...strictOf(id) }),
     );
-    if (done) setLastGroup(groupId);
   };
   const splitBoth = () => {
     const id = target();
     const groupId = mintGroup();
     const cols = [asNodeId(`${groupId}-c0`), asNodeId(`${groupId}-c1`)];
-    const done = attempt(() =>
+    attempt(groupId, () =>
       store.split(id, {
         direction: 'both',
         into: [2, 2],
@@ -119,12 +118,11 @@ export const SplitAndUnsplit: Story = () => {
         ...strictOf(id),
       }),
     );
-    if (done) setLastGroup(groupId);
   };
   const splitGrid = () => {
     const id = target();
     const groupId = mintGroup();
-    const done = attempt(() =>
+    attempt(groupId, () =>
       store.split(id, {
         direction: 'grid',
         into: 4,
@@ -134,11 +132,14 @@ export const SplitAndUnsplit: Story = () => {
         ...strictOf(id),
       }),
     );
-    if (done) setLastGroup(groupId);
   };
   const unsplit = () => {
-    if (lastGroup && store.getNode(lastGroup)) store.unsplit(lastGroup);
-    setLastGroup(null);
+    for (let id = groups.current.pop(); id !== undefined; id = groups.current.pop()) {
+      if (!store.getNodeTruth(id)?.container) continue;
+      store.unsplit(id);
+      setRefused(null);
+      break;
+    }
   };
 
   const chrome: ChromeMap = useMemo(

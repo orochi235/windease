@@ -8,12 +8,14 @@ import {
   deserialize,
   desktopStrategy,
   type NodeId,
+  type PlacementCommit,
   Store,
   serialize,
   stripStrategy,
 } from '../index.js';
 import { hitArea } from './affordance-hit.js';
 import { type ChromeMap, Container } from './index.js';
+import { LayoutScope } from './LayoutContext.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -467,6 +469,67 @@ describe('controlled placement in the declarative path', () => {
 });
 
 describe('placement control registration', () => {
+  it('keeps the explicit parent controlled in a custom scope when a second view mounts', () => {
+    const store = new Store();
+    store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: CONFIG } }));
+    store.showNode(Z);
+    const handlers = new Map<NodeId, PlacementCommit>();
+    const onPlacementChange = vi.fn();
+    const layout = {
+      containerId: Z,
+      placements: new Map(),
+      unplaced: [],
+      settleMs: 0,
+      registerPlacementControl(id: NodeId, handler: PlacementCommit) {
+        handlers.set(id, handler);
+        return () => {
+          handlers.delete(id);
+        };
+      },
+    };
+    const strategies = { strip: stripStrategy as never };
+    const tree = (second: boolean) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={strategies}>
+          <LayoutScope value={layout}>
+            <Panel id={A} parentId={Z} onPlacementChange={onPlacementChange} />
+          </LayoutScope>
+          {second && <Container parentId={Z} viewport={{ w: 200, h: 400 }} />}
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { rerender } = render(tree(false));
+    const custom = handlers.get(A);
+    expect(custom).toBeDefined();
+    rerender(tree(true));
+    expect(handlers.get(A)).toBe(custom);
+    const proposal = { size: { h: 108 } };
+    const change = { parentId: Z, affordanceId: 'custom-gutter' };
+    custom?.(proposal, change);
+    expect(onPlacementChange).toHaveBeenCalledWith(proposal, change);
+  });
+
+  it('clears a controlled placement declaration while keeping unrelated store fields', () => {
+    const store = new Store();
+    const onPlacementChange = vi.fn();
+    const tree = (height: number | undefined) => (
+      <Provider store={store}>
+        <Zone id={Z} hints={{ render: 'flow' }}>
+          <Panel
+            id={A}
+            {...(height !== undefined ? { placement: { size: { h: height } } } : {})}
+            onPlacementChange={onPlacementChange}
+          />
+        </Zone>
+      </Provider>
+    );
+    const { rerender } = render(tree(100));
+    act(() => store.patchPlacement(A, { x: 9 }));
+    expect(sizeH(store, A)).toBe(100);
+    rerender(tree(undefined));
+    expect(store.getPlacement(A)).toEqual({ x: 9 });
+  });
+
   it('does not re-register on every render for an inline handler', () => {
     // An inline arrow is a new function each render; depending on its identity
     // would tear the control down and rebuild it on every one.

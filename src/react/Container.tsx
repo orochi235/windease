@@ -49,7 +49,12 @@ import { GeometryOwnership } from './focus/useGeometrySource.js';
 import { usePublishGeometry } from './focus/usePublishGeometry.js';
 import { useChildren, useFocusedNode, useNode } from './hooks.js';
 import { type LayoutInfo, LayoutScope, useLayoutContext } from './LayoutContext.js';
-import { MeasuredContent } from './measure.js';
+import {
+  MeasuredContent,
+  type PlacedMeasureWidth,
+  unplacedMeasureStyle,
+  unplacedMeasureWidth,
+} from './measure.js';
 import { type Chrome, NodeRenderer, resolveChrome } from './NodeRenderer.js';
 import { ParentScope } from './ParentContext.js';
 import { Context, useStore } from './Provider.js';
@@ -478,24 +483,23 @@ function StoreContainer({
     }
     return placed;
   }, [chromeChildren, layout.placements]);
-  const contentWidths = useRef<{ parent: NodeId; widths: ReadonlyMap<NodeId, number> } | undefined>(
-    undefined,
-  );
+  const contentWidths = useRef<
+    { parent: NodeId; widths: ReadonlyMap<NodeId, PlacedMeasureWidth> } | undefined
+  >(undefined);
   useLayoutEffect(() => {
     const prior = contentWidths.current;
-    const widths = new Map<NodeId, number>();
+    const widths = new Map<NodeId, PlacedMeasureWidth>();
     for (const child of chromeChildren) {
       const sizing = child.hints?.sizing;
       if (sizing?.h !== 'content' || sizing.w === 'content') continue;
       const rect = layout.placements.get(child.id);
-      const w =
-        rect?.turn?.w ??
-        rect?.w ??
-        (prior?.parent === parentId ? prior.widths.get(child.id) : undefined);
-      if (w !== undefined) widths.set(child.id, w);
+      const w = rect?.turn?.w ?? rect?.w;
+      const previous = prior?.parent === parentId ? prior.widths.get(child.id) : undefined;
+      if (w !== undefined) widths.set(child.id, { width: w, viewportWidth: layout.viewport?.w });
+      else if (previous) widths.set(child.id, previous);
     }
     contentWidths.current = { parent: parentId, widths };
-  }, [chromeChildren, layout.placements, parentId]);
+  }, [chromeChildren, layout.placements, layout.viewport?.w, parentId]);
   const geometryOwner = usePublishGeometry(
     parentId,
     ref,
@@ -815,14 +819,15 @@ function StoreContainer({
         if (!placement) {
           const prior = contentWidths.current;
           const priorWidth = prior?.parent === parentId ? prior.widths.get(id) : undefined;
-          Object.assign(childStyle, {
-            left: -100000,
-            width: sizing?.w === 'content' ? 'auto' : (priorWidth ?? layout.viewport?.w),
-            height: 'auto',
-            visibility: 'hidden',
-            pointerEvents: 'none',
-            transition: undefined,
-          });
+          Object.assign(
+            childStyle,
+            unplacedMeasureStyle(
+              sizing?.w === 'content'
+                ? 'auto'
+                : unplacedMeasureWidth(priorWidth, layout.viewport?.w),
+            ),
+            { transition: undefined },
+          );
         }
         if (!isReal) {
           return withShade(<div style={childStyle} data-node={id} data-preview-source="true" />);

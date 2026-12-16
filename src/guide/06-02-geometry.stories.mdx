@@ -39,10 +39,11 @@ takes the number, it does not go and get it.
 
 ## One coordinate space
 
-Every container's rects compose into a single space, including nested ones and
-scrolled ones — which is why a `scrollRef` matters for navigation and not just
-for scrolling
-([2.8](/?story=guide--02-layout--2-08-telling-windease-where-the-scroll-got-to)).
+Every container's rects compose into a single space. If an outer wrapper scrolls
+the whole container, measuring its on-screen origin already captures that movement.
+Pass `scrollRef` when a container's content scrolls within its own box so focus
+geometry can include the offset. See
+[2.8 Telling Windease where the scroll got to](/?story=guide--02-layout--2-08-telling-windease-where-the-scroll-got-to).
 
 <ScrollAwareNavigation />
 

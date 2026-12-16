@@ -83,7 +83,7 @@ export function PanelShell(props: PanelShellProps) {
       ? { ...geometry, unplaced: [...new Set([...geometry.unplaced, ...undrawn])] }
       : geometry,
     props.scrollRef,
-    hostsLayout,
+    hostsLayout || (ownsChildren && undrawn.length > 0),
   );
   useScrollOffset(props.scrollRef, layout.observeScroll);
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(

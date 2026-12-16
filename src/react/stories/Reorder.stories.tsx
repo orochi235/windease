@@ -200,7 +200,14 @@ function makePhoneStore(): Store {
       id: PHONE,
       container: {
         strategyId: 'strip',
-        config: { axis: 'y', defaultItemSize: 44, gap: 4, reorder: true, touchScroll: 'hold' },
+        config: {
+          axis: 'y',
+          defaultItemSize: 44,
+          gap: 4,
+          overflowMode: 'scroll',
+          reorder: true,
+          touchScroll: 'hold',
+        },
       },
     }),
   );
@@ -252,9 +259,7 @@ export const TouchHold: Story = () => {
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider touchHold={{ delay }}>
           <div className="ro-phone" data-testid="phone" ref={scrollRef}>
-            <div className="ro-phone__content">
-              <Container parentId={PHONE} chrome={chrome} scrollRef={scrollRef} />
-            </div>
+            <Container parentId={PHONE} chrome={chrome} scrollRef={scrollRef} />
           </div>
           <label className="ro-hint">
             <code>touchScroll</code>{' '}

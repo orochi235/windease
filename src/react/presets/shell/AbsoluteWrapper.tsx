@@ -5,6 +5,11 @@ import { buryArmed } from '../../affordance-hit.js';
 import { useReorderSources } from '../../dnd/useReorderSources.js';
 import { useFocusBinding, usePaneFocusScope } from '../../focus/FocusProvider.js';
 import { useLayoutContext } from '../../LayoutContext.js';
+import {
+  type PlacedMeasureWidth,
+  unplacedMeasureStyle,
+  unplacedMeasureWidth,
+} from '../../measure.js';
 import { placedPaneStyle, settleTransition } from '../../useContainerLayout.js';
 
 /** Absolute-positioned box that places its child at the strategy-computed
@@ -55,11 +60,15 @@ export function AbsoluteWrapper({
   const { settleMs, sticky, scroll, viewport, placedDepth, splitShade } = useLayoutContext();
   const wrapperRef = useRef<HTMLDivElement>(null);
   usePaneFocusScope(wrapperRef, useFocusBinding());
-  const lastWidth = useRef<{ parent: NodeId | undefined; width: number } | undefined>(undefined);
+  const lastWidth = useRef<({ parent: NodeId | undefined } & PlacedMeasureWidth) | undefined>(
+    undefined,
+  );
   const placedWidth = placed?.turn?.w ?? placed?.w;
   useLayoutEffect(() => {
-    if (placedWidth !== undefined) lastWidth.current = { parent: parentId, width: placedWidth };
-  }, [parentId, placedWidth]);
+    if (placedWidth !== undefined) {
+      lastWidth.current = { parent: parentId, width: placedWidth, viewportWidth: viewport?.w };
+    }
+  }, [parentId, placedWidth, viewport?.w]);
   // Only an imperative child's box is its chrome; a preset's shell is its own source.
   const reorderSource = useReorderSources(nodeId !== undefined ? parentId : undefined)(selfId);
   const reorderRef = reorderSource.ref;
@@ -90,13 +99,9 @@ export function AbsoluteWrapper({
     const width =
       measureUnplaced === 'width'
         ? 'auto'
-        : ((prior?.parent === parentId ? prior?.width : undefined) ?? viewport?.w);
+        : unplacedMeasureWidth(prior?.parent === parentId ? prior : undefined, viewport?.w);
     box = (
-      <div
-        inert
-        aria-hidden="true"
-        style={{ position: 'absolute', left: -100000, top: 0, width, visibility: 'hidden' }}
-      >
+      <div inert aria-hidden="true" style={unplacedMeasureStyle(width)}>
         {children}
       </div>
     );
@@ -110,7 +115,7 @@ export function AbsoluteWrapper({
   } else {
     const style: CSSProperties = rect ? placedPaneStyle(rect) : { order: flowOrder };
     const depth = placedDepth?.get(selfId);
-    if (rect && (depth !== undefined || rect.z !== 0)) style.zIndex = depth ?? Math.round(rect.z);
+    if (rect) style.zIndex = depth ?? Math.round(rect.z);
     if (!rect && flowDepth !== undefined) {
       style.position = 'relative';
       style.zIndex = flowDepth;
