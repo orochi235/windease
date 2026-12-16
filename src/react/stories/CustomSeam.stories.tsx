@@ -10,6 +10,7 @@ import {
   useRef,
 } from 'react';
 import {
+  type Affordance,
   accessibleName,
   asNodeId,
   cancelOnEscape,
@@ -93,47 +94,110 @@ function makeStore(): Store {
  */
 function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
   const store = useStore();
-  const bury = affordance.bury;
   const bounds = affordance.bounds;
   const paneIds = affordance.affects ?? (affordance.childId ? [affordance.childId] : []);
   const paneNames = paneIds.map((id) => accessibleName(store, id as NodeId));
   const label =
     affordance.name ?? (paneNames.length ? `resize ${paneNames.join(' and ')}` : 'resize');
+  const gripRef = useRef<HTMLDivElement>(null);
   const overshoot = useRef(0);
+  const finalResize = useRef(false);
   const pointer = useRef<{ id: number; x: number; grip: HTMLDivElement } | null>(null);
   const unbind = useRef<(() => void) | null>(null);
+  const send = (
+    dx: number,
+    written?: Set<NodeId>,
+    permits?: (live: Affordance | undefined) => boolean,
+  ) =>
+    dispatch(
+      { affordanceId: affordance.id, kind: 'drag', payload: { dx, dy: 0 } },
+      written,
+      undefined,
+      permits,
+    );
+  const readLiveSeam = () => {
+    let seam: Affordance | undefined;
+    send(0, undefined, (live) => {
+      seam = live;
+      return false;
+    });
+    return seam;
+  };
   const [gesture, { active, armed, message }] = useGesture<NodeId>({
     name: `grip ${affordance.id}`,
     permits: (id) => destroyBlockedBy(store, id) === null,
-    commit: (victim) => commitBury(store, affordance, victim),
+    commit: (victim) => {
+      const seam = readLiveSeam();
+      if (
+        !seam?.bounds ||
+        seam.bounds.atMin === seam.bounds.atMax ||
+        !(
+          (seam.bounds.atMin && seam.bury?.atMin === victim) ||
+          (seam.bounds.atMax && seam.bury?.atMax === victim)
+        )
+      )
+        return;
+      const grip = gripRef.current;
+      const doc = grip?.ownerDocument;
+      const parent = grip?.parentElement;
+      const seams = parent ? [...parent.querySelectorAll<HTMLElement>('[data-grip]')] : [];
+      const index = grip ? seams.indexOf(grip) : -1;
+      const handoff = index >= 0 && doc?.activeElement === grip && seam.childId === victim;
+      commitBury(store, seam, victim);
+      if (handoff && doc) {
+        doc.defaultView?.requestAnimationFrame(() => {
+          if (grip?.isConnected || doc.activeElement !== doc.body) return;
+          const neighbor = [...seams.slice(index + 1), ...seams.slice(0, index).reverse()].find(
+            (handle) => handle.isConnected,
+          );
+          neighbor?.focus({ preventScroll: true });
+        });
+      }
+    },
     describe: (victim) => `${accessibleName(store, victim)} will close`,
     onArm,
     onEnd: () => {
-      onActive(false);
-      overshoot.current = 0;
       const drag = pointer.current;
       pointer.current = null;
+      onActive(false, finalResize.current);
+      finalResize.current = false;
+      overshoot.current = 0;
       unbind.current?.();
       unbind.current = null;
       if (drag?.grip.hasPointerCapture(drag.id)) drag.grip.releasePointerCapture(drag.id);
     },
   });
-  const move = (dx: number, pointer = false) => {
-    dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy: 0 } });
-    if (!bury || !bounds) return;
-    const travel = pointer ? affordance.buryTravel : undefined;
+  const move = (dx: number, isPointer = false, isFinal = false) => {
+    const written = isFinal ? new Set<NodeId>() : undefined;
+    const captured: { before?: Affordance | undefined } = {};
+    send(dx, written, (live) => {
+      captured.before = live;
+      return live?.kind === affordance.kind;
+    });
+    if (written?.size) finalResize.current = true;
+
+    const { before } = captured;
+    const bury = before?.bury;
+    const liveBounds = before?.bounds;
+    if (!before || !bury || !liveBounds) {
+      overshoot.current = 0;
+      gesture.offer(null);
+      return;
+    }
+    const travel = isPointer ? before.buryTravel : undefined;
+    const previous = overshoot.current;
+    const stillAtEnd = previous > 0 ? liveBounds.atMax : liveBounds.atMin;
     const next = trackBury({
       bury,
-      // Reversing in this unstepped strip moves the seam off its previous floor.
-      overshoot: overshoot.current * dx < 0 ? 0 : overshoot.current,
+      overshoot: stillAtEnd && previous * dx >= 0 ? previous : 0,
       delta: dx,
-      atMin: bounds.atMin,
-      atMax: bounds.atMax,
+      atMin: liveBounds.atMin,
+      atMax: liveBounds.atMax,
       travelToEnd: Math.max(
         0,
         dx > 0
-          ? (travel?.max ?? bounds.valueMax - bounds.valueNow)
-          : (travel?.min ?? bounds.valueNow - bounds.valueMin),
+          ? (travel?.max ?? liveBounds.valueMax - liveBounds.valueNow)
+          : (travel?.min ?? liveBounds.valueNow - liveBounds.valueMin),
       ),
       canDestroy: () => true,
     });
@@ -145,13 +209,25 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   useLayoutEffect(() => {
     latestMove.current = move;
   });
-  const samplePointer = ({ pointerId, clientX }: Pick<PointerEvent, 'pointerId' | 'clientX'>) => {
+  const samplePointer = (
+    {
+      pointerId,
+      clientX,
+      pointerType,
+      buttons,
+    }: Pick<PointerEvent, 'pointerId' | 'clientX' | 'pointerType' | 'buttons'>,
+    isFinal = false,
+  ) => {
     const activePointer = pointer.current;
     if (!activePointer || pointerId !== activePointer.id) return;
+    if (!isFinal && pointerType === 'mouse' && (buttons & 1) === 0) {
+      gesture.cancel('primary button released');
+      return;
+    }
     const dx = clientX - activePointer.x;
     if (dx === 0) return;
     activePointer.x = clientX;
-    latestMove.current(dx, true);
+    latestMove.current(dx, true, isFinal);
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -166,9 +242,13 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
       e.pointerId,
       {
         up: (event) => {
+          if (event.pointerType === 'mouse' && event.button !== 0) {
+            gesture.cancel('primary button released');
+            return;
+          }
           let sampled = false;
           try {
-            samplePointer(event);
+            samplePointer(event, true);
             sampled = true;
           } finally {
             if (sampled) gesture.release();
@@ -186,6 +266,16 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     };
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (pointer.current === null && (e.key === 'Home' || e.key === 'End')) {
+      e.preventDefault();
+      gesture.cancel('jump to endpoint');
+      const live = readLiveSeam()?.bounds;
+      if (live) {
+        const endpoint = e.key === 'Home' ? live.valueMin : live.valueMax;
+        send(endpoint - live.valueNow);
+      }
+      return;
+    }
     const dx = e.key === 'ArrowLeft' ? -KEY_STEP : e.key === 'ArrowRight' ? KEY_STEP : 0;
     if (dx !== 0 && pointer.current === null) {
       e.preventDefault();
@@ -206,6 +296,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
   return (
     // biome-ignore lint/a11y/useSemanticElements: a focusable, draggable separator; <hr> takes neither focus nor children.
     <div
+      ref={gripRef}
       className="cs-grip"
       style={place}
       data-grip={affordance.id}
@@ -219,7 +310,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
       aria-valuemax={bounds ? Math.round(bounds.valueMax) : undefined}
       aria-label={label}
       onPointerDown={onPointerDown}
-      onPointerMove={samplePointer}
+      onPointerMove={(event) => samplePointer(event)}
       onLostPointerCapture={(e) => {
         if (pointer.current?.id === e.pointerId) gesture.cancel('lost pointer capture');
       }}
@@ -282,9 +373,10 @@ export const BuryWithUseGesture: Story = () => {
           </p>
           <p>
             From the keyboard: <kbd>Tab</kbd> to a seam, <kbd>→</kbd> until it arms,{' '}
-            <kbd>Enter</kbd> to close, <kbd>Escape</kbd> to back out. <b>Terminal</b> is
-            destroy-locked, so pushing the seam against Terminal cannot arm it. Pushing the same
-            seam against Editor can still arm Editor.
+            <kbd>Enter</kbd> to close, or <kbd>Escape</kbd> to back out. <kbd>Home</kbd> and{' '}
+            <kbd>End</kbd> move straight to the resize limits. <b>Terminal</b> is destroy-locked, so
+            pushing the seam against Terminal cannot arm it. Pushing the same seam against Editor
+            can still arm Editor.
           </p>
         </div>
       </StrategyRegistryProvider>
