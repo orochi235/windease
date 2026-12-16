@@ -182,6 +182,27 @@ test.describe('floating layer', () => {
 });
 
 test.describe('floating over a resizable grid', () => {
+  test('the first floating pane receives hits where its body covers a tile seam', async ({
+    page,
+  }) => {
+    await openStory(page, 'floating--resizable-tiles');
+    const legend = page.locator('[data-node="legend"]');
+    const from = centerOf(await settledBox(page.locator(HANDLE)));
+    const body = centerOf(await settledBox(legend));
+    const seam = page.locator('[data-affordance-hit="resize-x-panel-1"]');
+    const overlap = centerOf(await settledBox(seam));
+    await dragMouse(page, from, { x: from.x + overlap.x - body.x, y: from.y + overlap.y - body.y });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          ({ x, y }) =>
+            document.elementFromPoint(x, y)?.closest('[data-node]')?.getAttribute('data-node'),
+          overlap,
+        ),
+      )
+      .toBe('legend');
+  });
+
   test("dragging a pane's span seam widens it through the grid", async ({ page }) => {
     await openStory(page, 'floating--resizable-tiles');
     const pane = page.locator('[data-node="panel-1"]');

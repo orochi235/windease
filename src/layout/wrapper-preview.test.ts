@@ -105,6 +105,100 @@ it('infers an incoming preview from fallback layout when the wrapped fast path d
   expect(result?.accepted).toBe(true);
 });
 
+it('preserves cleared state and leaves a cursor-driven fast preview index open', () => {
+  const inner: LayoutStrategy<null | { initialized: true }, string> = {
+    name: 'cursor-preview',
+    initialState: () => ({ initialized: true }),
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    getDropPreview({ state, insertIndex, insertId }) {
+      expect(state).toBeNull();
+      expect(insertIndex).toBeUndefined();
+      return {
+        accepted: true,
+        placements: new Map([[insertId, { x: 0, y: 0, z: 0, w: 40, h: 40 }]]),
+      };
+    },
+  };
+  const preview = {
+    items: [{ id: 'first' }],
+    container: { w: 300, h: 100 },
+    options: {},
+    insertId: 'arriving',
+    insertIndex: undefined,
+    cursor: { x: 5, y: 30 },
+  };
+  expect(warp(inner, [tilt()]).getDropPreview?.({ ...preview, state: null })?.accepted).toBe(true);
+  const result = floatingStrategy(inner).getDropPreview?.({
+    ...preview,
+    state: { at: {}, inner: null },
+  });
+  expect(result?.accepted).toBe(true);
+});
+
+it('forwards the incumbent cell and lets the host infer a deferred reorder preview', () => {
+  const store = new Store();
+  const zone = asNodeId('zone');
+  const first = asNodeId('first');
+  const source = asNodeId('source');
+  const cell = { col: 1, row: 0 };
+  store.registerNode(createNode({ id: zone, container: { strategyId: 'preview', config: {} } }));
+  store.registerNode(createNode({ id: first, parentId: zone }));
+  store.registerNode(createNode({ id: source, parentId: zone, placement: { cell } }));
+  store.showNode(first);
+  store.showNode(source);
+  const inner: LayoutStrategy<void, string> = {
+    name: 'deferring-preview',
+    layout({ items }) {
+      return {
+        placements: new Map(
+          items.map(({ id }, index) => [id, { x: index * 50, y: 0, z: 0, w: 50, h: 40 }]),
+        ),
+        affordances: [],
+      };
+    },
+    getDropPreview({ items }) {
+      expect(items.find(({ id }) => id === source)?.placement?.cell).toEqual(cell);
+      return null;
+    },
+  };
+  const strategy = warp(inner, [tilt()]);
+  const host = new ContainerHost(store, zone, new Map([['preview', strategy as never]]));
+  host.setViewport({ w: 200, h: 100 });
+  host.setPreview({ insertId: source, insertIndex: 0, cursor: { x: 5, y: 25 } });
+  expect(host.layout().isPreview).toBe(true);
+  expect(host.layout().placements.get(source)?.x).toBe(0);
+  expect(host.layout().placements.get(first)?.x).toBe(50);
+  host.destroy();
+});
+
+it('reindexes a hidden slot for the fallback layout of a wrapped arrival', () => {
+  const inner: LayoutStrategy<void, string> = {
+    name: 'hidden-slot-preview',
+    layout({ items, hidden }) {
+      expect(items.map(({ id }) => id)).toEqual(['b', 'a']);
+      expect(hidden?.map(({ before }) => before)).toEqual([2]);
+      return {
+        placements: new Map([['b', { x: 0, y: 0, z: 0, w: 50, h: 40 }]]),
+        affordances: [],
+      };
+    },
+    getDropPreview({ hidden }) {
+      expect(hidden?.map(({ before }) => before)).toEqual([1]);
+      return null;
+    },
+  };
+  const result = floatingStrategy(inner).getDropPreview?.({
+    items: [{ id: 'a' }],
+    hidden: [{ id: 'hidden', before: 1 }],
+    container: { w: 200, h: 100 },
+    options: {},
+    insertId: 'b',
+    insertIndex: 0,
+    cursor: { x: 5, y: 20 },
+  });
+  expect(result?.accepted).toBe(true);
+});
+
 it('keeps the incumbent when a wrapped grid rejects an inserted preview', () => {
   const strategy = floatingStrategy(gridStrategy);
   const rejected = strategy.getDropPreview?.({

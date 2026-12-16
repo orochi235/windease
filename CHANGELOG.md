@@ -30,6 +30,9 @@ section below.
 
 ### Fixed
 
+- Floating panes can drop into a grid wrapper with strict cell fitting.
+  A strategy's `cellAt` can return `null` to fall through to ordinary insertion.
+
 - Where two drop targets at the same depth overlap, such as two container
   windows on a desktop, a drop goes to the one drawn on top instead of the one
   registered first. `DragEngineOptions` gains an optional `topmost(ids, point)`
