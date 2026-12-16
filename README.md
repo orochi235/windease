@@ -1241,7 +1241,8 @@ leaves the rect alone.
 The channel keys are `scale` and `keystone` from `tilt`, `focus` and `lift` from
 `swell`, and `angle` (in degrees) from `bow`. Map those values to styles in the
 host. A strategy can also declare groups of four rectangle keys in
-`LayoutResult.channelRects`. Desktop mirroring and warp transform those
+`LayoutResult.channelRects`. Each entry needs four distinct keys that no
+other entry reuses. Desktop mirroring and warp transform those
 coordinates into the same space as the placements. Stack declares its band
 and tab coordinates this way.
 

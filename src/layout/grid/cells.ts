@@ -103,16 +103,26 @@ export function reserveCells(
           return isPinned(item) && (!cell || cell.col < cols);
         })
       : [];
-    const flowSlots = pins.slice(0, itemCap).filter((item) => !explicitCell(item)).length;
-    compactCells(packer, childOrder, itemCap - flowSlots, placed, prioritizePins, displace);
-    if (flowSlots > 0) {
+    const selectedPins = pins.slice(0, itemCap);
+    const selected = new Set(selectedPins.map(({ id }) => id));
+    const flowSlots = selectedPins.filter((item) => !explicitCell(item)).length;
+    const eligible =
+      selectedPins.length < pins.length
+        ? childOrder.filter((item) => !isPinned(item) || selected.has(item.id))
+        : childOrder;
+    compactCells(packer, eligible, itemCap - flowSlots, placed, prioritizePins, displace);
+    if (flowSlots > 0 || eligible !== childOrder) {
+      const flowed = new Set<string>();
       for (const item of pins) {
         if (placed.size >= itemCap) break;
+        if (placed.has(item.id)) continue;
         placeFlow(item);
+        if (placed.has(item.id)) flowed.add(item.id);
       }
-      // If a reserved flow slot could not fit, return it to the compact queue.
+      // A flow pin can take cells below an open hole. Retry explicit panes
+      // against occupied cells without making that pin part of their skyline.
       if (placed.size < itemCap) {
-        compactCells(packer, childOrder, itemCap, placed, prioritizePins, displace);
+        compactCells(packer, childOrder, itemCap, placed, prioritizePins, displace, flowed);
       }
     }
   } else if (childOrder !== order) {
@@ -180,6 +190,7 @@ function compactCells(
   placed: Map<string, ReservedCell>,
   prioritizePins: boolean,
   displace: boolean,
+  flowed?: ReadonlySet<string>,
 ): void {
   const { cols, rowCap } = packer;
   const celled: { item: LayoutItem; col: number; row: number; index: number }[] = [];
@@ -213,7 +224,8 @@ function compactCells(
     }
   }
   const skyline = new Array<number>(cols).fill(0);
-  for (const cell of placed.values()) {
+  for (const [id, cell] of placed) {
+    if (flowed?.has(id)) continue;
     for (let c = cell.col; c < cell.col + cell.cols; c++) {
       skyline[c] = Math.max(skyline[c]!, cell.row + cell.rows);
     }
@@ -225,10 +237,15 @@ function compactCells(
     let top = 0;
     for (let c = col; c < col + span.cols; c++) top = Math.max(top, skyline[c] as number);
     if (rowCap !== undefined && top + span.rows > rowCap) continue;
-    if (!packer.reserve(col, top, span.cols, span.rows)) continue;
-    for (let c = col; c < col + span.cols; c++) skyline[c] = top + span.rows;
-    placed.set(item.id, { col, row: top, ...span });
-    if (top !== row) moved++;
+    const landed = flowed?.size
+      ? packer.reserveDown(col, top, span.cols, span.rows)
+      : packer.reserve(col, top, span.cols, span.rows)
+        ? top
+        : undefined;
+    if (landed === undefined) continue;
+    for (let c = col; c < col + span.cols; c++) skyline[c] = landed + span.rows;
+    placed.set(item.id, { col, row: landed, ...span });
+    if (landed !== row) moved++;
   }
   if (moved > 0) trace('layout', `grid: compact moved ${moved}/${celled.length} cells`);
 }

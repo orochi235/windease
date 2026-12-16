@@ -396,7 +396,10 @@ export interface Overflow {
  * what didn't fit. An item absent from `placements` is not rendered, so a
  * strategy that drops an item should also report it in `unplaced`.
  */
-/** The four numeric channel keys that encode a rectangle in layout space. */
+/**
+ * The four numeric channel keys that encode a rectangle in layout space.
+ * Every rectangle needs four distinct keys that no other rectangle reuses.
+ */
 export interface RectChannelKeys {
   x: string;
   y: string;

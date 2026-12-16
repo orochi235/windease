@@ -8,6 +8,7 @@ import { Store } from '../store/index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
+import { mapChannelRects } from './channel-rects.js';
 import type { DesktopConfig } from './desktop/config.js';
 import { desktopStrategy } from './desktop/index.js';
 import { flipAffordance, flipEvent, mirrorOf } from './desktop/mirror.js';
@@ -1869,4 +1870,60 @@ describe('desktop icon and resize projections', () => {
       strategy.layout({ items, options, state, container: CONTAINER }).placements.get(item.id),
     ).toMatchObject({ w: 24, collapsed: true });
   });
+});
+
+describe('desktop title controls at layout boundaries', () => {
+  it.each([
+    { x: 0, y: 0 },
+    { x: 0, y: 0, size: { w: 100, h: 80 } },
+  ])('treats a partial zoom rectangle %j as inactive', (wrote) => {
+    const { affordance, click } = harness();
+    const s = desktop({ controls: ['zoom'] }, [
+      { id: 'a', placement: { x: 0, y: 0, size: { w: 100, h: 80 }, zoomRecord: { wrote } } },
+    ]);
+    expect(affordance(s, 'desktop:zoom:a').label).toMatch(/^zoom/i);
+    expect(() => click(s, 'desktop:zoom:a')).not.toThrow();
+  });
+
+  it('filters only the zoom control when the pane is resize locked', () => {
+    const { strategy, affordance } = harness();
+    const s = desktop({ controls: ['close', 'zoom'] }, [{ id: 'a' }]);
+    expect(affordance(s, 'desktop:zoom:a').affects).toEqual(['a']);
+    s.setLock(asNodeId('a'), { resize: true });
+    const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    const ids = host.layout().affordances.map(({ id }) => id);
+    expect(ids).toContain('desktop:close:a');
+    expect(ids).not.toContain('desktop:zoom:a');
+  });
+
+  it('makes room for close between two resize edges at the minimum width', () => {
+    const { affordance } = harness();
+    const s = desktop({ controls: ['close'], resizable: ['w', 'e'], edgeSize: 20 }, [
+      { id: 'a', w: 40 },
+    ]);
+    expect(affordance(s, 'desktop:resize:w:a').rect.w).toBe(10);
+    expect(affordance(s, 'desktop:resize:e:a').rect.w).toBe(10);
+    expect(affordance(s, 'desktop:close:a').rect.w).toBeGreaterThan(0);
+  });
+});
+
+it('traces the channel shared by two icon rectangles when mirroring them', () => {
+  const trace = captureTrace('layout');
+  const channels = mapChannelRects(
+    {
+      affordances: [],
+      placements: new Map(),
+      channels: new Map([
+        ['a', { x: 0, firstY: 0, firstW: 20, firstH: 10, secondY: 0, secondW: 60, secondH: 10 }],
+      ]),
+      channelRects: [
+        { x: 'x', y: 'firstY', w: 'firstW', h: 'firstH' },
+        { x: 'x', y: 'secondY', w: 'secondW', h: 'secondH' },
+      ],
+    },
+    (rect) => ({ ...rect, x: 200 - rect.x - rect.w }),
+  );
+  expect(channels?.get('a')?.x).toBe(140);
+  expect(trace.matching(/channelRects reuse keys: x/)).toHaveLength(1);
 });

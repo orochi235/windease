@@ -1,6 +1,6 @@
 import type { LayoutItem, Size } from '../../layout-types.js';
 import type { ReservedCell } from '../cell-packer.js';
-import { fitsWithin } from '../pack.js';
+import { fitsWithin, PACK_EPSILON } from '../pack.js';
 import {
   type Axis,
   activeGaps,
@@ -54,8 +54,47 @@ function alignment(
   padding: number,
   fixedGaps: ReadonlySet<number> | undefined,
 ) {
-  const right = plain.bounds(0, count).end - padding;
+  const { start, end } = plain.bounds(0, count);
+  const right = end - padding;
+  const left = start - padding;
   const gaps = activeGaps(count, undefined, fixedGaps, plain.shut);
+  const leftover = usable - (right - left);
+  if (count > 0 && (justify === 'center' || justify === 'end')) {
+    return {
+      offset: leftover > 0 ? (justify === 'center' ? leftover / 2 : leftover) - left : 0,
+      extra: 0,
+    };
+  }
+  if (justify === 'evenly' && plain.gap < 0 && count > 0) {
+    if (leftover <= 0) return { offset: 0, extra: 0 };
+    const boundsAt = (extra: number) => {
+      if (plain.uniform) {
+        const last = (count - 1) * (plain.uniform.stride + extra);
+        return { from: Math.min(0, last), to: Math.max(0, last) + plain.uniform.size };
+      }
+      let before = 0;
+      let from = Infinity;
+      let to = -Infinity;
+      for (let i = 0; i < count; i++) {
+        const start = plain.start(i) - padding + before * extra;
+        from = Math.min(from, start);
+        to = Math.max(to, start + plain.size(i));
+        if (before < gaps && !plain.shut?.[i] && !fixedGaps?.has(i)) before++;
+      }
+      return { from, to };
+    };
+    // Moving the gaps can change which tracks define either outer edge.
+    // The occupied span plus two outer gaps is a convex function of the gap.
+    let lo = 0;
+    let hi = usable / 2;
+    for (let i = 0; i < 48; i++) {
+      const extra = (lo + hi) / 2;
+      const { from, to } = boundsAt(extra);
+      if (to - from + 2 * extra <= usable) lo = extra;
+      else hi = extra;
+    }
+    return { offset: lo - boundsAt(lo).from, extra: lo };
+  }
   const spread = justifyColumns(justify, usable - right, count, gaps);
   if (justify !== 'between' || plain.gap >= 0 || spread.extra <= 0) return spread;
   // An earlier track can stick out past later ones. Find the first edge
@@ -147,7 +186,10 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     return measureRows(count, included);
   };
   const rowsEnd = (axis: Axis) => axis.bounds(0, axis.count).end - padding;
-  const rowsFit = (axis: Axis) => fitsWithin(rowsEnd(axis), usableH);
+  const rowsFit = (axis: Axis) => {
+    const { start, end } = axis.bounds(0, axis.count);
+    return fitsWithin(padding, start) && fitsWithin(end - padding, usableH);
+  };
   const lastFittingPrefix = (from: number, to: number): number => {
     let best = from;
     while (from <= to) {
@@ -211,7 +253,7 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     mode === 'unplaced' && (rowsUsed < rows || (y.uniform && minH + gap > 0))
       ? rowsUsed < rows
         ? rowsUsed
-        : Math.max(1, Math.floor((usableH + gap) / (minH + gap)))
+        : Math.max(1, Math.floor((usableH + gap + PACK_EPSILON) / (minH + gap)))
       : undefined;
   const spanRowCap = rowCap === undefined ? pixelRowCap : Math.min(rowCap, pixelRowCap ?? rowCap);
 
@@ -272,7 +314,7 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     floorH,
     spanRowCap,
     excessW: used > 0 && !fitsWithin(occupiedWidth, usableW) ? occupiedWidth - usableW : 0,
-    excessH: y.count > 0 && !rowsFit(y) ? rowsEnd(y) - usableH : 0,
+    excessH: cells.size > 0 && !fitsWithin(rowsEnd(y), usableH) ? rowsEnd(y) - usableH : 0,
     projectTracks: (axis, tracks) =>
       axis === 'cols' ? alignColumns(tracks).axis : alignRows(tracks),
   };

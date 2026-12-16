@@ -138,14 +138,15 @@ describe('desktop window controls', () => {
     else expect(close.x + close.w).toBe(corner.x);
   });
 
-  it('moves title controls below the narrow top corners when they consume the full width', () => {
+  it('fits the title control beside the narrowed corners on a compact window', () => {
     const s = desktop({ resizable: true, controls: ['close'] }, [
       { id: 'a', placement: { size: { w: 24, h: 80 } } },
     ]);
     const corner = affordance(s, 'desktop:resize:ne:a').rect;
     const close = affordance(s, 'desktop:close:a').rect;
-    expect(close.y).toBeGreaterThanOrEqual(corner.y + corner.h);
-    expect(close).toMatchObject({ h: 10, w: 10 });
+    expect(close.x + close.w).toBeLessThanOrEqual(corner.x);
+    expect(close.y).toBeLessThan(corner.y + corner.h);
+    expect(close).toMatchObject({ h: 12, w: 12 });
   });
 
   it('leaves the north edge clear when the controls fill its whole width', () => {

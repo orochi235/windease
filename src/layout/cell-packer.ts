@@ -229,6 +229,15 @@ export class CellPacker {
     return undefined;
   }
 
+  /** Reserves the first available block at this column, starting at the given row. */
+  reserveDown(col: number, from: number, cSpan: number, rSpan: number): number | undefined {
+    const { rowCap } = this;
+    for (let row = from; rowCap === undefined || row + rSpan <= rowCap; row++) {
+      if (this.reserve(col, row, cSpan, rSpan)) return row;
+    }
+    return undefined;
+  }
+
   /** Reserves the block at `col, row` if every cell of it is free. */
   reserve(col: number, row: number, cSpan: number, rSpan: number): boolean {
     if (this.blockedAt(col, row, cSpan, rSpan) >= 0) return false;
