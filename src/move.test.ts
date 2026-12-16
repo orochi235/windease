@@ -678,6 +678,7 @@ describe('live keyboard move admission', () => {
   it('uses the attached destination host strategy when no registry is passed', () => {
     const { store, geometry } = twoZones();
     const registry = new Map([['strip', stripStrategy as never]]);
+    store.updateContainerConfig(id('z2'), { axis: 'x', fill: true });
     const destination = new ContainerHost(store, id('z2'), registry);
     destination.setViewport({ w: 200, h: 100 });
     const input = { store, from: id('b'), direction: 'right' as const, geometry };
