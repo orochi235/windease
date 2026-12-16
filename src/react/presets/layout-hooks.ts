@@ -31,13 +31,23 @@ export function usePresetFlowLayout(
   children: readonly Node[],
   registry: ChildRegistryAPI,
   declaresSort = false,
+  rendersImperative = false,
 ): Pick<LayoutInfo, 'flowOrder' | 'flowDepth'> {
   const config = useNodeSelector(id, (node) => node.container?.config);
   const raises = readRaiseConfig(config) !== undefined;
   const ranked = isFlow && (raises || children.some((child) => paintRankOf(child) !== 0));
+  const firstImperative = rendersImperative
+    ? children.findIndex(
+        (child) => !registry.entry(child.id) && child.lifecycle.state === 'visible',
+      )
+    : -1;
+  const mixedOrder =
+    firstImperative >= 0 &&
+    children.some((child, index) => index > firstImperative && registry.entry(child.id));
   const managesOrder =
     isFlow &&
     (declaresSort ||
+      mixedOrder ||
       ranked ||
       children.some(
         (child) =>

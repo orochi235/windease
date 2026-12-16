@@ -28,9 +28,18 @@ import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
 import { usePresetFlowLayout } from '../layout-hooks.js';
-import { renderedPresetLayout, useImperativeChildren } from '../shell/imperative-children.js';
+import {
+  presetUnplaced,
+  renderedPresetLayout,
+  useImperativeChildren,
+} from '../shell/imperative-children.js';
 import { PresetShell } from '../shell/PresetShell.js';
-import { presetPlacedPaint, presetSplitShade } from '../shell/SplitPreview.js';
+import {
+  presetAffordances,
+  presetBasePaint,
+  presetPlacedPaint,
+  presetSplitShade,
+} from '../shell/SplitPreview.js';
 import type { PresetShellProps } from '../shell/types.js';
 import type { ZoneProps } from './Zone.js';
 
@@ -82,10 +91,11 @@ export function ZoneShell(props: ZoneShellProps) {
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
   // Sticky children hold against the scroll in layout pixels, inside the view.
   const layoutScroll = toLayoutScroll(layout.scroll, layout.view);
+  const allChildren = useChildren(props.id);
   const layoutInfo: LayoutInfo = {
     containerId: props.id,
     placements: layout.placements,
-    unplaced: layout.unplaced,
+    unplaced: presetUnplaced(layout, allChildren, placesChildren),
     viewport: layout.viewport,
     settleMs,
     registerPlacementControl: layout.registerPlacementControl,
@@ -140,13 +150,13 @@ export function ZoneShell(props: ZoneShellProps) {
   };
   useOverflowOrigin(props.scrollRef, extent, props.style);
 
-  const allChildren = useChildren(props.id);
   const flowLayout = usePresetFlowLayout(
     props.id,
     layout.mode === 'flow',
     allChildren,
     childrenRegistry,
     props.sort !== undefined,
+    props.renderImperative !== undefined,
   );
   Object.assign(layoutInfo, flowLayout);
   const renderImperative = props.renderImperative;
@@ -177,7 +187,9 @@ export function ZoneShell(props: ZoneShellProps) {
   );
   const readDrawnLayout = () => {
     const base = readBaseLayout();
-    return base && renderedPresetLayout(base, childrenRegistry, imperative);
+    return (
+      base && presetBasePaint(renderedPresetLayout(base, childrenRegistry, imperative), allChildren)
+    );
   };
 
   return (
@@ -216,14 +228,12 @@ export function ZoneShell(props: ZoneShellProps) {
         {imperativeRenders}
         <AffordanceLayer
           render={placesChildren ? (props.affordances ?? false) : false}
-          affordances={
-            paint
-              ? layout.affordances.map((a) => ({
-                  ...a,
-                  rect: { ...a.rect, z: paint.affordanceDepth(a.rect.z) },
-                }))
-              : layout.affordances
-          }
+          affordances={presetAffordances(
+            layout.affordances,
+            renderedLayout.placements,
+            paint,
+            layoutInfo.previewSourceId,
+          )}
           dispatch={layout.dispatchAffordance}
           store={store}
           parentId={props.id}
