@@ -21,19 +21,16 @@ raises (`src/store/participants.ts`), and events keeping their context.
 `transactions`, worktree `.worktrees/transactions`. The store, split, tear and dnd scour areas are off until Task 11
 turns them back on (`$S tier <area> on`). Tasks 4–11 ship together as 3.0.0; 2.6.0 goes without them.
 
-Tasks 4–6 are coded and committed there. **Before Task 7, two things must be true:**
+Tasks 4–6 are done there: the whole suite passed on the branch with no test edited, and the baseline and how to run it
+are at the top of `src/store.bench.ts`. After that suite run, only the benchmarks, `write.ts`'s undo notes and `tick`
+changed; the next `onto test` covers them.
 
-1. The whole suite is green on the branch: `onto test` from the worktree, no test edited. Its first run failed
-   typecheck on one cast in `write.ts`, since fixed; no tests had run by then. Use `set -o pipefail` if piping it.
-2. The Task 4 baseline is recorded at the top of `src/store.bench.ts` (three medians, node, commit). Run it from
-   `.worktrees/transactions-base`, a detached checkout of Task 4's code whose benchmarks print medians, with
-   `onto do --solo --task windease-transactions-bench … --project node src/store.bench.ts`. The first run was thrown
-   away: a queued onto job syncs the tree when it starts, not when it is launched, so it measured Task 6's code. For
-   the same reason, leave `.worktrees/transactions` alone while a job launched from it is queued. vitest warns that its
-   module runner adds overhead to each imported call, so compare only runs made this same way. Benchmarks and runs of
-   several test files are refused on this machine.
+**Next: Task 7, the breaking switch.** Watch `tick`: at `a37c0b55` it is already about 15% over the baseline (21.3 against
+18.5 µs), from replacing a turn each tick instead of editing it, and the limit is 20%. The other three are level.
+Measure again after Task 7. A queued onto job syncs the tree when it starts, not when it is launched, so leave the
+worktree alone while one waits, and use `set -o pipefail` when piping its output.
 
-Then Task 7, the breaking switch. Choices made while building, not in the plan:
+Choices made while building, not in the plan:
 
 - `coreOf(store)` in `src/store/core.ts` hands tests the private core; it is not exported from the package.
 - The journal keeps nothing until `mark()` and stops at `clear()`, so it costs nothing until Task 7 marks it.
