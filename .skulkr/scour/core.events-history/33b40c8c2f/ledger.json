@@ -433,6 +433,83 @@
    "at": "2026-12-15T15:21:53.936Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.5964356,
+   "minutes": 3.02195,
+   "at": "2026-12-16T02:36:29.072Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.6787938,
+   "minutes": 3.1487166666666666,
+   "at": "2026-12-16T02:39:38.818Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 41,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/41-codex.md",
+   "costUsd": 0.5949826,
+   "minutes": 2.470833333333333,
+   "at": "2026-12-16T02:42:07.854Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 42,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/42-codex.md",
+   "costUsd": 0.6051642,
+   "minutes": 2.8256666666666663,
+   "at": "2026-12-16T02:44:58.061Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 43,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/43-codex.md",
+   "costUsd": 0.6326352,
+   "minutes": 2.9246333333333334,
+   "at": "2026-12-16T02:47:54.061Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 44,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/44-codex.md",
+   "costUsd": 0.6267513,
+   "minutes": 3.066466666666667,
+   "at": "2026-12-16T02:50:58.925Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 45,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/45-codex.md",
+   "costUsd": 0.7598412000000001,
+   "minutes": 3.7245833333333334,
+   "at": "2026-12-16T02:54:43.286Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -2329,7 +2406,14 @@
     35,
     36,
     37,
-    38
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45
    ],
    "sources": {
     "codex": [
@@ -2350,7 +2434,14 @@
      35,
      36,
      37,
-     38
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     45
     ]
    },
    "fix": [
@@ -2358,7 +2449,10 @@
     "src/react/useGesture.ts",
     "src/store/core.ts",
     "src/errors.ts",
-    "src/history.test.ts"
+    "src/history.test.ts",
+    "src/react/AffordanceHandle.tsx",
+    "src/react/RevealHandle.tsx",
+    "src/dnd/DragEngine/engine.ts"
    ]
   },
   {
@@ -3797,13 +3891,363 @@
      38
     ]
    }
+  },
+  {
+   "id": "D140",
+   "claim": "A reentrant release can commit an updated target under the original target's undo label",
+   "where": "src/gesture.ts:169 (Gesture.release)",
+   "severity": "low",
+   "scenario": "A gesture compares offers by item ID and uses the proposed destination for its undo label. Its label or permission hook offers a new destination for the same item. Release accepts the equivalent offer and commits the new destination, using the old destination's label or skipping the undo wrapper if the old label was undefined. The transaction decision should correspond to the target that commits.",
+   "size": "function",
+   "cause": "label resolved before the target settles",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "A no-op gesture transaction can erase redo history",
+   "where": "src/history.ts:125 (HistoryController.endTransaction)",
+   "severity": "medium",
+   "scenario": "Wire the documented Store transaction events to a default HistoryController, undo one edit, and release a gesture whose permission is revoked by a transaction.begin listener. Gesture.release rechecks permission and skips the commit, but transaction.end pushes the original state again and truncates redo. This also occurs on a refused transaction that ends with the same snapshot object. Ending a transaction without an edit should preserve the redo tail.",
+   "size": "function",
+   "cause": "unchanged transaction end commits without an explicit comparator",
+   "confidence": "sure",
+   "recurs": "D10",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "An insertion preview leaves hidden panes in the old order across a held slot",
+   "where": "src/layout-node-adapter.ts:502 (runStrategyWithOptions)",
+   "severity": "low",
+   "scenario": "A strip has childOrder [C, B, A, S], with C and S visible, B and A hidden, and A pinned at index 2. Preview moving S ahead of C. The settled child order is [S, C, A, B], but the hidden list stays [B, A], both with before=2. The strategy receives the wrong hidden order, so stable sorting by before retains the old reveal handle order until the drop commits.",
+   "size": "function",
+   "cause": "hidden offsets recomputed while iteration stays in original order",
+   "confidence": "sure",
+   "recurs": "D107",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "A same-parent cell move that changes geometry can be reported as an inactive preview",
+   "where": "src/layout-node-adapter.ts:552 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "A custom strategy handles a same-parent cell drop in layout by moving the dragged child's rect to preview.cell and leaves the optional isPreview field unset. The item order stays the same, so the adapter skips its baseline comparison. ContainerHost exposes the moved geometry with isPreview false, while its inferred preview for an equivalent insertion geometry change would be true.",
+   "size": "line",
+   "cause": "preview comparison gated on reorder or cell removal",
+   "confidence": "sure",
+   "recurs": "D113",
+   "firstOccasion": 39,
+   "sightings": [
+    39,
+    42
+   ],
+   "sources": {
+    "codex": [
+     39,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D144",
+   "claim": "A split preview applies the parent slot's rotation channel to only one half of the split",
+   "where": "src/layout-node-adapter.ts:668 (runStrategyWithOptions)",
+   "severity": "low",
+   "scenario": "A host draws a bowed strip using its per-item angle channel and previews a split on a tilted pane. The parent strategy computes the angle for the prospective wrapper under the onto-pane's ID. The adapter creates two flat rectangles and returns the original channels, so only the onto-pane's half receives the angle. After commit the parent angle rotates the whole wrapper and both panes together.",
+   "fix": [
+    "src/layout/split-preview.ts"
+   ],
+   "size": "design",
+   "cause": "flattening a split discards the shared parent-slot transform",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39,
+    41
+   ],
+   "sources": {
+    "codex": [
+     39,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "Canceling from inside a gesture commit reports the gesture as canceled after the edit has already been made",
+   "where": "src/gesture.ts:212 (Gesture.release), src/gesture.ts:230 (Gesture.cancel)",
+   "severity": "medium",
+   "scenario": "A synchronous commit applies a change that removes the gesture's owning component. If the host unmounts it synchronously, useGesture's cleanup calls cancel while commit is on the stack. onEnd receives cancel and release returns false even though the commit carried out the armed target.",
+   "size": "function",
+   "cause": "cancellation remains effective during commit",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "A filtered headless layout adds incoming panes that its filter excludes",
+   "where": "src/layout-node-adapter.ts:455 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "Call runStrategyForContainer with includeChild excluding a pane dragged from a different container. The exclusion check runs only for a same-parent source, then the adapter adds the incoming item without filtering it. The preview shows the pane and shifts siblings, while the same filter hides it immediately after it lands. A ContainerHost with the same filter suppresses this preview.",
+   "size": "line",
+   "cause": "filter check is restricted to reorders",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40,
+    41,
+    43,
+    44,
+    45
+   ],
+   "sources": {
+    "codex": [
+     40,
+     41,
+     43,
+     44,
+     45
+    ]
+   }
+  },
+  {
+   "id": "D147",
+   "claim": "A split preview uses a floated source pane's temporary preferred size",
+   "where": "src/layout-node-adapter.ts:623 (runStrategyWithOptions), src/layout-node-adapter.ts:629 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "Tear a tab whose preferred width was 90 px into a 240 px desktop window, then split it beside another pane in a strip with enough room. The preview restores only the onto-pane's docked hints. The incoming pane still contributes 240 px to inner strip sizing, while splitInto restores its 90 px preference when it clears the source's float metadata. The preview seam shifts on release.",
+   "fix": [
+    "src/tear.ts",
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "missing source float cleanup in split projection",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40,
+    42,
+    43,
+    44,
+    45
+   ],
+   "sources": {
+    "codex": [
+     40,
+     42,
+     43,
+     44,
+     45
+    ]
+   }
+  },
+  {
+   "id": "D148",
+   "claim": "A split preview uses a rotated footprint for the outer slot of a floated desktop pane",
+   "where": "src/layout-node-adapter.ts:272 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "Float a pane with hints.turn set to 90 degrees and an explicit tear size of 240 by 100, then split onto it in a desktop. The preview gives the outer item the 100-by-240 preferred size from replacementSizingHints. The desktop ignores the original pane's turn, and commit copies the explicit 240-by-100 float size to the wrapper. The two preview halves occupy a different rectangle from the committed split.",
+   "size": "function",
+   "cause": "float wrapper size is omitted from the preview projection",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40,
+    43,
+    45
+   ],
+   "sources": {
+    "codex": [
+     40,
+     43,
+     45
+    ]
+   },
+   "fix": [
+    "src/tear.ts"
+   ]
+  },
+  {
+   "id": "D149",
+   "claim": "Hidden pane metadata keeps its old pin after a preview clamps the slot",
+   "where": "src/layout-node-adapter.ts:267 (projectDropChildren)",
+   "severity": "low",
+   "scenario": "A container has visible panes A and B and a hidden pane pinned last at index 2. Move A into a split with B. The committed two-child container clamps the hidden pane's pin to 1. The projected hidden row uses the new order for its before count, but a custom strategy reading its typed placement bag still sees pinned: 2.",
+   "size": "function",
+   "cause": "projected pin indices are written only to visible items",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40,
+    42,
+    44
+   ],
+   "sources": {
+    "codex": [
+     40,
+     42,
+     44
+    ]
+   }
+  },
+  {
+   "id": "D150",
+   "claim": "A stack registered under an alias skips the implicit tab fallback during a drop preview",
+   "where": "src/layout-node-adapter.ts:524 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "Register stackStrategy under \"tabs\" with fallback \"next\" and no activeId. Its first tab is an auto-pruning group, followed by a tab pinned at index 1 and an unpinned tab. Drag the group's last child out to seam 1 of the same stack. The commit selects the pinned tab, the next tab before the group disappeared. The preview skips fallback for \"tabs\" and shows the arriving child, which becomes first after the pin is preserved and the group is removed.",
+   "size": "function",
+   "cause": "preview identifies stacks by their registration key",
+   "confidence": "sure",
+   "recurs": "D87",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D151",
+   "claim": "A stale activeId masks the actual departing tab during a preview, so the active-tab fallback is not applied",
+   "where": "src/layout-node-adapter.ts:540 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "In a stack with fallback \"next\", activeId names a previously removed tab, so the visible first tab is an auto-pruning group. The next tab is pinned at index 1. Drag the group's last child out to seam 1. The preview treats the missing ID as active, skips fallback, and displays the arriving child at the first slot after the prune. The commit recognizes the group as the active tab and selects the pinned tab.",
+   "size": "function",
+   "cause": "preview trusts a configured ID without resolving the effective active tab",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41,
+    43
+   ],
+   "sources": {
+    "codex": [
+     41,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D152",
+   "claim": "A filtered stack preview chooses a different fallback tab from the one the commit selects",
+   "where": "src/layout-node-adapter.ts:526 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "A stack has visible tabs A, Group, B, and C in that order, with Group active and fallback \"next\". One rendering host filters out B. Preview moving Group's last child to the end of the stack, pruning Group. The preview chooses C because B is absent from the host's projected items. The store chooses B because B is still visible in the tree, and the filtered host then renders A as its first available tab.",
+   "size": "function",
+   "cause": "store-level fallback is computed from renderer-filtered items",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D153",
+   "claim": "Splitting a pane onto itself reports a successful one-pane preview",
+   "where": "src/layout-node-adapter.ts:451 (runStrategyWithOptions)",
+   "severity": "low",
+   "scenario": "A host previewing a pointer over pane edges passes the dragged pane's own ID as split.ontoId. The parent projection retains that ID as the replacement slot. The split helper then sees two children with the same key, both presence checks succeed on the same rect, and the adapter publishes the resulting one-pane geometry with isPreview true. This invalid target should leave the ordinary layout in place.",
+   "size": "line",
+   "cause": "missing distinct source and target check",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D154",
+   "claim": "A disarm callback can start a new gesture before the previous gesture runs its cleanup",
+   "where": "src/gesture.ts:235 (Gesture.end)",
+   "severity": "low",
+   "scenario": "A host queues the next keyboard gesture from `onArm(null)` by calling `begin()` and arming it. An `onEnd` callback that clears the host's current target or removes its release handlers then runs for the previous gesture and clears the new gesture's resources. The new gesture remains active without its host state or handlers. The previous gesture's cleanup should finish before a replacement can start from disarm.",
+   "size": "function",
+   "cause": "gesture becomes restartable before end hooks finish",
+   "confidence": "sure",
+   "recurs": "D39",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D155",
+   "claim": "A split preview can select a different stack tab from the one the committed split selects",
+   "where": "src/layout-node-adapter.ts:472 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "Lay out a stack ordered [target, source, next] with source active and `fallback: 'next'`. Preview splitting source onto target at the start edge. The projected outer items omit source but keep its activeId, so stackStrategy chooses the first item and previews the two halves in the body. On commit source moves out first, and the store selects next as the nearest surviving tab after source. The split wrapper is withheld. The preview should apply the same tab selection as the wrap.",
+   "size": "function",
+   "cause": "split projection skips stack departure selection",
+   "confidence": "sure",
+   "recurs": "D52",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1359,
  "firstArea": "core_2",
- "reviewAt": "a4c4a9fd7413c0af52a55ce2beacb1ce6f4767c3",
+ "reviewAt": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
  "fixMoves": [
   {
    "run": 19,
@@ -3887,6 +4331,13 @@
    "after": 38,
    "from": "13aa00dc29b51623b19449b4c83694dfaf01e768",
    "to": "dba01877f58c7f6efba0323254abdd56e3f37b84",
+   "changed": true
+  },
+  {
+   "run": 227,
+   "after": 38,
+   "from": "a4c4a9fd7413c0af52a55ce2beacb1ce6f4767c3",
+   "to": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "changed": true
   }
  ],
@@ -4061,6 +4512,12 @@
    "to": "13aa00dc29b51623b19449b4c83694dfaf01e768",
    "kept": 1,
    "gained": 1
+  },
+  {
+   "after": 38,
+   "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "to": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+   "kept": 0.997
   }
  ]
 }

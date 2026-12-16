@@ -26,6 +26,10 @@ export interface CollapseInput {
   id: NodeId;
   /** The parent whose layout is being evaluated, including a prospective parent. */
   parentId?: NodeId;
+  /** Strategy and config of the parent this layout is evaluating. */
+  parent?: Pick<NonNullable<Node['container']>, 'strategyId' | 'config'>;
+  /** The existing pane this child would share a new split group with. */
+  splitWith?: NodeId;
   /** Read a node from the same record view used to decide whether the container is empty. */
   getNode(id: NodeId): Node | undefined;
   drag?: CollapseDrag;
@@ -184,7 +188,10 @@ function resolveCollapseFor(
   active.add(id);
   let chosen: CollapseAnswer | null | undefined;
   try {
-    chosen = policy({ ...input, parentId, getNode: read });
+    const config = read(parentId)?.container;
+    const parent =
+      input.parent ?? (config && { strategyId: config.strategyId, config: config.config });
+    chosen = policy({ ...input, parentId, ...(parent ? { parent } : {}), getNode: read });
   } catch (err) {
     trace('layout', `collapse policy threw for ${id}, leaving it open`, err);
     chosen = undefined;

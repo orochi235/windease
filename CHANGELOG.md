@@ -41,6 +41,8 @@ section below.
   it, not the one before the change. `ContainerHost.subscribe` listeners hear of
   a store change after the store's own listeners.
 
+- Collapse policies receive the prospective strip strategy and the sibling pane
+  when a split preview would replace the child’s current parent.
 - Responsive reorder grips recalculate their touch-action box when their
   display changes on resize.
 - Placed panes preserve fractional depth order. Split shades keep the paint
