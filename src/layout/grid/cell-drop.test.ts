@@ -125,12 +125,17 @@ describe('gridStrategy.cellAt', () => {
     const options = { cols: 4, maxRows: 1 };
     const preview = {
       insertId: 'c',
-      insertIndex: undefined,
       reorder: true,
       cursor: { x: 350, y: 40 },
       cell: { col: 3, row: 0 },
     };
-    const fast = gridStrategy.getDropPreview?.({ items, container, options, ...preview });
+    const fast = gridStrategy.getDropPreview?.({
+      items,
+      container,
+      options,
+      insertIndex: undefined,
+      ...preview,
+    });
     const normal = gridStrategy.layout({ items, container, options, state: undefined, preview });
     expect(fast?.accepted).toBe(true);
     expect(normal.isPreview).toBe(true);
