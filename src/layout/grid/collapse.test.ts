@@ -41,6 +41,28 @@ describe('gridStrategy and a collapsed child', () => {
     expect(r.placements.get('c')).toMatchObject({ y: 205, h: 195 });
   });
 
+  it('releases the gap before a fully collapsed final row', () => {
+    const r = run(
+      [at('a', 0, 0, { hints: { minSize: { w: 0, h: 100 } } }), at('rail', 0, 1, shut())],
+      { cols: 1, gap: 10, overflowMode: 'scroll' },
+      100,
+      100,
+    );
+    expect(r.placements.get('a')?.h).toBe(100);
+    expect(r.overflow).toBeUndefined();
+  });
+
+  it('retains a gap when the requested span extent equals the gap', () => {
+    const rail = {
+      id: 'rail',
+      placement: { cell: { col: 0, row: 0 }, span: { cols: 2 } },
+      collapse: { extent: 12 },
+    };
+    const options = { cols: 2, gap: 12 };
+    expect(run([rail], options).placements.get('rail')?.w).toBe(12);
+    expect(run([rail, at('other', 0, 1, shut(5))], options).placements.get('rail')?.w).toBe(17);
+  });
+
   it('gives back the row of a flowed child left alone in it', () => {
     const r = run([{ id: 'a' }, { id: 'b' }, { id: 'c', ...shut() }], { cols: 2 });
     expect(r.placements.get('a')).toMatchObject({ h: 400 });

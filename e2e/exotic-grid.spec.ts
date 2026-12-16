@@ -437,24 +437,32 @@ test('Windows Snap keeps its tall-left zone and readable title', async ({ page }
 });
 
 test.describe('Grafana dashboard (24 columns)', () => {
-  test('a title drag targets an occupied column and displaces its panel', async ({ page }) => {
-    await pick(page, 'grafana-node-exporter', 'cpu-busy');
-    const title = node(page, 'cpu-busy').getByText('CPU Busy');
-    const from = centerOf(await settledBox(title));
-    const occupied = await settledBox(node(page, 'sys-load'));
-    const to = { x: occupied.x + 4, y: occupied.y + 4 };
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move(to.x, to.y, { steps: 14 });
-    await expect(frame(page, 'dashboard')).toHaveClass(/xg-frame--accept/);
-    await page.mouse.up();
-    await expect
-      .poll(async () => (await boxOf(node(page, 'cpu-busy'))).x)
-      .toBeCloseTo(occupied.x, 0);
-    await expect
-      .poll(async () => (await boxOf(node(page, 'sys-load'))).y)
-      .toBeGreaterThan(occupied.y);
-  });
+  for (const [row, offset] of [
+    ['first', 4],
+    ['second', 42],
+  ] as const) {
+    test(`a title drag on the ${row} row of a spanning panel displaces it`, async ({ page }) => {
+      await pick(page, 'grafana-node-exporter', 'cpu-busy');
+      const title = node(page, 'cpu-busy').getByText('CPU Busy');
+      const from = centerOf(await settledBox(title));
+      const occupied = await settledBox(node(page, 'sys-load'));
+      const to = { x: occupied.x + 4, y: occupied.y + offset };
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 14 });
+      await expect(frame(page, 'dashboard')).toHaveClass(/xg-frame--accept/);
+      await page.mouse.up();
+      await expect
+        .poll(async () => (await boxOf(node(page, 'cpu-busy'))).x)
+        .toBeCloseTo(occupied.x, 0);
+      await expect
+        .poll(async () => (await boxOf(node(page, 'cpu-busy'))).y)
+        .toBeCloseTo(occupied.y, 0);
+      await expect
+        .poll(async () => (await boxOf(node(page, 'sys-load'))).y)
+        .toBeGreaterThan(occupied.y);
+    });
+  }
 
   test('shows a readable row title with the span annotation hidden', async ({ page }) => {
     await pick(page, 'grafana-node-exporter', 'row-quick');

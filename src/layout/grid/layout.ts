@@ -4,6 +4,7 @@ import { placementOf } from '../placement-of.js';
 import { gridCellHeld } from './axis.js';
 import { explicitCell } from './cells.js';
 import type { GridConfig } from './config.js';
+import { readDims } from './dims.js';
 import { type GridGeometry, gridGeometry } from './geometry.js';
 import { spanLimits } from './resize.js';
 import { trackSeams } from './seams.js';
@@ -44,6 +45,7 @@ export function layoutGrid(
 ): LayoutResult<string> {
   const placements = new Map<string, PlacedRect>();
   if (items.length === 0) {
+    readDims(cfg);
     const empty: LayoutResult<string> = { placements, affordances: [] };
     return empty;
   }
@@ -52,18 +54,24 @@ export function layoutGrid(
   const { cells, unplaced, x, y } = geom;
   traceCells(items, geom);
 
+  let left = 0;
+  let top = 0;
   for (const item of items) {
     const cell = cells.get(item.id);
     if (!cell) continue;
+    const columns = x.bounds(cell.col, cell.cols);
+    const rows = y.bounds(cell.row, cell.rows);
     const rect: PlacedRect = {
-      x: x.start(cell.col),
-      y: y.start(cell.row),
+      x: columns.start,
+      y: rows.start,
       z: 0,
-      w: x.length(cell.col, cell.cols),
-      h: y.length(cell.row, cell.rows),
+      w: x.uniform ? x.length(cell.col, cell.cols) : columns.end - columns.start,
+      h: y.uniform ? y.length(cell.row, cell.rows) : rows.end - rows.start,
     };
     if (gridCellHeld(item, cell, geom.heldCols, geom.heldRows)) rect.collapsed = true;
     placements.set(item.id, rect);
+    left = Math.max(left, -rect.x);
+    top = Math.max(top, -rect.y);
   }
 
   const affordances: Affordance[] = [];
@@ -130,8 +138,13 @@ export function layoutGrid(
   const result: LayoutResult<string> = { placements, affordances };
   const sticky = stickCells(items, geom, placements, affordances);
   if (sticky.size > 0) result.sticky = sticky;
-  if (geom.excessW > 0 || geom.excessH > 0) {
-    result.overflow = { w: geom.excessW, h: geom.excessH };
+  if (geom.excessW > 0 || geom.excessH > 0 || left > 0 || top > 0) {
+    result.overflow = {
+      w: geom.excessW,
+      h: geom.excessH,
+      ...(left > 0 ? { left } : {}),
+      ...(top > 0 ? { top } : {}),
+    };
   }
   if (unplaced.length > 0) result.unplaced = unplaced;
   return result;

@@ -10,7 +10,10 @@ function sameIntent(a: DropIntent | undefined, b: DropIntent | undefined): boole
   if (a.kind === 'insert' && b.kind === 'insert') return a.index === b.index;
   if (a.kind === 'cell' && b.kind === 'cell') {
     return (
-      a.cell.col === b.cell.col && a.cell.row === b.cell.row && a.cell.priority === b.cell.priority
+      a.cell.col === b.cell.col &&
+      a.cell.row === b.cell.row &&
+      a.cell.priority === b.cell.priority &&
+      a.cell.before === b.cell.before
     );
   }
   if (a.kind === 'stack' && b.kind === 'stack') return a.ontoId === b.ontoId;
