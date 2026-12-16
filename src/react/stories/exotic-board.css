@@ -102,8 +102,8 @@
 
 .xb-card__inspect {
   position: absolute;
-  top: 4px;
-  /* On the hand's exposed edge, where the next card cannot cover the control. */
+  /* Below the printed title, on the hand's exposed edge. */
+  top: 18%;
   left: 3px;
   z-index: 1;
   display: grid;
