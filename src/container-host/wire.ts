@@ -20,29 +20,39 @@ function registerStructuralHost(s: HostState): () => void {
   let group = structuralHosts.get(store);
   if (!group) {
     const parents = new Map<NodeId, Set<HostState>>();
-    const find = (parent: NodeId | null | undefined, hook: 'depart' | 'land') => {
-      if (parent == null) return undefined;
-      const strategy = store.getNodeTruth(parent)?.container?.strategyId;
-      if (strategy === undefined) return undefined;
-      for (const host of parents.get(parent) ?? []) {
-        if (!host.destroyed && host.registry.get(strategy)?.[hook]) return host;
+    const run = (
+      parent: NodeId | null | undefined,
+      hook: 'depart' | 'land',
+      invoke: (host: HostState) => void,
+    ) => {
+      if (parent == null) return;
+      const hosts = parents.get(parent);
+      if (!hosts) return;
+      const failed = new Set();
+      for (const host of [...hosts]) {
+        const strategyId = store.getNodeTruth(parent)?.container?.strategyId;
+        const strategy = strategyId === undefined ? undefined : host.registry.get(strategyId);
+        if (host.destroyed || !strategy?.[hook] || failed.has(strategy)) continue;
+        try {
+          invoke(host);
+          return;
+        } catch (error) {
+          failed.add(strategy);
+          console.error('[windease] event listener threw', error);
+        }
       }
-      return undefined;
     };
     const subscriptions = [
       store.events.on('node.transitioned', (e) => {
         if (e.machine !== 'lifecycle' || e.to !== 'destroyed') return;
-        const host = find(store.getNodeTruth(e.id)?.membership?.parentId, 'depart');
-        if (host) depart(host, e.id);
+        run(store.getNodeTruth(e.id)?.membership?.parentId, 'depart', (host) => depart(host, e.id));
       }),
       store.events.on('node.moved', (e) => {
         if (e.fromParentId === e.toParentId) return;
-        const host = find(e.fromParentId, 'depart');
-        if (host) depart(host, e.id);
+        run(e.fromParentId, 'depart', (host) => depart(host, e.id));
       }),
       onMovesSettled(store.events, (parent, ids) => {
-        const host = find(parent, 'land');
-        if (host) land(host, ids);
+        run(parent, 'land', (host) => land(host, ids));
       }),
     ];
     group = {
