@@ -1349,7 +1349,7 @@
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1320,
- "reviewAt": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
+ "reviewAt": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
  "fixMoves": [
   {
    "run": 29,
@@ -1371,6 +1371,13 @@
    "from": "8a60d09acdbe8b5ecce3c2bd60a967c78906012f",
    "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "changed": true
+  },
+  {
+   "run": 237,
+   "after": 13,
+   "from": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
+   "to": "5cfc7bec31a15ef37badd0d6f7e11eb3249dd6ac",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1391,6 +1398,15 @@
    "from": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
    "to": "8a60d09acdbe8b5ecce3c2bd60a967c78906012f",
    "changed": true
+  },
+  {
+   "id": "D35",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "5cfc7bec31a15ef37badd0d6f7e11eb3249dd6ac",
+   "to": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
+   "changed": false
   }
  ],
  "drifts": [

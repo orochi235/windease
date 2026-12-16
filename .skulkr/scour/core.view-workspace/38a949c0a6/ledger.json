@@ -294,6 +294,61 @@
    "at": "2026-12-15T16:29:19.522Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.4487113,
+   "minutes": 2.410216666666667,
+   "at": "2026-12-15T23:46:03.879Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.3042789,
+   "minutes": 1.1909833333333333,
+   "at": "2026-12-15T23:47:16.527Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.4072405,
+   "minutes": 2.103816666666667,
+   "at": "2026-12-15T23:49:23.318Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.40104739999999994,
+   "minutes": 1.9510500000000002,
+   "at": "2026-12-15T23:51:20.874Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.3878981,
+   "minutes": 1.94265,
+   "at": "2026-12-15T23:53:18.035Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -1206,7 +1261,12 @@
     23,
     24,
     25,
-    26
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
    ],
    "sources": {
     "codex": [
@@ -1228,7 +1288,12 @@
      23,
      24,
      25,
-     26
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
     ]
    },
    "fix": [
@@ -1959,7 +2024,9 @@
     17,
     19,
     25,
-    26
+    26,
+    27,
+    31
    ],
    "sources": {
     "codex": [
@@ -1967,7 +2034,9 @@
      17,
      19,
      25,
-     26
+     26,
+     27,
+     31
     ]
    }
   },
@@ -2165,7 +2234,7 @@
    "id": "D77",
    "claim": "Importing the core reads browser storage as an import-time side effect",
    "where": "src/trace.ts:134 (readInitialConfig)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Import the store or core in a browser with no WINDEASE_TRACE override. Module initialization reads localStorage even if the caller only uses the headless API. Browser persistent storage access belongs at the adapter boundary under the core's DOM independence rule.",
    "size": "design",
    "cause": "browser configuration runs during core initialization",
@@ -2177,7 +2246,12 @@
     23,
     24,
     25,
-    26
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
    ],
    "sources": {
     "codex": [
@@ -2185,13 +2259,20 @@
      23,
      24,
      25,
-     26
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
     ]
    },
    "fix": [
     "src/trace.ts",
     "src/trace-dom.ts",
-    "src/index.ts"
+    "src/index.ts",
+    "package.json",
+    "CLAUDE.md"
    ]
   },
   {
@@ -2380,12 +2461,182 @@
      26
     ]
    }
+  },
+  {
+   "id": "D86",
+   "claim": "Mapping a child's box through a transformed frame drops the child's own scale, so the mapped rect is the wrong size",
+   "where": "src/view-dom.ts:434 (contentRectMapper.mapElement)",
+   "severity": "medium",
+   "scenario": "Put a 100×40 child with `transform: scale(2)` inside a frame rotated 90 degrees. The inverse frame gets the child's center right, but the returned rectangle is 100×40 instead of 200×80 in frame coordinates. The flow split preview and workspace measurements use this path, so their geometry misses the drawn edges. The axis-aligned frame path preserves the child's scale.",
+   "size": "function",
+   "cause": "the rotated-frame branch uses the child’s untransformed dimensions",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    28,
+    29,
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     27,
+     28,
+     29,
+     30,
+     31
+    ]
+   },
+   "fix": [
+    "src/react/view-dom.test.ts"
+   ]
+  },
+  {
+   "id": "D87",
+   "claim": "observeFit reports a zoom for a frame that is still display:none, though the frame has no real measured size",
+   "where": "src/view-dom.ts:333 (contentBoxSize)",
+   "severity": "low",
+   "scenario": "Attach width-fit to an inactive tab's `display: none` frame with a fractional declared width of 300.25px and a 300px design viewport. The zero client width is treated as a 300px scrollbar, leaving 0.25px of supposed content. The first callback reports a scale of 1/1200 in place of the unmeasured identity view.",
+   "size": "function",
+   "cause": "a nonexistent layout box is inferred from declared CSS dimensions",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    28,
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     27,
+     28,
+     30,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "A resize seam that is fully clipped can still be dispatched to and still commit a hide",
+   "where": "src/workspace.ts:349 (canCommitWorkspaceBury)",
+   "severity": "medium",
+   "scenario": "Arm a workspace seam's hide gesture and scroll an overflow ancestor so the seam moves outside its clip while both roots retain their measured extents. Normal seam geometry, dispatch, and bury validation still use the full rectangles. A caller can continue resizing by the stale id, or receive permission to hide on release, after the handle is out of view. Reveal validation already rejects a fully clipped handle in the same input.",
+   "size": "function",
+   "cause": "resize gesture validation ignores the visible clips",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    28,
+    29,
+    31
+   ],
+   "sources": {
+    "codex": [
+     27,
+     28,
+     29,
+     31
+    ]
+   },
+   "fix": [
+    "src/workspace.test.ts",
+    "src/react/Workspace.tsx"
+   ]
+  },
+  {
+   "id": "D89",
+   "claim": "A resize lock on an unrelated hidden root blocks revealing another root",
+   "where": "src/workspace.ts:134 (resizeLocked)",
+   "severity": "medium",
+   "scenario": "Two independently hideable roots share the right edge of a full-height sidebar. Both seams size the sidebar's width, and both right-hand roots are hidden. Lock one hidden root against resizing. The other root loses its reveal handle because the reveal check sees the locked hidden sibling. Showing the unlocked root changes the sidebar and the root being shown. The locked sibling stays hidden and holds no edge.",
+   "size": "function",
+   "cause": "the reveal lock check includes hidden neighbors outside the active seam",
+   "confidence": "sure",
+   "recurs": "D82",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    29
+   ],
+   "sources": {
+    "codex": [
+     27,
+     29
+    ]
+   },
+   "fix": [
+    "src/workspace.test.ts"
+   ]
+  },
+  {
+   "id": "D90",
+   "claim": "Axis-aligned transforms lose their scale when a layout box has zero extent on one axis",
+   "where": "src/view-dom.ts:68 (measuredScale)",
+   "severity": "low",
+   "scenario": "A 200px-wide flex panel collapses to width 0 while keeping its height under an ancestor with transform: scale(2). Its composed matrix still provides an x gain of 2, but elementTransform takes the positive axis-aligned path and measuredScale substitutes 1 for x. Mapping a point 20 screen pixels from the origin yields 20 layout pixels instead of 10.",
+   "size": "function",
+   "cause": "the measured fallback discards the available matrix gain",
+   "confidence": "sure",
+   "recurs": "D65",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "The headless workspace layout emits resize handles that lie outside the supplied clip rects",
+   "where": "src/workspace.ts:480 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "Pass full root boxes and narrower clips for two roots inside overflow frames, with the seam outside their common visible region. Arrangement still emits a resize handle and dispatch and bury validation still accept it. The React adapter removes that handle in a second pass, while the headless path exposes it. Reveal already checks its clip in core.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "resize and bury geometry omit the handle clip",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "A workspace seam can resize a root that is mounted but has not been shown yet",
+   "where": "src/workspace.ts:209 (resolveSeam)",
+   "severity": "low",
+   "scenario": "Register two roots and supply both boxes while one root is still mounted and waiting for showNode. The workspace can emit a seam and dispatch its drag into the mounted root's hints, although the mounted root is not yet visible. The same lifecycle state makes that root ineligible for workspace zoom.",
+   "size": "function",
+   "cause": "seam endpoints exclude only hidden nodes",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1450,
- "reviewAt": "62f218454f4f3daafb75707a28e60a237c77a63d",
+ "reviewAt": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
  "fixMoves": [
   {
    "run": 14,
@@ -2469,6 +2720,13 @@
    "after": 21,
    "from": "320a5f0d276aeb779babfd0bf2292aac796342ed",
    "to": "13aa00dc29b51623b19449b4c83694dfaf01e768",
+   "changed": true
+  },
+  {
+   "run": 224,
+   "after": 26,
+   "from": "62f218454f4f3daafb75707a28e60a237c77a63d",
+   "to": "f4f419701f53c8fe01b274d120722ef573c38d93",
    "changed": true
   }
  ],
@@ -2571,6 +2829,33 @@
    "from": "62f218454f4f3daafb75707a28e60a237c77a63d",
    "to": "62f218454f4f3daafb75707a28e60a237c77a63d",
    "changed": false
+  },
+  {
+   "id": "D76",
+   "run": null,
+   "verdict": "fixed",
+   "after": 26,
+   "from": "f4f419701f53c8fe01b274d120722ef573c38d93",
+   "to": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "changed": false
+  },
+  {
+   "id": "D77",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 26,
+   "from": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "to": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "changed": false
+  },
+  {
+   "id": "D78",
+   "run": null,
+   "verdict": "fixed",
+   "after": 26,
+   "from": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "to": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "changed": false
   }
  ],
  "drifts": [
@@ -2579,6 +2864,12 @@
    "from": "13aa00dc29b51623b19449b4c83694dfaf01e768",
    "to": "62f218454f4f3daafb75707a28e60a237c77a63d",
    "kept": 0.998
+  },
+  {
+   "after": 26,
+   "from": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "to": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "kept": 0.979
   }
  ]
 }

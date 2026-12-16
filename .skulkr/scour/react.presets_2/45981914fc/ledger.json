@@ -75,6 +75,61 @@
    "at": "2026-12-15T16:50:41.264Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.5487215,
+   "minutes": 2.86305,
+   "at": "2026-12-16T00:57:37.822Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.7087314999999998,
+   "minutes": 3.66325,
+   "at": "2026-12-16T01:01:21.550Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5235811000000001,
+   "minutes": 2.8923666666666668,
+   "at": "2026-12-16T01:04:18.325Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.6593197000000001,
+   "minutes": 3.3480833333333333,
+   "at": "2026-12-16T01:07:39.981Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.6087423,
+   "minutes": 3.1755999999999998,
+   "at": "2026-12-16T01:10:51.709Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -2533,6 +2588,223 @@
      6
     ]
    }
+  },
+  {
+   "id": "D92",
+   "claim": "Once the split preview opens, split hit-testing can switch to the pane the preview covers",
+   "where": "src/react/presets/zone/ZoneShell.tsx:173 (readDrawnLayout)",
+   "severity": "medium",
+   "scenario": "A custom layout draws two overlapping panes at depths 0.4 and 0.1, in that store order. Both depths round to zero, so the preset paints the second pane on top. Hover an external pane over their shared split band. The initial DOM hit-test selects the visible second pane, but once the preview displaces the row, the hit-test samples the base layout through readDrawnLayout. Its unrounded depths make the first pane win at the same pointer position, so a subsequent sample or release can split the covered pane.",
+   "fix": [
+    "src/react/presets/shell/SplitPreview.tsx",
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/react/presets/panel/PanelShell.tsx"
+   ],
+   "size": "function",
+   "cause": "preview hit-testing bypasses the preset's CSS depth mapping",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "A flow zone with mixed children can show an order on screen that differs from its locked store order",
+   "where": "src/react/presets/zone/ZoneShell.tsx:144 (ZoneShell)",
+   "severity": "low",
+   "scenario": "Use a flex flow Zone with one JSX Panel and one store-owned pane drawn by renderImperative, with no sort, order, rank, pin, raise or reorder declaration. Set the Zone's arrange lock and use store.setChildOrder with force to put the imperative pane first. The store accepts that order and JSX reconciliation leaves it alone under the lock, but the shell emits the JSX pane first and publishes no CSS order. The visible row contradicts childOrder even though its flex layout supports CSS ordering.",
+   "fix": [
+    "src/react/presets/layout-hooks.ts"
+   ],
+   "size": "function",
+   "cause": "flow slots are omitted when order differs without an ordering prop",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "Turning on content measurement for a nested flow zone breaks its named CSS grid areas",
+   "where": "src/react/presets/shell/PresetShell.tsx:366 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Put a nested flow Zone inside a placed strip and style it as a grid with `gridTemplateAreas: '\"main side\"'`. Give its children `gridArea: 'main'` and `gridArea: 'side'`. With `hints.sizing.h: 'content'`, the shell inserts a measurement box that becomes the children's grid container. It inherits the grid tracks but omits the named areas, so the children resolve their area names against an implicit grid and can land in different cells. Enabling content measurement should preserve the grid the host declared.",
+   "fix": [
+    "src/react/measure.tsx"
+   ],
+   "size": "line",
+   "cause": "measurement wrapper inherits an incomplete set of grid properties",
+   "confidence": "sure",
+   "recurs": "D80",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "A placed Zone can render a JSX child that its strategy left out of the layout",
+   "where": "src/react/presets/shell/PresetShell.tsx:158 (PresetShell)",
+   "severity": "medium",
+   "scenario": "A registered custom strategy lays out two visible children by returning one placement and an affordances array, omitting the optional unplaced field. The omitted JSX panel gets a display:contents placement wrapper and appears in normal flow, where it is also harvested for drops. The same child rendered with renderImperative stays out of view. Once the parent's strategy has run, a child with no placement should be withheld on both paths.",
+   "size": "line",
+   "cause": "concealment relies only on the optional unplaced list",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "A lower pane's drag handle can intercept presses meant for the pane painted above it",
+   "where": "src/react/presets/shell/SplitPreview.tsx:44 (presetPlacedPaint)",
+   "severity": "medium",
+   "scenario": "A custom layout places two overlapping panes at depth 0 and emits a drag affordance at depth 0 over the lower pane's exposed edge. The upper pane has CSS depth 1 after tie allocation. The lower pane's affordance is raised to the top of the tied layer, also depth 1, and paints later than both panes. Its hit pad can therefore grab a press on the upper pane just inside the overlap, manipulating the lower pane. A child-owned affordance should paint with that child.",
+   "fix": [
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx",
+    "src/react/affordance-hit.ts"
+   ],
+   "size": "function",
+   "cause": "affordance remapping discards child identity and built-in handles have a minimum CSS depth",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "A split fallback shades the slot the dragged pane used to occupy",
+   "where": "src/react/presets/shell/SplitPreview.tsx:13 (presetSplitShade)",
+   "severity": "medium",
+   "scenario": "A desktop Zone with two imperative windows accepts same-zone splits and uses the default layout preview. Its strategy registry contains desktop but omits strip. The host returns the original placements with isPreview false because it has no split strategy. The shade still reads the dragged window's existing rect as the projected half, so it covers the entire old window at its original position. If projected halves are unavailable, the shade should use the fallback half of the target window.",
+   "size": "function",
+   "cause": "preview mode is treated as proof that the current layout contains projected halves",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     8,
+     10
+    ]
+   },
+   "fix": [
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx"
+   ]
+  },
+  {
+   "id": "D98",
+   "claim": "A desktop window that is not drawn still has interactive controls",
+   "where": "src/react/presets/zone/ZoneShell.tsx:214 (ZoneShell)",
+   "severity": "medium",
+   "scenario": "A desktop Zone has affordances enabled and configures close and minimize controls. Register a visible window imperatively and omit renderImperative so the node reserves a slot without drawing. The Zone correctly excludes it from renderedLayout, but still renders the close and minimize buttons from layout.affordances. A keyboard user can tab to and activate controls for an invisible window. A slot without rendered chrome should not expose that window's controls.",
+   "fix": [
+    "src/react/presets/panel/PanelShell.tsx"
+   ],
+   "size": "function",
+   "cause": "child-owned affordances bypass the rendered-child filter",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "Flow reordering changes store order but leaves block-layout panes in their old on-screen positions",
+   "where": "src/react/presets/shell/PresetShell.tsx:297 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Render a flow Zone with config.reorder enabled and ordinary block CSS, then drag the second declared Panel before the first. The drop updates childOrder, but the preset changes only CSS order on the children and their DOM order stays fixed. Block layout ignores order, so the panes stay in place while the insertion hit-test uses the new Store order. The pane arrangement and subsequent insertion decisions should agree.",
+   "fix": [
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/shell/imperative-children.tsx"
+   ],
+   "size": "design",
+   "cause": "Store order is projected only through CSS order",
+   "confidence": "sure",
+   "recurs": "D89",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "A Zone uses the vertical drop axis for a horizontal strip strategy registered under an alias",
+   "where": "src/react/presets/shell/PresetShell.tsx:104 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Register the built-in stripStrategy under \"dock\" and render a Zone with strategyId=\"dock\", acceptsDrops, and config={{ fill: true }}. The default strip axis lays two panes side by side. The drop hook receives the registration key and defaults to 'y' because it only recognizes the literal key \"strip\". Moving the cursor left to right at a fixed height cannot select different insertion seams in that row.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "deriving the default axis from a caller-chosen registry key",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2853,14 +3125,40 @@
   "after": 28,
   "lines": 1248
  },
- "reviewAt": "62f218454f4f3daafb75707a28e60a237c77a63d",
+ "reviewAt": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
  "drifts": [
   {
    "after": 0,
    "from": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
    "to": "62f218454f4f3daafb75707a28e60a237c77a63d",
    "kept": 0.999
+  },
+  {
+   "after": 6,
+   "from": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "to": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+   "kept": 1
   }
  ],
- "lines": 1033
+ "lines": 1033,
+ "fixMoves": [
+  {
+   "run": 223,
+   "after": 6,
+   "from": "62f218454f4f3daafb75707a28e60a237c77a63d",
+   "to": "3c065a071bb9c3fb370b5dbf79aafc7637656ac3",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D83",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "3c065a071bb9c3fb370b5dbf79aafc7637656ac3",
+   "to": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "changed": true
+  }
+ ]
 }

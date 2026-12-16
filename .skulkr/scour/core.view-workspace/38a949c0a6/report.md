@@ -4,8 +4,8 @@ Repeated blind reviews of the area `core.view-workspace` (6 files, 1450 lines) a
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.34, or 40 occasions have run.
-Stopped: D76 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.14. `skulkr scour report core.view-workspace` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
+Stopped: D86 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.16. `skulkr scour report core.view-workspace` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -41,6 +41,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  24 | codex  |        7 |   1 |       83 |  45 |  13 |      157.6 |   74.6 |    27.1% | $0.34 |    $0.11 |     1.5 |
 |  25 | codex  |        7 |   1 |       84 |  46 |  12 |      168.6 |   84.6 |    26.6% | $0.34 |    $0.11 |     1.7 |
 |  26 | codex  |        7 |   1 |       85 |  47 |  12 |      173.5 |   88.5 |    26.2% | $0.38 |    $0.11 |     1.9 |
+|  27 | codex  |        7 |   4 |       89 |  51 |  12 |      193.4 |  104.4 |    27.4% | $0.45 |    $0.11 |     2.4 |
+|  28 | codex  |        6 |   1 |       90 |  49 |  15 |      167.2 |   77.2 |    25.4% | $0.30 |    $0.12 |     1.2 |
+|  29 | codex  |        5 |   0 |       90 |  48 |  14 |      169.4 |   79.4 |    24.2% | $0.41 |    $0.12 |     2.1 |
+|  30 | codex  |        6 |   2 |       92 |  50 |  13 |      184.9 |   92.9 |    24.6% | $0.40 |    $0.12 |     2.0 |
+|  31 | codex  |        6 |   0 |       92 |  50 |  13 |      185.1 |   93.1 |    23.9% | $0.39 |    $0.13 |     1.9 |
 
 ## Estimates
 
@@ -49,8 +54,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       12 |       15.2 |    3.2 |     9.1% |       – |
-| all sources | Chao2     |        26 |       85 |       26.0 |   88.5 |    26.2% |       – |
+| codex       | Chao2     |         5 |       10 |       11.8 |    1.8 |     7.5% |       – |
+| all sources | Chao2     |        31 |       92 |       31.0 |   93.1 |    23.9% |       – |
 
 ## Defects
 
@@ -92,7 +97,7 @@ Each source's column counts the occasions that found the defect.
 | D32 | Hiding one of several neighbors releases a workspace width that a visible root still shares                                                                    | src/workspace.ts:313 (arrangeWorkspace)                                                                            |     5 |     2 | medium   |
 | D33 | An impossible resize range (min above max) makes the workspace reapply the full saved size                                                                     | src/workspace.ts:165 (resolveSeam), src/workspace.ts:318 (arrangeWorkspace)                                        |     5 |     1 | medium   |
 | D34 | A border on a container offsets grid drop coordinates                                                                                                          | src/view-dom.ts:67 (layoutPointIn)                                                                                 |     5 |     2 | medium   |
-| D35 | Seams on different axes can get the same ID, so a seam dispatch reaches the wrong seam                                                                         | src/workspace.ts:81 (seamId), src/workspace.ts:353 (dispatchWorkspaceSeam)                                         |     6 |    19 | medium   |
+| D35 | Seams on different axes can get the same ID, so a seam dispatch reaches the wrong seam                                                                         | src/workspace.ts:81 (seamId), src/workspace.ts:353 (dispatchWorkspaceSeam)                                         |     6 |    24 | medium   |
 | D36 | A root that is mounted but not yet shown can be zoomed over the visible roots                                                                                  | src/workspace.ts:253 (zoomedOf)                                                                                    |     6 |     1 | medium   |
 | D37 | Dragging a seam shared with another root can indirectly resize a resize-locked root                                                                            | src/workspace.ts:111 (resizeLocked), src/workspace.ts:353 (dispatchWorkspaceSeam)                                  |     6 |     1 | medium   |
 | D38 | An idle store schedules an animation frame as soon as its turn driver is attached                                                                              | src/turn-dom.ts:33 (driveWithRaf)                                                                                  |     7 |     1 | low      |
@@ -125,7 +130,7 @@ Each source's column counts the occasions that found the defect.
 | D65 | When both offset dimensions of a subpixel box round to zero, the measured scale falls back and drops the ancestor scale                                        | src/view-dom.ts:63 (measuredScale)                                                                                 |    16 |     1 | low      |
 | D66 | An axis collapsed by CSS (zero scale) is projected at full size in the element transform                                                                       | src/view-dom.ts:204 (elementTransform)                                                                             |    16 |     1 | low      |
 | D67 | The seam ID depends on which root is sized, so changing the sized root during a drag sends the held gesture to a different seam                                | src/workspace.ts:81 (seamId)                                                                                       |    16 |     2 | medium   |
-| D68 | Nested 3D rotations drop the depth component before ancestor transforms can project it, so the mapped geometry is wrong                                        | src/view-dom.ts:184 (linearTransform)                                                                              |    16 |     5 | low      |
+| D68 | Nested 3D rotations drop the depth component before ancestor transforms can project it, so the mapped geometry is wrong                                        | src/view-dom.ts:184 (linearTransform)                                                                              |    16 |     7 | low      |
 | D69 | Rotated content maps rectangles and points through different coordinate maps, so rect and point geometry disagree                                              | src/view-dom.ts:319 (contentRectMapper)                                                                            |    17 |     4 | medium   |
 | D70 | layoutPointIn uses rounded border insets, so a fractional border width still offsets drop coordinates by a subpixel amount                                     | src/view-dom.ts:274 (layoutPointIn)                                                                                |    18 |     2 | low      |
 | D71 | A reflected SVG drop target converts pointer coordinates using the enclosing HTML element's box instead of its own                                             | src/view-dom.ts:223 (elementTransform)                                                                             |    19 |     1 | low      |
@@ -134,7 +139,7 @@ Each source's column counts the occasions that found the defect.
 | D74 | A hide armed at the floor can still commit after the root has grown away from its floor                                                                        | src/workspace.ts:344 (canCommitWorkspaceBury)                                                                      |    21 |     1 | medium   |
 | D75 | Seam overshoot from quick drags is lost before the throttled publication lands                                                                                 | src/workspace.ts:358 (seamAffordance), src/workspace.ts:531 (dispatchWorkspaceSeam)                                |    21 |     1 | medium   |
 | D76 | Restoring an emit spy silently disconnects an event recorder that is still active, so it stops capturing emissions                                             | src/test-utils/record-events.ts:36 (recordEvents)                                                                  |    22 |     5 | medium   |
-| D77 | Importing the core reads browser storage as an import-time side effect                                                                                         | src/trace.ts:134 (readInitialConfig)                                                                               |    22 |     5 | low      |
+| D77 | Importing the core reads browser storage as an import-time side effect                                                                                         | src/trace.ts:134 (readInitialConfig)                                                                               |    22 |    10 | medium   |
 | D78 | Inverting the bounding box of a rotated rect inflates the mapped rect, so flow split previews are drawn too large                                              | src/view-dom.ts:364 (contentRectMapper)                                                                            |    22 |     5 | medium   |
 | D79 | SVG drop targets map scaled screen points with the HTML wrapper's scale instead of their own                                                                   | src/view-dom.ts:230 (elementTransform)                                                                             |    22 |     3 | low      |
 | D80 | A workspace pane dragged to zero size loses the seam needed to reopen it                                                                                       | src/workspace.ts:306 (constrainSeam)                                                                               |    22 |     4 | medium   |
@@ -143,3 +148,10 @@ Each source's column counts the occasions that found the defect.
 | D83 | A workspace root with a zero floor loses its hide gesture once it is remeasured                                                                                | src/workspace.ts:353 (canCommitWorkspaceBury)                                                                      |    24 |     1 | medium   |
 | D84 | A clipped reveal can suppress the only visible way to reopen a hidden root                                                                                     | src/workspace.ts:479 (arrangeWorkspace)                                                                            |    25 |     1 | medium   |
 | D85 | observeFit's first fit report rounds fractional frame dimensions, so the initial fit is computed from integer-rounded sizes                                    | src/view-dom.ts:343 (observeFit)                                                                                   |    26 |     1 | low      |
+| D86 | Mapping a child's box through a transformed frame drops the child's own scale, so the mapped rect is the wrong size                                            | src/view-dom.ts:434 (contentRectMapper.mapElement)                                                                 |    27 |     5 | medium   |
+| D87 | observeFit reports a zoom for a frame that is still display:none, though the frame has no real measured size                                                   | src/view-dom.ts:333 (contentBoxSize)                                                                               |    27 |     4 | low      |
+| D88 | A resize seam that is fully clipped can still be dispatched to and still commit a hide                                                                         | src/workspace.ts:349 (canCommitWorkspaceBury)                                                                      |    27 |     4 | medium   |
+| D89 | A resize lock on an unrelated hidden root blocks revealing another root                                                                                        | src/workspace.ts:134 (resizeLocked)                                                                                |    27 |     2 | medium   |
+| D90 | Axis-aligned transforms lose their scale when a layout box has zero extent on one axis                                                                         | src/view-dom.ts:68 (measuredScale)                                                                                 |    28 |     1 | low      |
+| D91 | The headless workspace layout emits resize handles that lie outside the supplied clip rects                                                                    | src/workspace.ts:480 (arrangeWorkspace)                                                                            |    30 |     1 | medium   |
+| D92 | A workspace seam can resize a root that is mounted but has not been shown yet                                                                                  | src/workspace.ts:209 (resolveSeam)                                                                                 |    30 |     1 | low      |
