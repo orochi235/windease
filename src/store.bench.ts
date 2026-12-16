@@ -1,3 +1,13 @@
+/**
+ * What transactions may cost: over 20% slower than this baseline on any of these stops the work for a decision.
+ *
+ * Medians in µs of three runs before any transaction work, at 8c3f18fc, alone on msb-uai with node 26.8.1:
+ *
+ *   setMeta 0.79 0.75 0.75 · moveNode 65.54 65.58 64.54 · tick 18.54 18.54 18.00 · seam drag 283 325 298
+ *
+ * Run as `npx vitest bench --run --project 'node (bench)' src/store.bench.ts` through `onto do --solo --node msb-uai`.
+ * Vitest's module runner adds overhead to each imported call, so compare only runs made this way.
+ */
 import { test } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
