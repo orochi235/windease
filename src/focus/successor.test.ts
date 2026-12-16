@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
@@ -1180,7 +1180,7 @@ function nested(policy?: ConstructorParameters<typeof Store>[0]): Store {
 }
 
 describe('focus successor when a container holding focus departs', () => {
-  it('skips a closing group when its policy triggers a nested focus departure', () => {
+  it('skips a closing group with the built-in when its policy tries to hide the focused pane', () => {
     const editor = id('g1');
     const outside = id('c');
     const store = nested({
@@ -1191,11 +1191,19 @@ describe('focus successor when a container holding focus departs', () => {
     });
     store.focusNode(editor);
     const events = recordEvents(store, 'focus.successor');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     store.unregisterNode(id('g'));
 
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      '[windease] policy tried to change the store',
+      expect.objectContaining({ code: 'policy-mutation' }),
+    );
+    logged.mockRestore();
     expect(store.focusedIdTruth).toBe(outside);
-    expect(events.of('focus.successor')).toEqual([{ from: editor, to: outside, reason: 'hidden' }]);
+    expect(events.of('focus.successor')).toEqual([
+      { from: editor, to: outside, reason: 'destroyed' },
+    ]);
   });
 
   it('moves focus out of a destroyed container, announcing it', () => {
@@ -1220,7 +1228,7 @@ describe('focus successor when a container holding focus departs', () => {
     rec.stop();
   });
 
-  it('restores focus when its blur listener moves the pane out of the hiding group', () => {
+  it('keeps the successor when a blur listener moves the old pane out of the hidden group', () => {
     const store = nested();
     const pane = id('g1');
     const hiding = id('g');
@@ -1247,8 +1255,8 @@ describe('focus successor when a container holding focus departs', () => {
 
     expect(store.getNodeTruth(hiding)?.lifecycle.state).toBe('hidden');
     expect(store.getParentTruth(pane)?.id).toBe(destination);
-    expect(store.focusedIdTruth).toBe(pane);
-    expect(events.of('focus.successor')).toEqual([]);
+    expect(store.focusedIdTruth).toBe(id('c'));
+    expect(events.of('focus.successor')).toEqual([{ from: pane, to: id('c'), reason: 'hidden' }]);
     events.stop();
   });
 

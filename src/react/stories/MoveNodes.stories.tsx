@@ -261,9 +261,10 @@ export const OneBatchVersusALoop: Story = () => {
           destination relocates every insert.
         </p>
         <p>
-          Lock Charlie to reset both boards, then press both buttons again. Both throw and both boards
-          stay as they were: the batch checks every lock before it moves anything, and the loop has
-          moved Alpha and Bravo by the time it meets Charlie, so <code>transact</code> undoes them.
+          Lock Charlie to reset both boards, then press both buttons again. Both throw and both
+          boards stay as they were: the batch checks every lock before it moves anything, and the
+          loop has moved Alpha and Bravo by the time it meets Charlie, so <code>transact</code>{' '}
+          undoes them.
         </p>
       </div>
     </StrategyRegistryProvider>

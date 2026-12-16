@@ -9,6 +9,7 @@ import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 import { floatNode } from './tear.js';
 import { FakeClock } from './test-utils/fake-clock.js';
+import { recordEvents } from './test-utils/record-events.js';
 
 describe('replacing a floating slot with a wrapper', () => {
   it('checks restored docked hints before admitting a strict split', () => {
@@ -56,7 +57,7 @@ describe('replacing a floating slot with a wrapper', () => {
   });
 
   it.each(['stack', 'splitInto', 'split'] as const)(
-    'discards a provisional %s when replacing its float slot throws',
+    'undoes the whole %s when replacing its float slot throws',
     (kind) => {
       const store = new Store();
       const root = asNodeId('root');
@@ -80,10 +81,8 @@ describe('replacing a floating slot with a wrapper', () => {
               ...strategy,
               float: {
                 ...hook,
-                replace: (args: Parameters<NonNullable<typeof hook.replace>>[0]) => {
-                  if (store.getContainerState(root) === 'unsupported')
-                    throw new Error('unsupported slot');
-                  return hook.replace?.(args);
+                replace: () => {
+                  throw new Error('unsupported slot');
                 },
               },
             } as never,
@@ -91,9 +90,6 @@ describe('replacing a floating slot with a wrapper', () => {
         ]),
       );
       host.setViewport({ w: 400, h: 300 });
-      store.events.on('node.registered', ({ id }) => {
-        if (id === wrapper) store.setContainerState(root, 'unsupported');
-      });
       const wrap = () => {
         if (kind === 'stack') store.stackNodes(source, target, { id: wrapper });
         else if (kind === 'splitInto')
@@ -101,7 +97,9 @@ describe('replacing a floating slot with a wrapper', () => {
         else store.split(target, { direction: 'x', groupId: wrapper, newIds: [asNodeId('new')] });
       };
 
+      const rec = recordEvents(store, 'transaction.begin', 'node.registered');
       expect(wrap).toThrow('unsupported slot');
+      expect(rec.log).toEqual([]);
       expect(store.getNodeTruth(wrapper)).toBeUndefined();
       expect(store.getChildrenTruth(root).map(({ id }) => id)).toEqual([source, target]);
       host.destroy();

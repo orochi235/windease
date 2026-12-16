@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, desktopStrategy, Store, stackStrategy } from '../index.js';
+import {
+  asNodeId,
+  createNode,
+  desktopStrategy,
+  type NodeId,
+  Store,
+  stackStrategy,
+} from '../index.js';
+import { effectiveStackActive } from '../store/fallback.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { DragEngine } from './DragEngine/index.js';
 
@@ -58,7 +66,7 @@ describe('DragEngine — dock and controlled release', () => {
     expect(store.getPlacement(pane)).not.toHaveProperty('x');
   });
 
-  it('keeps the selected tab when a move observer hides the arriving pane', () => {
+  it('shows the first tab again when a move observer hides the pane that docked', () => {
     const { engine, store } = setup('stack');
     store.events.on('node.moved', ({ id, toParentId }) => {
       if (id === pane && toParentId === stackId) store.hideNode(pane);
@@ -68,11 +76,13 @@ describe('DragEngine — dock and controlled release', () => {
     engine.drop();
 
     expect(store.getNodeTruth(pane)?.lifecycle.state).toBe('hidden');
-    expect(store.getContainerView(stackId)?.config).toMatchObject({ activeId: first });
+    const stack = store.getContainerView(stackId);
+    const visible = (id: NodeId) => store.getNodeTruth(id)?.lifecycle.state === 'visible';
+    expect(effectiveStackActive(stack?.config, stack?.childOrder ?? [], visible)).toBe(first);
     expect(traces.matching(/drop failed/)).toEqual([]);
   });
 
-  it('rechecks insertion docking against changes from transaction.begin', () => {
+  it('docks an insertion before a transaction listener closes the stack', () => {
     const { engine, store } = setup('insert');
     store.events.on('transaction.begin', ({ label }) => {
       if (label === 'dockNode') store.updateContainerConfig(stackId, { accepts: false });
@@ -82,8 +92,8 @@ describe('DragEngine — dock and controlled release', () => {
     engine.drop();
 
     expect(store.getContainerView(stackId)?.config).toMatchObject({ accepts: false });
-    expect(store.getParentTruth(pane)?.id).toBe(desktopId);
-    expect(store.getPlacement(pane)).toMatchObject({ x: 12, y: 34 });
+    expect(store.getContainerView(stackId)?.childOrder).toEqual([pane, first, second]);
+    expect(store.getPlacement(pane)).toEqual({});
   });
 
   it('ends a controlled drop when an owner throws and still calls the other owner', () => {

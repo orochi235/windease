@@ -309,7 +309,7 @@ describe('seam action transaction guards', () => {
   };
 
   it.each(['remove', 'replace', 'move'] as const)(
-    'does not reveal a target after %s at transaction begin',
+    'reveals a target before its begin listener performs %s',
     (change) => {
       const store = seed();
       store.hideNode(a);
@@ -322,18 +322,24 @@ describe('seam action transaction guards', () => {
         }
       });
       expect(() => commitReveal(store, seam)).not.toThrow();
-      expect(store.getNodeTruth(a)?.lifecycle.state).not.toBe('visible');
+      expect(store.getNodeTruth(a)?.lifecycle.state).toBe(
+        { remove: undefined, replace: 'mounted', move: 'visible' }[change],
+      );
+      expect(store.getParentTruth(a)?.id).toBe(
+        { remove: undefined, replace: root, move: outside }[change],
+      );
     },
   );
 
-  it('refuses the hide when the parent locks at transaction begin', () => {
+  it('finishes a hide whose begin listener locks the parent, and refuses the reveal after it', () => {
     const store = seed();
     store.events.on('transaction.begin', ({ label }) => {
       if (label === 'seam-hide') store.setLock(root, { arrange: true });
     });
     commitBury(store, seam, a, new Map([[b, { size: { w: 15 } }]]));
-    expect(store.getNodeTruth(a)?.lifecycle.state).toBe('visible');
-    expect(store.getPlacement(b).size).toEqual({ w: 80 });
+    expect(store.getPlacement(b).size).toEqual({ w: 15 });
+    commitReveal(store, seam);
+    expect(store.getNodeTruth(a)?.lifecycle.state).toBe('hidden');
   });
 
   it('preserves the replacement sibling size when it reuses the captured ID', () => {

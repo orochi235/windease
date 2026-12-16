@@ -49,8 +49,8 @@ describe('Store.stackNodes', () => {
     host.destroy();
   });
 
-  it('refuses an existing stack that switches strategy during release', () => {
-    const { s, z, a, b } = seeded();
+  it('adds the tab before a release listener switches the stack’s strategy', () => {
+    const { s, a, b } = seeded();
     const stack = id('stack');
     s.registerNode(createNode({ id: stack, container: { strategyId: 'stack', config: {} } }));
     s.moveNode(b, stack);
@@ -58,10 +58,10 @@ describe('Store.stackNodes', () => {
       if (id === a && machine === 'transit' && to === 'releasing') s.setStrategy(stack, 'strip');
     });
 
-    expect(() => s.stackNodes(a, b, { id: id('wrapper') })).toThrow(
-      expect.objectContaining({ code: 'stack-target-moved' }),
-    );
-    expect(s.getParentTruth(a)?.id).toBe(z);
+    s.stackNodes(a, b, { id: id('wrapper') });
+
+    expect(order(s, stack)).toEqual([b, a]);
+    expect(s.getNodeTruth(stack)?.container?.strategyId).toBe('strip');
     expect(s.getNodeTruth(a)?.membership?.transit.state).toBe('idle');
   });
 
@@ -120,7 +120,7 @@ describe('Store.stackNodes', () => {
     expect(s.getContainerView(stack)?.config).toMatchObject({ activeId: b });
   });
 
-  it('does not move a replacement source into an existing stack', () => {
+  it('leaves a replacement source where a begin listener registers it', () => {
     const { s, z, a, b } = seeded();
     const stack = id('stack');
     s.registerNode(
@@ -133,27 +133,34 @@ describe('Store.stackNodes', () => {
       s.unregisterNode(a);
       s.registerNode(createNode({ id: a, parentId: z }));
     });
-    expect(() => s.stackNodes(a, b, { id: id('unused') })).toThrow(
-      expect.objectContaining({ code: 'wrap-target-moved' }),
-    );
+
+    s.stackNodes(a, b, { id: id('unused') });
+
     expect(s.getNodeTruth(a)?.lifecycle).not.toBe(prior);
     expect(s.getParentTruth(a)?.id).toBe(z);
     expect(order(s, stack)).toEqual([b]);
   });
 
-  it('stops reporting wrapper restoration when a listener changes the order', () => {
+  it('reports the wrapper’s slot, then the order a listener gives it', () => {
     const { s, z, a, b, c } = seeded();
     const wrapper = id('wrapper');
     s.setPinned(a, 0);
-    const reported: [number, number][] = [];
-    s.events.on('node.reordered', ({ id: moved, toIndex }) => {
-      reported.push([toIndex, order(s, z).indexOf(moved)]);
+    const reported: [NodeId, number, number][] = [];
+    s.events.on('node.reordered', ({ id: moved, fromIndex, toIndex }) => {
+      reported.push([moved, fromIndex, toIndex]);
       if (moved === wrapper && toIndex === 0) s.setChildOrder(z, [c, wrapper]);
     });
+
     s.stackNodes(b, a, { id: wrapper });
+
     expect(order(s, z)).toEqual([c, wrapper]);
-    expect(reported.length).toBeGreaterThan(0);
-    for (const [announced, actual] of reported) expect(announced).toBe(actual);
+    expect(s.getPinnedIndex(wrapper)).toBe(1);
+    expect(reported).toEqual([
+      [wrapper, 1, 0],
+      [c, 0, 1],
+      [c, 1, 0],
+      [wrapper, 0, 1],
+    ]);
   });
 
   it('sets the wrapper and tail pins together when taking a held slot', () => {
@@ -188,7 +195,7 @@ describe('Store.stackNodes', () => {
     expect(order(s, group)).toEqual([b]);
     expect(s.getContainerView(wrapper)?.config).toMatchObject({ activeId: a });
   });
-  it('refuses to stack into the previous parent when the target tab moves during begin', () => {
+  it('stacks with the target tab before a begin listener moves that tab away', () => {
     const { s, z, a, b, c } = seeded();
     const first = id('first');
     const next = id('next');
@@ -196,15 +203,15 @@ describe('Store.stackNodes', () => {
     s.registerNode(
       createNode({ id: next, parentId: z, container: { strategyId: 'stack', config: {} } }),
     );
-    s.setLock(first, { destroy: true });
     s.events.on('transaction.begin', ({ label }) => {
       if (label === 'stackNodes') s.moveNode(b, next);
     });
 
-    expect(() => s.stackNodes(c, b, { id: id('unused') })).toThrow(InvariantViolationError);
-    expect(order(s, first)).toEqual([a]);
+    s.stackNodes(c, b, { id: id('unused') });
+
+    expect([...order(s, first)].sort()).toEqual([a, c]);
     expect(order(s, next)).toEqual([b]);
-    expect(s.getNodeTruth(c)?.membership?.parentId).toBe(z);
+    expect(s.getContainerView(first)?.config).toMatchObject({ activeId: c });
   });
 
   it('promotes a pane into its destroy-locked stack under lock suspension', () => {
@@ -332,11 +339,11 @@ describe('Store.stackNodes', () => {
   });
 
   it.each([undefined, 'dropped'])(
-    'keeps the active tab when the arrival listener hides the source (show %s)',
+    'falls back to the previous tab when a listener hides the arrival (show %s)',
     (show) => {
       const { s, a, b, c } = seeded();
       const stack = id('stack');
-      s.stackNodes(b, a, { id: stack, config: { show } });
+      s.stackNodes(b, a, { id: stack, config: { show, fallback: 'prev' } });
       s.events.on('node.moved', ({ id: moved, toParentId }) => {
         if (moved === c && toParentId === stack) s.hideNode(c);
       });

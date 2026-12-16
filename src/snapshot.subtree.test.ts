@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import {
   DuplicateNodeError,
@@ -133,42 +133,48 @@ describe('graft validation', () => {
     rec.stop();
   });
 
-  it('rejects a child ID claimed by a begin observer before registering the graft root', () => {
+  it('grafts the whole subtree before a begin observer tries to claim a child ID', () => {
     const store = buildTree();
     const root = asNodeId('a');
     const child = asNodeId('a2');
-    const host = asNodeId('z');
     const snap = serialize(store, { root });
     store.unregisterNode(root);
     store.events.on('transaction.begin', ({ label }) => {
       if (label === 'graft') store.registerNode(createNode({ id: child }));
     });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    expect(() => graft(store, snap, host)).toThrow(DuplicateNodeError);
+    graft(store, snap, asNodeId('z'));
 
-    expect(store.getNodeTruth(root)).toBeUndefined();
-    expect(store.getNodeTruth(asNodeId('a1'))).toBeUndefined();
-    expect(store.getNodeTruth(child)?.membership).toBeUndefined();
-    expect(store.getNodeTruth(host)?.container?.childOrder).toEqual(['b']);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      '[windease] event listener threw',
+      expect.any(DuplicateNodeError),
+    );
+    logged.mockRestore();
+    expect(store.getChildren(asNodeId('z')).map((n) => n.id)).toEqual(['b', 'a']);
+    expect(store.getChildren(root).map((n) => n.id)).toEqual(['a1', 'a2']);
+    expect(store.rootIds).toEqual(['z']);
   });
 
   it.each(['accept', 'arrange'] as const)(
-    'rechecks the %s lock written when graft begins',
+    'finishes a graft whose begin listener sets the %s lock, and refuses the next',
     (axis) => {
       const store = buildTree();
       const root = asNodeId('a');
       const host = asNodeId('z');
       const snap = serialize(store, { root });
       store.unregisterNode(root);
+      const other = new Store();
+      other.registerNode(createNode({ id: asNodeId('next') }));
       store.events.on('transaction.begin', ({ label }) => {
         if (label === 'graft') store.setLock(host, { [axis]: true });
       });
 
-      expect(() => graft(store, snap, host, { at: 0 })).toThrow(LockedError);
+      graft(store, snap, host, { at: 0 });
+      expect(() => graft(store, serialize(other), host, { at: 0 })).toThrow(LockedError);
 
-      expect(store.getNodeTruth(root)).toBeUndefined();
-      expect(store.getNodeTruth(asNodeId('a1'))).toBeUndefined();
-      expect(store.getNodeTruth(host)?.container?.childOrder).toEqual(['b']);
+      expect(store.getChildren(host).map((n) => n.id)).toEqual(['a', 'b']);
+      expect(store.getChildren(root).map((n) => n.id)).toEqual(['a1', 'a2']);
     },
   );
 

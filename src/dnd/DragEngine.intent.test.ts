@@ -780,7 +780,7 @@ describe('DragEngine — drop intent', () => {
     expect(order(s, 'z')).toEqual([asNodeId('a'), asNodeId('b')]);
   });
 
-  it('refuses a transfer when its offered target goes absent during transaction begin', () => {
+  it('finishes a transfer before a transaction listener makes its target absent', () => {
     const store = buildStore();
     const source = asNodeId('p');
     const destination = asNodeId('z');
@@ -799,7 +799,9 @@ describe('DragEngine — drop intent', () => {
     expect(engine.state()?.hover?.accepted).toBe(true);
     engine.drop();
 
-    expect(store.getParentTruth(source)?.id).toBe(asNodeId('other'));
+    expect(present).toBe(false);
+    expect(store.getParentTruth(source)?.id).toBe(destination);
+    expect(engine.state()).toBeNull();
   });
 
   it('resamples a stationary split when order control is installed or removed', () => {

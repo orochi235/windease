@@ -123,11 +123,11 @@ describe('the write journal', () => {
     const before = captureStoreState(store);
     const { transit } = c.nodes.get(A)!.membership!;
     const mark = c.journal.mark();
-    noteMachine(c, transit);
-    transit.send('beginClaim');
     const heard = vi.fn();
     transit.subscribe(heard);
     observeTransitions(transit, heard);
+    noteMachine(c, transit);
+    restoreState(transit, 'claiming');
     c.journal.undoTo(mark);
     expect(heard).not.toHaveBeenCalled();
     expect(captureStoreState(store)).toEqual(before);
@@ -136,12 +136,11 @@ describe('the write journal', () => {
     expect(heard).not.toHaveBeenCalled();
   });
 
-  it('restores turns, build windows, subscriptions and identity tokens', () => {
+  it('restores turns, build windows and identity tokens, and attaches the machines of a node again', () => {
     const { store, c } = build();
     store.turnTo(A, 90, { ms: 100 });
     const before = captureStoreState(store);
     const turn = c.turning.get(A)!;
-    const off = c.lifecycleSubscriptions.get(A);
     const tokens = new WeakMap<object, object>();
     const owner = {};
     const first = {};
@@ -159,7 +158,15 @@ describe('the write journal', () => {
     expect(captureStoreState(store)).toEqual(before);
     expect(c.turning.get(A)).toBe(turn);
     expect(c.populating.has(Z)).toBe(populating);
-    expect(c.lifecycleSubscriptions.get(A)).toBe(off);
     expect(tokens.get(owner)).toBe(first);
+    const heard = vi.fn();
+    store.events.on('node.transitioned', heard);
+    c.nodes.get(A)!.lifecycle.send('hide');
+    expect(heard).toHaveBeenCalledExactlyOnceWith({
+      id: A,
+      machine: 'lifecycle',
+      from: 'visible',
+      to: 'hidden',
+    });
   });
 });

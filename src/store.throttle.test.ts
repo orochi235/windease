@@ -522,42 +522,44 @@ describe('Store published projection', () => {
     expect(store.rootIds).toEqual([nid('z')]);
   });
 
-  it.each(['moveNode', 'moveNodes'] as const)('flushes a %s only after it settles', (operation) => {
-    const store = new Store({ throttle: { notifyMs: 5000 }, clock: new FakeClock() });
-    for (const id of ['source', 'destination']) store.registerNode(zone(id));
-    for (const id of ['a', 'b']) store.registerNode(panel(id, 'source'));
-    store.flushNow();
-    const a = nid('a');
-    const b = nid('b');
-    const source = nid('source');
-    const destination = nid('destination');
-    const read = () => ({
-      parent: store.getNode(a)?.membership?.parentId,
-      source: store.getNode(source)?.container?.childOrder,
-      destination: store.getNode(destination)?.container?.childOrder,
-    });
-    const seen = vi.fn();
-    const duringClaim = vi.fn();
-    store.subscribe(() => seen(read()));
-    store.events.on('node.transitioned', ({ machine, to }) => {
-      if (machine === 'transit' && to === 'claiming') {
-        store.flushNow();
-        duringClaim(read());
-      }
-    });
-    if (operation === 'moveNode') store.moveNode(a, destination);
-    else store.moveNodes([a, b], destination);
+  it.each(['moveNode', 'moveNodes'] as const)(
+    'publishes a finished %s when a listener flushes',
+    (operation) => {
+      const store = new Store({ throttle: { notifyMs: 5000 }, clock: new FakeClock() });
+      for (const id of ['source', 'destination']) store.registerNode(zone(id));
+      for (const id of ['a', 'b']) store.registerNode(panel(id, 'source'));
+      store.flushNow();
+      const a = nid('a');
+      const b = nid('b');
+      const source = nid('source');
+      const destination = nid('destination');
+      const read = () => ({
+        parent: store.getNode(a)?.membership?.parentId,
+        source: store.getNode(source)?.container?.childOrder,
+        destination: store.getNode(destination)?.container?.childOrder,
+      });
+      const seen = vi.fn();
+      const onClaim = vi.fn();
+      store.subscribe(() => seen(read()));
+      store.events.on('node.transitioned', ({ machine, to }) => {
+        if (machine === 'transit' && to === 'claiming') {
+          store.flushNow();
+          onClaim(read());
+        }
+      });
+      if (operation === 'moveNode') store.moveNode(a, destination);
+      else store.moveNodes([a, b], destination);
 
-    expect(duringClaim).toHaveBeenCalled();
-    for (const call of duringClaim.mock.calls) {
-      expect(call[0]).toEqual({ parent: source, source: [a, b], destination: [] });
-    }
-    expect(seen).toHaveBeenCalledExactlyOnceWith({
-      parent: destination,
-      source: operation === 'moveNode' ? [b] : [],
-      destination: operation === 'moveNode' ? [a] : [a, b],
-    });
-  });
+      const settled = {
+        parent: destination,
+        source: operation === 'moveNode' ? [b] : [],
+        destination: operation === 'moveNode' ? [a] : [a, b],
+      };
+      expect(onClaim).toHaveBeenCalled();
+      for (const call of onClaim.mock.calls) expect(call[0]).toEqual(settled);
+      expect(seen).toHaveBeenCalledExactlyOnceWith(settled);
+    },
+  );
 
   it('flushNow() collapses pending latency', () => {
     const clock = new FakeClock();
@@ -1428,7 +1430,7 @@ describe('Store throttle.pending event', () => {
     },
   );
 
-  it('does not write a pin to the old slot after a pending observer moves the pane', () => {
+  it('reports a reorder in the old parent before a pending observer moves the pane', () => {
     const clock = new FakeClock();
     const store = new Store({ throttle: { notifyMs: 10 }, clock });
     const p = nid('p');
@@ -1451,7 +1453,8 @@ describe('Store throttle.pending event', () => {
 
     expect(store.getNodeTruth(a)?.membership?.parentId).toBe(q);
     expect(store.getPinnedIndex(a)).toBe(0);
-    expect(rec.of('node.reordered')).toEqual([]);
+    expect(store.getNodeTruth(p)?.container?.childOrder).toEqual([b]);
+    expect(rec.of('node.reordered')).toEqual([{ parentId: p, id: a, fromIndex: 0, toIndex: 1 }]);
   });
   it('does not leave a parent link when a pending observer removes a new child', () => {
     const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
@@ -1590,7 +1593,7 @@ describe('Store throttle.published event', () => {
 });
 
 describe('Store pending set survives deserialize', () => {
-  it('publishes a reentrant move with its destination order during reset', () => {
+  it('publishes a move made during a reset whole, after what the reset published', () => {
     const store = new Store({ throttle: { notifyMs: 10 }, clock: new FakeClock() });
     const first = nid('x');
     const source = nid('source');
@@ -1611,10 +1614,12 @@ describe('Store pending set survives deserialize', () => {
 
     deserialize(store, snapshot);
 
-    expect(observed).toEqual([[target, [child]]]);
+    expect(observed).toEqual([[source, []]]);
+    store.flushNow();
+    expect(observed.slice(1)).toEqual([[target, [child]]]);
   });
 
-  it('publishes both sides of a reentrant focus handoff during reset', () => {
+  it('publishes both sides of a focus handoff made during a reset, after what the reset published', () => {
     const store = new Store({ throttle: { notifyMs: 10 }, clock: new FakeClock() });
     const first = nid('x');
     const a = nid('a');
@@ -1642,7 +1647,9 @@ describe('Store pending set survives deserialize', () => {
 
     deserialize(store, snapshot);
 
-    expect(observed).toEqual([[b, 'blurred', 'focused']]);
+    expect(observed).toEqual([[a, 'focused', 'blurred']]);
+    store.flushNow();
+    expect(observed.slice(1)).toEqual([[b, 'blurred', 'focused']]);
   });
 
   it('keeps children registered during reset out of their published parent order', () => {

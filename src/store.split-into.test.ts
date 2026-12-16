@@ -38,18 +38,18 @@ function seeded(): { s: Store; z: NodeId; a: NodeId; b: NodeId; c: NodeId } {
 const order = (s: Store, parent: NodeId) => s.getContainerView(parent)?.childOrder ?? [];
 
 describe('Store.splitInto', () => {
-  it('refuses a split target destroyed as the transaction opens', () => {
+  it('splits before a begin listener destroys the target', () => {
     const { s, z, a, b, c } = seeded();
     const wrapper = id('wrapper');
     s.events.on('transaction.begin', ({ label }) => {
       if (label === 'splitInto') s.getNodeTruth(b)?.lifecycle.send('destroy');
     });
 
-    expect(() => s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' })).toThrow(
-      expect.objectContaining({ code: 'wrap-target-moved' }),
-    );
-    expect(s.getNodeTruth(wrapper)).toBeUndefined();
-    expect(order(s, z)).toEqual([a, b, c]);
+    s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' });
+
+    expect(order(s, z)).toEqual([wrapper, c]);
+    expect(order(s, wrapper)).toEqual([a, b]);
+    expect(s.getNodeTruth(b)?.lifecycle.state).toBe('destroyed');
   });
 
   it('transfers a selected alias stack slot to the split that replaces it', () => {
@@ -93,7 +93,7 @@ describe('Store.splitInto', () => {
     host.destroy();
   });
 
-  it('discards the provisional split when registration changes the panes’ floors', () => {
+  it('splits by the floors it was asked with, then takes the floor a registration listener sets', () => {
     const { s, z, a, b, c } = seeded();
     const wrapper = id('split');
     s.setHints(a, { minSize: { w: 50, h: 0 } });
@@ -102,17 +102,16 @@ describe('Store.splitInto', () => {
       if (id === wrapper) s.setHints(a, { minSize: { w: 100, h: 0 } });
     });
 
-    expect(() =>
-      s.splitInto(a, b, {
-        id: wrapper,
-        axis: 'x',
-        edge: 'start',
-        strict: { size: { w: 120, h: 100 } },
-      }),
-    ).toThrow(NoSpaceError);
+    s.splitInto(a, b, {
+      id: wrapper,
+      axis: 'x',
+      edge: 'start',
+      strict: { size: { w: 120, h: 100 } },
+    });
 
-    expect(s.getNodeTruth(wrapper)).toBeUndefined();
-    expect(order(s, z)).toEqual([a, b, c]);
+    expect(order(s, z)).toEqual([wrapper, c]);
+    expect(order(s, wrapper)).toEqual([a, b]);
+    expect(s.getNodeTruth(a)?.hints?.minSize).toEqual({ w: 100, h: 0 });
   });
 
   it('puts a pinned descendant on the requested ending edge', () => {
@@ -536,18 +535,19 @@ describe('Store.splitInto', () => {
   });
 
   it.each(['split', 'stack'] as const)(
-    'moves a zoom selected during %s wrapper registration into the replacement slot',
+    'keeps the zoom a listener sets once the %s wrapper has taken the slot',
     (kind) => {
       const { s, z, a, b, c } = seeded();
       const wrapper = id('wrapper');
       s.updateContainerConfig(z, { zoom: a });
       s.events.on('node.registered', ({ id }) => {
-        if (id === wrapper) s.updateContainerConfig(z, { zoom: b });
+        if (id === wrapper) s.updateContainerConfig(z, { zoom: s.getParentTruth(b)?.id });
       });
 
       if (kind === 'split') s.splitInto(c, b, { id: wrapper, axis: 'x', edge: 'start' });
       else s.stackNodes(c, b, { id: wrapper });
 
+      expect(order(s, z)).toEqual([a, wrapper]);
       expect(s.getContainerView(z)?.config).toMatchObject({ zoom: wrapper });
     },
   );
@@ -557,15 +557,11 @@ describe('Store.splitInto', () => {
     ['split', 'shown'],
     ['stack', 'registered'],
     ['stack', 'shown'],
-  ] as const)('keeps the selected tab when a %s wrapper is rejected as it is %s', (kind, phase) => {
+  ] as const)('fills a %s wrapper before a listener destroys it as %s', (kind, phase) => {
     const { s, z, a, b, c } = seeded();
     const wrapper = id('wrapper');
-    const selected: unknown[] = [];
     if (kind === 'split') s.setStrategy(z, 'stack');
-    s.updateContainerConfig(z, { show: 'dropped', activeId: c });
-    s.events.on('container.configChanged', ({ id, to }) => {
-      if (id === z) selected.push((to as { activeId?: NodeId }).activeId);
-    });
+    s.updateContainerConfig(z, { show: 'dropped', fallback: 'next', activeId: c });
     if (phase === 'registered') {
       s.events.on('node.registered', ({ id }) => {
         if (id === wrapper) s.getNodeTruth(id)?.lifecycle.send('destroy');
@@ -577,18 +573,13 @@ describe('Store.splitInto', () => {
       });
     }
 
-    expect(() =>
-      kind === 'split'
-        ? s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' })
-        : s.stackNodes(a, b, { id: wrapper }),
-    ).toThrow(`did not survive ${phase === 'registered' ? 'registration' : 'show'}`);
+    if (kind === 'split') s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' });
+    else s.stackNodes(a, b, { id: wrapper });
 
-    expect(s.getNodeTruth(wrapper)).toBeUndefined();
-    expect(order(s, z)).toEqual([a, b, c]);
-    expect(s.getParentTruth(a)?.id).toBe(z);
-    expect(s.getParentTruth(b)?.id).toBe(z);
+    expect(s.getNodeTruth(wrapper)?.lifecycle.state).toBe('destroyed');
+    expect(order(s, z)).toEqual([wrapper, c]);
+    expect([...order(s, wrapper)].sort()).toEqual([a, b]);
     expect(s.getContainerView(z)?.config).toMatchObject({ activeId: c });
-    expect(selected).toEqual([]);
   });
 
   it.each(['explicit selection', 'automatic fallback'] as const)(

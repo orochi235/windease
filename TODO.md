@@ -248,6 +248,17 @@ for `inner.layout` (2026-11-12). Still open:
   only way out is a direct `store.setHints`. Diff the declared hints against the
   previous render's, as `reconcileContainerConfig` does, and clear the keys it
   drops. Found writing the `CappedContentWidth` story (2026-12-15).
+- **Removing a tab that was never shown leaves its stack naming it.** Registering a
+  child into a stack with `show: 'dropped'` makes it the `activeId` before it is
+  shown; unregistering it then keeps that id even with `fallback: 'prev'`, because
+  `fallback()` in `src/store/move/settle.ts` returns early for a tab that was not
+  visible. The stack draws its first tab rather than the one selected before.
+  Test it as `register`, then `unregister`, in `store.lifecycle-departures.test.ts`
+  (2026-12-16).
+- **`focusNode` accepts a hidden pane.** `takesFocus` in `src/store/focus/focus.ts`
+  refuses destroyed and departing nodes only, so `hideNode(a)` then `focusNode(a)`
+  leaves focus on a pane nobody can see; a blur listener that calls it does the
+  same. Refusing hidden targets would change plain calls too (2026-12-16).
 - **A zoomed scroll frame resolves a container's percentage width and height against itself.**
   Under `view.scale < 1` with a `scrollRef`, `useZoomedScrollFrame`
   (`src/react/useContainerLayout.ts`) wraps the container in a clipping frame and

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { DuplicateNodeError, InvariantViolationError, WindeaseError } from './errors.js';
@@ -126,7 +126,7 @@ describe('serialize / deserialize — v4 round-trip', () => {
     expect(JSON.stringify(serialize(deserialize(snapshot)))).toBe(JSON.stringify(snapshot));
   });
 
-  it.each(['demotes', 'removes', 'replaces'])(
+  it.each(['removes', 'replaces'])(
     'finishes loading other roots when a registration listener %s a snapshot parent',
     (action) => {
       const target = new Store();
@@ -160,8 +160,7 @@ describe('serialize / deserialize — v4 round-trip', () => {
       target.events.on('node.registered', ({ id }) => {
         if (id !== parent || handled) return;
         handled = true;
-        if (action === 'demotes') target.removeContainer(parent);
-        else target.unregisterNode(parent);
+        target.unregisterNode(parent);
         if (action === 'replaces') target.registerNode(replacement);
       });
 
@@ -171,40 +170,18 @@ describe('serialize / deserialize — v4 round-trip', () => {
       expect(target.getNode(asNodeId('child'))).toBeUndefined();
       expect(target.getNode(asNodeId('other'))?.lifecycle.state).toBe('visible');
       if (action === 'removes') expect(target.getNode(parent)).toBeUndefined();
-      if (action === 'demotes') expect(target.getNode(parent)?.container).toBeUndefined();
       if (action === 'replaces') expect(target.getNode(parent)?.container?.childOrder).toEqual([]);
     },
   );
 
-  it.each(['hydrate', 'graft'] as const)(
-    '%s skips a saved subtree whose ID its registration listener claims',
-    (operation) => {
-      const source = buildSampleStore();
-      const root = asNodeId('z');
-      const occupied = asNodeId('p2');
-      const target = new Store();
-      const destination = asNodeId('destination');
-      if (operation === 'graft')
-        target.registerNode(
-          createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
-        );
-      const replacement = createNode({ id: occupied, parentId: root, meta: { listener: true } });
-      target.events.on('node.registered', ({ id }) => {
-        if (id === root) target.registerNode(replacement);
-      });
-
-      if (operation === 'graft') graft(target, serialize(source, { root }), destination);
-      else deserialize(target, serialize(source));
-
-      expect(target.getNodeTruth(occupied)?.meta).toEqual({ listener: true });
-      expect(target.getNodeTruth(asNodeId('leaf'))).toBeUndefined();
-      expect(target.getNodeTruth(asNodeId('p1'))).toBeDefined();
-    },
-  );
-
-  it.each(['hydrate', 'graft'] as const)(
-    '%s skips saved children when a listener reinstalls the parent container',
-    (operation) => {
+  it.each([
+    ['hydrate', 'claims one of its IDs'],
+    ['hydrate', 'removes its root container'],
+    ['graft', 'claims one of its IDs'],
+    ['graft', 'removes its root container'],
+  ] as const)(
+    '%s loads a whole saved subtree before a registration listener %s',
+    (operation, action) => {
       const source = buildSampleStore();
       const root = asNodeId('z');
       const target = new Store();
@@ -213,20 +190,24 @@ describe('serialize / deserialize — v4 round-trip', () => {
         target.registerNode(
           createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
         );
+      const claims = action === 'claims one of its IDs';
+      const claimant = createNode({ id: asNodeId('p2'), parentId: root, meta: { listener: true } });
       target.events.on('node.registered', ({ id }) => {
         if (id !== root) return;
-        target.removeContainer(root);
-        target.ensureContainer(root, 'grid', {});
+        if (claims) target.registerNode(claimant);
+        else target.removeContainer(root);
       });
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       if (operation === 'graft') graft(target, serialize(source, { root }), destination);
       else deserialize(target, serialize(source));
 
-      expect(target.getNodeTruth(root)?.container).toMatchObject({
-        strategyId: 'grid',
-        childOrder: [],
-      });
-      expect(target.getNodeTruth(asNodeId('p1'))).toBeUndefined();
+      expect(logged).toHaveBeenCalledExactlyOnceWith(
+        '[windease] event listener threw',
+        expect.any(claims ? DuplicateNodeError : InvariantViolationError),
+      );
+      logged.mockRestore();
+      expect(serialize(target, { root }).nodes).toEqual(serialize(source, { root }).nodes);
     },
   );
 

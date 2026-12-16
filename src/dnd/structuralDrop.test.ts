@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asNodeId, createNode, Store } from '../index.js';
+import { asNodeId, createNode, DuplicateNodeError, Store } from '../index.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { runStrategyForContainer } from '../layout-node-adapter.js';
 import { dropSplit } from './structuralDrop.js';
@@ -153,7 +153,7 @@ describe('dropSplit under drop.wrap', () => {
     expect(s.isLocked(id('g1'), 'arrange')).toBe(true);
   });
 
-  it('does not split a target moved to another container by transaction.begin', () => {
+  it('dissolves the split when a transaction listener moves its target out', () => {
     const store = buildStore(wrap);
     store.updateContainerConfig(id('other'), { accepts: false });
     store.events.on('transaction.begin', ({ label }) => {
@@ -163,9 +163,9 @@ describe('dropSplit under drop.wrap', () => {
     split(store, 'p');
 
     expect(store.getParentTruth(id('sa'))?.id).toBe('other');
-    expect(store.getParentTruth(id('p'))?.id).toBe('other');
     expect(store.getNodeTruth(id('g1'))).toBeUndefined();
-    expect(store.getNodeTruth(id('w1'))).toBeUndefined();
+    expect(order(store, 'z')).toEqual(['w1']);
+    expect(order(store, 'w1')).toEqual(['p']);
   });
 
   it('keeps a split bound to the parent admitted before the wrapper ID callback', () => {
@@ -191,45 +191,44 @@ describe('dropSplit under drop.wrap', () => {
     expect(store.getNodeTruth(id('wrapper'))).toBeUndefined();
   });
 
-  it('refuses the split if a transaction observer claims its inner wrapper ID', () => {
+  it('refuses a transaction observer the ID the inner wrapper took', () => {
     const s = buildStore(wrap);
+    const errors: unknown[] = [];
     s.events.on('transaction.begin', ({ label }) => {
-      if (label === 'splitDrop') s.registerNode(createNode({ id: id('w1') }));
-    });
-    split(s, 'p');
-    expect(s.getNodeTruth(id('g1'))).toBeUndefined();
-    expect(s.getParentTruth(id('p'))?.id).toBe('other');
-    expect(s.getParentTruth(id('sa'))?.id).toBe('z');
-    expect(s.getNodeTruth(id('w1'))?.membership).toBeUndefined();
-  });
-
-  it('protects both wrappers from a synchronous registration observer during a split', () => {
-    const s = buildStore(wrap);
-    const rejections: unknown[] = [];
-    s.events.on('node.registered', ({ id: registered }) => {
-      if (registered !== id('w1')) return;
+      if (label !== 'splitDrop') return;
       try {
-        s.unregisterNode(registered);
+        s.registerNode(createNode({ id: id('w1') }));
       } catch (error) {
-        rejections.push(error);
+        errors.push(error);
       }
     });
     split(s, 'p');
-    expect(rejections).toEqual([expect.objectContaining({ code: 'structural-reentrancy' })]);
+    expect(errors).toEqual([expect.any(DuplicateNodeError)]);
     expect(order(s, 'g1')).toEqual(['sa', 'w1']);
     expect(order(s, 'w1')).toEqual(['p']);
   });
 
-  it('leaves both original panes in place if the inner wrapper is destroyed before moving', () => {
+  it('removes the filled wrapper and its split when a registration observer unregisters it', () => {
+    const s = buildStore(wrap);
+    s.events.on('node.registered', ({ id: registered }) => {
+      if (registered === id('w1')) s.unregisterNode(registered);
+    });
+    split(s, 'p');
+    for (const gone of ['g1', 'w1', 'p']) expect(s.getNodeTruth(id(gone))).toBeUndefined();
+    expect(order(s, 'z')).toEqual(['sa']);
+    expect(order(s, 'other')).toEqual(['sq']);
+  });
+
+  it('finishes the split before a registration observer destroys the inner wrapper', () => {
     const s = buildStore(wrap);
     s.events.on('node.registered', ({ id: registered }) => {
       if (registered === id('w1')) s.getNodeTruth(registered)?.lifecycle.send('destroy');
     });
     split(s, 'p');
-    expect(s.getNodeTruth(id('g1'))).toBeUndefined();
-    expect(s.getNodeTruth(id('w1'))).toBeUndefined();
-    expect(s.getParentTruth(id('sa'))?.id).toBe('z');
-    expect(s.getParentTruth(id('p'))?.id).toBe('other');
+    expect(order(s, 'g1')).toEqual(['sa', 'w1']);
+    expect(order(s, 'w1')).toEqual(['p']);
+    expect(s.getNodeTruth(id('w1'))?.lifecycle.state).toBe('destroyed');
+    expect(s.getNodeTruth(id('p'))?.lifecycle.state).toBe('visible');
   });
 
   it('lets the first pane enter its newly registered wrapper despite that wrapper’s locks', () => {

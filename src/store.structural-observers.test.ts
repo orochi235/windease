@@ -103,9 +103,9 @@ describe('Store structural observers', () => {
     host.destroy();
   });
 
-  it.each(['normal', 'destroyed source', 'destroyed target'] as const)(
-    'owns the release until the parent links are valid with a %s',
-    (state) => {
+  it.each(['nobody', 'the pane', 'the target'] as const)(
+    'finishes a move before its release subscriber destroys %s',
+    (destroyed) => {
       for (const operation of ['moveNode', 'moveNodes'] as const) {
         const store = new Store();
         const source = zone('source');
@@ -114,37 +114,27 @@ describe('Store structural observers', () => {
         store.registerNode(target);
         const child = panel(store, 'pane', source.id);
         const transit = child.membership!.transit;
-        const earlyClaims: boolean[] = [];
-        const claimed: NodeId[] = [];
+        const parents: [string, NodeId | undefined][] = [];
         transit.subscribe((to) => {
-          if (to === 'releasing') {
-            earlyClaims.push(transit.send('beginClaim'));
-            if (state === 'destroyed source') child.lifecycle.send('destroy');
-            if (state === 'destroyed target') target.lifecycle.send('destroy');
-          }
-          if (to === 'claiming') {
-            const parent = store.getParentTruth(child.id);
-            if (parent) claimed.push(parent.id);
-          }
+          parents.push([to, store.getParentTruth(child.id)?.id]);
+          if (to !== 'releasing') return;
+          if (destroyed === 'the pane') child.lifecycle.send('destroy');
+          if (destroyed === 'the target') target.lifecycle.send('destroy');
         });
 
-        const move = () =>
-          operation === 'moveNode'
-            ? store.moveNode(child.id, target.id)
-            : store.moveNodes([child.id], target.id);
-        if (state === 'normal') move();
-        else
-          expect(move).toThrow(
-            expect.objectContaining({
-              code:
-                state === 'destroyed source' ? 'move-source-unavailable' : 'move-destroyed-parent',
-            }),
-          );
+        if (operation === 'moveNode') store.moveNode(child.id, target.id);
+        else store.moveNodes([child.id], target.id);
 
-        expect(earlyClaims).toEqual([false]);
-        expect(claimed).toEqual(state === 'normal' ? [target.id] : []);
+        expect(parents).toEqual([
+          ['releasing', target.id],
+          ['claiming', target.id],
+          ['idle', target.id],
+        ]);
         expect(transit.state).toBe('idle');
-        expect(store.getParentTruth(child.id)?.id).toBe(state === 'normal' ? target.id : source.id);
+        expect(store.getContainerView(source.id)?.childOrder).toEqual([]);
+        expect(store.getContainerView(target.id)?.childOrder).toEqual([child.id]);
+        expect(child.lifecycle.state).toBe(destroyed === 'the pane' ? 'destroyed' : 'visible');
+        expect(target.lifecycle.state).toBe(destroyed === 'the target' ? 'destroyed' : 'mounted');
       }
     },
   );
@@ -222,7 +212,7 @@ describe('Store structural observers', () => {
     expect(publications).toBe(0);
   });
 
-  it('does not report a batch pin write superseded by unpinning and repinning', () => {
+  it('reports a batch pin write before the unpin and repin a listener answers it with', () => {
     const store = new Store();
     const root = zone('root');
     store.registerNode(root);
@@ -240,9 +230,11 @@ describe('Store structural observers', () => {
     store.setChildOrder(root.id, [b, a]);
 
     expect(events.of('node.pinnedChanged').filter(({ id }) => id === a)).toEqual([
+      { id: a, from: 0, to: 1 },
       { id: a, from: 1, to: null },
       { id: a, from: null, to: 1 },
     ]);
+    expect(store.getPinnedIndex(a)).toBe(1);
   });
 
   it('does not promote a newly mounted child after deferred removal emptied a group', () => {
@@ -270,22 +262,27 @@ describe('Store structural observers', () => {
     expect(store.getParentTruth(replacement)?.id).toBe(group.id);
   });
 
-  it('keeps the active tab when an arrival observer destroys the dropped tab', () => {
+  it('falls back to another tab when an arrival observer destroys the dropped tab', () => {
     const store = new Store();
     const source = id('source');
     const destination = id('destination');
     store.registerNode(zone(source));
-    store.registerNode(zone(destination, { activeId: 'b', show: 'dropped' }));
+    store.registerNode(zone(destination, { activeId: 'b', show: 'dropped', fallback: 'prev' }));
     panel(store, 'a', destination);
     panel(store, 'b', destination);
     const arriving = panel(store, 'arriving', source);
     store.events.on('node.moved', ({ id: moved }) => {
       if (moved === arriving.id) arriving.lifecycle.send('destroy');
     });
+    const selected = recordEvents(store, 'container.configChanged');
 
     store.moveNode(arriving.id, destination);
 
     expect(store.getNodeTruth(arriving.id)?.lifecycle.state).toBe('destroyed');
+    expect(selected.of('container.configChanged').map(({ to }) => to)).toEqual([
+      expect.objectContaining({ activeId: arriving.id }),
+      expect.objectContaining({ activeId: 'b' }),
+    ]);
     expect(store.getContainerView(destination)?.config).toMatchObject({ activeId: 'b' });
   });
 
@@ -365,7 +362,7 @@ describe('Store structural observers', () => {
     expect(seen).toEqual(['visible', 'begin', 'hidden', 'end']);
   });
 
-  it('refuses to drop into a replacement of an existing stack', () => {
+  it('drops into an existing stack before a begin observer replaces it', () => {
     const store = new Store();
     const stack = id('stack');
     store.registerNode(zone(stack));
@@ -373,16 +370,21 @@ describe('Store structural observers', () => {
     const from = id('from');
     store.registerNode(zone(from));
     const source = panel(store, 'source', from).id;
+    const found = vi.fn();
     store.events.on('transaction.begin', ({ label }) => {
       if (label !== 'stackNodes') return;
+      found(store.getContainerView(stack)?.childOrder);
       store.unregisterNode(stack);
       store.registerNode(zone(stack));
       panel(store, target, stack);
     });
 
-    expect(() => store.stackNodes(source, target, { id: id('unused') })).toThrow(/left stack/);
-    expect(store.getParentTruth(source)?.id).toBe(from);
+    store.stackNodes(source, target, { id: id('unused') });
+
+    expect(found).toHaveBeenCalledExactlyOnceWith([target, source]);
+    expect(store.getNodeTruth(source)).toBeUndefined();
     expect(store.getContainerView(stack)?.childOrder).toEqual([target]);
+    expect(store.getContainerView(from)?.childOrder).toEqual([]);
   });
 
   describe.each(['stackNodes', 'splitInto'] as const)('%s wrapper', (operation) => {
@@ -401,44 +403,43 @@ describe('Store structural observers', () => {
       return { store, parent, wrapper, source, target, wrap };
     }
 
-    it('publishes only after the wrapper is full and rejects removal during registration', () => {
+    it('fills the wrapper before a registration observer empties it, then publishes once', () => {
       const { store, parent, wrapper, source, target, wrap } = setup();
       store.flushNow();
-      const snapshots: Array<readonly NodeId[]> = [];
-      store.subscribe(() => snapshots.push(store.getNode(wrapper)?.container?.childOrder ?? []));
-      let notifiedAtRegistration: number | undefined;
-      let rejected: unknown;
+      const snapshots: Array<readonly NodeId[] | undefined> = [];
+      store.subscribe(() => snapshots.push(store.getNode(parent)?.container?.childOrder));
+      const found = vi.fn();
       store.events.on('node.registered', ({ id }) => {
         if (id !== wrapper) return;
         store.flushNow();
-        notifiedAtRegistration = snapshots.length;
-        try {
-          store.unregisterNode(target);
-        } catch (error) {
-          rejected = error;
-        }
+        found(store.getContainerView(wrapper)?.childOrder, snapshots.length);
+        store.unregisterNode(target);
       });
 
       wrap();
 
-      expect(notifiedAtRegistration).toBe(0);
-      expect(rejected).toMatchObject({ code: 'structural-reentrancy' });
-      expect(snapshots).toEqual([[target, source]]);
-      expect(store.getNode(parent)?.container?.childOrder).toEqual([wrapper]);
+      expect(found).toHaveBeenCalledExactlyOnceWith([target, source], 0);
+      expect(snapshots).toEqual([[source]]);
+      expect(store.getNodeTruth(wrapper)).toBeUndefined();
+      expect(store.getContainerView(parent)?.childOrder).toEqual([source]);
     });
 
-    it('rechecks new source locks before creating the wrapper', () => {
+    it('completes despite a lock its begin observer sets, which holds the next move', () => {
       const { store, parent, wrapper, source, target, wrap } = setup();
       store.events.on('transaction.begin', ({ label }) => {
         if (label === operation) store.setLock(source, { move: true });
       });
 
-      expect(wrap).toThrow(/move/);
-      expect(store.getNodeTruth(wrapper)).toBeUndefined();
-      expect(store.getContainerView(parent)?.childOrder).toEqual([source, target]);
+      wrap();
+
+      expect(store.getContainerView(parent)?.childOrder).toEqual([wrapper]);
+      expect(store.getContainerView(wrapper)?.childOrder).toEqual([target, source]);
+      expect(() => store.moveNode(source, parent)).toThrow(
+        expect.objectContaining({ code: 'locked', axis: 'move' }),
+      );
     });
 
-    it('leaves a target where a begin observer has already moved it', () => {
+    it('dissolves the wrapper when a begin observer moves the target out of it', () => {
       const { store, parent, wrapper, source, target, wrap } = setup();
       const other = id('other');
       store.registerNode(zone(other));
@@ -446,7 +447,8 @@ describe('Store structural observers', () => {
         if (label === operation) store.moveNode(target, other);
       });
 
-      expect(wrap).toThrow(/source or target changed/);
+      wrap();
+
       expect(store.getNodeTruth(wrapper)).toBeUndefined();
       expect(store.getContainerView(parent)?.childOrder).toEqual([source]);
       expect(store.getContainerView(other)?.childOrder).toEqual([target]);
@@ -464,7 +466,7 @@ describe('Store structural observers', () => {
     expect(store.getContainerView(parent)?.childOrder).toEqual([id('second'), first.id]);
   });
 
-  it('omits the superseded reorder when a placement observer restores controlled order', () => {
+  it('reports a reorder, then the controlled order a placement observer restores', () => {
     const store = new Store();
     const parent = zone('parent');
     store.registerNode(parent);
@@ -484,37 +486,40 @@ describe('Store structural observers', () => {
       events
         .of('node.reordered')
         .filter(({ id }) => id === first)
-        .map(({ toIndex }) => toIndex),
-    ).toEqual([0]);
+        .map(({ fromIndex, toIndex }) => [fromIndex, toIndex]),
+    ).toEqual([
+      [0, 2],
+      [2, 0],
+    ]);
   });
 
-  it.each(['moveNode', 'moveNodes'] as const)('%s keeps transit snapshots hydratable', (move) => {
-    const store = new Store();
-    const from = zone('from');
-    const to = zone('to');
-    store.registerNode(from);
-    store.registerNode(to);
-    const first = panel(store, 'first', from.id).id;
-    const second = panel(store, 'second', from.id).id;
-    const moving = move === 'moveNode' ? [first] : [first, second];
-    const snapshots: Array<ReturnType<typeof serialize>> = [];
-    store.events.on('node.transitioned', ({ machine, to }) => {
-      if (machine === 'transit' && (to === 'releasing' || to === 'claiming')) {
-        snapshots.push(serialize(store));
-      }
-    });
+  it.each(['moveNode', 'moveNodes'] as const)(
+    '%s shows its transit listeners a hydratable snapshot of the finished move',
+    (move) => {
+      const store = new Store();
+      const from = zone('from');
+      const to = zone('to');
+      store.registerNode(from);
+      store.registerNode(to);
+      const first = panel(store, 'first', from.id).id;
+      const second = panel(store, 'second', from.id).id;
+      const moving = move === 'moveNode' ? [first] : [first, second];
+      const snapshots: Array<ReturnType<typeof serialize>> = [];
+      store.events.on('node.transitioned', ({ machine, to }) => {
+        if (machine === 'transit' && (to === 'releasing' || to === 'claiming')) {
+          snapshots.push(serialize(store));
+        }
+      });
 
-    if (move === 'moveNode') store.moveNode(first, to.id);
-    else store.moveNodes(moving, to.id);
+      if (move === 'moveNode') store.moveNode(first, to.id);
+      else store.moveNodes(moving, to.id);
 
-    expect(snapshots).toHaveLength(2 * moving.length);
-    for (const [index, snapshot] of snapshots.entries()) {
-      const restored = deserialize(snapshot);
-      for (const id of moving) {
-        expect(restored.getParentTruth(id)?.id).toBe(index < moving.length ? from.id : to.id);
+      expect(snapshots).toHaveLength(2 * moving.length);
+      for (const snapshot of snapshots) {
+        expect(deserialize(snapshot).getContainerView(to.id)?.childOrder).toEqual(moving);
       }
-    }
-  });
+    },
+  );
 
   it('publishes and reports a direct machine destroy while keeping the record registered', () => {
     const store = new Store({ throttle: { notifyMs: 250 } });
@@ -562,22 +567,23 @@ describe('Store structural observers', () => {
     ]);
   });
 
-  it('rechecks locks set by a transaction begin observer', () => {
+  it('completes a batch move despite a lock its begin observer sets, which holds the next', () => {
     const store = new Store();
     const source = id('source');
     const target = id('target');
     store.registerNode(zone(source));
     store.registerNode(zone(target));
     const pane = panel(store, 'pane', source);
-    const stop = store.events.on('transaction.begin', () =>
-      store.setLock(target, { accept: true }),
+    const later = panel(store, 'later', source);
+    store.events.on('transaction.begin', () => store.setLock(target, { accept: true }));
+
+    store.moveNodes([pane.id], target);
+
+    expect(store.getContainerView(target)?.childOrder).toEqual([pane.id]);
+    expect(() => store.moveNodes([later.id], target)).toThrow(
+      expect.objectContaining({ code: 'locked', axis: 'accept' }),
     );
-    expect(() => store.moveNodes([pane.id], target)).toThrow();
-    expect(store.getNodeTruth(pane.id)?.membership?.parentId).toBe(source);
-    stop();
-    store.events.on('transaction.begin', () => store.setLock(pane.id, { destroy: true }));
-    expect(() => store.unregisterNode(source)).toThrow();
-    expect(store.getNodeTruth(source)?.container?.childOrder).toEqual([pane.id]);
+    expect(store.getContainerView(source)?.childOrder).toEqual([later.id]);
   });
   it('marks a new stack as populating before notifying its registration listener', () => {
     const store = new Store();
@@ -638,7 +644,7 @@ describe('Store structural observers', () => {
     expect(store.rootIds).toEqual([]);
   });
 
-  it('rejects child registration during cascade callbacks and permits a deferred operation', async () => {
+  it('refuses a child of a root its cascade removed, and takes a new root', () => {
     const store = new Store();
     const root = zone('root');
     store.registerNode(root);
@@ -651,72 +657,73 @@ describe('Store structural observers', () => {
       } catch (error) {
         rejected(error);
       }
-      queueMicrotask(() => panel(store, 'after'));
+      panel(store, 'after');
     });
     store.unregisterNode(root.id);
     expect(rejected).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ code: 'structural-reentrancy' }),
+      expect.objectContaining({ code: 'unknown-node', id: root.id }),
     );
-    await Promise.resolve();
     expect(store.rootIds).toEqual(['after']);
     expect(store.getNode(id('stranded'))).toBeUndefined();
   });
 
-  it.each(['moveNode', 'moveNodes'] as const)(
-    '%s protects the moving node and destination during release',
-    (move) => {
+  describe.each(['moveNode', 'moveNodes'] as const)('%s with a release listener', (move) => {
+    function moveWith(change: (store: Store) => void) {
       const store = new Store();
       for (const key of ['from', 'to', 'elsewhere']) store.registerNode(zone(key));
-      const moving = zone('moving', {}, id('from'));
-      store.registerNode(moving);
-      const rejected = vi.fn();
+      store.registerNode(zone('moving', {}, id('from')));
+      const refused = vi.fn();
+      let changed = false;
       store.events.on('node.transitioned', ({ machine, to }) => {
-        if (machine !== 'transit' || to !== 'releasing') return;
-        for (const mutate of [
-          () => store.moveNode(moving.id, id('elsewhere')),
-          () => store.unregisterNode(id('to')),
-          () => store.removeContainer(id('to')),
-          () => store.unregisterNode(moving.id),
-        ]) {
-          try {
-            mutate();
-          } catch (error) {
-            rejected(error);
-          }
+        if (changed || machine !== 'transit' || to !== 'releasing') return;
+        changed = true;
+        try {
+          change(store);
+        } catch (error) {
+          refused(error);
         }
       });
-      if (move === 'moveNode') store.moveNode(moving.id, id('to'));
-      else store.moveNodes([moving.id], id('to'));
-      expect(rejected).toHaveBeenCalledTimes(4);
-      for (const [error] of rejected.mock.calls) {
-        expect(error).toMatchObject({ code: 'structural-reentrancy' });
-      }
-      expect(store.getContainerView(id('to'))?.childOrder).toEqual(['moving']);
+      if (move === 'moveNode') store.moveNode(id('moving'), id('to'));
+      else store.moveNodes([id('moving')], id('to'));
       expect(store.getContainerView(id('from'))?.childOrder).toEqual([]);
-      expect(store.getContainerView(id('elsewhere'))?.childOrder).toEqual([]);
-      expect(store.getNode(moving.id)?.membership?.parentId).toBe('to');
-    },
-  );
+      return { store, refused };
+    }
 
-  it('blocks topology changes at transaction.begin during a batch move', () => {
-    const store = new Store();
-    for (const key of ['a', 'b', 'c']) store.registerNode(zone(key));
-    const moving = panel(store, 'pane', id('a'));
-    const rejected = vi.fn();
-    store.events.on('transaction.begin', ({ label }) => {
-      if (label !== 'moveNodes') return;
-      try {
-        store.moveNode(moving.id, id('c'));
-      } catch (error) {
-        rejected(error);
-      }
+    it.each([
+      {
+        change: 'moves the node on',
+        run: (store: Store) => store.moveNode(id('moving'), id('elsewhere')),
+        to: [],
+        elsewhere: ['moving'],
+      },
+      {
+        change: 'unregisters the node',
+        run: (store: Store) => store.unregisterNode(id('moving')),
+        to: [],
+        elsewhere: [],
+      },
+      {
+        change: 'unregisters the destination',
+        run: (store: Store) => store.unregisterNode(id('to')),
+        to: undefined,
+        elsewhere: [],
+      },
+    ])('completes before the listener $change', ({ run, to, elsewhere }) => {
+      const { store, refused } = moveWith(run);
+      expect(refused).not.toHaveBeenCalled();
+      expect(store.getContainerView(id('to'))?.childOrder).toEqual(to);
+      expect(store.getContainerView(id('elsewhere'))?.childOrder).toEqual(elsewhere);
+      expect(store.getParentTruth(id('moving'))?.id).toBe(elsewhere[0] && 'elsewhere');
+      expect(store.getNodeTruth(id('moving')) !== undefined).toBe(elsewhere.length > 0);
     });
-    store.moveNodes([moving.id], id('b'));
-    expect(rejected).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ code: 'structural-reentrancy' }),
-    );
-    expect(store.getContainerView(id('b'))?.childOrder).toEqual(['pane']);
-    expect(store.getContainerView(id('c'))?.childOrder).toEqual([]);
+
+    it('refuses to strip the container the node has landed in', () => {
+      const { store, refused } = moveWith((store) => store.removeContainer(id('to')));
+      expect(refused).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ code: 'container-not-empty' }),
+      );
+      expect(store.getContainerView(id('to'))?.childOrder).toEqual(['moving']);
+    });
   });
 
   it('allows a previously ordinary listener to start a move that internally prunes', () => {
@@ -799,7 +806,7 @@ describe('Store structural observers', () => {
     },
   );
 
-  it('keeps focus and stack selection when a hide listener reopens the pane', () => {
+  it('leaves focus and stack selection on the next tab when a hide listener reopens the pane', () => {
     const store = new Store();
     const stack = zone('', { activeId: 'b', fallback: 'next' });
     store.registerNode(stack);
@@ -807,14 +814,12 @@ describe('Store structural observers', () => {
     const active = panel(store, 'b', stack.id);
     const next = panel(store, 'c', stack.id);
     store.focusNode(active.id);
-    const off = store.events.on('node.transitioned', ({ id: changed, to }) => {
+    store.events.on('node.transitioned', ({ id: changed, to }) => {
       if (changed === active.id && to === 'hidden') store.showNode(active.id);
     });
     store.hideNode(active.id);
-    expect(store.focusedId).toBe(active.id);
-    expect(store.getContainerView(stack.id)?.config).toMatchObject({ activeId: active.id });
-    off();
-    store.hideNode(active.id);
+    expect(store.getNodeTruth(active.id)?.lifecycle.state).toBe('visible');
+    expect(store.focusedId).toBe(next.id);
     expect(store.getContainerView(stack.id)?.config).toMatchObject({ activeId: next.id });
     store.setPinned(next.id, 2);
     store.unregisterNode(id('a'));
@@ -946,18 +951,21 @@ describe('Store structural observers', () => {
     ]);
   });
 
-  it('restores focus when its blur observer reopens the hidden pane', () => {
+  it('hands focus on before its blur observer reopens the hidden pane', () => {
     const store = new Store();
     const first = panel(store, 'first');
-    panel(store, 'second');
+    const second = panel(store, 'second');
     store.focusNode(first.id);
     store.events.on('node.transitioned', ({ id, machine, to }) => {
       if (id === first.id && machine === 'focus' && to === 'blurred') store.showNode(id);
     });
     const events = recordEvents(store, 'focus.successor');
     store.hideNode(first.id);
-    expect(store.focusedIdTruth).toBe(first.id);
-    expect(events.of('focus.successor')).toEqual([]);
+    expect(store.getNodeTruth(first.id)?.lifecycle.state).toBe('visible');
+    expect(store.focusedIdTruth).toBe(second.id);
+    expect(events.of('focus.successor')).toEqual([
+      { from: first.id, to: second.id, reason: 'hidden' },
+    ]);
   });
 
   it('exposes a valid focus snapshot when registering an already focused node', () => {
@@ -974,7 +982,8 @@ describe('Store structural observers', () => {
     expect(first.focus?.state).toBe('blurred');
   });
 
-  it('keeps focus when the successor policy reopens the hidden pane', () => {
+  it('refuses a successor policy that reopens the hidden pane', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const store = new Store({
       successorPolicy: ({ store, departing }) => {
         store.showNode(departing);
@@ -985,12 +994,18 @@ describe('Store structural observers', () => {
     store.focusNode(pane.id);
     const changes = recordEvents(store, 'focus.successor');
     store.hideNode(pane.id);
-    expect(pane.lifecycle.state).toBe('visible');
-    expect(store.focusedId).toBe(pane.id);
-    expect(changes.of('focus.successor')).toEqual([]);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String),
+      expect.objectContaining({ code: 'policy-mutation' }),
+    );
+    logged.mockRestore();
+    expect(pane.lifecycle.state).toBe('hidden');
+    expect(store.focusedId).toBeNull();
+    expect(changes.of('focus.successor')).toEqual([{ from: pane.id, to: null, reason: 'hidden' }]);
   });
 
-  it('keeps focus when the successor policy moves the pane out of the group being hidden', () => {
+  it('refuses a successor policy that moves the pane out of the group being hidden', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const group = zone('group');
     const destination = zone('destination');
     const store = new Store({
@@ -1003,18 +1018,24 @@ describe('Store structural observers', () => {
     store.registerNode(destination);
     store.showNode(group.id);
     store.showNode(destination.id);
-    panel(store, 'other', destination.id);
+    const other = panel(store, 'other', destination.id);
     const child = panel(store, 'child', group.id);
     store.focusNode(child.id);
-    const events = recordEvents(store, 'focus.successor', 'node.transitioned');
+    const events = recordEvents(store, 'focus.successor');
 
     store.hideNode(group.id);
 
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String),
+      expect.objectContaining({ code: 'policy-mutation' }),
+    );
+    logged.mockRestore();
     expect(store.getNodeTruth(group.id)?.lifecycle.state).toBe('hidden');
-    expect(store.getNodeTruth(child.id)?.membership?.parentId).toBe(destination.id);
-    expect(store.focusedIdTruth).toBe(child.id);
-    expect(events.of('node.transitioned').filter(({ machine }) => machine === 'focus')).toEqual([]);
-    expect(events.of('focus.successor')).toEqual([]);
+    expect(store.getParentTruth(child.id)?.id).toBe(group.id);
+    expect(store.focusedIdTruth).toBe(other.id);
+    expect(events.of('focus.successor')).toEqual([
+      { from: child.id, to: other.id, reason: 'hidden' },
+    ]);
   });
 
   it('revalidates a deferred focus raise after a listener reparents the pane', () => {
@@ -1066,7 +1087,7 @@ describe('Store structural observers', () => {
     events.stop();
   });
 
-  it('focuses the registered replacement after blur removes and recreates the target', () => {
+  it('returns focus when a blur observer removes and recreates the newly focused pane', () => {
     const store = new Store();
     const current = panel(store, 'current');
     const replaced = panel(store, 'target');
@@ -1076,13 +1097,18 @@ describe('Store structural observers', () => {
       store.unregisterNode(replaced.id);
       panel(store, 'target');
     });
+    const events = recordEvents(store, 'focus.successor');
     store.focusNode(replaced.id);
-    expect(store.focusedId).toBe(replaced.id);
-    expect(store.getNode(replaced.id)?.focus?.state).toBe('focused');
+    expect(events.of('focus.successor')).toEqual([
+      { from: replaced.id, to: current.id, reason: 'destroyed' },
+    ]);
+    expect(store.focusedId).toBe(current.id);
+    expect(store.getNode(current.id)?.focus?.state).toBe('focused');
+    expect(store.getNode(replaced.id)?.focus?.state).toBe('blurred');
     expect(replaced.focus?.state).toBe('blurred');
   });
 
-  it('rejects a move listener that would create a cycle through its destination', () => {
+  it('refuses a move listener that would create a cycle through its destination', () => {
     const store = new Store();
     const root = zone('root');
     store.registerNode(root);
@@ -1101,13 +1127,13 @@ describe('Store structural observers', () => {
     });
     store.moveNode(moving.id, destination.id);
     expect(attempt).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ code: 'structural-reentrancy' }),
+      expect.objectContaining({ code: 'cycle-detected' }),
     );
     expect(store.getNode(moving.id)?.membership?.parentId).toBe(destination.id);
     expect(store.getNode(destination.id)?.membership?.parentId).toBe(root.id);
   });
 
-  it('reports no successor when a blur listener removes the only candidate', () => {
+  it('reports the successor, then none when a blur listener removes it', () => {
     const store = new Store();
     const active = panel(store, 'active');
     const next = panel(store, 'next');
@@ -1116,13 +1142,16 @@ describe('Store structural observers', () => {
     store.events.on('node.transitioned', ({ id: changed, to }) => {
       if (changed === active.id && to === 'blurred') store.unregisterNode(next.id);
     });
-    expect(() => store.hideNode(active.id)).not.toThrow();
+    store.hideNode(active.id);
     expect(store.focusedId).toBeNull();
-    expect(events.of('focus.successor')).toEqual([{ from: active.id, to: null, reason: 'hidden' }]);
+    expect(events.of('focus.successor')).toEqual([
+      { from: active.id, to: next.id, reason: 'hidden' },
+      { from: next.id, to: null, reason: 'destroyed' },
+    ]);
   });
 
   it.each(['pane', 'group'] as const)(
-    'keeps a blur listener from restoring focus to the hidden %s',
+    'hands focus on from a hidden %s before a blur listener takes it back',
     (kind) => {
       const store = new Store();
       const group = zone('group');
@@ -1131,16 +1160,24 @@ describe('Store structural observers', () => {
       const active = panel(store, 'active', group.id);
       const next = panel(store, 'next');
       store.focusNode(active.id);
+      const successors = recordEvents(store, 'focus.successor');
       const attempt = vi.fn();
       store.events.on('node.transitioned', ({ id: changed, machine, to }) => {
-        if (changed !== active.id || machine !== 'focus' || to !== 'blurred') return;
+        if (
+          changed !== active.id ||
+          machine !== 'focus' ||
+          to !== 'blurred' ||
+          attempt.mock.calls.length
+        )
+          return;
         attempt();
         store.focusNode(active.id);
       });
       store.hideNode(kind === 'group' ? group.id : active.id);
       expect(attempt).toHaveBeenCalledOnce();
-      expect(store.focusedIdTruth).toBe(next.id);
-      expect(store.getNodeTruth(active.id)?.focus?.state).toBe('blurred');
+      expect(successors.of('focus.successor')).toMatchObject([{ from: active.id, to: next.id }]);
+      expect(store.focusedIdTruth).toBe(active.id);
+      expect(store.getNodeTruth(next.id)?.focus?.state).toBe('blurred');
     },
   );
 
@@ -1184,7 +1221,7 @@ describe('Store structural observers', () => {
     expect(store.getNodeTruth(replacement.id)?.hints?.turn).toBeUndefined();
   });
 
-  it('only announces cleared pins that still belong to their original children', () => {
+  it('announces every cleared pin before one a listener sets again', () => {
     const store = new Store();
     const parent = zone('parent');
     store.registerNode(parent);
@@ -1200,7 +1237,9 @@ describe('Store structural observers', () => {
       }
     });
     store.setAllowsPinning(parent.id, false);
-    expect(events.of('node.pinnedChanged').filter(({ id }) => id === b.id)).toEqual([
+    expect(events.of('node.pinnedChanged')).toEqual([
+      { id: a.id, from: 0, to: null },
+      { id: b.id, from: 1, to: null },
       { id: b.id, from: null, to: 1 },
     ]);
     expect(store.getPinnedIndex(b.id)).toBe(1);
@@ -1319,7 +1358,7 @@ describe('Store structural observers', () => {
   });
 
   it.each(['defer', 'select', 'refuse'] as const)(
-    'handles a successor policy that will %s when a blur listener hides the candidate',
+    'hands focus on again when a blur listener hides the successor of a policy that will %s',
     (policy) => {
       const store = new Store({
         successorPolicy: () =>
@@ -1338,11 +1377,15 @@ describe('Store structural observers', () => {
 
       store.hideNode(a.id);
 
-      const to = policy === 'refuse' ? null : c.id;
-      expect(store.focusedIdTruth).toBe(to);
-      expect(events.of('focus.successor')).toEqual([
-        { from: a.id, to, reason: 'hidden', ...(policy === 'refuse' ? { refused: true } : {}) },
-      ]);
+      expect(store.focusedIdTruth).toBe(policy === 'refuse' ? null : c.id);
+      expect(events.of('focus.successor')).toEqual(
+        policy === 'refuse'
+          ? [{ from: a.id, to: null, reason: 'hidden', refused: true }]
+          : [
+              { from: a.id, to: b.id, reason: 'hidden' },
+              { from: b.id, to: c.id, reason: 'hidden' },
+            ],
+      );
     },
   );
 
@@ -1364,11 +1407,12 @@ describe('Store structural observers', () => {
     expect(store.getChildrenTruth(group.id).map(({ id }) => id)).toEqual([x.id, y.id, b.id]);
   });
 
-  it('does not announce cleared strategy state against a replacement node', () => {
+  it('announces cleared strategy state once though a listener replaces the node', () => {
     const store = new Store();
     const node = zone('reused');
     store.registerNode(node);
-    store.setContainerState(node.id, { prior: true });
+    const prior = { prior: true };
+    store.setContainerState(node.id, prior);
     const events = recordEvents(store, 'container.stateChanged');
     store.events.on('container.strategyChanged', () => {
       store.unregisterNode(node.id);
@@ -1378,7 +1422,10 @@ describe('Store structural observers', () => {
     });
     store.setStrategy(node.id, 'strip');
     expect(store.getNodeTruth(node.id)?.lifecycle).not.toBe(node.lifecycle);
-    expect(events.of('container.stateChanged')).toEqual([]);
+    expect(store.getContainerState(node.id)).toBeUndefined();
+    expect(events.of('container.stateChanged')).toEqual([
+      { id: node.id, from: prior, to: undefined },
+    ]);
   });
 
   it('ignores a policy candidate under a hidden group', () => {
@@ -1507,56 +1554,37 @@ describe('Store structural observers', () => {
     expect(store.getPlacement(original.id)?.size).toBeUndefined();
   });
 
-  it('emits the source slot after a releasing listener reorders the source', () => {
-    const store = new Store();
-    const source = zone('source');
-    const target = zone('target');
-    store.registerNode(source);
-    store.registerNode(target);
-    const a = panel(store, 'a', source.id).id;
-    const b = panel(store, 'b', source.id).id;
-    const rec = recordEvents(store, 'node.moved', 'node.reordered');
-    store.events.on('node.transitioned', ({ id, machine, to }) => {
-      if (id === a && machine === 'transit' && to === 'releasing') {
-        store.setChildOrder(source.id, [b, a]);
-      }
-    });
+  it.each(['moveNode', 'moveNodes'] as const)(
+    '%s reports the slot it left before a releasing listener reorders the source',
+    (method) => {
+      const store = new Store();
+      const source = zone('source');
+      const target = zone('target');
+      store.registerNode(source);
+      store.registerNode(target);
+      const [a, b, c] = ['a', 'b', 'c'].map((key) => panel(store, key, source.id).id) as [
+        NodeId,
+        NodeId,
+        NodeId,
+      ];
+      const rec = recordEvents(store, 'node.moved', 'node.reordered');
+      store.events.on('node.transitioned', ({ id, machine, to }) => {
+        if (id === b && machine === 'transit' && to === 'releasing') {
+          store.setChildOrder(source.id, [c, a]);
+        }
+      });
 
-    store.moveNode(a, target.id);
+      if (method === 'moveNode') store.moveNode(b, target.id);
+      else store.moveNodes([b], target.id);
 
-    expect(rec.of('node.reordered')).toContainEqual({
-      parentId: source.id,
-      id: a,
-      fromIndex: 0,
-      toIndex: 1,
-    });
-    expect(rec.of('node.moved')).toEqual([
-      { id: a, fromParentId: source.id, toParentId: target.id, fromIndex: 1, toIndex: 0 },
-    ]);
-  });
-
-  it('uses the slots at removal when a releasing observer reorders a batch source', () => {
-    const s = new Store();
-    s.registerNode(zone('source'));
-    s.registerNode(zone('target'));
-    const a = panel(s, 'a', id('source')).id;
-    const b = panel(s, 'b', id('source')).id;
-    panel(s, 'c', id('source'));
-    s.events.on('node.transitioned', (event) => {
-      if (event.id === a && event.machine === 'transit' && event.to === 'releasing') {
-        s.setChildOrder(id('source'), [b, a, id('c')]);
-      }
-    });
-    const events = recordEvents(s, 'node.moved');
-    s.moveNodes([a, b], id('target'));
-    expect(s.getContainerView(id('target'))?.childOrder).toEqual([b, a]);
-    expect(
-      events.of('node.moved').map(({ id, fromIndex, toIndex }) => [id, fromIndex, toIndex]),
-    ).toEqual([
-      [b, 0, 0],
-      [a, 1, 1],
-    ]);
-  });
+      expect(rec.log.map(({ payload }) => payload)).toEqual([
+        { id: b, fromParentId: source.id, toParentId: target.id, fromIndex: 1, toIndex: 0 },
+        { parentId: source.id, id: c, fromIndex: 1, toIndex: 0 },
+        { parentId: source.id, id: a, fromIndex: 0, toIndex: 1 },
+      ]);
+      expect(store.getContainerView(source.id)?.childOrder).toEqual([c, a]);
+    },
+  );
 
   describe.each(['moveNode', 'moveNodes'] as const)('%s arrival', (method) => {
     const move = (s: Store, node: NodeId) => {
@@ -1596,7 +1624,7 @@ describe('Store structural observers', () => {
       },
     );
 
-    it('reports the index after a placement observer reorders the destination', () => {
+    it('reports the slot it landed in before a placement observer reorders the destination', () => {
       const s = new Store();
       s.registerNode(zone('source'));
       s.registerNode(zone('target'));
@@ -1607,25 +1635,38 @@ describe('Store structural observers', () => {
         if (child === moving && 'cell' in changes)
           s.setChildOrder(id('target'), [existing, moving]);
       });
-      const events = recordEvents(s, 'node.moved');
+      const events = recordEvents(s, 'node.moved', 'node.reordered');
       move(s, moving);
       expect(s.getContainerView(id('target'))?.childOrder).toEqual([existing, moving]);
-      expect(events.of('node.moved')).toEqual([
-        expect.objectContaining({ id: moving, toIndex: 1 }),
+      expect(events.log).toEqual([
+        { name: 'node.moved', payload: expect.objectContaining({ id: moving, toIndex: 0 }) },
+        {
+          name: 'node.reordered',
+          payload: { parentId: id('target'), id: existing, fromIndex: 1, toIndex: 0 },
+        },
+        {
+          name: 'node.reordered',
+          payload: { parentId: id('target'), id: moving, fromIndex: 0, toIndex: 1 },
+        },
       ]);
     });
 
-    it('does not activate an arrival its moved listener hides', () => {
+    it('falls back from an arrival its moved listener hides', () => {
       const s = new Store();
       s.registerNode(zone('source'));
-      s.registerNode(zone('target', { show: 'dropped', activeId: 'selected' }));
+      s.registerNode(zone('target', { show: 'dropped', activeId: 'selected', fallback: 'next' }));
       panel(s, 'selected', id('target'));
       const moving = panel(s, 'moving', id('source')).id;
       s.events.on('node.moved', ({ id: child }) => {
         if (child === moving) s.hideNode(child);
       });
+      const selected = recordEvents(s, 'container.configChanged');
       move(s, moving);
       expect(s.getNodeTruth(moving)?.lifecycle.state).toBe('hidden');
+      expect(selected.of('container.configChanged').map(({ to }) => to)).toEqual([
+        expect.objectContaining({ activeId: moving }),
+        expect.objectContaining({ activeId: 'selected' }),
+      ]);
       expect(s.getContainerView(id('target'))?.config).toMatchObject({ activeId: 'selected' });
     });
   });
@@ -1698,37 +1739,44 @@ describe('Store structural observers', () => {
     expect(s.getNodeTruth(child)?.membership?.placement.cell).toEqual(cell);
   });
 
-  it('stops reporting a child order superseded by a reorder listener', () => {
+  it('reports a child order in full, then the one a reorder listener restores', () => {
     const s = new Store();
     s.registerNode(zone('parent'));
     const original = ['a', 'b', 'c'].map((child) => panel(s, child, id('parent')).id);
     const [a, b, c] = original as [NodeId, NodeId, NodeId];
-    const reported: [number, number][] = [];
+    const events = recordEvents(s, 'node.reordered');
     let restored = false;
-    s.events.on('node.reordered', ({ id: child, toIndex }) => {
-      reported.push([toIndex, s.getContainerView(id('parent'))!.childOrder.indexOf(child)]);
-      if (!restored) {
-        restored = true;
-        s.setChildOrder(id('parent'), original);
-      }
+    s.events.on('node.reordered', () => {
+      if (restored) return;
+      restored = true;
+      s.setChildOrder(id('parent'), original);
     });
     s.setChildOrder(id('parent'), [b, c, a]);
-    expect(reported).toHaveLength(4);
-    for (const [announced, actual] of reported) expect(announced).toBe(actual);
+    expect(
+      events.of('node.reordered').map(({ id, fromIndex, toIndex }) => [id, fromIndex, toIndex]),
+    ).toEqual([
+      [b, 1, 0],
+      [c, 2, 1],
+      [a, 0, 2],
+      [a, 2, 0],
+      [b, 0, 1],
+      [c, 1, 2],
+    ]);
+    expect(s.getContainerView(id('parent'))?.childOrder).toEqual(original);
   });
 
-  it('rejects thenables and unwinds synchronous transaction and lock scope', () => {
+  it('rejects thenables, announcing no transaction and unwinding the lock scope', () => {
     const store = new Store();
     const root = zone('root');
     store.registerNode(root);
     store.setLock(root.id, { arrange: true });
-    const events = recordEvents(store, 'transaction.end');
+    const events = recordEvents(store, 'transaction.begin', 'transaction.end');
     const code = expect.objectContaining({ code: 'async-store-callback' });
     expect(() => {
       // @ts-expect-error async callbacks are refused by the public signature.
       store.transact(() => Promise.resolve('result'), 'history');
     }).toThrow(code);
-    expect(events.of('transaction.end')).toEqual([{ label: 'history', threw: true }]);
+    expect(events.log).toEqual([]);
     expect(() => {
       // @ts-expect-error async callbacks are refused by the public signature.
       store.withLocksSuspended(() => Promise.resolve('result'));
@@ -1891,28 +1939,6 @@ describe('Store structural observers', () => {
     },
   );
 
-  it('uses source order from before the move begins releasing its nodes', () => {
-    const store = new Store();
-    const source = zone('source');
-    const target = zone('target');
-    store.registerNode(source);
-    store.registerNode(target);
-    const first = panel(store, 'first', source.id);
-    const second = panel(store, 'second', source.id);
-    const moved = recordEvents(store, 'node.moved');
-    store.events.on('transaction.begin', ({ label }) => {
-      if (label === 'moveNodes') store.setChildOrder(source.id, [second.id, first.id]);
-    });
-
-    store.moveNodes([first.id, second.id], target.id);
-
-    expect(store.getContainerView(target.id)?.childOrder).toEqual([second.id, first.id]);
-    expect(moved.of('node.moved').map(({ id, fromIndex }) => [id, fromIndex])).toEqual([
-      [second.id, 0],
-      [first.id, 1],
-    ]);
-  });
-
   it('updates the pin index before reporting a batch reorder', () => {
     const store = new Store();
     const root = zone('root');
@@ -1931,7 +1957,7 @@ describe('Store structural observers', () => {
     expect(positions).toHaveBeenCalledExactlyOnceWith(first.id, 2, 2);
   });
 
-  it('omits a deferred lock event when a removal observer unregisters the node', () => {
+  it('reports the locks a removed container took before an observer unregisters the node', () => {
     const store = new Store();
     const root = zone('root');
     store.registerNode(root);
@@ -1941,11 +1967,13 @@ describe('Store structural observers', () => {
 
     store.removeContainer(root.id);
 
-    expect(events.of('node.unregistered')).toEqual([{ id: root.id }]);
-    expect(events.of('node.lockChanged')).toEqual([]);
+    expect(events.log).toEqual([
+      { name: 'node.lockChanged', payload: { id: root.id, from: { accept: true }, to: {} } },
+      { name: 'node.unregistered', payload: { id: root.id } },
+    ]);
   });
 
-  it('retries when a raise begin listener hides the chosen successor', () => {
+  it('hands focus on again when a raise begin listener hides the successor', () => {
     const store = new Store();
     const root = zone('root', { raise: 'focus' });
     store.registerNode(root);
@@ -1964,7 +1992,8 @@ describe('Store structural observers', () => {
 
     expect(store.focusedIdTruth).toBe(other.id);
     expect(events.of('focus.successor')).toEqual([
-      { from: departing.id, to: other.id, reason: 'hidden' },
+      { from: departing.id, to: next.id, reason: 'hidden' },
+      { from: next.id, to: other.id, reason: 'hidden' },
     ]);
   });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { asNodeId, type NodeId } from './node.js';
 import { Store } from './store/index.js';
@@ -62,7 +62,7 @@ describe('Store lifecycle departures', () => {
     expect(store.getContainerView(stack)?.config).toMatchObject({ activeId: c });
   });
 
-  it('restores the previous selection when a mounted tab is rejected', async () => {
+  it('shows a tab that is still there when a listener rejects the one that arrived', async () => {
     const store = new Store();
     const stack = add(store, 'stack', undefined, { strategyId: 'stack', config: {} });
     add(store, 'a', stack);
@@ -76,12 +76,12 @@ describe('Store lifecycle departures', () => {
 
     store.registerNode(createNode({ id: rejected, parentId: stack }));
 
-    expect(store.getContainerView(stack)?.config).toMatchObject({ activeId: selected });
     expect(store.getNodeTruth(rejected)).toBeUndefined();
+    expect(store.getContainerViewTruth(stack)?.childOrder).toEqual([asNodeId('a'), selected]);
   });
 
   it.each(['unregister', 'move', 'batch'] as const)(
-    'finishes %s when a late refusal prevents promoting the surviving pane',
+    'promotes the surviving pane on %s before a listener destroys the parent it joins',
     (operation) => {
       const store = new Store();
       const strip = { strategyId: 'strip', config: {} };
@@ -103,12 +103,14 @@ describe('Store lifecycle departures', () => {
       expect(store.getParentTruth(departing)?.id).toBe(
         operation === 'unregister' ? undefined : target,
       );
-      expect(store.getParentTruth(survivor)?.id).toBe(group);
+      expect(store.getNodeTruth(root)?.lifecycle.state).toBe('destroyed');
+      expect(store.getNodeTruth(group)).toBeUndefined();
+      expect(store.getParentTruth(survivor)?.id).toBe(root);
       expect(store.getNodeTruth(survivor)?.membership?.transit.state).toBe('idle');
     },
   );
 
-  it('finishes nested teardown after a second rehome target disappears during release', () => {
+  it('finishes nested teardown before a release listener destroys the second rehome target', () => {
     const store = new Store();
     const strip = { strategyId: 'strip', config: {} };
     const outer = add(store, 'outer', undefined, strip);
@@ -116,11 +118,10 @@ describe('Store lifecycle departures', () => {
     const second = add(store, 'second', outer, strip);
     const firstTarget = add(store, 'first target', undefined, strip);
     const secondTarget = add(store, 'second target', undefined, strip);
-    const saved = add(store, 'saved', first);
-    const lost = add(store, 'lost', second);
-    const transit = store.getNodeTruth(lost)?.membership?.transit;
+    const one = add(store, 'one', first);
+    const two = add(store, 'two', second);
     store.events.on('node.transitioned', ({ id, machine, to }) => {
-      if (id === lost && machine === 'transit' && to === 'releasing') {
+      if (id === two && machine === 'transit' && to === 'releasing') {
         store.getNodeTruth(secondTarget)?.lifecycle.send('destroy');
       }
     });
@@ -133,14 +134,16 @@ describe('Store lifecycle departures', () => {
 
     store.unregisterNode(outer, opts);
 
-    expect(store.getParentTruth(saved)?.id).toBe(firstTarget);
-    for (const id of [outer, first, second, lost]) expect(store.getNodeTruth(id)).toBeUndefined();
-    expect(transit?.state).toBe('idle');
+    expect(store.getNodeTruth(secondTarget)?.lifecycle.state).toBe('destroyed');
+    expect(store.getParentTruth(one)?.id).toBe(firstTarget);
+    expect(store.getParentTruth(two)?.id).toBe(secondTarget);
+    for (const id of [outer, first, second]) expect(store.getNodeTruth(id)).toBeUndefined();
+    expect(store.getNodeTruth(two)?.membership?.transit.state).toBe('idle');
   });
 
-  it.each(['reopen', 'redirect'] as const)(
-    'handles %s while handing off focus from a hidden pane',
-    (operation) => {
+  it.each(['raise', 'blur'] as const)(
+    'keeps focus on the successor when a %s listener reopens the hidden pane',
+    (heard) => {
       const store = new Store();
       const root = add(store, 'root', undefined, {
         strategyId: 'strip',
@@ -155,51 +158,51 @@ describe('Store lifecycle departures', () => {
       store.focusNode(a);
       store.setChildOrder(root, [a, b, c]);
       const events = recordEvents(store, 'focus.successor');
-      if (operation === 'reopen') {
+      if (heard === 'raise') {
         store.events.on('transaction.begin', ({ label }) => {
           if (label === 'raise') store.showNode(a);
         });
       } else {
         store.events.on('node.transitioned', ({ id, machine, to }) => {
-          if (id === a && machine === 'focus' && to === 'blurred') {
-            store.showNode(a);
-            store.focusNode(b);
-          }
+          if (id === a && machine === 'focus' && to === 'blurred') store.showNode(a);
         });
       }
 
       store.hideNode(a);
 
-      expect(store.focusedId).toBe(operation === 'reopen' ? a : b);
-      expect(events.of('focus.successor')).toEqual(
-        operation === 'reopen' ? [] : [{ from: a, to: b, reason: 'hidden' }],
-      );
+      expect(store.getNodeTruth(a)?.lifecycle.state).toBe('visible');
+      expect(store.focusedId).toBe(b);
+      expect(events.of('focus.successor')).toEqual([{ from: a, to: b, reason: 'hidden' }]);
     },
   );
 
   it.each(['move', 'batch'] as const)(
-    'refuses a %s when a release listener locks the destination',
+    'finishes a %s before a release listener locks the destination, and refuses the next',
     (operation) => {
       const store = new Store();
       const strip = { strategyId: 'strip', config: {} };
       const source = add(store, 'source', undefined, strip);
       const target = add(store, 'target', undefined, strip);
       const tab = add(store, 'tab', source);
+      const next = add(store, 'next', source);
       store.events.on('node.transitioned', ({ id, machine, to }) => {
         if (id === tab && machine === 'transit' && to === 'releasing') {
           store.setLock(target, { accept: true });
         }
       });
 
-      const transfer = () =>
-        operation === 'move' ? store.moveNode(tab, target) : store.moveNodes([tab], target);
-      expect(transfer).toThrow(expect.objectContaining({ code: 'locked', axis: 'accept' }));
-      expect(store.getParentTruth(tab)?.id).toBe(source);
-      expect(store.getNodeTruth(tab)?.membership?.transit.state).toBe('idle');
+      const transfer = (id: NodeId) =>
+        operation === 'move' ? store.moveNode(id, target) : store.moveNodes([id], target);
+      transfer(tab);
+      expect(() => transfer(next)).toThrow(
+        expect.objectContaining({ code: 'locked', axis: 'accept' }),
+      );
+      expect(store.getParentTruth(tab)?.id).toBe(target);
+      expect(store.getParentTruth(next)?.id).toBe(source);
     },
   );
 
-  it('uses the new stack strategy for fallback after a batch move observer', () => {
+  it('selects no tab in a strip that a batch move listener turns into a stack', () => {
     const store = new Store();
     const source = add(store, 'source', undefined, {
       strategyId: 'strip',
@@ -208,46 +211,56 @@ describe('Store lifecycle departures', () => {
     const target = add(store, 'target', undefined, { strategyId: 'strip', config: {} });
     const moved = add(store, 'a', source);
     const next = add(store, 'b', source);
-    add(store, 'c', source);
+    const last = add(store, 'c', source);
     store.events.on('node.moved', ({ id }) => {
       if (id === moved) store.setStrategy(source, 'stack');
     });
 
     store.moveNodes([moved], target);
 
-    expect(store.getContainerView(source)?.config).toMatchObject({ activeId: next });
+    expect(store.getNodeTruth(source)?.container).toMatchObject({
+      strategyId: 'stack',
+      childOrder: [next, last],
+      config: { fallback: 'next' },
+    });
+    expect(store.getContainerView(source)?.config).not.toHaveProperty('activeId');
   });
 
-  it.each(['destroyed', 'hidden destination'] as const)(
-    'hands off focus when a successor policy leaves the pane in a %s state',
-    (operation) => {
-      const next = asNodeId('next');
+  it.each(['destroy', 'move'] as const)(
+    'hands off focus by the built-in rule when a successor policy tries to %s the pane',
+    (attempt) => {
       const target = asNodeId('target');
       const store = new Store({
         successorPolicy: ({ store, departing }) => {
-          if (operation === 'destroyed') store.getNodeTruth(departing)?.lifecycle.send('destroy');
+          if (attempt === 'destroy') store.getNodeTruth(departing)?.lifecycle.send('destroy');
           else store.moveNode(departing, target);
-          return next;
+          return null;
         },
       });
       const strip = { strategyId: 'strip', config: {} };
       const source = add(store, 'source', undefined, strip);
       add(store, 'target', undefined, strip);
-      const focused = asNodeId('focused');
-      store.registerNode(createNode({ id: focused, parentId: source, focus: true }));
-      store.registerNode(createNode({ id: next, focus: true }));
-      store.showNode(focused);
-      store.showNode(next);
-      store.hideNode(target);
+      const [focused, next] = ['focused', 'next'].map((name) => {
+        const id = asNodeId(name);
+        store.registerNode(createNode({ id, parentId: source, focus: true }));
+        store.showNode(id);
+        return id;
+      }) as [NodeId, NodeId];
       store.focusNode(focused);
       const events = recordEvents(store, 'focus.successor');
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-      store.hideNode(operation === 'destroyed' ? focused : source);
+      store.hideNode(focused);
 
+      expect(logged).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ code: 'policy-mutation' }),
+      );
+      logged.mockRestore();
+      expect(store.getNodeTruth(focused)?.lifecycle.state).toBe('hidden');
+      expect(store.getParentTruth(focused)?.id).toBe(source);
       expect(store.focusedId).toBe(next);
-      expect(store.getNodeTruth(focused)?.focus?.state).toBe('blurred');
-      const reason = operation === 'destroyed' ? 'destroyed' : 'hidden';
-      expect(events.of('focus.successor')).toEqual([{ from: focused, to: next, reason }]);
+      expect(events.of('focus.successor')).toEqual([{ from: focused, to: next, reason: 'hidden' }]);
     },
   );
 

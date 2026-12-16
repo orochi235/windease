@@ -9,7 +9,7 @@ const first = asNodeId('first');
 const second = asNodeId('second');
 
 describe('Store container observers', () => {
-  it('reports an arrival selection after a registration listener edits another config key', () => {
+  it('reports an arrival selection before a registration listener edits another config key', () => {
     const store = new Store();
     store.registerNode(
       createNode({
@@ -27,10 +27,14 @@ describe('Store container observers', () => {
     store.registerNode(createNode({ id: second, parentId: parent }));
 
     expect(config.of('container.configChanged')).toEqual([
-      expect.objectContaining({ to: { activeId: second, show: 'dropped', headerSize: 44 } }),
       {
         id: parent,
-        from: { activeId: first, show: 'dropped', headerSize: 44 },
+        from: { activeId: first, show: 'dropped' },
+        to: { activeId: second, show: 'dropped' },
+      },
+      {
+        id: parent,
+        from: { activeId: second, show: 'dropped' },
         to: { activeId: second, show: 'dropped', headerSize: 44 },
       },
     ]);
@@ -59,7 +63,7 @@ describe('Store container observers', () => {
     expect(store.getContainerState(parent)).toBeUndefined();
   });
 
-  it('refuses container promotion from a structural transaction observer', () => {
+  it('refuses a begin observer promoting the node its transaction unregistered', () => {
     const store = new Store();
     store.registerNode(createNode({ id: first }));
     const events = recordEvents(store, 'container.added');
@@ -75,12 +79,12 @@ describe('Store container observers', () => {
 
     store.unregisterNode(first);
 
-    expect(refusal).toMatchObject({ code: 'structural-reentrancy' });
+    expect(refusal).toMatchObject({ code: 'unknown-node', id: first });
     expect(store.getNodeTruth(first)).toBeUndefined();
     expect(events.of('container.added')).toEqual([]);
   });
 
-  it('reports container lock removal when an observer sets an unrelated lock', () => {
+  it('reports container lock removal before an observer sets an unrelated lock', () => {
     const store = new Store();
     store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
     store.setLock(parent, { accept: true, dragOut: true });
@@ -90,8 +94,8 @@ describe('Store container observers', () => {
     store.removeContainer(parent);
 
     expect(events.of('node.lockChanged')).toEqual([
+      { id: parent, from: { accept: true, dragOut: true }, to: {} },
       { id: parent, from: {}, to: { resize: true } },
-      { id: parent, from: { resize: true, accept: true, dragOut: true }, to: { resize: true } },
     ]);
     expect(store.getNodeTruth(parent)?.lock).toEqual({ resize: true });
   });

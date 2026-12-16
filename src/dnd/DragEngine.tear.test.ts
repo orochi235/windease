@@ -143,7 +143,7 @@ describe('DragEngine — tear: float', () => {
   });
 
   it.each(['floatNode', 'dockStack', 'dockNode'] as const)(
-    'does not move the source if the gesture is canceled at the start of %s',
+    'finishes the drop when a listener cancels the gesture on %s',
     (action) => {
       const { s, e } = setup();
       const source = id('a');
@@ -162,20 +162,18 @@ describe('DragEngine — tear: float', () => {
       s.events.on('transaction.begin', ({ label }) => {
         if (label === action) cancel();
       });
-      const before = s.getParentTruth(source)?.id;
-      const placement = s.getPlacement(source);
 
       e.tryBegin(source);
       e.drop(action === 'floatNode' ? { x: 500, y: 200 } : { x: 150, y: 100 });
 
       expect(cancel).toHaveBeenCalledOnce();
-      expect(s.getParentTruth(source)?.id).toBe(before);
-      expect(s.getPlacement(source)).toEqual(placement);
+      expect(s.getParentTruth(source)?.id).toBe(action === 'floatNode' ? ROOT : STACK);
+      expect(s.getPlacement(source).floating).toBe(action === 'floatNode' ? true : undefined);
       expect(e.state()).toBeNull();
     },
   );
 
-  it('keeps a tab docked when a transaction listener closes the floating destination', () => {
+  it('floats a tab before a transaction listener closes the destination to the next one', () => {
     const { e, s } = setup({ root: 'desktop' });
     const close = vi.fn(() => s.updateContainerConfig(ROOT, { accepts: false }));
     s.events.on('transaction.begin', ({ label }) => {
@@ -188,8 +186,11 @@ describe('DragEngine — tear: float', () => {
     e.drop();
 
     expect(close).toHaveBeenCalledOnce();
-    expect(s.getParentTruth(id('a'))?.id).toBe(STACK);
+    expect(s.getParentTruth(id('a'))?.id).toBe(ROOT);
     expect(e.state()).toBeNull();
+    e.tryBegin(id('b'));
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover).toMatchObject({ targetId: ROOT, accepted: false });
   });
 
   it('contains a content point failure after the tear has passed release acceptance', () => {
@@ -635,10 +636,9 @@ describe('DragEngine — tear: float', () => {
     expect(e.state()?.hover).toEqual({ targetId: ROOT, accepted: false, tear: true });
   });
 
-  it('does not write float placement if the destination changes strategy in transaction.begin', () => {
+  it('finishes a tear before a transaction listener changes the destination strategy', () => {
     const { s, e } = setup({ root: 'desktop' });
     const source = id('a');
-    const before = s.getPlacement(source);
     e.tryBegin(source);
     e.updateHoverByPoint(500, 200);
     expect(e.state()?.hover?.accepted).toBe(true);
@@ -646,9 +646,9 @@ describe('DragEngine — tear: float', () => {
       if (label === 'floatNode') s.setStrategy(ROOT, 'strip');
     });
     e.drop();
-    expect(s.getParent(source)?.id).toBe(STACK);
-    expect(s.getPlacement(source)).toEqual(before);
-    expect(s.getNodeTruth(source)?.hints?.preferredSize).toBeUndefined();
+    expect(s.getParent(source)?.id).toBe(ROOT);
+    expect(s.getPlacement(source)).toMatchObject({ x: 400, y: 150 });
+    expect(s.getNodeTruth(ROOT)?.container?.strategyId).toBe('strip');
   });
 
   it('counts the torn tab as floating, so a tiling cap does not refuse it', () => {
@@ -681,26 +681,36 @@ describe('DragEngine — docking back', () => {
     expect('floating' in s.getPlacement(id('a'))).toBe(false);
   });
 
-  it('revalidates an existing tear stack after transaction.begin changes its strategy', () => {
-    const { s, e } = torn();
-    const source = id('a');
-    e.addDropTarget(STACK, {
-      bounds: () => STACK_BOX,
-      getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
-    });
-    expect(e.tryBegin(source)).toBe(true);
-    e.updateHoverByPoint(150, 100);
-    expect(e.state()?.hover?.accepted).toBe(true);
-    s.events.on('transaction.begin', ({ label }) => {
-      if (label === 'dockStack') s.setStrategy(STACK, 'strip');
-    });
-    e.drop();
-    expect(s.getParent(source)?.id).toBe(ROOT);
-    expect(s.getPlacement(source).floating).toBe(true);
-    expect(s.getNodeTruth(STACK)?.container?.strategyId).toBe('strip');
-  });
+  it.each([
+    ['strategy', (s: Store) => s.setStrategy(STACK, 'strip'), { strategyId: 'strip' }],
+    [
+      'accepts',
+      (s: Store) => s.updateContainerConfig(STACK, { accepts: false }),
+      { config: { accepts: false } },
+    ],
+  ] as const)(
+    'docks into a tear stack before a transaction listener changes its %s',
+    (_change, apply, changed) => {
+      const { s, e } = torn();
+      const source = id('a');
+      e.addDropTarget(STACK, {
+        bounds: () => STACK_BOX,
+        getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
+      });
+      s.events.on('transaction.begin', ({ label }) => {
+        if (label === 'dockStack') apply(s);
+      });
+      e.tryBegin(source);
+      e.updateHoverByPoint(150, 100);
+      expect(e.state()?.hover?.accepted).toBe(true);
+      e.drop();
+      expect(s.getParent(source)?.id).toBe(STACK);
+      expect(s.getPlacement(source)).not.toHaveProperty('floating');
+      expect(s.getNodeTruth(STACK)?.container).toMatchObject(changed);
+    },
+  );
 
-  it('docks a floating tab when a stack drop enables tear during the transaction', () => {
+  it('finishes a plain stack drop before a transaction listener enables tear', () => {
     const { s, e } = torn();
     const source = id('a');
     s.updateContainerConfig(STACK, { tear: undefined });
@@ -714,10 +724,11 @@ describe('DragEngine — docking back', () => {
     e.tryBegin(source);
     e.drop({ x: 150, y: 100 });
     expect(s.getParentTruth(source)?.id).toBe(STACK);
-    expect(s.getPlacement(source)).not.toHaveProperty('floating');
+    expect(s.getPlacement(source).floating).toBe(true);
+    expect(s.getContainerView(STACK)?.config).toMatchObject({ tear: 'float' });
   });
 
-  it('docks with the current floating strategy after a transaction observer changes it', () => {
+  it('clears the desktop position of a docked tab before an observer changes the strategy', () => {
     const { s, e } = setup({ root: 'desktop' });
     const source = id('a');
     e.tryBegin(source);
@@ -731,13 +742,12 @@ describe('DragEngine — docking back', () => {
     e.updateHoverByPoint(150, 100);
     expect(e.state()?.hover?.accepted).toBe(true);
     s.events.on('transaction.begin', ({ label }) => {
-      if (label !== 'dockStack') return;
-      s.setStrategy(ROOT, 'floating-strip');
-      s.patchPlacement(source, { x: undefined, y: undefined, floating: true });
+      if (label === 'dockStack') s.setStrategy(ROOT, 'floating-strip');
     });
     e.drop();
     expect(s.getParentTruth(source)?.id).toBe(STACK);
-    expect(s.getPlacement(source)).not.toHaveProperty('floating');
+    expect(s.getPlacement(source)).toEqual({});
+    expect(s.getNodeTruth(ROOT)?.container?.strategyId).toBe('floating-strip');
   });
 
   it('refuses docking into a controlled tear stack without emitting an order change', () => {
@@ -969,26 +979,6 @@ describe('DragEngine — docking back', () => {
     e.updateHoverByPoint(150, 100);
     e.drop();
     expect(txns()).toBe(1);
-  });
-
-  it('rechecks the live stack policy when the dock transaction begins', () => {
-    const { s, e } = torn();
-    e.addDropTarget(STACK, {
-      bounds: () => STACK_BOX,
-      depth: () => 2,
-      getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
-    });
-    s.events.on('transaction.begin', ({ label }) => {
-      if (label === 'dockStack') s.updateContainerConfig(STACK, { accepts: false });
-    });
-    e.tryBegin(id('a'));
-    e.updateHoverByPoint(150, 100);
-    expect(e.state()?.hover?.accepted).toBe(true);
-
-    e.drop();
-
-    expect(s.getParentTruth(id('a'))?.id).toBe(ROOT);
-    expect(s.getPlacement(id('a')).floating).toBe(true);
   });
 
   it('a stack without tear takes the drop as a plain move', () => {

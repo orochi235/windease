@@ -37,23 +37,25 @@ const snapshot = (s: Store) => ({
 });
 
 describe('unregisterNode with rehome', () => {
-  it('cascades the remaining children when an unregister listener destroys the destination', () => {
-    const s = seeded();
-    s.events.on('node.unregistered', ({ id: removed }) => {
-      if (removed === id('term')) s.getNodeTruth(id('main'))?.lifecycle.send('destroy');
-    });
+  it.each(['transaction.begin', 'node.unregistered'] as const)(
+    'rehomes the children before a %s listener destroys the destination',
+    (event) => {
+      const s = seeded();
+      s.events.on(event, () => {
+        s.getNodeTruth(id('main'))?.lifecycle.send('destroy');
+      });
 
-    const options: BindingRehomeOptions = {
-      rehome: id('main'),
-      [DESTROY_BEFORE_REHOME]: [id('term')],
-    };
-    s.unregisterNode(id('wt'), options);
+      const options: BindingRehomeOptions = {
+        rehome: id('main'),
+        [DESTROY_BEFORE_REHOME]: [id('term')],
+      };
+      s.unregisterNode(id('wt'), options);
 
-    expect(s.getNodeTruth(id('main'))?.lifecycle.state).toBe('destroyed');
-    for (const removed of ['term', 'log', 'wt']) {
-      expect(s.getNodeTruth(id(removed))).toBeUndefined();
-    }
-  });
+      expect(s.getNodeTruth(id('main'))?.lifecycle.state).toBe('destroyed');
+      expect(order(s, 'main')).toEqual(['editor', 'log']);
+      for (const removed of ['term', 'wt']) expect(s.getNodeTruth(id(removed))).toBeUndefined();
+    },
+  );
 
   it("moves the zone's children to the target before removing it", () => {
     const s = seeded();
@@ -144,29 +146,20 @@ describe('unregisterNode with rehome', () => {
     expect(snapshot(s)).toEqual(before);
   });
 
-  it.each(['before unregistering', 'at transaction.begin'])(
-    'refuses a destination destroyed %s without moving or removing any child',
-    (when) => {
-      const s = seeded();
-      const target = id('target');
-      s.registerNode(
-        createNode({ id: target, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
-      );
-      const destroy = () => s.getNodeTruth(target)?.lifecycle.send('destroy');
-      if (when === 'before unregistering') destroy();
-      else {
-        s.events.on('transaction.begin', ({ label }) => {
-          if (label === 'unregisterNode') destroy();
-        });
-      }
-      expect(() => s.unregisterNode(id('wt'), { rehome: target, force: true })).toThrow(
-        expect.objectContaining({ code: 'rehome-destroyed-parent' }),
-      );
-      expect(snapshot(s)).toEqual({ main: ['editor'], wt: ['term', 'log'], has: true });
-      expect(s.getParentTruth(id('term'))?.id).toBe(id('wt'));
-      expect(s.getNodeTruth(target)?.container?.childOrder).toEqual([]);
-    },
-  );
+  it('refuses a destroyed destination without moving or removing any child', () => {
+    const s = seeded();
+    const target = id('target');
+    s.registerNode(
+      createNode({ id: target, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+    );
+    s.getNodeTruth(target)?.lifecycle.send('destroy');
+    expect(() => s.unregisterNode(id('wt'), { rehome: target, force: true })).toThrow(
+      expect.objectContaining({ code: 'rehome-destroyed-parent' }),
+    );
+    expect(snapshot(s)).toEqual({ main: ['editor'], wt: ['term', 'log'], has: true });
+    expect(s.getParentTruth(id('term'))?.id).toBe(id('wt'));
+    expect(s.getNodeTruth(target)?.container?.childOrder).toEqual([]);
+  });
 
   it('removes a zone with no children like any other', () => {
     const s = seeded();

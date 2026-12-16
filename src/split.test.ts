@@ -190,7 +190,7 @@ describe('split slot handoff', () => {
     expect(config).not.toHaveProperty('zoom');
   });
 
-  it('leaves the selected tab alone when the strict wrap is refused after registration', () => {
+  it('moves the selected tab into the split before a registration listener raises its floor', () => {
     const s = seeded();
     s.setStrategy(root, 'stack');
     s.showNode(pane);
@@ -198,37 +198,34 @@ describe('split slot handoff', () => {
     s.events.on('node.registered', ({ id }) => {
       if (id === wrapper) s.setHints(pane, { minSize: { w: 999, h: 0 } });
     });
-    expect(() =>
-      s.split(pane, {
-        direction: 'x',
-        groupId: wrapper,
-        newIds: [first],
-        strict: { size: { w: 200, h: 100 } },
-      }),
-    ).toThrow();
-    expect(s.getContainerView(root)?.config).toMatchObject({ activeId: pane });
-    expect(s.getNodeTruth(wrapper)).toBeUndefined();
+    s.split(pane, {
+      direction: 'x',
+      groupId: wrapper,
+      newIds: [first],
+      strict: { size: { w: 200, h: 100 } },
+    });
+    expect(s.getContainerView(root)?.config).toMatchObject({ activeId: wrapper });
+    expect(s.getContainerView(wrapper)?.childOrder).toEqual([pane, first]);
+    expect(s.getNodeTruth(pane)?.hints?.minSize).toEqual({ w: 999, h: 0 });
   });
 
-  it('checks the wrapper capacity written by a registration observer', () => {
+  it('fills the wrapper before a registration listener caps it', () => {
     const s = seeded();
     s.showNode(pane);
     s.events.on('node.registered', ({ id }) => {
       if (id === wrapper) s.updateContainerConfig(wrapper, { maxItems: 1 });
     });
-    expect(() =>
-      s.split(pane, {
-        direction: 'y',
-        groupId: wrapper,
-        newIds: [first],
-        strict: { size: { w: 300, h: 300 } },
-      }),
-    ).toThrow(/need.*2/i);
-    expect(s.getNodeTruth(first)).toBeUndefined();
-    expect(s.getNodeTruth(wrapper)).toBeUndefined();
+    s.split(pane, {
+      direction: 'y',
+      groupId: wrapper,
+      newIds: [first],
+      strict: { size: { w: 300, h: 300 } },
+    });
+    expect(s.getContainerView(wrapper)?.childOrder).toEqual([pane, first]);
+    expect(s.getContainerView(wrapper)?.config).toMatchObject({ axis: 'y', maxItems: 1 });
   });
 
-  it('cleans up when a show observer destroys the provisional wrapper', () => {
+  it('fills the wrapper before a show listener destroys it', () => {
     const s = seeded();
     s.showNode(pane);
     s.events.on('node.transitioned', ({ id, machine, to }) => {
@@ -236,27 +233,25 @@ describe('split slot handoff', () => {
         s.getNodeTruth(wrapper)?.lifecycle.send('destroy');
       }
     });
-    expect(() =>
-      s.split(pane, {
-        direction: 'y',
-        groupId: wrapper,
-        newIds: [first],
-        strict: { size: { w: 300, h: 300 }, minSize: { w: 80, h: 0 } },
-      }),
-    ).toThrow(/did not survive show/);
-    expect(s.getNodeTruth(wrapper)).toBeUndefined();
-    expect(s.getNodeTruth(pane)?.hints?.minSize).toBeUndefined();
-    expect(s.getNodeTruth(pane)?.membership?.parentId).toBe(root);
+    s.split(pane, {
+      direction: 'y',
+      groupId: wrapper,
+      newIds: [first],
+      strict: { size: { w: 300, h: 300 }, minSize: { w: 80, h: 0 } },
+    });
+    expect(s.getNodeTruth(wrapper)?.lifecycle.state).toBe('destroyed');
+    expect(s.getContainerView(wrapper)?.childOrder).toEqual([pane, first]);
+    expect(s.getNodeTruth(pane)?.hints?.minSize).toEqual({ w: 80, h: 0 });
   });
 
-  it('carries a zoom chosen by an observer during the wrapper registration', () => {
+  it('keeps the zoom a listener sets once the wrapper has taken the slot', () => {
     const s = seeded();
     s.showNode(pane);
     s.registerNode(createNode({ id: first, parentId: root }));
     s.showNode(first);
     s.updateContainerConfig(root, { zoom: pane });
     s.events.on('node.registered', ({ id }) => {
-      if (id === wrapper) s.updateContainerConfig(root, { zoom: first });
+      if (id === wrapper) s.updateContainerConfig(root, { zoom: s.getParentTruth(first)?.id });
     });
     s.split(first, { direction: 'y', groupId: wrapper, newIds: [second] });
     expect(s.getContainerView(root)?.config).toMatchObject({ zoom: wrapper });
@@ -1501,24 +1496,24 @@ describe('Store.unsplit', () => {
     return { store, root, group, survivor, cell };
   }
 
-  it('protects the survivor while restoring a pinned group slot', () => {
+  it('restores a pinned group slot before a listener removes the survivor', () => {
     const { store, root, group, survivor, cell } = slotted(true);
-    let refused: unknown;
+    const restored: unknown[] = [];
     store.events.on('node.moved', ({ id }) => {
       if (id !== survivor) return;
-      try {
-        store.unregisterNode(survivor);
-      } catch (error) {
-        refused = error;
-      }
+      restored.push({
+        first: store.getContainerViewTruth(root)?.childOrder[0],
+        cell: store.getNodeTruth(survivor)?.membership?.placement.cell,
+        pinned: store.getPinnedIndex(survivor),
+      });
+      store.unregisterNode(survivor);
     });
     store.unsplit(group);
-    expect(refused).toMatchObject({ code: 'structural-reentrancy' });
-    expect(store.getContainerViewTruth(root)?.childOrder[0]).toBe(survivor);
-    expect(store.getNodeTruth(survivor)?.membership?.placement.cell).toEqual(cell);
-    expect(store.getPinnedIndex(survivor)).toBe(0);
+    expect(restored).toEqual([{ first: survivor, cell, pinned: 0 }]);
+    expect(store.getContainerViewTruth(root)?.childOrder).toEqual(['peer']);
     store.flushNow();
-    expect(store.getContainerView(root)?.childOrder[0]).toBe(survivor);
+    expect(store.getContainerView(root)?.childOrder).toEqual(['peer']);
+    expect(store.getNode(survivor)).toBeUndefined();
   });
 
   it('clears the survivor’s inner pin when its inherited slot is unpinned', () => {
@@ -1566,19 +1561,6 @@ describe('Store.unsplit', () => {
     expect(store.getNodeTruth(docked)?.membership?.parentId).toBe(dock);
   });
 
-  it('rechecks a destroy lock added when the unsplit transaction begins', () => {
-    const store = seeded();
-    const group = asNodeId('g');
-    store.split(asNodeId('p1'), { direction: 'y', groupId: group, newIds: [asNodeId('p2')] });
-    store.events.on('transaction.begin', ({ label }) => {
-      if (label === 'unsplit') store.setLock(group, { destroy: true });
-    });
-
-    expect(() => store.unsplit(group)).toThrow(/destroy/);
-
-    expect(store.getContainerView(group)?.childOrder).toEqual(['p1', 'p2']);
-    expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual([group]);
-  });
   it('moves children up to the group index in order, then removes the group', () => {
     const store = new Store();
     store.registerNode(

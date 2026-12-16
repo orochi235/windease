@@ -94,17 +94,17 @@ describe('turnTo', () => {
     },
   );
 
-  it('keeps a newer animated turn started by an instant turn’s begin observer', () => {
+  it('animates from an instant turn’s angle when its begin observer starts another turn', () => {
     const stop = store.events.on('transaction.begin', ({ label }) => {
       if (label === 'turn') store.turnTo(ID, 45, { ms: 100, ease: (t) => t });
     });
 
     store.turnTo(ID, 90);
 
-    expect(turnOf(store)).toBeUndefined();
+    expect(turnOf(store)).toBe(90);
     expect(store.tick(0)).toBe(true);
     expect(store.tick(50)).toBe(true);
-    expect(turnOf(store)).toBe(22.5);
+    expect(turnOf(store)).toBe(67.5);
     stop();
     expect(store.tick(100)).toBe(false);
     expect(turnOf(store)).toBe(45);
@@ -292,17 +292,14 @@ describe('turnTo', () => {
     expect(store.getNode(other)?.hints?.turn).toBe(100);
   });
 
-  it('allows nested ticks without reentering an easing callback or dropping its sample', () => {
+  it('refuses a tick from an easing callback, and eases that frame with the default', () => {
     const other = asNodeId('other');
     store.registerNode(createNode({ id: other, kind: 'card' }));
-    let depth = 0;
-    let deepest = 0;
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     store.turnTo(ID, 90, {
       ms: 100,
       ease(progress) {
-        deepest = Math.max(deepest, ++depth);
-        if (depth === 1) store.tick(50);
-        depth--;
+        if (progress === 0.25) store.tick(50);
         return progress;
       },
     });
@@ -310,9 +307,15 @@ describe('turnTo', () => {
     store.tick(0);
 
     expect(store.tick(25)).toBe(true);
-    expect(deepest).toBe(1);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      '[windease] policy tried to change the store',
+      expect.objectContaining({ code: 'policy-mutation' }),
+    );
+    logged.mockRestore();
+    expect(turnOf(store)).toBe(5.625);
+    expect(store.getNode(other)?.hints?.turn).toBe(25);
+    expect(store.tick(50)).toBe(true);
     expect(turnOf(store)).toBe(45);
-    expect(store.getNode(other)?.hints?.turn).toBe(50);
     expect(store.tick(100)).toBe(false);
     expect(turnOf(store)).toBe(90);
   });
@@ -333,7 +336,9 @@ describe('turnTo', () => {
     expect(store.getNode(other)?.hints?.turn).toBe(210);
   });
 
-  it('keeps a newer frame applied while handling an easing failure', () => {
+  it('leaves a turn its easing failed settled when a listener ticks a newer frame', () => {
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other, kind: 'card' }));
     store.turnTo(ID, 90, {
       ms: 100,
       ease(t) {
@@ -341,17 +346,19 @@ describe('turnTo', () => {
         return t;
       },
     });
+    store.turnTo(other, 100, { ms: 100, ease: (t) => t });
     store.tick(0);
     store.tick(25);
-    expect(turnOf(store)).toBe(22.5);
     const stop = store.events.on('transaction.begin', ({ label }) => {
       if (label === 'turn') store.tick(75);
     });
     expect(store.tick(50)).toBe(true);
     stop();
-    expect(turnOf(store)).toBe(67.5);
+    expect(turnOf(store)).toBe(22.5);
+    expect(store.getNode(other)?.hints?.turn).toBe(75);
     expect(store.tick(100)).toBe(false);
-    expect(turnOf(store)).toBe(90);
+    expect(turnOf(store)).toBe(22.5);
+    expect(store.getNode(other)?.hints?.turn).toBe(100);
   });
 
   it('commits the final angle before a pending observer overwrites it', () => {

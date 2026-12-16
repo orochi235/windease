@@ -137,7 +137,7 @@ describe('Store — moveNodes', () => {
   });
 
   it.each(['single', 'batch'] as const)(
-    'settles a refused %s move when a release listener destroys its target',
+    'finishes a %s move before a release listener destroys its target',
     (mode) => {
       const s = seeded();
       const source = id('src');
@@ -150,22 +150,22 @@ describe('Store — moveNodes', () => {
       });
       const rec = recordEvents(s, 'node.moved');
 
-      const move = () => (mode === 'single' ? s.moveNode(a, target) : s.moveNodes(moving, target));
-      expect(move).toThrow('target dst is destroyed');
+      if (mode === 'single') s.moveNode(a, target);
+      else s.moveNodes(moving, target);
 
       expect(targetMachine.state).toBe('destroyed');
-      expect(order(s, source)).toEqual(['a', 'b', 'c', 'd']);
-      expect(order(s, target)).toEqual(['x', 'y']);
+      expect(order(s, source)).toEqual(['a', 'b', 'c', 'd'].slice(moving.length));
+      expect(order(s, target)).toEqual(['x', 'y', ...moving]);
       for (const id of moving) {
-        expect(s.getParentTruth(id)?.id).toBe(source);
+        expect(s.getParentTruth(id)?.id).toBe(target);
         expect(s.getNodeTruth(id)?.membership?.transit.state).toBe('idle');
       }
-      expect(rec.of('node.moved')).toEqual([]);
+      expect(rec.of('node.moved').map(({ id }) => id)).toEqual(moving);
       rec.stop();
     },
   );
 
-  it('keeps a move and a prune enabled by its listener in one history step', () => {
+  it('keeps a move and its listener’s removal of the emptied source in one history step', () => {
     const s = seeded();
     const source = id('src');
     const destination = id('dst');
@@ -179,7 +179,7 @@ describe('Store — moveNodes', () => {
     s.events.on('node.moved', () => history.push(serialize(s)));
     s.events.on('node.unregistered', () => history.push(serialize(s)));
     s.events.on('node.moved', ({ id }) => {
-      if (id === moving) s.setAutoPrune(source, true);
+      if (id === moving) s.unregisterNode(source);
     });
 
     s.moveNode(moving, destination);
@@ -323,7 +323,7 @@ describe('Store — moveNodes', () => {
     },
   );
 
-  it('stops reporting the original reorder after a listener changes the batch order', () => {
+  it('reports the whole batch reorder, then the order a listener sets', () => {
     const s = seeded();
     const src = id('src');
     const a = id('a');
@@ -337,17 +337,17 @@ describe('Store — moveNodes', () => {
     s.moveNodes([a, b], src, 2);
 
     expect(order(s, src)).toEqual(['c', 'd', 'b', 'a']);
-    expect(events).toEqual(['a: 0 → 2', 'b: 3 → 2', 'a: 2 → 3']);
+    expect(events).toEqual(['a: 0 → 2', 'b: 1 → 3', 'b: 3 → 2', 'a: 2 → 3']);
   });
 
   it.each(['hidden', 'destroyed'] as const)(
-    'keeps the stack selected when only a %s arrival remains',
+    'ends on the previously selected tab when the only arrival is %s',
     (state) => {
       const s = seeded();
       const destination = id('dst');
       const first = id('a');
       s.setStrategy(destination, 'stack');
-      s.updateContainerConfig(destination, { show: 'dropped', activeId: 'y' });
+      s.updateContainerConfig(destination, { show: 'dropped', fallback: 'prev', activeId: 'y' });
       if (state === 'hidden') s.hideNode(first);
       else
         s.events.on('node.moved', ({ id }) => {

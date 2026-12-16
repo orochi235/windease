@@ -36,7 +36,7 @@ function setup(strategyId = 'strip') {
 
 describe('live drop admission', () => {
   it.each(['different target', 'different intent', 'outside'] as const)(
-    'refuses an insert superseded by a sample over %s during transaction.begin',
+    'finishes an insert before a listener samples a point over %s',
     (change) => {
       const store = setup();
       const engine = new DragEngine(store);
@@ -56,7 +56,8 @@ describe('live drop admission', () => {
       engine.tryBegin(pane);
       engine.drop({ x: 50, y: 50 });
 
-      expect(store.getParentTruth(pane)?.id).toBe(other);
+      expect(store.getContainerView(zone)?.childOrder).toEqual([pane, onto]);
+      expect(engine.state()).toBeNull();
     },
   );
 
@@ -116,7 +117,7 @@ describe('live drop admission', () => {
     expect(engine.state()).toBeNull();
   });
 
-  it('docks a newly floated source when a stack-drop listener changes its placement', () => {
+  it('stacks a tiled source before a transaction listener changes its placement', () => {
     const store = setup('floating-strip');
     const strategy = floatingStrategy(stripStrategy);
     const engine = new DragEngine(store, {
@@ -127,10 +128,6 @@ describe('live drop admission', () => {
       bounds: () => bounds,
       getDropIntent: () => ({ kind: 'stack', ontoId: onto }),
     });
-    store.setContainerState(other, {
-      at: { [pane]: { x: 10, y: 10, anchor: null } },
-      inner: undefined,
-    });
     store.events.on('transaction.begin', ({ label }) => {
       if (label === 'stackDrop') store.patchPlacement(pane, { floating: true });
     });
@@ -139,10 +136,10 @@ describe('live drop admission', () => {
     expect(engine.state()?.hover?.accepted).toBe(true);
     engine.drop();
 
-    expect(store.getParentTruth(pane)?.id).toBe(store.getParentTruth(onto)?.id);
-    expect(store.getParentTruth(pane)?.id).not.toBe(other);
-    expect(store.getPlacement(pane)).not.toHaveProperty('floating');
-    expect(store.getContainerState(other)).toEqual({ at: {}, inner: undefined });
+    const stack = store.getParentTruth(pane);
+    expect(stack?.container?.childOrder).toEqual([onto, pane]);
+    expect(stack?.membership?.parentId).toBe(zone);
+    expect(store.getPlacement(pane)).toEqual({ floating: true });
   });
 
   it.each(['tear', 'cell'] as const)(
@@ -230,25 +227,28 @@ describe('live drop admission', () => {
     expect(store.getParentTruth(pane)?.id).toBe(zone);
   });
 
-  it.each([false, true])('refuses an insert if its target is removed (replaced: %s)', (replace) => {
-    const store = setup();
-    const engine = new DragEngine(store);
-    const target = { bounds: () => bounds };
-    const dispose = engine.addDropTarget(zone, target);
-    store.events.on('transaction.begin', ({ label }) => {
-      if (label !== 'moveNode') return;
-      dispose();
-      if (replace) engine.addDropTarget(zone, target);
-    });
+  it.each([false, true])(
+    'finishes an insert before its target is removed (replaced: %s)',
+    (replace) => {
+      const store = setup();
+      const engine = new DragEngine(store);
+      const target = { bounds: () => bounds };
+      const dispose = engine.addDropTarget(zone, target);
+      store.events.on('transaction.begin', ({ label }) => {
+        if (label !== 'moveNode') return;
+        dispose();
+        if (replace) engine.addDropTarget(zone, target);
+      });
 
-    engine.tryBegin(pane);
-    engine.drop({ x: 100, y: 50 });
+      engine.tryBegin(pane);
+      engine.drop({ x: 100, y: 50 });
 
-    expect(store.getParentTruth(pane)?.id).toBe(other);
-  });
+      expect(store.getContainerView(zone)?.childOrder).toEqual([onto, pane]);
+    },
+  );
 
   it.each(['moveNode', 'stackDrop', 'splitDrop'] as const)(
-    'rechecks accepts after transaction.begin for %s',
+    'finishes a %s before a transaction listener closes the target',
     (label) => {
       const store = setup();
       const engine = new DragEngine(store);
@@ -274,8 +274,12 @@ describe('live drop admission', () => {
       engine.drop();
 
       expect(began).toEqual([label]);
-      expect(store.getParentTruth(pane)?.id).toBe(other);
-      expect(store.getContainerView(zone)?.childOrder).toEqual([onto]);
+      const parent = store.getParentTruth(pane);
+      const order = label === 'splitDrop' ? [pane, onto] : [onto, pane];
+      expect(parent?.container?.childOrder).toEqual(order);
+      if (label !== 'moveNode') expect(parent?.membership?.parentId).toBe(zone);
+      else expect(parent?.id).toBe(zone);
+      expect(store.getContainerView(zone)?.config).toEqual({ accepts: false });
     },
   );
 
@@ -370,7 +374,7 @@ describe('live drop admission', () => {
     expect(engine.state()).toBeNull();
   });
 
-  it('translates the visible seam after a transaction listener hides a pane', () => {
+  it('inserts at the seam that was shown before a transaction listener hides a pane', () => {
     const store = setup();
     const second = asNodeId('second');
     store.registerNode(createNode({ id: second, parentId: zone }));
@@ -383,10 +387,11 @@ describe('live drop admission', () => {
     engine.tryBegin(pane);
     engine.drop({ x: 100, y: 50 });
 
-    expect(store.getContainerView(zone)?.childOrder).toEqual([onto, second, pane]);
+    expect(store.getContainerView(zone)?.childOrder).toEqual([onto, pane, second]);
+    expect(store.getNodeTruth(onto)?.lifecycle.state).toBe('hidden');
   });
 
-  it('hands an insert to the controller registered during transaction.begin', () => {
+  it('finishes an insert before a controller registered by a transaction listener takes over', () => {
     const store = setup();
     const engine = new DragEngine(store);
     const control = vi.fn();
@@ -397,7 +402,10 @@ describe('live drop admission', () => {
     engine.tryBegin(pane);
     engine.drop({ x: 100, y: 50 });
 
-    expect(store.getParentTruth(pane)?.id).toBe(other);
+    expect(store.getContainerView(zone)?.childOrder).toEqual([onto, pane]);
+    expect(control).not.toHaveBeenCalled();
+    engine.tryBegin(pane);
+    engine.drop({ x: 100, y: 50 });
     expect(control).toHaveBeenCalledWith([onto, pane], expect.objectContaining({ movedId: pane }));
   });
 

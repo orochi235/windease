@@ -418,7 +418,7 @@ describe('Store — moveNode pinned displacement', () => {
   });
 });
 
-it('keeps a newer reorder’s placement when a pending observer supersedes the order', () => {
+it('applies a pending listener’s reorder, placement included, after the one it heard of', () => {
   const store = new Store({ throttle: { notifyMs: 10 }, clock: new FakeClock() });
   const parent = id('grid');
   const pane = id('pane');
@@ -437,7 +437,10 @@ it('keeps a newer reorder’s placement when a pending observer supersedes the o
 
   expect(store.getNodeTruth(parent)?.container?.childOrder).toEqual([pane, sibling]);
   expect(store.getPlacement(pane)?.cell).toEqual({ col: 2, row: 1 });
-  expect(changes.of('node.reordered').map(({ id, toIndex }) => [id, toIndex])).toEqual([[pane, 0]]);
+  expect(changes.of('node.reordered').map(({ id, toIndex }) => [id, toIndex])).toEqual([
+    [pane, 1],
+    [pane, 0],
+  ]);
 });
 
 it('reports a pin clear even when a policy observer moves that pane', () => {

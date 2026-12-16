@@ -57,21 +57,21 @@ describe('Store.transact', () => {
     expect(end).toHaveBeenCalledWith({ label: 'split' });
   });
 
-  it('closes the pair and rethrows when the callback throws', () => {
+  it('rethrows without emitting a pair when the callback throws', () => {
     const store = new Store();
-    const end = vi.fn();
-    store.events.on('transaction.end', end);
+    const heard = vi.fn();
+    store.events.on('transaction.begin', heard);
+    store.events.on('transaction.end', heard);
 
     expect(() =>
       store.transact(() => {
         throw new Error('boom');
       }),
     ).toThrow('boom');
-    expect(end).toHaveBeenCalledTimes(1);
-    expect(end).toHaveBeenCalledWith({ threw: true });
+    expect(heard).not.toHaveBeenCalled();
   });
 
-  it('does not stick the depth counter after a throw', () => {
+  it('emits a pair for the transaction after one that threw', () => {
     const store = new Store();
     const begin = vi.fn();
     store.events.on('transaction.begin', begin);
@@ -83,10 +83,10 @@ describe('Store.transact', () => {
     ).toThrow();
     store.transact(() => {});
 
-    expect(begin).toHaveBeenCalledTimes(2);
+    expect(begin).toHaveBeenCalledTimes(1);
   });
 
-  it('does not roll back mutations made before a throw', () => {
+  it('undoes mutations made before a throw, and reports none', () => {
     const store = new Store();
     store.registerNode(
       createNode({
@@ -95,6 +95,8 @@ describe('Store.transact', () => {
         id: asNodeId('z'),
       }),
     );
+    const registered = vi.fn();
+    store.events.on('node.registered', registered);
 
     expect(() =>
       store.transact(() => {
@@ -110,10 +112,12 @@ describe('Store.transact', () => {
       }),
     ).toThrow();
 
-    expect(store.getNode(asNodeId('a'))).toBeDefined();
+    expect(store.getNode(asNodeId('a'))).toBeUndefined();
+    expect(store.getChildren(asNodeId('z'))).toEqual([]);
+    expect(registered).not.toHaveBeenCalled();
   });
 
-  it('re-entrancy: nested throw still closes with one begin/end pair', () => {
+  it('emits no pair when a nested throw escapes', () => {
     const store = new Store();
     const seen: string[] = [];
     store.events.on('transaction.begin', () => seen.push('begin'));
@@ -127,7 +131,7 @@ describe('Store.transact', () => {
       }),
     ).toThrow('inner');
 
-    expect(seen).toEqual(['begin', 'end']);
+    expect(seen).toEqual([]);
   });
 
   it('re-entrancy: calling transact from begin listener still emits one pair', () => {

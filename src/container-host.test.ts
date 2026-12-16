@@ -141,26 +141,8 @@ describe('ContainerHost', () => {
     h.destroy();
   });
 
-  it('discards outgoing seam patches when transaction begin installs a different strategy', () => {
-    const store = build();
-    store.updateContainerConfig(Z, { axis: 'x', resizeMode: 'neighbor' });
-    const registry = new Map([...REGISTRY, ['grid', gridStrategy as never]]);
-    const h = new ContainerHost(store, Z, registry);
-    h.setViewport({ w: 400, h: 400 });
-    const seam = h.layout().affordances[0]!;
-    const off = store.events.on('transaction.begin', () => store.setStrategy(Z, 'grid'));
-
-    h.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dx: 30 } });
-
-    expect(store.getNodeTruth(Z)?.container?.strategyId).toBe('grid');
-    expect(store.getPlacement(asNodeId('p1'))).toEqual({});
-    expect(store.getPlacement(asNodeId('p2'))).toEqual({});
-    off();
-    h.destroy();
-  });
-
-  it.each(['reinstall', 'config'] as const)(
-    'discards outgoing seam patches after a transaction begin %s change',
+  it.each(['replace', 'reinstall', 'config'] as const)(
+    'commits a seam resize before a transaction begin listener makes a %s change',
     (change) => {
       const store = build();
       const config = { axis: 'x', resizeMode: 'neighbor' };
@@ -170,19 +152,21 @@ describe('ContainerHost', () => {
       h.setViewport({ w: 400, h: 400 });
       const seam = h.layout().affordances[0]!;
       const off = store.events.on('transaction.begin', () => {
+        if (change === 'config') store.updateContainerConfig(Z, { axis: 'y' });
+        else store.setStrategy(Z, 'grid');
         if (change === 'reinstall') {
-          store.setStrategy(Z, 'grid');
           store.setStrategy(Z, 'stack');
           store.updateContainerConfig(Z, config);
-        } else {
-          store.updateContainerConfig(Z, { axis: 'y' });
         }
       });
 
       h.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dx: 30 } });
 
-      expect(store.getPlacement(asNodeId('p1'))).toEqual({});
-      expect(store.getPlacement(asNodeId('p2'))).toEqual({});
+      expect(store.getPlacement(asNodeId('p1'))).toEqual({ size: { w: 230 } });
+      expect(store.getPlacement(asNodeId('p2'))).toEqual({ size: { w: 170 } });
+      const container = store.getNodeTruth(Z)?.container;
+      expect(container?.strategyId).toBe(change === 'replace' ? 'grid' : 'stack');
+      if (change === 'config') expect(container?.config).toMatchObject({ axis: 'y' });
       off();
       h.destroy();
     },
@@ -254,25 +238,29 @@ describe('ContainerHost', () => {
     h.destroy();
   });
 
-  it.each(['parent', 'pane'] as const)('rechecks the %s lock after transaction begin', (lock) => {
-    const s = build();
-    s.updateContainerConfig(Z, { resizeMode: 'neighbor' });
-    const h = host(s);
-    const seam = h.layout().affordances[0]!;
-    const off = s.events.on('transaction.begin', () => {
-      off();
-      if (lock === 'parent') s.setLock(Z, { arrange: true });
-      else s.setLock(asNodeId('p2'), { resize: true });
-    });
+  it.each(['parent', 'pane'] as const)(
+    'finishes a seam resize whose begin listener locks the %s, and refuses the next',
+    (lock) => {
+      const s = build();
+      s.updateContainerConfig(Z, { resizeMode: 'neighbor' });
+      const h = host(s);
+      const seam = h.layout().affordances[0]!;
+      const off = s.events.on('transaction.begin', () => {
+        off();
+        if (lock === 'parent') s.setLock(Z, { arrange: true });
+        else s.setLock(asNodeId('p2'), { resize: true });
+      });
 
-    h.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dy: 30 } });
+      for (let drags = 0; drags < 2; drags++) {
+        h.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dy: 30 } });
+        expect(s.getPlacement(asNodeId('p1'))).toEqual({ size: { h: 230 } });
+        expect(s.getPlacement(asNodeId('p2'))).toEqual({ size: { h: 170 } });
+      }
+      h.destroy();
+    },
+  );
 
-    expect(s.getPlacement(asNodeId('p1'))).toEqual({});
-    expect(s.getPlacement(asNodeId('p2'))).toEqual({});
-    h.destroy();
-  });
-
-  it('uses a placement owner installed at transaction begin during a seam resize', () => {
+  it('asks a placement owner installed at transaction begin from the next seam resize on', () => {
     const s = build();
     s.updateContainerConfig(Z, { resizeMode: 'neighbor' });
     const h = host(s);
@@ -284,12 +272,16 @@ describe('ContainerHost', () => {
       off();
       h.registerPlacementControl(b, (placement) => sizes.push(placement.size));
     });
+    const drag = () =>
+      h.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dy: 30 } });
 
-    h.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dy: 30 } });
+    drag();
+    expect(sizes).toEqual([]);
+    expect([s.getPlacement(a).size, s.getPlacement(b).size]).toEqual([{ h: 230 }, { h: 170 }]);
 
-    expect(sizes).toEqual([{ h: 170 }]);
-    expect(s.getPlacement(a).size).toEqual({ h: 230 });
-    expect(s.getPlacement(b)).toEqual({});
+    drag();
+    expect(sizes).toEqual([{ h: 140 }]);
+    expect([s.getPlacement(a).size, s.getPlacement(b).size]).toEqual([{ h: 260 }, { h: 170 }]);
     h.destroy();
   });
 

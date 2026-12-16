@@ -696,17 +696,22 @@ describe('live keyboard move admission', () => {
   });
 
   it.each(['order', 'acceptance'] as const)(
-    'rechecks transfer %s after transaction begin',
+    'finishes a transfer before its begin listener changes the %s of the destination',
     (change) => {
       const { store, geometry } = twoZones();
       const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry })!;
       store.events.on('transaction.begin', ({ label }) => {
         if (label !== 'moveNode') return;
-        if (change === 'order') store.setChildOrder(id('z2'), [id('d'), id('c')]);
+        if (change === 'order') store.setChildOrder(id('z2'), [id('d'), id('c'), id('b')]);
         else store.updateContainerConfig(id('z2'), { accepts: false });
       });
       applyMove(store, plan);
-      expect(order(store, 'z1')).toEqual(['a', 'b']);
+      expect(order(store, 'z1')).toEqual(['a']);
+      if (change === 'order') expect(order(store, 'z2')).toEqual(['d', 'c', 'b']);
+      else {
+        expect([...order(store, 'z2')!].sort()).toEqual(['b', 'c', 'd']);
+        expect(resolveMove({ store, from: id('a'), direction: 'right', geometry })).toBeNull();
+      }
     },
   );
 

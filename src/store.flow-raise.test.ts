@@ -174,21 +174,19 @@ it('raises above the highest rank when all ranks are negative', () => {
   expect(rankOf(s, 'a')).toBe(-1);
 });
 
-it('brackets the prior blur when that listener unlocks the target raise', () => {
+it('raises from the next focus on when a blur listener unlocks the container', () => {
   const s = seeded({ raise: 'focus' }, 'placed');
   s.focusNode(id('a'));
   s.setLock(Z, { arrange: true });
-  const before: (NodeId | null)[] = [];
-  s.events.on('transaction.begin', ({ label }) => {
-    if (label === 'raise') before.push(s.focusedIdTruth);
-  });
   s.events.on('node.transitioned', ({ id: pane, machine, to }) => {
     if (pane === id('a') && machine === 'focus' && to === 'blurred')
       s.setLock(Z, { arrange: false });
   });
   s.focusNode(id('b'));
-  expect(before).toEqual([id('a')]);
-  expect(order(s).at(-1)).toBe(id('b'));
+  expect(s.focusedId).toBe(id('b'));
+  expect(order(s)).toEqual(['b', 'c', 'a']);
+  s.focusNode(id('c'));
+  expect(order(s)).toEqual(['b', 'a', 'c']);
 });
 
 it('holds desktop cascade positions when an earlier reorder observer flushes', () => {

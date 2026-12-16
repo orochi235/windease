@@ -47,7 +47,7 @@ describe('accessibleName', () => {
     expect(accessibleName(s, id('solo'))).toBe('solo');
   });
 
-  it('falls back to a pane’s id while destruction has unlinked its ordinal', () => {
+  it('names a pane by its id for a subscriber told of its destruction', () => {
     const store = new Store();
     const parent = id('source');
     store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
@@ -58,7 +58,7 @@ describe('accessibleName', () => {
     expect(accessibleName(store, editor.id)).toBe('panel 1');
     const names: string[] = [];
     editor.lifecycle.subscribe((state) => {
-      if (state === 'destroyed' && store.getNodeTruth(editor.id)) {
+      if (state === 'destroyed') {
         names.push(accessibleName(store, editor.id), announcementName(store, editor.id));
       }
     });

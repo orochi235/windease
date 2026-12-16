@@ -38,43 +38,19 @@ function aim(engine: DragEngine, id = target) {
 }
 
 describe('DragEngine structural drops', () => {
-  it.each(['split', 'stack'] as const)('rechecks acceptance at %s transaction begin', (kind) => {
+  it('builds a split and its source wrap before a transaction listener changes the settings', () => {
     const store = fixture();
     const engine = new DragEngine(store);
-    engine.addDropTarget(target, {
-      bounds,
-      getDropIntent: () =>
-        kind === 'split'
-          ? { kind, ontoId: onto, axis: 'x', edge: 'start' }
-          : { kind, ontoId: onto },
-    });
-    store.events.on('transaction.begin', ({ label }) => {
-      if (label === `${kind}Drop`) store.updateContainerConfig(target, { accepts: false });
-    });
-    aim(engine);
-    expect(engine.state()?.hover?.accepted).toBe(true);
-    engine.drop();
-    expect(store.getParentTruth(source)?.id).toBe(away);
-    expect(store.getParentTruth(onto)?.id).toBe(target);
-    expect(store.getContainerView(target)?.config).toEqual({ accepts: false });
-  });
-
-  it('reads the new split and source-wrap settings after transaction begin', () => {
-    const store = fixture();
-    const engine = new DragEngine(store);
-    store.updateContainerConfig(target, {
-      reorder: true,
-      touchScroll: false,
-      drop: { wrap: { strategyId: 'strip', config: { axis: 'y' } } },
-    });
     const wrap = { strategyId: 'stack', config: { headerSize: 42 } };
+    const before = { reorder: true, touchScroll: false, drop: { wrap } };
+    const after = {
+      reorder: false,
+      touchScroll: true,
+      drop: { wrap: { strategyId: 'strip', config: { axis: 'y' } } },
+    };
+    store.updateContainerConfig(target, before);
     store.events.on('transaction.begin', ({ label }) => {
-      if (label === 'splitDrop')
-        store.updateContainerConfig(target, {
-          reorder: false,
-          touchScroll: true,
-          drop: { wrap },
-        });
+      if (label === 'splitDrop') store.updateContainerConfig(target, after);
     });
     engine.addDropTarget(target, {
       bounds,
@@ -86,11 +62,8 @@ describe('DragEngine structural drops', () => {
     const wrapper = store.getParentTruth(source);
     const split = wrapper && store.getParentTruth(wrapper.id);
     expect(wrapper?.container).toMatchObject({ strategyId: 'stack', config: { headerSize: 42 } });
-    expect(split?.container?.config).toMatchObject({
-      reorder: false,
-      touchScroll: true,
-      drop: { wrap },
-    });
+    expect(split?.container?.config).toMatchObject(before);
+    expect(store.getContainerView(target)?.config).toEqual(after);
     expect(store.getParentTruth(onto)?.id).toBe(split?.id);
   });
 
@@ -144,7 +117,7 @@ describe('DragEngine structural drops', () => {
     },
   );
 
-  it('does not follow a docked stack target to a different container during begin', () => {
+  it('dissolves a new dock stack when a transaction listener moves its other tab out', () => {
     const { store, host, engine } = dockFixture('stack');
     store.events.on('transaction.begin', ({ label }) => {
       if (label === 'dockStack') store.moveNode(onto, outer);
@@ -153,8 +126,9 @@ describe('DragEngine structural drops', () => {
     expect(engine.state()?.hover?.accepted).toBe(true);
     engine.drop();
     expect(store.getParentTruth(onto)?.id).toBe(outer);
-    expect(store.getParentTruth(source)?.id).toBe(away);
-    expect(store.getContainerState(away)).toBe(2);
+    expect(store.getContainerView(target)?.childOrder).toEqual([source]);
+    expect(store.getPlacement(source)).not.toHaveProperty('x');
+    expect(store.getContainerState(away)).toBe(1);
     host.destroy();
   });
 

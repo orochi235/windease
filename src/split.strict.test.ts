@@ -12,6 +12,7 @@ import { columnsShortfall, gridShortfall, rowShortfall } from './split-fit.js';
 import { Store } from './store/index.js';
 import { floatNode } from './tear.js';
 import { FakeClock } from './test-utils/fake-clock.js';
+import { recordEvents } from './test-utils/record-events.js';
 
 const id = (s: string) => asNodeId(s);
 
@@ -273,25 +274,20 @@ describe('strict split', () => {
     expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
   });
 
-  it('rechecks arrange locks after begin listeners and before registering any panes', () => {
+  it('splits before a begin listener locks the parent, and refuses the next split', () => {
     const s = seeded({ axis: 'x', gap: 0 });
     s.events.on('transaction.begin', ({ label }) => {
       if (label === 'split') s.setLock(id('z'), { arrange: true });
     });
+    const strict = { size: { w: 300, h: 100 }, minSize: { w: 50, h: 0 } };
+    s.split(id('b'), { direction: 'x', into: 3, newIds: [id('n1'), id('n2')], strict });
+    expect(order(s, id('z'))).toEqual([id('a'), id('b'), id('n1'), id('n2')]);
+    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toEqual({ w: 50, h: 0 });
+
     expect(
-      catchIt(() =>
-        s.split(id('b'), {
-          direction: 'x',
-          into: 3,
-          newIds: [id('n1'), id('n2')],
-          strict: { size: { w: 300, h: 100 }, minSize: { w: 50, h: 0 } },
-        }),
-      ),
+      catchIt(() => s.split(id('b'), { direction: 'x', newIds: [id('n3')], strict })),
     ).toMatchObject({ code: 'locked', axis: 'arrange' });
-    expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
-    expect(s.getNodeTruth(id('n1'))).toBeUndefined();
-    expect(s.getNodeTruth(id('n2'))).toBeUndefined();
-    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
+    expect(s.getNodeTruth(id('n3'))).toBeUndefined();
   });
 
   it('uses the store collapse extent in the strict geometry for an empty pane', () => {
@@ -436,11 +432,11 @@ describe('strict split', () => {
     },
   );
 
-  it('keeps a listener from removing the wrapper during split registration', () => {
+  it('removes the filled wrapper when a registration listener unregisters it', () => {
     const s = seeded();
-    let rejected: unknown;
+    const rec = recordEvents(s, 'node.cascadeDestroyed');
     s.events.on('node.registered', ({ id: registered }) => {
-      if (registered === id('g')) rejected = catchIt(() => s.unregisterNode(registered));
+      if (registered === id('g')) s.unregisterNode(registered);
     });
     s.split(id('b'), {
       direction: 'y',
@@ -448,9 +444,11 @@ describe('strict split', () => {
       newIds: [id('n')],
       strict: { size: { w: 100, h: 100 }, minSize: { w: 40, h: 30 } },
     });
-    expect(rejected).toMatchObject({ code: 'structural-reentrancy' });
-    expect(order(s, id('g'))).toEqual([id('b'), id('n')]);
-    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toEqual({ w: 40, h: 30 });
+    expect(rec.of('node.cascadeDestroyed')).toEqual([
+      { parentId: id('g'), descendantIds: [id('b'), id('n')] },
+    ]);
+    expect(order(s, id('z'))).toEqual([id('a')]);
+    for (const gone of ['g', 'b', 'n']) expect(s.getNodeTruth(id(gone))).toBeUndefined();
   });
 
   it('refuses a split whose panes cannot all reach their floors, and changes nothing', () => {
@@ -979,27 +977,24 @@ describe('strict split', () => {
     expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
   });
 
-  it('rejects a structural listener’s split before touching the pane’s hints', () => {
+  it('lets a move listener split a pane the move left behind', () => {
     const s = seeded();
     const other = id('other');
     s.registerNode(createNode({ id: other, container: { strategyId: 'strip', config: {} } }));
-    let rejected: unknown;
     s.events.on('node.moved', ({ id: moved }) => {
       if (moved !== id('a')) return;
-      rejected = catchIt(() =>
-        s.split(id('b'), {
-          direction: 'y',
-          groupId: id('g'),
-          newIds: [id('n')],
-          strict: { size: { w: 300, h: 200 }, minSize: { w: 40, h: 40 } },
-        }),
-      );
+      s.split(id('b'), {
+        direction: 'y',
+        groupId: id('g'),
+        newIds: [id('n')],
+        strict: { size: { w: 300, h: 200 }, minSize: { w: 40, h: 40 } },
+      });
     });
     s.moveNode(id('a'), other);
-    expect(rejected).toMatchObject({ code: 'structural-reentrancy' });
-    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
-    expect(order(s, id('z'))).toEqual([id('b')]);
     expect(order(s, other)).toEqual([id('a')]);
+    expect(order(s, id('z'))).toEqual([id('g')]);
+    expect(order(s, id('g'))).toEqual([id('b'), id('n')]);
+    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toEqual({ w: 40, h: 40 });
   });
 
   it('checks nothing without strict, as before', () => {

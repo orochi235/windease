@@ -243,7 +243,7 @@ describe('controlled placement', () => {
     h.destroy();
   });
 
-  it('completes both restorations and hides when the first observer adds locks', () => {
+  it('tells the first observer of both restorations and the hide, so the locks it adds undo neither', () => {
     const s = build({ resizeMode: 'neighbor', overshoot: 'hide' });
     s.patchPlacement(P1, { size: { h: 200 } });
     s.patchPlacement(P2, { size: { h: 200 } });
@@ -262,7 +262,8 @@ describe('controlled placement', () => {
 
     commitBury(s, aff, P1, before, undefined, new Set([P1, P2]));
 
-    expect(seen).toHaveBeenCalledWith('visible');
+    expect(seen).toHaveBeenCalledWith('hidden');
+    expect([s.isLocked(P1, 'hide'), s.isLocked(P2, 'resize')]).toEqual([true, true]);
     expect(s.getNodeTruth(P1)?.lifecycle.state).toBe('hidden');
     expect(s.getPlacement(P1).size).toEqual({ h: 200 });
     expect(s.getPlacement(P2).size).toEqual({ h: 200 });
@@ -440,7 +441,7 @@ describe('controlled placement', () => {
   });
 });
 
-it('restores the final layout before focus succession and notifies even throwing owners after hide', () => {
+it('asks a placement owner after the hide and restorations, and undoes them all if it throws', () => {
   const store = build({ axis: 'y', resizeMode: 'neighbor', overshoot: 'hide' });
   const third = asNodeId('third');
   const owner = asNodeId('controlled');
@@ -475,9 +476,9 @@ it('restores the final layout before focus succession and notifies even throwing
   expect(() => commitBury(store, aff, P1, before, write, new Set([P1, P2, owner, third]))).toThrow(
     'owner rejected',
   );
-  expect(store.getPlacement(P2).size).toEqual({ h: 0 });
-  expect(store.getPlacement(third).size).toEqual({ h: 100 });
-  expect(store.focusedId).toBe(third);
+  expect(store.getNodeTruth(P1)?.lifecycle.state).toBe('visible');
+  expect([P1, P2, owner, third].map((id) => sizeOf(store, id))).toEqual([80, 120, 10, 90]);
+  expect(store.focusedId).toBe(P1);
   h.destroy();
 });
 
@@ -512,7 +513,7 @@ describe('placement transaction inputs', () => {
   });
 
   it.each(['viewport', 'departure', 'order'] as const)(
-    'discards the seam proposal after a transaction observer changes the %s',
+    'commits the whole seam resize before a transaction observer changes the %s',
     (change) => {
       const s = build({ resizeMode: 'neighbor' });
       const h = host(s);
@@ -529,35 +530,45 @@ describe('placement transaction inputs', () => {
         if (change === 'departure') s.moveNode(P2, other);
         if (change === 'order') s.setChildOrder(Z, [P1, third, P2]);
       });
+      const before = h.layout().placements;
+      const [first, second] = [before.get(P1)!.h, before.get(P2)!.h];
       drag(h, 20);
-      expect([sizeOf(s, P1), sizeOf(s, P2)]).toEqual([undefined, undefined]);
+      expect(sizeOf(s, P1)).toBeCloseTo(first + 20);
+      expect(sizeOf(s, P2)).toBeCloseTo(second - 20);
+      expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(
+        { viewport: [P1, P2], departure: [P1], order: [P1, third, P2] }[change],
+      );
       h.destroy();
     },
   );
 
-  it('uses current placement ownership after transaction begin', () => {
+  it('uses the placement owners a transaction observer installs from the next drag on', () => {
     const s = build({ resizeMode: 'neighbor' });
     const h = host(s);
     const owner = vi.fn();
     const release = h.registerPlacementControl(P1, owner);
     const replacement = vi.fn();
-    s.events.on('transaction.begin', () => {
+    const off = s.events.on('transaction.begin', () => {
+      off();
       release();
       h.registerPlacementControl(P2, replacement);
     });
+    const aff = { affordanceId: 'resize-y-p1', parentId: Z };
+
     drag(h, 50);
-    expect(sizeOf(s, P1)).toBe(250);
-    expect(sizeOf(s, P2)).toBeUndefined();
+    expect([sizeOf(s, P1), sizeOf(s, P2)]).toEqual([undefined, 150]);
     expect(owner).not.toHaveBeenCalled();
-    expect(replacement).toHaveBeenCalledWith(
-      { size: { h: 150 } },
-      { affordanceId: 'resize-y-p1', parentId: Z },
-    );
+    expect(replacement).not.toHaveBeenCalled();
+
+    drag(h, 50);
+    expect([sizeOf(s, P1), sizeOf(s, P2)]).toEqual([300, 150]);
+    expect(owner).not.toHaveBeenCalled();
+    expect(replacement).toHaveBeenCalledExactlyOnceWith({ size: { h: 100 } }, aff);
     h.destroy();
   });
 
   it.each(['reinstall', 'destroy', 'command'] as const)(
-    'finishes placement writes when the first listener performs %s',
+    'finishes placement and state writes before the first listener performs %s',
     (change) => {
       const s = build();
       const strategy: LayoutStrategy<number> = {
@@ -590,12 +601,14 @@ describe('placement transaction inputs', () => {
       });
       h.dispatchAffordance({ affordanceId: 'batch', kind: 'click', payload: {} });
       expect([sizeOf(s, P1), sizeOf(s, P2)]).toEqual([210, 190]);
-      expect(s.getContainerState(Z)).toBe(change === 'command' ? 11 : undefined);
+      expect(s.getContainerState(Z)).toBe(
+        { reinstall: undefined, destroy: 1, command: 11 }[change],
+      );
       h.destroy();
     },
   );
 
-  it('refuses a desktop drag if its source becomes move locked before its holding writes', () => {
+  it('finishes a desktop drag whose observer move locks the source, and refuses the next', () => {
     const s = build({ drag: true });
     for (const id of [P1, P2]) s.setHints(id, { preferredSize: { w: 80, h: 60 } });
     s.setLock(P2, { move: true });
@@ -605,13 +618,18 @@ describe('placement transaction inputs', () => {
       off();
       s.setLock(P1, { move: true });
     });
-    h.dispatchAffordance({
-      affordanceId: 'desktop:drag:p1',
-      kind: 'drag',
-      payload: { dx: 40, dy: 10 },
-    });
-    expect(s.isLocked(P1, 'move')).toBe(true);
-    expect([s.getPlacement(P1), s.getPlacement(P2)]).toEqual([{}, {}]);
+    for (let drags = 0; drags < 2; drags++) {
+      h.dispatchAffordance({
+        affordanceId: 'desktop:drag:p1',
+        kind: 'drag',
+        payload: { dx: 40, dy: 10 },
+      });
+      expect(s.isLocked(P1, 'move')).toBe(true);
+      expect([s.getPlacement(P1), s.getPlacement(P2)]).toEqual([
+        { x: 40, y: 10 },
+        { x: 24, y: 24 },
+      ]);
+    }
     h.destroy();
   });
 });
