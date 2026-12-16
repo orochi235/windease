@@ -21,7 +21,7 @@ import {
   type GeometryRegistry,
   useGeometryRegistry,
 } from './focus/useGeometrySource.js';
-import { Provider } from './Provider.js';
+import { Context, Provider } from './Provider.js';
 import { Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 import { Workspace, WorkspaceRoot } from './Workspace.js';
@@ -287,7 +287,7 @@ describe('<Workspace>', () => {
     let move!: () => void;
     stubRects();
     const view = (store: Store) => (
-      <Provider store={store}>
+      <Context.Provider value={store}>
         <Workspace
           seams={SEAMS}
           affordances={({ affordance, dispatch }) => {
@@ -299,7 +299,7 @@ describe('<Workspace>', () => {
           <WorkspaceRoot id={SIDE} />
           <WorkspaceRoot id={MAIN} />
         </Workspace>
-      </Provider>
+      </Context.Provider>
     );
     const { rerender } = render(view(first));
     const held = move;
