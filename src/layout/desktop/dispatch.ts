@@ -32,6 +32,29 @@ type DispatchContext = Omit<Parameters<Dispatch>[0], 'state'>;
 type DispatchResult = ReturnType<Dispatch>;
 type PlacedWindows = ReturnType<typeof placeWindows>['windows'];
 
+function holdWindowPositions(
+  shown: PlacedWindows,
+  arrange: (held: ReadonlyMap<NodeId, Point>) => PlacedWindows,
+  shouldHold: (id: NodeId) => boolean,
+) {
+  const held = new Map<NodeId, Point>();
+  const before = new Map(shown.map(({ item, rect }) => [asNodeId(item.id), rect]));
+  // A hold removes a window from the cascade and may change later slots.
+  let added: boolean;
+  do {
+    added = false;
+    for (const { item, rect } of arrange(held)) {
+      const id = asNodeId(item.id);
+      const prior = before.get(id);
+      if (!prior || held.has(id) || itemWant(item) || !shouldHold(id)) continue;
+      if (prior.x === rect.x && prior.y === rect.y) continue;
+      held.set(id, { x: prior.x, y: prior.y });
+      added = true;
+    }
+  } while (added);
+  return held;
+}
+
 function holdCascade(
   ctx: DispatchContext,
   shown: PlacedWindows,
@@ -39,33 +62,25 @@ function holdCascade(
   moving?: PlacementProposal,
 ) {
   const { store, container, options } = ctx;
-  const held = new Map<NodeId, Point>();
-  const before = new Map(shown.map((window) => [asNodeId(window.item.id), window]));
+  const before = new Map(shown.map(({ item }) => [asNodeId(item.id), item]));
   const items = order.flatMap((id) => {
-    const item = before.get(id)?.item;
+    const item = before.get(id);
     if (!item) return [];
     return moving?.id === id ? withPlacement(item, moving.patch) : item;
   });
-  const cfg = options as DesktopConfig;
-  // Holding a window removes it from the cascade, which can shift later slots.
-  // Simulate again until every locked window keeps its shown position.
-  let added: boolean;
-  do {
-    added = false;
-    const incoming = items.map((item) => {
-      const hold = held.get(asNodeId(item.id));
-      return hold ? withPlacement(item, { ...hold }) : item;
-    });
-    for (const { item, rect } of placeWindows(incoming, cfg, container).windows) {
-      const id = asNodeId(item.id);
-      const shownRect = before.get(id)?.rect;
-      if (!shownRect || itemWant(item) || !store.isLocked(id, 'move')) continue;
-      if (shownRect.x === rect.x && shownRect.y === rect.y) continue;
-      held.set(id, { x: shownRect.x, y: shownRect.y });
-      added = true;
-    }
-  } while (added);
-  return held;
+  return holdWindowPositions(
+    shown,
+    (held) =>
+      placeWindows(
+        items.map((item) => {
+          const hold = held.get(asNodeId(item.id));
+          return hold ? withPlacement(item, { ...hold }) : item;
+        }),
+        options as DesktopConfig,
+        container,
+      ).windows,
+    (id) => !moving || store.isLocked(id, 'move'),
+  );
 }
 
 function withCascadeHolds(
@@ -123,7 +138,7 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
     const horizontal = side === 'w' || side === 'e';
     const raw = horizontal ? delta.dx : delta.dy;
     if (raw === 0) continue;
-    const r = edgeRange(side, rect, item, container, cfg);
+    const r = edgeRange(side, rect, item, container, cfg, moveLocked);
     const to = Math.max(r.min, Math.min(r.max, r.now + raw));
     if (side === 'e') next.w = to - rect.x;
     else if (side === 's') next.h = to - rect.y;
@@ -159,7 +174,10 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
  *  control click, an edge resize, or a title-band drag. */
 export function dispatchDesktop(
   ctx: DispatchContext,
-  geometry: () => Pick<ReturnType<typeof desktopGeometry>, 'placed' | 'shaded'>,
+  geometry: (
+    change?: PlacementProposal,
+    held?: ReadonlyMap<NodeId, Point>,
+  ) => Pick<ReturnType<typeof desktopGeometry>, 'placed' | 'shaded'>,
 ): DispatchResult {
   const { event, affordance, store } = ctx;
   const control = parseControl(event.affordanceId);
@@ -175,7 +193,7 @@ export function dispatchDesktop(
         trace('layout', `desktop: ${id} depth refused (shaded icon fallback)`);
         return;
       }
-      const windows = shown.map(({ item }) => item);
+      const windows = shown.filter(({ item }) => !shaded.has(item.id)).map(({ item }) => item);
       const window = windows.find((item) => item.id === id);
       const parent = store.getNodeTruth(ctx.parentId)?.container;
       if (
@@ -205,6 +223,13 @@ export function dispatchDesktop(
       ) {
         index += direction;
       }
+      if (index < 0 || index >= windowOrder.length) {
+        const eligible = (peer: LayoutItem) =>
+          peer !== window && pinnedWindowSlot(asNodeId(peer.id)) === null;
+        const alternate =
+          direction < 0 ? peers.find(eligible) : [...peers].reverse().find(eligible);
+        index = alternate ? windowOrder.indexOf(asNodeId(alternate.id)) : -1;
+      }
       if (index >= 0 && index < windowOrder.length) {
         const nextWindows = placeRespectingPins(windowOrder, id, index, pinnedWindowSlot);
         const next = order.map((child) => {
@@ -233,6 +258,25 @@ export function dispatchDesktop(
         reorder(() => {});
       }
       return;
+    }
+    if (control.control === 'minimize' && (ctx.options as DesktopConfig).minimize === 'icon') {
+      const toggle = dispatchControl(
+        store,
+        event.affordanceId,
+        () => undefined,
+        ctx.container,
+      )?.[0];
+      if (!toggle) return;
+      const holds = holdWindowPositions(
+        geometry().placed.windows,
+        (held) => geometry(toggle, held).placed.windows,
+        (id) => id !== toggle.id && store.isLocked(id, 'move'),
+      );
+      if (holds.size === 0) return [toggle];
+      return Object.assign(
+        [toggle, ...Array.from(holds, ([id, hold]) => ({ id, patch: { ...hold } }))],
+        { [APPLY_ATOMIC_PLACEMENT]: (write: () => void) => write() },
+      );
     }
     const windows = control.control === 'zoom' ? geometry().placed.windows : undefined;
     const shown = (id: string) =>

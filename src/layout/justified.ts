@@ -32,19 +32,15 @@ function aspectOf(item: LayoutItem): number | null {
 /** Fit the longest ordered prefix when the preferred row breaks run past the
  * bin. Track the shortest height to each break, using the last-row rule only
  * when a prefix actually ends there. */
-function fittingRows(
+function fittingPrefix(
   count: number,
   capacity: number,
   gap: number,
   heightOf: (start: number, end: number, last: boolean) => number,
-  allowsHeight: (height: number) => boolean = () => true,
-): number[] {
+): number {
   const heights = new Array<number>(count + 1).fill(Number.POSITIVE_INFINITY);
-  const previous = new Array<number>(count + 1).fill(0);
   heights[0] = 0;
   let end = 0;
-  let start = 0;
-  let minimum = Number.POSITIVE_INFINITY;
   for (let i = 0; i < count; i++) {
     if (!Number.isFinite(heights[i])) continue;
     const top = heights[i]! + (i === 0 ? 0 : gap);
@@ -52,27 +48,64 @@ function fittingRows(
       const height = heightOf(i, j, false);
       if (!(height > 0)) break;
       const bottom = top + height;
-      if (allowsHeight(height) && fitsWithin(bottom, capacity) && bottom < heights[j]!) {
-        heights[j] = bottom;
-        previous[j] = i;
-      }
-      const lastHeight = heightOf(i, j, true);
-      const lastBottom = top + lastHeight;
-      if (
-        allowsHeight(lastHeight) &&
-        fitsWithin(lastBottom, capacity) &&
-        (j > end || (j === end && lastBottom < minimum))
-      ) {
-        end = j;
-        start = i;
-        minimum = lastBottom;
-      }
+      if (fitsWithin(bottom, capacity) && bottom < heights[j]!) heights[j] = bottom;
+      if (j > end && fitsWithin(top + heightOf(i, j, true), capacity)) end = j;
     }
   }
-  if (end === 0) return [];
-  const breaks = [end];
-  for (let i = start; i > 0; i = previous[i]!) breaks.push(i);
-  return breaks.reverse();
+  return end;
+}
+
+interface RowChoice {
+  end: number;
+  height: number;
+  stray: number;
+  cost: number;
+  tail?: RowChoice;
+}
+
+const compareCost = (a: RowChoice, b: RowChoice) => a.stray - b.stray || a.cost - b.cost;
+
+/** Keep the choices whose lower height might let a better set of rows fit. */
+function fitRowBreaks(
+  end: number,
+  capacity: number,
+  gap: number,
+  heightOf: (start: number, end: number, last: boolean) => number,
+  score: (start: number, end: number, last: boolean) => Pick<RowChoice, 'stray' | 'cost'>,
+): number[] {
+  const rows: RowChoice[][] = new Array(end + 1);
+  rows[end] = [{ end, height: 0, stray: 0, cost: 0 }];
+  for (let i = end - 1; i >= 0; i--) {
+    const candidates: RowChoice[] = [];
+    for (let j = i + 1; j <= end; j++) {
+      const last = j === end;
+      const height = heightOf(i, j, last);
+      if (!(height > 0)) break;
+      const row = score(i, j, last);
+      const extent = height + (last ? 0 : gap);
+      for (const tail of rows[j]!) {
+        const totalHeight = extent + tail.height;
+        if (!fitsWithin(totalHeight, capacity)) break;
+        candidates.push({
+          end: j,
+          height: totalHeight,
+          stray: row.stray + tail.stray,
+          cost: row.cost + tail.cost,
+          tail,
+        });
+      }
+    }
+    candidates.sort((a, b) => a.height - b.height || compareCost(a, b));
+    const choices: RowChoice[] = [];
+    for (const candidate of candidates) {
+      const best = choices.at(-1);
+      if (!best || compareCost(candidate, best) < 0) choices.push(candidate);
+    }
+    rows[i] = choices;
+  }
+  const result: number[] = [];
+  for (let row = rows[0]?.at(-1); row?.tail; row = row.tail) result.push(row.end);
+  return result;
 }
 
 /**
@@ -116,7 +149,7 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
     minRowHeight: 'number',
     justifyLast: 'boolean',
     overflowMode: PACK_OVERFLOW_MODES,
-    pocket: 'object',
+    pocket: { w: 'number', h: 'number' },
   },
   layout({ items, container, options }): LayoutResult<string> {
     const pocket = packPocketPass(justifiedStrategy, { items, container, options });
@@ -169,6 +202,13 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
     const strayOf = (h: number) =>
       h < minRowHeight ? (minRowHeight - h) ** 2 : h > maxRowHeight ? (h - maxRowHeight) ** 2 : 0;
 
+    const score = (i: number, j: number, last: boolean) => {
+      const fill = fillHeight(i, j);
+      return last && !justifyLast && targetFits(i, j)
+        ? { stray: 0, cost: 0 }
+        : { stray: strayOf(fill), cost: (fill - target) ** 2 };
+    };
+
     // stray[i] is the least summed stray laying out items i..n-1, cost[i] the least
     // deviation among breaks with that stray; next[i] where row i ends.
     const stray = new Array<number>(n + 1).fill(Number.POSITIVE_INFINITY);
@@ -180,9 +220,7 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
       for (let j = i + 1; j <= n; j++) {
         const h = fillHeight(i, j);
         if (j > i + 1 && h <= 0) break;
-        const ragged = j === n && !justifyLast && targetFits(i, j);
-        const rowStray = ragged ? 0 : strayOf(h);
-        const rowCost = ragged ? 0 : (h - target) ** 2;
+        const { stray: rowStray, cost: rowCost } = score(i, j, j === n);
         const totalStray = rowStray + stray[j]!;
         const total = rowCost + cost[j]!;
         if (totalStray < stray[i]! || (totalStray === stray[i]! && total < cost[i]!)) {
@@ -208,17 +246,8 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
       bottom += gap;
     }
     if (bounded && (breaks.at(-1) ?? 0) < n) {
-      const withinBand = fittingRows(
-        n,
-        container.h,
-        gap,
-        heightOf,
-        (height) => fitsWithin(minRowHeight, height) && fitsWithin(height, maxRowHeight),
-      );
-      const inBandCount = withinBand.at(-1) ?? 0;
-      const fitting = inBandCount < n ? fittingRows(n, container.h, gap, heightOf) : withinBand;
-      breaks = inBandCount === (fitting.at(-1) ?? 0) ? withinBand : fitting;
-      last = breaks.at(-1) ?? 0;
+      last = fittingPrefix(n, container.h, gap, heightOf);
+      breaks = fitRowBreaks(last, container.h, gap, heightOf, score);
     }
 
     const placements = new Map<string, Rect>();
