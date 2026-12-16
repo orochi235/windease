@@ -629,6 +629,23 @@ describe('DragEngine — docking back', () => {
     expect(s.getNodeTruth(STACK)?.container?.strategyId).toBe('strip');
   });
 
+  it('docks a floating tab when a stack drop enables tear during the transaction', () => {
+    const { s, e } = torn();
+    const source = id('a');
+    s.updateContainerConfig(STACK, { tear: undefined });
+    e.addDropTarget(STACK, {
+      bounds: () => STACK_BOX,
+      getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
+    });
+    s.events.on('transaction.begin', ({ label }) => {
+      if (label === 'stackDrop') s.updateContainerConfig(STACK, { tear: 'float' });
+    });
+    e.tryBegin(source);
+    e.drop({ x: 150, y: 100 });
+    expect(s.getParentTruth(source)?.id).toBe(STACK);
+    expect(s.getPlacement(source)).not.toHaveProperty('floating');
+  });
+
   it('docks with the current floating strategy after a transaction observer changes it', () => {
     const { s, e } = setup({ root: 'desktop' });
     const source = id('a');

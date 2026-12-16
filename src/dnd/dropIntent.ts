@@ -63,6 +63,7 @@ export function resolveDropIntent(
   let top = Number.NEGATIVE_INFINITY;
   for (const [index, { rect }] of rects.entries()) {
     const { x, y, w, h, z } = rect;
+    if (!(w > 0 && h > 0)) continue;
     if (cursor.x < x || cursor.x > x + w || cursor.y < y || cursor.y > y + h || z < top) {
       continue;
     }

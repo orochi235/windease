@@ -155,8 +155,21 @@ export function dropSplit(store: Store, d: SplitDrop): void {
       };
       const wrap = splitDropWrap(parent.config, live?.container?.strategyId);
       const wrapper = wrap ? d.wrapId() : undefined;
-      if (wrapper !== undefined && (wrapper === d.id || store.getNodeTruth(wrapper))) {
-        throw new Error(`split wrapper ${wrapper} is already in use`);
+      if (wrapper !== undefined) {
+        if (!admitted(d.admit)) return;
+        if (assertDestination().config !== parent.config) {
+          throw new Error(`split destination ${d.targetId} changed its configuration`);
+        }
+        const current = store.getNodeTruth(d.draggingId);
+        if (
+          current?.lifecycle !== live?.lifecycle ||
+          current?.membership?.parentId !== sourceParent
+        ) {
+          throw new Error(`split source ${d.draggingId} changed parents`);
+        }
+        if (wrapper === d.id || store.getNodeTruth(wrapper)) {
+          throw new Error(`split wrapper ${wrapper} is already in use`);
+        }
       }
       const dock =
         wrapper !== undefined && from ? prepareDock(store, d.draggingId, wrapper, from) : undefined;

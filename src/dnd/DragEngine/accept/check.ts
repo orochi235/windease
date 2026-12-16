@@ -143,7 +143,7 @@ export function checkAccept(
             targetId: hoveredId,
             draggingId,
             accepts: options.accepts,
-            withinParent: parentId === hoveredId,
+            withinParent: parentId === hoveredId && !(drop?.intent && wraps(world, drop.intent)),
             prospectiveCount: () => prospective().length,
             tear,
           })
@@ -206,6 +206,7 @@ function checkTargetPolicy(
 ): boolean {
   const { store } = world;
   const options = (container.config ?? {}) as Record<string, unknown>;
+  const structural = drop?.intent && wraps(world, drop.intent);
   // Build the prospective child list at most once, only when a policy needs it.
   let items: AcceptItem[] | undefined;
   const prospective = (): AcceptItem[] => {
@@ -220,7 +221,7 @@ function checkTargetPolicy(
       targetId,
       draggingId,
       accepts: options.accepts,
-      withinParent,
+      withinParent: withinParent && !structural,
       prospectiveCount: () => prospective().length,
       tear: drop?.tear === true,
     })
@@ -245,7 +246,6 @@ function checkTargetPolicy(
     store.getNodeTruth(targetId)?.hints?.render === 'flow'
       ? undefined
       : world.getStrategy?.(container.strategyId);
-  const structural = drop?.intent && wraps(world, drop.intent);
   if (
     hovered !== true &&
     verdict !== true &&

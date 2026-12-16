@@ -52,21 +52,27 @@ export function commitDrop(
     if (parent === undefined) return;
     const newStack = wraps(world, hover.intent);
     const from = dockingFromFor(world, draggingId, parent, newStack);
-    if (!newStack && from) {
+    if (!newStack) {
       try {
         const assertDestination = stackDestinationGuard(store, draggingId, ontoId, parent);
         assertDestination();
-        store.transact(() => {
-          if (!admit()) {
-            trace('dnd', 'drop refused at commit');
-            return;
-          }
-          assertDestination();
-          const currentFrom = dockingFromFor(world, draggingId, parent);
-          if (!currentFrom) return;
-          const arrival: WrapperMoveOptions = { [STACK_ARRIVAL]: true };
-          dockNode(store, draggingId, parent, { from: currentFrom }, arrival);
-        }, 'dockStack');
+        store.transact(
+          () => {
+            if (!admit()) {
+              trace('dnd', 'drop refused at commit');
+              return;
+            }
+            assertDestination();
+            const currentFrom = dockingFromFor(world, draggingId, parent);
+            if (currentFrom) {
+              const arrival: WrapperMoveOptions = { [STACK_ARRIVAL]: true };
+              dockNode(store, draggingId, parent, { from: currentFrom }, arrival);
+            } else {
+              store.stackNodes(draggingId, ontoId, { id: parent });
+            }
+          },
+          from ? 'dockStack' : 'stackDrop',
+        );
       } catch (err) {
         trace('dnd', `drop failed: ${(err as Error).message}`);
       }

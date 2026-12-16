@@ -50,12 +50,15 @@ export function childElementsForContainer(container: Element): { id: string; ele
   const out: { id: string; element: Element }[] = [];
   const kids = container.querySelectorAll('[data-node]');
   const containerId = container.getAttribute('data-node-container');
+  const scope = container.closest('[data-node-container-root]');
   for (const element of Array.from(kids)) {
     // Windease can split its direct chrome children across DOM layers.
     const parent = element.parentElement;
     if (
       parent !== container &&
-      (containerId === null || parent?.getAttribute('data-node-container') !== containerId)
+      (containerId === null ||
+        parent?.getAttribute('data-node-container') !== containerId ||
+        parent.closest('[data-node-container-root]') !== scope)
     )
       continue;
     const id = element.getAttribute('data-node');

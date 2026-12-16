@@ -8,6 +8,7 @@ import {
   Store,
 } from '../index.js';
 import { DragEngine, type DragEngineOptions, type DropTarget } from './DragEngine/index.js';
+import { mergedTarget } from './DragEngine/targets.js';
 import type { DropIntent } from './dropIntent.js';
 
 const SQUARE: Rect = { x: 0, y: 0, z: 0, w: 100, h: 100 };
@@ -727,6 +728,25 @@ describe('DragEngine — drop intent', () => {
   });
 });
 
+it('inherits geometry and resolver fields only from the layers present for the pointer', () => {
+  let portal = false;
+  const localIntent = { kind: 'insert', index: 1 } as const;
+  const laterIntent = { kind: 'insert', index: 2 } as const;
+  const merged = mergedTarget([
+    {
+      bounds: () => SQUARE,
+      contentPoint: () => ({ x: 5, y: 6 }),
+      getDropIntent: () => localIntent,
+    },
+    { bounds: () => SQUARE, present: () => portal, getDropIntent: () => laterIntent },
+  ]);
+  const point = { x: 20, y: 20 };
+  expect(merged?.getDropIntent?.(point)).toBe(localIntent);
+  portal = true;
+  expect(merged?.getDropIntent?.(point)).toBe(laterIntent);
+  expect(merged?.contentPoint?.(point)).toEqual({ x: 5, y: 6 });
+});
+
 describe('DragEngine — an inner target ceding to an enclosing split', () => {
   const SPLIT: DropIntent = { kind: 'split', ontoId: 'b', edge: 'end', axis: 'y' };
   const setup = (inner: Partial<DropTarget>, outer: Partial<DropTarget> = {}, enclosed = true) => {
@@ -749,6 +769,20 @@ describe('DragEngine — an inner target ceding to an enclosing split', () => {
     e.updateHoverByPoint(50, 50);
     return e.state()?.hover;
   };
+
+  it('keeps explicit rejection on the inner target when its normal handoff would cede', () => {
+    const resolve = vi.fn(() => ({ kind: 'reject' }) as const);
+    const hover = setup({ cedes: () => true, getDropIntent: resolve });
+    expect(hover).toMatchObject({ targetId: 'inner', accepted: false });
+    expect(resolve).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the first resolved insertion when no ancestor takes the handoff', () => {
+    const resolve = vi.fn(() => ({ kind: 'insert', index: 0 }) as const);
+    const hover = setup({ cedes: () => true, getDropIntent: resolve }, { splits: false });
+    expect(hover).toMatchObject({ targetId: 'inner', accepted: true });
+    expect(resolve).toHaveBeenCalledOnce();
+  });
 
   it('hands the hover to the enclosing split where the inner target cedes', () => {
     const hover = setup({ cedes: () => true });

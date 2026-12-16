@@ -9,6 +9,13 @@ const row = [
 ];
 
 describe('resolveDropIntent', () => {
+  it('does not stack on a zero-width pane at a seam', () => {
+    const only = [{ id: 'closed', rect: { x: 10, y: 0, z: 10, w: 0, h: 100 } }];
+    expect(resolveDropIntent(only, { x: 10, y: 50 }, 'x', { stack: true })).toMatchObject({
+      kind: 'insert',
+    });
+  });
+
   it('agrees with insertionIndexByMidpoint at every x when no other intent is enabled', () => {
     const bounds = row.map((r) => ({ left: r.rect.x, right: r.rect.x + r.rect.w }));
     for (let x = 0; x <= 300; x += 1) {

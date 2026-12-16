@@ -311,7 +311,12 @@ function DeclarativeContainer({
     ? { ...CONTAINER_BASE, width: viewport.w, height: viewport.h, ...style }
     : { ...CONTAINER_BASE, width: '100%', height: '100%', ...style };
   return (
-    <div className={className} style={containerStyle} data-node-container={parentId}>
+    <div
+      className={className}
+      style={containerStyle}
+      data-node-container={parentId}
+      data-node-container-root=""
+    >
       <LayoutScope value={{ ...DECLARATIVE_LAYOUT, containerId: parentId }}>
         <ParentScope parentId={parentId}>{childrenProp}</ParentScope>
       </LayoutScope>
@@ -599,6 +604,7 @@ function StoreContainer({
             className={className}
             style={containerStyle}
             data-node-container={parentId}
+            data-node-container-root=""
             data-preview={placed && layout.isPreview ? 'true' : undefined}
             data-split-preview={
               placed && dropPreview.laidOut && layout.isPreview ? 'true' : undefined
