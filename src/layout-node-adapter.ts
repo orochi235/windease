@@ -7,6 +7,7 @@ import {
   insertionDissolvesTarget,
   projectDeparture,
 } from './drop-departure.js';
+import { noteHeadlessStrategy } from './focus/strategy-visibility.js';
 import { placementOf } from './layout/placement-of.js';
 import { withPreviewItem } from './layout/preview-items.js';
 import { splitPreviewPlacements } from './layout/split-preview.js';
@@ -405,6 +406,11 @@ export function runStrategyForContainer<TState>(
   splitStrategy?: LayoutStrategy<unknown, string, unknown>,
   includeChild?: (node: Node) => boolean,
 ): LayoutResult<NodeId, unknown> {
+  const parent = store.getNode(parentId);
+  const live = store.getNodeTruth(parentId);
+  if (parent?.container && live?.container?.strategyId === parent.container.strategyId) {
+    noteHeadlessStrategy(store, live, strategy as LayoutStrategy<unknown, string, unknown>);
+  }
   return runStrategyWithOptions(
     store,
     parentId,

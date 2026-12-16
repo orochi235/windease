@@ -11,6 +11,7 @@ import { shelfStrategy } from '../layout/shelf.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { swell, warp } from '../layout/warp.js';
+import { runStrategyForContainer } from '../layout-node-adapter.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
@@ -166,6 +167,7 @@ describe('focus successor', () => {
     const host = new ContainerHost(s, root, new Map([[strategy.name, strategy as never]]));
     host.setViewport({ w: 300, h: 100 });
     s.focusNode(primary);
+    expect(chooseSuccessor(s, primary)).toBe(secondary);
 
     s.hideNode(primary);
 
@@ -524,10 +526,100 @@ describe('focus successor', () => {
     const root = id('z');
     s.setStrategy(root, 'tabs');
     s.updateContainerConfig(root, { activeId: 'editor', fallback: 'prev' });
+    runStrategyForContainer(s, root, { w: 200, h: 100 }, stackStrategy, undefined);
     s.focusNode(id('editor'));
     s.hideNode(id('editor'));
     expect(s.getContainerView(root)?.config).toMatchObject({ activeId: 'before' });
     expect(s.focusedIdTruth).toBe(id('before'));
+  });
+
+  it('keeps a custom headless fallback option out of stack selection', () => {
+    const s = row(['notes', 'editor', 'search']);
+    const root = id('z');
+    s.setStrategy(root, 'custom');
+    s.updateContainerConfig(root, { fallback: 'first' });
+    const strategy: LayoutStrategy = {
+      name: 'custom',
+      layout: ({ items }) => ({
+        placements: new Map(items.map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 100, h: 100 }])),
+        affordances: [],
+      }),
+    };
+    runStrategyForContainer(s, root, { w: 200, h: 100 }, strategy, undefined);
+    s.focusNode(id('editor'));
+    s.hideNode(id('editor'));
+    expect(s.focusedIdTruth).toBe(id('search'));
+  });
+
+  it('projects the next stack tab before the active tab is hidden', () => {
+    const s = row(['before', 'editor', 'after']);
+    const root = id('z');
+    s.setStrategy(root, 'stack');
+    s.updateContainerConfig(root, { activeId: 'editor', fallback: 'next' });
+
+    s.focusNode(id('editor'));
+    expect(chooseSuccessor(s, id('editor'))).toBe(id('after'));
+    s.hideNode(id('editor'));
+    expect(s.focusedIdTruth).toBe(id('after'));
+  });
+
+  it.each([false, true])('uses host visibility before and after measurement: %s', (measured) => {
+    const s = row(['editor', 'inspector', 'search']);
+    const root = id('z');
+    s.setStrategy(root, 'custom');
+    const strategy: LayoutStrategy = {
+      name: 'custom',
+      ...(measured
+        ? {
+            shownChildren: ({ items }) =>
+              items.map((item) => item.id).filter((id) => id !== 'inspector'),
+          }
+        : {}),
+      layout: ({ items }) => ({
+        placements: new Map(items.map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 100, h: 100 }])),
+        affordances: [],
+      }),
+    };
+    const host = new ContainerHost(
+      s,
+      root,
+      new Map([['custom', strategy as never]]),
+      measured ? {} : { includeChild: (node) => node.id !== id('inspector') },
+    );
+    if (measured) host.setViewport({ w: 200, h: 100 });
+
+    s.focusNode(id('editor'));
+    s.hideNode(id('editor'));
+    expect(s.focusedIdTruth).toBe(id('search'));
+    host.destroy();
+  });
+
+  it('reseeds projected strategy state when departure clears it', () => {
+    const s = row(['editor', 'search']);
+    const root = id('z');
+    s.setStrategy(root, 'custom');
+    const strategy: LayoutStrategy<string | undefined> = {
+      name: 'custom',
+      initialState: (items) => items[0]?.id,
+      depart: () => undefined,
+      layout: ({ items, state }) => ({
+        placements: new Map(
+          items
+            .filter((item) => item.id === state)
+            .map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 100, h: 100 }]),
+        ),
+        affordances: [],
+      }),
+    };
+    const host = new ContainerHost(s, root, new Map([['custom', strategy as never]]));
+    host.setViewport({ w: 100, h: 100 });
+    s.setContainerState(root, 'editor');
+    s.focusNode(id('editor'));
+    s.unregisterNode(id('editor'));
+
+    expect(host.layout().placements.has(id('search'))).toBe(true);
+    expect(s.focusedIdTruth).toBe(id('search'));
+    host.destroy();
   });
 
   it('consults measured column placement when the strategy has no visibility hook', () => {
@@ -548,6 +640,30 @@ describe('focus successor', () => {
     s.focusNode(id('editor'));
     s.hideNode(id('editor'));
     expect(s.focusedIdTruth).toBe(id('search'));
+    host.destroy();
+  });
+
+  it('checks collapse against the proposed raise order during a focus handoff', () => {
+    const tray = id('tray');
+    const s = row(['editor', 'tray', 'search'], {
+      collapsePolicy: ({ id, parentId, getNode }) =>
+        id === tray &&
+        parentId !== undefined &&
+        getNode(parentId)?.container?.childOrder.at(-1) === tray
+          ? { extent: 0 }
+          : null,
+    });
+    const root = id('z');
+    s.ensureContainer(tray, 'strip', {});
+    const host = new ContainerHost(s, root, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 200, h: 100 });
+    s.focusNode(id('editor'));
+    s.updateContainerConfig(root, { raise: 'focus' });
+    s.hideNode(id('editor'));
+
+    expect(s.focusedIdTruth).toBe(tray);
+    expect(s.getNodeTruth(root)?.container?.childOrder).toEqual([id('editor'), tray, id('search')]);
+    expect(host.layout().placements.get(tray)?.collapsed).toBeUndefined();
     host.destroy();
   });
 
