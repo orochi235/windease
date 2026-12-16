@@ -139,6 +139,71 @@ describe('DragController', () => {
     expect(store.getParent(asNodeId('p'))?.id).toBe(innerId);
   });
 
+  it('ignores foreign targets during a drag in the default window', () => {
+    const local = {};
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { document: local }));
+    const s = buildStore();
+    const dest = asNodeId('z2');
+    const controller = new DragController(s);
+    controller.registerDropTarget(
+      dest,
+      Object.assign(makeFakeElement(0, 0, 100, 100), {
+        ownerDocument: local,
+      }),
+    );
+    controller.registerDropTarget(
+      dest,
+      Object.assign(makeFakeElement(0, 0, 100, 100), {
+        ownerDocument: {},
+      }),
+    );
+    expect(controller.tryBegin(asNodeId('p'), { pointerId: 1 })).toBe(true);
+    expect(controller.dragDocument).toBe(local);
+    controller.drop({ x: 50, y: 50 });
+
+    expect(s.getParentTruth(asNodeId('p'))?.id).toBe(dest);
+  });
+
+  it('uses the earlier registration after the newer element disconnects', () => {
+    const s = buildStore();
+    const dest = asNodeId('z2');
+    const controller = new DragController(s);
+    controller.registerDropTarget(dest, makeFakeElement(0, 0, 100, 100));
+    controller.registerDropTarget(
+      dest,
+      Object.assign(makeFakeElement(200, 0, 100, 100), {
+        isConnected: false,
+      }),
+    );
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 50, y: 50 });
+
+    expect(s.getParentTruth(asNodeId('p'))?.id).toBe(dest);
+  });
+
+  it('resamples a stationary pointer after a shadow-root scroll', async () => {
+    const s = buildStore();
+    const dest = asNodeId('z2');
+    const controller = new DragController(s);
+    const host = makeFakeElement(0, 0, 100, 100);
+    const root = Object.assign(new EventTarget(), { host });
+    let target = makeFakeElement(0, 0, 100, 100);
+    const element = Object.assign({}, target, {
+      getRootNode: () => root,
+      getBoundingClientRect: () => target.getBoundingClientRect(),
+    });
+    controller.registerDropTarget(dest, element);
+    controller.tryBegin(asNodeId('p'));
+    controller.updateHoverByPoint(50, 50);
+    await vi.waitFor(() => expect(controller.state()?.hover?.targetId).toBe(dest));
+
+    target = makeFakeElement(200, 0, 100, 100);
+    root.dispatchEvent(new Event('scroll'));
+
+    await vi.waitFor(() => expect(controller.state()?.hover).toBeNull());
+    controller.cancel();
+  });
+
   it('does not auto-scroll an older element after another surface takes over the target', async () => {
     const controller = new DragController(buildStore());
     const destination = asNodeId('z2');
