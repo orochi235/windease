@@ -572,14 +572,14 @@ describe('root container origins', () => {
     await waitFor(() => expect(geometry.rectOf(child)).not.toBeNull());
   });
 
-  it('reports collapse only when the placement was measured by a strategy', () => {
+  it('reports collapse only when the placement was measured by a strategy', async () => {
     const root = asNodeId('left');
     const child = asNodeId('left-a');
     const store = makeStore(['left']);
     const { geometry } = mountStore(store, [root]);
     expect(geometry.isCollapsed?.(child)).toBe(false);
     act(() => store.setHints(root, { render: 'flow' }));
-    expect(geometry.rectOf(child)).not.toBeNull();
+    await waitFor(() => expect(geometry.rectOf(child)).not.toBeNull());
     expect(geometry.isCollapsed?.(child)).toBeUndefined();
   });
 
