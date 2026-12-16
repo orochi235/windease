@@ -182,6 +182,34 @@ describe('ContainerHost insertion previews', () => {
     h.destroy();
   });
 
+  it('refreshes the geometry when a reused request changes a nested insertion hint', () => {
+    const store = new Store();
+    store.registerNode(
+      createNode({
+        id: ROOT,
+        container: { strategyId: 'strip', config: { axis: 'x', fill: false } },
+      }),
+    );
+    pane(store, OTHER, ROOT);
+    registerOutside(store);
+    const h = host(store);
+    const insertItem = { id: PANE, hints: { preferredSize: { w: 80, h: 50 } } };
+    const request = { insertId: PANE, insertIndex: 0, insertItem, cursor: { x: 0, y: 0 } };
+    h.setPreview(request);
+    const before = h.layout();
+    expect(before.placements.get(PANE)?.w).toBe(80);
+
+    insertItem.hints.preferredSize.w = 120;
+    expect(h.layout()).toBe(before);
+    h.setPreview(request);
+    const after = h.layout();
+    expect(after.placements.get(PANE)?.w).toBe(120);
+
+    h.setPreview(request);
+    expect(h.layout()).toBe(after);
+    h.destroy();
+  });
+
   it('collapses the grid row of a retained group that departure empties', () => {
     const store = new Store({ collapsePolicy: collapse() });
     store.registerNode(
