@@ -1116,6 +1116,18 @@ interface WarpContent extends LayoutResult<string> {
   };
 }
 
+/** Placement proposals address the strategy's frame before warp moves its panes. */
+export function unwarpedPlacement<TId extends string>(
+  result: LayoutResult<TId>,
+  id: TId,
+): PlacedRect | undefined {
+  const shown = result.placements.get(id);
+  const frames = (result as WarpContent)[WARP_CONTENT];
+  return frames && frames.placements.get(id) === shown
+    ? (frames.base.placements.get(id) ?? shown)
+    : shown;
+}
+
 function outside(placements: ReadonlyMap<string, Rect>, container: Size): Required<Overflow> {
   const over = { w: 0, h: 0, left: 0, top: 0 };
   for (const rect of placements.values()) {

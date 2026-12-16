@@ -11,7 +11,11 @@ import {
 import { dragDelta, itemSize, itemWant } from '../item-place.js';
 import { onTopLayer } from '../layer.js';
 import { placementOf, withPlacement } from '../placement-of.js';
-import { APPLY_ATOMIC_PLACEMENT, type AtomicPlacementProposals } from '../placement-proposal.js';
+import {
+  APPLY_ATOMIC_PLACEMENT,
+  type AtomicPlacementProposals,
+  REQUIRES_UNLOCKED_MOVE,
+} from '../placement-proposal.js';
 import {
   DEFAULT_HANDLE_SIZE,
   DEFAULT_SHADE_HEIGHT,
@@ -290,13 +294,16 @@ export function dispatchDesktop(
     );
   }
   trace('layout', `desktop: ${id} dragged to ${next.x},${next.y}`);
-  if (unzoom && Object.hasOwn(unzoom.patch, 'size')) {
-    return withCascadeHolds(ctx, windows, item, { ...unzoom.patch, ...next });
-  }
   const wanted = itemWant(item);
-  return withCascadeHolds(ctx, windows, item, {
-    ...unzoom?.patch,
-    ...(!wanted || movesX ? { x: next.x } : {}),
-    ...(!wanted || movesY ? { y: next.y } : {}),
+  const patch =
+    unzoom && Object.hasOwn(unzoom.patch, 'size')
+      ? { ...unzoom.patch, ...next }
+      : {
+          ...unzoom?.patch,
+          ...(!wanted || movesX ? { x: next.x } : {}),
+          ...(!wanted || movesY ? { y: next.y } : {}),
+        };
+  return Object.assign(withCascadeHolds(ctx, windows, item, patch), {
+    [REQUIRES_UNLOCKED_MOVE]: id,
   });
 }
