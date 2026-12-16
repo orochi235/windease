@@ -1,0 +1,256 @@
+{
+ "run": 245,
+ "areas": [
+  {
+   "area": "core.events-history",
+   "ledgerCommit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "1f2a44b44132007fe3816d1d19dd2c97f6b875e2",
+     "defects": [
+      {
+       "id": "D149",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D153",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D146",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D155",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D142",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D150",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D152",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D151",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D143",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D140",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D145",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D154",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D148",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D147",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts",
+        "src/container-host/compute.ts"
+       ]
+      },
+      {
+       "id": "D141",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D137",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts",
+        "src/dnd/structuralDrop.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D149",
+       "verdict": "fixed",
+       "line": "[D149] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D153",
+       "verdict": "fixed",
+       "line": "[D153] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D146",
+       "verdict": "fixed",
+       "line": "[D146] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D155",
+       "verdict": "fixed",
+       "line": "[D155] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D142",
+       "verdict": "fixed",
+       "line": "[D142] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D150",
+       "verdict": "fixed",
+       "line": "[D150] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D152",
+       "verdict": "fixed",
+       "line": "[D152] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D151",
+       "verdict": "fixed",
+       "line": "[D151] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D143",
+       "verdict": "fixed",
+       "line": "[D143] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D140",
+       "verdict": "fixed",
+       "line": "[D140] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D145",
+       "verdict": "fixed",
+       "line": "[D145] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D154",
+       "verdict": "fixed",
+       "line": "[D154] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D148",
+       "verdict": "fixed",
+       "line": "[D148] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D147",
+       "verdict": "fixed",
+       "line": "[D147] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D141",
+       "verdict": "fixed",
+       "line": "[D141] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      },
+      {
+       "id": "D137",
+       "verdict": "fixed",
+       "line": "[D137] (scour): fixed 058d3016a0 (guided)",
+       "sha": "058d3016a0"
+      }
+     ],
+     "commits": 120,
+     "branch": "scour245-core.events-history-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 191,
+       "total": 191
+      },
+      "tip": "39657bb4af22aa32df447d8d7a0381ef36753b0c",
+      "round": 2
+     },
+     "repairs": 0,
+     "costUsd": 0.2765819,
+     "minutes": 39.24446666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "1f2a44b44132007fe3816d1d19dd2c97f6b875e2",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-16T02:58:16.602Z",
+ "relanded": "2026-12-16T03:37:31.682Z",
+ "verifyRefused": "2026-12-16T03:34:39.093Z"
+}
