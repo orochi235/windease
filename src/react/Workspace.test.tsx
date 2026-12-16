@@ -1,5 +1,6 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { Suspense, startTransition, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -280,6 +281,51 @@ describe('<Workspace>', () => {
     expect(getByRole('separator', { name: 'resize Explorer and Main' })).toBe(seam);
   });
 
+  it('drops held custom dispatch when the workspace store is replaced', () => {
+    const first = build();
+    const second = build();
+    let move!: () => void;
+    stubRects();
+    const view = (store: Store) => (
+      <Provider store={store}>
+        <Workspace
+          seams={SEAMS}
+          affordances={({ affordance, dispatch }) => {
+            move = () =>
+              dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx: 10 } });
+            return null;
+          }}
+        >
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>
+    );
+    const { rerender } = render(view(first));
+    const held = move;
+    rerender(view(second));
+    act(held);
+    expect(second.getNodeTruth(SIDE)?.hints?.size).toBeUndefined();
+    act(move);
+    expect(second.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 210 });
+  });
+
+  it('keeps the seam beside a viewport-fixed root that escapes an overflow frame', () => {
+    const store = build();
+    stubRects({ ...FRAME, w: 100 });
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <div className="nested-frame" style={{ overflow: 'hidden' }}>
+            <WorkspaceRoot id={SIDE} style={{ position: 'fixed' }} />
+          </div>
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    expect(getByRole('separator').getAttribute('aria-valuenow')).toBe('200');
+  });
+
   it('clips the resize handle at an outer overflow frame around both workspace roots', () => {
     const store = build();
     stubRects({ ...FRAME, h: 100 });
@@ -405,11 +451,11 @@ describe('<Workspace>', () => {
     expect(rootEl(container, SIDE).style.width).toBe('248px');
   });
 
-  it('keeps a seam operable between two adjacent clipped frames', () => {
+  it.each([0, 8])('keeps a seam operable between clipped frames with a %ipx gap', (gap) => {
     const store = build();
     const boxes = {
       side: { ...FRAME, w: 240 },
-      main: { ...FRAME, x: FRAME.x + 240, w: 560 },
+      main: { ...FRAME, x: FRAME.x + 240 + gap, w: 560 - gap },
     };
     stubRects(FRAME, boxes, (el, box) =>
       el.dataset.clipFrame ? boxes[el.dataset.clipFrame as keyof typeof boxes] : box,
@@ -427,7 +473,7 @@ describe('<Workspace>', () => {
       </Provider>,
     );
     const seam = getByRole('separator');
-    expect(seam.style.left).toBe('238px');
+    expect(seam.style.left).toBe(`${238 + gap / 2}px`);
     expect(seam.style.width).toBe('4px');
   });
 
@@ -842,6 +888,54 @@ describe('<Workspace>', () => {
     expect(replacement.getAttribute('data-reveal-armed')).toBeNull();
     fireEvent.pointerUp(document.body, { pointerId: 1, clientX: 50 });
     expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
+  });
+
+  it('focuses the root revealed into an open shadow tree without a FocusProvider', async () => {
+    const store = build();
+    store.hideNode(SIDE);
+    stubRects();
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <div
+            ref={(el) => {
+              el?.append(host);
+            }}
+          />
+          {createPortal(<WorkspaceRoot id={SIDE} />, shadow)}
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    fireEvent.keyDown(getByRole('button', { name: 'show Sidebar' }), { key: 'Enter' });
+    await waitFor(() =>
+      expect(shadow.activeElement).toBe(shadow.querySelector('[data-workspace-root="side"]')),
+    );
+  });
+
+  it('releases the pending keyboard reveal subscription when the workspace unmounts', async () => {
+    const store = build(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
+    store.hideNode(SIDE);
+    store.flushNow();
+    const original = store.subscribe.bind(store);
+    const subscriptions: ReturnType<typeof vi.fn>[] = [];
+    vi.spyOn(store, 'subscribe').mockImplementation((listener) => {
+      const off = vi.fn(original(listener));
+      subscriptions.push(off);
+      return off;
+    });
+    const { getByRole, unmount } = mount(store);
+    const before = subscriptions.length;
+    fireEvent.keyDown(getByRole('button', { name: 'show Sidebar' }), { key: 'Enter' });
+    expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('visible');
+    expect(store.getNode(SIDE)?.lifecycle.state).toBe('hidden');
+    const pending = subscriptions[before];
+    expect(pending).toBeDefined();
+    expect(pending).not.toHaveBeenCalled();
+    unmount();
+    await waitFor(() => expect(pending).toHaveBeenCalled());
   });
 
   it('hides the root a seam is pushed past its floor into, on Enter', () => {

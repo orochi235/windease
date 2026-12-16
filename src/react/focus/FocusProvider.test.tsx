@@ -9,6 +9,7 @@ import { DragProvider } from '../dnd/DragProvider.js';
 import { Context, Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { FocusProvider, useFocusBinding } from './FocusProvider.js';
+import { placementScroll } from './placement-scroll.js';
 import { useFlowGeometry } from './useFlowGeometry.js';
 import { GeometryProvider, useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
 
@@ -459,6 +460,152 @@ describe('FocusProvider', () => {
     expect(inner.activeElement).toBe(inner.querySelector('[data-node="b"]'));
   });
 
+  it('finds a visible wrapper after an earlier hidden copy of the same pane', async () => {
+    const store = makeStore();
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <FocusProvider>
+            <div style={{ visibility: 'hidden' }}>
+              <div data-node="a" tabIndex={-1} />
+            </div>
+            <div data-node="a" tabIndex={-1} data-testid="visible" />
+          </FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await act(async () => store.focusNode(asNodeId('a')));
+    expect(document.activeElement).toBe(getByTestId('visible'));
+  });
+
+  it('updates the sole tab stop when a pane is CSS-hidden inside an open shadow root', async () => {
+    const store = makeStore();
+    store.focusNode(asNodeId('a'));
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <FocusProvider>
+              <div
+                ref={(element) => {
+                  element?.append(host);
+                }}
+              />
+              {createPortal(
+                <Container
+                  parentId={asNodeId('z')}
+                  chrome={() => null}
+                  viewport={{ w: 200, h: 100 }}
+                />,
+                shadow,
+              )}
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const a = shadow.querySelector<HTMLElement>('[data-node="a"]')!;
+    const b = shadow.querySelector<HTMLElement>('[data-node="b"]')!;
+    expect(a.tabIndex).toBe(0);
+    a.style.display = 'none';
+    await waitFor(() => expect(b.tabIndex).toBe(0));
+    expect(a.tabIndex).toBe(-1);
+  });
+
+  it('leaves an external caret alone after it moves while selected chrome is withheld', async () => {
+    const store = makeStore();
+    const strategies = { strip: stripStrategy as never };
+    const view = (show: boolean) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={strategies}>
+          <button type="button" data-testid="first-outer">
+            First
+          </button>
+          <button type="button" data-testid="second-outer">
+            Second
+          </button>
+          <FocusProvider>{show && <div data-node="b" tabIndex={-1} />}</FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { getByTestId, rerender } = render(view(false));
+    await act(async () => getByTestId('first-outer').focus());
+    await act(async () => store.focusNode(asNodeId('b')));
+    const toolbar = getByTestId('second-outer');
+    await act(async () => toolbar.focus());
+    rerender(view(true));
+    await act(async () => {});
+    expect(document.activeElement).toBe(toolbar);
+  });
+
+  it('does not reclaim focus from a nested provider in an open shadow root', async () => {
+    const outer = makeStore();
+    const inner = makeStore();
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const { getByTestId } = render(
+      <Provider store={outer}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <FocusProvider>
+            <div data-node="a" tabIndex={-1} data-testid="outer-pane" />
+            <div
+              ref={(element) => {
+                element?.append(host);
+              }}
+            />
+            {createPortal(
+              <Context.Provider value={inner}>
+                <FocusProvider>
+                  <div data-node="a" tabIndex={-1}>
+                    <input />
+                  </div>
+                </FocusProvider>
+              </Context.Provider>,
+              shadow,
+            )}
+          </FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await act(async () => getByTestId('outer-pane').focus());
+    const input = shadow.querySelector('input')!;
+    await act(async () => input.focus());
+    await act(async () => outer.setMeta(asNodeId('b'), { title: 'Updated' }));
+    expect(shadow.activeElement).toBe(input);
+    expect(outer.focusedIdTruth).toBe(asNodeId('a'));
+  });
+
+  it.each([false, true])(
+    'consults the navigation policy before the first F6 (shift %s)',
+    (shiftKey) => {
+      const policy = vi.fn(() => null);
+      const store = makeStore(new Store({ navigationPolicy: policy }));
+      const { getByRole } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <GeometryProvider>
+              <FocusProvider>
+                <button type="button">Start cycling</button>
+                <Container
+                  parentId={asNodeId('z')}
+                  chrome={() => null}
+                  viewport={{ w: 200, h: 100 }}
+                />
+              </FocusProvider>
+            </GeometryProvider>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      fireEvent.keyDown(getByRole('button'), { key: 'F6', shiftKey });
+      expect(policy).toHaveBeenCalledWith(
+        expect.objectContaining({ from: null, intent: shiftKey ? 'cyclePrev' : 'cycleNext' }),
+      );
+      expect(store.focusedIdTruth).toBeNull();
+    },
+  );
+
   it('tracks focus between panes in the same open shadow root', async () => {
     const store = makeStore();
     const host = document.createElement('div');
@@ -836,4 +983,23 @@ describe('FocusProvider', () => {
     // a blurs, b focuses. A feedback loop would keep adding pairs.
     expect(transitions).toBe(2);
   });
+});
+
+it('accounts for scrolling around a slotted absolute containing block', () => {
+  const shell = document.createElement('div');
+  const host = shell.appendChild(document.createElement('div'));
+  const shadow = host.attachShadow({ mode: 'open' });
+  const scroller = shadow.appendChild(document.createElement('div'));
+  scroller.appendChild(document.createElement('slot'));
+  const containing = host.appendChild(document.createElement('div'));
+  const pane = containing.appendChild(document.createElement('div'));
+  pane.style.position = 'absolute';
+  Object.defineProperty(pane, 'offsetParent', { value: containing });
+  scroller.scrollLeft = 37;
+  document.body.append(shell);
+  try {
+    expect(placementScroll(pane, shell)).toEqual({ x: 37, y: 0 });
+  } finally {
+    shell.remove();
+  }
 });

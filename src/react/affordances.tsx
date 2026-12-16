@@ -476,13 +476,10 @@ interface ClickAffordanceProps {
 
 /** A `click` affordance: an empty native button, which sends one `'click'` event
  *  per press from the pointer, Enter or Space. The chrome beneath draws it. */
-function ClickAffordance({ affordance, dispatch, store, tabStop, label }: ClickAffordanceProps) {
+function ClickAffordance({ affordance, dispatch, tabStop, label }: ClickAffordanceProps) {
   const press = useCallback(() => {
-    if (!unscopedAffordanceId(affordance.id).startsWith(DESKTOP_DEPTH_PREFIX)) {
-      raiseOnPress(store, affordance);
-    }
     dispatch({ affordanceId: affordance.id, kind: 'click', payload: {} });
-  }, [dispatch, store, affordance]);
+  }, [dispatch, affordance]);
   const { rect } = affordance;
   const style: CSSProperties = {
     ...AFFORDANCE_BASE,
