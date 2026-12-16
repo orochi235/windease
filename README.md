@@ -1936,7 +1936,7 @@ with `lock.resize` does not resize, one with `lock.move` does not resize from it
 left or top edge, and a shaded window has no edges. A window's own
 `placement.resizable` overrides the config. The control boxes sit above the edges.
 
-**Overflow.** Under the default `overflow: 'scroll'`, a window at `x = -1800` is
+**Overflow.** Under the default `overflowMode: 'scroll'`, a window at `x = -1800` is
 reported as `overflow.left`, so a scrolling wrapper can reach it (see
 [When panes don't fit](#when-panes-dont-fit) for how the box makes room). `'clip'` reports nothing and
 leaves clipping to the host's CSS.
@@ -2824,7 +2824,7 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
-### Next release (3.0) — operations commit whole
+### 3.0.0 — operations commit whole
 
 Every store operation, and every `transact`, now applies completely or not at
 all, and listeners run only after it commits.
@@ -2836,7 +2836,6 @@ all, and listeners run only after it commits.
 | Partial writes surviving a throw | Nothing survives. Catch inside the transaction to keep the rest |
 | `threw` on `transaction.end` | Removed. Catch the error |
 | Reading the state from before in a `transaction.begin` listener | Take it before calling, or keep the last snapshot |
-| Catching `structural-reentrancy`, or deferring with `queueMicrotask` to avoid it | It is never thrown. Make the change in the listener |
 | A policy, `includeChild` or `ease` that changes the store | Refused with `policy-mutation`. Return an answer, and make the change from a listener |
 | `machine.send` never throwing | It throws, and takes the transition back, if the store's follow-up fails |
 | `coalesced` counting every write | It counts a transaction once for each node it changed |
@@ -2845,13 +2844,62 @@ all, and listeners run only after it commits.
 Calling `undo` or `redo` from a store listener needs `HistoryController`'s
 `equals` option, because the restore's events arrive after it returns.
 
-### Next release — read-only placement records
+### 3.0.0 — deprecated names removed
+
+All but `hints.order` were renamed in an earlier 2.x release and kept working
+until now. Nothing read `hints.order`:
+
+| Removed | Use |
+| --- | --- |
+| `overshoot: 'join'`, `joinOnOvershoot: true` (strip) | `overshoot: 'destroy'` |
+| `joinThreshold` (strip, `<Workspace>`, `arrangeWorkspace`) | `buryThreshold` |
+| `affordance.join`, `AffordanceJoin` | `affordance.bury`, `AffordanceBury` |
+| `trackJoin({ join })`, `TrackJoinInput`, `JoinState` | `trackBury({ bury })`, `TrackBuryInput`, `BuryState` |
+| `commitJoin`, `DEFAULT_JOIN_THRESHOLD` | `commitBury`, `DEFAULT_BURY_THRESHOLD` |
+| `[data-join-armed]` | `[data-bury-armed]` |
+| `overflow` (desktop config) | `overflowMode` |
+| `resize` (desktop config, `placement.resize`) | `resizable` |
+| `new Store({ chooseSuccessor })` | `successorPolicy` |
+| `new Store({ resolveNavigation })` | `navigationPolicy` |
+| `hints.order` | `order` on the node or its JSX |
+
+The functions `chooseSuccessor` and `resolveNavigation` stay; only the store
+options of those names are gone. A saved snapshot is not rewritten: rename these
+keys in its `container.config` and `placement` before loading it, or declare the
+config again afterward. A strategy config key that is no longer known is reported
+on the `layout` trace.
+
+### 3.0.0 — `LayoutItem.meta` carries `node.meta`
+
+In a strategy, `item.meta` is now the node's own metadata, as `LayoutNode.meta`
+is, and is absent when it has none. It used to be a second name for
+`item.placement`. Read placement keys from `item.placement`, and put them there
+when building items by hand:
+
+```diff
+- { id: 'legend', meta: { floating: true } }
++ { id: 'legend', placement: { floating: true } }
+```
+
+### 3.0.0 — `focusNode` refuses a hidden pane
+
+`focusNode` does nothing when the pane or any container above it is hidden. Call
+`showNode` first:
+
+```diff
++ store.showNode(id)
+  store.focusNode(id)
+```
+
+A pane registered but not yet shown still takes focus.
+
+### 3.0.0 — read-only placement records
 
 `Store.getPlacement` and a node's membership expose read-only placement
 records in TypeScript. Use `store.patchPlacement(id, patch)` for placement
 edits and `store.setPinned` or `store.unpin` to manage pins.
 
-### 2.6.0 — placement proposals, root nodes, and synchronous transactions
+### 3.0.0 — placement proposals, root nodes, and synchronous transactions
 
 To pin a child, register it and then call `store.setPinned(id, at?)`.
 `registerNode` reserves the `placement.pinned` key for the store.
@@ -2881,19 +2929,7 @@ through its transition table and notify subscribers.
 split strategy as its new optional argument. Without it, the request gets
 the ordinary layout.
 
-### 2.5.0 — `LayoutItem.meta` renamed `placement`
-
-A custom strategy reads a child's placement from `item.placement`, which now
-holds every key — `pinned`, `x`, `floating`, your own — beside the typed
-`size`, `span`, `share`, and `cell`. `item.meta` is the same object until 3.0,
-when it carries the node's own `node.meta`, as `LayoutNode.meta` does.
-
-```diff
-- if (typeof item.meta?.pinned === 'number') …
-+ if (typeof item.placement?.pinned === 'number') …
-```
-
-### Next release — Zone child wrappers in CSS flow
+### 3.0.0 — Zone child wrappers in CSS flow
 
 All Zones keep placement wrappers around declarative children, including
 flow-only Zones without a `strategyId`. The wrappers use `display: contents`
@@ -2906,24 +2942,36 @@ receives `className`. Without fitting, the frame uses `display: contents`.
 Update selectors such as `.dashboard > .dashboard-grid` to match through the
 frame, for example `.dashboard > div > .dashboard-grid`.
 
-### 2.6.0 — Declarative Container props
+### 3.0.0 — declarative Container props
 
 A `<Container>` with JSX children accepts `parentId`, `viewport`, `className`,
 and `style`. Remove strategy and gesture props from that form. To lay out
 store-managed children with those props, use `<Container chrome={...}>`
 without JSX children.
 
+### 2.5.0 — `LayoutItem.meta` renamed `placement`
+
+A custom strategy reads a child's placement from `item.placement`, which now
+holds every key — `pinned`, `x`, `floating`, your own — beside the typed
+`size`, `span`, `share`, and `cell`. `item.meta` stayed the same
+object until [3.0](#300--layoutitemmeta-carries-nodemeta).
+
+```diff
+- if (typeof item.meta?.pinned === 'number') …
++ if (typeof item.placement?.pinned === 'number') …
+```
+
 ### 2.4.0 — desktop's `overflow` and `resize` renamed
 
 Desktop's config keys now match strip and grid: `overflow` is `overflowMode`
 and `resize` is `resizable`, and a window's `placement.resize` is
-`placement.resizable`. The old names still work until 3.0; where both are set,
-the new one wins.
+`placement.resizable`. The old names worked until
+[3.0](#300--deprecated-names-removed).
 
 ### 2.3.0 — seam join renamed bury
 
 The gesture that destroys or hides a pane pushed past its floor is now called
-burying it. Every old name still works and is removed in 3.0:
+burying it. Every old name worked until [3.0](#300--deprecated-names-removed):
 
 ```diff
 - config={{ resizeMode: 'neighbor', joinOnOvershoot: true }}
@@ -2941,10 +2989,7 @@ burying it. Every old name still works and is removed in 3.0:
 - [data-join-armed]                 + [data-bury-armed]
 ```
 
-Built-in strategies set both `bury` and `join` on an affordance, and the armed
-pane and seam carry both attributes, so a custom renderer or stylesheet reading
-the old name keeps working. The handle reads `join` from a custom strategy that
-has not moved to `bury`.
+
 
 ### 2.2.0 — `placement.share` is per axis
 

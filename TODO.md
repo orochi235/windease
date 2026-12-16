@@ -255,10 +255,6 @@ for `inner.layout` (2026-11-12). Still open:
   visible. The stack draws its first tab rather than the one selected before.
   Test it as `register`, then `unregister`, in `store.lifecycle-departures.test.ts`
   (2026-12-16).
-- **`focusNode` accepts a hidden pane.** `takesFocus` in `src/store/focus/focus.ts`
-  refuses destroyed and departing nodes only, so `hideNode(a)` then `focusNode(a)`
-  leaves focus on a pane nobody can see; a blur listener that calls it does the
-  same. Refusing hidden targets would change plain calls too (2026-12-16).
 - **A zoomed scroll frame resolves a container's percentage width and height against itself.**
   Under `view.scale < 1` with a `scrollRef`, `useZoomedScrollFrame`
   (`src/react/useContainerLayout.ts`) wraps the container in a clipping frame and
@@ -286,11 +282,6 @@ for `inner.layout` (2026-11-12). Still open:
 
 ## API vocabulary
 
-- **`LayoutItem.meta` changes meaning at 3.0.** The placement bag is
-  `item.placement` now, and `meta` a deprecated alias for it
-  (`src/layout-node-adapter.ts`); in 3.0 `meta` carries `node.meta`, as
-  `LayoutNode.meta` does, and `placementOf` (`src/layout/placement-of.ts`)
-  drops its `meta` fallback (2026-11-19).
 - [ ] At 3.0, make `LayoutStrategy<TState>` require `initialState` when `undefined` does not extend `TState` (or type `layout`'s `state` as `TState | undefined` without one), so a stateful strategy that omits the seed no longer typechecks and then crashes on its first layout; fold `StatefulLayoutStrategy` into it (scour core.node-machines D71). (scour core.node-machines D71)
 - [ ] Wrap pane transfer isn't atomic: a node.moved observer that destroys the new wrapper between splitInto/stackNodes's two moves (src/store/wrap.ts moveIntoWrapper) leaves the first pane under a destroyed wrapper; fold into the atomic-command work (scour store_4 D87). (scour store_4 D87)
 

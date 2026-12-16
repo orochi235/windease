@@ -2,11 +2,11 @@ import { Meta } from '@ladle/react';
 import { DraftBanner } from './Draft.tsx';
 import { SendingFocusHome } from '../react/stories/SuccessorPolicy.stories.tsx';
 
-<Meta title="Guide/07 Customization/7.06 chooseSuccessor" />
+<Meta title="Guide/07 Customization/7.06 successorPolicy" />
 
 <DraftBanner />
 
-# `chooseSuccessor`
+# `successorPolicy`
 
 When the focused node is destroyed or hidden, the store picks a successor rather
 than dropping focus to the document.
@@ -17,7 +17,7 @@ when the tree has nobody left.
 
 ```ts
 const store = new Store({
-  chooseSuccessor: ({ store, departing, reason }) => {
+  successorPolicy: ({ store, departing, reason }) => {
     if (reason !== 'destroyed') return undefined;
     return store.getNode(HOME) ? HOME : undefined;
   },

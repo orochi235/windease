@@ -2,18 +2,18 @@ import { Meta } from '@ladle/react';
 import { DraftBanner } from './Draft.tsx';
 import { WrappingAtTheEnds } from '../react/stories/NavigationPolicy.stories.tsx';
 
-<Meta title="Guide/07 Customization/7.07 resolveNavigation" />
+<Meta title="Guide/07 Customization/7.07 navigationPolicy" />
 
 <DraftBanner />
 
-# `resolveNavigation`
+# `navigationPolicy`
 
 Replaces how a direction or intent resolves to a node. Asked **first** — ahead of
 `strategy.navigate` and the geometric search.
 
 ```ts
 const store = new Store({
-  resolveNavigation: (input) => {
+  navigationPolicy: (input) => {
     if (input.intent === 'up' || input.intent === 'down') return null;
     if (input.intent !== 'left' && input.intent !== 'right') return undefined;
     const at = ORDER.indexOf(input.from);

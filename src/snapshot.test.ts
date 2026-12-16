@@ -766,7 +766,6 @@ describe('snapshot — placement.size and hints.maxSize', () => {
       turn: 30,
       sizing: { w: 'content' },
       render: 'flow',
-      order: 2,
     };
     const store = new Store();
     store.registerNode(

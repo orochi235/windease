@@ -16,8 +16,8 @@ defer to the built-in.**
 | Policy | Where | Decides |
 | --- | --- | --- |
 | `acceptPolicy` | `<Container>`, `<Zone>`, `<Panel>` | whether a container takes a drop |
-| `chooseSuccessor` | `new Store({ … })` | who takes focus when the focused node departs |
-| `resolveNavigation` | `new Store({ … })` | how a direction resolves to a node |
+| `successorPolicy` | `new Store({ … })` | who takes focus when the focused node departs |
+| `navigationPolicy` | `new Store({ … })` | how a direction resolves to a node |
 | `collapsePolicy` | `new Store({ … })` | what an empty container does with its room |
 
 The tri-state is the whole design. A consumer who wants to change one case does

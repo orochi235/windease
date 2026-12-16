@@ -306,7 +306,8 @@ methods:
   inside one. It commits whole or not at all; see [Transactions](#transactions).
 - `showNode` / `hideNode` — lifecycle transitions. Hidden children are
   excluded from layout.
-- `focusNode` / `blurAll` — single-focus invariant enforced.
+- `focusNode` / `blurAll` — single-focus invariant enforced. `focusNode` does
+  nothing for a pane that is hidden or inside a hidden container.
 - `raise(id)` — move a child last in its parent's `childOrder`, around pins;
   in a flow parent, write its placement `rank` instead and leave the order
   alone. Gated by the parent's `arrange`, and a no-op on the child already on
@@ -430,9 +431,8 @@ attached.
 `items` are `LayoutItem`s, projected from each child by `nodeToLayoutItem`.
 The whole `membership.placement` bag lands in `item.placement`, its reserved
 keys typed (`size`, `span`, `share`, `cell`) and every other key, `pinned` or
-your own, beside them. `item.meta` is the same object under its old name,
-deprecated: in 3.0 it carries the node's own `node.meta`, as `LayoutNode.meta`
-already does. Both entry points —
+your own, beside them. `item.meta` is the node's own `node.meta`, as
+`LayoutNode.meta` is. Both entry points —
 `runStrategyForContainer(store, parentId, viewport, strategy, state)` and the
 React `useContainerLayout` — feed strategies through that adapter. The exported
 `LayoutNode` shape is a separate projection (`nodeToLayoutNode`) that no

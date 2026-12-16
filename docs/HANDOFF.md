@@ -17,6 +17,15 @@ areas off.
 **Tasks 4–11 are done** on the branch `transactions` (worktree `.worktrees/transactions`), except turning the scour areas
 back on and cutting 3.0.0. `onto test` passed there on the last commit.
 
+**Where it stands (2026-12-16, later session, stopped at the usage limit):** items 1-3 below are written and committed
+on `transactions`: 2.6.0 folded into 3.0.0 (version files, CHANGELOG, README), deprecated names dropped, `item.meta` is
+`node.meta`, `focusNode` refuses hidden panes (`src/store.focus-hidden.test.ts`, the one test file run, passes). **The
+suite has not passed on this work:** the only `onto test` failed its typecheck at `src/snapshot.test.ts:769`
+(`hints.order`), fixed since but not rechecked, so no other test has run. Left: `onto test` (do not pipe it through
+`tail`, which hides its exit code), fix what it finds, then the rest of item 4. Found, not done: TODO "API vocabulary"
+marks one more breaking change for 3.0, `LayoutStrategy` requiring `initialState` (scour core.node-machines D71); Mike
+has not said whether it goes in.
+
 **Mike, 2026-12-16, on what was open:** "fold into 3.0. drop the deprecated stuff. you decide on 3. pick whatever is
 cleanest". So, on the branch, in order:
 

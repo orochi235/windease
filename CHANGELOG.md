@@ -6,16 +6,27 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
-## Unreleased
+## 3.0.0
 
 ### Breaking changes
 
+- The names deprecated in 2.x are gone: `join` and its relatives (now
+  `bury`), desktop's `overflow` and `resize`, the `chooseSuccessor` and
+  `resolveNavigation` store options, and `hints.order`. See
+  [what replaces each](README.md#300--deprecated-names-removed).
+- `LayoutItem.meta` carries the node's own `node.meta`. It was a second name for
+  `placement`. See
+  [the migration note](README.md#300--layoutitemmeta-carries-nodemeta).
+- `focusNode` does nothing for a pane that is hidden, or inside a hidden one, as
+  it already did for a destroyed one. Show the pane first. Sending `focus` to its
+  machine is taken back, and a snapshot that names a hidden pane as focused loads
+  with nothing focused.
 - Every store operation commits whole or is undone whole, `transact` included, and
   listeners run only after it commits, in the order the changes were made. A
   listener can change the store freely but can no longer interrupt an operation.
-  `structural-reentrancy` and `threw` on `transaction.end` are gone; policies may
+  `threw` on `transaction.end` is gone, and policies may
   not change the store. See the
-  [migration table](README.md#next-release-30--operations-commit-whole).
+  [migration table](README.md#300--operations-commit-whole).
 - Store placement records are read-only in TypeScript. Use `patchPlacement`,
   `setPinned`, or `unpin` to change them.
 - Navigation policies receive `from: NodeId | null` so they can accept or refuse
@@ -33,15 +44,31 @@ section below.
 - CSS-flow Zones keep a placement wrapper around every declarative pane so
   switching to a strategy preserves mounted content. Replace direct-child
   selectors such as `> .windease-panel` and `> .windease-zone` as described in
-  the [migration notes](README.md#next-release--zone-child-wrappers-in-css-flow).
+  the [migration notes](README.md#300--zone-child-wrappers-in-css-flow).
 - Store-driven Containers always have a frame div around the element that
   receives `className`. Direct-child selectors must match through that frame.
-  See the [migration notes](README.md#next-release--zone-child-wrappers-in-css-flow).
+  See the [migration notes](README.md#300--zone-child-wrappers-in-css-flow).
 - TypeScript requires `strategyId` on `Zone` unless `hints.render` is explicitly
   `'flow'`.
-- Gesture undo adapters must run synchronously and return no value.
+- Gesture undo adapters, gesture commits and history restore callbacks must finish
+  synchronously and return no value. Undo and redo are unavailable while a history
+  transaction is open.
+- `transact` and `withLocksSuspended` require synchronous callbacks. Await before
+  starting either operation.
+- `Machine.state` is read-only. Use `send` to change it.
+- [Declarative `Container` props](README.md#300--declarative-container-props) now
+  match the props that form uses. Nested presets inherit its `parentId`.
 - Preset panes require a strategy before declaring container configuration or
   children. Item templates still accept container defaults for data children.
+
+- `createNode` requires `parentId` when a placement is supplied. Call
+  `store.setPinned` after registering a child to hold it at an index.
+- Custom strategy affordance handlers return placement patches for the host
+  to apply. Controlled placement proposals never appear in store events.
+- Machine subscribers receive nested transitions in the order they were
+  accepted. A nested `send` returns before its subscribers run.
+- `runStrategyForContainer` takes an optional split strategy to project a
+  split's panes. Without that strategy a split request returns the ordinary layout.
 
 ### Added
 
@@ -52,6 +79,46 @@ section below.
 
 - Custom drop resolvers receive `descending` for reversed screen axes. Pass it
   to `resolveDropIntent` to keep insertion seams aligned in mirrored layouts.
+
+- `MoveOptions.arrivalPlacement` lets a move write destination placement before
+  the destination strategy runs its arrival hook. Cell drops use it to publish
+  the destination cell alongside the move. `reorderInParent` applies it too.
+
+- Grid layouts accept `flow: 'column'` to fill down each column before moving
+  right. The Windows 8 Start screen story uses it with four fixed rows.
+
+- `Store.removeContainer` removes an empty node's container capability, and
+  `Store.setKind` updates its kind. Panels use the first when their `container`
+  prop is removed, and a Zone's `kind` prop updates its store record.
+- `<Zone>` accepts `allowsPinning`, `autoPrune`, and `autoUnsplit`.
+  `<Panel kind>` sets the registered kind used by drop policies and chrome.
+
+- **`Gesture` and `useGesture` are public**, so a seam drawn by a function
+  passed to `affordances` runs the same drag lifecycle as the built-in handle:
+  begin under a lock check, arm a target, then commit as one undo step or
+  cancel. `watchRelease` and `cancelOnEscape`, the window bindings the
+  built-in handles use, are exported beside them, and the renderer's args
+  carry `onArm`, which marks the armed pane `data-bury-armed`. The **Custom seam** story
+  closes a pane with a seam the story draws itself. See the README's
+  "Drawing your own seam".
+
+### Changed
+
+- Floating window and drag-band `rect.z` values now increase in window order.
+  Top-layer windows stay above all ordinary windows.
+- Sparse grid resize checks skip fully empty rows below the occupied cells.
+- React presets keep their panes mounted across Zone layout mode changes,
+  reconcile strategy changes, and apply deferred pins when a parent unlocks.
+- Preset focus geometry follows moving and scrolling containers and excludes
+  withheld and unrendered panes. React node hooks also support server rendering.
+- Imperative Zone children report their natural sizes and disappear under the
+  drag overlay, just like declarative panes.
+- Presets retain pane content when fit or content sizing is enabled. Panels
+  can become containers on an existing mount, and memoized siblings keep
+  their declared order.
+- Zone titles render with the default preset. Preset panes can raise on click,
+  show their current accessible names, and draw at their declared rotation.
+  Imperative Zone panes participate in keyboard focus.
 
 ### Fixed
 
@@ -66,7 +133,7 @@ section below.
 - Splits reject destroyed wrap targets and check the sizes that docking
   restores. Replacement slots inherit tab selection and zoom through
   aliased or wrapped strategies.
-- Nested animation ticks advance the turn whose easing callback invoked them.
+
 - Moving declarative options between flat and nested wrappers preserves live
   track sizes. Headless callers can supply the wrapper's `ReconcileInnerOptions`
   to `reconcileContainerConfig`.
@@ -135,14 +202,13 @@ section below.
 - Drag targets use geometry from the pointer's document, reject hits outside
   paint-containment clips, and release a standalone drag on window blur.
   Hidden targets stop edge scrolling.
-- Moves, stacks, and splits recheck drop admission after transaction observers.
+
 - Assigned pagers check capacity on the current child's own page during a
   reorder. The strategy `canAccept` context includes an optional `reorder` flag.
   Wrap previews account for floating size and placement, resize locks, and
   controlled outer orders. Collapse policies evaluate tear admission at the
   current pointer.
-- Canceling a drag as a drop transaction opens prevents the pending write.
-  Tear previews and commits use measured content extents. Drop acceptance
+- Tear previews and commits use measured content extents. Drop acceptance
   callbacks receive read-only layout inputs.
 - Keyboard move previews account for source-group pruning. Pending moves expire
   when source order, pin routing, or pane visibility changes.
@@ -150,17 +216,13 @@ section below.
   projections distinguish temporary slots from similarly named departing panes.
 - Layout hosts use default strategy options when a container holds a scalar
   config and report the mismatch once per config change.
-- Store moves honor locks acquired during release, and reordering a pinned
+- Reordering a pinned
   grid pane and clearing its cell undo together. Reasserting a pin keeps
   notifications for the rest of the reorder.
 - Stack tabs retain explicit selections made during registration, wrapping,
   and move claiming. Automatic fallback handles tabs removed while hiding,
   a source that becomes a stack during a batch move, and splits that should
   become the newly selected tab.
-- Zone teardown and pane removal finish when a rehome or automatic group
-  promotion loses its destination during release.
-- Focus handoff handles panes reopened or destroyed by callbacks and panes
-  moved into another hidden group.
 
 - In a flow container whose config sets `raise`, a raise no longer moves the
   pane to the end of `childOrder`; it writes the pane's placement `rank`, and
@@ -275,8 +337,7 @@ section below.
 - Grid previews account for departing groups and refresh when displacement
   priorities or ancestor locks change. CSS flow keeps dormant strategy commands
   and arrival hooks inactive.
-- Seam resizes use live layout inputs and respect placement owners and locks
-  installed when their transaction begins.
+- Seam resizes use live layout inputs.
 
 - Split-drop previews use the geometry of the configured incoming wrapper.
 
@@ -287,11 +348,9 @@ section below.
   split drops finish filling the wrapper under the permission decision made
   before the split.
 
-- Splitting a pane out of its own group keeps the validated target alive if a listener enables auto-pruning during wrapper registration.
-
 - Strict splits keep the parent strip’s sizing mode when checking pane floors.
   They account for overlap, step rounding, and panes that collapse or are
-  hidden. Wrapping preserves tab and zoom changes made by departure listeners.
+  hidden.
 
 - Sending focus or hide events directly to a registered node's machines now keeps the Store's focused pane and active tab in sync.
 
@@ -355,27 +414,21 @@ section below.
   coordinate. Raising a tile keeps neighboring panes in the tiled layout.
 - Grid previews and drops share the same pin and hidden-gap rules. Gesture
   delivery drops stale previews and preserves equivalent reentrant offers.
-- Strict splits validate each pane's constraints against its actual slot and
-  recheck after transaction-begin listeners run.
+- Strict splits validate each pane's constraints against its actual slot.
 - Nested lifecycle transitions update the Store within the transaction that
-  sends them. Stacking refuses a destination replaced during transaction begin.
+  sends them.
 
 - Batch moves apply `arrivalPlacement` to every moved pane before arrival
   hooks run. Supplying a cell places every pane in the batch on that cell.
 - Moves and reorders report the live slots and settle destination pins
-  before observers run. A move keeps the active tab if a listener hides
-  the arriving pane, and a nested grid reorder retains its new cell.
+  before listeners run.
 - Stack fallback follows the visible selection when the configured tab is
-  stale and applies to the original stack when a hide listener moves the tab.
+  stale.
   Rejected wrappers leave the prior selection intact.
 - Automatic unsplit keeps the surviving pane in its group when the parent
   that would receive it has been destroyed.
-- Tab-activation and container-lock changes reach observers even when a
-  listener edits other settings. Structural callbacks cannot add a container
-  capability, and state writes expire when the installed strategy changes.
-- Focus-triggered raises keep the selected pane visible. Focus succession
-  retries when a candidate disappears and preserves a pane moved out of a
-  hiding group by its blur listener.
+- Container state writes expire when the installed strategy changes.
+- Focus-triggered raises keep the selected pane visible.
 - Unsplit restores a survivor’s inherited slot and pin before publication.
 - Stacking into an existing stack revalidates the source, and a failed
   animation frame leaves any newer turn frame in place.
@@ -385,7 +438,7 @@ section below.
   and geometry errors. Hidden panes cannot claim a drag.
 - Hidden drop targets yield overlapping surfaces, wrappers expose inherited
   sizing to drop policies, and tears recheck acceptance before moving a tab.
-- Docking rechecks admission and preserves tab selection set by move observers.
+- Docking rechecks admission.
   A failing controlled-order callback leaves the drop cleanly cancelled.
 - Controlled drops report the child order after pruning or unsplitting groups.
   A registered drop intent resolver controls whether the drop uses a seam.
@@ -402,8 +455,7 @@ section below.
   siblings. Strict splits preserve the target’s measured width and transfer
   an implicitly selected tab to its replacement.
 - Wrapping a floating pane leaves a newly installed strategy’s state alone.
-- Immediate turn retargets win over ticks fired by transaction observers.
-  Nested ticks can advance other turns without reentering an easing callback.
+
 - Tear and dock validate live strategy installations and use current content
   measurements and sizes. Same-parent docking retains the floating position.
   Wrapping preserves slots stored entirely in strategy state.
@@ -416,20 +468,17 @@ section below.
 - Collapse policies read the projected child order. Drops preserve controlled
   ancestors, and strict grid drops require a fitting cell for existing panes.
 - Wraps preserve explicitly selected tabs and discard invalid provisional
-  groups before moving panes. Focus events stay ordered across reentrant
-  transactions, and a rehome can finish if its destination is destroyed.
+  groups before moving panes.
 - Split docks size a new tab wrapper from the pane's restored docked hints.
 - Floating and docking recheck current container state and use measured items
   when seeding placement. Docking carries a newer explicit resize with the pane.
-- A float completes when its observers add locks during that move. Docking
-  clears saved positions even when the source is arrange-locked.
+- Docking clears saved positions even when the source is arrange-locked.
 
 - Desktop windows sit above the icon layer's resize handles. Window
   `rect.z` starts at 2 or higher when the desktop passes through icon handles.
 - Desktop resizes preserve move-locked cascade positions. Title drags honor
   current move permissions, and depth controls leave shelf icons in place.
-- Reentrant Store listeners preserve the live focus handoff and lifecycle event
-  order. A destroyed container rejects new child registrations.
+- A destroyed container rejects new child registrations.
 - DesktopConfig and FloatingConfig accept nested options for their wrapped strategies.
 - Declarative config changes preserve removed wrapper settings and detect
   changed regular expressions. Strategy reducers receive their declared
@@ -477,16 +526,12 @@ section below.
   still support a variable axis.
 - Container hosts refresh activity-filtered layouts, clear pointers on
   teardown, and leave pointer measurement to the DOM binding.
-- Seam changes discard proposals when their strategy is replaced during
-  transaction begin. Landing seeds state and assigns pages from the host's
+- Landing seeds state and assigns pages from the host's
   filtered residents. Detached hosts ignore late window raises.
-- Move history keeps listener-enabled pruning with the move, and moves
-  refuse a target destroyed by a release listener. Stack arrivals preserve
-  a listener's tab selection, and departures remember the visible source tab.
+- Stack departures remember the visible source tab.
   Aliased stacks apply fallback, and promoted survivors keep their old slot's
   selection.
-- Superseded reorders retain newer placement, and pins are installed before
-  reorder listeners run.
+- Pins are installed before reorder listeners run.
 - Container hosts compare repeated measurements by value and ignore affordance
   dispatch after destruction. Unmounted React gestures become inactive.
 - Keyboard moves recheck hidden destinations and current permissions. Floating
@@ -565,180 +610,20 @@ section below.
   `LayoutEvent.payload.rawPoint` before the pointer is adjusted to the track.
   Floating windows preserve the pointer's grab position when leaving a fill.
 
-## 2.6.0
-
 - Workspace seams that size the same root share their resize limits and locks.
   A visible neighbor keeps its seam even when another neighbor is hidden.
 
-- `Machine.state` is read-only. See [Breaking changes](README.md#breaking-changes).
-- Gesture commits and history restore callbacks must finish synchronously.
-  Undo and redo are unavailable while a history transaction is open.
-- History restore types reject callbacks that return promises.
-
-- `MoveOptions.arrivalPlacement` lets a move write destination placement before
-  the destination strategy runs its arrival hook. Cell drops use it to publish
-  the destination cell alongside the move.
-- `reorderInParent` also applies `arrivalPlacement` when supplied.
 - A move within the same container emits `node.reordered` when the index
   changes and keeps the pane's transit state idle.
-- Store observers see complete registrations, preserve a synchronous focus
-  redirect, and respect locks set at the start of a move or unregister.
+- Store listeners see complete registrations.
 
-### Drag input fixes
-
-- Custom affordance renderers can use `clipHitArea` to keep padded hit targets
-  off sticky panes. Reveal handles keep their visible grips accessible and
-  check live workspace resize locks before opening a root.
-
-- Controlled insert proposals include `ChildOrderChange.clearsCell` when the
-  host needs to release a pane’s fixed grid cell alongside its new order.
-- Reveal handles use the current threshold on release, and frozen panes keep
-  their hit targets clear of padded seams. Keyboard navigation follows current
-  pane positions and preserves focus inside shadow roots.
-
-- Dragging follows the pointer that began the gesture, cleans up input guards
-  on cancellation, and keeps the final release position. Touch-scroll grips
-  leave scrolling enabled, nested grips keep their own gestures, and custom
-  grips suppress browser-native dragging inside the handle.
-- Drop targets follow replaced elements and use geometry from before the
-  preview, adjusted as the container scrolls. Stack tabs reflect the pane
-  actually shown, including when another pane is hidden or zoomed.
-- Dragging keeps scrolling when the pointer passes a scroll edge, and split
-  previews use the pane at the pointer after scrolling. Wrapped flow layouts
-  use the row or column under the pointer. Structural drops target the top
-  pane, and insertion previews and controlled moves preserve pinned slots.
-- A pane wrapped by a split drop keeps its size constraints, matching the
-  preview. Touch drags suppress scrolling even when child chrome consumes
-  the touch move.
-- Insertion hit-testing follows pane resizes during a live preview. Grid cell
-  targeting and preview cursors follow turned containers.
-
-### Strip fixes
-
-- Stepped strips distribute rounding within pane limits and keep a seam's
-  grab offset. Overlap mode spends the configured gaps before overlapping
-  panes and reports the full protruding extent. A narrow pane keeps its full
-  width visible without changing the peek of wider panes.
-- A neighbor seam can hold a resize-locked pane at its current rendered
-  extent while resizing the unlocked panes on either side of the seam.
-- Strip layouts keep turned panes within their slots and leave reveal
-  handles reachable in narrow, empty rows.
-- In overlap strips, resize seams expose their offset along the row in
-  `aria-valuenow`, `aria-valuemin`, and `aria-valuemax`. Home, End, and
-  overshoot use the same positions as pointer drags.
-- Warp layouts keep sticky seams with their panes, preserve turn and
-  collapse metadata, and convert gesture and drop coordinates to the
-  layout's own space. Tilt leaves scroll overflow beyond the near edge
-  at its normal size.
-
-### Layout fixes
-
-- Strategy config specifications accept `'number >= 1'` for bounded
-  numeric options. Column uses it to diagnose invalid fixed counts while
-  leaving its automatic column layout available.
-
-
-- Desktop title controls fit beside bottom resize corners on short windows.
-  Composite config diagnostics follow class-backed inner options.
-- Desktop gestures accumulate through throttled publication and preserve
-  move-locked cascade positions. Shaded icon fallbacks keep their display mode.
-- Drop acceptance accounts for dissolving groups. Tear-enabled stack wraps
-  clear former floating placement and restore the pane's saved size.
-- Tilted windows stay under their resize corner and remain recoverable
-  above the desktop. Swell keeps strip dividers under the pointer, and
-  warped strips preserve zoom and capacity limits for keyboard focus.
-- Desktop resizing keeps the opposite edge anchored and uses the visible
-  cascade position when shaded windows share the desktop. Minimized icons
-  keep their assigned cells and get a visible restore control in a strip.
-- Layout strategies can declare rectangle channel keys with `channelRects`.
-  Desktop mirroring and warp map those keys with the placements, including
-  stack band and tab coordinates.
-
-- Floating panes keep their position when hidden and release it when removed
-  or moved to another container.
-- Justified packing respects `overflowMode: 'unplaced'` and reports items in
-  rows beyond the available height as unplaced.
-- Desktop title bands can include a `depth` control that sends the front
-  window in its layer to the back or brings another window to the front.
-- Desktop `resizable` accepts a list of the resize edges and corners to show.
-- `ownStrategy` reports an error when a preset does not name a packing strategy.
-- Paged layouts preserve child order across flowed pages, keep assigned drop
-  previews on the shown page, and pass page-local coordinates to the wrapped
-  strategy. Batch arrivals use the page displayed before those panes arrived.
-- Packing strategies fall back to usable preferred sizes, and pocket spill
-  honors the selected overflow mode. Wrapped strategies report conflicting
-  configuration keys.
-- Paged layouts keep sticky headings below the top bar, expose hidden panes'
-  reveal handles through wrappers, and place floated panes on the shown page.
-  A nested page switcher uses an `inner:` prefix when its ID would collide.
-- Grid preset scenarios use their actual nested pane sizes. The Windows
-  Start and Grafana presets scroll when their layouts grow. Pixel pages keep
-  five rows, let full-page icons reorder, and show the intended widget in
-  the fragmented page's picker. Scenario runs preserve explicit null state.
-- Pixel icons retain their cell positions and only widgets resize. Grafana
-  headings keep their full width and panel moves refuse clipped cells. The
-  Launchpad scenarios follow the saved page, dock icons keep their colors,
-  and ANSI modifier names distinguish the left and right keys. Windows 8
-  tiles can resize, and Periodic Table elements can move into empty cells.
-- The Explorer pack preset shows file names that wrap to match their tile heights.
-
-### Split fixes
-
-- Strict splits check retained spacing, existing panes, the configured strip
-  axis and grid cells. New panes keep the requested minimum size.
-- Split wrappers inherit the original pane's grid placement and selected tab
-  slot. Flattened panes keep their supplied order around pins, and unsplitting
-  restores the survivor's outer slot without carrying over inner resize state.
-- A one-row split at a root uses direction `x`. Two-axis requests for that
-  shape are refused before creating an empty column.
-- Saved placements keep independent nested values. Indexed grafts keep the
-  saved cell and lock, and legacy split snapshots retain direction, gutter
-  spacing, and the translated slots of their pinned panes.
-- Loading a snapshot in place records one history step. Indexed grafts
-  recheck IDs and locks after transaction listeners run and respect registration
-  callbacks. Snapshots preserve saved pin slots and migrated split limits and locks.
-- Flat migrations keep all saved visible panes in strict splits. Loading a
-  snapshot skips the remaining children of a parent rejected by a callback.
-- Snapshots copy nested data, keep stable tree order, and check focus before
-  replacing a store. Hydration also restores unlisted roots before their children.
-- Older snapshots retain vertical stacks, binary split capacity, and nested
-  split layouts whose saved state omitted hidden panes. Grafts preserve saved
-  IDs and respect the destination's pin rules. Standalone restores ignore
-  legacy parent-relative locks.
-
-### Added
-
-- Grid layouts accept `flow: 'column'` to fill down each column before moving
-  right. The Windows 8 Start screen story uses it with four fixed rows.
-
-- `Store.removeContainer` removes an empty node's container capability, and
-  `Store.setKind` updates its kind. Panels use the first when their `container`
-  prop is removed, and a Zone's `kind` prop updates its store record.
-- `<Zone>` accepts `allowsPinning`, `autoPrune`, and `autoUnsplit`.
-  `<Panel kind>` sets the registered kind used by drop policies and chrome.
-
-- **`Gesture` and `useGesture` are public**, so a seam drawn by a function
-  passed to `affordances` runs the same drag lifecycle as the built-in handle:
-  begin under a lock check, arm a target, then commit as one undo step or
-  cancel. `watchRelease` and `cancelOnEscape`, the window bindings the
-  built-in handles use, are exported beside them, and the renderer's args
-  carry `onArm`, which marks the armed pane `data-bury-armed`. The **Custom seam** story
-  closes a pane with a seam the story draws itself. See the README's
-  "Drawing your own seam".
-
-### Fixed
-
-- Moves and removal cascades reject structural mutations from synchronous
-  listeners. Defer those edits to a microtask. Unregistering an already
+- Unregistering an already
   destroyed node clears its subtree, and registering a destroyed node
   reports an error.
-- Focus follows synchronous listener redirects, preserves a pane reopened
-  during a hide, and handles empty node IDs. Reorders only announce a pane
+- Focus handles empty node IDs. Reorders only announce a pane
   when its position changes.
-- Focus succession rechecks the next pane after blur and follows the tab
+- Focus succession follows the tab
   shown in its stack. Pinning policy changes emit after clearing old pins.
-- **Breaking**: `transact` and `withLocksSuspended` require synchronous
-  callbacks. Await before starting either operation.
 
 - The desktop stories preserve window state when changing minimization and
   consume wheel gestures inside pan mode. Custom grips track one primary
@@ -876,42 +761,6 @@ section below.
   unplaced targets. Focus succession follows the shown stack pane and can
   land on a visible, empty focusable container.
 
-### Changed
-
-- Floating window and drag-band `rect.z` values now increase in window order.
-  Top-layer windows stay above all ordinary windows.
-- Sparse grid resize checks skip fully empty rows below the occupied cells.
-- React presets keep their panes mounted across Zone layout mode changes,
-  reconcile strategy changes, and apply deferred pins when a parent unlocks.
-- Preset focus geometry follows moving and scrolling containers and excludes
-  withheld and unrendered panes. React node hooks also support server rendering.
-- Imperative Zone children report their natural sizes and disappear under the
-  drag overlay, just like declarative panes.
-- Presets retain pane content when fit or content sizing is enabled. Panels
-  can become containers on an existing mount, and memoized siblings keep
-  their declared order.
-- Zone titles render with the default preset. Preset panes can raise on click,
-  show their current accessible names, and draw at their declared rotation.
-  Imperative Zone panes participate in keyboard focus.
-- **Breaking**: [Declarative `Container` props](README.md#260--declarative-container-props)
-  now match the props that form uses. Nested presets inherit its `parentId`.
-
-### Breaking changes
-
-Migration steps are under [2.6.0 in Breaking changes](README.md#260--placement-proposals-root-nodes-and-synchronous-transactions).
-
-- `createNode` requires `parentId` when a placement is supplied. Call
-  `store.setPinned` after registering a child to hold it at an index.
-- Custom strategy affordance handlers return placement patches for the host
-  to apply. Controlled placement proposals never appear in store events.
-- Machine subscribers receive nested transitions in the order they were
-  accepted. A nested `send` returns before its subscribers run.
-- `runStrategyForContainer` takes an optional split strategy to project a
-  split's panes. Without that strategy a split request returns the ordinary layout.
-
-
-### Fixed
-
 - Container hosts refresh immediately after strategy changes and release
   their pointer, scroll, sizing, and placement bindings during teardown.
 - Affordance dispatch reads the same pointer and child data as layout.
@@ -927,6 +776,125 @@ Migration steps are under [2.6.0 in Breaking changes](README.md#260--placement-p
 - Presets register once React commits them, so an abandoned render leaves no
   panes behind and a retry uses its own props. Scrolling Zone and Panel presets
   measure their outer viewport, keeping the inner overflow extent stable.
+
+### Drag input fixes
+
+- Custom affordance renderers can use `clipHitArea` to keep padded hit targets
+  off sticky panes. Reveal handles keep their visible grips accessible and
+  check live workspace resize locks before opening a root.
+
+- Controlled insert proposals include `ChildOrderChange.clearsCell` when the
+  host needs to release a pane’s fixed grid cell alongside its new order.
+- Reveal handles use the current threshold on release, and frozen panes keep
+  their hit targets clear of padded seams. Keyboard navigation follows current
+  pane positions and preserves focus inside shadow roots.
+
+- Dragging follows the pointer that began the gesture, cleans up input guards
+  on cancellation, and keeps the final release position. Touch-scroll grips
+  leave scrolling enabled, nested grips keep their own gestures, and custom
+  grips suppress browser-native dragging inside the handle.
+- Drop targets follow replaced elements and use geometry from before the
+  preview, adjusted as the container scrolls. Stack tabs reflect the pane
+  actually shown, including when another pane is hidden or zoomed.
+- Dragging keeps scrolling when the pointer passes a scroll edge, and split
+  previews use the pane at the pointer after scrolling. Wrapped flow layouts
+  use the row or column under the pointer. Structural drops target the top
+  pane, and insertion previews and controlled moves preserve pinned slots.
+- A pane wrapped by a split drop keeps its size constraints, matching the
+  preview. Touch drags suppress scrolling even when child chrome consumes
+  the touch move.
+- Insertion hit-testing follows pane resizes during a live preview. Grid cell
+  targeting and preview cursors follow turned containers.
+
+### Strip fixes
+
+- Stepped strips distribute rounding within pane limits and keep a seam's
+  grab offset. Overlap mode spends the configured gaps before overlapping
+  panes and reports the full protruding extent. A narrow pane keeps its full
+  width visible without changing the peek of wider panes.
+- A neighbor seam can hold a resize-locked pane at its current rendered
+  extent while resizing the unlocked panes on either side of the seam.
+- Strip layouts keep turned panes within their slots and leave reveal
+  handles reachable in narrow, empty rows.
+- In overlap strips, resize seams expose their offset along the row in
+  `aria-valuenow`, `aria-valuemin`, and `aria-valuemax`. Home, End, and
+  overshoot use the same positions as pointer drags.
+- Warp layouts keep sticky seams with their panes, preserve turn and
+  collapse metadata, and convert gesture and drop coordinates to the
+  layout's own space. Tilt leaves scroll overflow beyond the near edge
+  at its normal size.
+
+### Layout fixes
+
+- Strategy config specifications accept `'number >= 1'` for bounded
+  numeric options. Column uses it to diagnose invalid fixed counts while
+  leaving its automatic column layout available.
+
+- Desktop title controls fit beside bottom resize corners on short windows.
+  Composite config diagnostics follow class-backed inner options.
+- Desktop gestures accumulate through throttled publication and preserve
+  move-locked cascade positions. Shaded icon fallbacks keep their display mode.
+- Drop acceptance accounts for dissolving groups. Tear-enabled stack wraps
+  clear former floating placement and restore the pane's saved size.
+- Tilted windows stay under their resize corner and remain recoverable
+  above the desktop. Swell keeps strip dividers under the pointer, and
+  warped strips preserve zoom and capacity limits for keyboard focus.
+- Desktop resizing keeps the opposite edge anchored and uses the visible
+  cascade position when shaded windows share the desktop. Minimized icons
+  keep their assigned cells and get a visible restore control in a strip.
+- Layout strategies can declare rectangle channel keys with `channelRects`.
+  Desktop mirroring and warp map those keys with the placements, including
+  stack band and tab coordinates.
+
+- Floating panes keep their position when hidden and release it when removed
+  or moved to another container.
+- Justified packing respects `overflowMode: 'unplaced'` and reports items in
+  rows beyond the available height as unplaced.
+- Desktop title bands can include a `depth` control that sends the front
+  window in its layer to the back or brings another window to the front.
+- Desktop `resizable` accepts a list of the resize edges and corners to show.
+- `ownStrategy` reports an error when a preset does not name a packing strategy.
+- Paged layouts preserve child order across flowed pages, keep assigned drop
+  previews on the shown page, and pass page-local coordinates to the wrapped
+  strategy. Batch arrivals use the page displayed before those panes arrived.
+- Packing strategies fall back to usable preferred sizes, and pocket spill
+  honors the selected overflow mode. Wrapped strategies report conflicting
+  configuration keys.
+- Paged layouts keep sticky headings below the top bar, expose hidden panes'
+  reveal handles through wrappers, and place floated panes on the shown page.
+  A nested page switcher uses an `inner:` prefix when its ID would collide.
+- Grid preset scenarios use their actual nested pane sizes. The Windows
+  Start and Grafana presets scroll when their layouts grow. Pixel pages keep
+  five rows, let full-page icons reorder, and show the intended widget in
+  the fragmented page's picker. Scenario runs preserve explicit null state.
+- Pixel icons retain their cell positions and only widgets resize. Grafana
+  headings keep their full width and panel moves refuse clipped cells. The
+  Launchpad scenarios follow the saved page, dock icons keep their colors,
+  and ANSI modifier names distinguish the left and right keys. Windows 8
+  tiles can resize, and Periodic Table elements can move into empty cells.
+- The Explorer pack preset shows file names that wrap to match their tile heights.
+
+### Split fixes
+
+- Strict splits check retained spacing, existing panes, the configured strip
+  axis and grid cells. New panes keep the requested minimum size.
+- Split wrappers inherit the original pane's grid placement and selected tab
+  slot. Flattened panes keep their supplied order around pins, and unsplitting
+  restores the survivor's outer slot without carrying over inner resize state.
+- A one-row split at a root uses direction `x`. Two-axis requests for that
+  shape are refused before creating an empty column.
+- Saved placements keep independent nested values. Indexed grafts keep the
+  saved cell and lock, and legacy split snapshots retain direction, gutter
+  spacing, and the translated slots of their pinned panes.
+- Loading a snapshot in place records one history step. Snapshots preserve saved pin slots and migrated split limits and locks.
+- Flat migrations keep all saved visible panes in strict splits. Loading a
+  snapshot skips the remaining children of a parent rejected by a callback.
+- Snapshots copy nested data, keep stable tree order, and check focus before
+  replacing a store. Hydration also restores unlisted roots before their children.
+- Older snapshots retain vertical stacks, binary split capacity, and nested
+  split layouts whose saved state omitted hidden panes. Grafts preserve saved
+  IDs and respect the destination's pin rules. Standalone restores ignore
+  legacy parent-relative locks.
 
 ## 2.5.0
 
