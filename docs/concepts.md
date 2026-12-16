@@ -133,7 +133,9 @@ Two paths for free-form data on a node; lifetimes differ:
   raise writes `rank` instead, one above the highest sibling's, and leaves
   `childOrder` alone. Higher paints on top; unranked children count as 0, and
   ties paint in `childOrder`. `<Container>` and the presets turn it into each
-  flow pane's `z-index`. No strategy reads it, and a placed parent ignores it.
+  flow pane's `z-index`, numbered from 0 over the visible panes. Ranks only
+  grow and are never renumbered, since the `z-index` is dense regardless
+  (ruled 2026-12-15). No strategy reads it, and a placed parent ignores it.
 - `span: { cols?, rows? }` — fixed **cell-count** extent honored by `grid`
   only. Kept separate from `size` (pixels) rather than reusing it, so the
   same key doesn't mean two different units depending on which strategy the
@@ -313,7 +315,7 @@ methods:
   ancestor in it, in the same transaction. The child's own `lock.move` does
   not gate it: that lock holds a node's position, not its stacking rank. A
   child pinned in a placed parent holds its rank; in a flow parent the pin
-  holds its slot and the raise still ranks it.
+  holds its slot and the raise still ranks it (ruled 2026-12-15).
 
 Selectors: `getNode`, `getChildren`, `getParent`, `getAncestors`, `getRoot`,
 `isContainer`, `isMember`, `canFocus`, `getContainerView`. All three
