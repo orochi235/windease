@@ -43,6 +43,49 @@ function host(store: Store): ContainerHost {
 }
 
 describe('ContainerHost', () => {
+  it('shows the new layout to a store listener registered before the host', () => {
+    const s = build();
+    const pane = asNodeId('p1');
+    let h: ContainerHost | undefined;
+    const heights: (number | undefined)[] = [];
+    s.events.on('node.placementChanged', () => {
+      heights.push(h?.layout().placements.get(pane)?.h);
+    });
+    h = host(s);
+    const before = h.layout().placements.get(pane)?.h;
+
+    s.patchPlacement(pane, { size: { h: 60 } });
+
+    expect(before).not.toBe(60);
+    expect(heights).toEqual([60]);
+  });
+
+  it('tells its subscribers once, after the store listeners', () => {
+    const s = build();
+    const h = host(s);
+    h.layout();
+    const order: string[] = [];
+    h.subscribe(() => order.push('host'));
+    s.events.on('node.metaChanged', () => order.push('store'));
+
+    s.setMeta(asNodeId('p1'), { title: 'new' });
+
+    expect(order).toEqual(['store', 'host']);
+  });
+
+  it('tells its subscribers nothing once a store listener destroys it', () => {
+    const s = build();
+    const h = host(s);
+    h.layout();
+    let notices = 0;
+    h.subscribe(() => notices++);
+    s.events.on('node.metaChanged', () => h.destroy());
+
+    s.setMeta(asNodeId('p1'), { title: 'new' });
+
+    expect(notices).toBe(0);
+  });
+
   it('renders an intermediate turn in an unthrottled store', async () => {
     const s = build();
     const pane = asNodeId('p1');

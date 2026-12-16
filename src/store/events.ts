@@ -6,6 +6,7 @@ import type {
   ThrottlePendingPayload,
   ThrottlePublishedPayload,
 } from '../throttle/index.js';
+import { type ChangeChannel, openChannel, type StoreChange } from './changes.js';
 import { runStoreCallback, type StoreCore } from './core.js';
 
 /**
@@ -205,11 +206,13 @@ export function tapStoreEmissions(
 /** Track synchronous observer activity without changing the emitter's public interface. */
 export class StoreEmitter extends TypedEmitter<StoreEvents> {
   readonly #core: StoreCore;
+  readonly #channel: ChangeChannel;
   #taps: Set<StoreEmissionTap> | undefined;
 
   constructor(core: StoreCore) {
     super();
     this.#core = core;
+    this.#channel = openChannel(this);
   }
 
   [TAP_STORE_EMISSIONS](tap: StoreEmissionTap): () => void {
@@ -223,10 +226,10 @@ export class StoreEmitter extends TypedEmitter<StoreEvents> {
   }
 
   override emit<K extends keyof StoreEvents>(...args: EventEmission<StoreEvents, K>): void {
-    if (this.#taps) {
-      const [name, payload] = args;
-      for (const tap of this.#taps) tap(name, payload);
-    }
+    const [name, payload] = args;
+    if (this.#taps) for (const tap of this.#taps) tap(name, payload);
+    this.#channel.changed({ name, payload } as StoreChange);
     runStoreCallback(this.#core, () => super.emit<K>(...args));
+    this.#channel.settled();
   }
 }
