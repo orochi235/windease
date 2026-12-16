@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.dnd_2` (5 files, 1150 lines) at the fr
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D75 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.17. `skulkr scour report react.dnd_2` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.17. `skulkr scour report react.dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -21,6 +21,7 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   4 | codex  |        7 |   2 |       16 |   9 |   2 |       31.2 |   15.2 |    28.0% | $0.54 |    $0.15 |     3.2 |
 |   5 | codex  |        8 |   2 |       18 |  10 |   2 |       38.0 |   20.0 |    25.3% | $0.79 |    $0.17 |     4.3 |
 |   6 | codex  |        9 |   1 |       19 |   9 |   2 |       35.9 |   16.9 |    18.4% | $0.55 |    $0.19 |     3.1 |
+|   7 | codex  |        6 |   6 |       25 |  15 |   2 |       73.2 |   48.2 |    28.2% | $0.53 |    $0.17 |     2.8 |
 
 ## Estimates
 
@@ -29,8 +30,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        26 |       93 |      169.5 |   76.5 |    32.4% |       – |
-| all sources | Chao2     |        26 |       93 |        6.0 |   76.5 |    32.4% |       – |
+| codex       | Chao2     |         1 |        6 |          – |      – |        – |       – |
+| all sources | Chao2     |        27 |       99 |        7.0 |   94.3 |    34.8% |       – |
 
 ## Defects
 
@@ -131,3 +132,9 @@ Each source's column counts the occasions that found the defect.
 | D91 | A custom split intent's logical edge is reversed in a mirrored container, so the split opens on the side opposite the pointer          | src/react/dnd/useDropIntentTarget.ts:494 (useDropIntentTarget)             |     5 |     1 | low      |
 | D92 | A nested stack's incoming tab preview claims the drop and blocks the enclosing split                                                   | src/react/dnd/useDropIntentTarget.ts:319 (useDropIntentTarget)             |     5 |     2 | medium   |
 | D93 | The documented custom drop resolver inserts on the wrong side of the pointer in a mirrored strip                                       | src/react/dnd/useDropIntentTarget.ts:490 (useDropIntentTarget)             |     6 |     1 | medium   |
+| D94 | Changing the drop resolver leaves the old offer showing under a stationary pointer                                                     | src/react/dnd/useDropTarget.ts:58 (useDropRegistration)                    |     7 |     1 | medium   |
+| D95 | The documented custom split resolver puts panes on the opposite side in a mirrored layout                                              | src/react/dnd/useDropIntentTarget.ts:675 (useDropIntentTarget)             |     7 |     1 | medium   |
+| D96 | Wrapped flex children with margins can be merged into a single drop row                                                                | src/react/dnd/useDropIntentTarget.ts:366 (flowDropIntent)                  |     7 |     1 | medium   |
+| D97 | A CSS grid percentage gap moves drop seams into the wrong row                                                                          | src/react/dnd/useDropIntentTarget.ts:279 (cssGridTracks)                   |     7 |     1 | medium   |
+| D98 | Ancestor class changes leave reorder grips with stale display overrides                                                                | src/react/dnd/useReorderSources.ts:111 (bindHandlePolicy)                  |     7 |     1 | medium   |
+| D99 | A same-stack split preview marks the dragged tab active                                                                                | src/react/dnd/useStack.ts:70 (useStack)                                    |     7 |     1 | low      |
