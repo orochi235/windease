@@ -82,7 +82,8 @@ export function landOn(
   promotedId?: NodeId,
 ): void {
   const residents = ids.filter((id) => c.nodes.get(id)?.membership?.parentId === parentId);
-  if (residents.length > 0) ask(c, parentId, 'land', (host) => host.land(residents, promotedId));
+  if (residents.length > 0)
+    ask(c, parentId, 'land', (host) => host.land([...residents], promotedId));
 }
 
 /** Every host holds its own panes, since each measures its own viewport. */
