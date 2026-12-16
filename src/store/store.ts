@@ -81,6 +81,7 @@ export class Store {
       focusedId: null,
       focusNotifications: null,
       drainingFocusNotifications: null,
+      focusAdoptionDepth: 0,
       focusDepartures: [],
       coalescing: false,
       subscribers,

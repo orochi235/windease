@@ -262,8 +262,16 @@ export function observeFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['
         c.store.events.emit('node.transitioned', { id, machine: 'focus', from, to });
         reportPending();
       });
-      if (to === 'focused') adoptFocus(c, id, focus);
-      else if (c.focusedId === id) setFocusedId(c, null);
+      if (to === 'focused') {
+        c.focusAdoptionDepth++;
+        try {
+          adoptFocus(c, id, focus);
+        } finally {
+          c.focusAdoptionDepth--;
+        }
+      } else if (c.focusedId === id) {
+        setFocusedId(c, null);
+      }
     });
   });
 }
