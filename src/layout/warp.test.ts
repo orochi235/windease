@@ -761,14 +761,21 @@ describe('warp preserves strategy geometry', () => {
       ],
     });
     const container = { w: 400, h: 400 };
-    const result = warp(base, [tilt({ tilt: 1 })]).layout({ ...args(), container });
+    const result = warp(base, [tilt({ tilt: 1 })]).layout({
+      container,
+      items: [],
+      state: undefined,
+      options: {},
+    });
     const pane = result.placements.get('a')!;
     expect(result.affordances[0]?.buryTravel?.max).toBeCloseTo((60 * pane.w) / 100);
   });
 
   it('keeps the tilted band seated on its tab body', () => {
     const value = warp(stackStrategy, [tilt({ tilt: 1 })]).layout({
-      ...args({ container: { w: 400, h: 400 }, items: [item('a'), item('b')] }),
+      container: { w: 400, h: 400 },
+      items: [item('a'), item('b')],
+      state: undefined,
       options: { headerSize: 40, tabs: 'stacked' },
     });
     const body = value.placements.get('a')!;
