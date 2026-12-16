@@ -39,16 +39,16 @@ const DOCK = asNodeId('dock');
 const MAIN_DOCK_GROUP = asNodeId('main-dock');
 /** Room for the controls and a drop area below them. */
 const MAIN_MIN_HEIGHT = 300;
-const DOCK_MIN_HEIGHT = 80;
-const MAIN_DOCK_GAP = 6;
+const MAIN_MIN_WIDTH = 230;
+const SIDEBAR_MIN_WIDTH = 170;
+const DOCK_MIN_HEIGHT = 160;
+const ZONE_GAP = 6;
 
-function sidebarFull(store: Store): boolean {
-  const config = store.getNodeTruth(SIDEBAR)?.container?.config as
-    | { maxItems?: number }
-    | undefined;
+function zoneFull(store: Store, id: NodeId): boolean {
+  const config = store.getNodeTruth(id)?.container?.config as { maxItems?: number } | undefined;
   return (
     config?.maxItems !== undefined &&
-    store.getChildren(SIDEBAR).filter((node) => node.lifecycle.state === 'visible').length >=
+    store.getChildrenTruth(id).filter((node) => node.lifecycle.state === 'visible').length >=
       config.maxItems
   );
 }
@@ -60,7 +60,7 @@ function makeStore(): Store {
   s.registerNode(
     createNode({
       kind: 'zone',
-      container: { strategyId: 'strip', config: { axis: 'x', gap: 6, fill: true } },
+      container: { strategyId: 'strip', config: { axis: 'x', gap: ZONE_GAP, fill: true } },
       id: ROOT,
     }),
   );
@@ -72,7 +72,7 @@ function makeStore(): Store {
       id: MAIN,
       parentId: ROOT,
       meta: { title: 'Main' },
-      hints: { minSize: { w: 0, h: MAIN_MIN_HEIGHT } },
+      hints: { minSize: { w: MAIN_MIN_WIDTH, h: MAIN_MIN_HEIGHT } },
       container: { strategyId: 'grid', config: { cols: 2, gap: 8, padding: 8 } },
     }),
   );
@@ -81,13 +81,15 @@ function makeStore(): Store {
   s.split(ROOT, { direction: 'x', newIds: [SIDEBAR] });
   s.ensureContainer(SIDEBAR, 'strip', { axis: 'y', fill: true, gap: 6, padding: 6 });
   s.setMeta(SIDEBAR, { title: 'Sidebar' });
+  s.setHints(SIDEBAR, { minSize: { w: SIDEBAR_MIN_WIDTH, h: 0 } });
 
   s.split(MAIN, {
     direction: 'y',
     groupId: MAIN_DOCK_GROUP,
     newIds: [DOCK],
-    config: { gap: MAIN_DOCK_GAP },
+    config: { gap: ZONE_GAP },
   });
+  s.setHints(MAIN_DOCK_GROUP, { minSize: { w: MAIN_MIN_WIDTH, h: 0 } });
   s.ensureContainer(DOCK, 'strip', { axis: 'x', gap: 6, padding: 6, fill: true });
   s.setHints(DOCK, { minSize: { w: 0, h: DOCK_MIN_HEIGHT } });
   s.setMeta(DOCK, { title: 'Dock' });
@@ -206,12 +208,14 @@ export const Playground: Story = () => {
   const [snapText, setSnapText] = useState('');
   const counter = useRef({ panel: 2, widget: 2, tool: 2 });
   const subscribe = useCallback((notify: () => void) => store.subscribe(notify), [store]);
-  const readSidebarFull = useCallback(() => sidebarFull(store), [store]);
-  const full = useSyncExternalStore(subscribe, readSidebarFull, readSidebarFull);
+  const readMainFull = useCallback(() => zoneFull(store, MAIN), [store]);
+  const readSidebarFull = useCallback(() => zoneFull(store, SIDEBAR), [store]);
+  const mainFull = useSyncExternalStore(subscribe, readMainFull, readMainFull);
+  const sidebarFull = useSyncExternalStore(subscribe, readSidebarFull, readSidebarFull);
 
   const addPanel = useCallback(
     (zone: ReturnType<typeof asNodeId>, kind: 'panel' | 'widget' | 'tool') => {
-      if (zone === SIDEBAR && sidebarFull(store)) return;
+      if (zoneFull(store, zone)) return;
       counter.current[kind] += 1;
       const n = counter.current[kind];
       const id = asNodeId(`${kind}-${n}`);
@@ -271,13 +275,18 @@ export const Playground: Story = () => {
             <DragProvider dragOverlay={defaultDragOverlay}>
               <div className="pg-root">
                 <div className="pg-toolbar">
-                  <button type="button" onClick={() => addPanel(MAIN, 'panel')}>
+                  <button
+                    type="button"
+                    disabled={mainFull}
+                    title={mainFull ? 'Main is full' : undefined}
+                    onClick={() => addPanel(MAIN, 'panel')}
+                  >
                     + Panel → Main
                   </button>
                   <button
                     type="button"
-                    disabled={full}
-                    title={full ? 'Sidebar is full' : undefined}
+                    disabled={sidebarFull}
+                    title={sidebarFull ? 'Sidebar is full' : undefined}
                     onClick={() => addPanel(SIDEBAR, 'widget')}
                   >
                     + Widget → Sidebar
@@ -291,7 +300,10 @@ export const Playground: Story = () => {
                 </div>
                 <div
                   className="pg-canvas"
-                  style={{ minHeight: MAIN_MIN_HEIGHT + MAIN_DOCK_GAP + DOCK_MIN_HEIGHT }}
+                  style={{
+                    minHeight: MAIN_MIN_HEIGHT + ZONE_GAP + DOCK_MIN_HEIGHT,
+                    minWidth: MAIN_MIN_WIDTH + ZONE_GAP + SIDEBAR_MIN_WIDTH,
+                  }}
                 >
                   <Container
                     parentId={ROOT}

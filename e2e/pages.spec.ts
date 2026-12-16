@@ -61,9 +61,12 @@ test.describe('pages — desktops', () => {
 
   test("a window's menu sends it to another desktop", async ({ page }) => {
     await openStory(page, DESKTOPS);
-    await page.getByTestId('move-mail').selectOption('3');
+    const menu = page.getByTestId('move-mail');
+    await menu.focus();
+    await menu.selectOption('3');
     await expect.poll(() => shown(page, 'desk')).toEqual(['editor']);
-    await pageButton(page, 4, 4).click();
+    await expect(pageButton(page, 1, 4)).toBeFocused();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('PageDown');
     await expect.poll(() => shown(page, 'desk')).toEqual(['mail']);
   });
 
@@ -126,6 +129,29 @@ test.describe('pages — flowed', () => {
     await expect(pageButton(page, 3, 3)).toBeVisible();
   });
 
+  test('page shortcuts still work with focus on the add button', async ({ page }) => {
+    await openStory(page, FLOWED);
+    const add = page.getByRole('button', { name: 'Add a tile' });
+    await add.click();
+    await expect(add).toBeFocused();
+    await page.keyboard.press('PageDown');
+    await expect(pageButton(page, 2, 2)).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('dropping on the page switcher leaves the page and tile order unchanged', async ({
+    page,
+  }) => {
+    await openStory(page, FLOWED);
+    const first = await shown(page, 'tiles');
+    await dragMouse(
+      page,
+      centerOf(await settledBox(node(page, 'tile-1'))),
+      centerOf(await settledBox(pageButton(page, 2, 2))),
+    );
+    await expect(pageButton(page, 1, 2)).toHaveAttribute('aria-current', 'page');
+    await expect.poll(() => shown(page, 'tiles')).toEqual(first);
+  });
+
   test('a lone tile stays on its own page after a drop into unused room', async ({ page }) => {
     await openStory(page, FLOWED);
     const perPage = (await shown(page, 'tiles')).length;
@@ -185,10 +211,34 @@ test.describe('pages — flowed', () => {
     await expect.poll(async () => (await shown(page, 'tiles'))[0]).toBe('tile-2');
   });
 
+  test('activating a page button ends a held drag before switching pages', async ({ page }) => {
+    await openStory(page, FLOWED);
+    const first = await shown(page, 'tiles');
+    const from = centerOf(await settledBox(node(page, 'tile-1')));
+    const over = centerOf(await settledBox(node(page, 'tile-3')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(over.x, over.y, { steps: 10 });
+    await expect(page.locator('[data-node-container="tiles"]')).toHaveAttribute(
+      'data-preview',
+      'true',
+    );
+    await pageButton(page, 2, 2).press('Enter');
+    await expect(pageButton(page, 2, 2)).toHaveAttribute('aria-current', 'page');
+    const head = (await shown(page, 'tiles'))[0]!;
+    const destination = centerOf(await settledBox(node(page, head)));
+    await page.mouse.move(destination.x, destination.y, { steps: 10 });
+    await page.mouse.up();
+    await pageButton(page, 1, 2).click();
+    await expect.poll(() => shown(page, 'tiles')).toEqual(first);
+  });
+
   test('a tile dropped on page 2 lands before the tile it was dropped on', async ({ page }) => {
     await openStory(page, FLOWED);
     await pageButton(page, 2, 2).click();
     await expect.poll(async () => (await shown(page, 'tiles')).at(-1)).toBe('tile-23');
+    const tile = page.getByRole('group', { name: '23', exact: true });
+    await expect(tile).toHaveText('23');
     const head = (await shown(page, 'tiles'))[0] as string;
     const from = centerOf(await settledBox(node(page, 'tile-23')));
     const onto = await settledBox(node(page, head));
@@ -197,6 +247,7 @@ test.describe('pages — flowed', () => {
     await expect
       .poll(async () => (await shown(page, 'tiles')).slice(0, 2))
       .toEqual(['tile-23', head]);
+    await expect(tile).toHaveText('23');
     await pageButton(page, 1, 2).click();
     await expect.poll(async () => (await shown(page, 'tiles'))[0]).toBe('tile-1');
   });
