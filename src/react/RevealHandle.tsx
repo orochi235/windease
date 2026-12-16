@@ -66,7 +66,7 @@ function revealAndFocus(
   show();
   if (
     store.getNodeTruth(id)?.lifecycle.state !== 'visible' ||
-    focusRevealed(store, id, binding) ||
+    (store.getNode(id)?.lifecycle.state === 'visible' && focusRevealed(store, id, binding)) ||
     !view
   ) {
     return;
@@ -77,8 +77,10 @@ function revealAndFocus(
   let frame: number | undefined;
   let remaining = 10;
   let cancelled = false;
+  let offStore: (() => void) | undefined;
   const cancel = () => {
     cancelled = true;
+    offStore?.();
     if (frame !== undefined) view.cancelAnimationFrame(frame);
     doc.removeEventListener('focusin', onFocus, true);
     doc.removeEventListener('pointerdown', cancel, true);
@@ -88,12 +90,19 @@ function revealAndFocus(
     if (target !== button && target !== fallback && target !== doc.body) cancel();
   };
   const retry = () => {
-    if (cancelled) return;
+    if (cancelled || frame !== undefined) return;
     if (
       store.focusedIdTruth !== selected ||
-      store.getNodeTruth(id)?.lifecycle.state !== 'visible' ||
-      focusRevealed(store, id, binding)
+      store.getNodeTruth(id)?.lifecycle.state !== 'visible'
     ) {
+      cancel();
+      return;
+    }
+    // Truth changes immediately, but the pane cannot mount before publication.
+    if (store.getNode(id)?.lifecycle.state !== 'visible') return;
+    offStore?.();
+    offStore = undefined;
+    if (focusRevealed(store, id, binding)) {
       cancel();
       return;
     }
@@ -107,11 +116,18 @@ function revealAndFocus(
         root.focus({ preventScroll: true });
       }
     }
-    if (--remaining > 0) frame = view.requestAnimationFrame(retry);
-    else cancel();
+    if (--remaining > 0) {
+      frame = view.requestAnimationFrame(() => {
+        frame = undefined;
+        retry();
+      });
+    } else cancel();
   };
   doc.addEventListener('focusin', onFocus, true);
   doc.addEventListener('pointerdown', cancel, true);
+  if (store.getNode(id)?.lifecycle.state !== 'visible') {
+    offStore = store.subscribe(() => queueMicrotask(retry));
+  }
   queueMicrotask(retry);
 }
 

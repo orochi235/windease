@@ -51,7 +51,9 @@ const WITHHELD_ROOT = '[data-workspace-state="hidden"], [data-workspace-state="w
 
 function visibleFocusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null {
   const wrapper = focusWrapper(root, id);
-  return closestInComposedTree(wrapper, WITHHELD_ROOT) ? null : wrapper;
+  if (!wrapper || closestInComposedTree(wrapper, WITHHELD_ROOT)) return null;
+  const visibility = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper).visibility;
+  return visibility === 'hidden' || visibility === 'collapse' ? null : wrapper;
 }
 
 /**
@@ -95,6 +97,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         root: rootRef,
         applying,
         canFocus: (id) => store.canFocus(id),
+        wrapperOf: visibleFocusWrapper,
         speak: (text) => setSpoken((prev) => ({ text, seq: (prev?.seq ?? 0) + 1 })),
       }),
     [store],
@@ -303,7 +306,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ['data-node', 'data-workspace-state'],
+      attributeFilter: ['data-node', 'data-workspace-state', 'class', 'style', 'hidden'],
     });
     return () => {
       offStore();

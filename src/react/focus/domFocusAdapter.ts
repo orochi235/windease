@@ -7,6 +7,7 @@ export interface DomFocusAdapterOptions {
    *  ignored rather than fed back into the store. */
   applying: { current: boolean };
   canFocus: (id: NodeId) => boolean;
+  wrapperOf?: (root: HTMLElement, id: NodeId) => HTMLElement | null;
   speak: (text: string) => void;
 }
 
@@ -19,22 +20,45 @@ export function focusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null 
   );
 }
 
-/** Search the light DOM first, then open shadow roots in this focus scope. */
+/** Search the light DOM and open shadow roots, including their assigned elements. */
 export function findInFocusScope(root: HTMLElement, selector: string): HTMLElement | null {
   const HTMLElementHere = root.ownerDocument.defaultView?.HTMLElement;
   if (!HTMLElementHere) return null;
-  const find = (scope: HTMLElement | ShadowRoot): HTMLElement | null => {
+  const visited = new Set<Element | ShadowRoot>();
+  const find = (scope: Element | ShadowRoot): HTMLElement | null => {
+    if (visited.has(scope)) return null;
+    visited.add(scope);
+    if (scope instanceof HTMLElementHere && scope.matches(selector) && inFocusScope(root, scope)) {
+      return scope;
+    }
     for (const wrapper of scope.querySelectorAll(selector)) {
       if (wrapper instanceof HTMLElementHere && inFocusScope(root, wrapper)) return wrapper;
     }
-    for (const host of scope.querySelectorAll('*')) {
-      if (!host.shadowRoot || !inFocusScope(root, host)) continue;
-      const wrapper = find(host.shadowRoot);
+    const findComposedChildren = (element: Element): HTMLElement | null => {
+      if (!inFocusScope(root, element)) return null;
+      if (element.shadowRoot) {
+        const wrapper = find(element.shadowRoot);
+        if (wrapper) return wrapper;
+      }
+      if (element.localName === 'slot' && 'assignedElements' in element) {
+        for (const assigned of (element as HTMLSlotElement).assignedElements({ flatten: true })) {
+          const wrapper = find(assigned);
+          if (wrapper) return wrapper;
+        }
+      }
+      return null;
+    };
+    if ('matches' in scope) {
+      const wrapper = findComposedChildren(scope);
+      if (wrapper) return wrapper;
+    }
+    for (const element of scope.querySelectorAll('*')) {
+      const wrapper = findComposedChildren(element);
       if (wrapper) return wrapper;
     }
     return null;
   };
-  return find(root) ?? (root.shadowRoot ? find(root.shadowRoot) : null);
+  return find(root);
 }
 
 export function closestInComposedTree(element: Element | null, selector: string): Element | null {
@@ -84,6 +108,7 @@ export function createDomFocusAdapter({
   root,
   applying,
   canFocus,
+  wrapperOf = focusWrapper,
   speak,
 }: DomFocusAdapterOptions): FocusAdapter {
   return {
@@ -102,7 +127,7 @@ export function createDomFocusAdapter({
         }
         return;
       }
-      const wrapper = focusWrapper(el, id);
+      const wrapper = wrapperOf(el, id);
       if (!wrapper || focusOwner(el, active, canFocus) === id) return;
       applying.current = true;
       try {
