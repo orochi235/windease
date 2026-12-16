@@ -476,7 +476,7 @@ function ZoomStackTabs({ prefix }: { prefix: string }) {
           id={`${prefix}-tab-${id}`}
           type="button"
           role="tab"
-          aria-controls={`${prefix}-panel-${id}`}
+          aria-controls={id === activeId ? `${prefix}-panel-${id}` : undefined}
           aria-selected={id === activeId}
           tabIndex={id === activeId ? 0 : -1}
           onClick={() => activate(id)}
