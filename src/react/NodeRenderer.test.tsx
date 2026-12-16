@@ -43,10 +43,10 @@ it('remounts uncontrolled chrome when a raw provider swaps stores with the same 
     </Context.Provider>
   );
   const { getByRole, rerender } = render(tree(first));
-  const before = getByRole<HTMLInputElement>('textbox');
+  const before = getByRole('textbox') as HTMLInputElement;
   before.value = 'old draft';
   rerender(tree(second));
-  const next = getByRole<HTMLInputElement>('textbox');
+  const next = getByRole('textbox') as HTMLInputElement;
   expect(next).not.toBe(before);
   expect(next.value).toBe('Second');
 });
