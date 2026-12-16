@@ -14,7 +14,7 @@
   gap: 8px;
 }
 
-.pol-row--navigation > div {
+.pol-row--navigation .pol-column {
   flex: 0 1 470px;
   max-width: 100%;
   min-width: 0;
