@@ -22,7 +22,12 @@ import {
 import type { Store } from '../store/index.js';
 import { CLICK_RESET, hitArea } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
-import { closestInComposedTree, findInFocusScope, focusWrapper } from './focus/domFocusAdapter.js';
+import {
+  closestInComposedTree,
+  findInFocusScope,
+  isVisibleFocusTarget,
+  visibleFocusWrapper,
+} from './focus/domFocusAdapter.js';
 import { useGesture } from './useGesture.js';
 
 export interface RevealHandleProps {
@@ -39,7 +44,7 @@ export interface RevealHandleProps {
 function focusRevealed(store: Store, id: NodeId, binding: HTMLElement | null): boolean {
   const node = store.getNodeTruth(id);
   if (node?.lifecycle.state !== 'visible') return false;
-  if (store.canFocus(id) && (!binding || focusWrapper(binding, id))) {
+  if (store.canFocus(id) && (!binding || visibleFocusWrapper(binding, id))) {
     store.focusNode(id);
     return true;
   }
@@ -66,7 +71,9 @@ function revealAndFocus(
   show();
   if (
     store.getNodeTruth(id)?.lifecycle.state !== 'visible' ||
-    (store.getNode(id)?.lifecycle.state === 'visible' && focusRevealed(store, id, binding)) ||
+    (binding &&
+      store.getNode(id)?.lifecycle.state === 'visible' &&
+      focusRevealed(store, id, binding)) ||
     !view
   ) {
     return;
@@ -102,18 +109,23 @@ function revealAndFocus(
     if (store.getNode(id)?.lifecycle.state !== 'visible') return;
     offStore?.();
     offStore = undefined;
-    if (focusRevealed(store, id, binding)) {
+    if ((binding || !workspace) && focusRevealed(store, id, binding)) {
       cancel();
       return;
     }
     if (!fallback) {
       const root = binding
-        ? (findInFocusScope(binding, rootSelector) ?? focusWrapper(binding, id))
-        : workspace?.querySelector<HTMLElement>(rootSelector);
-      if (root && !closestInComposedTree(root, '[data-workspace-state="hidden"]')) {
+        ? (findInFocusScope(binding, rootSelector) ?? visibleFocusWrapper(binding, id))
+        : (workspace?.querySelector<HTMLElement>(rootSelector) ?? null);
+      if (isVisibleFocusTarget(root)) {
         fallback = root;
         if (!root.hasAttribute('tabindex')) root.tabIndex = -1;
         root.focus({ preventScroll: true });
+        if (!binding) {
+          focusRevealed(store, id, null);
+          cancel();
+          return;
+        }
       }
     }
     if (--remaining > 0) {

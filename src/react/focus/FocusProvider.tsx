@@ -33,8 +33,9 @@ import {
   createDomFocusAdapter,
   findInFocusScope,
   focusOwner,
-  focusWrapper,
   inFocusScope,
+  visibleFocusWrapper,
+  WITHHELD_ROOT,
 } from './domFocusAdapter.js';
 import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
 
@@ -51,15 +52,6 @@ interface FocusBinding {
 }
 
 const FocusBindingContext = createContext<FocusBinding | null>(null);
-const WITHHELD_ROOT = '[data-workspace-state="hidden"], [data-workspace-state="withheld"]';
-
-function visibleFocusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null {
-  const wrapper = focusWrapper(root, id);
-  if (!wrapper || closestInComposedTree(wrapper, WITHHELD_ROOT)) return null;
-  const visibility = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper).visibility;
-  return visibility === 'hidden' || visibility === 'collapse' ? null : wrapper;
-}
-
 /**
  * The enclosing {@link FocusProvider}'s binding, or `null` when there is none.
  * Presets use it to register themselves as focusable; absence is legitimate,

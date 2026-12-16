@@ -68,6 +68,19 @@ export function closestInComposedTree(element: Element | null, selector: string)
   return null;
 }
 
+export const WITHHELD_ROOT = '[data-workspace-state="hidden"], [data-workspace-state="withheld"]';
+
+export function isVisibleFocusTarget(wrapper: HTMLElement | null): wrapper is HTMLElement {
+  if (!wrapper || closestInComposedTree(wrapper, WITHHELD_ROOT)) return false;
+  const visibility = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper).visibility;
+  return visibility !== 'hidden' && visibility !== 'collapse';
+}
+
+export function visibleFocusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null {
+  const wrapper = focusWrapper(root, id);
+  return isVisibleFocusTarget(wrapper) ? wrapper : null;
+}
+
 export function inFocusScope(root: HTMLElement, element: Element | null): element is Element {
   return closestInComposedTree(element, '.windease-focus-root') === root;
 }
