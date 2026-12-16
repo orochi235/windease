@@ -667,11 +667,10 @@ function StoreContainer({
         {chrome &&
           ids.map((id) => {
             const source = reorderSource(id);
-            return (
+            const pane = (
               // biome-ignore lint/a11y/useSemanticElements: <fieldset> carries form semantics and UA styling; this is a layout pane.
               // biome-ignore lint/a11y/useKeyWithClickEvents: a click-raise is the pointer path; the keyboard path raises on focus.
               <div
-                key={id}
                 {...source}
                 style={
                   depth
@@ -694,6 +693,8 @@ function StoreContainer({
                 </MeasuredContent>
               </div>
             );
+            // Match the placed pane's keyed wrapper so changing modes retains its DOM.
+            return <Fragment key={id}>{pane}</Fragment>;
           })}
         {dropPreview.drawSplit ? (
           <FlowSplitPreview
