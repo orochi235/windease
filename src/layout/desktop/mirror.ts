@@ -67,9 +67,7 @@ export function flipAffordance(a: Affordance, m: Mirror | null, c: Size): Afford
   if (!m) return a;
   const out: GridSeam = { ...a, rect: flipRect(a.rect, m, c) };
   const bands = out[GRID_SEAM_BANDS];
-  if (m.y && bands) {
-    out[GRID_SEAM_BANDS] = bands.map(({ y, h }) => ({ y: c.h - y - h, h }));
-  }
+  if (bands) out[GRID_SEAM_BANDS] = bands.map((band) => flipRect(band, m, c));
   const originalEdge = desktopResizeEdge(a.id);
   const edge = a.hitEdge ?? originalEdge;
   if (edge) {

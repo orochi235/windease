@@ -416,7 +416,7 @@ function pageFloat<TInner>(
 ): FloatHook<PageState<TInner>> {
   const out: FloatHook<PageState<TInner>> = {
     keys: [...hook.keys, 'page'],
-    place({ id, at, state, options, container, items, incumbent }) {
+    place({ id, at, size, state, options, container, items, incumbent }) {
       const cfg = options as PageConfig;
       const area = container ? areaOf(container, cfg) : undefined;
       const dy = area?.dy ?? (cfg.barSide === 'top' ? barSize(cfg) : 0);
@@ -427,6 +427,7 @@ function pageFloat<TInner>(
       const r = hook.place({
         id,
         at: { x: at.x, y: at.y - dy },
+        ...(size ? { size } : {}),
         state: state.inner,
         options: innerOptions(options, inner),
         ...(area ? { container: area.size } : {}),

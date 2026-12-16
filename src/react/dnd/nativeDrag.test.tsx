@@ -1,11 +1,11 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
 import { Container } from '../Container.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { DragHandle } from './DragHandle.js';
-import { DragProvider } from './DragProvider.js';
+import { DragProvider, useDragController } from './DragProvider.js';
 
 afterEach(cleanup);
 
@@ -26,22 +26,101 @@ function expectsRefusesNativeDrag(el: HTMLElement): void {
 }
 
 describe('a pointer-driven handle refuses the browser its own drag', () => {
-  it('DragHandle', () => {
+  it('only suppresses native dragging after taking a visible grip’s press', () => {
     const store = new Store();
-    store.registerNode(createNode({ kind: 'panel', id: asNodeId('p'), focus: true }));
+    const id = asNodeId('p');
+    store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
     const { getByTestId } = render(
       <Provider store={store}>
         <DragProvider>
-          <DragHandle nodeId={asNodeId('p')}>
-            <span data-testid="grip">grip</span>
+          <DragHandle nodeId={id} style={{ display: 'inline' }}>
+            <a
+              data-testid="grip"
+              href="/draft"
+              draggable
+              onDragStart={(event) => event.stopPropagation()}
+            >
+              Grip
+            </a>
           </DragHandle>
         </DragProvider>
       </Provider>,
     );
-    const handle = getByTestId('grip').parentElement as HTMLElement;
+    const link = getByTestId('grip');
+    const handle = link.parentElement as HTMLElement;
+    const dragStart = () =>
+      fireEvent(link, new Event('dragstart', { bubbles: true, cancelable: true }));
+    const press = { pointerType: 'mouse', pointerId: 1, button: 0, buttons: 1 };
+    expect(handle.style.touchAction).not.toBe('none');
+    fireEvent.pointerDown(link, press);
+    expect(dragStart()).toBe(true);
+
+    act(() => {
+      store.showNode(id);
+      store.flushNow();
+    });
     expect(handle.getAttribute('data-windease-drag-handle')).toBe('p');
-    expectsRefusesNativeDrag(handle);
+    expect(handle.style.display).toBe('inline-block');
+    expect(handle.style.touchAction).toBe('none');
+    expect(dragStart()).toBe(true);
+    fireEvent.pointerDown(link, press);
+    expect(dragStart()).toBe(false);
+    fireEvent.pointerCancel(link, press);
+
+    act(() => {
+      store.hideNode(id);
+      store.flushNow();
+    });
+    expect(handle.style.display).toBe('inline');
+    expect(handle.style.touchAction).not.toBe('none');
+    expect(dragStart()).toBe(true);
   });
+
+  it.each(['replace node', 'replace target'])(
+    'abandons a pending explicit press after %s',
+    (change) => {
+      const store = new Store();
+      const id = asNodeId('p');
+      store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+      const register = () => {
+        store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+        store.showNode(id);
+      };
+      register();
+      let controller!: ReturnType<typeof useDragController>;
+      function Grip({ version }: { version: number }) {
+        controller = useDragController();
+        return (
+          <DragHandle nodeId={id}>
+            <button key={version} data-testid="target" type="button">
+              Grip
+            </button>
+          </DragHandle>
+        );
+      }
+      const tree = (version: number) => (
+        <Provider store={store}>
+          <DragProvider>
+            <Grip version={version} />
+          </DragProvider>
+        </Provider>
+      );
+      const { getByTestId, rerender } = render(tree(0));
+      const press = { pointerType: 'mouse', pointerId: 1, button: 0, buttons: 1 };
+      fireEvent.pointerDown(getByTestId('target'), press);
+      if (change === 'replace target') rerender(tree(1));
+      else {
+        act(() => {
+          store.unregisterNode(id);
+          register();
+        });
+      }
+      fireEvent.pointerMove(getByTestId('target'), { ...press, clientX: 20 });
+      expect(controller.state()).toBeNull();
+      fireEvent.pointerUp(window, press);
+    },
+  );
 
   it('lets native drags bubble through a locked grip', () => {
     const store = new Store();

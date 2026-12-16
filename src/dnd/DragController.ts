@@ -110,27 +110,63 @@ function establishesPositionedBlock(style: CSSStyleDeclaration): boolean {
   );
 }
 
+function overflowOf(style: CSSStyleDeclaration, axis: 'x' | 'y'): string {
+  return (axis === 'x' ? style.overflowX : style.overflowY) || style.overflow || 'visible';
+}
+
+/** CSS propagates body overflow to the viewport when the root leaves it visible. */
+function bodyClips(element: Element, view: Window): boolean {
+  const root = element.ownerDocument.documentElement;
+  if (!root) return true;
+  const style = view.getComputedStyle(root);
+  return overflowOf(style, 'x') !== 'visible' || overflowOf(style, 'y') !== 'visible';
+}
+
+function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
+  const value = style.getPropertyValue?.('overflow-clip-margin') ?? '';
+  const tokens = value.split(/\s+/);
+  const scale = elementScale(parent);
+  const edge = tokens.includes('border-box') ? rectOf(parent) : clientViewport(parent);
+  const px = (size: string) => Number.parseFloat(size) || 0;
+  if (tokens.includes('content-box')) {
+    const left = px(scale.x < 0 ? style.paddingRight : style.paddingLeft);
+    const right = px(scale.x < 0 ? style.paddingLeft : style.paddingRight);
+    const top = px(scale.y < 0 ? style.paddingBottom : style.paddingTop);
+    const bottom = px(scale.y < 0 ? style.paddingTop : style.paddingBottom);
+    edge.x += left * Math.abs(scale.x);
+    edge.y += top * Math.abs(scale.y);
+    edge.w -= (left + right) * Math.abs(scale.x);
+    edge.h -= (top + bottom) * Math.abs(scale.y);
+  }
+  const margin = px(tokens.find((token) => token.endsWith('px')) ?? '');
+  const x = margin * Math.abs(scale.x);
+  const y = margin * Math.abs(scale.y);
+  return { x: edge.x - x, y: edge.y - y, w: edge.w + 2 * x, h: edge.h + 2 * y };
+}
+
 function targetBounds(el: Element, scrollEl: Element | null | undefined) {
   const bounds = rectOf(el);
-  const clip = (parent: Element, x: boolean, y: boolean) => {
+  const clip = (
+    axis: 'x' | 'y',
+    viewport: Pick<ReturnType<typeof rectOf>, 'x' | 'y' | 'w' | 'h'>,
+  ) => {
+    const size = axis === 'x' ? 'w' : 'h';
+    const start = Math.max(bounds[axis], viewport[axis]);
+    bounds[size] = Math.min(bounds[axis] + bounds[size], viewport[axis] + viewport[size]) - start;
+    bounds[axis] = start;
+  };
+  const clipViewport = (parent: Element) => {
     const viewport = clientViewport(parent);
-    if (x) {
-      const left = Math.max(bounds.x, viewport.x);
-      bounds.w = Math.min(bounds.x + bounds.w, viewport.x + viewport.w) - left;
-      bounds.x = left;
-    }
-    if (y) {
-      const top = Math.max(bounds.y, viewport.y);
-      bounds.h = Math.min(bounds.y + bounds.h, viewport.y + viewport.h) - top;
-      bounds.y = top;
-    }
+    clip('x', viewport);
+    clip('y', viewport);
   };
   const view = el.ownerDocument?.defaultView;
   if (scrollEl && (scrollEl === el || (!view && containsElement(scrollEl, el))))
-    clip(scrollEl, true, true);
+    clipViewport(scrollEl);
   let position = view?.getComputedStyle(el).position;
   for (let parent = composedParent(el); view && parent; parent = composedParent(parent)) {
     const style = view.getComputedStyle(parent);
+    if (style.display === 'contents' || style.display === 'none') continue;
     // A positioned pane can escape overflow clips below its containing block.
     if (
       (position === 'fixed' || position === 'absolute') &&
@@ -141,18 +177,26 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
     }
     position = style.position;
     if (parent === scrollEl) {
-      clip(parent, true, true);
+      clipViewport(parent);
       continue;
     }
-    if (parent === el.ownerDocument.documentElement || parent === el.ownerDocument.body) continue;
-    const clips = (value: string) => value !== '' && value !== 'visible';
+    if (
+      parent === el.ownerDocument.documentElement ||
+      (parent === el.ownerDocument.body && !bodyClips(parent, view)) ||
+      (style.display === 'inline' && parent.namespaceURI !== 'http://www.w3.org/2000/svg')
+    )
+      continue;
     const paint =
       /\b(?:paint|strict|content)\b/.test(style.contain ?? '') ||
       style.contentVisibility === 'auto' ||
       style.contentVisibility === 'hidden';
-    const x = paint || clips(style.overflowX || style.overflow);
-    const y = paint || clips(style.overflowY || style.overflow);
-    if (x || y) clip(parent, x, y);
+    const x = overflowOf(style, 'x');
+    const y = overflowOf(style, 'y');
+    if (x === 'visible' && y === 'visible' && !paint) continue;
+    const viewport = clientViewport(parent);
+    const edge = x === 'clip' || y === 'clip' ? overflowClipEdge(parent, style) : viewport;
+    if (x !== 'visible' || paint) clip('x', x === 'clip' ? edge : viewport);
+    if (y !== 'visible' || paint) clip('y', y === 'clip' ? edge : viewport);
   }
   return bounds.w > 0 && bounds.h > 0 ? bounds : null;
 }
@@ -186,10 +230,14 @@ function scrollAxis(element: Element, axis: 'x' | 'y', delta: number, held: numb
       : element.scrollHeight - element.clientHeight;
   const style = element.ownerDocument?.defaultView?.getComputedStyle(element);
   const flex = style?.display === 'flex' || style?.display === 'inline-flex';
-  const reversed =
-    axis === 'x'
-      ? (style?.direction === 'rtl') !== (flex && style?.flexDirection === 'row-reverse')
-      : flex && style?.flexDirection === 'column-reverse';
+  const writing = style?.writingMode ?? '';
+  const vertical = /^(vertical|sideways)-/.test(writing);
+  const inline = axis === (vertical ? 'y' : 'x');
+  const reversedWriting = inline
+    ? (style?.direction === 'rtl') !== (writing === 'sideways-lr')
+    : axis === 'x' && writing.endsWith('-rl');
+  const reversedFlex = flex && style?.flexDirection === (inline ? 'row-reverse' : 'column-reverse');
+  const reversed = reversedWriting !== reversedFlex;
   const room = amount < 0 ? before > (reversed ? -length : 0) : before < (reversed ? 0 : length);
   return { pending: room ? amount : 0, continues: room };
 }
@@ -224,6 +272,9 @@ interface DropElementRegistration {
   clearScroll(owner?: DropElementRegistration): void;
 }
 
+/** @internal Observe the session before consumer listeners can veto it. */
+export const observePointerDragStart = Symbol('observePointerDragStart');
+
 /**
  * The DOM host for `DragEngine`: element rects instead of `bounds()`, window
  * listeners for the gestures the handle can miss, `data-drop-*` attributes for
@@ -252,6 +303,8 @@ export class DragController {
   /** The pointer that began the drag, when the host said which. The safety
    *  net ignores every other pointer's release. */
   private pointerId: number | undefined;
+  private pointerType: string | undefined;
+  private starting: ((session: CollapseDrag) => void) | undefined;
   private targetWindow: Window | null | undefined;
   private readonly naturalReaders = new Map<NodeId, { read: (id: NodeId) => Size | undefined }[]>();
 
@@ -281,6 +334,12 @@ export class DragController {
     // First subscriber, so attributes and window listeners are settled before
     // any consumer listener sees the new state.
     this.engine.subscribe((state) => {
+      if (state && this.starting) {
+        const observe = this.starting;
+        this.starting = undefined;
+        const session = this.engine.collapseDrag();
+        if (session) observe(session);
+      }
       this.reflectHover(state);
       if (state) {
         this.unbindEscape ??= cancelOnEscape(() => this.cancel('escape'), this.targetWindow);
@@ -298,6 +357,7 @@ export class DragController {
         this.unbindScroll = null;
         this.watchShadowScroll = null;
         this.pointerId = undefined;
+        this.pointerType = undefined;
         this.targetWindow = undefined;
       }
     });
@@ -310,6 +370,11 @@ export class DragController {
   /** The document whose coordinates the current pointer drag uses. */
   get dragDocument(): Document | undefined {
     return this.targetWindow?.document;
+  }
+
+  /** @internal The current drag's initiating pointer. */
+  get dragPointerType(): string | undefined {
+    return this.pointerType;
   }
 
   subscribe(fn: (state: DragState | null) => void): () => void {
@@ -363,7 +428,8 @@ export class DragController {
         if (!el || el.isConnected === false || (document && el.ownerDocument !== document))
           return null;
         this.watchShadowScroll?.(el);
-        return el;
+        const visibility = el.ownerDocument?.defaultView?.getComputedStyle?.(el)?.visibility;
+        return visibility === 'hidden' || visibility === 'collapse' ? null : el;
       },
       scrollElement: () => {
         const scroll = options?.scrollEl;
@@ -485,23 +551,35 @@ export class DragController {
    *  it, so another pointer's release elsewhere does not end it. */
   tryBegin(
     sourceId: NodeId,
-    options?: { pointerId?: number; cursor?: Point; targetWindow?: Window | null },
+    options?: {
+      pointerId?: number;
+      pointerType?: string;
+      cursor?: Point;
+      targetWindow?: Window | null;
+      [observePointerDragStart]?: (session: CollapseDrag) => void;
+    },
   ): boolean {
     if (this.state()) return false;
     // Set first: the engine notifies subscribers, which bind the safety net, inside tryBegin.
     this.pointerId = options?.pointerId;
+    this.pointerType = options?.pointerType;
+    this.starting = options?.[observePointerDragStart];
     this.targetWindow =
       options?.targetWindow === undefined
         ? typeof window === 'undefined'
           ? undefined
           : window
         : options.targetWindow;
-    if (this.engine.tryBegin(sourceId, options?.cursor)) return true;
-    if (!this.state()) {
-      this.pointerId = undefined;
-      this.targetWindow = undefined;
+    try {
+      return this.engine.tryBegin(sourceId, options?.cursor);
+    } finally {
+      this.starting = undefined;
+      if (!this.state()) {
+        this.pointerId = undefined;
+        this.pointerType = undefined;
+        this.targetWindow = undefined;
+      }
     }
-    return false;
   }
 
   /** The drag in flight as a collapse policy is told about it. See
@@ -604,12 +682,13 @@ export class DragController {
     const refresh = () => this.engine.refreshHoverGeometry();
     const roots = new Set<ShadowRoot>();
     this.watchShadowScroll = (element) => {
-      for (let root = element.getRootNode?.(); root && 'host' in root; ) {
+      for (let node: Element | null = element; node; node = composedParent(node)) {
+        const root = node.getRootNode?.();
+        if (!root || !('host' in root)) continue;
         const shadow = root as ShadowRoot;
-        if (roots.has(shadow) || !shadow.addEventListener) break;
+        if (roots.has(shadow) || !shadow.addEventListener) continue;
         roots.add(shadow);
         shadow.addEventListener('scroll', refresh, true);
-        root = shadow.host.getRootNode?.();
       }
     };
     view?.addEventListener('scroll', refresh, true);

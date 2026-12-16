@@ -1,0 +1,1829 @@
+{
+ "area": "react.dnd_1",
+ "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+ "files": [
+  "src/react/dnd/DragHandle.tsx",
+  "src/react/dnd/DragProvider.tsx",
+  "src/react/dnd/defaultDragOverlay.tsx",
+  "src/react/dnd/nativeDrag.ts",
+  "src/react/dnd/pointerDrag.ts",
+  "src/react/dnd/useDragHandle.ts",
+  "src/react/dnd/useDragState.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.3486994,
+   "minutes": 1.6792666666666665,
+   "at": "2026-12-15T23:28:10.776Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.32118500000000005,
+   "minutes": 1.4979500000000001,
+   "at": "2026-12-15T23:29:41.209Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.34283070000000004,
+   "minutes": 1.7279833333333334,
+   "at": "2026-12-15T23:31:25.347Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3743424,
+   "minutes": 2.0151666666666666,
+   "at": "2026-12-15T23:33:26.682Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3452583,
+   "minutes": 1.8649833333333332,
+   "at": "2026-12-15T23:35:19.106Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Zero-threshold drags let the release click activate controls",
+   "where": "src/react/dnd/pointerDrag.ts:149 (trackPress)",
+   "severity": "medium",
+   "scenario": "Set dragThreshold={0} on a provider and put a clickable tab inside a handle. Starting the drag on pointerdown installs the controller's window release listener before trackPress installs its own. The controller drops first on pointerup, so trackPress sees an ended drag and skips swallowing the click. The tab's click handler can run after the drag.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts",
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "release handlers register in the opposite order for immediate starts",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D1",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Replacing the provider's controller leaves a stale ghost and an active old drag",
+   "where": "src/react/dnd/DragProvider.tsx:91 (DragProvider)",
+   "severity": "medium",
+   "scenario": "Rerender a provider during a drag with a fresh inline stackConfig object. The provider replaces the controller and unsubscribes from the old one, but keeps its last drag state and never cancels it. The old controller still handles the release and the new provider keeps rendering the old ghost after release.",
+   "fix": [
+    "src/react/dnd/DragProvider.tsx",
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "controller subscription cleanup leaves the session and cached state intact",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D2",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Touch-enabled handles can drag even when configured to leave every touch to scrolling",
+   "where": "src/react/dnd/useDragHandle.ts:60 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Render the documented <DragHandle touchScroll> in a region with nothing to scroll. A finger traveling four pixels reaches trackPress and begins a drag when the browser keeps delivering pointer events. The component prop and concepts guide promise that true leaves touches to the page.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts"
+   ],
+   "size": "line",
+   "cause": "touchScroll=true only affects styling",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D3",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "The cursor ghost starts at the top-left corner for a stationary hold",
+   "where": "src/react/dnd/pointerDrag.ts:68 (begin)",
+   "severity": "medium",
+   "scenario": "Hold a finger stationary on a touchScroll=\"hold\" grip near the middle of the screen. When the hold starts the drag, the engine publishes cursor (0, 0) and the ghost stays there until another pointermove. The press position is already available and should seed the ghost.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts",
+    "src/dnd/DragController.ts",
+    "src/dnd/DragEngine.ts"
+   ],
+   "size": "function",
+   "cause": "drag activation never samples the initiating position",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D4",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "A structured metadata title can crash the default drag overlay",
+   "where": "src/react/dnd/defaultDragOverlay.tsx:62 (defaultDragOverlay)",
+   "severity": "low",
+   "scenario": "A caller stores title: { text: 'Inbox' } in the public free-form metadata bag. The accessible-name helper falls back, but the default ghost casts the object to string and passes it directly to React as a child, which throws when the user drags the node.",
+   "fix": [
+    "src/react/dnd/defaultDragOverlay.tsx"
+   ],
+   "size": "line",
+   "cause": "unchecked metadata cast",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D5",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "The final release coordinates are ignored",
+   "where": "src/react/dnd/pointerDrag.ts:118 (onUp)",
+   "severity": "medium",
+   "scenario": "A drag last samples inside the destination, then receives a pointerup just outside it before another move sample arrives. The drop flushes the last move and commits inside the destination even though the ending event gives the outside position.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts",
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "drop never samples the release point",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D6",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Escape leaves hold-drag's scroll and context-menu suppression active",
+   "where": "src/react/dnd/pointerDrag.ts:140 (trackPress)",
+   "severity": "medium",
+   "scenario": "Begin a hold-to-drag on a touchscreen laptop, then press Escape with the finger held still. The controller clears the session, but trackPress keeps the global touch claim and contextmenu blocker until that pointer moves or releases. Other touches still cannot scroll during that interval.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "press cleanup is driven by pointer events only",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D7",
+    "sightings": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Release handlers can be stranded by a child stopping propagation",
+   "where": "src/react/dnd/pointerDrag.ts:152 (trackPress)",
+   "severity": "medium",
+   "scenario": "Render a grip whose child handles pointerup and calls stopPropagation, as a composed control can do. With implicit touch capture the release goes back to that child. Both trackPress and the controller safety net listen on window in the bubble phase, so neither clears the active drag.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts",
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "window release listeners depend on descendant bubbling",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D8",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "A locked inner drag handle can start its ancestor's drag",
+   "where": "src/react/dnd/useDragHandle.ts:62 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Put a handle for a move-locked inner pane in the chrome wrapped by a movable outer pane's handle. Pressing the inner grip runs its no-op handler and bubbles to the outer handle, so moving the pointer unexpectedly drags the outer pane.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts",
+    "src/react/dnd/DragHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "no nested grip ownership check",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D9",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "A pre-armed press can start after its provider unmounts",
+   "where": "src/react/dnd/pointerDrag.ts:151 (trackPress)",
+   "severity": "medium",
+   "scenario": "Press a handle and dismiss the surrounding provider before reaching the threshold, such as by closing its modal with Escape. A later move of the still-held pointer can start a drag on the old controller if the node remains in the store. The old press remains registered on window because the function provides no teardown to its React owner.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts",
+    "src/react/dnd/useDragHandle.ts",
+    "src/react/dnd/useReorderSources.ts",
+    "src/react/dnd/DragProvider.tsx"
+   ],
+   "size": "design",
+   "cause": "pending presses lack an owner-managed lifetime",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D10",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Rendering a drag-state consumer on the server throws",
+   "where": "src/react/dnd/useDragState.ts:12 (useDragState)",
+   "severity": "medium",
+   "scenario": "Server-render a drag provider with an indicator that calls useDragState, as the stories do for client rendering. React requires a server snapshot for useSyncExternalStore and throws instead of rendering the idle state.",
+   "fix": [
+    "src/react/dnd/useDragState.ts"
+   ],
+   "size": "line",
+   "cause": "missing server snapshot",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D11",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "A custom overlay is not positioned by the provider",
+   "where": "src/react/dnd/defaultDragOverlay.tsx:21 (DragOverlayRenderer)",
+   "severity": "low",
+   "scenario": "Follow the renderer documentation and return an unstyled <div> as the ghost, relying on the stated automatic positioning. The provider portals the element straight into the body, where it stays in normal document flow. Only the default renderer applies fixed positioning and the cursor coordinates.",
+   "fix": [
+    "src/react/dnd/defaultDragOverlay.tsx"
+   ],
+   "size": "line",
+   "cause": "renderer documentation assigns positioning to the provider",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D19",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "A canceled press can finish another pointer's drag of the same node",
+   "where": "src/react/dnd/pointerDrag.ts:60 (trackPress)",
+   "severity": "medium",
+   "scenario": "Start a touch drag, cancel with Escape while leaving that finger down, then start a fresh drag of the same node with a second finger. Lift the first finger → its still-installed release listener sees the matching node id and drops the second finger's session. Only the second finger should be able to finish it.",
+   "size": "design",
+   "cause": "press ownership is identified by node id and survives session cancellation",
+   "confidence": "sure",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "late": [
+    13,
+    14
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D24",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "An empty title leaves the default drag ghost with no label",
+   "where": "src/react/dnd/defaultDragOverlay.tsx:62 (defaultDragOverlay)",
+   "severity": "low",
+   "scenario": "Start dragging a pane with `meta.title: ''`, for example after clearing an editable title field. The ghost is a blank chip instead of displaying the node id. The accessible-name helper already treats that same title as absent.",
+   "fix": [
+    "src/react/dnd/defaultDragOverlay.tsx"
+   ],
+   "size": "line",
+   "cause": "nullish fallback accepts an empty label",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D25",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "A custom grip built with the hook can let the browser's native drag and drop take over the gesture",
+   "where": "src/react/dnd/useDragHandle.ts:74 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Use the documented hook spread on a custom title bar containing an image and drag the image. The hook gives the grip only pointer handlers, so the image can start a browser-native drag. The built-in DragHandle cancels dragstart specifically because WebKit can then stop sending pointer events without cancel or release.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts"
+   ],
+   "size": "function",
+   "cause": "native drag suppression is missing from the custom-handle path",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D27",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "A parent grip captures a drag meant for an implicit child grip",
+   "where": "src/react/dnd/useDragHandle.ts:80 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Put a reorderable list inside a panel whose explicit DragHandle wraps its contents (including the whole-pane preset grip) → pressing an implicit child reorder grip starts both trackers, since the parent checks only explicit grips. The first tracker to begin wins outright, but if the child uses hold-to-drag the parent's ordinary touch threshold wins before the child's hold can arm. The innermost grip should own the press.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "function",
+   "cause": "explicit grips recognize only nested explicit grips",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D29",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Changing inline drop configuration cancels an in-progress drag",
+   "where": "src/react/dnd/DragProvider.tsx:86 (DragProvider)",
+   "severity": "medium",
+   "scenario": "A parent uses stackConfig={{ headerSize: 30 }} and rerenders while dragging, for example when a live selection or counter changes → the same configuration creates a new controller and the old controller's effect cleanup cancels the drag. An unrelated render with the same drop settings should preserve the gesture.",
+   "size": "design",
+   "cause": "controller lifetime keyed to config object identity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D30",
+    "sightings": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Canceling an active drag with Escape lets the release click activate the grip",
+   "where": "src/react/dnd/pointerDrag.ts:89 (trackPress)",
+   "severity": "medium",
+   "scenario": "Put useDragHandle on a button with an onClick action, move 5 pixels while staying inside the button, press Escape, then release over the same button → the controller subscription removes the release handler before it can swallow the browser click, so the action fires after the user canceled a drag. Once the threshold was crossed, release should stay consumed even after cancellation.",
+   "size": "function",
+   "cause": "cancellation removes post-drag click suppression",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D36",
+    "sightings": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "An interrupted mouse press can later start or resume a drag with no button held",
+   "where": "src/react/dnd/pointerDrag.ts:113 (trackPress)",
+   "severity": "medium",
+   "scenario": "Press a grip, switch windows before releasing, release in the other window, then return and move the mouse. The tracker only listens for pointer release or cancel in the original window, and accepts moves with buttons=0, so the drag can start or follow the mouse after the original press is over. The interrupted press should be discarded.",
+   "size": "function",
+   "cause": "no blur teardown or pressed-button check on movement",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D37",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Escape does not cancel a pending press, so it can still cross the threshold and start a drag",
+   "where": "src/react/dnd/pointerDrag.ts:160 (trackPress)",
+   "severity": "medium",
+   "scenario": "Press a handle, hit Escape while still holding the mouse button below the threshold, then move four pixels → a drag starts and can commit on release. The pending press only watches movement and pointer release, and the controller installs its Escape handler only after the drag starts. Escape should abort the pending gesture too.",
+   "size": "function",
+   "cause": "Escape only watched after begin",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D39",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "One pending gesture's cleanup removes the selection or context-menu guard another gesture still needs",
+   "where": "src/react/dnd/pointerDrag.ts:108 (trackPress)",
+   "severity": "low",
+   "scenario": "Put two fingers on different hold-to-drag handles. When one hold arms and the other is released, moves out of slop or is refused, the second press's cleanup removes the shared window context-menu callback still needed by the first. A pending mouse or pen press similarly removes the active drag's selection callback despite never having installed it. Each press should release only its own suppression.",
+   "size": "function",
+   "cause": "DOM listener deduplication with shared callback identity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D40",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A hold grip built with the hook misses the shipped long-press styles",
+   "where": "src/react/dnd/useDragHandle.ts:99 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Spread `useDragHandle(id, { touchScroll: 'hold' })` onto a text or image grip as shown in the README. The hook supplies the drag-handle marker but omits the `data-windease-touch-scroll=\"hold\"` marker that the shipped stylesheet requires to disable selection and the WebKit callout. A held finger can invoke the browser's text selection or callout on that grip even though the equivalent `<DragHandle>` gets the styles.",
+   "fix": [
+    "src/react/dnd/DragHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "hold marker emitted only by the component",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D43",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "The overlay context type omits the tab-tear state that renderers receive",
+   "where": "src/react/dnd/defaultDragOverlay.tsx:10 (DragOverlayContext)",
+   "severity": "low",
+   "scenario": "Supply a typed custom overlay to distinguish a tab tearing onto a desktop from a normal append with no insertion index. Both otherwise have the same exposed hover fields, and `hover.tear` is supplied at runtime but cannot be accessed through the renderer's declared type. The context should expose the discriminator already provided by `DragState`.",
+   "size": "line",
+   "cause": "duplicated hover type omits tear",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D45",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Losing the browser window (blur) mid-drag strands the active drag with no release",
+   "where": "src/react/dnd/pointerDrag.ts:160 (trackPress)",
+   "severity": "medium",
+   "scenario": "Start a mouse drag, switch applications while still holding the button, then release in the other application. If the original window receives blur without a pointer release or cancel, both window release listeners keep waiting. Returning to the page leaves the ghost and selection guard active and the next drag is refused. The gesture should end when its window loses the interaction.",
+   "size": "function",
+   "cause": "no teardown path for window blur",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D47",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Unlocking the parent can leave an already-mounted drag handle inert",
+   "where": "src/react/dnd/useDragHandle.ts:113 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Mount a custom grip while its parent has `lock.dragOut`, then clear that lock with `store.setLock`. With stable surrounding React props the grip subscribes only to its own node, whose record is unchanged. Pointer down still runs the no-op from the locked render even though a new drag is now permitted.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts"
+   ],
+   "size": "function",
+   "cause": "parent lock sampled without subscribing",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D48",
+    "sightings": [
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "An outer drag handle starts a drag from controls portaled out of its subtree",
+   "where": "src/react/dnd/useDragHandle.ts:94 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "A grip contains a menu button whose open menu portals to the document body. Press and move on a menu entry. React bubbles the press through the grip, and the grip starts tracking because it only tests containment for a nested marked grip. A press outside the grip's DOM should leave the panel in place.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts"
+   ],
+   "size": "line",
+   "cause": "missing event target containment check",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D49",
+    "sightings": [
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Hold-to-drag does not claim touch moves inside a same-origin iframe, so the page scrolls instead",
+   "where": "src/react/dnd/pointerDrag.ts:216 (trackPress)",
+   "severity": "medium",
+   "scenario": "Portal a hold-to-drag grip into a scrollable same-origin iframe. Pointer tracking uses the iframe window, but the touchmove guard listens on the outer window. After the hold starts the drag, moving the finger scrolls the iframe and can cancel the drag.",
+   "fix": [
+    "src/dnd/touchHold-dom.ts",
+    "src/react/dnd/pointerDrag.ts",
+    "src/react/dnd/useDragHandle.ts",
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "design",
+   "cause": "touchmove guard tied to global window",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D50",
+    "sightings": [
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "A drop callback that throws skips click suppression, so the release click activates controls",
+   "where": "src/react/dnd/pointerDrag.ts:181 (trackPress)",
+   "severity": "medium",
+   "scenario": "Release an active drag over a button in a target whose custom intent throws on the release sample. The engine cancels and propagates the error, so the release listener exits before installing click suppression. The browser can still dispatch the click and run the button's action.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "line",
+   "cause": "click suppression follows a fallible drop",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D54",
+    "sightings": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A hold already pending when touch dragging is disabled can still start a drag",
+   "where": "src/react/dnd/useDragHandle.ts:82 (useDragHandle); src/react/dnd/useReorderSources.ts:114 (useReorderSources)",
+   "severity": "medium",
+   "scenario": "Press a grip in `touchScroll: 'hold'` mode, then change its prop or parent config to `touchScroll: true` before the hold timer fires. The pending press retains its old timer and starts dragging even though the current setting leaves all touch gestures to scrolling.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts",
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "line",
+   "cause": "touch mode excluded from pending press cleanup dependencies",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D55",
+    "sightings": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "The drag ghost is placed in the outer document using iframe coordinates",
+   "where": "src/react/dnd/DragProvider.tsx:143 (DragOverlayPortal)",
+   "severity": "medium",
+   "scenario": "Portal a grip into a same-origin iframe positioned 300 pixels from the left of the page. The gesture reports an iframe-local cursor at x=50, but the default fixed-position ghost is portaled into the outer body and drawn at outer x=50. It should follow the pointer in the iframe.",
+   "fix": [
+    "src/react/dnd/DragProvider.tsx",
+    "src/dnd/DragController.ts",
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "design",
+   "cause": "overlay and pointer use different documents",
+   "confidence": "sure",
+   "late": [
+    9,
+    11,
+    12,
+    13,
+    14
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D56",
+    "sightings": [
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A child that stops pointermove propagation can keep a grip from starting a drag",
+   "where": "src/react/dnd/pointerDrag.ts:195 (trackPress)",
+   "severity": "medium",
+   "scenario": "Place a drag grip in an editor whose host stops bubbling pointer moves so a surrounding editor does not handle them. The grip's pointerdown reaches React, but moves never reach the bubbling window listener. The drag never crosses its threshold even when the pointer travels across the pane.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "line",
+   "cause": "move tracking relies on bubble propagation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D57",
+    "sightings": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A drag ghost that is not moving keeps showing the old title after the store publishes a rename",
+   "where": "src/react/dnd/DragProvider.tsx:135 (DragOverlayPortal)",
+   "severity": "low",
+   "scenario": "Stop moving the pointer during a drag and rename the panel through store.setMeta, for example when a document finishes loading. The default ghost still shows its old title because the portal reads store.getNode without subscribing to the node. The title updates only when some other render reaches the portal, such as the next pointer sample.",
+   "size": "line",
+   "cause": "overlay node read lacks a store subscription",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D60",
+    "sightings": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "During a mouse chord, releasing the primary button does not drop; the drop happens on the later secondary-button release",
+   "where": "src/react/dnd/pointerDrag.ts:185 (trackPress)",
+   "severity": "low",
+   "scenario": "Start dragging with the left mouse button, press the right button, then release left and right without moving. Pointer Events emits pointerup when the last button is released. The primary-button check runs only on pointermove, so the right-button pointerup commits the drag after the primary button has already been released.",
+   "size": "function",
+   "cause": "release handling ignores the initiating button",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D64",
+    "sightings": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Release listeners sit on the window, so a mouse drag released over an iframe never gets its pointerup and is left stranded",
+   "where": "src/react/dnd/pointerDrag.ts:208 (trackPress)",
+   "severity": "medium",
+   "scenario": "Press an ordinary drag handle in the top-level document, start dragging, cross into an iframe, and release there. Mouse presses lack implicit pointer capture, and the iframe's pointerup does not propagate to the parent window. Crossing into an iframe by pointer movement alone need not blur the parent. The drag and ghost remain active until a later event in the parent clears them.",
+   "size": "function",
+   "cause": "release tracked only within the source browsing context",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D65",
+    "sightings": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A move-locked grip still cancels native drags started from its descendants",
+   "where": "src/react/dnd/useDragHandle.ts:125 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Put a native draggable link inside a whole-pane grip and set the pane's move lock. The grip's pointer handler becomes a no-op, but its bubbling dragstart handler still cancels the link's native drag.",
+   "size": "line",
+   "cause": "native drag suppression remains enabled when the pointer gesture is locked",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D73",
+    "sightings": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A drag inside an iframe can drop on a target in the enclosing document",
+   "where": "src/react/dnd/pointerDrag.ts:181 (trackPress)",
+   "severity": "medium",
+   "scenario": "Use one DragProvider with a React portal into a same-origin iframe and register targets both inside and outside the iframe. Drag over a spot at iframe-local (50, 50) with no iframe target there, while an outer target covers (50, 50) in the top viewport. The gesture correctly listens to the iframe window but the hit-test receives its raw coordinates and compares them against both documents' rects. Releasing can move the node into the unrelated outer target.",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/dnd/DragEngine/targets.ts"
+   ],
+   "size": "design",
+   "cause": "source document is used for events and the overlay but discarded for target selection",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D76",
+    "sightings": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "An outer drag handle cancels native drags that start inside an exempt nested reorder region",
+   "where": "src/react/dnd/useDragHandle.ts:125 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Place a native draggable link or image in a nested reorder wrapper outside its marked grip, inside an outer DragHandle. The nearest reorder wrapper correctly leaves the press alone and the outer handle declines pointer ownership, but its unconditional bubbling dragstart handler still cancels the native drag.",
+   "fix": [
+    "src/react/dnd/nativeDrag.ts"
+   ],
+   "size": "function",
+   "cause": "native drag suppression bypasses the pointer ownership checks",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D77",
+    "sightings": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A touch click that arrives late after a hold drag is not swallowed and activates controls",
+   "where": "src/react/dnd/pointerDrag.ts:36 (swallowNextClick)",
+   "severity": "low",
+   "scenario": "Start a hold drag on a clickable grip with touch-action auto, then release without sliding. On a mobile page where the browser delays synthesized taps for double-tap zoom, the zero-delay removal runs before the click arrives. The same release can both finish the drag and activate the grip's click action.",
+   "size": "function",
+   "cause": "click suppression assumes click and pointerup share a task",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D81",
+    "sightings": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "A pending touch hold suppresses context menus across the whole window, not just on the grip",
+   "where": "src/react/dnd/pointerDrag.ts:285 (trackPress)",
+   "severity": "low",
+   "scenario": "Hold a finger on a `touchScroll: 'hold'` grip while using a mouse to right-click another control in the same window → the window listener prevents the control's native context menu even though its event belongs to a different pointer and the touch may still be below the drag threshold. Only the menu generated by the tracked long press should be suppressed.",
+   "size": "function",
+   "cause": "unfiltered window contextmenu listener",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D82",
+    "sightings": [
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "If a hold drifts within the slop distance, the ghost starts at the original finger position instead of the current one",
+   "where": "src/react/dnd/pointerDrag.ts:274 (trackPress)",
+   "severity": "low",
+   "scenario": "Hold a finger on a grip, move it 7 CSS pixels within the default 8-pixel slop, then keep it still. When the hold arms, the drag reports the pointerdown coordinates and the ghost remains there until another pointermove. The drag should start at the last observed finger position.",
+   "size": "function",
+   "cause": "the arm callback only receives the initial coordinates",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D86",
+    "sightings": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "The default drag ghost never changes the mouse cursor during a drag",
+   "where": "src/react/dnd/defaultDragOverlay.tsx:19 (defaultDragOverlay)",
+   "severity": "low",
+   "scenario": "Drag across an accepted and a rejected target with the default overlay. The chip changes color, but the ghost has pointer-events none, so neither its grabbing cursor nor its not-allowed cursor participates in hit-testing. The cursor still comes from the element under the ghost.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "cursor styled on a hit-test-transparent element",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D89",
+    "sightings": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A held touch starts a drag without resolving the drop target under the finger",
+   "where": "src/react/dnd/pointerDrag.ts:274 (trackPress)",
+   "severity": "medium",
+   "scenario": "Hold a tab still over its own drop target until the hold timer activates. tryBegin publishes a cursor with null hover, and the timer claims the touch but never queues a hit-test. The target, rejection state, preview, and edge scrolling stay inactive until another movement even though the drag is already active at a known point. A threshold-zero mouse press has the same gap.",
+   "size": "function",
+   "cause": "initial sampling only runs from pointermove",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D92",
+    "sightings": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A pending explicit-grip press can start dragging a node that has since moved to another parent",
+   "where": "src/react/dnd/useDragHandle.ts:109 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Keep a toolbar DragHandle mounted by node ID, press it, and let an incoming app update move that node before crossing the threshold or completing the touch hold. The hook's pending press survives the parent change and tryBegin grabs the node from its new parent. Reorder sources explicitly revalidate the initiating parent and visibility.",
+   "size": "function",
+   "cause": "press omits source placement revalidation",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D93",
+    "sightings": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A canceled mouse drag can leave its release listeners installed indefinitely",
+   "where": "src/react/dnd/pointerDrag.ts:70 (consumeReleaseClick)",
+   "severity": "low",
+   "scenario": "Start a mouse drag inside a same-origin iframe, press Escape while holding the button, then move into the parent document and release there. Cancellation releases document-element pointer capture before the release can occur. The iframe can retain focus throughout, so its window never receives blur, pointerup or pointercancel. The new release and pointerdown listeners remain attached to the iframe window until another matching press or blur.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "unbounded release wait after releasing capture",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D99",
+    "sightings": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Holding the primary button after Escape lets the canceled drag's release click activate controls",
+   "where": "src/react/dnd/pointerDrag.ts:93 (consumeReleaseClick)",
+   "severity": "low",
+   "scenario": "Start dragging from a clickable grip, press Escape, then keep the primary button down for more than two seconds before releasing over the grip. The release watcher has expired, so the browser's release click activates the grip. Canceling a drag should consume that gesture's click even if the release is delayed.",
+   "size": "function",
+   "cause": "release watcher expires before the pressed pointer releases",
+   "confidence": "sure",
+   "recurs": "D36",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D103",
+    "sightings": [
+     16,
+     17,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Imperative drags from an iframe render the overlay in the parent document",
+   "where": "src/react/dnd/DragProvider.tsx:150 (DragOverlayPortal)",
+   "severity": "medium",
+   "scenario": "A React app portals its drag UI into a same-origin iframe and uses useDragController().tryBegin(id, { targetWindow: iframe.contentWindow, cursor }) to drive a drag there. The controller filters targets and interprets cursor coordinates in the iframe, but only trackPress populates documentForDrag. The overlay falls back to the parent document body and uses the iframe-relative cursor there. The ghost and global cursor style should appear in the iframe.",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/react/dnd/DragProvider.tsx",
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "design",
+   "cause": "overlay document and controller window are tracked through separate entry points",
+   "confidence": "sure",
+   "recurs": "D56",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D109",
+    "sightings": [
+     16,
+     17,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A locked drag handle still blocks touch scrolling",
+   "where": "src/react/dnd/DragHandle.tsx:40 (DragHandle)",
+   "severity": "medium",
+   "scenario": "Set lock.move on a panel with a DragHandle inside a scrolling area. A swipe beginning on the handle cannot drag because useDragHandle supplies a no-op. It cannot scroll either because DragHandle still sets touch-action: none. The locked grip should leave the swipe available to the scroller.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts"
+   ],
+   "size": "function",
+   "cause": "touch ownership ignores whether the handle can drag",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D115",
+    "sightings": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Canceling a mouse drag while a secondary button is held loses release-click suppression",
+   "where": "src/react/dnd/pointerDrag.ts:82 (consumeReleaseClick)",
+   "severity": "medium",
+   "scenario": "Begin a mouse drag on a button grip, hold the secondary button too, then press Escape and release the primary button over the grip first. Cancellation releases the root capture. The browser dispatches mouseup and the primary click without a pointerup while the secondary button is still held. The canceled-release watcher only listens for pointerup, so the button can activate after Escape.",
+   "size": "function",
+   "cause": "canceled release watcher omits the primary mouseup fallback",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D120",
+    "sightings": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "A pen pointer's release can finish an in-progress mouse drag",
+   "where": "src/react/dnd/pointerDrag.ts:287 (trackPress)",
+   "severity": "low",
+   "scenario": "On a pen-enabled PC, keep the mouse button down during a drag and tap the pen in the same window. The pen's pointerup is ignored by the pointer-ID check, but its compatibility mouseup can still drop the mouse's pane at the pen position. The mouseup fallback for mouse button chords should only accept the mouse's release.",
+   "size": "function",
+   "cause": "mouseup fallback bypasses pointer ownership",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.dnd",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D121",
+    "sightings": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Importing the React entry requires React DOM, which is not declared as a dependency",
+   "where": "src/react/dnd/DragProvider.tsx:12 (DragProvider)",
+   "severity": "medium",
+   "scenario": "Install windease and its declared React peer in a React app using a different renderer, and import a store hook from the React entry point. The entry loads DragProvider, whose static react-dom import fails resolution even if the app never mounts a DragProvider. The React entry should either declare that dependency or let consumers of the other hooks load without it.",
+   "fix": [
+    "package.json",
+    "src/react/index.ts"
+   ],
+   "size": "design",
+   "cause": "portal renderer imported unconditionally",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "The drag ghost is portaled into the body, so modal dialogs cover it",
+   "where": "src/react/dnd/DragProvider.tsx:165 (DragOverlayPortal)",
+   "severity": "medium",
+   "scenario": "Open a native dialog with showModal() and drag a pane between drop targets inside the dialog. The default ghost is portaled to document.body, below the dialog and its backdrop in the browser's top layer. The chip disappears behind the dialog even while the drag and its previews work. The ghost should be visible in the layer hosting the grip.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts",
+    "src/dnd/DragController.ts"
+   ],
+   "size": "design",
+   "cause": "portal destination has document identity but no top-layer context",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "A second finger can turn off the click suppression meant for the first finger's release, so that release click activates controls",
+   "where": "src/react/dnd/pointerDrag.ts:97 (swallowNextClick)",
+   "severity": "medium",
+   "scenario": "Start a touch drag on a clickable grip on a browser that delays its compatibility click. Release, then put a second finger down elsewhere before that click arrives. The second pointerdown removes the first drag's click listener, so the delayed click can activate the grip. The first release should stay suppressed even when another pointer presses.",
+   "size": "function",
+   "cause": "click suppression expires on any pointerdown",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ]
+  },
+  {
+   "id": "D53",
+   "claim": "A press can take over an imperative drag that replaced an earlier drag of the same node",
+   "where": "src/react/dnd/pointerDrag.ts:216 (trackPress)",
+   "severity": "medium",
+   "scenario": "A host subscribes to DragController and hands a pointer drag off to an imperative session by canceling it and immediately starting the same node again inside its start notification. The original tryBegin still returns true, and the replacement has the same draggingId. The original press captures the pointer and its release drops the replacement session. A canceled press should stop even if the same node already has a new session.",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "design",
+   "cause": "node identity used as gesture identity",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "A pending grip press can start dragging a different node that was created later with the same ID",
+   "where": "src/react/dnd/useDragHandle.ts:114 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Press a grip without crossing the threshold. While the pointer is down, refresh the pane from the host by unregistering it and registering a visible replacement with the same ID and parent in one task, leaving the keyed grip mounted. The next movement starts a drag of the replacement. A press should stay bound to the node instance it began on.",
+   "size": "function",
+   "cause": "ownership check retains only ID and parent",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useDragHandle.ts"
+   ]
+  },
+  {
+   "id": "D55",
+   "claim": "The cursor for every drag in the document is set by whichever provider started dragging most recently",
+   "where": "src/react/dnd/DragProvider.tsx:151 (DragOverlayPortal)",
+   "severity": "low",
+   "scenario": "On a hybrid device, start a mouse drag in one provider and then a touch drag in another provider in the same document. If the mouse target accepts and the touch target rejects, the later document-wide cursor rule overrides the mouse's grabbing cursor with not-allowed. The mouse cursor can flip when the touch drag changes hover or ends even though the mouse target never changed.",
+   "fix": [
+    "src/react/dnd/DragProvider.tsx"
+   ],
+   "size": "design",
+   "cause": "independent sessions install competing document-wide cursor styles",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "If the source is replaced before the pointer crosses an iframe, pen and touch drags can lose their release",
+   "where": "src/react/dnd/pointerDrag.ts:220 (trackPress begin)",
+   "severity": "medium",
+   "scenario": "Start dragging a panel by pen or touch, and let its preview replace the original pressed element. The browser loses the implicit capture on that element. Move over an embedded iframe and release in it without switching focus. Pointer events now go to the iframe's window, so the original drag's window listeners and the controller's fallback both miss the release. The drag stays active. The stable capture target used for the mouse path would keep delivery in the original window.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "stable capture is restricted to mouse pointers",
+   "confidence": "likely",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "Release-click suppression can swallow a programmatic button activation that is not the release click",
+   "where": "src/react/dnd/pointerDrag.ts:86 (swallowNextClick)",
+   "severity": "low",
+   "scenario": "A mouse drop commits through a controlled-order callback that activates a button with button.click(), or a pen drop triggers the same callback. The window listener is already installed when the callback runs. For mouse and pen it consumes the first click without checking for a pointer-generated release, so it stops the button action and leaves the actual release click unguarded.",
+   "size": "function",
+   "cause": "release-click filtering is touch-only",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "A drag grip for a hidden node still blocks scrolling and cancels native drag",
+   "where": "src/react/dnd/useDragHandle.ts:127 (useDragHandle)",
+   "severity": "low",
+   "scenario": "A persistent DragHandle points to a panel that a toolbar action hides. Pressing the grip cannot start a windease drag because the source is hidden, but the hook still advertises draggable=false and cancels native dragstart. DragHandle consequently also applies touch-action:none, so a touch swipe on the now-inert grip cannot scroll the page.",
+   "size": "function",
+   "cause": "gesture suppression checks locks without checking source availability",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "When the document body has a CSS transform, the default drag ghost is drawn offset from the cursor",
+   "where": "src/react/dnd/defaultDragOverlay.tsx:22 (BASE_STYLE); src/react/dnd/DragProvider.tsx:165 (DragOverlayPortal)",
+   "severity": "medium",
+   "scenario": "Mount the app under a body with `transform: translateX(40px)` or a scale. The body becomes the fixed-position containing block for the portaled ghost. Its left and top still use viewport coordinates, so the chip is displaced or scaled relative to the pointer. It should follow the cursor in viewport coordinates.",
+   "size": "function",
+   "cause": "viewport coordinates applied inside a transformed containing block",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "An inline DragHandle no longer supports direct touch dragging",
+   "where": "src/react/dnd/DragHandle.tsx:40 (DragHandle)",
+   "severity": "medium",
+   "scenario": "Use `<DragHandle style={{ display: 'inline' }}>` for a grip embedded in a line of text inside a scrolling page. The component sets `touchAction: 'none'` on the inline div. The browser ignores touch-action on a non-replaced inline box and can begin scrolling and cancel the pointer. With touchScroll omitted the grip should claim that touch for dragging.",
+   "size": "function",
+   "cause": "touch-action applied to a box type that does not honor it",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "If cleanup runs while a drag is starting, text selection can stay disabled",
+   "where": "src/react/dnd/pointerDrag.ts:216 (trackPress begin)",
+   "severity": "medium",
+   "scenario": "A host listens through the public controller and uses flushSync on drag start to replace the pressed grip with different chrome while keeping the source registered. tryBegin publishes synchronously, so the old grip's layout cleanup disposes the press while begun is false. On return begin still takes pointer capture and adds the selection listener and state subscription. The stopped flag now prevents all later cleanup, even after the controller's release fallback ends the drag. Selection and the subscription should be restored when the session ends.",
+   "size": "function",
+   "cause": "startup installs listeners after reentrant disposal",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "A pending explicit-grip press can still start a drag after the pressed content has moved to a different owning node",
+   "where": "src/react/dnd/useDragHandle.ts:114 (useDragHandle canBegin)",
+   "severity": "medium",
+   "scenario": "Press a button inside an explicit grip, then let the app replace that button or move it into a nested reorder source during a hold or before the threshold. Keep the original grip mounted with the same node ID. The pending press still starts the outer node's drag because the callback checks the grip and store node but never revalidates the original target. The original gesture should be abandoned when its target leaves the grip's ownership.",
+   "size": "function",
+   "cause": "press ownership checked only on pointerdown",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "If a child stops dragstart propagation, the grip never cancels native drag, so the browser's native gesture takes over the pointer drag",
+   "where": "src/react/dnd/useDragHandle.ts:137 (useDragHandle onDragStart)",
+   "severity": "low",
+   "scenario": "Use an image or link as an explicit grip's content, with its own dragstart handler that stops propagation to isolate it from application-wide handlers. Pointerdown still reaches and arms the grip, but the browser's subsequent native dragstart never reaches the grip's bubble handler. On WebKit the pointer session can freeze when the native drag takes over. The grip should suppress the native drag when it has taken the press.",
+   "size": "function",
+   "cause": "native drag prevention depends on descendant bubbling",
+   "confidence": "likely",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "A handle that refused the press (while looking unlocked) still cancels a native drag that starts in its descendants",
+   "where": "src/react/dnd/useDragHandle.ts:137 (useDragHandle)",
+   "severity": "low",
+   "scenario": "Render a grip containing a draggable link before its node is visible, or after the app hides the node while keeping the grip mounted. A mouse press on that link cannot start a Windease drag because the visibility check returns early, yet its native dragstart is canceled. Native drags only need suppression while the grip is handling the press.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "native cancellation tests element ownership only",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "The default drag ghost puts a second copy of the title in the accessibility tree",
+   "where": "src/react/dnd/defaultDragOverlay.tsx:62 (defaultDragOverlay)",
+   "severity": "low",
+   "scenario": "Drag a pane with a title while its original chrome stays mounted. The visual ghost portals another copy of the title under the document body and exposes that transient text to assistive technology. The default ghost is decorative and should leave the pane's accessible title as the sole copy.",
+   "size": "line",
+   "cause": "decorative overlay is missing aria-hidden",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "When a start subscriber vetoes the drag synchronously, the release click that follows is not suppressed",
+   "where": "src/react/dnd/pointerDrag.ts:216 (trackPress)",
+   "severity": "medium",
+   "scenario": "Give a button a drag grip and subscribe to cancel drags when the app enters a busy state. The listener cancels during the controller's synchronous start notification after the pointer crosses the threshold. The press tracker then treats the gesture as if it never began and discards its release listener. Releasing on the button can invoke its click action, even though crossing the threshold already converted the press into a drag.",
+   "size": "function",
+   "cause": "start attempt and still-active session share a boolean result",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "react.dnd",
+ "carried": {
+  "area": "react.dnd",
+  "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+  "reviewAt": "b068cff074f5055012087758d8030dd1b4d96a07",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.2322992,
+    "minutes": 2.152633333333333,
+    "at": "2026-12-14T03:27:58.936Z",
+    "findings": 19
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.5439928,
+    "minutes": 2.0990333333333333,
+    "at": "2026-12-14T03:30:05.011Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 17
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.4392344,
+    "minutes": 2.2916166666666666,
+    "at": "2026-12-14T03:32:22.788Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 18
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.6024712,
+    "minutes": 3.001433333333333,
+    "at": "2026-12-14T18:48:25.949Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 5,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/05-codex.md",
+    "costUsd": 0.6611800000000001,
+    "minutes": 3.7226,
+    "at": "2026-12-14T19:01:14.223Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 18
+   },
+   {
+    "n": 6,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/06-codex.md",
+    "costUsd": 0.5094003,
+    "minutes": 2.600833333333333,
+    "at": "2026-12-14T19:44:02.239Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 14
+   },
+   {
+    "n": 7,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/07-codex.md",
+    "costUsd": 0.5149313,
+    "minutes": 2.2436833333333337,
+    "at": "2026-12-14T19:46:17.112Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 8,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/08-codex.md",
+    "costUsd": 0.6005685000000001,
+    "minutes": 3.537266666666667,
+    "at": "2026-12-14T19:49:49.623Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 17
+   },
+   {
+    "n": 9,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/09-codex.md",
+    "costUsd": 0.5014871000000001,
+    "minutes": 3.1254666666666666,
+    "at": "2026-12-14T20:52:29.876Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 10,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/10-codex.md",
+    "costUsd": 0.4089241,
+    "minutes": 2.1461,
+    "at": "2026-12-14T20:54:39.034Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 11,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/11-codex.md",
+    "costUsd": 0.4722437,
+    "minutes": 2.532383333333333,
+    "at": "2026-12-15T00:06:58.178Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 12,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/12-codex.md",
+    "costUsd": 0.5095149999999999,
+    "minutes": 2.8779333333333335,
+    "at": "2026-12-15T03:46:14.127Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 13,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/13-codex.md",
+    "costUsd": 0.5205676,
+    "minutes": 3.0704166666666666,
+    "at": "2026-12-15T03:49:18.937Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   },
+   {
+    "n": 14,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/14-codex.md",
+    "costUsd": 0.4588631,
+    "minutes": 2.6054666666666666,
+    "at": "2026-12-15T05:00:53.592Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 15,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/15-codex.md",
+    "costUsd": 0.5714525,
+    "minutes": 3.2281500000000003,
+    "at": "2026-12-15T10:49:33.133Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 16,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/16-codex.md",
+    "costUsd": 0.5199625999999999,
+    "minutes": 3.29305,
+    "at": "2026-12-15T14:51:02.344Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 17,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/17-codex.md",
+    "costUsd": 0.44283859999999997,
+    "minutes": 2.531683333333333,
+    "at": "2026-12-15T14:53:34.780Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 18,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/18-codex.md",
+    "costUsd": 0.4987216,
+    "minutes": 2.6408,
+    "at": "2026-12-15T14:56:13.848Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 19,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/19-codex.md",
+    "costUsd": 0.4831251999999999,
+    "minutes": 2.789816666666667,
+    "at": "2026-12-15T14:59:02.402Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 20,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/20-codex.md",
+    "costUsd": 0.5499901,
+    "minutes": 3.2496,
+    "at": "2026-12-15T15:02:18.249Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   }
+  ],
+  "after": 20,
+  "lines": 1096
+ },
+ "lines": 856
+}

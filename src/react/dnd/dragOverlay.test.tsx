@@ -1,6 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { useEffect, useRef } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store } from '../../index.js';
 import { Provider } from '../Provider.js';
 import { DragProvider, useDragController } from './DragProvider.js';
@@ -84,6 +84,60 @@ describe('DragProvider overlay', () => {
       iframe.remove();
     }
   });
+
+  it.each([false, true])(
+    'mounts the overlay in a manual popover and cleans it up: %s',
+    (custom) => {
+      const store = new Store();
+      const parent = asNodeId('parent');
+      const source = asNodeId('source');
+      store.registerNode(
+        createNode({ id: parent, container: { strategyId: 'strip', config: {} } }),
+      );
+      store.registerNode(
+        createNode({ id: source, parentId: parent, meta: { title: 'Modal pane' } }),
+      );
+      store.showNode(source);
+      const showPopover = vi.fn();
+      const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover');
+      Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+        value: showPopover,
+        configurable: true,
+      });
+      try {
+        let controller!: ReturnType<typeof useDragController>;
+        const { getByTestId } = render(
+          <Provider store={store}>
+            <DragProvider
+              {...(custom ? { dragOverlay: () => <div data-testid="custom-overlay" /> } : {})}
+            >
+              <ControllerHandle
+                onReady={(value) => {
+                  controller = value;
+                }}
+              />
+            </DragProvider>
+          </Provider>,
+        );
+        act(() => {
+          expect(controller.tryBegin(source)).toBe(true);
+        });
+
+        const overlay = getByTestId(custom ? 'custom-overlay' : 'windease-drag-overlay');
+        const mount = overlay.parentElement!;
+        expect(mount.getAttribute('popover')).toBe('manual');
+        expect(mount.style.pointerEvents).toBe('none');
+        expect(showPopover).toHaveBeenCalledOnce();
+        expect(showPopover.mock.contexts[0]).toBe(mount);
+        if (!custom) expect(overlay.getAttribute('aria-hidden')).toBe('true');
+        act(() => controller.cancel());
+        expect(mount.isConnected).toBe(false);
+      } finally {
+        if (descriptor) Object.defineProperty(HTMLElement.prototype, 'showPopover', descriptor);
+        else Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
+      }
+    },
+  );
 
   it('renders the default overlay during drag with the node title', async () => {
     const store = new Store();
@@ -188,6 +242,55 @@ describe('DragProvider overlay', () => {
     });
     const overlay = await findByTestId('windease-drag-overlay');
     expect(overlay.getAttribute('data-rejected')).toBe('true');
+  });
+
+  it('keeps a concurrent touch drag from changing the mouse drag cursor', async () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const mouseSource = asNodeId('mouse-source');
+    const touchSource = asNodeId('touch-source');
+    const reject = asNodeId('reject');
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ id: reject, container: { strategyId: 'strip', config: {} } }));
+    for (const id of [mouseSource, touchSource]) {
+      store.registerNode(createNode({ id, parentId: parent }));
+      store.showNode(id);
+    }
+    let mouse!: ReturnType<typeof useDragController>;
+    let touch!: ReturnType<typeof useDragController>;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider>
+          <ControllerHandle
+            onReady={(value) => {
+              mouse = value;
+            }}
+          />
+        </DragProvider>
+        <DragProvider>
+          <ControllerHandle
+            onReady={(value) => {
+              touch = value;
+            }}
+          />
+          <TgtBox nodeId={reject} acceptPolicy={() => false} />
+        </DragProvider>
+      </Provider>,
+    );
+    await act(async () => {
+      expect(mouse.tryBegin(mouseSource, { pointerId: 1, pointerType: 'mouse' })).toBe(true);
+      expect(touch.tryBegin(touchSource, { pointerId: 2, pointerType: 'touch' })).toBe(true);
+      touch.updateHoverByPoint(10, 10);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const target = getByTestId(reject);
+    expect(touch.state()?.hover?.accepted).toBe(false);
+    expect(getComputedStyle(target).cursor).toBe('grabbing');
+
+    act(() => touch.cancel());
+    expect(getComputedStyle(target).cursor).toBe('grabbing');
+    act(() => mouse.cancel());
+    expect(getComputedStyle(target).cursor).not.toBe('grabbing');
   });
 
   it('accepts a custom dragOverlay renderer', async () => {

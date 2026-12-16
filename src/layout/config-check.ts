@@ -281,6 +281,12 @@ export function registerSharedFlatFields(
   if (fields.length > 0) flatInnerFields.set(spec, fields);
 }
 
+/** Keep the shared-field checks when a wrapper extends a config specification. */
+export function inheritSharedFlatFields(spec: ConfigSpec, source: ConfigSpec): void {
+  const fields = flatInnerFields.get(source);
+  if (fields) flatInnerFields.set(spec, fields);
+}
+
 /**
  * Problems with `config` as `strategyName` understands it, as sentences ready
  * to trace. Empty when the config is fine, and when it is not an object —

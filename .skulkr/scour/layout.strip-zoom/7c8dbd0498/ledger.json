@@ -2,7 +2,6 @@
  "area": "layout.strip-zoom",
  "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
  "files": [
-  "src/layout/strip.ts",
   "src/layout/turn.ts",
   "src/layout/warp.ts",
   "src/layout/zoom.ts"
@@ -248,6 +247,61 @@
    "at": "2026-12-15T05:19:56.215Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.6114707,
+   "minutes": 4.118283333333333,
+   "at": "2026-12-16T01:04:43.357Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.5250682,
+   "minutes": 3.3040000000000003,
+   "at": "2026-12-16T01:08:03.297Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.584885,
+   "minutes": 3.55885,
+   "at": "2026-12-16T01:11:39.512Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.5183328,
+   "minutes": 3.1803166666666667,
+   "at": "2026-12-16T01:14:51.566Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.4133771,
+   "minutes": 2.1528666666666667,
+   "at": "2026-12-16T01:17:02.794Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -370,15 +424,16 @@
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
-    1,
-    17
+    1
    ],
    "sources": {
     "codex": [
-     1,
-     17
+     1
     ]
-   }
+   },
+   "late": [
+    17
+   ]
   },
   {
    "id": "D6",
@@ -602,7 +657,16 @@
    "sightings": [
     1,
     2,
-    3,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "late": [
     6,
     7,
     8,
@@ -618,29 +682,7 @@
     19,
     20,
     21
-   ],
-   "sources": {
-    "codex": [
-     1,
-     2,
-     3,
-     6,
-     7,
-     8,
-     10,
-     11,
-     12,
-     13,
-     14,
-     15,
-     16,
-     17,
-     18,
-     19,
-     20,
-     21
-    ]
-   }
+   ]
   },
   {
    "id": "D15",
@@ -654,16 +696,17 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    2,
-    4
+    2
    ],
    "sources": {
     "codex": [
      1,
-     2,
-     4
+     2
     ]
-   }
+   },
+   "late": [
+    4
+   ]
   },
   {
    "id": "D16",
@@ -699,23 +742,13 @@
    "sightings": [
     1,
     2,
-    3,
-    4,
-    6,
-    8,
-    9,
-    17
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     4,
-     6,
-     8,
-     9,
-     17
+     3
     ]
    },
    "fix": [
@@ -724,6 +757,13 @@
     "src/layout/warp.test.ts",
     "src/layout/grid/sticky.ts",
     "src/layout/grid/seams.ts"
+   ],
+   "late": [
+    4,
+    6,
+    8,
+    9,
+    17
    ]
   },
   {
@@ -1088,17 +1128,17 @@
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4,
-    7,
-    15
+    4
    ],
    "sources": {
     "codex": [
-     4,
-     7,
-     15
+     4
     ]
-   }
+   },
+   "late": [
+    7,
+    15
+   ]
   },
   {
    "id": "D34",
@@ -1111,15 +1151,16 @@
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4,
-    15
+    4
    ],
    "sources": {
     "codex": [
-     4,
-     15
+     4
     ]
-   }
+   },
+   "late": [
+    15
+   ]
   },
   {
    "id": "D35",
@@ -1400,15 +1441,16 @@
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8,
-    18
+    8
    ],
    "sources": {
     "codex": [
-     8,
-     18
+     8
     ]
-   }
+   },
+   "late": [
+    18
+   ]
   },
   {
    "id": "D47",
@@ -1442,20 +1484,21 @@
    "sightings": [
     10,
     11,
-    12,
-    14
+    12
    ],
    "sources": {
     "codex": [
      10,
      11,
-     12,
-     14
+     12
     ]
    },
    "fix": [
     "src/layout-types.ts",
     "src/layout/desktop/layout.ts"
+   ],
+   "late": [
+    14
    ]
   },
   {
@@ -1545,7 +1588,18 @@
    "firstOccasion": 10,
    "sightings": [
     10,
-    12,
+    12
+   ],
+   "sources": {
+    "codex": [
+     10,
+     12
+    ]
+   },
+   "fix": [
+    "src/layout/warp.ts"
+   ],
+   "late": [
     14,
     15,
     16,
@@ -1554,23 +1608,6 @@
     20,
     21,
     22
-   ],
-   "sources": {
-    "codex": [
-     10,
-     12,
-     14,
-     15,
-     16,
-     18,
-     19,
-     20,
-     21,
-     22
-    ]
-   },
-   "fix": [
-    "src/layout/warp.ts"
    ]
   },
   {
@@ -1749,18 +1786,19 @@
    "confidence": "sure",
    "firstOccasion": 13,
    "sightings": [
-    13,
-    16
+    13
    ],
    "sources": {
     "codex": [
-     13,
-     16
+     13
     ]
    },
    "fix": [
     "src/layout/grid/sticky.ts",
     "src/layout-types.ts"
+   ],
+   "late": [
+    16
    ]
   },
   {
@@ -1822,18 +1860,18 @@
    "firstOccasion": 14,
    "sightings": [
     14,
-    15,
-    17,
-    22
+    15
    ],
    "sources": {
     "codex": [
      14,
-     15,
-     17,
-     22
+     15
     ]
-   }
+   },
+   "late": [
+    17,
+    22
+   ]
   },
   {
    "id": "D65",
@@ -1849,15 +1887,16 @@
    "confidence": "sure",
    "firstOccasion": 16,
    "sightings": [
-    16,
-    21
+    16
    ],
    "sources": {
     "codex": [
-     16,
-     21
+     16
     ]
-   }
+   },
+   "late": [
+    21
+   ]
   },
   {
    "id": "D66",
@@ -1890,25 +1929,23 @@
    "firstOccasion": 17,
    "sightings": [
     17,
-    18,
-    19,
-    20,
-    21,
-    22
+    18
    ],
    "sources": {
     "codex": [
      17,
-     18,
-     19,
-     20,
-     21,
-     22
+     18
     ]
    },
    "fix": [
     "src/layout/warp.ts",
     "src/layout/desktop/dispatch.ts"
+   ],
+   "late": [
+    19,
+    20,
+    21,
+    22
    ]
   },
   {
@@ -2079,17 +2116,18 @@
    "confidence": "sure",
    "firstOccasion": 21,
    "sightings": [
-    21,
-    22
+    21
    ],
    "sources": {
     "codex": [
-     21,
-     22
+     21
     ]
    },
    "fix": [
     "src/layout/warp.ts"
+   ],
+   "late": [
+    22
    ]
   },
   {
@@ -2113,12 +2151,519 @@
      22
     ]
    }
+  },
+  {
+   "id": "D77",
+   "claim": "Resizing a tilted desktop window from its north edge lets the edge drift away from the pointer",
+   "where": "src/layout/warp.ts:573 (tilt.invertAffordance)",
+   "severity": "medium",
+   "scenario": "Wrap a desktop with tilt 1 and a 400px-high viewport. On a window at y=100 with height 100, drag the north edge upward while leaving the south edge fixed. The window scale stays 2/3 because its bottom sets its depth, so a 20px motion needs 30 layout pixels of resize. The edge is resize-y, so desktopCorner ignores it and the inverse instead uses the varying perspective depth of a free point around the handle's center. The edge moves by a different distance from the pointer on each drag increment.",
+   "fix": [
+    "src/layout/warp.ts"
+   ],
+   "size": "function",
+   "cause": "desktop edge mistaken for a free-depth seam",
+   "confidence": "sure",
+   "recurs": "D67",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "On a tilted desktop the south edge does not follow the pointer, although the south corners do",
+   "where": "src/layout/warp.ts:1111 (warp.compose)",
+   "severity": "medium",
+   "scenario": "On the same tilted desktop, drag the middle of the window's bottom edge. The bottom sets the entire window's scale, and the grab sits a few pixels above it inside the handle. The south corners use the offset-aware pane inverse, but the resize-y south handle never records a pane frame and is inverted as a free point. The grab drifts as the resized window's scale changes. The same path is taken by a southwest handle reduced to resize-y by lock.move.",
+   "fix": [
+    "src/layout/warp.ts"
+   ],
+   "size": "function",
+   "cause": "pane-aware resize inverse restricted to two-axis handles",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "Hit-testing on a tilted grid rejects drops over the visible row of an empty cell",
+   "where": "src/layout/warp.ts:1234 (warp.pointOnCell)",
+   "severity": "medium",
+   "scenario": "Tilt a 400×400 grid with 100×100 tracks and one pane in row 0, column 0, using tilt 1 and the default horizon. Row 0 is drawn at y≈43 through 100. Aim an incoming pane at (175,45), alongside that pane in empty column 1. The fallback applies the global point projection's inverse, which maps y=45 to y≈−12 and yields no grid cell. A pane in the intended slot is drawn over that pointer, so the empty slot and the same slot with an incumbent use different geometry.",
+   "fix": [
+    "src/layout/warp.ts",
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "empty slots inverted without their drawn row frame",
+   "confidence": "sure",
+   "recurs": "D33",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    26
+   ],
+   "sources": {
+    "codex": [
+     23,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "In a tilted layout, tiled panes under a floating window can fail to snap",
+   "where": "src/layout/warp.ts:950 (invertEvent)",
+   "severity": "medium",
+   "scenario": "Use warp(floatingStrategy(gridStrategy), [tilt({ tilt: 1 })]) with snap set to fill. In a 400×400 viewport, the first 100×100 grid pane is drawn from about (86,43) to (143,100). Drag a 40px-tall floating window that rests at the near edge by a point 10px below its top, and move the pointer to (110,45). Warp inverts the grab using the floating window's 30px grab-to-bottom distance. That maps the pointer to a negative layout y, so the flat fill test misses the pane visibly under the pointer.",
+   "fix": [
+    "src/layout/warp.ts",
+    "src/layout/floating.ts"
+   ],
+   "size": "design",
+   "cause": "moving a grab and hit-testing a destination share one inverse",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "Under tilt, a stack's tab band can overlap the body it should border",
+   "where": "src/layout/warp.ts:267 (mapResult)",
+   "severity": "medium",
+   "scenario": "Wrap a 400px-high stack with a 40px top header in tilt 1 with the default horizon. The body stays at y=40 because its bottom sits at y=400. The tab band is projected in its own frame and ends at y≈68. The tab band then covers about 28px of the pane that the header reserved space for.",
+   "fix": [
+    "src/layout/warp.ts"
+   ],
+   "size": "function",
+   "cause": "related band and body use independent projection depths",
+   "confidence": "sure",
+   "recurs": "D51",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "Adding a floating window changes the swelled header band that inactive tabs report",
+   "where": "src/layout/warp.ts:263 (mapResult)",
+   "severity": "medium",
+   "scenario": "Use warp(floatingStrategy(stackStrategy), [swell({ gain: 2 })]) with a 200×200 viewport, two docked tabs, a 40px top header and the pointer at x=100. Without floating placements, both tabs use the stack body frame and report a band ending at the swelled body's y=−40. Show one floating window and the inactive tab loses that frame. Its band deforms around the band itself and ends at y=60, while the active tab still reports y=−40. Both channel entries describe the same band.",
+   "fix": [
+    "src/layout/warp.ts",
+    "src/layout/stack.ts"
+   ],
+   "size": "design",
+   "cause": "channel ownership inferred from total placement count",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "An outer Warp drops the window overflow added around a warped icon layout",
+   "where": "src/layout/warp.ts:1149 (warp.compose)",
+   "severity": "medium",
+   "scenario": "Put a tilted grid inside desktopStrategy and wrap that desktop with Warp and a decorative bow. Give the grid a visible icon and put an ordinary unclamped window at x=350 with width 100 in a 400px viewport. Desktop reports at least 50px of right overflow. The outer Warp finds the content tag copied through the desktop result and rebuilds overflow from the inner grid's placements and extent alone. The window's rightmost 50px becomes unreachable by scrolling.",
+   "fix": [
+    "src/layout/warp.ts"
+   ],
+   "size": "design",
+   "cause": "inherited overflow provenance omits intermediate wrapper geometry",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Under tilt, a column resize segment is placed away from the divider between two spanning panes",
+   "where": "src/layout/warp.ts:405 (splitGridSeams)",
+   "severity": "medium",
+   "scenario": "Use two 100px-wide tracked columns and two 100px-high rows in a 400×400 grid. Make each column's pane span both rows, enable resizing and apply tilt 1. Both panes use their shared bottom at y=200, so the drawn divider is at x≈133. The top resize segment uses the first row's bottom at y=100 and lands at x≈143. Warp adjusts that segment's vertical span from the bordering panes but keeps its displaced x. The upper part of the visible divider has no grip on the divider itself.",
+   "fix": [
+    "src/layout/warp.ts"
+   ],
+   "size": "function",
+   "cause": "segment depth follows row subdivision instead of neighboring pane edges",
+   "confidence": "sure",
+   "recurs": "D50",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "A tab torn into a tilted desktop is placed below the drop cursor",
+   "where": "src/layout/warp.ts:1207 (warp.float.place)",
+   "severity": "medium",
+   "scenario": "Tear a tab sized 100×100 into a 400×400 desktop wrapped with tilt 1, dropping at (200,150) away from other windows. Warp inverts the cursor to layout y≈178 as though it were a free point. The resulting window projects using its bottom at layout y≈278, so its top appears at screen y≈160. The tab tear promises to put that top-left corner at the drop cursor.",
+   "fix": [
+    "src/layout/warp.ts",
+    "src/layout-types.ts",
+    "src/tear.ts"
+   ],
+   "size": "design",
+   "cause": "float placement inverts a point without the incoming window extent",
+   "confidence": "sure",
+   "recurs": "D76",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    25,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "Nesting Warp gives a different scroll extent for the same swell and tilt",
+   "where": "src/layout/warp.ts:1150 (warp.compose)",
+   "severity": "medium",
+   "scenario": "In a 400px-wide desktop put a window from x=350 to x=400. Compare warp(desktop, [swell({ gain: 2, reach: 40 }), tilt({ tilt: 1 })]) with warp(warp(desktop, [swell({ gain: 2, reach: 40 })]), [tilt({ tilt: 1 })]). At screen pointer (300,50) the displayed geometry is the same. The flat chain recomputes content from a swell centered at screen x=300, shifting the window's right edge to x=420. The nested chain inherits a swell centered at unprojected x=400, leaving the right edge at x=400. The flat version reports 20px of right overflow and the nested version reports none.",
+   "fix": [
+    "src/layout/warp.ts"
+   ],
+   "size": "design",
+   "cause": "inherited content stores a layout computed with a different pointer",
+   "confidence": "sure",
+   "recurs": "D52",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     23,
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "Warp suppresses config diagnostics for flat configuration keys that are shared",
+   "where": "src/layout/warp.ts:1061 (warp)",
+   "severity": "low",
+   "scenario": "Configure desktopStrategy(gridStrategy) with flat overflowMode set to clip. Desktop accepts clip, but its grid receives the same key and supports squeeze, scroll or unplaced. The unwrapped desktop's spec reports the conflicting grid value. Wrapping the desktop in Warp clones the spec and loses the registered secondary validation, so the same configuration silently passes.",
+   "fix": [
+    "src/layout/warp.ts",
+    "src/layout/config-check.ts"
+   ],
+   "size": "function",
+   "cause": "cloned config spec drops identity-keyed validation metadata",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "A tilted strip measures bury travel at a different depth from the handle it draws, so the bury threshold and the drawn seam disagree",
+   "where": "src/layout/warp.ts:203 (mapResult)",
+   "severity": "medium",
+   "scenario": "Use a horizontal tilted strip with `resizeMode: 'neighbor'`, `overshoot: 'hide'` and `crossAlign: 'start'`. Give the first pane a 100×100 preferred box and a 180° turn, and let it grow by 60px before the second pane reaches its floor. At a 400px viewport height and tilt 1, the growing pane keeps its 100px cross extent, so the seam's drawn frame converts 60px of flat travel to about 34px. Warp reports the full 60px because the flat strip handle extends to the viewport's near edge. The hide gesture consequently budgets extra pointer travel before counting overshoot.",
+   "size": "function",
+   "cause": "bury travel bypasses the owning pane's projection",
+   "confidence": "sure",
+   "recurs": "D72",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    26
+   ],
+   "sources": {
+    "codex": [
+     24,
+     26
+    ]
+   },
+   "fix": [
+    "src/layout/strip/layout.ts"
+   ]
+  },
+  {
+   "id": "D89",
+   "claim": "A tilted horizontal strip divider lags the pointer when the resize changes its pane's cross extent",
+   "where": "src/layout/warp.ts:580 (tilt.invertAffordance)",
+   "severity": "medium",
+   "scenario": "In a 400×400 horizontal strip with tilt 1, use a square 100px-wide first pane and `crossAlign: 'start'`. Its divider starts at screen x≈142.86. Drag 10px right with room to widen the pane. The inverse divides by the original scale 4/7 and writes a 17.5px increase. The square's new height moves its near edge toward the viewer, changing the scale, so the divider lands at x≈151.65 instead of x≈152.86. Continued dragging accumulates the difference.",
+   "size": "design",
+   "cause": "resize inversion freezes the pane's depth while the resize changes it",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "An outer tilt splits sticky column handles at the grid's stale row boundaries instead of the current ones",
+   "where": "src/layout/warp.ts:257 (mapResult)",
+   "severity": "medium",
+   "scenario": "Wrap a grid with a sticky first column and two 100px rows in vertical swell, then wrap that result in tilt. With gain 2, reach 100 and the inner pointer at y=100, the swelled rows occupy y=−50 to 100 and y=100 to 250. The sticky column handle's overall rect is updated, but its two band records stay at 0 to 100 and 100 to 200. The outer tilt splits from those stale records and maps only part of each neighboring pane, leaving the handle short at both ends.",
+   "size": "line",
+   "cause": "sticky affordance branch drops the remapped band records",
+   "confidence": "sure",
+   "recurs": "D64",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26
+    ]
+   },
+   "fix": [
+    "src/layout/warp.ts"
+   ]
+  },
+  {
+   "id": "D91",
+   "claim": "With swell nested inside tilt, grid column handles come loose from their row boundaries",
+   "where": "src/layout/warp.ts:212 (mapResult)",
+   "severity": "medium",
+   "scenario": "Wrap a resizable two-by-two grid with 100px tracks in a vertical swell with reach 100 and lift 40, then wrap that strategy in tilt. Hover at y=50. The first row shifts 40px left and the second row stays put. The inner swell saves only y and h for each band, so both row handles inherit the full-height seam's 20px left shift when the outer tilt splits it. The handles should meet the two respective column boundaries, as they do when both passes are in the same warp.",
+   "fix": [
+    "src/layout/grid/seams.ts",
+    "src/layout/warp.ts"
+   ],
+   "size": "design",
+   "cause": "band metadata drops the transformed cross-axis geometry",
+   "confidence": "sure",
+   "recurs": "D64",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     25,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "When a strip seam is dragged across the swell axis, the seam falls behind the pointer",
+   "where": "src/layout/warp.ts:789 (swell.invertAffordance)",
+   "severity": "medium",
+   "scenario": "Use a resizable vertical strip with two 100px-high panes in a 300px-high container, and wrap it in horizontal swell with gain 2. With the pointer centered horizontally over the row, the swell doubles the seam's height while the seam center still moves one pixel per pixel of flat vertical travel. Drag the center straight down 20px. The frame inverse divides dy by two and the unstepped strip moves the seam by 10px. The center should move the full 20px.",
+   "size": "function",
+   "cause": "seam thickness used as the scale of seam motion",
+   "confidence": "sure",
+   "recurs": "D71",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "In a tilted frozen column, the row handles stay at the wrong horizontal positions",
+   "where": "src/layout/warp.ts:250 (mapResult)",
+   "severity": "medium",
+   "scenario": "Freeze the first column of a resizable grid with 100px tracks and tilt 1 in a 400px-tall viewport. With two full rows at y=0 and y=100, their frozen cells are about 57px and 67px wide after tilt. Scroll horizontally past the frozen column. Both split handles use the same sticky group scale, so the second handle sticks about 10px inside its own cell instead of at that row's column boundary.",
+   "size": "function",
+   "cause": "sticky handle offsets reuse one row's projected column width",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "A tilted grid adds a separate keyboard stop for each row segment of the same divider",
+   "where": "src/layout/warp.ts:405 (splitGridSeams)",
+   "severity": "low",
+   "scenario": "Tab through the affordances of a tilted grid with a resizable column and ten rows. Each of the ten row segments has its own focusable id but the same accessible name, bounds, and track action. A keyboard user has to tab through the same divider ten times instead of once.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/react/affordances.tsx"
+   ],
+   "size": "design",
+   "cause": "visual segments are exposed as independent keyboard controls",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "turns narrows an ordinary zero angle to undefined",
+   "where": "src/layout/turn.ts:27 (turns)",
+   "severity": "low",
+   "scenario": "Pass an optional angle that holds 0 to turns. In the false branch TypeScript lets a caller return the argument from a function declared to return undefined, but at runtime that function returns 0. The argument should remain typed as possibly numeric there.",
+   "fix": [
+    "src/layout/strip/extent.ts"
+   ],
+   "size": "design",
+   "cause": "type predicate excludes all numbers when it rejects only some numbers",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "A floating pane snaps to a swelled tile that the pointer has not reached yet",
+   "where": "src/layout/warp.ts:951 (invertEvent)",
+   "severity": "medium",
+   "scenario": "Wrap floating with snap set to 'fill' over a grid in horizontal swell with reach 100, gain 1, and lift 40. Put a 200px-wide tile at flat x=0, y=100 and a 20px-wide floating pane centered at x=10. With layout pointer x=10, the tile starts at drawn y=96. Drag the floating pane by its center to (10, 80). Warp applies the floating pane's full lift in the inverse and sends y=120 as the point the floating strategy checks against the flat tile. The pane fills the tile while the pointer is still 16px above it.",
+   "fix": [
+    "src/layout/floating.ts",
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "window-motion inversion is reused for target hit-testing",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Resize deltas are inflated when the swell hover point stays still during a drag",
+   "where": "src/layout/warp.ts:973 (invertEvent)",
+   "severity": "medium",
+   "scenario": "A host drives a horizontal strip's swell pointer independently and keeps it at x=100 while moving a divider from screen x=100 to x=120. With reach 100 and gain 2, the true layout delta is about 10.26px. The wrapper invents a previous hover at x=80 and inverts the old point through that different field, delivering a 20px layout delta. A plain unstepped strip applies the inflated delta and the seam overshoots the cursor.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "previous hover is inferred from gesture delta even when the host supplies hover independently",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 2167,
- "reviewAt": "e36d0879375587fdb952d467adc980cd223dbcaa",
+ "reviewAt": "f49d049cc01874e1d95059edd81d09b554c37bab",
  "fixMoves": [
   {
    "run": 9,
@@ -2181,6 +2726,13 @@
    "after": 21,
    "from": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
    "to": "ce970170cc69d10ff499e9dd4aff738304b41268",
+   "changed": true
+  },
+  {
+   "run": 179,
+   "after": 22,
+   "from": "e36d0879375587fdb952d467adc980cd223dbcaa",
+   "to": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
    "changed": true
   }
  ],
@@ -2256,6 +2808,15 @@
    "from": "ce970170cc69d10ff499e9dd4aff738304b41268",
    "to": "e36d0879375587fdb952d467adc980cd223dbcaa",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 22,
+   "from": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
+   "to": "f49d049cc01874e1d95059edd81d09b554c37bab",
+   "kept": 0.996,
+   "lost": 1
   }
  ]
 }

@@ -267,7 +267,7 @@ describe('config.reorder on <Container>', () => {
     // The browser dispatches the click in the same task as the release.
     act(() => {
       fireEvent.pointerUp(window, { clientX: 290, clientY: 50, pointerId: 1 });
-      fireEvent.click(label);
+      fireEvent.click(label, { detail: 1, clientX: 290, clientY: 50 });
     });
     expect(picked).toEqual([]);
     expect(order(store)).toEqual(['b', 'c', 'a']);
@@ -319,6 +319,41 @@ describe('config.reorder on <Container>', () => {
     for (const grip of getAllByTestId('inline-grip')) {
       expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
       expect(grip.getAttribute('data-windease-grip-policy')).toBe('claim');
+    }
+  });
+
+  it('refreshes the inline grip box after responsive display changes', async () => {
+    let display = 'inline';
+    const readStyle = window.getComputedStyle.bind(window);
+    const computed = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = readStyle(element, pseudo);
+      if (element.getAttribute('data-testid') === 'responsive-grip') {
+        Object.defineProperty(style, 'display', { value: display });
+      }
+      return style;
+    });
+    try {
+      const { getAllByTestId } = containerTree(makeStore('handle'), () => (
+        <span data-testid="responsive-grip" data-windease-handle>
+          Grip
+        </span>
+      ));
+      const grips = getAllByTestId('responsive-grip');
+      const inline = () => grips.map((grip) => grip.hasAttribute('data-windease-inline-grip'));
+      const resize = () =>
+        act(async () => {
+          fireEvent.resize(window);
+          await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+        });
+      expect(inline()).toEqual(grips.map(() => true));
+      display = 'flex';
+      await resize();
+      expect(inline()).toEqual(grips.map(() => false));
+      display = 'inline';
+      await resize();
+      expect(inline()).toEqual(grips.map(() => true));
+    } finally {
+      computed.mockRestore();
     }
   });
 

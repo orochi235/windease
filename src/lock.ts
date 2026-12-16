@@ -21,6 +21,17 @@ const CONTAINER_AXES = ['accept', 'dragOut'] as const;
 // whether it may acquire any. Gating it on an existing container would make it
 // bind everywhere except on `ensureContainer`, the one call it has to stop.
 const ALWAYS_AXES = ['resize', 'destroy', 'arrange', 'hide'] as const;
+const ALL_LOCKS: Readonly<LockSet> = Object.fromEntries(
+  [...MEMBERSHIP_AXES, ...CONTAINER_AXES, ...ALWAYS_AXES]
+    .filter((axis) => axis !== 'hide')
+    .map((axis) => [axis, true]),
+);
+
+/** Apply a partial lock override without dropping the implicit axes of a boolean lock. */
+export function mergeLockSet(base: boolean | LockSet, patch: LockSet): LockSet {
+  const inherited = base === true ? ALL_LOCKS : base === false ? {} : base;
+  return { ...inherited, ...patch };
+}
 
 /** Axes meaningful for this node, decided by which capabilities it carries. */
 export function supportedAxes(node: Node): ReadonlySet<LockAxis> {
@@ -39,7 +50,7 @@ export function resolveLock(node: Node, input: boolean | LockSet): LockSet {
   const supported = supportedAxes(node);
   const out: LockSet = {};
   if (input === true) {
-    for (const axis of supported) if (axis !== 'hide') out[axis] = true;
+    for (const axis of supported) if (ALL_LOCKS[axis]) out[axis] = true;
     return out;
   }
   if (input === false) return out;
