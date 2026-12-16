@@ -83,6 +83,8 @@ export function notifyDeadline(s: PublisherState, now: number): number {
 }
 
 export function schedule(s: PublisherState): void {
+  // Without a policy every flush is the next microtask, so a queued one is soon enough.
+  if (s.passthrough && s.scheduled) return;
   if (s.flushing > 0 || (s.dirty?.size === 0 && !s.globalsDirty)) return;
   const now = s.clock.now();
   const deadline = notifyDeadline(s, now);

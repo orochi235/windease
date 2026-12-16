@@ -33,7 +33,7 @@ export interface StoreCore {
   /** Events reaching listeners now; what they change joins the end of it. */
   delivery: DeliverySession | null;
   readonly changes: ChangeChannel;
-  readonly emitter: StoreEmitter;
+  emitter: StoreEmitter;
   /** Makes a raw `send` to a registered node's machine a mutation like any other. */
   readonly machineOwner: MachineOwner;
   /** Keep reentrant focus notifications in transition order across machines. */

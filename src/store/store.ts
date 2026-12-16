@@ -97,9 +97,8 @@ export class Store {
       transaction: null,
       delivery: null,
       changes: new ChangeChannel(),
-      get emitter() {
-        return emitter;
-      },
+      // Assigned below: a getter here would slow every read of the core.
+      emitter: undefined as never,
       machineOwner: {
         around: (advance) => mutate(c, advance),
         defer: (deliver) => afterCommit(c, MACHINE, () => runStoreCallback(c, deliver)),
@@ -146,8 +145,8 @@ export class Store {
     };
     this.#c = c;
     keepCore(this, c);
-    const emitter = new StoreEmitter(c);
-    this.events = emitter;
+    c.emitter = new StoreEmitter(c);
+    this.events = c.emitter;
   }
 
   // ===== Read =====
