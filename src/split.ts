@@ -21,6 +21,7 @@ import { listedTracks } from './layout/grid/tracks.js';
 import { explicitAxis } from './layout/strip/extent.js';
 import { layoutStrip } from './layout/strip/layout.js';
 import { sizedByHints } from './layout/strip/row.js';
+import { zoomedOf } from './layout/zoom.js';
 import { nodeToLayoutItem } from './layout-node-adapter.js';
 import type { LayoutItem, Size } from './layout-types.js';
 import type { Node, NodeHints, NodeId } from './node.js';
@@ -749,8 +750,13 @@ function assertSplitFits(
       .getChildrenTruth(parentId)
       .filter((child) => child.lifecycle.state === 'visible');
     const capacity = visible.length + input.newIds.length;
+    const parentItems = visible.flatMap((child) =>
+      child.id === id
+        ? items
+        : [proposedPane(store, child, floorOf(child.hints?.minSize), true, strict.naturalSizes)],
+    );
     const zoom = isRecord(parentConfig) ? parentConfig.zoom : undefined;
-    if (visible.some((child) => child.id === zoom)) {
+    if (zoomedOf(parentItems, zoom)) {
       refuse(id, 'split', { axis, needed: capacity, available: 1, unit: 'panes' });
     }
     assertStripCapacity(
@@ -767,11 +773,6 @@ function assertSplitFits(
     if (fixed !== undefined && fixed < floor) {
       refuse(id, 'split', { axis, needed: floor, available: fixed });
     }
-    const parentItems = visible.flatMap((child) =>
-      child.id === id
-        ? items
-        : [proposedPane(store, child, floorOf(child.hints?.minSize), true, strict.naturalSizes)],
-    );
     // Share only the original slot, using the sizing mode of the full row.
     short = strictStripShortfall(
       items,

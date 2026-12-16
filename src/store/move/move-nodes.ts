@@ -215,7 +215,7 @@ export function moveNodes(
           toIndex,
         };
         events.emit('node.moved', move);
-        if (!(promote && id === first)) arrivals.push(id);
+        arrivals.push(id);
       }
     }
 

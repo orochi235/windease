@@ -904,6 +904,28 @@ describe('strict split', () => {
     expect(s.getNodeTruth(id('g'))).toBeUndefined();
   });
 
+  it('flattens into a strip whose zoom target has collapsed', () => {
+    const s = seeded(
+      { axis: 'x', fill: true, zoom: id('b') },
+      new Store({ collapsePolicy: collapse({ to: 24 }) }),
+    );
+    s.ensureContainer(id('b'), 'strip', {});
+    s.split(id('a'), {
+      direction: 'x',
+      newIds: [id('n')],
+      strict: { size: { w: 250, h: 100 }, minSize: { w: 80, h: 0 } },
+    });
+    const { placements } = runStrategyForContainer(
+      s,
+      id('z'),
+      { w: 320, h: 100 },
+      stripStrategy,
+      undefined,
+    );
+    expect(placements.get(id('b'))?.w).toBe(24);
+    expect(placements.get(id('n'))?.w).toBeGreaterThanOrEqual(80);
+  });
+
   it('refuses to flatten into a strip that is displaying a zoomed pane', () => {
     const s = seeded({ axis: 'x', zoom: id('b') });
     expect(

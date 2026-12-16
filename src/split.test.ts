@@ -7,6 +7,7 @@ import {
   deserialize,
   gridStrategy,
   HistoryController,
+  type LayoutStrategy,
   type NodeId,
   nodeToLayoutItem,
   pageStrategy,
@@ -1696,6 +1697,28 @@ describe('Store.unsplit', () => {
       expect(s.getContainerView(root)?.config).not.toHaveProperty('zoom');
     },
   );
+
+  it.each([1, 2])('reports all %s promoted arrivals to the destination strategy', (count) => {
+    const s = seeded();
+    s.showNode(pane);
+    s.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
+    if (count === 1) s.unregisterNode(first);
+    const land = vi.fn<NonNullable<LayoutStrategy<undefined>['land']>>();
+    const strategy = {
+      ...stripStrategy,
+      initialState: () => undefined,
+      land,
+    };
+    const host = new ContainerHost(s, root, new Map([['strip', strategy as never]]));
+    try {
+      host.setViewport({ w: 300, h: 200 });
+      s.unsplit(wrapper);
+      expect(land).toHaveBeenCalledOnce();
+      expect(land.mock.calls[0]?.[0].ids).toEqual(count === 1 ? [pane] : [pane, first]);
+    } finally {
+      host.destroy();
+    }
+  });
 
   it('places promoted children in the dissolved group’s free pinned slot', () => {
     const s = seeded();
