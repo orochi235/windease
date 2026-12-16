@@ -69,6 +69,7 @@ describe('DragEngine structural drops', () => {
 
   const countedFloat: LayoutStrategy<number> = {
     name: 'counted-float',
+    initialState: () => 0,
     layout: () => ({ placements: new Map(), affordances: [] }),
     float: {
       keys: ['x'],

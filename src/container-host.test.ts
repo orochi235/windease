@@ -299,6 +299,7 @@ describe('ContainerHost', () => {
     });
     const strategy: LayoutStrategy<number> = {
       name: 'depart',
+      initialState: () => 0,
       layout: () => ({ placements: new Map(), affordances: [] }),
       depart: (_id, state) => state + 1,
     };

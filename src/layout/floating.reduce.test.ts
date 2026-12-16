@@ -115,6 +115,7 @@ describe('floatingStrategy.reduce', () => {
     const calls: string[] = [];
     const spy = {
       name: 'spy',
+      initialState: () => 0,
       layout: () => ({ placements: new Map(), affordances: [] }),
       reduce: (inner: number) => {
         calls.push('reduced');

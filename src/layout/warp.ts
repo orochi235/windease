@@ -18,6 +18,7 @@ import type {
   LayoutItem,
   LayoutResult,
   LayoutStrategy,
+  LayoutStrategyHooks,
   Overflow,
   PlacedRect,
   Rect,
@@ -1521,7 +1522,8 @@ export function warp<TState, TMeta = unknown>(
     return trialAt(best);
   };
 
-  const composed: LayoutStrategy<TState, string, TMeta> = {
+  // It seeds exactly when `strategy` does, which the type cannot follow.
+  const composed: LayoutStrategyHooks<TState, string, TMeta> = {
     name,
     ...(configSpec ? { configSpec } : {}),
     ...(strategy.configConflicts ? { configConflicts: strategy.configConflicts } : {}),
@@ -1534,7 +1536,7 @@ export function warp<TState, TMeta = unknown>(
       strategy,
       compose,
       (items, options) => strategy.initialState?.(items, options) as TState,
-    ) as Pick<LayoutStrategy<TState, string, TMeta>, 'getDropPreview'>),
+    ) as Pick<LayoutStrategyHooks<TState, string, TMeta>, 'getDropPreview'>),
   };
 
   if (strategy.initialState) {
@@ -1714,5 +1716,5 @@ export function warp<TState, TMeta = unknown>(
   }
 
   warpComposition.set(composed, { base: strategy, passes });
-  return withInnerStrategy(composed, strategy, 'shared');
+  return withInnerStrategy(composed as LayoutStrategy<TState, string, TMeta>, strategy, 'shared');
 }

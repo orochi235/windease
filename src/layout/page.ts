@@ -8,7 +8,6 @@ import type {
   LayoutStrategy,
   Rect,
   Size,
-  StatefulLayoutStrategy,
   StickyInset,
   StrategyCommand,
 } from '../layout-types.js';
@@ -476,7 +475,7 @@ function pageFloat<TInner>(
  */
 export function pageStrategy<TInner>(
   inner: LayoutStrategy<TInner, string, unknown>,
-): StatefulLayoutStrategy<PageState<TInner>, string> {
+): LayoutStrategy<PageState<TInner>, string> {
   const initialInner = (items: LayoutItem[], options: Record<string, unknown>) =>
     inner.initialState?.(items, innerOptions(options, inner)) as TInner;
 
@@ -666,7 +665,7 @@ export function pageStrategy<TInner>(
     return out;
   };
 
-  const strategy: StatefulLayoutStrategy<PageState<TInner>, string> = {
+  const strategy: LayoutStrategy<PageState<TInner>, string> = {
     name: `page(${inner.name})`,
 
     configSpec: {

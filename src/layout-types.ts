@@ -499,22 +499,6 @@ export interface StrategyCommand {
 }
 
 /**
- * A `LayoutStrategy` that seeds its own state, with `initialState` required
- * rather than optional. Declare a stateful strategy as this and
- * `strategy.initialState(items)` types as `TState`, so its result can be
- * handed straight to `layout({ state })` without narrowing. `LayoutStrategy`
- * keeps the optional signature because a host reading one out of a
- * `StrategyRegistry` cannot know whether it seeds.
- */
-export type StatefulLayoutStrategy<
-  TState,
-  TId extends string = string,
-  TMeta = unknown,
-> = LayoutStrategy<TState, TId, TMeta> & {
-  initialState(items: LayoutItem[], options?: Record<string, unknown>): TState;
-};
-
-/**
  * The layout contract: a pure function from `{ items, container, state,
  * options }` to a `LayoutResult`, plus optional hooks for gesture handling,
  * drop acceptance and keyboard navigation. Everything beyond `name` and
@@ -525,8 +509,26 @@ export type StatefulLayoutStrategy<
  * their inputs — measurement arrives as `LayoutItem.natural`, filled in by an
  * adapter. Register one with `StrategyRegistryProvider` and name it from
  * `container.strategyId`.
+ *
+ * `initialState` is required when `TState` excludes `undefined`: without it the
+ * first layout would be handed `undefined` in its place.
  */
-export interface LayoutStrategy<TState = void, TId extends string = string, TMeta = unknown> {
+export type LayoutStrategy<
+  TState = void,
+  TId extends string = string,
+  TMeta = unknown,
+> = LayoutStrategyHooks<TState, TId, TMeta> & SeedsState<TState>;
+
+/** The required seed of a strategy whose state cannot be `undefined`. `never`
+ *  has no value to seed with, so it asks for none. */
+export type SeedsState<TState> = [TState] extends [never]
+  ? unknown
+  : [undefined] extends [TState]
+    ? unknown
+    : { initialState(items: LayoutItem[], options?: Record<string, unknown>): TState };
+
+/** {@link LayoutStrategy}'s members, with `initialState` optional whatever the state. */
+export interface LayoutStrategyHooks<TState = void, TId extends string = string, TMeta = unknown> {
   name: string;
   /**
    * The config keys this strategy understands. Declaring it turns a typo in
@@ -544,8 +546,8 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
   configConflicts?: readonly ConfigConflict[];
   /**
    * Seed an uninitialized container. Without this hook, the host passes
-   * `undefined` until state is persisted. Implement it when `TState` excludes
-   * `undefined`, or declare the strategy as `StatefulLayoutStrategy`.
+   * `undefined` until state is persisted, so {@link LayoutStrategy} requires it
+   * when `TState` excludes `undefined`.
    * `options` is the container's strategy config.
    */
   initialState?(items: LayoutItem[], options?: Record<string, unknown>): TState;

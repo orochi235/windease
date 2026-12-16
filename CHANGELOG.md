@@ -17,6 +17,9 @@ section below.
 - `LayoutItem.meta` carries the node's own `node.meta`. It was a second name for
   `placement`. See
   [the migration note](README.md#300--layoutitemmeta-carries-nodemeta).
+- `LayoutStrategy<TState>` requires `initialState` when `TState` excludes
+  `undefined`, and `StatefulLayoutStrategy` folds into it. See
+  [the migration note](README.md#300--a-stateful-layoutstrategy-must-seed-its-state).
 - `focusNode` does nothing for a pane that is hidden, or inside a hidden one, as
   it already did for a destroyed one. Show the pane first. Sending `focus` to its
   machine is taken back, and a snapshot that names a hidden pane as focused loads

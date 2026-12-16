@@ -1,9 +1,4 @@
-import type {
-  LayoutItem,
-  LayoutResult,
-  LayoutStrategy,
-  StatefulLayoutStrategy,
-} from '../../layout-types.js';
+import type { LayoutItem, LayoutResult, LayoutStrategy } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import { RAISE_MODES } from '../../policies.js';
 import { booleanOrList, listOf } from '../config-check.js';
@@ -56,7 +51,7 @@ import { EDGES } from './resize.js';
  */
 export function desktopStrategy<TInner>(
   inner?: LayoutStrategy<TInner, string, unknown>,
-): StatefulLayoutStrategy<DesktopState<TInner | undefined>, string> {
+): LayoutStrategy<DesktopState<TInner | undefined>, string> {
   const hasInner = inner !== undefined;
   const iconsOf = (items: LayoutItem[], options: Record<string, unknown>) =>
     layers(items, options, hasInner).icons;
@@ -91,7 +86,7 @@ export function desktopStrategy<TInner>(
     run: RunInner<TInner>,
   ): LayoutResult<string> => composeDesktop(inner, input, run);
 
-  const strategy: StatefulLayoutStrategy<DesktopState<TInner | undefined>, string> = {
+  const strategy: LayoutStrategy<DesktopState<TInner | undefined>, string> = {
     name: inner ? `desktop(${inner.name})` : 'desktop',
 
     ...withControlConflicts(

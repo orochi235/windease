@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { LayoutItem, StatefulLayoutStrategy } from './layout-types.js';
+import type { LayoutItem, LayoutStrategy } from './layout-types.js';
 
 interface Ratios {
   ratios: number[];
 }
 
-const ratioStrategy: StatefulLayoutStrategy<Ratios> = {
+const ratioStrategy: LayoutStrategy<Ratios> = {
   name: 'ratio',
   initialState: (items: LayoutItem[]) => ({ ratios: items.map(() => 1 / items.length) }),
   layout: ({ items, state }) => ({
@@ -19,7 +19,19 @@ const ratioStrategy: StatefulLayoutStrategy<Ratios> = {
   }),
 };
 
-describe('StatefulLayoutStrategy', () => {
+describe('LayoutStrategy state', () => {
+  it('requires initialState exactly when the state excludes undefined', () => {
+    const layout = () => ({ placements: new Map(), affordances: [] });
+    // @ts-expect-error state `Ratios` has to be seeded
+    const unseeded: LayoutStrategy<Ratios> = { name: 'unseeded', layout };
+    // @ts-expect-error `null` is not what a host passes before the first write
+    const nullable: LayoutStrategy<Ratios | null> = { name: 'nullable', layout };
+    const stateless: LayoutStrategy = { name: 'stateless', layout };
+    const optional: LayoutStrategy<Ratios | undefined> = { name: 'optional', layout };
+    const unknown: LayoutStrategy<unknown> = ratioStrategy;
+    expect([unseeded, nullable, stateless, optional, unknown]).toHaveLength(5);
+  });
+
   it('feeds its own initialState straight into layout without narrowing', () => {
     const items: LayoutItem[] = [{ id: 'a' }, { id: 'b' }];
     const state = ratioStrategy.initialState(items);

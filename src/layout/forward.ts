@@ -7,6 +7,7 @@ import type {
   LayoutPreview,
   LayoutResult,
   LayoutStrategy,
+  LayoutStrategyHooks,
   Size,
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
@@ -105,7 +106,7 @@ export const FORWARDED_HOOKS = [
 ] as const;
 export type ForwardedHook = (typeof FORWARDED_HOOKS)[number];
 
-type Hooks<TState> = Partial<Pick<LayoutStrategy<TState, string, unknown>, ForwardedHook>>;
+type Hooks<TState> = Partial<Pick<LayoutStrategyHooks<TState, string, unknown>, ForwardedHook>>;
 
 const INNER_PREFIX = 'inner:';
 
@@ -409,7 +410,7 @@ export function forwardPreview<TState, TInner>(
   inner: LayoutStrategy<TInner, string, unknown> | undefined,
   compose: (input: LayoutInput<TState>, run: RunInner<TInner>) => LayoutResult<string>,
   seed: (items: LayoutItem[], options: Record<string, unknown>) => TState,
-): Partial<Pick<LayoutStrategy<TState, string, unknown>, 'getDropPreview'>> {
+): Partial<Pick<LayoutStrategyHooks<TState, string, unknown>, 'getDropPreview'>> {
   const fast = inner?.getDropPreview;
   if (!inner || !fast) return {};
   return {

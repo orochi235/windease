@@ -7,7 +7,6 @@ import type {
   Overflow,
   Rect,
   Size,
-  StatefulLayoutStrategy,
   StickyInset,
 } from '../layout-types.js';
 import { RAISE_MODES } from '../policies.js';
@@ -387,7 +386,7 @@ function savedPlacement(
  */
 export function floatingStrategy<TInner>(
   inner?: LayoutStrategy<TInner, string, unknown>,
-): StatefulLayoutStrategy<FloatingState<TInner | undefined>, string> {
+): LayoutStrategy<FloatingState<TInner | undefined>, string> {
   const floats = inner ? isFloating : () => true;
   const owns = (id: string) => id.startsWith(FLOATING_DRAG_PREFIX);
   const tiledItems = (items: LayoutItem[]) => items.filter((item) => !isFloating(item));
@@ -525,7 +524,7 @@ export function floatingStrategy<TInner>(
     return out;
   };
 
-  const strategy: StatefulLayoutStrategy<FloatingState<TInner | undefined>, string> = {
+  const strategy: LayoutStrategy<FloatingState<TInner | undefined>, string> = {
     name: inner ? `floating(${inner.name})` : 'floating',
 
     ...compositeSpec(

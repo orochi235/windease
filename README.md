@@ -2893,6 +2893,22 @@ when building items by hand:
 
 A pane registered but not yet shown still takes focus.
 
+### 3.0.0 — a stateful `LayoutStrategy` must seed its state
+
+`LayoutStrategy<TState>` requires `initialState` when `TState` excludes
+`undefined`. Without it the first layout was handed `undefined` typed as `TState`.
+Add the hook, or admit the missing state:
+
+```diff
+- const s: LayoutStrategy<Ratios> = { name, layout }
++ const s: LayoutStrategy<Ratios> = { name, layout, initialState: () => ({}) }
++ const s: LayoutStrategy<Ratios | undefined> = { name, layout }
+```
+
+`StatefulLayoutStrategy` is gone; `LayoutStrategy` now says the same. Code
+generic over `TState` that builds a strategy can type it as
+`LayoutStrategyHooks`, where `initialState` stays optional.
+
 ### 3.0.0 — read-only placement records
 
 `Store.getPlacement` and a node's membership expose read-only placement

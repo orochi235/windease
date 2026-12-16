@@ -14,14 +14,13 @@ you decide on 3. pick whatever is cleanest".
 
 [Design](superpowers/specs/2026-12-15-transactions-design.md), [plan](superpowers/plans/2026-12-15-transactions.md).
 **Fast-forwarded onto `main` at `17faca76` (2026-12-16):** store transactions, 2.6.0 folded into 3.0.0, every deprecated
-name dropped (`item.meta` is `node.meta`), and `focusNode` refusing a hidden pane or one under a hidden ancestor. Seen
+name dropped (`item.meta` is `node.meta`), and `focusNode` refusing a hidden pane or one under a hidden ancestor. `LayoutStrategy` requiring
+`initialState` for a state that excludes `undefined` (D71) followed the same day, on Mike's "do it". Seen
 passing on the fleet before the merge: typecheck, vitest, and Playwright in Chromium. The post-merge `onto test` passed
 (job `23bfce5e`), and the branch and worktree are deleted.
 
 Open:
 
-- **`LayoutStrategy` requiring `initialState`** (TODO "API vocabulary", scour core.node-machines D71) is one more
-  breaking change that could go in 3.0. Mike has not said whether it does.
 - **Ask before tagging or publishing.** Mike settled what 3.0.0 holds, not when it ships.
 
 How it was checked, beyond the suite:

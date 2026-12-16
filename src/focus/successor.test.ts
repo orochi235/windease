@@ -105,6 +105,7 @@ describe('focus successor', () => {
     const s = row(['a', 'b']);
     const strategy: LayoutStrategy<string | null> = {
       name: 'departing-tab',
+      initialState: () => null,
       depart: () => null,
       layout: ({ items, state }) => ({
         placements: new Map(
