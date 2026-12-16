@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { boxOf, dragMouse, openStory, settledBox } from './fixtures.js';
+import { boxOf, centerOf, dragMouse, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'desktop-overlap--drop-on-top';
 
@@ -39,7 +39,30 @@ test('a pane dropped where two windows overlap joins the one drawn on top', asyn
   await expect.poll(() => windowOf(page, 'one')).toBe('front');
 
   // Raising Back puts it on top, and the same drop now goes to it.
-  await page.locator('[data-node="back"] .desktop-window__bar').click();
+  await page.locator('[data-affordance-hit="desktop:drag:back"]').click();
   await dropPane(page, 'two');
   await expect.poll(() => windowOf(page, 'two')).toBe('back');
+});
+
+test('a drop on the front title bar reaches the front window', async ({ page }) => {
+  await openStory(page, STORY);
+  const frontTitle = await settledBox(page.locator('[data-node="front"] .desktop-window__bar'));
+  const backBody = await settledBox(page.locator('[data-node="back"] .fit-strip-body'));
+  const dest = {
+    x: (frontTitle.x + backBody.x + backBody.w) / 2,
+    y: frontTitle.y + frontTitle.h / 2,
+  };
+  const pane = page.locator('[data-node="one"]');
+  await dragMouse(page, centerOf(await settledBox(pane)), dest);
+  await expect.poll(() => windowOf(page, 'one')).toBe('front');
+});
+
+test('the exposed title bar moves a window', async ({ page }) => {
+  await openStory(page, STORY);
+  const back = page.locator('[data-node="back"]');
+  const original = await settledBox(back);
+  const from = centerOf(await settledBox(back.locator('.desktop-window__bar')));
+  await dragMouse(page, from, { x: from.x + 45, y: from.y + 20 });
+  await expect.poll(async () => (await boxOf(back)).x).toBeCloseTo(original.x + 45, 0);
+  await expect.poll(async () => (await boxOf(back)).y).toBeCloseTo(original.y + 20, 0);
 });

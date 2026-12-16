@@ -104,13 +104,43 @@ test.describe('desktop window controls', () => {
   }) => {
     await openStory(page, STORY);
     const notesClose = page.getByRole('button', { name: 'close notes' });
+    const notesMove = page.locator('[data-affordance-hit="desktop:drag:notes"]');
+    const notesResize = page.locator(
+      '[data-affordance-hit^="desktop:resize:"][data-affordance-hit$=":notes"]',
+    );
     await expect(notesClose).toBeVisible();
+    await expect(notesMove).toBeVisible();
+    await expect.poll(() => notesResize.count()).toBeGreaterThan(0);
     await page.getByRole('button', { name: 'zoom mail' }).click();
     await expect(notesClose).toHaveCount(0);
+    await expect(notesMove).toHaveCount(0);
+    await expect(notesResize).toHaveCount(0);
     const restoreMail = page.getByRole('button', { name: 'restore size mail' });
     await restoreMail.focus();
     await page.keyboard.press('Enter');
     await expect(notesClose).toBeVisible();
+  });
+
+  test('two higher windows can jointly cover a stoplight', async ({ page }) => {
+    await openStory(page, `${STORY}&arg-side=end`);
+    const close = page.getByRole('button', { name: 'close notes' });
+    const light = await settledBox(close);
+    const seam = light.x + light.w / 2;
+    const y = light.y - 6;
+    async function position(id: string, x: number) {
+      const window = node(page, id);
+      const before = await settledBox(window);
+      const title = page.locator(`[data-affordance-hit="desktop:drag:${id}"]`);
+      const from = centerOf(await settledBox(title));
+      await dragMouse(page, from, { x: from.x + x - before.x, y: from.y + y - before.y });
+      await expect.poll(async () => (await boxOf(window)).x).toBeCloseTo(x, 0);
+      await expect.poll(async () => (await boxOf(window)).y).toBeCloseTo(y, 0);
+    }
+    const palette = await settledBox(node(page, 'palette'));
+    await position('palette', seam + 1 - palette.w);
+    await expect(close).toHaveCount(1);
+    await position('mail', seam - 1);
+    await expect(close).toHaveCount(0);
   });
 
   test('close confirmation takes focus and keeps the original request', async ({ page }) => {

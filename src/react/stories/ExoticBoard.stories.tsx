@@ -4,6 +4,9 @@ import type { Story } from '@ladle/react';
 import {
   type CSSProperties,
   createContext,
+  type MouseEvent,
+  type PointerEvent,
+  type RefObject,
   useCallback,
   useContext,
   useEffect,
@@ -26,11 +29,13 @@ import {
   tilt,
   warp,
 } from '../../index.js';
+import { elementTransform } from '../../view-dom.js';
 import {
   type ChromeMap,
   Container,
   DragHandle,
   DragProvider,
+  type DropIntentContext,
   FocusProvider,
   GeometryProvider,
   Provider,
@@ -80,24 +85,45 @@ const CAMERA = { tilt: 0.42, horizon: 0.45 };
 const CHIP = { w: 20, h: 26 };
 const CHIP_ASPECT = CHIP.w / CHIP.h;
 
-function auraPreviewItem(item: LayoutItem): LayoutItem {
-  return { ...item, hints: { ...item.hints, preferredSize: CHIP, aspect: CHIP_ASPECT } };
+function auraItem(item: LayoutItem): LayoutItem {
+  const { turn: _turn, ...hints } = item.hints ?? {};
+  return { ...item, hints: { ...hints, preferredSize: CHIP, aspect: CHIP_ASPECT } };
 }
 
 const auraStrip: LayoutStrategy<void, string> = {
   ...stripStrategy,
   name: 'aura-strip',
-  layout(input) {
-    const { preview } = input;
-    if (!preview) return stripStrategy.layout(input);
+  layout({ preview, items, ...input }) {
     return stripStrategy.layout({
       ...input,
-      items: input.items.map((item) =>
-        item.id === preview.insertId ? auraPreviewItem(item) : item,
-      ),
+      items: items.map(auraItem),
+      ...(preview
+        ? {
+            preview: {
+              ...preview,
+              ...(preview.insertItem ? { insertItem: auraItem(preview.insertItem) } : {}),
+            },
+          }
+        : {}),
+    });
+  },
+};
+
+const handStrip: LayoutStrategy<void, string> = {
+  ...stripStrategy,
+  layout(input) {
+    const { preview } = input;
+    if (!preview || preview.reorder) return stripStrategy.layout(input);
+    const asHandCard = (item: LayoutItem): LayoutItem => ({
+      ...item,
+      hints: { ...item.hints, preferredSize: HAND_CARD, aspect: CARD_RATIO },
+    });
+    return stripStrategy.layout({
+      ...input,
+      items: input.items.map((item) => (item.id === preview.insertId ? asHandCard(item) : item)),
       preview: {
         ...preview,
-        ...(preview.insertItem ? { insertItem: auraPreviewItem(preview.insertItem) } : {}),
+        ...(preview.insertItem ? { insertItem: asHandCard(preview.insertItem) } : {}),
       },
     });
   },
@@ -120,7 +146,7 @@ const STRATEGIES = {
    * about 500px. `lift` is half the growth, which pins the grown card's bottom
    * edge to the surface instead of letting it hang below.
    */
-  hand: warp(stripStrategy, [bow(0.3), swell({ reach: 80, gain: 3.4, lift: 178 })]) as never,
+  hand: warp(handStrip, [bow(0.3), swell({ reach: 80, gain: 3.4, lift: 178 })]) as never,
   /** Bands, columns and the pile rail, which are ordinary strips. */
   strip: stripStrategy as never,
   'aura-strip': auraStrip as never,
@@ -291,6 +317,7 @@ function cardNode(id: NodeId, parentId: NodeId, card: PoolCard) {
               overflowMode: 'overlap',
               peek: 8,
               reorder: true,
+              touchScroll: 'hold',
             },
           },
         }
@@ -407,7 +434,7 @@ function makeStore(): Store {
     [OPP_HAND, "Opponent's hand", bandConfig({ peek: 26, reorder: false }), OPP_HAND_H],
     [OPP_LAND, "Opponent's lands", bandConfig({ reorder: false }), BAND_H],
     [OPP_FIELD, "Opponent's units", bandConfig({ reorder: false }), BAND_H],
-    [YOUR_FIELD, 'Your units', bandConfig(), BAND_H],
+    [YOUR_FIELD, 'Your units', bandConfig({ touchScroll: 'hold' }), BAND_H],
     [YOUR_LAND, 'Your lands', bandConfig(), BAND_H],
   ];
   for (const [id, title, config, h] of bands) {
@@ -678,7 +705,7 @@ function cardClass(meta: Record<string, unknown>, mana: Mana, extra: string[] = 
  * is exactly what it did the first time round. The rest of the time the
  * attached auras are drawn as plain tabs, still draggable, targeting nothing.
  */
-function AuraSlot({ nodeId }: { nodeId: NodeId }) {
+function AuraSlot({ nodeId, frame }: { nodeId: NodeId; frame: RefObject<HTMLDivElement | null> }) {
   const store = useStore();
   const drag = useDragState();
   const children = useSyncExternalStore(
@@ -687,6 +714,27 @@ function AuraSlot({ nodeId }: { nodeId: NodeId }) {
   );
   const { affordable } = useGame();
   const accepts = unitAccepts(store, nodeId, affordable);
+
+  // Measure the existing tab midpoints along the printed frame's local
+  // horizontal axis, even while the host turns or fans in the hand.
+  const dropIntent = useCallback(
+    ({ rects, point, visibleIndex }: DropIntentContext) => {
+      const element = frame.current;
+      if (!element) return { kind: 'insert' as const, index: visibleIndex(rects.length) };
+      const { a, b, c, d } = elementTransform(element);
+      const direction = Math.sign(a * d - b * c);
+      const along = (p: { x: number; y: number }) => direction * (d * p.x - c * p.y);
+      const cursor = along(point);
+      const before = rects.findIndex(
+        ({ rect }) => cursor < along({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 }),
+      );
+      return {
+        kind: 'insert' as const,
+        index: visibleIndex(before === -1 ? rects.length : before),
+      };
+    },
+    [frame],
+  );
 
   if (drag && accepts({ sourceId: drag.draggingId })) {
     return (
@@ -698,6 +746,7 @@ function AuraSlot({ nodeId }: { nodeId: NodeId }) {
         // box that gets registered as the drop target is placed here.
         style={{ position: 'absolute', inset: 0 }}
         acceptPolicy={accepts}
+        dropIntent={dropIntent}
       />
     );
   }
@@ -729,6 +778,25 @@ function CardOrAura({ nodeId }: { nodeId: NodeId }) {
   return onCard ? <AuraTab nodeId={nodeId} /> : <CardFace nodeId={nodeId} />;
 }
 
+function useContextInspection(id: NodeId) {
+  const { zoom } = useGame();
+  const touch = useRef(false);
+  return {
+    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
+      touch.current = event.pointerType === 'touch';
+    },
+    onKeyDown: () => {
+      touch.current = false;
+    },
+    onContextMenu: (event: MouseEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+      const type = (event.nativeEvent as Partial<globalThis.PointerEvent>).pointerType;
+      if (type === 'touch' || touch.current) return;
+      zoom({ id, opener: event.currentTarget });
+    },
+  };
+}
+
 /** An aura attached to a unit: a tab down the host's edge, carrying its type
  *  and enough of its name to tell two apart. */
 function AuraTab({ nodeId, dragSource = false }: { nodeId: NodeId; dragSource?: boolean }) {
@@ -738,6 +806,7 @@ function AuraTab({ nodeId, dragSource = false }: { nodeId: NodeId; dragSource?: 
     () => store.getNode(nodeId),
   );
   const { zoom } = useGame();
+  const contextInspection = useContextInspection(nodeId);
   if (!node) return null;
   const meta = (node.meta ?? {}) as Record<string, unknown>;
   const mana = (meta.mana ?? 'peat') as Mana;
@@ -749,10 +818,7 @@ function AuraTab({ nodeId, dragSource = false }: { nodeId: NodeId; dragSource?: 
       title={String(meta.title ?? '')}
       aria-label={String(meta.title ?? 'Aura')}
       onClick={(e) => zoom({ id: nodeId, opener: e.currentTarget })}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        zoom({ id: nodeId, opener: e.currentTarget });
-      }}
+      {...contextInspection}
     >
       {MANA[mana].glyph}
     </button>
@@ -774,6 +840,8 @@ function CardFace({ nodeId }: { nodeId: NodeId }) {
   );
   const channels = useChannelsForSelf(nodeId);
   const { turn, zoom } = useGame();
+  const contextInspection = useContextInspection(nodeId);
+  const frame = useRef<HTMLDivElement>(null);
   if (!node) return null;
   const meta = (node.meta ?? {}) as Record<string, unknown>;
   const tapped = isTapped(node.hints?.turn);
@@ -785,7 +853,7 @@ function CardFace({ nodeId }: { nodeId: NodeId }) {
 
   return (
     <div className="xb-card-drag">
-      <div className="xb-card-frame" style={cardStyle(channels)}>
+      <div ref={frame} className="xb-card-frame" style={cardStyle(channels)}>
         <button
           type="button"
           className={className}
@@ -796,10 +864,7 @@ function CardFace({ nodeId }: { nodeId: NodeId }) {
           data-kind={String(meta.cardKind ?? 'unit')}
           data-mana={mana}
           onClick={() => turn(nodeId)}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            zoom({ id: nodeId, opener: e.currentTarget });
-          }}
+          {...contextInspection}
         >
           <CardPrint meta={meta} mana={mana} />
         </button>
@@ -812,7 +877,7 @@ function CardFace({ nodeId }: { nodeId: NodeId }) {
         >
           <span aria-hidden="true">⌕</span>
         </button>
-        {node.container ? <AuraSlot nodeId={nodeId} /> : null}
+        {node.container ? <AuraSlot nodeId={nodeId} frame={frame} /> : null}
       </div>
     </div>
   );
@@ -822,7 +887,12 @@ function Band({ id }: { id: NodeId }) {
   const drag = useDragState();
   const store = useStore();
   const { affordable } = useGame();
-  const count = useChildren(id).filter((node) => node.lifecycle.state === 'visible').length;
+  const children = useChildren(id);
+  const isTarget = drag?.hover?.targetId === id;
+  const accepted = isTarget && drag?.hover?.accepted === true;
+  const arrival = accepted && !children.some((node) => node.id === drag.draggingId);
+  const count =
+    children.filter((node) => node.lifecycle.state === 'visible').length + Number(arrival);
   const hand = id === YOUR_HAND;
   // Contain the band's own logical height, and widen crowded table rows
   // enough that each card still has a visible, reachable portion.
@@ -833,8 +903,6 @@ function Band({ id }: { id: NodeId }) {
           w: Math.max(BAND_W, 2 * BAND_PAD + TURNING_CARD_WIDTH + (count - 1) * TABLE_PEEK),
           h: BAND_H,
         };
-  const isTarget = drag?.hover?.targetId === id;
-  const accepted = isTarget && drag?.hover?.accepted === true;
   const className = [
     'xb-band',
     hand || id === OPP_HAND ? 'xb-band--hand' : 'xb-band--field',
@@ -1271,11 +1339,10 @@ export const DuelBoard: Story = () => {
                     </div>
                   </div>
                   <p className="xb-hint">
-                    Drag a card out of your hand onto one of your two bands, or back. The far half
-                    of the table refuses your cards, and so does the opponent's hand. Click any card
-                    to turn it a quarter — the band reserves the box the rotation needs and reflows
-                    around it as the card turns. Sweep the pointer across your hand and the fan
-                    parts under it.
+                    Drag lands and units from your hand onto your bands. To play an aura, drop it
+                    onto one of your units. You can drag cards back into your hand. The far half of
+                    the table refuses your cards. Click a card to turn it a quarter. The band makes
+                    room for the turn, and the hand fans out under the pointer.
                   </p>
                   <Lightbox />
                 </div>

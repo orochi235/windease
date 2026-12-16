@@ -1,8 +1,15 @@
 export default { title: 'Desktop overlap' };
 
 import type { Story } from '@ladle/react';
-import { useMemo } from 'react';
-import { asNodeId, createNode, desktopStrategy, Store, stripStrategy } from '../../index.js';
+import { useMemo, useRef } from 'react';
+import {
+  asNodeId,
+  createNode,
+  desktopStrategy,
+  type NodeId,
+  Store,
+  stripStrategy,
+} from '../../index.js';
 import {
   type ChromeMap,
   Container,
@@ -10,6 +17,7 @@ import {
   DragProvider,
   Provider,
   StrategyRegistryProvider,
+  useDropTarget,
 } from '../index.js';
 import './desktop.css';
 import './windease.css';
@@ -75,16 +83,26 @@ const PANE_CHROME: ChromeMap = {
   ),
 };
 
-const CHROME: ChromeMap = {
-  'strip-window': ({ node }) => (
-    <div className="desktop-window">
+function StripWindow({ id, title }: { id: NodeId; title: string }) {
+  const frame = useRef<HTMLDivElement>(null);
+  // Extend the strip's drop bounds through its title bar. The nested
+  // Container still supplies the insertion seams of the pane row.
+  useDropTarget(id, frame);
+  return (
+    <div ref={frame} className="desktop-window">
       <header className="desktop-window__bar">
-        <span>{String(node.meta?.title ?? node.id)}</span>
+        <span>{title}</span>
       </header>
       <div className="fit-strip-body">
-        <Container parentId={node.id} chrome={PANE_CHROME} settleMs={0} />
+        <Container parentId={id} chrome={PANE_CHROME} settleMs={0} />
       </div>
     </div>
+  );
+}
+
+const CHROME: ChromeMap = {
+  'strip-window': ({ node }) => (
+    <StripWindow id={node.id} title={String(node.meta?.title ?? node.id)} />
   ),
 };
 
@@ -98,7 +116,12 @@ export const DropOnTop: Story = () => {
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
-          <Container parentId={ZONE} chrome={CHROME} className="desktop-demo overlap-demo" />
+          <Container
+            parentId={ZONE}
+            chrome={CHROME}
+            className="desktop-demo overlap-demo"
+            affordances
+          />
         </DragProvider>
         <p className="desktop-hint">
           Drag a pane from the tray onto the area where Back and Front overlap: it joins the window

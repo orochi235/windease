@@ -178,20 +178,21 @@ async function dragOnto(page: Page, cardId: string, bandId: string): Promise<voi
   await page.mouse.up();
 }
 
+async function openBoard(page: Page): Promise<void> {
+  await openStory(page, STORY);
+  // Blurred card shadows stall pointer input on GPU-less browser workers.
+  // They do not move a box or change its hit region.
+  await page.addStyleTag({
+    content: '.xb-root *, .xb-root *::before, .xb-root *::after { box-shadow: none !important; }',
+  });
+}
+
 test.describe('duel board', () => {
   // The foil sheen's animation costs ~100ms of input latency per move on CI's
   // GPU-less Linux WebKit and nothing on a Mac; reduced motion stops it.
   test.use({ reducedMotion: 'reduce' });
 
-  test.beforeEach(async ({ page }) => {
-    await openStory(page, STORY);
-    // Blurred card shadows are most of what a frame costs on that same WebKit,
-    // and stalled the first hover over the hand for seconds. No shadow moves a
-    // box or takes a hit-test, so these specs lose nothing by dropping them.
-    await page.addStyleTag({
-      content: '.xb-root *, .xb-root *::before, .xb-root *::after { box-shadow: none !important; }',
-    });
-  });
+  test.beforeEach(({ page }) => openBoard(page));
 
   test('renders both halves of the table', async ({ page }) => {
     await expect(band(page, 'your-hand')).toBeVisible();
@@ -547,6 +548,9 @@ test.describe('duel board', () => {
     await tapAllLands(page);
     const auraId = await handCardOfKind(page, 'aura');
     const hostId = await unitOnField(page);
+    const aura = card(page, auraId);
+    await aura.evaluate((el: HTMLButtonElement) => el.click());
+    await expect(aura).toHaveAttribute('aria-pressed', 'true');
     await hoverCard(page, auraId);
     // Measured with the cursor already on the aura: picking the host up front
     // reads a box the held card was covering, and the drag lands beside it.
@@ -566,6 +570,8 @@ test.describe('duel board', () => {
     // It now belongs to the creature, and is drawn as a tab rather than a card.
     const auraTab = page.getByTestId(`xb-aura-${auraId}`);
     await expect(auraTab).toBeVisible();
+    const enclosingGrips = auraTab.locator('xpath=ancestor::*[@data-windease-touch-scroll="hold"]');
+    await expect(enclosingGrips).toHaveCount(2);
     await auraTab.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('xb-lightbox')).toBeVisible();
@@ -591,6 +597,10 @@ test.describe('duel board', () => {
     await page.mouse.move(tab.x, tab.y);
     await page.mouse.down();
     await page.mouse.move(dock.x, dock.y, { steps: 8 });
+    const returned = page
+      .getByTestId('xb-hand-surface')
+      .locator(`[data-node="${auraId}"][data-preview-source="true"]`);
+    await expect.poll(async () => (await boxOf(returned)).w).toBeGreaterThan(60);
     await page.mouse.up();
     await expect.poll(() => bandUnder(page, auraId)).toBe('your-hand');
     await expect.poll(() => bandUnder(page, hostId)).toBe('your-field');
@@ -783,12 +793,30 @@ async function handBoxes(page: Page): Promise<Array<{ x: number; w: number }>> {
 }
 
 test.describe('touch card inspection', () => {
-  test.use({ hasTouch: true });
+  test.use({ hasTouch: true, reducedMotion: 'reduce' });
+  test.beforeEach(({ page }) => openBoard(page));
+
+  test('touch hold leaves inspection closed and right-click still opens it', async ({ page }) => {
+    const hand = card(page, 'your-hand-0');
+    await hand.dispatchEvent('pointerdown', { pointerType: 'touch', pointerId: 7, button: 0 });
+    await hand.dispatchEvent('contextmenu', { button: 0 });
+    await hand.dispatchEvent('pointercancel', { pointerType: 'touch', pointerId: 7 });
+    await expect(page.getByTestId('xb-lightbox')).toHaveCount(0);
+
+    await hand.dispatchEvent('pointerdown', { pointerType: 'mouse', pointerId: 1, button: 2 });
+    await hand.dispatchEvent('contextmenu', { button: 2 });
+    await expect(page.getByTestId('xb-lightbox-card')).toBeVisible();
+  });
 
   test('a tap can inspect the first fanned card without turning it', async ({ page }) => {
-    await openStory(page, STORY);
     const hand = card(page, 'your-hand-0');
     const inspect = hand.locator('..').getByRole('button', { name: /^Inspect / });
+    const clearsTitle = await hand.evaluate((face) => {
+      const title = face.querySelector<HTMLElement>('.xb-card__title')!;
+      const inspect = face.parentElement!.querySelector<HTMLElement>('.xb-card__inspect')!;
+      return inspect.offsetTop >= title.offsetTop + title.offsetHeight;
+    });
+    expect(clearsTitle).toBe(true);
     await inspect.tap();
     await expect(page.getByTestId('xb-lightbox-card')).toBeVisible();
     await expect(hand).toHaveAttribute('aria-pressed', 'false');
