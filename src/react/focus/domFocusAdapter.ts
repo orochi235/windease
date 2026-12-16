@@ -12,30 +12,53 @@ export interface DomFocusAdapterOptions {
 }
 
 /** Find the DOM wrapper for a node inside the bound subtree. */
-export function focusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null {
+export function focusWrapper(
+  root: HTMLElement,
+  id: NodeId,
+  accept?: (element: HTMLElement) => boolean,
+): HTMLElement | null {
   // A cross-parent drop preview stamps a placeholder with the source id.
   return findInFocusScope(
     root,
     `[data-node="${CSS.escape(String(id))}"]:not([data-preview-source]:not([tabindex]))`,
+    accept,
   );
 }
 
 /** Search the light DOM and open shadow roots, including their assigned elements. */
-export function findInFocusScope(root: HTMLElement, selector: string): HTMLElement | null {
+export function findInFocusScope(
+  root: HTMLElement,
+  selector: string,
+  accept?: (element: HTMLElement) => boolean,
+): HTMLElement | null {
+  return findInDomScope(root, selector, accept, (element) => inFocusScope(root, element));
+}
+
+export function findInDomScope(
+  root: HTMLElement,
+  selector: string,
+  accept: (element: HTMLElement) => boolean = () => true,
+  within: (element: Element) => boolean = () => true,
+): HTMLElement | null {
   const HTMLElementHere = root.ownerDocument.defaultView?.HTMLElement;
   if (!HTMLElementHere) return null;
   const visited = new Set<Element | ShadowRoot>();
   const find = (scope: Element | ShadowRoot): HTMLElement | null => {
     if (visited.has(scope)) return null;
     visited.add(scope);
-    if (scope instanceof HTMLElementHere && scope.matches(selector) && inFocusScope(root, scope)) {
+    if (
+      scope instanceof HTMLElementHere &&
+      scope.matches(selector) &&
+      within(scope) &&
+      accept(scope)
+    ) {
       return scope;
     }
     for (const wrapper of scope.querySelectorAll(selector)) {
-      if (wrapper instanceof HTMLElementHere && inFocusScope(root, wrapper)) return wrapper;
+      if (wrapper instanceof HTMLElementHere && within(wrapper) && accept(wrapper)) return wrapper;
     }
     const findComposedChildren = (element: Element): HTMLElement | null => {
-      if (!inFocusScope(root, element)) return null;
+      if (!within(element)) return null;
       if (element.shadowRoot) {
         const wrapper = find(element.shadowRoot);
         if (wrapper) return wrapper;
@@ -72,13 +95,17 @@ export const WITHHELD_ROOT = '[data-workspace-state="hidden"], [data-workspace-s
 
 export function isVisibleFocusTarget(wrapper: HTMLElement | null): wrapper is HTMLElement {
   if (!wrapper || closestInComposedTree(wrapper, WITHHELD_ROOT)) return false;
-  const visibility = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper).visibility;
-  return visibility !== 'hidden' && visibility !== 'collapse';
+  const view = wrapper.ownerDocument.defaultView;
+  const visibility = view?.getComputedStyle(wrapper).visibility;
+  if (visibility === 'hidden' || visibility === 'collapse') return false;
+  for (let node: Element | null = wrapper; node; node = composedParent(node)) {
+    if (node.hasAttribute('inert') || view?.getComputedStyle(node).display === 'none') return false;
+  }
+  return true;
 }
 
 export function visibleFocusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null {
-  const wrapper = focusWrapper(root, id);
-  return isVisibleFocusTarget(wrapper) ? wrapper : null;
+  return focusWrapper(root, id, isVisibleFocusTarget);
 }
 
 export function inFocusScope(root: HTMLElement, element: Element | null): element is Element {

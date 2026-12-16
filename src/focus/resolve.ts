@@ -11,7 +11,8 @@ import type { GeometrySource, NavDirection, NavIntent } from './types.js';
 /** Input to {@link resolveNavigation} and to a {@link NavigationPolicy}. */
 export interface ResolveInput {
   store: Store;
-  from: NodeId;
+  /** Current model focus, or null when cycling starts without a selection. */
+  from: NodeId | null;
   intent: NavIntent;
   geometry: GeometrySource;
   strategies?: ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
@@ -98,6 +99,15 @@ function builtinResolve({
   geometry,
   strategies,
 }: ResolveInput): NodeId | null {
+  if (intent === 'cycleNext' || intent === 'cyclePrev') {
+    const all = cycleOrder(store, geometry);
+    if (all.length === 0) return null;
+    const at = from === null ? -1 : all.indexOf(from);
+    if (at < 0) return (intent === 'cycleNext' ? all[0] : all.at(-1)) ?? null;
+    const step = intent === 'cycleNext' ? 1 : -1;
+    return all[(at + step + all.length) % all.length] ?? null;
+  }
+  if (from === null) return null;
   switch (intent) {
     case 'left':
     case 'right':
@@ -165,15 +175,6 @@ function builtinResolve({
       const row = siblingsOf(store, from).filter((id) => canNavigateTo(store, geometry, id));
       const to = intent === 'first' ? row[0] : row[row.length - 1];
       return to !== undefined && to !== from ? to : null;
-    }
-    case 'cycleNext':
-    case 'cyclePrev': {
-      const all = cycleOrder(store, geometry);
-      if (all.length === 0) return null;
-      const at = all.indexOf(from);
-      if (at < 0) return (intent === 'cycleNext' ? all[0] : all.at(-1)) ?? null;
-      const step = intent === 'cycleNext' ? 1 : -1;
-      return all[(at + step + all.length) % all.length] ?? null;
     }
     default:
       return null;

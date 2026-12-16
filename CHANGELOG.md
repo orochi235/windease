@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Navigation policies now receive `from: NodeId | null` so they can accept or refuse F6 and Shift+F6 before a pane has model focus.
+
 ### Breaking changes
 
 - `Store.setHints` accepts a typed `NodeHintsPatch`. Pass a `NodeHints` object
