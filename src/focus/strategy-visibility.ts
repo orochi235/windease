@@ -211,30 +211,25 @@ export function shownChildren(
   }
   try {
     const persisted = published ? container.state : store.getContainerState(parent.id);
-    const affectsState =
+    const state =
       projection.removeSlot &&
       departing !== undefined &&
       container.childOrder.includes(departing) &&
       read(departing)?.lifecycle.state !== 'destroyed' &&
       persisted !== undefined &&
-      strategy.depart;
-    const state = affectsState
-      ? affectsState(departing, persisted)
-      : published
-        ? container.state === undefined
-          ? strategy.initialState?.(items, options)
-          : container.state
-        : containerStateFor(store, parent.id, strategy, { items, options });
-    if (strategy.shownChildren) {
-      const shown = strategy.shownChildren({
-        items,
-        state,
-        options,
-        ...(viewport ? { container: viewport } : {}),
-      });
-      if (shown) return new Set(shown as readonly NodeId[]);
+      strategy.depart
+        ? strategy.depart(departing, persisted)
+        : published
+          ? container.state === undefined
+            ? strategy.initialState?.(items, options)
+            : container.state
+          : containerStateFor(store, parent.id, strategy, { items, options });
+    // With a viewport, focus eligibility comes from actual placements and
+    // extents. Headless hosts can still use the strategy's visibility query.
+    if (!viewport) {
+      const shown = strategy.shownChildren?.({ items, state, options });
+      return shown ? new Set(shown as readonly NodeId[]) : undefined;
     }
-    if (!viewport) return undefined;
     const pointer = host?.pointer();
     const result = strategy.layout({
       items,

@@ -3,6 +3,7 @@ import { collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { columnStrategy } from '../layout/column.js';
+import { desktopStrategy } from '../layout/desktop/index.js';
 import { floatingStrategy } from '../layout/floating.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
@@ -34,6 +35,40 @@ function row(children: string[], options?: ConstructorParameters<typeof Store>[0
 }
 
 describe('focus successor', () => {
+  it.each([
+    { name: 'grid', strategy: gridStrategy, config: { padding: 50 }, placement: {} },
+    { name: 'stack', strategy: stackStrategy, config: { headerSize: 28 }, placement: {} },
+    {
+      name: 'page',
+      strategy: pageStrategy(desktopStrategy()),
+      config: {},
+      placement: { icon: true },
+    },
+  ])(
+    'uses measured placements for $name successor eligibility',
+    ({ name, strategy, config, placement }) => {
+      const s = row(['candidate']);
+      const root = id('z');
+      const editor = id('editor');
+      const fallback = id('fallback');
+      s.setStrategy(root, name);
+      s.updateContainerConfig(root, config);
+      s.patchPlacement(id('candidate'), placement);
+      for (const pane of [editor, fallback]) {
+        s.registerNode(createNode({ id: pane, focus: true }));
+        s.showNode(pane);
+      }
+      const host = new ContainerHost(s, root, new Map([[name, strategy as never]]));
+      host.setViewport({ w: 100, h: 28 });
+      const rect = host.layout().placements.get(id('candidate'));
+      expect(!rect || rect.w < 1 || rect.h < 1).toBe(true);
+      s.focusNode(editor);
+      s.unregisterNode(editor);
+      expect(s.focusedIdTruth).toBe(fallback);
+      host.destroy();
+    },
+  );
+
   it.each([true, false])(
     'projects an active split’s promotion with a focusable survivor: %s',
     (focus) => {
