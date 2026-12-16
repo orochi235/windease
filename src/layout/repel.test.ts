@@ -92,7 +92,10 @@ describe('repelStrategy', () => {
   });
 
   it('sizes an item from placement.size ahead of its natural size', () => {
-    const item: LayoutItem = { ...at('a', 0, 0), placement: { size: { w: 40, h: 30 } } };
+    const item: LayoutItem = {
+      ...at('a', 0, 0),
+      placement: { x: 0, y: 0, size: { w: 40, h: 30 } },
+    };
     expect(run([item]).placements.get('a')).toMatchObject({ w: 40, h: 30 });
   });
 
