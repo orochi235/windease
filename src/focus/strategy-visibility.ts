@@ -104,38 +104,55 @@ function knownStrategy(
   return noted?.isCurrent() ? noted.strategy : undefined;
 }
 
-/** Resolve the options and child set the host's innermost stack actually receives. */
 export function effectiveStack(store: Store, node: Node, config = node.container?.config) {
+  const selection = wrappedSelectionConfig(store, node, config);
+  return selection?.stack ? selection : undefined;
+}
+
+/** Recognize stacks even when a host registers them under a wrapper or alias. */
+export function usesStackStrategy(store: Store, node: Node): boolean {
+  return effectiveStack(store, node) !== undefined;
+}
+
+/** Settings of the stack or strip that owns a replaceable layout slot. */
+export function wrappedSelectionConfig(store: Store, node: Node, config = node.container?.config) {
+  const container = node.container;
+  if (!container) return undefined;
   const host = focusHost(store, node.id);
   let strategy: object | undefined =
-    knownStrategy(store, node, host?.registry) ??
-    (node.container?.strategyId === STACK_STRATEGY_ID ? stackStrategy : undefined);
+    knownStrategy(store, node, host?.registry) ?? fallbackStrategies.get(container.strategyId);
   let options = strategyOptions(config);
-  const optionParents: Record<string, unknown>[] = [];
-  const itemFilters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
+  const outerOptions: Record<string, unknown>[] = [];
+  const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   while (strategy) {
     const wrapper = wrappedStrategy(strategy);
     if (!wrapper) break;
     if (wrapper.items) {
       const filter = wrapper.items;
-      const outer = options;
-      itemFilters.push((items) => filter(items, outer));
+      const current = options;
+      filters.push((items) => filter(items, current));
     }
     if (wrapper.options !== 'shared') {
       const inner = innerConfig(options, true);
-      if (inner !== options) optionParents.push(options);
+      if (inner !== options) outerOptions.push(options);
       options = inner;
     }
     strategy = wrapper.inner;
   }
-  if (!strategy || !('name' in strategy) || strategy.name !== stackStrategy.name) return undefined;
+  if (
+    !strategy ||
+    !('name' in strategy) ||
+    (strategy.name !== stackStrategy.name && strategy.name !== stripStrategy.name)
+  )
+    return undefined;
   const items = (candidates: LayoutItem[]) =>
-    itemFilters.reduce((result, filter) => filter(result), candidates);
+    filters.reduce((result, filter) => filter(result), candidates);
   return {
     options,
     items,
+    stack: strategy.name === stackStrategy.name,
     patch(delta: Record<string, unknown>): Record<string, unknown> {
-      return optionParents.reduceRight(
+      return outerOptions.reduceRight(
         (patch, outer) => innerConfigPatch(patch, outer, true) as Record<string, unknown>,
         delta,
       );
@@ -144,11 +161,6 @@ export function effectiveStack(store: Store, node: Node, config = node.container
       return host?.includeChild?.(child) !== false && items([nodeToLayoutItem(child)]).length > 0;
     },
   };
-}
-
-/** Recognize stacks even when a host registers them under a wrapper or alias. */
-export function usesStackStrategy(store: Store, node: Node): boolean {
-  return effectiveStack(store, node) !== undefined;
 }
 
 const fallbackStrategies: StrategyRegistry = new Map([
@@ -278,12 +290,18 @@ export function shownChildren(
   let stack = effectiveStack(store, parent, options);
   if (replacement) {
     const { group, survivor } = replacement;
-    if (stack?.options.activeId === group.id) {
-      options = mergeConfigRecord(options, stack.patch({ activeId: survivor.id }));
-      stack = effectiveStack(store, parent, options);
-    }
-    if ((stack || container.strategyId === SPLIT_STRATEGY_ID) && options.zoom === group.id) {
-      options = { ...options, zoom: survivor.id };
+    const selection = wrappedSelectionConfig(store, parent, options);
+    if (selection) {
+      const patch = {
+        ...(selection.stack && selection.options.activeId === group.id
+          ? { activeId: survivor.id }
+          : {}),
+        ...(selection.options.zoom === group.id ? { zoom: survivor.id } : {}),
+      };
+      if (Object.keys(patch).length) {
+        options = mergeConfigRecord(options, selection.patch(patch));
+        stack = effectiveStack(store, parent, options);
+      }
     }
   }
   if (departing !== undefined && stack && order.includes(departing)) {

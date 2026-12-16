@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
 import {
   asNodeId,
   CapabilityMissingError,
@@ -8,6 +9,7 @@ import {
   type NodeId,
   Store,
 } from './index.js';
+import { stackStrategy } from './layout/stack.js';
 import { serialize } from './snapshot/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { recordEvents } from './test-utils/record-events.js';
@@ -30,6 +32,84 @@ function seeded(): { s: Store; z: NodeId; a: NodeId; b: NodeId; c: NodeId } {
 const order = (s: Store, parent: NodeId) => s.getContainerView(parent)?.childOrder ?? [];
 
 describe('Store.stackNodes', () => {
+  it('adds a tab to an existing stack registered under an alias', () => {
+    const { s, z, a, b } = seeded();
+    const target = id('target');
+    const wrapper = id('wrapper');
+    s.registerNode(createNode({ id: target, container: { strategyId: 'tabs', config: {} } }));
+    s.moveNode(b, target);
+    const host = new ContainerHost(s, target, new Map([['tabs', stackStrategy as never]]));
+
+    s.stackNodes(a, b, { id: wrapper });
+
+    expect(order(s, target)).toEqual([b, a]);
+    expect(order(s, z)).not.toContain(a);
+    expect(s.getContainerView(target)?.config).toMatchObject({ activeId: a });
+    expect(s.getNodeTruth(wrapper)).toBeUndefined();
+    host.destroy();
+  });
+
+  it('refuses an existing stack that switches strategy during release', () => {
+    const { s, z, a, b } = seeded();
+    const stack = id('stack');
+    s.registerNode(createNode({ id: stack, container: { strategyId: 'stack', config: {} } }));
+    s.moveNode(b, stack);
+    s.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === a && machine === 'transit' && to === 'releasing') s.setStrategy(stack, 'strip');
+    });
+
+    expect(() => s.stackNodes(a, b, { id: id('wrapper') })).toThrow(
+      expect.objectContaining({ code: 'stack-target-moved' }),
+    );
+    expect(s.getParentTruth(a)?.id).toBe(z);
+    expect(s.getNodeTruth(a)?.membership?.transit.state).toBe('idle');
+  });
+
+  it('keeps an existing stack that cannot unsplit into its destroyed parent', () => {
+    const { s, z, a, b } = seeded();
+    const stack = id('stack');
+    const group = id('group');
+    s.registerNode(
+      createNode({
+        id: stack,
+        parentId: z,
+        container: { strategyId: 'stack', config: {}, autoUnsplit: true },
+      }),
+    );
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: stack,
+        container: { strategyId: 'strip', config: {}, autoPrune: true },
+      }),
+    );
+    s.showNode(stack);
+    s.showNode(group);
+    s.moveNode(a, group);
+    s.getNodeTruth(z)?.lifecycle.send('destroy');
+
+    s.stackNodes(a, group, { id: b });
+
+    expect(order(s, stack)).toEqual([a]);
+    expect(s.getParentTruth(a)?.id).toBe(stack);
+    expect(s.getNodeTruth(group)).toBeUndefined();
+  });
+
+  it('keeps an explicitly cleared stack selection during the wrap', () => {
+    const { s, a, b } = seeded();
+    const wrapper = id('stack');
+    s.events.on('node.moved', ({ id, toParentId }) => {
+      if (id !== a || toParentId !== wrapper) return;
+      s.setActiveChild(wrapper, b);
+      s.updateContainerConfig(wrapper, { activeId: undefined });
+    });
+
+    s.stackNodes(a, b, { id: wrapper, config: { show: 'dropped' } });
+
+    expect(order(s, wrapper)).toEqual([b, a]);
+    expect(s.getContainerView(wrapper)?.config).toEqual({ show: 'dropped' });
+  });
+
   it('seeds a stack with its requested onto pane active', () => {
     const { s, a, b } = seeded();
     const stack = id('stack');

@@ -755,6 +755,8 @@ export interface FloatHook<TState = unknown> {
     items?: LayoutItem[];
     /** The floating child itself, when it already belongs to this container. */
     incumbent?: LayoutItem;
+    /** A transferring child, whose sizing is available before it joins this container. */
+    incoming?: LayoutItem;
   }): { placement: Record<string, unknown>; state?: TState };
   /** The container's next state once child `id` docks out of it, for a
    *  strategy that keeps positions there. Pure. */

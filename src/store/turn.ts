@@ -78,35 +78,43 @@ export function tick(c: StoreCore, now: number): boolean {
   const generation = ++c.turnTickGeneration;
   for (const [id, t] of [...c.turning]) {
     if (generation !== c.turnTickGeneration) break;
-    if (c.turning.get(id) !== t || busyTurns.has(t)) continue;
+    if (c.turning.get(id) !== t) continue;
     // The first tick establishes the epoch, so a turn registered between
     // frames still gets its whole duration.
     if (t.lastTick !== undefined) t.elapsed += Math.max(0, now - t.lastTick);
     t.lastTick = now;
-    const elapsed = t.elapsed;
-    if (elapsed >= t.ms) {
-      commitTurn(c, id, t, t.to, generation);
-      continue;
+    // Easing can tick the same store again. The busy turn takes the newer
+    // timestamp without recursively entering its easing callback.
+    if (!busyTurns.has(t)) sampleTurn(c, id, t);
+  }
+  return c.turning.size > 0;
+}
+
+function sampleTurn(c: StoreCore, id: NodeId, turn: PendingTurn): void {
+  while (c.turning.get(id) === turn) {
+    const elapsed = turn.elapsed;
+    if (elapsed >= turn.ms) {
+      commitTurn(c, id, turn, turn.to, c.turnTickGeneration);
+      return;
     }
-    if (elapsed === 0) continue;
+    if (elapsed === 0) return;
     let angle: number;
     try {
-      angle = easedAngle(t, elapsed);
+      angle = easedAngle(turn, elapsed);
     } catch (error) {
       const failedGeneration = c.turnTickGeneration;
       trace('store', `turn: ${id} stopped because its easing callback threw`, error);
-      if (failedGeneration === c.turnTickGeneration && c.turning.get(id) === t) {
-        commitTurn(c, id, t, c.nodes.get(id)?.hints?.turn, failedGeneration);
+      if (failedGeneration === c.turnTickGeneration && c.turning.get(id) === turn) {
+        commitTurn(c, id, turn, c.nodes.get(id)?.hints?.turn, failedGeneration);
       }
-      continue;
+      return;
     }
-    // A nested tick skipped this callback's turn. Its sample can still land
-    // unless the callback replaced the turn or wrote its angle directly.
-    if (c.turning.get(id) !== t) continue;
-    if (angle === 0 && t.from === 0 && c.nodes.get(id)?.hints?.turn === undefined) continue;
+    if (c.turning.get(id) !== turn) return;
+    if (turn.elapsed !== elapsed) continue;
+    if (angle === 0 && turn.from === 0 && c.nodes.get(id)?.hints?.turn === undefined) return;
     if (setTurnAngle(c, id, angle)) publishTurnFrame(c, id);
+    return;
   }
-  return c.turning.size > 0;
 }
 
 function easedAngle(turn: PendingTurn, elapsed: number): number {

@@ -15,6 +15,7 @@ import { emitAround } from '../events.js';
 import {
   ADMIT_MOVE,
   APPLY_DOCK_METADATA,
+  ASSERT_MOVE_DESTINATION,
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   STACK_ARRIVAL,
@@ -94,6 +95,7 @@ function moveOne(
   const transit = node.membership.transit;
   releaseForMove(c, [transit], () => {
     assertMoveTarget(requireNode(c, newParentId), id);
+    opts?.[ASSERT_MOVE_DESTINATION]?.();
     assertMoveSource(c, node);
     assertMoveUnlocked(c, id, fromParentId, newParentId, 'moveNode', opts);
   });

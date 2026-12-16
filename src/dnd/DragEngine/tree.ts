@@ -1,5 +1,6 @@
 import { readDropConfig } from '../../container-config.js';
 import { projectDeparture } from '../../drop-departure.js';
+import { usesStackStrategy } from '../../focus/strategy-visibility.js';
 import { nodeToLayoutItem } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
@@ -51,9 +52,10 @@ export function tearStrategyFor(
   if (draggingId === undefined || !getStrategy) return undefined;
   const stackId = store.getNodeTruth(draggingId)?.membership?.parentId;
   if (stackId === undefined || stackId === targetId) return undefined;
-  const stack = store.getNodeTruth(stackId)?.container;
-  if (stack?.strategyId !== STACK_STRATEGY_ID) return undefined;
-  if ((stack.config as { tear?: unknown } | undefined)?.tear !== 'float') return undefined;
+  const stack = store.getNodeTruth(stackId);
+  if (!stack?.container || !usesStackStrategy(store, stack)) return undefined;
+  if ((stack.container.config as { tear?: unknown } | undefined)?.tear !== 'float')
+    return undefined;
   if (floatAncestor(store, getStrategy, stackId) !== targetId) return undefined;
   const strategyId = store.getNodeTruth(targetId)?.container?.strategyId;
   return strategyId === undefined ? undefined : getStrategy(strategyId);
@@ -72,9 +74,9 @@ export function dockingFromFor(
       ? sourceFloatStrategy(world, draggingId)
       : undefined;
   }
-  const stack = world.store.getNodeTruth(targetId)?.container;
-  if (stack?.strategyId !== STACK_STRATEGY_ID) return undefined;
-  return (stack.config as { tear?: unknown } | undefined)?.tear === 'float'
+  const stack = world.store.getNodeTruth(targetId);
+  if (!stack?.container || !usesStackStrategy(world.store, stack)) return undefined;
+  return (stack.container.config as { tear?: unknown } | undefined)?.tear === 'float'
     ? sourceFloatStrategy(world, draggingId, targetId)
     : undefined;
 }
@@ -123,9 +125,8 @@ export function wraps(world: Pick<DropWorld, 'store'>, intent: DropIntent): bool
   if (intent.kind === 'split') return true;
   const { store } = world;
   const parentId = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
-  const strategyId =
-    parentId === undefined ? undefined : store.getNodeTruth(parentId)?.container?.strategyId;
-  return strategyId !== STACK_STRATEGY_ID;
+  const parent = parentId === undefined ? undefined : store.getNodeTruth(parentId);
+  return !parent || !usesStackStrategy(store, parent);
 }
 
 /**

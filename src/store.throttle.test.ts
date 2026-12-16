@@ -276,6 +276,9 @@ describe('Store mutation and publication event order', () => {
       if (method === 'reorder') store.reorderInParent(first, 1);
       else store.moveNodes([first], root, 1);
 
+      expect(read()).toEqual({ order: [first, second], cell });
+      expect(store.getContainerViewTruth(root)?.childOrder).toEqual([second, first]);
+      expect(store.getNodeTruth(first)?.membership?.placement.cell).toBeUndefined();
       clock.advance(10);
       clock.advance(200);
       expect(snapshots.length).toBeGreaterThan(0);
