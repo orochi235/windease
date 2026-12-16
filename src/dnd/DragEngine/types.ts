@@ -1,3 +1,4 @@
+import type { CollapseDrag } from '../../collapse.js';
 import type { LayoutItem, LayoutStrategy, Rect, Size } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
@@ -197,5 +198,8 @@ export interface DropWorld {
   readonly orderControls: ReadonlyMap<NodeId, ChildOrderCommit>;
   readonly newStackConfig: Record<string, unknown> | undefined;
   readonly readTearSize: () => Size | undefined;
+  readonly readCollapseDrag?: () => CollapseDrag | null;
+  /** Reserve the wrapper id for a floating slot policy and reuse it at commit. */
+  readonly readWrapperId?: (kind: 'stack' | 'split') => NodeId;
   readonly topmost?: DragEngineOptions['topmost'];
 }

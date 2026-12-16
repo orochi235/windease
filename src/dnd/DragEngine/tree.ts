@@ -56,7 +56,7 @@ export function tearStrategyFor(
   if ((stack.config as { tear?: unknown } | undefined)?.tear !== 'float') return undefined;
   if (floatAncestor(store, getStrategy, stackId) !== targetId) return undefined;
   const strategyId = store.getNodeTruth(targetId)?.container?.strategyId;
-  return strategyId ? getStrategy(strategyId) : undefined;
+  return strategyId === undefined ? undefined : getStrategy(strategyId);
 }
 
 /** The strategy of the source's floating parent, when this drop docks it

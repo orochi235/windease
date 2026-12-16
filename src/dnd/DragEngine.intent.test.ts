@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   createNode,
   floatingStrategy,
   gridStrategy,
+  type LayoutStrategy,
   type Rect,
   Store,
 } from '../index.js';
@@ -112,6 +114,110 @@ describe('DragEngine — drop intent', () => {
       expect(order(store, 'z')).toEqual(['a', 'b']);
     },
   );
+
+  it.each(['stack', 'split'] as const)(
+    'offers the %s wrapper’s real floating slot to admission',
+    (kind) => {
+      const store = buildStore();
+      const zone = asNodeId('z');
+      const source = asNodeId('p');
+      const onto = asNodeId('a');
+      const wrapper = asNodeId('floating-wrapper');
+      const makeId = vi.fn(() => wrapper);
+      const expectedAt = { x: 130, y: 40 };
+      const strategy: LayoutStrategy<Record<string, { x: number; y: number }>> = {
+        name: 'indexed',
+        initialState: () => ({}),
+        layout: ({ items, state }) => ({
+          placements: new Map(
+            items.flatMap(({ id, placement }) => {
+              const at = state[String(placement?.slot)];
+              return at ? [[id, { ...at, w: 120, h: 80, z: 0 }]] : [];
+            }),
+          ),
+          affordances: [],
+        }),
+        canAccept: (items) => items.find(({ id }) => id === onto)?.placement?.slot === wrapper,
+        float: {
+          keys: ['slot'],
+          place({ id, at: { x, y }, state, items }) {
+            const slot = items?.some((item) => item.id === onto) ? 'occupied' : id;
+            return { placement: { slot }, state: { ...state, [slot]: { x, y } } };
+          },
+          release({ id, state }) {
+            const { [id]: _departing, ...next } = state;
+            return next;
+          },
+        },
+      };
+      store.setStrategy(zone, 'indexed');
+      store.patchPlacement(onto, { slot: onto });
+      store.setContainerState(zone, { [onto]: expectedAt });
+      const host = new ContainerHost(store, zone, new Map([['indexed', strategy as never]]));
+      host.setViewport({ w: 600, h: 400 });
+      const engine = engineWith(store, {
+        makeStackId: makeId,
+        makeSplitId: makeId,
+        getStrategy: (name) => (name === 'indexed' ? (strategy as never) : undefined),
+      });
+      engine.addDropTarget(
+        zone,
+        target(
+          kind === 'stack'
+            ? { kind, ontoId: onto }
+            : { kind, ontoId: onto, edge: 'end', axis: 'x' },
+        ),
+      );
+
+      engine.tryBegin(source);
+      engine.updateHoverByPoint(50, 50);
+      expect(engine.state()?.hover?.accepted).toBe(true);
+      engine.drop();
+
+      expect(makeId).toHaveBeenCalledOnce();
+      expect(store.getParentTruth(source)?.id).toBe(wrapper);
+      expect(store.getPlacement(wrapper).slot).toBe(wrapper);
+      expect(store.getContainerState(zone)).toEqual({ [wrapper]: expectedAt });
+      host.destroy();
+    },
+  );
+
+  it('offers the measured size of a wrapper whose custom strategy floats every child', () => {
+    const store = buildStore();
+    const zone = asNodeId('z');
+    const source = asNodeId('p');
+    const onto = asNodeId('a');
+    const measured = { w: 250, h: 150 };
+    const strategy: LayoutStrategy<Record<string, boolean>> = {
+      name: 'all-float',
+      initialState: () => ({}),
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      canAccept: (items) => items.find(({ id }) => id === onto)?.hints?.preferredSize?.w === 250,
+      float: {
+        keys: [],
+        place: () => ({ placement: {} }),
+        replace({ id, state }) {
+          return { ...state, [id]: true };
+        },
+      },
+    };
+    store.setStrategy(zone, 'all-float');
+    store.setHints(onto, { sizing: { w: 'content', h: 'content' } });
+    const host = new ContainerHost(store, zone, new Map([['all-float', strategy as never]]));
+    host.setNaturalSize(onto, measured);
+    const engine = engineWith(store, {
+      getStrategy: (name) => (name === 'all-float' ? (strategy as never) : undefined),
+    });
+    engine.addDropTarget(zone, target({ kind: 'stack', ontoId: onto }));
+
+    engine.tryBegin(source);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+
+    expect(store.getNodeTruth(asNodeId('s1'))?.hints?.preferredSize).toEqual(measured);
+    host.destroy();
+  });
 
   it('only calls the ID factory when the drop creates a stack', () => {
     const store = buildStore();

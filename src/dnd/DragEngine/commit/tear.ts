@@ -66,8 +66,10 @@ export function tearInputAt(
           )
         : { x: cursor.x - box.x, y: cursor.y - box.y });
   }
+  const drag = world.readCollapseDrag?.();
   return {
     at,
+    ...(drag ? { drag } : {}),
     ...(frame ? { container: frame.container } : {}),
     ...(size ? { size } : {}),
     ...(from ? { from } : {}),
