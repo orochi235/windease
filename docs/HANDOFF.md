@@ -5,27 +5,34 @@ For the next session in this repo. Branch: `main`, nothing in flight. Unpushed w
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
-## Store transactions: design approved, plan next (2026-12-15)
+## Store transactions: step 1 landed, step 2 waits on Mike (2026-12-15)
 
 Mike, 2026-12-15 evening: "can we look through the list of windease defects and see if patterns emerge that suggest we
 should change how we architect things in some way?", then "ok, let's start implementing those fixes", "ok, write up the
-design for transactions first", and, to the finished design, "go".
+design for transactions first", to the finished design, "go", and later "resume the transactions work and anything else
+from the same batch".
 
-The design is [`2026-12-15-transactions-design.md`](superpowers/specs/2026-12-15-transactions-design.md), approved.
-Nothing is built. Next: write the implementation plan from it (superpowers:writing-plans), then build order step 1,
-which changes nothing public and can land on `main`. Steps 2 on go on a branch and ship as 3.0.0; 2.6.0 goes without them.
+The design is [`2026-12-15-transactions-design.md`](superpowers/specs/2026-12-15-transactions-design.md), approved. The
+plan is [`2026-12-15-transactions.md`](superpowers/plans/2026-12-15-transactions.md); Mike has not commented on it.
+Its Tasks 1–3 (build step 1) are on `main`: the change channel (`src/store/changes.ts`), hosts taking part in moves and
+raises (`src/store/participants.ts`), and events keeping their context.
+
+**Next: Task 4, on a branch `transactions`, only after Mike says so.** It needs the store, split, tear and dnd scour
+areas off (`$S tier <area> off`) and their open rounds landed; guided rounds were running there. Tasks 4–11 ship
+together as 3.0.0; 2.6.0 goes without them.
 
 - **Policies may not change the store.** Mike asked whether there was a case for it and leaned against ("seems
   unequivocally messier?"); the ban stays.
-- **Before step 2,** the store, split, tear and dnd scour areas go off (`$S tier <area> off`) and their open rounds
-  land. Ask Mike before turning them off: a Codex session is running guided rounds there.
+- **Two host tests changed their assertion in step 1,** not their scenario: a listener registered before a host can no
+  longer destroy it partway through a move or raise to stop it acting. Task 10 sorts the rest of that kind the same way.
 - **After transactions,** two more patterns from the same defect read, neither designed: previews, accept checks, focus
   succession and the commit each project a drop separately (about 18% of library defects by keyword; dry runs on the
   journal would answer it, if a `moveNode` benchmark allows), and nothing gives one answer to whether a pane is showing
   (about 9%).
 
 The number this moves: reentrancy defects filed against `src/store` (159 of 312 undismissed on 2026-12-15), from the
-registry in `.skulkr/defects/` and the categories in `~/.local/state/skulkr/windease/categories.json`.
+registry in `.skulkr/defects/` and the categories in `~/.local/state/skulkr/windease/categories.json`. Step 1 alone is
+not expected to move it.
 
 ## 2.6.0 is cut but not published (2026-12-14)
 

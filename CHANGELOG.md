@@ -60,6 +60,12 @@ section below.
 - Moving declarative options between flat and nested wrappers preserves live
   track sizes. Headless callers can supply the wrapper's `ReconcileInnerOptions`
   to `reconcileContainerConfig`.
+- A store listener registered before a container's host reads the new layout from
+  it, not the one before the change. `ContainerHost.subscribe` listeners hear of
+  a store change after the store's own listeners.
+
+- Collapse policies receive the prospective strip strategy and the sibling pane
+  when a split preview would replace the child’s current parent.
 - Store reorders publish order, pin, and cell together. Reapplying an unchanged
   order avoids redundant publications, and observers keep newer placement
   and pin edits.

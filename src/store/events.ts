@@ -6,6 +6,7 @@ import type {
   ThrottlePendingPayload,
   ThrottlePublishedPayload,
 } from '../throttle/index.js';
+import { type ChangeChannel, openChannel, type StoreChange } from './changes.js';
 import { runStoreCallback, type StoreCore } from './core.js';
 
 /**
@@ -125,8 +126,8 @@ export interface StoreEvents {
 
 type Reordered = StoreEvents['node.reordered'];
 
-// Keep the reorder context available to synchronous internal listeners without
-// changing the public event payload or retaining historical orders.
+// What internal listeners need to know of how things were before, kept off the
+// public payload. Keyed by the event, so it lasts as long as the event does.
 interface ReorderContext {
   previousOrder: readonly NodeId[];
   raised?: boolean;
@@ -140,13 +141,11 @@ export function emitReordered(
   event: Reordered,
   previousOrder: readonly NodeId[],
   details: Omit<ReorderContext, 'previousOrder'> = {},
+  inside?: () => void,
 ): void {
   reorderContext.set(event, { previousOrder, ...details });
-  try {
-    events.emit('node.reordered', event);
-  } finally {
-    reorderContext.delete(event);
-  }
+  if (inside) emitAround(events, inside, 'node.reordered', event);
+  else events.emit('node.reordered', event);
 }
 
 export function previousOrderOfReorder(event: Reordered): readonly NodeId[] | undefined {
@@ -163,31 +162,21 @@ export function reorderWasRaise(event: Reordered): boolean {
   return reorderContext.get(event)?.raised ?? false;
 }
 
-type MoveCompletionEvents = {
-  settled: { parentId: NodeId; ids: readonly NodeId[] };
-};
-const arrivals = new WeakMap<TypedEmitter<StoreEvents>, TypedEmitter<MoveCompletionEvents>>();
+type Succession = StoreEvents['focus.successor'];
+const departedNames = new WeakMap<Succession, string>();
 
-/** @internal Observe completed arrivals independently of mutable transit machines. */
-export function onMovesSettled(
+/** Report a succession with the name the departing pane had before it lost focus. */
+export function emitSuccessor(
   events: TypedEmitter<StoreEvents>,
-  listen: (parentId: NodeId, ids: NodeId[]) => void,
-): () => void {
-  let completions = arrivals.get(events);
-  if (!completions) {
-    completions = new TypedEmitter<MoveCompletionEvents>();
-    arrivals.set(events, completions);
-  }
-  return completions.on('settled', ({ parentId, ids }) => listen(parentId, [...ids]));
+  event: Succession,
+  departedName: string,
+): void {
+  departedNames.set(event, departedName);
+  events.emit('focus.successor', event);
 }
 
-export function reportMovesSettled(c: StoreCore, parentId: NodeId, ids: NodeId[]): void {
-  const completions = arrivals.get(c.store.events);
-  if (!completions || ids.length === 0) return;
-  const residents = ids.filter((id) => c.nodes.get(id)?.membership?.parentId === parentId);
-  if (residents.length > 0) {
-    runStoreCallback(c, () => completions.emit('settled', { parentId, ids: residents }));
-  }
+export function departedNameOf(event: Succession): string | undefined {
+  return departedNames.get(event);
 }
 
 type StoreEmissionTap = (name: keyof StoreEvents, payload: StoreEvents[keyof StoreEvents]) => void;
@@ -202,14 +191,29 @@ export function tapStoreEmissions(
   return events[TAP_STORE_EMISSIONS](tap);
 }
 
+const EMIT_AROUND = Symbol('emitAround');
+
+/** Emit, running `inside` once the event has its place in order and before any
+ *  listener hears it. What `inside` emits therefore follows the event. */
+export function emitAround<K extends keyof StoreEvents>(
+  events: TypedEmitter<StoreEvents>,
+  inside: () => void,
+  ...args: EventEmission<StoreEvents, K>
+): void {
+  if (!(events instanceof StoreEmitter)) throw new TypeError('Expected a Store event emitter');
+  events[EMIT_AROUND]<K>(inside, ...args);
+}
+
 /** Track synchronous observer activity without changing the emitter's public interface. */
 export class StoreEmitter extends TypedEmitter<StoreEvents> {
   readonly #core: StoreCore;
+  readonly #channel: ChangeChannel;
   #taps: Set<StoreEmissionTap> | undefined;
 
   constructor(core: StoreCore) {
     super();
     this.#core = core;
+    this.#channel = openChannel(this);
   }
 
   [TAP_STORE_EMISSIONS](tap: StoreEmissionTap): () => void {
@@ -223,10 +227,18 @@ export class StoreEmitter extends TypedEmitter<StoreEvents> {
   }
 
   override emit<K extends keyof StoreEvents>(...args: EventEmission<StoreEvents, K>): void {
-    if (this.#taps) {
-      const [name, payload] = args;
-      for (const tap of this.#taps) tap(name, payload);
-    }
+    this[EMIT_AROUND]<K>(undefined, ...args);
+  }
+
+  [EMIT_AROUND]<K extends keyof StoreEvents>(
+    inside: (() => void) | undefined,
+    ...args: EventEmission<StoreEvents, K>
+  ): void {
+    const [name, payload] = args;
+    if (this.#taps) for (const tap of this.#taps) tap(name, payload);
+    this.#channel.changed({ name, payload } as StoreChange);
+    inside?.();
     runStoreCallback(this.#core, () => super.emit<K>(...args));
+    this.#channel.settled();
   }
 }

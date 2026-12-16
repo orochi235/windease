@@ -14,13 +14,14 @@ import {
   type StoreCore,
   stageMembershipReplacement,
 } from '../core.js';
-import { emitReordered, reportMovesSettled } from '../events.js';
+import { emitAround, emitReordered } from '../events.js';
 import { effectiveStackActive } from '../fallback.js';
 import {
   type GroupReplacementMoveOptions,
   KEEP_REPLACED_SLOT_PARENT,
   REPLACE_GROUP_SLOT,
 } from '../options.js';
+import { departFrom, landOn } from '../participants.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { assertMoveTarget } from './move-node.js';
 import { stageChildOrder } from './order.js';
@@ -224,7 +225,7 @@ export function moveNodes(
           fromIndex,
           toIndex,
         };
-        events.emit('node.moved', move);
+        emitAround(events, () => departFrom(c, from, id), 'node.moved', move);
         if (!(promote && id === first)) arrivals.push(id);
       }
     }
@@ -266,7 +267,7 @@ export function moveNodes(
       moved: crossing,
       keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
     });
-    reportMovesSettled(c, toParentId, arrivals);
+    landOn(c, toParentId, arrivals);
     if (!promote && keepsSelection()) crossing.some((id) => showArrival(c, toParentId, id));
   };
   c.store.transact(() => {
