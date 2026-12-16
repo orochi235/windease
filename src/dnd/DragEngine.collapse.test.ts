@@ -95,11 +95,11 @@ describe('DragEngine with a collapse policy', () => {
     expect(engine.collapseDrag()?.accepts(SIDE)).toBe(false);
   });
 
-  it('hovers a zero-width target on its line with no policy', () => {
+  it('passes over a zero-width target even without a collapse policy', () => {
     const { engine } = scene();
     engine.tryBegin(DOC);
     engine.updateHoverByPoint(0, 100);
-    expect(engine.state()?.hover?.targetId).toBe(SIDE);
+    expect(engine.state()?.hover?.targetId).toBe(MAIN);
   });
 
   it('passes over a container collapsed to nothing', () => {
@@ -117,7 +117,7 @@ describe('DragEngine with a collapse policy', () => {
   });
 
   it('hovers a container the policy opened for this drag', () => {
-    const { engine } = scene(collapse({ dragTo: 200 }));
+    const { engine } = scene(collapse({ dragTo: 200 }), {}, { ...SHUT_RECT, w: 200 });
     engine.tryBegin(DOC);
     engine.updateHoverByPoint(0, 100);
     expect(engine.state()?.hover?.targetId).toBe(SIDE);

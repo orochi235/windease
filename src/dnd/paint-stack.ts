@@ -1,7 +1,9 @@
 import type { NodeId } from '../node.js';
 import { composedParent } from '../view-dom.js';
 
-type HitRoot = { elementsFromPoint(x: number, y: number): Element[] };
+type HitRoot = (Document | ShadowRoot) & {
+  elementsFromPoint?(x: number, y: number): Element[];
+};
 
 /**
  * Of `ids`, the one whose element is drawn on top at client point `(x, y)`:
@@ -16,27 +18,48 @@ export function topmostAt(
   elementOf: (id: NodeId) => Element | null,
 ): NodeId | undefined {
   const owners = new Map<Element, NodeId>();
+  const shadows = new Set<ShadowRoot>();
   for (const id of ids) {
-    const el = elementOf(id);
-    if (el) owners.set(el, id);
+    const element = elementOf(id);
+    if (!element) continue;
+    owners.set(element, id);
+    for (let parent: Element | null = element; parent; parent = composedParent(parent)) {
+      const root = parent.getRootNode?.();
+      if (root && 'host' in root) shadows.add(root as ShadowRoot);
+    }
   }
   const first = owners.keys().next().value;
   if (!first) return undefined;
-  // Targets inside one shadow root hit-test there; a document-level stack
-  // would report only the host.
-  const roots = new Set([...owners.keys()].map((el) => el.getRootNode?.()));
-  const shared = roots.size === 1 ? (roots.values().next().value as unknown) : undefined;
-  const root = (
-    shared && typeof (shared as Partial<HitRoot>).elementsFromPoint === 'function'
+  const shared = first.getRootNode?.() as HitRoot | undefined;
+  const root =
+    typeof shared?.elementsFromPoint === 'function' &&
+    [...owners.keys()].every((element) => element.getRootNode?.() === shared)
       ? shared
-      : first.ownerDocument
-  ) as Partial<HitRoot> | null;
-  if (typeof root?.elementsFromPoint !== 'function') return undefined;
-  for (const hit of root.elementsFromPoint(x, y)) {
-    for (let el: Element | null = hit; el; el = composedParent(el)) {
-      const id = owners.get(el);
-      if (id !== undefined) return id;
+      : first.ownerDocument;
+  const visited = new Set<HitRoot>();
+  const match = (scope: HitRoot): NodeId | undefined => {
+    if (visited.has(scope)) return undefined;
+    visited.add(scope);
+    for (const hit of scope.elementsFromPoint?.(x, y) ?? []) {
+      if ('host' in scope && !withinShadow(hit, scope.host)) continue;
+      const shadow = hit.shadowRoot;
+      if (shadow && shadows.has(shadow)) {
+        const inner = match(shadow);
+        if (inner !== undefined) return inner;
+      }
+      for (let element: Element | null = hit; element; element = composedParent(element)) {
+        const id = owners.get(element);
+        if (id !== undefined) return id;
+      }
     }
+    return undefined;
+  };
+  return root ? match(root) : undefined;
+}
+
+function withinShadow(hit: Element, host: Element): boolean {
+  for (let parent = composedParent(hit); parent; parent = composedParent(parent)) {
+    if (parent === host) return true;
   }
-  return undefined;
+  return false;
 }

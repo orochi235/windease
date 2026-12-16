@@ -24,6 +24,25 @@ describe('topmostAt', () => {
     expect(topmostAt([asNodeId('back'), asNodeId('front')], 5, 5, elementOf)).toBe('front');
   });
 
+  it('descends into a shadow host before falling through to a lower document target', () => {
+    const back = document.createElement('div');
+    const host = document.createElement('div');
+    const root = host.attachShadow({ mode: 'open' });
+    const front = document.createElement('div');
+    root.append(front);
+    document.body.append(back, host);
+    Object.assign(document, { elementsFromPoint: () => [host, back] });
+    Object.assign(root, { elementsFromPoint: () => [front, host, back] });
+    const owners = new Map([
+      [asNodeId('back'), back],
+      [asNodeId('front'), front],
+    ]);
+
+    expect(topmostAt([...owners.keys()], 4, 6, (id) => owners.get(id) ?? null)).toBe('front');
+    host.remove();
+    back.remove();
+  });
+
   it('answers nothing where the environment does no hit testing', () => {
     const { elementOf } = cards();
     Object.assign(document, { elementsFromPoint: undefined });

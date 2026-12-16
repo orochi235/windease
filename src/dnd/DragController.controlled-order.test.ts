@@ -162,6 +162,30 @@ describe('controlled child order', () => {
     expect(orderOf(s, Z2)).toEqual([]);
   });
 
+  it.each([
+    [0, ['b', 'first', 'last']],
+    [2, ['first', 'last', 'b']],
+  ] as const)('reports the source-only drop destination at seam %s', async (seam, expected) => {
+    const s = buildStore();
+    for (const id of ['first', 'last']) {
+      s.registerNode(createNode({ id: asNodeId(id), parentId: Z2 }));
+      s.showNode(asNodeId(id));
+    }
+    const c = new DragController(s);
+    const from = vi.fn();
+    c.registerOrderControl(Z1, from);
+
+    await dropOnto(c, 'b', Z2, seam);
+
+    expect(from).toHaveBeenCalledExactlyOnceWith(['a', 'c'], {
+      movedId: 'b',
+      fromParentId: Z1,
+      toParentId: Z2,
+      toOrder: expected,
+    });
+    expect(orderOf(s, Z2)).toEqual(['first', 'last']);
+  });
+
   it('goes back to writing the store once the control is unregistered', async () => {
     const s = buildStore();
     const c = new DragController(s);
