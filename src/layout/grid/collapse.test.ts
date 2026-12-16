@@ -43,7 +43,7 @@ describe('gridStrategy and a collapsed child', () => {
 
   it('releases the gap before a fully collapsed final row', () => {
     const r = run(
-      [at('a', 0, 0, { hints: { minSize: { h: 100 } } }), at('rail', 0, 1, shut())],
+      [at('a', 0, 0, { hints: { minSize: { w: 0, h: 100 } } }), at('rail', 0, 1, shut())],
       { cols: 1, gap: 10, overflowMode: 'scroll' },
       100,
       100,
