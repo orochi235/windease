@@ -1,4 +1,4 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
@@ -1011,7 +1011,12 @@ it('refreshes a stationary offer when its custom resolver changes', async () => 
 
   rerender(tree(() => ({ kind: 'reject' })));
 
-  expect(controller.state()?.hover).toMatchObject({ accepted: false, intent: { kind: 'reject' } });
+  await waitFor(() =>
+    expect(controller.state()?.hover).toMatchObject({
+      accepted: false,
+      intent: { kind: 'reject' },
+    }),
+  );
 });
 
 it('uses a wrapped flex row’s declared axis when every pane fills its line', async () => {
