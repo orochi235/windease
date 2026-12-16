@@ -35,7 +35,10 @@ test.describe('a custom strategy reading its own placement key', () => {
     await page.mouse.move(payroll.x + payroll.w / 2, payroll.y + 5, { steps: 12 });
 
     await expect(page.getByTestId('windease-drag-overlay')).toHaveText('taxes');
-    await expect(page.getByTestId('board').getByTestId('flip-taxes')).toHaveCount(0);
+    const source = page.getByTestId('board').locator('[data-node="taxes"]');
+    await expect(source).toHaveAttribute('aria-hidden', 'true');
+    await expect(source).toHaveCSS('opacity', '0');
+    await expect(page.getByRole('button', { name: 'Move taxes to Now' })).toHaveCount(0);
     await page.mouse.up();
     await expect.poll(() => lanes(page)).toBe('audit:now, taxes:later, payroll:later');
     await expect(page.getByRole('button', { name: 'Move taxes to Now' })).toBeVisible();
