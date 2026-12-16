@@ -33,6 +33,7 @@ import {
   createDomFocusAdapter,
   findInFocusScope,
   focusOwner,
+  focusWrapper,
   inFocusScope,
   visibleFocusWrapper,
   WITHHELD_ROOT,
