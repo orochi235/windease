@@ -22,7 +22,7 @@ export function collapseOf(item: LayoutItem): number | undefined {
 export function turnOf(item: LayoutItem): number | undefined {
   if (collapseOf(item) !== undefined) return undefined;
   const deg = item.hints?.turn;
-  return turns(deg) ? deg : undefined;
+  return deg !== undefined && turns(deg) ? deg : undefined;
 }
 
 /** The box a child is drawn at, before any turn — its preferredSize, else what
