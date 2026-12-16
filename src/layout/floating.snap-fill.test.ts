@@ -66,6 +66,7 @@ describe("floating snap: 'fill'", () => {
     const st = state({ x: 0, y: 0, anchor: null, fill: 'sticky' });
     const move = (y: number) => ({
       ...drag(0, 10, { x: 50, y: y - 100 }),
+      layoutViewport: { x: 0, y: 100, ...container },
       payload: { dy: 10, point: { x: 50, y: y - 100 }, rawPoint: { x: 50, y } },
     });
     const reduceAt = (st: FloatingState<undefined>, y: number) =>
@@ -75,6 +76,8 @@ describe("floating snap: 'fill'", () => {
     expect(stillSticky?.at.win?.fill).toBe('sticky');
     const filledNext = reduceAt(stillSticky!, 160);
     expect(filledNext?.at.win?.fill).toBe('next');
+    const free = state({ x: 40, y: 70, anchor: null });
+    expect(reduceAt(free, 120)?.at.win?.fill).toBe('sticky');
   });
 
   it('uses free coordinates after switching from a saved corner', () => {

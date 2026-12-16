@@ -476,6 +476,8 @@ export interface LayoutEvent {
   };
   /** Pointer supplied to the last layout, when pointer-driven layout is enabled. */
   layoutPointer?: { x: number; y: number };
+  /** Visible viewport in layout coordinates at the time of a drag. */
+  layoutViewport?: Omit<Rect, 'z'>;
 }
 
 /**

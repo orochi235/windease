@@ -528,6 +528,10 @@ export function pageStrategy<TInner>(
       writeOptions: (patch, options) => innerConfigPatch(patch, options, false),
       container: (c, o) => areaOf(c, o).size,
       point: (p, { container, options }) => ({ x: p.x, y: p.y - areaOf(container, options).dy }),
+      viewport: (viewport, { container, options }) => {
+        const { size } = areaOf(container, options);
+        return { ...viewport, h: Math.max(0, viewport.h - (container.h - size.h)) };
+      },
       affordance: (a, { container, options }) => ({
         ...a,
         rect: shift(a.rect, -areaOf(container, options).dy),

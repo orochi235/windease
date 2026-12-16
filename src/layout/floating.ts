@@ -8,6 +8,7 @@ import type {
   Rect,
   Size,
   StatefulLayoutStrategy,
+  StickyInset,
 } from '../layout-types.js';
 import { RAISE_MODES } from '../policies.js';
 import { trace } from '../trace.js';
@@ -23,6 +24,7 @@ import { compositeSpec, innerConfig, innerConfigPatch, withInnerStrategy } from 
 import { dragDelta, tearSizeOf } from './item-place.js';
 import { onTopLayer } from './layer.js';
 import { placementOf } from './placement-of.js';
+import { stuckRect } from './sticky.js';
 
 /** The four corners a floating item can anchor to. */
 export const FLOATING_CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
@@ -218,6 +220,20 @@ export function rectOf(
   return { x: origin.x, y: origin.y, z: FLOATING_Z, w: size.w, h: size.h };
 }
 
+function relativeSticky(rect: Rect, owner: Rect, inset: StickyInset): StickyInset {
+  const nearX = rect.x - owner.x;
+  const nearY = rect.y - owner.y;
+  return {
+    ...inset,
+    ...(inset.x === undefined
+      ? {}
+      : { x: inset.x + (inset.trailingX ? owner.w - rect.w - nearX : nearX) }),
+    ...(inset.y === undefined
+      ? {}
+      : { y: inset.y + (inset.trailingY ? owner.h - rect.h - nearY : nearY) }),
+  };
+}
+
 function paneAt(point: Point, panes: ReadonlyMap<string, Rect>): string | undefined {
   let hit: string | undefined;
   let rank = Number.NEGATIVE_INFINITY;
@@ -246,7 +262,13 @@ function dragFill(
   item: LayoutItem,
   place: FloatingPlacement,
   { dx, dy, point, rawPoint, grabRatio }: LayoutEvent['payload'] & { dx: number; dy: number },
-  ctx: { container: Size; inset: number; panes: ReadonlyMap<string, Rect> },
+  ctx: {
+    container: Size;
+    inset: number;
+    panes: ReadonlyMap<string, Rect>;
+    sticky: ReadonlyMap<string, StickyInset> | undefined;
+    viewport: LayoutEvent['layoutViewport'];
+  },
 ): FloatingPlacement {
   const size = sizeOf(item);
   const shown = rectOf(item, place, ctx.container, ctx.inset, ctx.panes, true);
@@ -262,15 +284,13 @@ function dragFill(
     };
     const origin = rawPoint ?? point;
     free = { x: origin.x - ratio.x * size.w, y: origin.y - ratio.y * size.h };
-    const filledPane = place.fill === undefined ? undefined : panes.get(place.fill);
-    if (rawPoint && filledPane && place.fill !== undefined) {
-      // The filled pane and its handle share the same sticky displacement.
-      // Compare the displayed pane with the unshifted pointer.
-      panes = new Map(panes).set(place.fill, {
-        ...filledPane,
-        x: filledPane.x + rawPoint.x - point.x,
-        y: filledPane.y + rawPoint.y - point.y,
-      });
+    if (ctx.viewport && ctx.sticky?.size) {
+      const shownPanes = new Map(panes);
+      for (const [id, inset] of ctx.sticky) {
+        const pane = panes.get(id);
+        if (pane) shownPanes.set(id, stuckRect(pane, inset, ctx.viewport, ctx.viewport));
+      }
+      panes = shownPanes;
     }
   } else if (filled) {
     const center = { x: shown.x + shown.w / 2, y: shown.y + shown.h / 2 };
@@ -460,13 +480,12 @@ export function floatingStrategy<TInner>(
       if (rect.y < 0) overflow.top = Math.max(overflow.top ?? 0, -rect.y);
 
       const handle = handleSize > 0 ? { ...rect, h: Math.min(handleSize, rect.h) } : rect;
-      const insetOfPane =
-        fill && place.fill !== undefined ? result.sticky?.get(place.fill) : undefined;
+      const paneId = fill ? place.fill : place.anchorTo;
+      const owner = paneId === undefined ? undefined : panes?.get(paneId);
+      const ownerInset = paneId === undefined ? undefined : result.sticky?.get(paneId);
       const handleInset =
-        insetOfPane?.trailingY && insetOfPane.y !== undefined
-          ? { ...insetOfPane, y: insetOfPane.y + rect.h - handle.h }
-          : insetOfPane;
-      if (insetOfPane) sticky.set(item.id, insetOfPane);
+        owner && ownerInset ? relativeSticky(handle, owner, ownerInset) : undefined;
+      if (owner && ownerInset) sticky.set(item.id, relativeSticky(rect, owner, ownerInset));
       if (item.lock?.move) continue;
       affordances.push({
         id: `${FLOATING_DRAG_PREFIX}${item.id}`,
@@ -571,7 +590,7 @@ export function floatingStrategy<TInner>(
 
       // Pane corners are the inner strategy's placements, which only it can
       // produce — so ask it, at the cost of one layout pass per drag event.
-      const panes =
+      const innerLayout =
         (cfg.snapToPanes || fill) && inner
           ? inner.layout({
               items: context.items.filter((i) => !isFloating(i)),
@@ -579,8 +598,9 @@ export function floatingStrategy<TInner>(
               state: state.inner as TInner,
               options: innerConfig(context.options, true),
               ...(event.layoutPointer ? { pointer: event.layoutPointer } : {}),
-            }).placements
+            })
           : undefined;
+      const panes = innerLayout?.placements;
       if (fill) {
         const placed = dragFill(
           item,
@@ -590,6 +610,8 @@ export function floatingStrategy<TInner>(
             container: context.container,
             inset,
             panes: panes ?? new Map(),
+            sticky: innerLayout?.sticky,
+            viewport: event.layoutViewport,
           },
         );
         trace('layout', `floating: ${id} -> ${placed.fill ?? `${placed.x},${placed.y}`}`);

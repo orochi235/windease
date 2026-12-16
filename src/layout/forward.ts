@@ -18,6 +18,25 @@ import { withPreviewItem } from './preview-items.js';
 type Direction = 'left' | 'right' | 'up' | 'down';
 type Point = { x: number; y: number };
 
+type LayoutViewport = NonNullable<LayoutEvent['layoutViewport']>;
+
+export function mapLayoutViewport(
+  { x, y, w, h }: LayoutViewport,
+  point: (p: Point) => Point,
+): LayoutViewport {
+  const corners = [
+    point({ x, y }),
+    point({ x: x + w, y }),
+    point({ x, y: y + h }),
+    point({ x: x + w, y: y + h }),
+  ];
+  const xs = corners.map((p) => p.x);
+  const ys = corners.map((p) => p.y);
+  const left = Math.min(...xs);
+  const top = Math.min(...ys);
+  return { x: left, y: top, w: Math.max(...xs) - left, h: Math.max(...ys) - top };
+}
+
 /**
  * The wrapper's side of a forwarded call, before `InnerView` turns it into the
  * inner strategy's. `container` is absent where the hook is not handed one
@@ -50,6 +69,10 @@ export interface InnerView<TState, TInner> {
   container?(container: Size, options: Record<string, unknown>): Size;
   /** A point in the wrapper's frame, in the inner strategy's. */
   point?(point: Point, ctx: ViewContext<TState> & { container: Size }): Point;
+  viewport?(
+    viewport: LayoutViewport,
+    ctx: ViewContext<TState> & { container: Size },
+  ): LayoutViewport;
   /** Convert a hover point independently when hit-testing uses drawn geometry. */
   pointer?(point: Point, ctx: ViewContext<TState> & { container: Size }): Point;
   /** Defaults to carrying absolute event points through `point`, deltas unchanged. */
@@ -133,7 +156,8 @@ export function forwardInner<TState, TInner>(
     if (view.event) return view.event(e, ctx);
     const { point: at, rawPoint } = e.payload;
     const pointer = e.layoutPointer;
-    if (!view.point || (!at && !rawPoint && !pointer)) return e;
+    const viewport = e.layoutViewport;
+    if ((!view.point && !view.viewport) || (!at && !rawPoint && !pointer && !viewport)) return e;
     return {
       ...e,
       payload: {
@@ -142,6 +166,12 @@ export function forwardInner<TState, TInner>(
         ...(rawPoint ? { rawPoint: point(rawPoint, ctx) } : {}),
       },
       ...(pointer ? { layoutPointer: point(pointer, ctx) } : {}),
+      ...(viewport
+        ? {
+            layoutViewport:
+              view.viewport?.(viewport, ctx) ?? mapLayoutViewport(viewport, (p) => point(p, ctx)),
+          }
+        : {}),
     };
   };
   const unwrap = (s: TState) => (view.state ? view.state.inner(s) : (s as unknown as TInner));
