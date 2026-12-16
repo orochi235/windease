@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { boxOf, centerOf, openStory, settledBox } from './fixtures.js';
+import { boxOf, centerOf, dragMouse, openStory, settledBox } from './fixtures.js';
 
 /**
  * Drop-on-edge is a drop *intent* gesture: where inside a pane the cursor lands
@@ -81,6 +81,17 @@ test.describe('drop on edge', () => {
     await openStory(page, STORY);
     await dropOn(page, 'a', 'b', 0.5, 0.92);
     await expect(readout(page)).toContainText('split-1:b,a');
+  });
+
+  test('a drop on the painted bottom border splits the pane', async ({ page }) => {
+    await openStory(page, STORY);
+    const target = await settledBox(pane(page, 'a').locator('.doe-panel'));
+    const source = centerOf(await settledBox(handle(page, 'b')));
+    await dragMouse(page, source, {
+      x: Math.round(target.x + target.w / 2),
+      y: Math.ceil(target.y + target.h) - 1,
+    });
+    await expect(readout(page)).toContainText('split-1:a,b');
   });
 
   test('the split pane keeps the slot it had', async ({ page }) => {

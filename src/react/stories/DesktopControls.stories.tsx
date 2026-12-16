@@ -8,6 +8,7 @@ import {
   type DesktopControl,
   desktopStrategy,
   type NodeId,
+  type Rect,
   Store,
 } from '../../index.js';
 import { DEFAULT_EDGE_SIZE } from '../../layout/desktop/config.js';
@@ -15,6 +16,22 @@ import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '.
 import './desktop.css';
 import './desktop-controls.css';
 import './windease.css';
+
+type Box = Pick<Rect, 'x' | 'y' | 'w' | 'h'>;
+
+function subtractWindow(rect: Box, window: Box): Box[] {
+  const left = Math.max(rect.x, window.x);
+  const top = Math.max(rect.y, window.y);
+  const right = Math.min(rect.x + rect.w, window.x + window.w);
+  const bottom = Math.min(rect.y + rect.h, window.y + window.h);
+  if (left >= right || top >= bottom) return [rect];
+  return [
+    { ...rect, h: top - rect.y },
+    { ...rect, y: bottom, h: rect.y + rect.h - bottom },
+    { x: rect.x, y: top, w: left - rect.x, h: bottom - top },
+    { x: right, y: top, w: rect.x + rect.w - right, h: bottom - top },
+  ].filter(({ w, h }) => w > 0 && h > 0);
+}
 
 const desktop = desktopStrategy();
 const STRATEGIES = {
@@ -25,21 +42,23 @@ const STRATEGIES = {
       const { w, h } = input.container;
       return {
         ...result,
-        affordances: result.affordances.filter(({ kind, childId, rect }) => {
-          if (rect.x >= w || rect.x + rect.w <= 0 || rect.y >= h || rect.y + rect.h <= 0) {
-            return false;
-          }
+        affordances: result.affordances.filter(({ childId, rect }) => {
+          const x = Math.max(0, rect.x);
+          const y = Math.max(0, rect.y);
+          const visible = {
+            x,
+            y,
+            w: Math.min(w, rect.x + rect.w) - x,
+            h: Math.min(h, rect.y + rect.h) - y,
+          };
+          if (visible.w <= 0 || visible.h <= 0) return false;
           const owner = childId === undefined ? undefined : result.placements.get(childId);
-          if (kind !== 'click' || owner === undefined) return true;
+          if (!owner) return true;
+          let uncovered: Box[] = [visible];
           for (const window of result.placements.values()) {
-            if (
-              window.z > owner.z &&
-              window.x <= rect.x &&
-              window.y <= rect.y &&
-              window.x + window.w >= rect.x + rect.w &&
-              window.y + window.h >= rect.y + rect.h
-            )
-              return false;
+            if (window.z <= owner.z) continue;
+            uncovered = uncovered.flatMap((part) => subtractWindow(part, window));
+            if (uncovered.length === 0) return false;
           }
           return true;
         }),

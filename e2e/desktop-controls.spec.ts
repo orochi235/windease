@@ -104,9 +104,15 @@ test.describe('desktop window controls', () => {
   }) => {
     await openStory(page, STORY);
     const notesClose = page.getByRole('button', { name: 'close notes' });
+    const notesMove = page.locator('[data-affordance-hit="desktop:drag:notes"]');
+    const notesResize = page.locator('[data-affordance-hit^="desktop:resize:notes:"]');
     await expect(notesClose).toBeVisible();
+    await expect(notesMove).toBeVisible();
+    await expect.poll(() => notesResize.count()).toBeGreaterThan(0);
     await page.getByRole('button', { name: 'zoom mail' }).click();
     await expect(notesClose).toHaveCount(0);
+    await expect(notesMove).toHaveCount(0);
+    await expect(notesResize).toHaveCount(0);
     const restoreMail = page.getByRole('button', { name: 'restore size mail' });
     await restoreMail.focus();
     await page.keyboard.press('Enter');
