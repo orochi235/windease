@@ -205,6 +205,72 @@
    "at": "2026-12-15T16:41:30.710Z",
    "matcher": "claude-opus-5-5",
    "findings": 15
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.5310603,
+   "minutes": 2.60745,
+   "at": "2026-12-15T23:38:06.715Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.4551181,
+   "minutes": 2.389483333333333,
+   "at": "2026-12-15T23:40:30.462Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.6006133,
+   "minutes": 3.03735,
+   "at": "2026-12-15T23:43:33.295Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 15
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.4915864,
+   "minutes": 2.8181666666666665,
+   "at": "2026-12-15T23:46:22.951Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.43635329999999994,
+   "minutes": 2.2978333333333336,
+   "at": "2026-12-15T23:48:41.484Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.5924178999999999,
+   "minutes": 3.18275,
+   "at": "2026-12-15T23:51:53.059Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
   }
  ],
  "defects": [
@@ -827,7 +893,11 @@
     15,
     16,
     17,
-    18
+    18,
+    19,
+    21,
+    22,
+    23
    ],
    "sources": {
     "codex": [
@@ -845,7 +915,11 @@
      15,
      16,
      17,
-     18
+     18,
+     19,
+     21,
+     22,
+     23
     ]
    }
   },
@@ -1961,13 +2035,17 @@
    "sightings": [
     14,
     15,
-    18
+    18,
+    23,
+    24
    ],
    "sources": {
     "codex": [
      14,
      15,
-     18
+     18,
+     23,
+     24
     ]
    }
   },
@@ -2453,12 +2531,754 @@
      18
     ]
    }
+  },
+  {
+   "id": "D98",
+   "claim": "Floating saves an outdated fixed size that docking later restores",
+   "where": "src/tear.ts:326 (floatNode)",
+   "severity": "medium",
+   "scenario": "Tear a tab whose fixed placement size is 240×160 while a synchronous transit-releasing listener resizes it to 320×200. The float clears the current size but saves the pre-release value for docking. Docking then restores 240×160 and loses the newer resize. A size first added during releasing is left in place and overrides the requested tear size instead.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "placement and size metadata reuse a pre-release snapshot",
+   "confidence": "sure",
+   "recurs": "D23",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "Wrap acceptance is checked against the old slot key while the wrapper actually created gets a new one",
+   "where": "src/tear.ts:549 (floatWrapProjection)",
+   "severity": "medium",
+   "scenario": "Use the documented custom float hook pattern exercised by the indexed-slot fixture in src/tear.test.ts, where place returns a placement slot equal to its new id. During a stack or split hover, an accept policy sees the incumbent's inherited slot, while prepareFloatWrap calls place for the wrapper and writes a different slot. A policy that checks whether the slot exists in its current allocation, or whether it is reserved, can accept or refuse based on a slot the wrapper never uses.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "design",
+   "cause": "wrap projection omits placement returned by the float hook",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "When a float caller omits the internal callback, preparation ignores the mounted natural sizes",
+   "where": "src/tear.ts:263 (floatNode)",
+   "severity": "medium",
+   "scenario": "Mount a ContainerHost with a visible content-sized child and a custom floating strategy whose initialState or place uses that child's measured extent. Call the documented imperative floatNode with at and container. Its projection omits the host measurement and supplies that incomplete seed to containerStateFor, so the strategy can choose a different position than its mounted layout. The internal naturalSizeOf callback is supplied by the drag path, and containerStateFor already reads mounted measurements when no seed is passed.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "explicit projection bypasses the mounted measurement fallback",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    21,
+    24
+   ],
+   "sources": {
+    "codex": [
+     19,
+     21,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "If the destination bar is updated while the pane is in transit, the tear still uses the old offset",
+   "where": "src/tear.ts:331 (floatNode)",
+   "severity": "medium",
+   "scenario": "Tear a tab into a paged desktop whose bar is 20 px tall. A transit-releasing observer changes the top bar to 40 px via updateContainerConfig without writing strategy state. The precomputed page float patch subtracts 20 px from the pointer, and the new layout adds 40 px. The window lands 20 px below the intended top-left corner because the commit only replans on a state change.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "late placement validation checks state identity alone",
+   "confidence": "sure",
+   "recurs": "D77",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    21,
+    22,
+    24
+   ],
+   "sources": {
+    "codex": [
+     19,
+     21,
+     22,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "Wrapping under a flow parent applies a float strategy that is not active",
+   "where": "src/tear.ts:126 (floatContext)",
+   "severity": "medium",
+   "scenario": "Mount a desktop-backed container in flow mode with existing child x and y values, then call stackNodes on two of its children. Flow mode bypasses desktop layout, but floatContext still supplies the desktop hook and the wrap strips x and y from the panes moved inside the group. The same wrap with the flow container unmounted and no saved float context preserves those values.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "line",
+   "cause": "float context ignores flow rendering",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "After the source host is destroyed, incoming previews keep using its old measurement",
+   "where": "src/tear.ts:103 (registerFloatHost)",
+   "severity": "medium",
+   "scenario": "Set a headless source ContainerHost's natural size for a content-sized child and open a preview for that child in a second host. Destroy the source host while keeping the nodes and preview. The source clears its natural map and unregisters, but the destination receives no invalidation, so its cached preview keeps the destroyed host's dimensions until another input changes.",
+   "fix": [
+    "src/container-host/host.ts"
+   ],
+   "size": "function",
+   "cause": "host removal does not notify measurement dependents",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    24
+   ],
+   "sources": {
+    "codex": [
+     19,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "A strategy reset to null is mistaken for the old wrapper slot state",
+   "where": "src/tear.ts:683 (prepareFloatWrap)",
+   "severity": "medium",
+   "scenario": "In a custom float strategy using null for cleared slots, reset the parent's state to null in a wrapper-registration listener. The wrapper slot callback substitutes the earlier seed for null, transfers the old position, and writes the replacement state over the reset. The initial state reader preserves an explicitly stored null.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "nullish fallback conflates stored null and absent state",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    22
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "The direct affordance helper can commit only one half of a paired resize",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:17 (dispatchStrategyAffordance)",
+   "severity": "medium",
+   "scenario": "Dispatch the paired size patches used by the helper's own seam test with both panes initially unlocked. A synchronous placementChanged listener locks the right pane after the left write. Both patches pass the initial checks, then the second patch throws and the left pane stays resized. ContainerHost freezes the authorized resize decisions before beginning its writes.",
+   "fix": [
+    "src/test-utils/dispatch-strategy-affordance.ts"
+   ],
+   "size": "function",
+   "cause": "each write rechecks locks after prevalidation",
+   "confidence": "sure",
+   "recurs": "D68",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    21,
+    22,
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     19,
+     21,
+     22,
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "The packing contract requires skip-ahead even from packers with rearranges disabled",
+   "where": "src/test-utils/pack-contract.ts:264 (describePackContract)",
+   "severity": "low",
+   "scenario": "Run the suite with bounded true, scales false and rearranges false for a fixed-size streaming packer that stops placing at the first box that cannot fit. The bounded oversized-box fixture starts with a 120 px tall box in a 100 px bin, then requires that the third box be placed anyway. This rejects the stream behavior that the option documents, and the earlier bounded ordering test itself expects a placed prefix.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "function",
+   "cause": "oversized-box fixture assumes a capability its option disables",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "A tear into a pager can land on a page that is no longer selected",
+   "where": "src/tear.ts:330 (floatNode)",
+   "severity": "low",
+   "scenario": "Float a tab into pageStrategy(desktopStrategy()) with three configured pages, page 2 selected, and no existing residents. In a releasing listener reduce the configured page count to one. The pager's float hook should clamp the arrival to page 0 using the new settings, but the stale plan assigns page 2. The arriving child itself then keeps page 2 in the layout's page count.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "arrival replanning ignores destination config and residents",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    23
+   ],
+   "sources": {
+    "codex": [
+     20,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Wrap acceptance is projected without the size the committed wrapper actually receives",
+   "where": "src/tear.ts:565 (floatWrapProjection)",
+   "severity": "medium",
+   "scenario": "A custom strategy keeps float positions in state, declares no placement keys, and implements replace to transfer a slot to the wrapper. It omits the optional floats predicate, which the FloatHook contract says means every child floats. Stack onto a measured content-sized pane. Acceptance projects the wrapper without the measured preferred size, while prepareFloatWrap calls replace and commits a wrapper with that size. A size-based canAccept can therefore answer differently for the projected and committed wrapper.",
+   "fix": [
+    "src/tear.ts",
+    "src/layout/page.ts"
+   ],
+   "size": "function",
+   "cause": "projection treats an omitted floats predicate as false",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22,
+    24
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "Stack hover can run a full strategy layout on every pointer move, violating the hot-path budget",
+   "where": "src/tear.ts:575 (floatWrapProjection)",
+   "severity": "medium",
+   "scenario": "Use a hosted custom float strategy with release and place, as exercised by the indexed-slot replacement test in src/tear.test.ts, whose layout sorts its residents. Hover a stack or split over a float without natural or preferred dimensions. The acceptance projection calls layout to find its rectangle on each pointer move, so a strategy using sorting exceeds the O(items) acceptance budget.",
+   "fix": [
+    "src/tear.ts",
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "design",
+   "cause": "hover recomputes the entire destination layout",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "A packer that throws can leave the shared container fixture corrupted for later contract cases",
+   "where": "src/test-utils/pack-contract.ts:104 (describePackContract)",
+   "severity": "low",
+   "scenario": "Run the contract against a custom layout that mutates the input container while trying to normalize geometry, then throws. The repeated pack calls clone items but share the container, so other cases in the same suite now read the damaged fixture and may fail independently of their own inputs. The harness should isolate the geometry as well as the items.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "line",
+   "cause": "only item fixtures are cloned",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22,
+    24
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "Docking can persist a stale content measurement in the source's first (seeded) strategy state",
+   "where": "src/tear.ts:836 (prepareDock)",
+   "severity": "low",
+   "scenario": "Use the measurement-seeded custom strategy from src/tear.test.ts with a content-sized sibling measured at 60 px. In the dockNode transaction.begin listener update that sibling's ContainerHost measurement to 200 px. No store node record changes, so recheck keeps the first release plan and persists 60 px when the release should seed from 200 px.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "the release cache compares node records without comparing host measurements",
+   "confidence": "sure",
+   "recurs": "D92",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "A float transfer can persist a source release state seeded from stale sibling data",
+   "where": "src/tear.ts:305 (floatNode)",
+   "severity": "medium",
+   "scenario": "Transfer a pane between floating containers with FloatInput.from set to the measurement-seeded release strategy in src/tear.test.ts. Neither container has persisted state. In transaction.begin patch a remaining source sibling's x from 100 to 200, as in the existing dock regression. The plan checks destination residents and the source parent record, so it reuses the release seeded before that sibling patch and persists 100. Docking already checks the source resident records in this sequence.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "the float plan cache omits source residents used to seed release",
+   "confidence": "sure",
+   "recurs": "D54",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    24
+   ],
+   "sources": {
+    "codex": [
+     20,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "Direct affordance test helper exposes intermediate placement patches that the host never publishes",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:17 (dispatchStrategyAffordance)",
+   "severity": "low",
+   "scenario": "A custom affordance returns a size patch and a separate position patch for the same pane in one dispatch. The test helper emits two placement changes, exposing the intermediate size with the old position to observers. ContainerHost merges proposals by pane and emits a single placement change. The fixture driver can therefore exercise observer behavior that the corresponding hosted gesture cannot produce.",
+   "fix": [
+    "src/test-utils/dispatch-strategy-affordance.ts"
+   ],
+   "size": "function",
+   "cause": "proposals are applied individually instead of being merged by node",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Float hooks receive raw container configs, but layout replaces those configs with defaults",
+   "where": "src/tear.ts:407 (evaluateFloatPlacement)",
+   "severity": "low",
+   "scenario": "A Store caller replaces a container's config with an array or a scalar through updateContainerConfig, which takes unknown. ContainerHost normalizes that value to an empty options record. Float placement and its initialState receive the scalar or array, so a custom strategy that checks for the default options record can place differently or reject the float.",
+   "size": "function",
+   "cause": "Raw config casts bypass strategyOptions in float, release, and wrapper planning",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "A float can overwrite an edit that its own observers made to the destination state",
+   "where": "src/tear.ts:365 (floatNode)",
+   "severity": "medium",
+   "scenario": "Float a second window into floatingStrategy. A node.placementChanged or node.hintsChanged listener saves a new position for the first window on the same parent. The float's final setContainerState writes a snapshot that predates the listener, reverting that position. Both windows' position updates should survive.",
+   "size": "function",
+   "cause": "The state freshness check runs before the metadata writes that emit synchronous events",
+   "confidence": "sure",
+   "recurs": "D77",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     21,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "A float clears a fixed size that was written while its pane was in transit",
+   "where": "src/tear.ts:353 (floatNode)",
+   "severity": "medium",
+   "scenario": "Float a pane with placement.size into a desktop using a supplied tear size. Its releasing observer changes the fixed size from 240×160 to 320×200. With destination state unchanged, the precomputed patch clears that live size and saves 240×160 for a later dock. The later size edit is lost even after docking.",
+   "size": "function",
+   "cause": "The arrival patch and size record use the pre-transit placement",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22,
+    24
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Docking leaves a float position behind when the source container ID is empty",
+   "where": "src/tear.ts:188 (prepareRelease)",
+   "severity": "low",
+   "scenario": "Create a floating container with asNodeId('') in a headless Store, float a pane into it, then dock the pane with that floating strategy as from. The pane moves and its metadata is cleared, but the old parent's state retains its position because the empty ID is treated as absent.",
+   "size": "line",
+   "cause": "Truthiness check on a string ID",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "The nearest floating ancestor is missed when its registered strategy key is empty",
+   "where": "src/tear.ts:157 (floatAncestor)",
+   "severity": "low",
+   "scenario": "Register a desktop strategy in the strategy map under the empty string, assign that key to the desktop containing a tear-enabled stack, and drag a tab onto the desktop. The lookup works for layout, but floatAncestor skips the key so the drag cannot tear into that desktop.",
+   "size": "line",
+   "cause": "Truthiness check on a strategy key",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "A desktop wrapper can disappear when one of its axes measured zero",
+   "where": "src/tear.ts:512 (wrapSize)",
+   "severity": "medium",
+   "scenario": "A desktop pane at explicit x/y has preferred size 120×80 and a reported natural size of 0×80 while its content is empty. Desktop itemSize falls back to the preferred width and renders the pane. Stacking another pane onto it copies 0×80 as the wrapper's preferred size. Before the new wrapper has a measurement, desktop rejects its zero width and reports it unplaced.",
+   "size": "function",
+   "cause": "Wrapper sizing chooses the whole measured size without the desktop's per-axis fallback",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "Fallback slot replacement passes the outgoing pane as one of the remaining occupants",
+   "where": "src/tear.ts:667 (prepareFloatWrap)",
+   "severity": "low",
+   "scenario": "A custom floating strategy without replace uses its place hook's items to choose an unoccupied slot, and the current pane is in slot one. Wrapping that pane releases slot one in state but still passes the outgoing pane in items. The hook sees slot one occupied and puts the new wrapper in another slot, even though it is meant to replace the pane in place.",
+   "size": "function",
+   "cause": "The replacement hook gets the original resident list after releasing the incumbent",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "A failed destination replan can leave the tab moved but without its float metadata",
+   "where": "src/tear.ts:348 (floatNode)",
+   "severity": "medium",
+   "scenario": "A custom floating strategy allocates a slot in place and throws when all slots are occupied. The preflight sees one free slot, then a transit observer reserves it by updating destination state. The arrival replan throws after both parent links have changed, and the catch only traces it. The tab leaves its stack even though the destination declined to place it.",
+   "fix": [
+    "src/tear.ts",
+    "src/store/move/move-node.ts"
+   ],
+   "size": "design",
+   "cause": "Fallible placement replanning runs after structural commitment",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "Float hooks see an idle collapse decision while a drag is active",
+   "where": "src/tear.ts:55 (projectFloatItems)",
+   "severity": "medium",
+   "scenario": "Configure a collapse policy to open an empty resident container while a tab is being dragged, and use a custom float hook that puts the incoming tab beside that resident using its projected collapse extent. The destination host passes the current drag to its layout and renders the resident open. The tear projection and commit pass no drag to the policy and give the hook the collapsed extent, so the tab can land over the resident.",
+   "fix": [
+    "src/tear.ts",
+    "src/dnd/DragEngine/commit/tear.ts"
+   ],
+   "size": "function",
+   "cause": "Float item projection omits the drag input used by host layout",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "A same-parent float keeps writing to the pane after a reorder listener has moved it away",
+   "where": "src/tear.ts:328 (floatNode)",
+   "severity": "medium",
+   "scenario": "Float a pane within its current floating container when it is not last. A synchronous node.reordered listener moves that pane into a stack. Same-parent moveNode runs the float callback after reporting the reorder. The old strategy is still installed, so the callback sets floating on the departed pane and records a position for its ID in the old parent's state. The callback should confirm the original pane still belongs to the intended parent before writing either.",
+   "size": "function",
+   "cause": "callback checks destination installation but not arriving membership",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "Docking clears an explicit arrival position",
+   "where": "src/tear.ts:850 (prepareDock)",
+   "severity": "low",
+   "scenario": "Dock a desktop pane into a stack and have a claiming observer set fresh placement.x and placement.y for use by the application in the destination. The precomputed removal patch erases those values along with the desktop keys. The cleanup should clear the carried old position and preserve a position written during arrival, as it already preserves a newly written size.",
+   "size": "function",
+   "cause": "cleanup unconditionally deletes the planned keys",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "The rotation contract accepts arbitrary rotation angles for upright boxes",
+   "where": "src/test-utils/pack-contract.ts:301 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer emits rotation 180 for ordinary upright nonsquare boxes while retaining 0 for squares and 90 for quarter turns. The shape assertion treats every value other than 90 as upright and the map-size assertion only counts channel entries. The suite accepts the malformed metadata even though the strategy contract permits 0 or 90.",
+   "size": "line",
+   "cause": "upright branch never checks the actual channel value",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "The no-rotation equivalence check can pass vacuously by comparing a reused, mutable layout result with itself",
+   "where": "src/test-utils/pack-contract.ts:373 (describePackContract)",
+   "severity": "low",
+   "scenario": "A candidate packer reuses its result object or placement map and produces different geometry for rotate:false and an omitted rotate option. The second call changes the first result before toEqual sees it, so the test passes despite an observable difference between the two calls. Other equivalence clauses in the same suite snapshot the first result.",
+   "size": "line",
+   "cause": "first result remains aliased across layout calls",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "The oversized-width fixture accepts an item that is reported as both placed and unplaced",
+   "where": "src/test-utils/pack-contract.ts:141 (describePackContract)",
+   "severity": "low",
+   "scenario": "A fixed-size packer places the two ordinary boxes and the wide box as requested and also lists the wide box in unplaced. The test checks the wide rect, overflow and gap and accepts the contradictory result. The bounded-mode partition assertion uses a separate bin and does not cover the scroll-mode width overflow case.",
+   "size": "line",
+   "cause": "overflow fixture omits the unplaced assertion",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "The direct affordance harness throws on a cascade hold for a window that was removed during a reorder",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:16 (dispatchStrategyAffordance)",
+   "severity": "medium",
+   "scenario": "Dispatch desktop raise/lower in a cascade where a move-locked window needs an x/y hold, and unregister that window from a synchronous node.reordered listener. Desktop's atomic callback has already committed setChildOrder when the harness calls assertPlacementPatch for the now absent window. It throws and skips any other holds, leaving the reorder committed. The hosted path skips writes to children that have departed.",
+   "size": "function",
+   "cause": "applying stale proposals after an observable reorder",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "Float can move a different node that was registered under the same ID in place of the original",
+   "where": "src/tear.ts:294 (floatNode)",
+   "severity": "medium",
+   "scenario": "A synchronous transaction.begin listener remounts the tab under the same ID and parent. The destination and source container guards both pass, validate returns the replacement tab, and floatNode replans against it and moves it. Dock under the same circumstances checks the original lifecycle and refuses to apply the old operation to the replacement. Float should also keep its operation attached to the original tab.",
+   "size": "line",
+   "cause": "missing source lifecycle check",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "The no-rotation equivalence check in the packing contract misses a change in placement order",
+   "where": "src/test-utils/pack-contract.ts:373 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer preserves input order with rotate omitted but builds its map in packing order only when rotate is explicitly false, with identical rectangles for all IDs. The assertion compares Maps using toEqual, which ignores their iteration order, so the false branch passes despite violating the packers' input-order result contract. The other equivalent-option checks use expectSameLayout to verify key order explicitly.",
+   "size": "line",
+   "cause": "unordered map equality for an ordered result",
+   "confidence": "sure",
+   "recurs": "D52",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 691,
- "reviewAt": "306b07c6eeaa939dc78d116e1fcfc2eab4b71b5a",
+ "reviewAt": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
  "fixMoves": [
   {
    "run": 20,
@@ -2507,6 +3327,13 @@
    "after": 18,
    "from": "62f218454f4f3daafb75707a28e60a237c77a63d",
    "to": "19962cd75f423544e450af6522a784a5e1193728",
+   "changed": true
+  },
+  {
+   "run": 226,
+   "after": 18,
+   "from": "306b07c6eeaa939dc78d116e1fcfc2eab4b71b5a",
+   "to": "8096dec61f7e1316264178631e6e77633868930a",
    "changed": true
   }
  ],
@@ -2600,6 +3427,15 @@
    "from": "306b07c6eeaa939dc78d116e1fcfc2eab4b71b5a",
    "to": "306b07c6eeaa939dc78d116e1fcfc2eab4b71b5a",
    "changed": false
+  },
+  {
+   "id": "D74",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 24,
+   "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "to": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "changed": false
   }
  ],
  "drifts": [
@@ -2608,6 +3444,12 @@
    "from": "7a362c907a917450c0a3429c195fb538ccb3824f",
    "to": "62f218454f4f3daafb75707a28e60a237c77a63d",
    "kept": 0.992
+  },
+  {
+   "after": 18,
+   "from": "8096dec61f7e1316264178631e6e77633868930a",
+   "to": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "kept": 1
   }
  ]
 }
