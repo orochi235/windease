@@ -1,6 +1,6 @@
 import { render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
 import { Container } from '../Container.js';
 import { Provider } from '../Provider.js';
@@ -63,20 +63,32 @@ describe('FocusProvider announcements', () => {
     await waitFor(() => expect(liveRegion(container)?.textContent).toBe('Editor closed'));
   });
 
-  it('replaces the spoken node so an identical message is announced twice', async () => {
-    const store = makeStore();
-    const { container } = render(tree(store, <FocusProvider>{zone}</FocusProvider>));
-    store.focusNode(asNodeId('a'));
-    store.reorderInParent(asNodeId('a'), 1);
-    await waitFor(() =>
-      expect(liveRegion(container)?.textContent).toBe('Editor moved to position 2 of 2'),
-    );
-    const first = liveRegion(container)?.firstElementChild;
-    store.reorderInParent(asNodeId('a'), 0);
-    await waitFor(() =>
-      expect(liveRegion(container)?.textContent).toBe('Editor moved to position 1 of 2'),
-    );
-    expect(liveRegion(container)?.firstElementChild).not.toBe(first);
+  it('replaces the spoken node when another position is announced', async () => {
+    const measure = HTMLElement.prototype.getBoundingClientRect;
+    const mock = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.getAttribute('data-node-container') === 'z'
+          ? new DOMRect(0, 0, 200, 100)
+          : measure.call(this);
+      });
+    try {
+      const store = makeStore();
+      const { container } = render(tree(store, <FocusProvider>{zone}</FocusProvider>));
+      store.focusNode(asNodeId('a'));
+      store.reorderInParent(asNodeId('a'), 1);
+      await waitFor(() =>
+        expect(liveRegion(container)?.textContent).toBe('Editor moved to position 2 of 2'),
+      );
+      const first = liveRegion(container)?.firstElementChild;
+      store.reorderInParent(asNodeId('a'), 0);
+      await waitFor(() =>
+        expect(liveRegion(container)?.textContent).toBe('Editor moved to position 1 of 2'),
+      );
+      expect(liveRegion(container)?.firstElementChild).not.toBe(first);
+    } finally {
+      mock.mockRestore();
+    }
   });
 
   it('renders no live region when announcements are turned off', async () => {

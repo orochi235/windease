@@ -39,27 +39,64 @@ function row(zone: string, children: string[], store = new Store()): Store {
 }
 
 describe('bindAnnouncer', () => {
-  it('counts geometry-stale arrivals and newly shown peers in the destination', async () => {
+  it.each([false, true])(
+    'counts geometry-stale arrivals and newly shown peers in the destination: %s',
+    async (showFirst) => {
+      const s = row('source', ['editor']);
+      row('target', ['notes', 'new'], s);
+      s.setMeta(id('target'), { title: 'Target' });
+      s.setMeta(id('editor'), { title: 'Editor' });
+      s.hideNode(id('new'));
+      const adapter = spyAdapter();
+      bindAnnouncer(s, adapter, {
+        rectOf: (id) =>
+          id === 'new' || id === 'target'
+            ? null
+            : { x: 0, y: 0, z: 0, w: id === 'editor' ? 0 : 100, h: 100 },
+        isCollapsed: (id) => (id === 'editor' ? true : undefined),
+      });
+      s.focusNode(id('editor'));
+      s.transact(() => {
+        if (showFirst) s.showNode(id('new'));
+        s.moveNode(id('editor'), id('target'));
+        if (!showFirst) s.showNode(id('new'));
+      });
+      await Promise.resolve();
+      expect(adapter.spoken).toEqual(['Editor moved to Target, position 3 of 3']);
+    },
+  );
+
+  it.each(['editor', 'new'])('does not count the explicitly unplaced %s', async (unplaced) => {
     const s = row('source', ['editor']);
     row('target', ['notes', 'new'], s);
-    s.setMeta(id('target'), { title: 'Target' });
     s.setMeta(id('editor'), { title: 'Editor' });
+    s.setMeta(id('target'), { title: 'Target' });
     s.hideNode(id('new'));
     const adapter = spyAdapter();
     bindAnnouncer(s, adapter, {
-      rectOf: (id) =>
-        id === 'new' || id === 'target'
-          ? null
-          : { x: 0, y: 0, z: 0, w: id === 'editor' ? 0 : 100, h: 100 },
-      isCollapsed: (id) => (id === 'editor' ? true : undefined),
+      rectOf: (id) => (id === 'notes' ? { x: 0, y: 0, z: 0, w: 100, h: 100 } : null),
+      isPlaced: (id) => (id === unplaced ? false : undefined),
     });
     s.focusNode(id('editor'));
     s.transact(() => {
-      s.showNode(id('new'));
       s.moveNode(id('editor'), id('target'));
+      s.showNode(id('new'));
     });
     await Promise.resolve();
-    expect(adapter.spoken).toEqual(['Editor moved to Target, position 3 of 3']);
+    expect(adapter.spoken).toEqual([
+      unplaced === 'editor' ? 'Editor moved to Target' : 'Editor moved to Target, position 2 of 2',
+    ]);
+  });
+
+  it('keeps reorders silent inside an ancestor whose measured extent is too small', () => {
+    const s = row('z', ['a', 'b']);
+    const adapter = spyAdapter();
+    bindAnnouncer(s, adapter, {
+      rectOf: (id) => ({ x: 0, y: 0, z: 0, w: id === 'z' ? 0.5 : 100, h: 100 }),
+    });
+    s.focusNode(id('a'));
+    s.reorderInParent(id('a'), 1);
+    expect(adapter.spoken).toEqual([]);
   });
 
   it('announces a reorder without measurements and stays silent in an unplaced root', () => {
@@ -603,18 +640,52 @@ describe('bindAnnouncer', () => {
     expect(adapter.spoken.at(-1)).toBe('Editor moved to position 1 of 2');
   });
 
-  it('counts newly admitted panes before the geometry has caught up with a reorder', () => {
-    const store = row('z', ['a', 'b', 'c']);
-    store.updateContainerConfig(id('z'), { maxItems: 2 });
-    store.setMeta(id('a'), { title: 'Editor' });
+  it('evaluates collapse against each reorder projection', () => {
+    const drawer = id('drawer');
+    const store = row(
+      'z',
+      ['editor', 'drawer', 'log'],
+      new Store({
+        collapsePolicy: ({ id, parentId, getNode }) =>
+          id === drawer &&
+          parentId !== undefined &&
+          getNode(parentId)?.container?.childOrder[0] === drawer
+            ? { extent: 0 }
+            : null,
+      }),
+    );
+    store.ensureContainer(drawer, 'strip', {});
+    store.updateContainerConfig(id('z'), { fill: true });
+    const host = new ContainerHost(store, id('z'), new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 300, h: 200 });
+    store.setMeta(id('editor'), { title: 'Editor' });
     const adapter = spyAdapter();
-    bindAnnouncer(store, adapter, {
-      rectOf: (id) => (id === 'c' ? null : { x: 0, y: 0, z: 0, w: 100, h: 100 }),
-    });
-    store.focusNode(id('a'));
-    store.reorderInParent(id('c'), 1);
-    expect(adapter.spoken).toEqual(['Editor moved to position 1 of 2']);
+    const off = bindAnnouncer(store, adapter);
+    try {
+      store.focusNode(id('editor'));
+      store.reorderInParent(drawer, 0);
+      expect(adapter.spoken).toEqual(['Editor moved to position 1 of 2']);
+    } finally {
+      off();
+      host.destroy();
+    }
   });
+
+  it.each([0, 1])(
+    'compares ordinals before geometry catches up with an admitted peer at %s',
+    (index) => {
+      const store = row('z', ['a', 'b', 'c']);
+      store.updateContainerConfig(id('z'), { maxItems: 2 });
+      store.setMeta(id('a'), { title: 'Editor' });
+      const adapter = spyAdapter();
+      bindAnnouncer(store, adapter, {
+        rectOf: (id) => (id === 'c' ? null : { x: 0, y: 0, z: 0, w: 100, h: 100 }),
+      });
+      store.focusNode(id('a'));
+      store.reorderInParent(id('c'), index);
+      expect(adapter.spoken).toEqual(index === 0 ? ['Editor moved to position 2 of 2'] : []);
+    },
+  );
 
   it('still excludes a collapsed peer when a reorder admits a new pane', () => {
     const store = row('z', ['rail', 'editor', 'logs', 'preview']);

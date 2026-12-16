@@ -3,11 +3,9 @@
  "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
  "files": [
   "src/layout/empty-rect.ts",
+  "src/layout/float-size-record.ts",
   "src/layout/floating.ts",
-  "src/layout/forward.ts",
-  "src/layout/grid-cells.ts",
-  "src/layout/grid-drop.ts",
-  "src/layout/grid-reach.ts"
+  "src/layout/forward.ts"
  ],
  "occasions": [
   {
@@ -116,6 +114,61 @@
    "costUsd": 0.4584987,
    "minutes": 3.4589833333333333,
    "at": "2026-12-15T05:15:35.030Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5715837,
+   "minutes": 3.10975,
+   "at": "2026-12-16T00:20:36.027Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.49274360000000006,
+   "minutes": 2.4898333333333333,
+   "at": "2026-12-16T00:23:05.798Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.6104598999999999,
+   "minutes": 3.3619499999999998,
+   "at": "2026-12-16T00:26:28.321Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.6045425,
+   "minutes": 3.402766666666667,
+   "at": "2026-12-16T00:29:53.068Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5136645,
+   "minutes": 2.9214333333333338,
+   "at": "2026-12-16T00:32:48.855Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
   }
@@ -1163,16 +1216,17 @@
    "firstOccasion": 8,
    "sightings": [
     8,
-    9,
-    10
+    9
    ],
    "sources": {
     "codex": [
      8,
-     9,
-     10
+     9
     ]
-   }
+   },
+   "late": [
+    10
+   ]
   },
   {
    "id": "D43",
@@ -1318,12 +1372,518 @@
      10
     ]
    }
+  },
+  {
+   "id": "D50",
+   "claim": "A free floating window being dragged does not detect a sticky pane that has scrolled into view",
+   "where": "src/layout/floating.ts:251 (dragFill)",
+   "severity": "medium",
+   "scenario": "With fill snapping over a scrolling grid, scroll a sticky header from layout y=0 to displayed content y=100. Drag an unfilled window over the header at y=120. The hit test still uses the header's original rectangle because only the currently filled pane can receive a sticky offset. The window fills the scrolling row underneath or stays free instead of filling the visible header.",
+   "fix": [
+    "src/layout/floating.ts",
+    "src/layout-types.ts",
+    "src/react/affordances.tsx",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "hit testing uses unscrolled target geometry",
+   "confidence": "sure",
+   "recurs": "D42",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "A pane-anchored float loses its position when the anchoring pane disappears",
+   "where": "src/layout/floating.ts:183 (resolveOrigin)",
+   "severity": "low",
+   "scenario": "With pane snapping enabled and threshold 12, release at x=105 near a pane corner whose resting origin is x=112. The window appears at x=112. Hide the pane and the window jumps back to x=105. If the pane moved while the window was anchored, the jump can span the entire viewport. The documented fallback is the window's last displayed position.",
+   "fix": [
+    "src/layout/floating.ts"
+   ],
+   "size": "design",
+   "cause": "fallback stores drag coordinates instead of the displayed anchor",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Whether a float drop is admitted depends on whether the wrapped tiler implements its own admission check",
+   "where": "src/layout/floating.ts:500 (floatingStrategy)",
+   "severity": "medium",
+   "scenario": "Drag an explicitly floating child without measured or preferred size into a wrapper around a custom tiler that has no canAccept hook. Admission defaults to true and layout withholds the child. Adding an accept-all canAccept to the same tiler now rejects the identical floating drop, even though the tiler never lays out that child.",
+   "fix": [
+    "src/layout/floating.ts",
+    "src/layout/floating.test.ts"
+   ],
+   "size": "function",
+   "cause": "own admission is installed only with a forwarded hook",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "The grid's cell-fit refusal is also applied to floating children, so valid float drops are refused",
+   "where": "src/layout/floating.ts:519 (floatingStrategy)",
+   "severity": "medium",
+   "scenario": "Wrap a grid in floatingStrategy and enable drop: { cell: true, fit: 'refuse' }, as the paged-grid story does for a grid. Drag in a sized child marked floating. The wrapper deliberately returns undefined from cellAt because the child needs no grid cell. The React target treats that response as a rejected drop under fit: 'refuse', so the floating admission branch never gets to accept it.",
+   "fix": [
+    "src/layout/floating.ts",
+    "src/layout-types.ts",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "design",
+   "cause": "inapplicable cell hit testing is indistinguishable from a refused cell",
+   "confidence": "sure",
+   "recurs": "D32",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Forwarded affordance dispatch is given hidden slots computed in the wrong coordinate frame",
+   "where": "src/layout/forward.ts:226 (forwardInner)",
+   "severity": "medium",
+   "scenario": "Wrap a strategy in floatingStrategy. In outer child order put a visible floating pane, a hidden tiled pane, and a visible tiled pane. The inner layout receives the hidden pane at before=0, but dispatch receives before=1 with only the tiled child in items. A custom click affordance that uses the documented hidden slot to identify the pane beside a visible child acts on the wrong edge or finds no target. Hidden floating panes also reach that dispatch even though the inner layout excludes them.",
+   "fix": [
+    "src/layout/forward.ts",
+    "src/layout/floating.ts",
+    "src/layout/desktop/strategy.ts",
+    "src/layout/page.ts"
+   ],
+   "size": "design",
+   "cause": "dispatch filters visible items and passes hidden items through unchanged",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Forwarded fast previews keep hidden slots indexed against the order from before the drop",
+   "where": "src/layout/forward.ts:392 (forwardPreview)",
+   "severity": "medium",
+   "scenario": "Give a wrapped tiler a reveal handle that follows its hidden child's slot, as strip does. Start with visible A followed by hidden H and insert visible B before A. The fast wrapper composes with [B, A] and H still has before=1, placing the handle between B and A. The host's canonical preview projects H after A at before=2. This also affects fast hooks that return null for the specific drop and let the forwarded wrapper call layout.",
+   "fix": [
+    "src/layout/forward.ts",
+    "src/container-host/compute.ts",
+    "src/layout/floating.ts"
+   ],
+   "size": "design",
+   "cause": "preview splice does not project hidden child slots",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A forwarded fast preview overwrites a strategy state that is validly null",
+   "where": "src/layout/forward.ts:353 (forwardPreview)",
+   "severity": "medium",
+   "scenario": "A custom strategy declares a state union in which null means cleared and its initialState selects a default. After a command clears the state, wrap it with Warp and start a drop preview. Layout uses the persisted null, but the fast preview reseeds it and lays out under the default, so the preview can show a different arrangement or admission decision.",
+   "fix": [
+    "src/layout/forward.ts"
+   ],
+   "size": "line",
+   "cause": "nullish fallback conflates persisted null and absent state",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "A seam from the tiled grid intercepts clicks inside the first floating window",
+   "where": "src/layout/floating.ts:409 (compose)",
+   "severity": "medium",
+   "scenario": "Wrap a resizable grid with floatingStrategy and drag the only normal floating window across a grid seam. Use a title-band handle so the body can receive clicks. The grid panes have z=0 and the window gets z=1, but the React resize seam also has a minimum z-index of 1 and renders after the window. Its hit area intercepts clicks in the part of the window body crossing the seam.",
+   "fix": [
+    "src/layout/floating.ts"
+   ],
+   "size": "function",
+   "cause": "floating depth ignores wrapped affordance hit layers",
+   "confidence": "sure",
+   "recurs": "D14",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "A float whose natural measurement is zero is hidden even though it has a usable preferred size",
+   "where": "src/layout/floating.ts:151 (sizeOf)",
+   "severity": "medium",
+   "scenario": "Give a content-measured floating panel preferredSize: { w: 160, h: 100 } and content with a zero measured height, such as an empty panel awaiting its contents. Once the measurement arrives, sizeOf chooses it over the preferred size, and layout withholds the panel and its handle. A missing or unusable measurement should let the preferred size supply the extent.",
+   "size": "function",
+   "cause": "size precedence checks presence before usability",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    14
+   ],
+   "sources": {
+    "codex": [
+     12,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "An inner strategy cannot hand a wrapped fast preview back to the host for default handling",
+   "where": "src/layout/forward.ts:387 (forwardPreview)",
+   "severity": "medium",
+   "scenario": "Wrap a custom order-based layout in Warp. Implement getDropPreview to return null for same-parent reorders as allowed by the hook contract, and let layout produce rectangles from the supplied item order without an explicit isPreview flag. Moving a pane to a different index produces a reordered draft, but the forwarder returns it with accepted: false. On the canonical host path the changed geometry is recognized as a preview and the source is rendered as the ghost.",
+   "size": "function",
+   "cause": "the wrapper consumes the null fallback and skips the host's preview inference",
+   "confidence": "sure",
+   "recurs": "D48",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Fill mode ignores the documented default anchor for newly placed floats",
+   "where": "src/layout/floating.ts:201 (rectOf)",
+   "severity": "low",
+   "scenario": "Mark a 100×80 panel floating in a 400×300 container configured with snap: 'fill' and defaultAnchor: 'bottom-right'. Before the first drag, seed stores the requested anchor, but rectOf draws the panel at (0, 0) because there is no fill binding. The documented starting corner is bottom-right, inset by 12px, at (288, 208).",
+   "size": "function",
+   "cause": "fill mode treats an untouched seed as an established free position",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Forwarded arrival hooks write nested strategy config at the top level instead of at their nesting level",
+   "where": "src/layout/forward.ts:260 (forwardInner)",
+   "severity": "low",
+   "scenario": "Put a custom tab layout inside floating with config.inner.activeId set to A. Its land hook selects arriving tab B with store.updateContainerConfig(parentId, { activeId: B }). The hook receives nested options, but writes through the original store, so the next layout still reads A from config.inner.activeId. The same config update through a forwarded affordance is correctly routed into config.inner.",
+   "size": "function",
+   "cause": "config writes are translated for dispatch only",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "A float dragged onto a scrolled sticky pane fills the row beneath it",
+   "where": "src/layout/floating.ts:252 (dragFill)",
+   "severity": "medium",
+   "scenario": "Wrap a scrolling grid with a sticky 50px header and scroll down 100px. Drag a free float over the visible header at layout y=120. Because the float is still free, its handle provides no sticky displacement and the hit test uses the header's original y=0–50. The float fills the scrolling row under the header instead of the header the pointer is over. The same problem affects a drag between distinct displaced sticky targets because only the current fill is shifted.",
+   "fix": [
+    "src/react/affordances.tsx",
+    "src/layout-types.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "hit testing uses unscrolled rectangles except for the current fill",
+   "confidence": "sure",
+   "recurs": "D42",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Repeated arrow presses past a filled pane at the container edge make the float alternate between full and free size",
+   "where": "src/layout/floating.ts:263 (dragFill)",
+   "severity": "medium",
+   "scenario": "Use a 400px-wide container with its right pane spanning x=200–400 and a 100px-wide float filled into that pane. Press Right in 10px steps. The virtual center reaches x=400, misses the pane, and shrinks the float to its free size clamped at x=300. The next Right press cannot move that free rectangle, so its center at x=350 immediately fills the same pane again. Continued presses repeat the cycle instead of stopping at the boundary.",
+   "size": "function",
+   "cause": "filled and free keyboard motion hit test different clamped positions",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "Nested floating and desktop grids lose the drop policy during cell hit testing",
+   "where": "src/layout/forward.ts:298 (forwardInner cellAt)",
+   "severity": "medium",
+   "scenario": "Configure a floating grid with `inner: { cols: 3 }` and outer `drop: { cell: true, fit: 'refuse' }`. Drag a tiled item with a two-column span onto an empty cell in the last column. The wrapper replaces the options with the nested bag, so grid cell hit testing never sees `fit: 'refuse'` and returns a one-column fit. The same loss makes an occupied compacted cell reject an outer `cell: 'displace'` policy.",
+   "size": "line",
+   "cause": "option projection discards the host's cell drop policy",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "A wrapped fast preview can reject a reorder that its fallback layout visibly performs",
+   "where": "src/layout/forward.ts:395 (forwardPreview)",
+   "severity": "medium",
+   "scenario": "Wrap a custom strategy that returns null from its optional fast hook for same-parent reorders and whose layout assigns x positions solely by item order. Reorder the second item to the front. The forwarded path draws the swapped positions but returns accepted=false, because layout never sets isPreview and the fallback checks only arrivals. Without the wrapper the null delegates to the canonical host path, which compares the new positions with the baseline and marks the same reorder as a preview.",
+   "size": "function",
+   "cause": "local fast-hook fallback bypasses canonical reorder detection",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Floating passes tiled previews an insertion index that still counts floats",
+   "where": "src/layout/floating.ts:393 (compose)",
+   "severity": "low",
+   "scenario": "Wrap a strategy that draws its drop marker from the documented `preview.insertIndex`. With child order float, A, B, insert a tiled child between A and B. The floating wrapper hands the inner layout items A, incoming, B and index 2, which names the slot after incoming in that list. The marker appears one slot late. The forwarded fast hook derives index 1 by looking up the child in the filtered list.",
+   "size": "function",
+   "cause": "preview index is carried across item filtering",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "A second forwarded config write can erase an update made by a synchronous listener",
+   "where": "src/layout/forward.ts:216 (forwardInner dispatchAffordance)",
+   "severity": "low",
+   "scenario": "A wrapped custom affordance writes its nested config twice, first to change a track and then to update a label. A synchronous container.configChanged listener updates another field in the nested bag in response to the first write. The proxy reconstructs its next options from its original patch and never sees the listener's change. Its second write replaces the whole inner bag and silently restores the listener's field to its old value.",
+   "size": "function",
+   "cause": "forwarded merge patches are composed against cached options after reentrant writes",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "Wrapping a cursor-driven fast preview turns it into an append instead of an insert at the cursor",
+   "where": "src/layout/forward.ts:379 (forwardPreview)",
+   "severity": "medium",
+   "scenario": "A custom strategy implements the documented getDropPreview contract by choosing a slot from cursor when insertIndex is undefined. Call its preview through floatingStrategy with a tiled arrival, no index, and the cursor over the first slot. The wrapper appends the item to its draft and forwards that draft position as an explicit index, so the inner strategy draws it at the end. The inner strategy should receive an undefined index so it can choose the slot from cursor.",
+   "size": "function",
+   "cause": "synthesized draft index replaces absent requested index",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "Corner-snapped floating windows do not follow their frozen pane when the container scrolls",
+   "where": "src/layout/floating.ts:434 (compose)",
+   "severity": "medium",
+   "scenario": "Use floatingStrategy(gridStrategy) with snapToPanes and snap a window to the top-right of a sticky header cell away from the container's own corners. Scroll vertically. The grid header moves in content coordinates to remain visible, but floating copies sticky insets only for fill and the corner-snapped window scrolls away. Its displayed corner should follow the header it is anchored to.",
+   "size": "function",
+   "cause": "pane sticky displacement is carried only by fill anchors",
+   "confidence": "sure",
+   "recurs": "D37",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Dragging a window out of a fill zone that sits below the fold can move the window offscreen",
+   "where": "src/layout/floating.ts:268 (dragFill)",
+   "severity": "medium",
+   "scenario": "Put a 40px-high floating panel in a zone in a scrollable grid with a 200px viewport and scroll to y=300. Drag out of the zone into a gap at content y=350. The hit test sees the gap and releases the fill, but the new free rect is clamped to y=160 at most, placing it completely above the visible range instead of keeping the pointer's grip at y=350.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "content-space position clamped to the origin-relative viewport",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "Forwarding an index preview erases the dragged incumbent's original cell before the inner fast-preview hook runs",
+   "where": "src/layout/forward.ts:369 (forwardPreview)",
+   "severity": "low",
+   "scenario": "Wrap a custom cell-layout strategy in warp. Its getDropPreview uses the incumbent item's cell to draw a vacancy marker at the old cell during a same-parent index reorder. Called directly, the hook receives the current child and its saved cell. Through the wrapper, the draft splice has already removed that cell. Sorting the children back into incumbent order leaves the original placement missing, so the hook loses the vacancy marker.",
+   "size": "function",
+   "cause": "restores incumbent order but reuses draft item data",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1298,
- "reviewAt": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
+ "reviewAt": "7220fe723cb7dd970739ec597e79d694d3bc2454",
  "fixMoves": [
   {
    "run": 21,
@@ -1352,6 +1912,13 @@
    "from": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
    "to": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
    "changed": true
+  },
+  {
+   "run": 179,
+   "after": 10,
+   "from": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
+   "to": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1372,6 +1939,16 @@
    "from": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
    "to": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 10,
+   "from": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
+   "to": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+   "kept": 0.948,
+   "gained": 1,
+   "lost": 3
   }
  ]
 }

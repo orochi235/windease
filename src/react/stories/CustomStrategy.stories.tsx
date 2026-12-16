@@ -52,7 +52,11 @@ const lanesStrategy: LayoutStrategy<undefined, string> = {
       placements.set(item.id, { x: col * (w + GAP), y: rows[lane] * (ROW + GAP), z: 0, w, h: ROW });
       rows[lane]++;
     }
-    return { placements, affordances: [] };
+    return {
+      placements,
+      affordances: [],
+      isPreview: !!preview && placements.has(preview.insertId),
+    };
   },
   canAccept: (items) => items.length <= CAP,
   land({ ids, store, state }) {
@@ -73,7 +77,7 @@ function boardDropIntent(
 ) {
   const source = store.getNodeTruth(sourceId)?.membership;
   const lane = source?.parentId === BOARD && source.placement.lane === 'later' ? 'later' : 'now';
-  let after = rects.length;
+  let after: number | undefined;
   for (const [index, { id, rect }] of rects.entries()) {
     const child = store.getNodeTruth(asNodeId(id))?.membership;
     const childLane = child?.placement.lane === 'later' ? 'later' : 'now';
@@ -82,7 +86,14 @@ function boardDropIntent(
       return { kind: 'insert' as const, index: visibleIndex(index) };
     after = index + 1;
   }
-  return { kind: 'insert' as const, index: visibleIndex(after) };
+  if (after === undefined && source?.parentId === BOARD) {
+    const original = store
+      .getChildrenTruth(BOARD)
+      .filter((child) => child.lifecycle.state === 'visible')
+      .findIndex((child) => child.id === sourceId);
+    if (original !== -1) return { kind: 'insert' as const, index: original };
+  }
+  return { kind: 'insert' as const, index: visibleIndex(after ?? rects.length) };
 }
 
 function makeStore(): Store {
@@ -158,13 +169,16 @@ export const PlacementKeys: Story = () => {
     () => ({
       card: ({ node }) => {
         const lane = node.membership?.placement.lane;
+        const title = String(node.meta?.title ?? node.id);
+        const destination = lane === 'later' ? 'Now' : 'Later';
         return (
           <div className="cs-card" data-testid={`card-${node.id}`}>
-            <span>{String(node.meta?.title ?? node.id)}</span>
+            <span>{title}</span>
             {node.membership?.parentId === BOARD ? (
               <button
                 type="button"
                 data-testid={`flip-${node.id}`}
+                aria-label={`Move ${title} to ${destination}`}
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() =>
                   store.patchPlacement(node.id, { lane: lane === 'later' ? 'now' : 'later' })

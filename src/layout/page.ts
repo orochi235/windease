@@ -408,7 +408,7 @@ function pageFloat<TInner>(
 ): FloatHook<PageState<TInner>> {
   const out: FloatHook<PageState<TInner>> = {
     keys: [...hook.keys, 'page'],
-    place({ id, at, state, options, container, items, incumbent }) {
+    place({ id, at, size, state, options, container, items, incumbent }) {
       const cfg = options as PageConfig;
       const area = container ? areaOf(container, cfg) : undefined;
       const dy = area?.dy ?? (cfg.barSide === 'top' ? barSize(cfg) : 0);
@@ -419,6 +419,7 @@ function pageFloat<TInner>(
       const r = hook.place({
         id,
         at: { x: at.x, y: at.y - dy },
+        ...(size ? { size } : {}),
         state: state.inner,
         options: innerOptions(options, inner),
         ...(area ? { container: area.size } : {}),
@@ -526,10 +527,28 @@ export function pageStrategy<TInner>(
           options,
           container,
         ),
+      hidden: (hidden, { items, options, state }, shown) => {
+        const cfg = options as PageConfig;
+        if (cfg.mode !== 'flowed') {
+          const page = clampPage(state?.page ?? 0, assignedPages(items, cfg).length);
+          return innerHidden(hidden, items, shown, (item) => assignedPage(item) === page);
+        }
+        const visible = new Set(shown.map((item) => item.id));
+        const first = items[0];
+        return innerHidden(hidden, items, shown, (item) =>
+          item.before === 0
+            ? !first || visible.has(first.id)
+            : visible.has(items[item.before - 1]?.id ?? ''),
+        );
+      },
       options: (options) => innerOptions(options, inner),
       writeOptions: (patch, options) => innerConfigPatch(patch, options, false),
       container: (c, o) => areaOf(c, o).size,
       point: (p, { container, options }) => ({ x: p.x, y: p.y - areaOf(container, options).dy }),
+      viewport: (viewport, { container, options }) => {
+        const { size } = areaOf(container, options);
+        return { ...viewport, h: Math.max(0, viewport.h - (container.h - size.h)) };
+      },
       affordance: (a, { container, options }) => ({
         ...a,
         rect: shift(a.rect, -areaOf(container, options).dy),

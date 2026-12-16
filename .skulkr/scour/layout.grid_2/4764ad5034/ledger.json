@@ -66,6 +66,61 @@
    "at": "2026-12-15T05:50:28.041Z",
    "matcher": "claude-opus-5-5",
    "findings": 10
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.4910738,
+   "minutes": 3.34055,
+   "at": "2026-12-16T02:01:44.650Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.5117102,
+   "minutes": 3.1805666666666665,
+   "at": "2026-12-16T02:04:56.051Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.6127638,
+   "minutes": 4.094516666666666,
+   "at": "2026-12-16T02:09:02.326Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4829438,
+   "minutes": 3.4017166666666667,
+   "at": "2026-12-16T02:12:27.156Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5191223,
+   "minutes": 2.9694833333333333,
+   "at": "2026-12-16T02:15:26.364Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -1426,6 +1481,574 @@
      5
     ]
    }
+  },
+  {
+   "id": "D59",
+   "claim": "Under between justification, dragging a share seam at the occupied edge moves it opposite to the pointer",
+   "where": "src/layout/grid/seams.ts:278 (draggedTracks)",
+   "severity": "medium",
+   "scenario": "Set three equal share columns, place two one-cell panes, and use `justify: 'between'` in a 300px grid with no base gap. The seam after the second column is at x=350. Drag it 20px left and the second pane shrinks from 100px to 80px, but the distributed gap grows from 100px to 120px and the seam moves right to x=360. Holding the same pointer coordinate causes further shrinking on subsequent moves. The drag must account for the rendered direction and travel.",
+   "size": "function",
+   "cause": "share travel ignores justification",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "A share seam can resize a resize-locked pane through a distributed gap",
+   "where": "src/layout/grid/seams.ts:181 (trackSeams)",
+   "severity": "medium",
+   "scenario": "Use five equal share columns with `justify: 'between'` in a 500px viewport and occupy the first four. Let a resize-locked pane span columns 0–1. A keyboard step shrinking column 3 through the seam between columns 3 and 4 increases the distributed gaps, growing the locked span. The seam's `affects` includes occupants of columns 3 and 4 only, so the host allows the gesture. The locked pane's changed width should suppress the gesture.",
+   "size": "function",
+   "cause": "share seam omits indirectly affected spans",
+   "confidence": "sure",
+   "recurs": "D52",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Arrow-key span resizing stops at an infeasible intermediate span and cannot reach feasible values further inside the advertised range",
+   "where": "src/layout/grid/resize.ts:164 (dispatchGrid)",
+   "severity": "medium",
+   "scenario": "Use eight columns and two rows, with fixed cells at (1,0) and (4,0), and a three-column blocker at (5,1). Flow A at 1×1, followed by B at 2×2. B fits in columns 2–3. At A's width 2, A takes that opening and B is lost. At width 3, A instead starts at (5,0), leaving B in place. The handle advertises at least width 3 but ArrowRight from 1 always probes 2 then returns to 1. An increment should advance to the next feasible span.",
+   "size": "function",
+   "cause": "keyboard fallback scans toward the current span",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     9
+    ]
+   },
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ]
+  },
+  {
+   "id": "D62",
+   "claim": "Cell targeting accepts a drop for a pane whose own height floor pushes it past the cutoff, so the pane disappears",
+   "where": "src/layout/grid/strategy.ts:169 (cellAt)",
+   "severity": "medium",
+   "scenario": "Use `cols: 2, maxRows: 2, fill: false, overflowMode: 'unplaced'` in a 200×150 viewport. Put an ordinary pane at (0,1). Drop a pane with a 100px minimum height into (1,1). The current grid draws two 75px rows, so hit-testing accepts that cell. On arrival the floor makes two rows require 200px, and the fitting prefix excludes both bottom-row panes. The cell should be refused before commit.",
+   "size": "function",
+   "cause": "trial geometry skipped for ordinary in-bounds drops",
+   "confidence": "sure",
+   "recurs": "D21",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "The fast preview path and the normal preview path give different results for the same in-grid cell move",
+   "where": "src/layout/grid/strategy.ts:86 (getDropPreview)",
+   "severity": "medium",
+   "scenario": "In a four-column, one-row grid, place A at col 0 with span 2, B at col 1 with span 2, and C at col 2 with span 1. B is already unplaced because it overlaps A. Preview moving C to empty col 3 with `reorder: true`. The fast preview rejects because the area estimate counts five cells, while `layout` with the same preview accepts and places C at col 3. The two preview entry points should answer the same move the same way.",
+   "size": "function",
+   "cause": "reorder capacity check differs by preview path",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "Holding a span drag still keeps growing an auto-sized row span",
+   "where": "src/layout/grid/resize.ts:148 (dispatchGrid)",
+   "severity": "medium",
+   "scenario": "Use one column, two ordinary panes, a 300px viewport, and resizable uniform rows with no fixed height or row cap. Drag the first pane's bottom edge from y=150 to y=280. The initial 150px stride selects span 2, making the stride 100px. A subsequent move at the same y selects span 3, making the stride 75px, and the same y then selects span 4. The span should settle for a given pointer coordinate instead of growing with repeated events.",
+   "size": "design",
+   "cause": "pointer quantization uses the stride changed by the previous event",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     9
+    ]
+   },
+   "fix": [
+    "src/react/AffordanceHandle.tsx",
+    "src/layout-types.ts"
+   ]
+  },
+  {
+   "id": "D65",
+   "claim": "An uncapped auto grid offers less horizontal span reach than the same grid with a cap set, because it ignores columns it could add",
+   "where": "src/layout/grid/resize.ts:27 (spanLimits)",
+   "severity": "medium",
+   "scenario": "Use an auto grid with no row cap and two panes, A explicitly at (0,0) and B in flow. The initial grid has two columns. A span of three grows the grid to three columns and wraps B into the next row, preserving both panes. The resize handle in the uncapped grid stops at two, but adding `maxCols: 3` makes the same starting layout give A a maximum of three. Removing the cap should preserve at least that reachable span.",
+   "size": "function",
+   "cause": "automatic growth detection requires a row cap or an explicit column ceiling",
+   "confidence": "sure",
+   "recurs": "D34",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "A share seam moves less than the pointer during drag when one of its columns is unused",
+   "where": "src/layout/grid/seams.ts:257 (draggedTracks)",
+   "severity": "medium",
+   "scenario": "Use three equal share columns in a 300 px-wide resizable grid, occupy the first two columns, and justify center. The seam after column two starts at x=250. Drag it to x=270. Column two grows by 20 px, but the grid's leading offset shrinks by 10 px, so the seam lands at x=260. Enough share remains in the third column to reach x=270 with a 40 px transfer.",
+   "size": "function",
+   "cause": "Share dispatch assumes one pixel of track growth moves the seam one pixel",
+   "confidence": "sure",
+   "recurs": "D53",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "Fixed-height overflow can make a content-sized host see two different grid row counts",
+   "where": "src/layout/grid/tiling.ts:171 (gridTiling)",
+   "severity": "low",
+   "scenario": "Give a 100 px-high host two children, one column, 60 px cells and overflowMode 'unplaced'. The public gridTiling call with that viewport returns two rows, but layout places only the first child and draws only one row. A host using the advertised tiling to size its rendered grid reserves an extra row.",
+   "size": "design",
+   "cause": "The public tiling helper stops before the shared pixel-culling pass",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "A resize-locked share track sitting at its floor blocks a pixel seam even though the seam cannot resize it",
+   "where": "src/layout/grid/seams.ts:178 (trackSeams)",
+   "severity": "medium",
+   "scenario": "In a 300 px-wide resizable scroll grid, use tracks [100, {share: 1}, {share: 3}] and a 100 px minimum width. Lock the occupant of the first share track. Shrinking the 100 px pixel track to any permitted value leaves the locked track at its 100 px floor and gives the reclaimed width to the final track. The first seam is suppressed because affects includes the locked track anyway.",
+   "size": "function",
+   "cause": "Every unheld share is reported as affected regardless of its projected width",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "A compact cell drop that targets a panel's lower rows does not displace that panel",
+   "where": "src/layout/grid/strategy.ts:141 (gridStrategy.cellAt)",
+   "severity": "medium",
+   "scenario": "In the Grafana preset, drag CPU Busy into the second grid row covered by Sys Load, at Sys Load's column. The drop supplies row 2 and a new displacement priority, but Sys Load's stored row is 1. Compaction sorts by row before priority, so Sys Load keeps its position and CPU Busy lands underneath it. The same drop into the first row of Sys Load displaces it.",
+   "fix": [
+    "src/layout/grid/cells.ts"
+   ],
+   "size": "design",
+   "cause": "The priority used to displace an occupied pane only breaks ties on stored row",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Headless grid focus can select a collapsed container",
+   "where": "src/layout/grid/strategy.ts:64 (gridStrategy.shownChildren)",
+   "severity": "medium",
+   "scenario": "Use a one-column grid with an open pane followed by a focusable empty group whose collapse policy returns extent 0. Without a viewport, shownChildren returns both ids and focus traversal can select the collapsed group. Give the same grid a viewport and its collapsed rail is excluded. This collapse can already be determined from the cell reservations because the group is the sole occupant of its row.",
+   "size": "function",
+   "cause": "The headless visibility branch returns reservations without checking held tracks",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "Under center justification, a share-track seam moves only half as far as the pointer during drag",
+   "where": "src/layout/grid/seams.ts:277 (draggedTracks)",
+   "severity": "medium",
+   "scenario": "Set three equal share columns in 300px, occupy the first two, and set `justify: 'center'`. The seam between columns two and three starts at x=250. Drag it 20px right. The pair becomes 120px/80px, and centering shifts the leading edge left by 10px, so the seam lands at x=260 while the pointer is at x=270. A 40px transfer would land it under the pointer.",
+   "size": "function",
+   "cause": "share drag assumes seam travel equals track growth",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "The drop preview accepts an incoming child that the grid could not actually pack",
+   "where": "src/layout/grid/strategy.ts:86 (getDropPreview)",
+   "severity": "medium",
+   "scenario": "In a bounded 3×2 grid, reserve columns 1–2 in row 0 for a 2×1 pane. Preview inserting a flowing 2×2 pane. Its four cells plus the existing two pass the area check, but there is no free 2×2 block. The returned preview says `accepted: true` and lists its own arrival as unplaced. The preview already spends the work to pack the grid and can report that the candidate has no placement.",
+   "size": "function",
+   "cause": "preview acceptance uses area in place of packing result",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Span resizing checks one span value but writes a different one, which can evict a sibling",
+   "where": "src/layout/grid/resize.ts:169 (dispatchGrid)",
+   "severity": "medium",
+   "scenario": "In a 2×2 grid, draw two one-cell panes A and B. Update A's stored row span to 2, then dispatch a one-column increase using the earlier layout items, as the perpendicular-update regression test does. The geometry probe approves a 2×1 A with B in the second row. The returned patch merges the new column span with the latest stored row span, making A 2×2 and leaving B unplaced. Validate the same combined span that the proposed patch will write.",
+   "size": "function",
+   "cause": "geometry probes use the old perpendicular span",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "During its own drag, an end-aligned pixel seam switches which tracks it resizes",
+   "where": "src/layout/grid/seams.ts:66 (seamAt)",
+   "severity": "medium",
+   "scenario": "Draw two 100px pixel columns in an end-aligned 180px grid. Drag the middle separator from x=100 to x=80, bringing the pair exactly within the viewport by shrinking the first column. The next layout gives the same separator to the second column, changing its affected pane. On reversing the pointer to the right, the React handle cancels the press because its participants changed. The resize should remain usable through that boundary during one press.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "design",
+   "cause": "seam ownership switches when slack crosses zero",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "Following the content-sizing recipe gives an empty grid a negative height",
+   "where": "src/layout/grid/tiling.ts:170 (gridTiling)",
+   "severity": "low",
+   "scenario": "Follow the sizing recipe under “Sizing a grid to its rows” with an ordinary 8px gap and no children. The returned row count is 0, so the documented formula gives `0 * MY_ROW_HEIGHT + 8 * (0 - 1) = -8`. The same section promises an empty grid height of zero. The recipe needs to clamp the number of gaps to zero.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "example subtracts one gap from an empty grid",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "The tiling API docs do not mention the viewport that fit orientation needs",
+   "where": "src/layout/grid/tiling.ts:152 (gridTiling)",
+   "severity": "low",
+   "scenario": "Follow the API comment and omit the container for four items with `orientation: 'fit'` and no fixed cell width. The helper returns a 2×2 tiling. In a 400×100 viewport the same grid lays out 4×1. A content-sized host using the documented call allocates two rows where layout draws one.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "viewport dependency documented only for fixed cell width",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "A pixel-culling cutoff blocks a row-span increase that would be safe",
+   "where": "src/layout/grid/resize.ts:79 (spanLimits)",
+   "severity": "medium",
+   "scenario": "In a 200×200 two-column grid with `overflowMode: 'unplaced'`, put a full-width one-row pane A first and a flowing pane B with a 150px minimum height second. With B in row 1, the two-row prefix needs 300px and layout retains only A in row 0. Growing A to two rows would move B to row 2. The first two rows would then contain only A and fit at 100px apiece, retaining every currently placed pane. The resize ceiling uses the old one-row cutoff and never tries that valid increase.",
+   "size": "function",
+   "cause": "current pixel cutoff treated as a hard row cap",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "An empty grid skips the config validation that the tiling API promises",
+   "where": "src/layout/grid/tiling.ts:170 (gridTiling)",
+   "severity": "low",
+   "scenario": "Call the helper for an initially empty data set with both `maxRows: 2` and `maxItems: 5`. Although the sizing guide says the helper rejects invalid grid config, it returns 0×0. The same call throws as soon as the first row of data arrives. Validate the options even when there are no items.",
+   "size": "line",
+   "cause": "empty fast path runs before config validation",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "Under compaction, panes in a column-flow grid cannot grow their span into an empty column",
+   "where": "src/layout/grid/resize.ts:84 (spanLimits)",
+   "severity": "medium",
+   "scenario": "In a resizable compact 2-column, 3-row grid with column flow, reserve rows 0–1 of column 0 with an explicit pane and add a flowing 1×1 pane. The flowing pane lands at (0, 2). Raising its row span to 2 would place it at (1, 0) and keep both panes visible, but the limit is computed as 3 minus its current row, so there is no vertical resize handle.",
+   "size": "function",
+   "cause": "current row treated as a fixed origin for flowing items",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "Share seams stay focusable even when both of their tracks are already at their floor and cannot move",
+   "where": "src/layout/grid/seams.ts:115 (seamAt)",
+   "severity": "low",
+   "scenario": "In a scroll grid with two share tracks, two panes with 80px minimum widths and a 160px viewport, both tracks are 80px. The seam is emitted with minimum, maximum and current value all equal to 80. It can take focus and receive drags, but neither track can change size. The grid should omit a separator with zero travel.",
+   "size": "line",
+   "cause": "share seam creation keeps zero-width travel intervals",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "A cell drop can target space that a sticky heading covers",
+   "where": "src/layout/grid/strategy.ts:107 (cellAt)",
+   "severity": "medium",
+   "scenario": "Put a sticky heading at (0, 0) and a body pane at (1, 3) in a two-column, fixed-row-height scrolling grid configured for cell drops. Scroll down one row and point over the visible heading. The React adapter supplies the scrolled content point, so the hit test finds the empty cell (0, 1) now beneath the heading and selects it. An occupied heading should receive the same occupied-cell treatment while stuck as it does before scrolling.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/container-host/strategy-calls.ts",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "design",
+   "cause": "cell hit testing uses unscrolled occupancy only",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "A compact grid can give the last capacity slot to an unpinned pane instead of a pinned one",
+   "where": "src/layout/grid/tiling.ts:73 (resolveTiling)",
+   "severity": "medium",
+   "scenario": "Configure `compact: 'up', cols: 2, maxItems: 1` with one unpinned explicitly celled pane and one pinned flowing pane. The compact reservation fills the cap with the explicitly celled pane before attempting flow. The only slot should go to the pinned pane, as it does when compaction is disabled.",
+   "fix": [
+    "src/layout/grid/cells.ts"
+   ],
+   "size": "function",
+   "cause": "compact reservation exhausts the count budget before pinned flow",
+   "confidence": "sure",
+   "recurs": "D2",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "A centered span handle changes span at different pointer positions depending on drag direction",
+   "where": "src/layout/grid/resize.ts:148 (dispatchGrid)",
+   "severity": "medium",
+   "scenario": "In a 300px viewport with three fixed 100px columns and center justification, a single pane's trailing edge is at x=200 for span 1 and x=250 for span 2. At pointer x=230 with zero grab offset, the one-column pane stays at span 1 and the two-column pane stays at span 2. The same pointer position should select the same span within the gesture, using the positions the candidate spans actually render.",
+   "size": "function",
+   "cause": "pointer quantization uses the current span's aligned origin",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Empty trailing pixel columns prevent an occupied column's seam from growing it",
+   "where": "src/layout/grid/seams.ts:83 (seamAt)",
+   "severity": "medium",
+   "scenario": "In a 300px viewport with pixel columns [100, 400] and one pane in column zero, the layout reports no width overflow because only the first column is occupied. Its seam nevertheless advertises a maximum of 100px and refuses a rightward drag. The pane can grow within the remaining viewport without producing any overflow.",
+   "size": "function",
+   "cause": "growth budget charges trailing unoccupied pixel tracks",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1504,7 +2127,7 @@
   "lines": 1386
  },
  "lines": 1200,
- "reviewAt": "90031be13f822965ef624037b1d6115fbb6f8970",
+ "reviewAt": "383f94f39678933929e2691019dedce61472e220",
  "fixMoves": [
   {
    "run": 59,
@@ -1519,6 +2142,13 @@
    "from": "238b4076859d8072f30dfce9e5fc7a95df0431d4",
    "to": "90031be13f822965ef624037b1d6115fbb6f8970",
    "changed": true
+  },
+  {
+   "run": 195,
+   "after": 5,
+   "from": "90031be13f822965ef624037b1d6115fbb6f8970",
+   "to": "4c768e52fc284ce9d5c595ea3d460ba3fff883c3",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1530,6 +2160,14 @@
    "from": "607fd5aebf3909ddb180d760ed87860cb56b6a05",
    "to": "238b4076859d8072f30dfce9e5fc7a95df0431d4",
    "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 5,
+   "from": "4c768e52fc284ce9d5c595ea3d460ba3fff883c3",
+   "to": "383f94f39678933929e2691019dedce61472e220",
+   "kept": 0.98
   }
  ]
 }

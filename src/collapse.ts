@@ -112,7 +112,7 @@ export function liveCollapseProjection(
   replacement?: DepartureReplacement,
   arrival?: { parent: Node; child: Node },
 ): (input: CollapseQuery) => CollapseAnswer | null {
-  const projected = projectCollapseNodes(
+  return collapseProjection(
     (id) => {
       if (id === arrival?.parent.id) return arrival.parent;
       if (id === arrival?.child.id) return arrival.child;
@@ -122,6 +122,16 @@ export function liveCollapseProjection(
     replacement,
     arrival,
   );
+}
+
+/** @internal Consult the collapse policy against a caller's projected records. */
+export function collapseProjection(
+  read: (id: NodeId) => Node | undefined,
+  departing?: ReadonlySet<NodeId>,
+  replacement?: DepartureReplacement,
+  arrival?: { parent: Node; child: Node },
+): (input: CollapseQuery) => CollapseAnswer | null {
+  const projected = projectCollapseNodes(read, departing, replacement, arrival);
   return (input) => resolveCollapseFor(input, projected);
 }
 

@@ -1,7 +1,11 @@
-import { projectDeparture } from '../drop-departure.js';
 import type { Node, NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
-import { type FocusDeparture, shownChildren } from './strategy-visibility.js';
+import {
+  type FocusDeparture,
+  focusChildOrder,
+  projectedFocusPromotion,
+  shownChildren,
+} from './strategy-visibility.js';
 
 /** A mounted container can still render a subtree when hosted as a root. */
 export function rendersSubtree(node: Node): boolean {
@@ -38,41 +42,18 @@ export function isWithin(store: Store, id: NodeId, root: NodeId): boolean {
   return false;
 }
 
-function projectedPromotion(store: Store, departure: FocusDeparture | undefined) {
-  if (!departure?.removeSlot) return undefined;
-  const replacement = projectDeparture(store, departure.departing).replacement;
-  if (
-    !replacement ||
-    replacement.group.id !== store.getNodeTruth(departure.departing)?.membership?.parentId
-  )
-    return undefined;
-  return replacement;
-}
-
 /** Whether each ancestor keeps this branch in its projected layout. */
 export function isShownInAncestors(store: Store, id: NodeId, departure?: FocusDeparture): boolean {
   let child = store.getNodeTruth(id);
   if (!child || !rendersSubtree(child)) return false;
-  const promotion = projectedPromotion(store, departure);
+  const promotion = projectedFocusPromotion(store, departure);
   if (child.id === promotion?.group.id) return false;
   while (child.membership) {
     const promoted = child.id === promotion?.survivor.id ? promotion : undefined;
     const membership = promoted?.survivor.membership;
     const parent = store.getNodeTruth((membership ?? child.membership).parentId);
     if (!parent || !rendersSubtree(parent)) return false;
-    const shown = shownChildren(
-      store,
-      parent,
-      promoted && membership && parent.container
-        ? {
-            ...departure,
-            order: parent.container.childOrder.map((id) =>
-              id === promoted.group.id ? promoted.survivor.id : id,
-            ),
-            replacement: promoted,
-          }
-        : departure,
-    );
+    const shown = shownChildren(store, parent, departure);
     if (shown && !shown.has(child.id)) return false;
     child = parent;
   }
@@ -89,15 +70,16 @@ function firstLeafDepthFirst(
   departure: FocusDeparture,
 ): NodeId | null {
   const skip = departure.departing;
+  const promotion = projectedFocusPromotion(store, departure);
   for (const rid of roots) {
-    if (rid === skip) continue;
+    if (rid === skip || rid === promotion?.group.id) continue;
     const node = store.getNodeTruth(rid);
     if (!node || !rendersSubtree(node)) continue;
+    const replacement = promotion?.group.membership?.parentId === rid ? promotion : undefined;
     const shown = shownChildren(store, node, departure);
-    const children = store
-      .getChildrenTruth(rid)
-      .filter((c) => c.id !== skip && (!shown || shown.has(c.id)) && rendersSubtree(c))
-      .map((c) => c.id);
+    const children = focusChildOrder(node.container?.childOrder ?? [], replacement).filter(
+      (id) => id !== skip && (!shown || shown.has(id)),
+    );
     const nested = firstLeafDepthFirst(store, children, departure);
     if (nested !== null) return nested;
     if (isShownSuccessor(store, rid, departure)) return rid;
@@ -144,7 +126,7 @@ export function chooseSuccessor(
   if (parentId !== undefined) {
     const parent = store.getNodeTruth(parentId);
     if (parent?.container) {
-      const survivor = projectedPromotion(store, departure)?.survivor.id;
+      const survivor = projectedFocusPromotion(store, departure)?.survivor.id;
       if (survivor !== undefined) {
         if (isShownSuccessor(store, survivor, departure)) return survivor;
         const leaf = firstLeafDepthFirst(store, [survivor], departure);

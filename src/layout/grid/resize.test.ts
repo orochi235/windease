@@ -78,7 +78,7 @@ describe('gridStrategy resize affordances', () => {
         items: panes,
       });
     expect(request(26)).toBeUndefined();
-    expect(request(30)).toEqual([{ id: 'w2', patch: { span: { cols: 2 } } }]);
+    expect(request(31)).toEqual([{ id: 'w2', patch: { span: { cols: 2 } } }]);
   });
 
   it('lets a span add a column while preserving every pane in one row', () => {
@@ -119,7 +119,7 @@ describe('gridStrategy resize affordances', () => {
     expect(result.affordances.find(({ id }) => id === 'resize-y-a')?.bounds?.valueMax).toBe(9);
   });
 
-  it('refuses an intermediate span that would lose a sibling', () => {
+  it('steps over an intermediate span that would lose a sibling', () => {
     const panes = [
       { id: 'a' },
       { id: 'b', placement: { span: { cols: 2 } } },
@@ -139,7 +139,7 @@ describe('gridStrategy resize affordances', () => {
         items: panes,
         state: undefined,
       });
-    expect(request(1)).toBeUndefined();
+    expect(request(1)).toEqual([{ id: 'a', patch: { span: { cols: 3 } } }]);
     expect(request(2)).toEqual([{ id: 'a', patch: { span: { cols: 3 } } }]);
   });
 
@@ -255,7 +255,7 @@ describe('gridStrategy resize affordances', () => {
 
   it('writes rows on the vertical seam', () => {
     const s = store4();
-    dispatch(s, items(4), 'resize-y-w1', { dy: 4, point: { x: 100, y: 380 } });
+    dispatch(s, items(4), 'resize-y-w1', { dy: 4, point: { x: 100, y: 270 } });
     expect(spanOf(s, 'w1')?.rows).toBe(2);
   });
 
@@ -313,6 +313,96 @@ describe('resize reach follows current grid geometry', () => {
     });
     return { bounds: affordance.bounds, writes };
   };
+
+  it('grows the explicit pane’s column span past an uncapped auto grid’s current width', () => {
+    const its = [{ id: 'a', placement: { cell: { col: 0, row: 0 } } }, { id: 'b' }];
+    const result = proposal(its, OPTS, 'a', 'x', 2);
+    expect(result.bounds?.valueMax).toBeGreaterThanOrEqual(3);
+    expect(result.writes).toEqual([{ id: 'a', patch: { span: { cols: 3 } } }]);
+  });
+
+  it('grows a visible pane when reflow puts an oversized pane below the pixel cutoff', () => {
+    const its = [
+      { id: 'a', placement: { span: { cols: 2 } } },
+      { id: 'oversized', hints: { minSize: { w: 0, h: 300 } } },
+    ];
+    const options = { ...OPTS, cols: 2, overflowMode: 'unplaced' };
+    expect(run(its, options).unplaced).toEqual(['oversized']);
+    expect(proposal(its, options, 'a', 'y', 1).writes).toEqual([
+      { id: 'a', patch: { span: { cols: 2, rows: 2 } } },
+    ]);
+  });
+
+  it('lets a flowing pane grow into the next compact column', () => {
+    const its = [
+      { id: 'first', placement: { cell: { col: 0, row: 0 }, span: { rows: 2 } } },
+      { id: 'flowing' },
+    ];
+    const options = { ...OPTS, cols: 2, maxRows: 3, compact: 'up', flow: 'column' };
+    expect(proposal(its, options, 'flowing', 'y', 1).writes).toEqual([
+      { id: 'flowing', patch: { span: { rows: 2 } } },
+    ]);
+  });
+
+  it('does not combine a new span with a live perpendicular edit that would evict a sibling', () => {
+    const store = store4();
+    store.patchPlacement(asNodeId('w1'), { span: { rows: 2 } });
+    expect(
+      proposal(items(2), { ...OPTS, cols: 2, maxRows: 2 }, 'w1', 'x', 1, store).writes,
+    ).toBeUndefined();
+  });
+
+  it('chooses the same centered span from either direction', () => {
+    const container = { w: 300, h: 100 };
+    const options = { ...OPTS, cols: 3, cell: { w: 100 }, justify: 'center' };
+    const request = (cols: number) => {
+      const items = [{ id: 'a', placement: { span: { cols } } }];
+      const affordance = gridStrategy
+        .layout({ items, container, options, state: undefined })
+        .affordances.find(({ id }) => id === 'resize-x-a')!;
+      return gridStrategy.dispatchAffordance?.({
+        event: { kind: 'drag', affordanceId: affordance.id, payload: { point: { x: 230, y: 25 } } },
+        affordance,
+        items,
+        container,
+        options,
+        store: new Store(),
+        parentId: asNodeId('z'),
+        state: undefined,
+      });
+    };
+    expect(request(1)).toEqual([{ id: 'a', patch: { span: { cols: 2 } } }]);
+    expect(request(2)).toBeUndefined();
+  });
+
+  it('settles an uncapped row resize when the pointer stays put', () => {
+    const container = { w: 100, h: 300 };
+    const options = { ...OPTS, cols: 1 };
+    const request = (rows: number) => {
+      const items = [{ id: 'a', placement: { span: { rows } } }, { id: 'b' }];
+      const affordance = gridStrategy
+        .layout({ items, container, options, state: undefined })
+        .affordances.find(({ id }) => id === 'resize-y-a')!;
+      return gridStrategy.dispatchAffordance?.({
+        event: { kind: 'drag', affordanceId: affordance.id, payload: { point: { x: 25, y: 280 } } },
+        affordance,
+        items,
+        container,
+        options,
+        store: new Store(),
+        parentId: asNodeId('z'),
+        state: undefined,
+      });
+    };
+    expect(request(1)).toEqual([{ id: 'a', patch: { span: { rows: 2 } } }]);
+    expect(request(2)).toBeUndefined();
+  });
+
+  it('keeps keyboard cell increments available on a zero-width axis', () => {
+    expect(proposal(items(2), { ...OPTS, cols: 3, padding: 200 }, 'w1', 'x', 1).writes).toEqual([
+      { id: 'w1', patch: { span: { cols: 2 } } },
+    ]);
+  });
 
   it('can grow a compacted cell from its landed row', () => {
     const its = [{ id: 'a', placement: { cell: { col: 0, row: 2 } } }];

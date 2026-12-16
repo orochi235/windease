@@ -13,6 +13,7 @@ import type {
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import { captureContainerStrategy } from '../store/container.js';
 import { trace } from '../trace.js';
+import { toLayoutScroll } from '../view.js';
 import { affectsResizeLocked, applyPlacements, writePlacement } from './placement.js';
 import {
   currentState,
@@ -198,7 +199,7 @@ export function cellAt(
   s: HostState,
   point: { x: number; y: number },
   sourceId?: NodeId,
-): LayoutCell | undefined {
+): LayoutCell | null | undefined {
   const node = s.store.getNode(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
@@ -229,13 +230,19 @@ export function dispatchAffordance(
   permits?: (live: Affordance | undefined) => boolean,
 ): void {
   if (s.destroyed) return;
-  const event = s.pointer ? { ...input, layoutPointer: s.pointer } : input;
   const node = s.store.getNodeTruth(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
   if (!container || !viewport || node.hints?.render === 'flow') return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy) return;
+  const event: LayoutEvent = {
+    ...input,
+    ...(s.pointer ? { layoutPointer: s.pointer } : {}),
+    ...(input.kind === 'drag'
+      ? { layoutViewport: { ...viewport, ...toLayoutScroll(s.scroll, s.view) } }
+      : {}),
+  };
   const isCurrent = captureHostStrategy(s, container, strategy);
   if (s.store.isLocked(s.parentId, 'arrange')) {
     trace('layout', `dispatchAffordance ${s.parentId}: REJECTED (lock.arrange)`);

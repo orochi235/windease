@@ -1,7 +1,14 @@
-import type { LayoutCell, LayoutResult, LayoutStrategy } from '../../layout-types.js';
+import type {
+  LayoutCell,
+  LayoutItem,
+  LayoutPreview,
+  LayoutResult,
+  LayoutStrategy,
+  Size,
+} from '../../layout-types.js';
 import { placementOf } from '../placement-of.js';
 import { withPreviewItem } from '../preview-items.js';
-import { gridCellHeld, trackAt } from './axis.js';
+import { gridCellHeld, heldTracks, trackAt } from './axis.js';
 import { cellPriority, clampSpan, explicitCell, wholeSpan } from './cells.js';
 import type { GridConfig } from './config.js';
 import { fitsCapacity } from './dims.js';
@@ -10,6 +17,27 @@ import { gridGeometry } from './geometry.js';
 import { layoutGrid } from './layout.js';
 import { dispatchGrid } from './resize.js';
 import { resolveTiling } from './tiling.js';
+
+function previewLayout(
+  items: LayoutItem[],
+  fallback: LayoutItem[],
+  container: Size,
+  cfg: GridConfig,
+  preview: Pick<
+    LayoutPreview,
+    'insertId' | 'insertIndex' | 'insertItem' | 'cell' | 'reorder' | 'split'
+  >,
+) {
+  const projected = projectGridDrop(items, preview);
+  const fits = preview.reorder !== false || fitsCapacity(cfg, projected);
+  if (fits) {
+    const result = layoutGrid(projected, container, cfg, true);
+    if (preview.split || result.placements.has(preview.insertId)) {
+      return { ...result, accepted: true };
+    }
+  }
+  return { ...layoutGrid(fallback, container, cfg, true), accepted: false };
+}
 
 /**
  * Lays children out in a grid, filling rows left to right by default. Config
@@ -60,12 +88,17 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     if (cfg.overflowMode !== 'unplaced' && !items.some((item) => item.collapse !== undefined)) {
       return [...resolveTiling(items, cfg, container).cells.keys()];
     }
-    if (!container) {
-      return cfg.overflowMode === 'unplaced'
-        ? undefined
-        : [...resolveTiling(items, cfg).cells.keys()];
-    }
-    const { cells, heldCols, heldRows } = gridGeometry(items, container, cfg);
+    if (!container && cfg.overflowMode === 'unplaced') return undefined;
+    const { cells, heldCols, heldRows } = container
+      ? gridGeometry(items, container, cfg)
+      : (() => {
+          const { cells, cols, rows } = resolveTiling(items, cfg);
+          return {
+            cells,
+            heldCols: heldTracks(items, cells, 'cols', cols, cfg.gap ?? 0)?.sizes,
+            heldRows: heldTracks(items, cells, 'rows', rows, cfg.gap ?? 0)?.sizes,
+          };
+        })();
     if (!heldCols && !heldRows) return [...cells.keys()];
     const byId = new Map(items.map((item) => [item.id, item]));
     return [...cells]
@@ -80,22 +113,19 @@ export const gridStrategy: LayoutStrategy<void, string> = {
       ...(insertItem ? { insertItem } : {}),
       ...(cell ? { cell } : {}),
     });
-    const projected = projectGridDrop(spliced, { insertId, ...(cell ? { cell } : {}) });
-    // A rejected drop still lays out the current grid, so the host can show
-    // the rejection overlay against it.
-    const accepted =
-      (!cell && (reorder ?? items.some((item) => item.id === insertId))) ||
-      fitsCapacity(cfg, projected);
-    return { ...layoutGrid(accepted ? projected : items, container, cfg, true), accepted };
+    return previewLayout(spliced, items, container, cfg, {
+      insertId,
+      reorder: reorder ?? items.some((item) => item.id === insertId),
+      ...(cell ? { cell } : {}),
+    });
   },
   layout({ items, container, options, preview }): LayoutResult<string> {
     const cfg = options as GridConfig;
-    const laid = preview ? projectGridDrop(items, preview) : items;
-    const rejected = preview?.reorder === false && !fitsCapacity(cfg, laid);
-    const rendered = rejected ? items.filter((item) => item.id !== preview.insertId) : laid;
-    const result = layoutGrid(rendered, container, cfg, preview !== undefined);
-    if (preview) result.isPreview = !rejected;
-    return result;
+    if (!preview) return layoutGrid(items, container, cfg, false);
+    const fallback =
+      preview.reorder === false ? items.filter((item) => item.id !== preview.insertId) : items;
+    const { accepted, ...result } = previewLayout(items, fallback, container, cfg, preview);
+    return { ...result, isPreview: accepted };
   },
 
   cellAt({ items, container, options, point, sourceId, insertItem }) {
@@ -198,12 +228,11 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     // for tracks the current geometry has not drawn yet.
     const unplaced = cfg.overflowMode === 'unplaced';
     const boundedCompact = compact && (geom.rowCap !== undefined || unplaced);
-    const createsTrackedRows = unplaced && geom.rowTracks && row + span.rows > geom.y.count;
-    if (source && (boundedCompact || createsTrackedRows || (compact && !displace))) {
+    if (source && (unplaced || boundedCompact || (compact && !displace))) {
       const projected = projectGridDrop(items, { insertId: source.id, insertItem: source, cell });
       const trial = gridGeometry(projected, container, cfg);
       const landed = trial.cells.get(source.id);
-      if (boundedCompact ? !landed : trial.pixelCulled.has(source.id)) return undefined;
+      if ((boundedCompact || unplaced) && !landed) return undefined;
       if (compact && !displace && landed?.row !== row) {
         for (const [id, c] of trial.cells) {
           if (id !== sourceId && overlaps(c)) return undefined;

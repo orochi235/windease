@@ -33,6 +33,8 @@ import type { ContainerLayout } from './useContainerLayout.js';
  *  replaces the default renderer and is responsible for pointer events; call
  *  `dispatch` with `{ affordanceId, kind, payload }` to drive the strategy. */
 export interface AffordanceRenderArgs {
+  /** Whether this visual piece should participate in keyboard tab order. */
+  tabStop: boolean;
   affordance: Affordance;
   dispatch: ContainerLayout['dispatchAffordance'];
   hitPad: number;
@@ -44,8 +46,9 @@ export interface AffordanceRenderArgs {
    *  container marks it `data-bury-armed`, as the built-in handle does. Fits
    *  `useGesture`'s `onArm` as it is. */
   onArm: (victimId: NodeId | null) => void;
-  /** Report whether a resize drag is held so the host can suspend settle animations. */
-  onActive: (active: boolean) => void;
+  /** Report whether a resize drag is held so the host can suspend settle animations.
+   * Pass `finalResize` when releasing after the final pointer sample resized a pane. */
+  onActive: (active: boolean, finalResize?: boolean) => void;
 }
 
 /**
@@ -188,8 +191,8 @@ function CustomAffordance({
     onArm: (id) => {
       if (mounted.current) onArm(id);
     },
-    onActive: (active) => {
-      if (mounted.current) onActive(active);
+    onActive: (active, finalResize) => {
+      if (mounted.current) onActive(active, finalResize);
     },
   });
 }
@@ -302,6 +305,7 @@ export function AffordanceLayer({
       if (inset.y !== undefined) frozen.y.push(rect);
     }
   }
+  const keyboardGroups = new Set<string>();
   return (
     <>
       {ordered.map((placed, index) => {
@@ -361,6 +365,12 @@ export function AffordanceLayer({
           }
         }
         const id = unscopedAffordanceId(aff.id);
+        const group =
+          aff.keyboardGroup === undefined
+            ? undefined
+            : aff.id.slice(0, aff.id.length - id.length) + aff.keyboardGroup;
+        const canTab = tabStop && (group === undefined || !keyboardGroups.has(group));
+        if (group !== undefined) keyboardGroups.add(group);
         if (id.startsWith(DESKTOP_RESIZE_PREFIX)) {
           const rest = id.slice(DESKTOP_RESIZE_PREFIX.length);
           const colon = rest.indexOf(':');
@@ -395,6 +405,7 @@ export function AffordanceLayer({
             render={render}
             affordance={aff}
             dispatch={dispatchAtTrack}
+            tabStop={canTab}
             hitPad={hitPad}
             clipHitArea={clipHitArea}
             reveal={
@@ -405,7 +416,7 @@ export function AffordanceLayer({
                 : undefined
             }
             onArm={onBuryArmChange}
-            onActive={(active) => reportActive(key, aff.id, active)}
+            onActive={(active, finalResize) => reportActive(key, aff.id, active, finalResize)}
           />
         ) : aff.kind === 'click' ? (
           <ClickAffordance
@@ -413,7 +424,7 @@ export function AffordanceLayer({
             affordance={aff}
             dispatch={dispatch}
             store={store}
-            tabStop={tabStop}
+            tabStop={canTab}
             label={affordanceLabel(store, aff)}
           />
         ) : reveal ? (
@@ -424,7 +435,7 @@ export function AffordanceLayer({
             hitPad={hitPad}
             clipHitArea={clipHitArea}
             canCommit={canCommit}
-            tabStop={tabStop}
+            tabStop={canTab}
             label={affordanceLabel(store, aff)}
             onActiveChange={(active) => reportActive(key, aff.id, active)}
           />
@@ -438,7 +449,7 @@ export function AffordanceLayer({
             trackRect={rect}
             hitPad={hitPad}
             keyStep={keyStep}
-            tabStop={tabStop}
+            tabStop={canTab}
             label={affordanceLabel(store, aff)}
             onActiveChange={(active, finalResize) => reportActive(key, aff.id, active, finalResize)}
             onBuryArmChange={onBuryArmChange}
