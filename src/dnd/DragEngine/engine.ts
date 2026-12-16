@@ -80,6 +80,7 @@ export class DragEngine {
       orderControls: this.orderControls,
       newStackConfig: options.stackConfig,
       readTearSize: () => this.readTearSize?.(),
+      topmost: options.topmost,
     };
     this.makers = {
       makeStackId: options.makeStackId ?? createIdMaker(store, 'stack'),

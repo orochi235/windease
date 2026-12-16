@@ -123,15 +123,6 @@ behave like a splitter rather than pushing panes down the stack.
 
 Still open:
 
-- **Equal-depth drop targets ignore paint order.** `hitTargetAt`
-  (`src/dnd/DragEngine/targets.ts`) breaks a depth tie by registration order,
-  so where sibling targets overlap (ExoticBoard's `overflowMode: 'overlap'`
-  unit strip, where an aura dropped on a front card attaches to the card
-  behind it) the covered target wins. Break the tie by what is painted on
-  top: an optional `stack()` on `DropTarget` that the DOM controller fills
-  from document order or z-index, or `elementsFromPoint` at drop time only.
-  Either has to keep the per-move hit-test cheap.
-
 - **`insertionIndexByMidpoint` and `axisFromRects` stay unreplaceable,
   deliberately.** `dropIntent` subsumes both, because replacing the resolver
   replaces the calls to them.
@@ -270,6 +261,23 @@ for `inner.layout` (2026-11-12). Still open:
   context helpers (`emitReordered`, `emitPromotedMove`) and any listener that
   expects nested events before `emit` returns, or documenting depth-first
   delivery and telling event mirrors to read truth rather than replay.
+- **A zoomed scroll frame resolves a container's percentage width and height against itself.**
+  Under `view.scale < 1` with a `scrollRef`, `useZoomedScrollFrame`
+  (`src/react/useContainerLayout.ts`) wraps the container in a clipping frame and
+  makes the box absolute inside it, so `width: 150%` resolves against the frame
+  instead of the container's parent, and the box draws smaller than it was
+  authored (scour react.workspace-focus D101). Converting inline percentages is
+  not enough: a className percentage is already pixels by the time
+  `getComputedStyle` reads it. Needs a design pass on which element owns the
+  authored box under zoom, done together with the frame's clipping (next entry).
+- **The zoomed scroll frame clips shadows the host would leave visible.**
+  `zoomedScrollFrame` gives its frame `overflow: clip` at the scaled extent of the
+  placements, so a pane's box-shadow past the container's edge disappears when
+  `view.scale` drops below 1, although the README says clipping under `view` is
+  the host's job (scour react.workspace-focus D104). First check whether current
+  engines count a transformed box's pre-transform bounds toward scroll overflow,
+  as the code comment claims; if they don't, the clip can go. Otherwise weigh
+  `overflow-clip-margin` or a non-clipping footprint.
 - **Toggling `hints.sizing` on a preset pane remounts its content.** The
   `MeasuredContent` wrapper comes and goes with it. Keeping it always mounted
   puts a `display: contents` div inside every `.windease-panel`, which broke
@@ -292,6 +300,7 @@ for `inner.layout` (2026-11-12). Still open:
   primitive `batch` and adding a validated command surface for atomic
   operations is a design call. (filed 2026-11-15 from automated review)
 - [ ] At 3.0, make `LayoutStrategy<TState>` require `initialState` when `undefined` does not extend `TState` (or type `layout`'s `state` as `TState | undefined` without one), so a stateful strategy that omits the seed no longer typechecks and then crashes on its first layout; fold `StatefulLayoutStrategy` into it (scour core.node-machines D71). (scour core.node-machines D71)
+- [ ] Wrap pane transfer isn't atomic: a node.moved observer that destroys the new wrapper between splitInto/stackNodes's two moves (src/store/wrap.ts moveIntoWrapper) leaves the first pane under a destroyed wrapper; fold into the atomic-command work (scour store_4 D87). (scour store_4 D87)
 
 ## Consumer evaluations, both closed
 
