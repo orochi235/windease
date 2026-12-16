@@ -69,6 +69,15 @@ section below.
 - A store listener registered before a container's host reads the new layout from
   it, not the one before the change. `ContainerHost.subscribe` listeners hear of
   a store change after the store's own listeners.
+- Drag offers refresh when a resolver changes and refuse a target that loses
+  geometry during release. Flow drop seams account for percentage grid gaps,
+  flex margins, and reflected custom split edges.
+- Shadow-root grips suppress native drags, locked inner grips reserve their
+  presses, and canceled releases consume their clicks. Inline touch grips
+  and reorder grips follow class-based display changes.
+- Split previews keep the body tab selected. Collapse policies read the
+  prospective parent, arriving children, and surviving records of a drop.
+- Drag scroll listeners discard detached shadow roots when new roots attach.
 
 - Collapse policies receive the prospective strip strategy and the sibling pane
   when a split preview would replace the child’s current parent.

@@ -1,4 +1,4 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
@@ -801,6 +801,35 @@ it.each([
     index: 2,
   },
   {
+    name: 'a percentage gap before the second grid row',
+    css: {
+      display: 'grid',
+      gridTemplateRows: '100px 100px',
+      gridTemplateColumns: '150px 150px',
+      rowGap: '10%',
+    },
+    boxes: [
+      [0, 0, 150, 100],
+      [150, 0, 150, 100],
+      [0, 140, 150, 100],
+    ],
+    point: [25, 220],
+    index: 2,
+    viewportHeight: 400,
+  },
+  {
+    name: 'a wrapped flex line whose margins use the available room',
+    css: { display: 'flex', flexWrap: 'wrap' },
+    boxes: [
+      [60, 0, 100, 50],
+      [180, 80, 100, 50],
+      [0, 160, 300, 40],
+    ],
+    margins: [60, 180, 0],
+    point: [50, 100],
+    index: 1,
+  },
+  {
     name: 'an auto-aligned card on a wrapped line',
     css: { display: 'flex', flexWrap: 'wrap', columnGap: '40px' },
     boxes: [
@@ -811,40 +840,45 @@ it.each([
     point: [25, 100],
     index: 2,
   },
-])('preserves the flow seam around $name', async ({ css, boxes, point, index }) => {
-  const store = storeWithNodes();
-  store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
-  store.showNode(THIRD);
-  let controller!: DragController;
-  const { getByTestId } = render(
-    <Provider store={store}>
-      <DragProvider dragOverlay={null}>
-        <Fixture
-          capture={(value) => {
-            controller = value;
-          }}
-          preview={false}
-          retarget={false}
-          observe={() => {}}
-          flow="inferred"
-          measureThird
-        />
-      </DragProvider>
-    </Provider>,
-  );
-  const target = getByTestId('target');
-  Object.assign(target.style, css);
-  bounds(getByTestId('inner'), 0, 300, 200);
-  bounds(target, 0, 300, 200);
-  for (const [i, id] of ['header', 'body', 'third'].entries()) {
-    getByTestId(id).getBoundingClientRect = () => new DOMRect(...boxes[i]!);
-  }
-  act(() => {
-    expect(controller.tryBegin(SOURCE)).toBe(true);
-  });
-  await sample(controller, point[0]!, point[1]!);
-  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index });
-});
+])(
+  'preserves the flow seam around $name',
+  async ({ css, boxes, point, index, margins, viewportHeight }) => {
+    const store = storeWithNodes();
+    store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
+    store.showNode(THIRD);
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            preview={false}
+            retarget={false}
+            observe={() => {}}
+            flow="inferred"
+            measureThird
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    Object.assign(target.style, css);
+    bounds(getByTestId('inner'), 0, 300, viewportHeight ?? 200);
+    bounds(target, 0, 300, viewportHeight ?? 200);
+    for (const [i, id] of ['header', 'body', 'third'].entries()) {
+      const element = getByTestId(id);
+      element.getBoundingClientRect = () => new DOMRect(...boxes[i]!);
+      if (margins) element.style.marginLeft = `${margins[i]}px`;
+    }
+    act(() => {
+      expect(controller.tryBegin(SOURCE)).toBe(true);
+    });
+    await sample(controller, point[0]!, point[1]!);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index });
+  },
+);
 
 it('groups wrapping flex items on one line despite disjoint cross-axis boxes', async () => {
   const store = storeWithNodes();
@@ -898,7 +932,7 @@ it.each([
     cssScale: '1 -1',
     custom: true,
     point: { x: 55, y: 5 },
-    expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'start' },
+    expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'end' },
   },
 ])(
   'uses layout direction for a $cssScale reflection (custom $custom)',
@@ -946,6 +980,44 @@ it.each([
     expect(controller.state()?.hover?.intent).toEqual(expected);
   },
 );
+
+it('refreshes a stationary offer when its custom resolver changes', async () => {
+  const store = storeWithNodes();
+  let controller!: DragController;
+  const tree = (resolve: () => DropIntent) => (
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(c) => {
+            controller = c;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          resolve={resolve}
+        />
+      </DragProvider>
+    </Provider>
+  );
+  const { getByTestId, rerender } = render(tree(() => ({ kind: 'insert', index: 0 })));
+  bounds(getByTestId('inner'), 0, 200, 100);
+  bounds(getByTestId('target'), 0, 200, 100);
+  bounds(getByTestId('header'), 0, 100, 100);
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(controller, 20, 30);
+  expect(controller.state()?.hover?.accepted).toBe(true);
+
+  rerender(tree(() => ({ kind: 'reject' })));
+
+  await waitFor(() =>
+    expect(controller.state()?.hover).toMatchObject({
+      accepted: false,
+      intent: { kind: 'reject' },
+    }),
+  );
+});
 
 it('uses a wrapped flex row’s declared axis when every pane fills its line', async () => {
   const store = storeWithNodes();

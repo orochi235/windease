@@ -67,7 +67,9 @@ export function useStack(containerId: NodeId): StackModel {
 
   // A preview can reorder the fallback tab without changing the store's
   // order. In the stack's layout scope, the single placed tab is the body.
-  const placedTab = tabs.find((tab) => placements?.has(tab.id));
+  const placedTab =
+    tabs.find((tab) => tab.id !== previewSourceId && placements?.has(tab.id)) ??
+    tabs.find((tab) => placements?.has(tab.id));
   const showingIncoming = previewSourceId !== undefined && placements?.has(previewSourceId);
   const readFallback = () => {
     if (placedTab || showingIncoming) return undefined;

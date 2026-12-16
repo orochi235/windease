@@ -88,6 +88,23 @@ describe('isEmptyContainer', () => {
 });
 
 describe('resolveCollapse', () => {
+  it('exposes prospective membership and hides departed records from policy reads', () => {
+    const store = scene(
+      ({ id, getNode }) => ({
+        extent: getNode(id)?.membership?.parentId === MAIN && !getNode(PANEL) ? 12 : 0,
+      }),
+      { empty: false },
+    );
+
+    const preview = resolveCollapse(
+      { store, id: SIDE, parentId: MAIN, parent: { strategyId: 'strip', config: {} } },
+      new Set([SIDE, PANEL]),
+    );
+
+    expect(preview).toEqual({ extent: 12 });
+    expect(store.getParentTruth(SIDE)?.id).toBe(ROOT);
+  });
+
   it('answers null with no policy, which is how a store behaved before', () => {
     expect(resolveCollapse({ store: scene(), id: SIDE })).toBeNull();
   });

@@ -66,14 +66,14 @@ export function prospectiveItems(
     id === draggingId && !container?.allowsPinning ? null : store.getPinnedIndex(id),
   );
   const moved = destination === targetId && !wrap ? store.getNodeTruth(draggingId) : undefined;
+  const child = moved?.membership
+    ? { ...moved, membership: { ...moved.membership, parentId: targetId } }
+    : undefined;
   const arriving =
-    parent && container && moved?.membership
+    parent && container
       ? {
           parent: { ...parent, container: { ...container, childOrder: projected } },
-          child: {
-            ...moved,
-            membership: { ...moved.membership, parentId: targetId },
-          },
+          ...(child ? { child } : {}),
         }
       : undefined;
   const collapse = liveCollapseProjection(store, removed, replacement, arriving);

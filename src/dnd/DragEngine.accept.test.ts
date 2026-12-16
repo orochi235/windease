@@ -12,6 +12,7 @@ import {
   type Rect,
   Store,
 } from '../index.js';
+import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { applyMove } from '../move.js';
@@ -676,6 +677,38 @@ describe('DragEngine — the items canAccept sees', () => {
     e.updateHoverByPoint(50, 50);
     expect(canAccept.mock.calls[0]?.[0][0]?.collapse).toEqual({ extent: 0 });
     expect(e.state()?.hover?.accepted).toBe(true);
+  });
+
+  it('admits a same-parent cell move on the pager’s only child on the last page', () => {
+    const s = fullStore();
+    const destination = asNodeId('z2');
+    const source = asNodeId('p');
+    s.setStrategy(destination, 'pager');
+    s.updateContainerConfig(destination, { inner: { cols: 2, rows: 1, maxItems: 2 } });
+    s.moveNode(source, destination);
+    s.patchPlacement(source, { page: 1, cell: { col: 0, row: 0 } });
+    for (let i = 0; i < 2; i++) {
+      const id = asNodeId(`first-page-${i}`);
+      s.registerNode(createNode({ id, parentId: destination, placement: { page: 0 } }));
+      s.showNode(id);
+    }
+    const pager = pageStrategy(gridStrategy) as LayoutStrategy<unknown, string, unknown>;
+    const state = pager.initialState?.([], {});
+    s.setContainerState(destination, { ...(state as object), page: 1 });
+    const e = new DragEngine(s, { getStrategy: () => pager });
+    e.addDropTarget(
+      destination,
+      at(SQUARE, {
+        getDropIntent: () => ({ kind: 'cell', cell: { col: 1, row: 0 } }),
+      }),
+    );
+
+    e.tryBegin(source);
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+
+    expect(s.getPlacement(source)).toEqual({ page: 1, cell: { col: 1, row: 0 } });
   });
 
   it('projects the assigned pager’s shown page for an incoming pane', () => {

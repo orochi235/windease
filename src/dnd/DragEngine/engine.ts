@@ -492,6 +492,7 @@ export class DragEngine {
         offered === undefined ||
         offered !== this.offeredTarget ||
         this.dropTargets.get(hover.targetId) !== offered ||
+        offered.present?.() === false ||
         this.lastSample?.x !== cursor?.x ||
         this.lastSample?.y !== cursor?.y ||
         !this.collapseCandidate

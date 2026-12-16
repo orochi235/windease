@@ -247,7 +247,23 @@ function resolveDirectedIntent(
   return resolveDropIntent(children, point, axis, { ...options, descending });
 }
 
-type DropChild = { id: string; rect: Rect };
+type DropChild = { id: string; rect: Rect; margin?: Point };
+
+function gapPixels(value: string, extent: number): number | undefined {
+  const gap = Number.parseFloat(value);
+  if (value.trim().endsWith('%')) return Number.isFinite(gap) ? (gap * extent) / 100 : undefined;
+  if (value === '' || value === 'normal' || value === '0') return 0;
+  return value.endsWith('px') && Number.isFinite(gap) ? gap : undefined;
+}
+
+function childMargins(element: Element): Point {
+  const css = element.ownerDocument.defaultView?.getComputedStyle(element);
+  const px = (value: string | undefined) => Number.parseFloat(value ?? '') || 0;
+  return {
+    x: px(css?.marginLeft) + px(css?.marginRight),
+    y: px(css?.marginTop) + px(css?.marginBottom),
+  };
+}
 type DropTrackEntry = { child: DropChild; index: number };
 type DropTrack = { start: number; end: number; entries: DropTrackEntry[]; room?: number };
 
@@ -277,7 +293,8 @@ function cssGridTracks(
   }
   const pixels = tracks.map(Number.parseFloat);
   const total = contentExtent(el, box, scale, axis);
-  const gap = Number.parseFloat(rows ? css.rowGap : css.columnGap) || 0;
+  const gap = gapPixels(rows ? css.rowGap : css.columnGap, total);
+  if (gap === undefined) return undefined;
   const remaining = Math.max(
     0,
     total - pixels.reduce((sum, size) => sum + size, 0) - gap * (pixels.length - 1),
@@ -327,7 +344,7 @@ function flowDropIntent(
   scale: Point,
   css: CSSStyleDeclaration | undefined,
   children: readonly { id: string; rect: Rect }[],
-  rects: readonly { id: string; rect: Rect }[],
+  rects: readonly DropChild[],
   point: Point,
   axis: 'x' | 'y',
   options: { stack?: boolean; split?: boolean },
@@ -344,10 +361,12 @@ function flowDropIntent(
   const tracks: DropTrack[] = fromGrid ?? [];
   if (!fromGrid) {
     if (!flex) ordered.sort((a, b) => a.child.rect[across] - b.child.rect[across]);
-    const lineRoom = flex ? contentExtent(el, box, scale, axis) * Math.abs(scale[axis]) : 0;
+    const scaleAlong = Math.abs(scale[axis]);
+    const mainSize = flex ? contentExtent(el, box, scale, axis) : 0;
+    const lineRoom = mainSize * scaleAlong;
     const gap = flex
-      ? (Number.parseFloat(css.flexDirection.startsWith('column') ? css.rowGap : css.columnGap) ||
-          0) * Math.abs(scale[axis])
+      ? (gapPixels(css.flexDirection.startsWith('column') ? css.rowGap : css.columnGap, mainSize) ??
+          0) * scaleAlong
       : 0;
     for (const entry of ordered) {
       const current = entry.child.rect;
@@ -361,7 +380,8 @@ function flowDropIntent(
           ? current[axis] + current[mainExtent] <= prev[axis]
           : current[axis] >= prev[axis] + prev[mainExtent]);
       const overlaps = track && start < track.end && end > track.start;
-      const room = (track?.room ?? 0) + gap + current[mainExtent];
+      const occupied = current[mainExtent] + (entry.child.margin?.[axis] ?? 0) * scaleAlong;
+      const room = (track?.room ?? 0) + gap + occupied;
       if (
         track &&
         (singleTrack || overlaps || (flex && followsMainAxis && room <= lineRoom + 0.01))
@@ -373,7 +393,7 @@ function flowDropIntent(
         track.start = isGrid(css) ? Math.max(track.start, start) : Math.min(track.start, start);
         track.end = isGrid(css) ? Math.min(track.end, end) : Math.max(track.end, end);
       } else {
-        tracks.push({ start, end, entries: [entry], room: current[mainExtent] });
+        tracks.push({ start, end, entries: [entry], room: occupied });
       }
     }
     for (const track of tracks) track.entries.sort((a, b) => a.index - b.index);
@@ -465,7 +485,7 @@ export function useDropIntentTarget(
       | {
           anchor: Point;
           scale: Point;
-          children: { id: string; rect: Rect }[];
+          children: DropChild[];
         }
       | undefined;
     const scrollElement = () => bindingElement(latest.current.scrollRef);
@@ -521,6 +541,7 @@ export function useDropIntentTarget(
           readBaseLayout,
         } = latest.current;
         const sourceId = controller.state()?.draggingId;
+        const css = isFlow ? el.ownerDocument.defaultView?.getComputedStyle(el) : undefined;
         const box = el.getBoundingClientRect();
         const scale = elementScale(el);
         const origin = layoutOrigin(box, scale);
@@ -571,6 +592,7 @@ export function useDropIntentTarget(
                 : elements.map(({ id, element }) => ({
                     id,
                     rect: measuredChild(element, stackOnDrop === true || splits || !!sticky?.size),
+                    ...(isFlex(css) ? { margin: childMargins(element) } : {}),
                   })),
           };
         }
@@ -592,13 +614,14 @@ export function useDropIntentTarget(
             : undefined;
         const baselineChildren = original.children.filter(({ id }) => liveIds.has(id));
         const measured = transformed
-          ? baselineChildren.map(({ id, rect }) => {
+          ? baselineChildren.map((child) => {
+              const { id, rect } = child;
               const live = liveSticky?.get(id);
               const inset = sticky?.get(id as NodeId);
               const x = (rect.x - baseline.x) * scaleX;
               const y = (rect.y - baseline.y) * scaleY;
               return {
-                id,
+                ...child,
                 rect: {
                   ...rect,
                   x:
@@ -624,7 +647,6 @@ export function useDropIntentTarget(
             )
           : measured;
         const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
-        const css = isFlow ? el.ownerDocument.defaultView?.getComputedStyle(el) : undefined;
         // Flex's main axis stays fixed even when its panes wrap.
         const axis: 'x' | 'y' =
           declaredAxis ?? (isFlow ? flowAxis(rects, css) : strategyId === 'strip' ? 'x' : 'y');
@@ -676,7 +698,7 @@ export function useDropIntentTarget(
               visibleIndex,
             })
           : (flow?.intent ?? resolveDirectedIntent(targetRects, point, axis, options, reflected));
-        if (!custom && intent?.kind === 'split' && scale[intent.axis] < 0) {
+        if (intent?.kind === 'split' && scale[intent.axis] < 0) {
           return { ...intent, edge: intent.edge === 'start' ? 'end' : 'start' };
         }
         if (intent?.kind !== 'insert' || custom) return intent;
@@ -685,5 +707,14 @@ export function useDropIntentTarget(
       },
     };
   }, [controller, store, parentId, splitOnDrop, splits, hasPolicy, hasScroll, latest, liveRef]);
-  useDropRegistration(controller, parentId, enabled !== false, ref, target, opts.acceptPolicy);
+  useDropRegistration(
+    controller,
+    parentId,
+    enabled !== false,
+    ref,
+    target,
+    opts.acceptPolicy,
+    opts.dropIntent,
+    opts.cellAt,
+  );
 }

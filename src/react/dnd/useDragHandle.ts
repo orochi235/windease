@@ -140,7 +140,9 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
     parentId !== undefined &&
     !store.isLocked(nodeId, 'move') &&
     !store.isLocked(parentId, 'dragOut');
-  if (!available) return NOOP_HANDLERS;
+  if (!available) {
+    return enabled ? { ...NOOP_HANDLERS, 'data-windease-drag-handle': nodeId } : NOOP_HANDLERS;
+  }
   return {
     ...NOOP_HANDLERS,
     onPointerDown,
