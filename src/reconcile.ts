@@ -1,4 +1,11 @@
 import { type ChildSort, defaultChildSort } from './child-sort.js';
+import {
+  forwardedFlatOptionKeys,
+  mergeConfigRecord,
+  wrappedStrategy,
+} from './layout/inner-config.js';
+import { isPageStrategy } from './layout/page.js';
+import type { LayoutStrategy } from './layout-types.js';
 import type { NodeHints, NodeId } from './node.js';
 import { isRecord, sameConfig } from './same-config.js';
 import type { Store } from './store/index.js';
@@ -82,6 +89,24 @@ export function reconcileHints(store: Store, id: NodeId, hints: NodeHints): void
   store.setHints(id, hints);
 }
 
+/** How a wrapping strategy receives live options when a declaration changes shape. */
+export type ReconcileInnerOptions =
+  | { mode: 'flat'; keys: ReadonlySet<string> }
+  | { mode: 'nested' | 'shared' };
+
+/** Resolve the options scope used by a registered strategy. */
+export function reconciliationOptionsFor(
+  strategy: (object & Pick<LayoutStrategy, 'configSpec'>) | undefined,
+): ReconcileInnerOptions | undefined {
+  if (!strategy) return undefined;
+  if (isPageStrategy(strategy)) return { mode: 'nested' };
+  const wrapped = wrappedStrategy(strategy);
+  if (!wrapped) return undefined;
+  if (wrapped.options === 'flat')
+    return { mode: 'flat', keys: forwardedFlatOptionKeys(strategy.configSpec) };
+  return reconciliationOptionsFor(wrapped.inner) ?? { mode: 'shared' };
+}
+
 /**
  * Reconcile a declared container config against the one the last render
  * declared. Skips under the container's arrange lock.
@@ -100,6 +125,7 @@ export function reconcileContainerConfig(
   id: NodeId,
   next: unknown,
   prev: unknown,
+  innerOptions?: ReconcileInnerOptions,
 ): unknown {
   if (sameConfig(next, prev)) return next;
   if (store.isLocked(id, 'arrange')) {
@@ -110,16 +136,106 @@ export function reconcileContainerConfig(
   const update =
     isRecord(next) && !isRecord(current)
       ? Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined))
-      : configPatch(next, prev, current);
+      : reconcileOptions(next, prev, current, innerOptions);
   store.updateContainerConfig(id, update);
   return next;
 }
 
+const isOptionGroup = (key: string) => key === 'tracks' || key === 'inner';
+
+function unownedOptions(
+  live: Record<string, unknown>,
+  declared: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(live).flatMap(([key, value]) => {
+      if (!Object.hasOwn(declared, key)) return [[key, value]];
+      const before = declared[key];
+      if (!isOptionGroup(key) || !isRecord(value) || !isRecord(before)) return [];
+      const remaining = unownedOptions(value, before);
+      return Object.keys(remaining).length > 0 ? [[key, remaining]] : [];
+    }),
+  );
+}
+
+function preserveOptions(
+  from: Record<string, unknown>,
+  to: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(from).map(([key, value]) => {
+      if (!Object.hasOwn(to, key)) return [key, value];
+      const existing = to[key];
+      return [
+        key,
+        isOptionGroup(key) && isRecord(value) && isRecord(existing)
+          ? { ...value, ...existing }
+          : existing,
+      ];
+    }),
+  );
+}
+
+/** Carry live options to the scope the strategy will actually read after reconciliation. */
+function reconcileOptions(
+  next: unknown,
+  prev: unknown,
+  current: unknown,
+  innerOptions: ReconcileInnerOptions | undefined,
+): unknown {
+  if ((next !== undefined && !isRecord(next)) || (prev !== undefined && !isRecord(prev)))
+    return next;
+  if (!isRecord(current)) return configPatch(next, prev, current);
+  next ??= {};
+  const before = prev ?? {};
+  const nextInner = isRecord(next.inner) ? next.inner : undefined;
+  const beforeInner = isRecord(before.inner) ? before.inner : undefined;
+  const currentInner = isRecord(current.inner) ? current.inner : {};
+  const flatKey = (key: string) =>
+    key !== 'inner' && (innerOptions?.mode !== 'flat' || innerOptions.keys.has(key));
+  if (beforeInner && !nextInner) {
+    const remaining = unownedOptions(currentInner, beforeInner);
+    if (innerOptions?.mode === 'nested' || innerOptions?.mode === 'shared') {
+      return {
+        ...configPatch(next, before, current),
+        inner: Object.keys(remaining).length === 0 ? undefined : remaining,
+      };
+    }
+    const moved = preserveOptions(
+      Object.fromEntries(Object.entries(remaining).filter(([key]) => flatKey(key))),
+      current,
+    );
+    return {
+      ...moved,
+      ...configPatch(next, before, { ...current, ...moved }),
+      inner: undefined,
+    };
+  }
+  if (nextInner && !beforeInner && innerOptions?.mode === 'flat') {
+    const moved = Object.fromEntries(
+      Object.entries(unownedOptions(current, before)).filter(([key]) => flatKey(key)),
+    );
+    const inner = { ...currentInner, ...preserveOptions(moved, currentInner) };
+    const updated = configPatch(next, before, { ...current, inner });
+    return {
+      ...updated,
+      ...Object.fromEntries(
+        Object.keys(moved)
+          .filter((key) => !Object.hasOwn(next, key))
+          .map((key) => [key, undefined]),
+      ),
+    };
+  }
+  return configPatch(next, prev, current);
+}
+
 /** The patch that takes `prev` to `next`: each key whose declared value
  *  changed, plus `undefined` for one `prev` named and `next` dropped. */
-function configPatch(next: unknown, prev: unknown, current?: unknown): unknown {
-  if ((prev !== undefined && !isRecord(prev)) || (next !== undefined && !isRecord(next)))
-    return next;
+function configPatch(
+  next: Record<string, unknown> | undefined,
+  prev: Record<string, unknown> | undefined,
+  current?: unknown,
+): Record<string, unknown> {
   const before = prev ?? {};
   const declared = next ?? {};
   const patch: Record<string, unknown> = Object.create(null);
@@ -127,13 +243,8 @@ function configPatch(next: unknown, prev: unknown, current?: unknown): unknown {
     const value = Object.hasOwn(declared, key) ? declared[key] : undefined;
     if (Object.hasOwn(before, key) && sameConfig(value, before[key])) continue;
     const live = isRecord(current) ? current[key] : undefined;
-    if (key === 'inner' && value === undefined && Object.hasOwn(before, key)) {
-      // A remaining inner bag would still override the new flat declaration.
-      patch.inner = undefined;
-      continue;
-    }
     if (
-      (key === 'tracks' || key === 'inner') &&
+      isOptionGroup(key) &&
       (value === undefined || isRecord(value)) &&
       (isRecord(live) || isRecord(before[key]))
     ) {
@@ -143,31 +254,10 @@ function configPatch(next: unknown, prev: unknown, current?: unknown): unknown {
         isRecord(live) ? live : undefined,
       );
       const changes = configPatch(value, isRecord(before[key]) ? before[key] : {}, live);
-      if (isRecord(changes)) {
-        for (const [field, entry] of Object.entries(changes)) {
-          if (entry === undefined) delete edited[field];
-          else edited[field] = entry;
-        }
-      }
-      patch[key] = value === undefined && Object.keys(edited).length === 0 ? undefined : edited;
+      const merged = mergeConfigRecord(edited, changes);
+      patch[key] = value === undefined && Object.keys(merged).length === 0 ? undefined : merged;
     } else {
       patch[key] = value;
-    }
-  }
-  if (Object.hasOwn(patch, 'inner') && patch.inner === undefined && isRecord(current)) {
-    const previousInner = Object.hasOwn(before, 'inner') ? before.inner : undefined;
-    const liveInner = Object.hasOwn(current, 'inner') ? current.inner : undefined;
-    if (isRecord(liveInner)) {
-      for (const [field, value] of Object.entries(liveInner)) {
-        if (
-          field !== 'inner' &&
-          !(isRecord(previousInner) && Object.hasOwn(previousInner, field)) &&
-          !Object.hasOwn(declared, field) &&
-          !Object.hasOwn(current, field)
-        ) {
-          patch[field] = value;
-        }
-      }
     }
   }
   return patch;

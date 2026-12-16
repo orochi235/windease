@@ -190,9 +190,10 @@ export function checkReparentPolicy(
   acceptPolicy: AcceptPolicy | undefined,
 ): boolean {
   const container = world.store.getNodeTruth(parent)?.container;
+  const withinParent = world.store.getNodeTruth(source)?.membership?.parentId === parent;
   return (
     container !== undefined &&
-    checkTargetPolicy(world, source, parent, container, false, acceptPolicy, {
+    checkTargetPolicy(world, source, parent, container, withinParent, acceptPolicy, {
       targetId: parent,
       orderIndex: at,
     })
