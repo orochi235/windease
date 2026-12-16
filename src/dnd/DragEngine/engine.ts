@@ -35,6 +35,7 @@ export class DragEngine {
   private active: DragState | null = null;
   private gesture: Gesture<DropCandidate> | null = null;
   private inFlight: CollapseDrag | null = null;
+  private readonly wrapperIds = new Map<'stack' | 'split', NodeId>();
   private readonly listeners = new Set<Listener>();
   private readonly dropTargets = new Map<NodeId, DropTarget>();
   private offeredTarget: DropTarget | undefined;
@@ -82,6 +83,13 @@ export class DragEngine {
       newStackConfig: options.stackConfig,
       readTearSize: () => this.readTearSize?.(),
       readCollapseDrag: () => this.inFlight,
+      readWrapperId: (kind) => {
+        const reserved = this.wrapperIds.get(kind);
+        if (reserved !== undefined && !store.getNodeTruth(reserved)) return reserved;
+        const id = kind === 'stack' ? this.makers.makeStackId() : this.makers.makeSplitId();
+        this.wrapperIds.set(kind, id);
+        return id;
+      },
       topmost: options.topmost,
     };
     this.makers = {
@@ -451,6 +459,7 @@ export class DragEngine {
   private clear(): void {
     this.samples.clear();
     this.world.rejectTraces.clear();
+    this.wrapperIds.clear();
     this.refreshGeometry = false;
     this.unbindSource?.();
     this.unbindSource = undefined;

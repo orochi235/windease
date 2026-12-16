@@ -25,7 +25,7 @@ export interface PlacementProjection {
 
 /** The visible children in the order and placement the committed drop would use. */
 export function prospectiveItems(
-  world: Pick<DropWorld, 'store' | 'naturalSizeOf' | 'getStrategy'>,
+  world: Pick<DropWorld, 'store' | 'naturalSizeOf' | 'getStrategy' | 'readWrapperId'>,
   targetId: NodeId,
   draggingId: NodeId,
   drop?: DropCandidate,
@@ -131,7 +131,7 @@ export function prospectiveItems(
 /** Use the actual wrapper's slot and placement while keeping its onto-id as
  * the stable identifier for policies that run before a wrapper id exists. */
 function projectedWrapItems(
-  world: Pick<DropWorld, 'store' | 'naturalSizeOf'>,
+  world: Pick<DropWorld, 'store' | 'naturalSizeOf' | 'readWrapperId'>,
   original: NodeId[],
   source: NodeId,
   onto: NodeId,
@@ -150,7 +150,16 @@ function projectedWrapItems(
   const items: AcceptItem[] = [];
   for (const [index, id] of order.entries()) {
     if (id === onto) {
-      const floating = floatWrapProjection(store, onto);
+      const readWrapperId = world.readWrapperId;
+      const floating = floatWrapProjection(
+        store,
+        onto,
+        readWrapperId && (() => readWrapperId(intent.kind)),
+      );
+      for (const [key, value] of Object.entries(floating?.patch ?? {})) {
+        if (value === undefined) delete inherited[key];
+        else inherited[key] = value;
+      }
       const measured = floating?.size;
       applyFloatWrapperRecord(inherited, floating?.recordKey, floating?.wrapperRecord);
       const baseHints = replacementSizingHints(target);

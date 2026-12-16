@@ -623,7 +623,7 @@ export function applyFloatWrapperRecord(
 }
 
 /** The outer placement and size adjustments shared with drag acceptance. */
-export function floatWrapProjection(store: Store, ontoId: NodeId) {
+export function floatWrapProjection(store: Store, ontoId: NodeId, getWrapperId?: () => NodeId) {
   const pane = store.getNodeTruth(ontoId);
   const context = floatContext(store, ontoId);
   const hook = context?.strategy.float;
@@ -642,23 +642,59 @@ export function floatWrapProjection(store: Store, ontoId: NodeId) {
   if (hook.replace) {
     return {
       ...record,
-      size: explicit || hook.floats?.(incumbent, options) ? wrapSize(incumbent) : undefined,
+      size:
+        explicit || (hook.floats?.(incumbent, options) ?? true) ? wrapSize(incumbent) : undefined,
+      patch: undefined,
     };
   }
-  let size = explicit ? wrapSize(incumbent) : undefined;
-  if (!size && viewport && hook.release && (explicit || hook.keys.length === 0)) {
-    const items = projectFloatItems(store, store.getChildrenTruth(parent.id), (id) =>
-      natural?.get(id),
-    );
-    const state = containerStateFor(store, parent.id, strategy, { items, options });
-    if (explicit || hook.release({ id: ontoId, state }) !== state) {
-      size = wrapSize(
-        incumbent,
-        strategy.layout({ items, options, container: viewport, state }).placements.get(ontoId),
-      );
-    }
-  }
-  return { ...record, size };
+  const items = projectFloatItems(store, store.getChildrenTruth(parent.id), (id) =>
+    natural?.get(id),
+  );
+  const state = containerStateFor(store, parent.id, strategy, { items, options });
+  const slot = prepareFloatSlot(strategy, hook, ontoId, viewport, items, options, state, explicit);
+  return {
+    ...record,
+    size: explicit || slot?.position ? wrapSize(incumbent, slot?.position) : undefined,
+    patch:
+      slot?.position && getWrapperId ? slot.place(getWrapperId(), state)?.placement : undefined,
+  };
+}
+
+/** The location and placement of an incumbent handled through release and place. */
+function prepareFloatSlot(
+  strategy: AnyStrategy,
+  hook: NonNullable<AnyStrategy['float']>,
+  ontoId: NodeId,
+  viewport: Size | undefined,
+  items: LayoutItem[],
+  options: Record<string, unknown>,
+  seeded: unknown,
+  explicit: boolean,
+) {
+  const release = hook.release?.bind(hook);
+  if (!viewport || hook.replace || !release || (!explicit && hook.keys.length > 0)) return;
+  const released = release({ id: ontoId, state: seeded });
+  if (!explicit && released === seeded) return;
+  const locate = (state: unknown) =>
+    strategy.layout({ items, options, container: viewport, state }).placements.get(ontoId);
+  const position = locate(seeded);
+  if (!position) return;
+  const residents = items.filter((item) => item.id !== ontoId);
+  return {
+    position,
+    place(wrapperId: NodeId, state: unknown) {
+      const at = state === seeded ? position : locate(state);
+      if (!at) return;
+      return hook.place({
+        id: wrapperId,
+        at,
+        state: state === seeded ? released : release({ id: ontoId, state }),
+        options,
+        items: residents,
+        container: viewport,
+      });
+    },
+  };
 }
 
 function wrapDock(store: Store, id: NodeId, clearSplitSizes: boolean) {
@@ -712,45 +748,26 @@ export function prepareFloatWrap(
     const previous = store.getContainerState(parent.id);
     const seeded = containerStateFor(store, parent.id, strategy, { items, options });
     const hasFloat = carriesFloat(hook.keys, placement);
-    // A hook with no placement keys can signal ownership solely through release.
-    const released =
-      !hook.replace && hook.release && (hasFloat || hook.keys.length === 0)
-        ? { state: hook.release({ id: ontoId, state: seeded }) }
-        : undefined;
-    const locate = (state: unknown) =>
-      viewport
-        ? strategy.layout({ items, options, container: viewport, state }).placements.get(ontoId)
-        : undefined;
-    const initialPosition =
-      released && (hasFloat || released.state !== seeded) ? locate(seeded) : undefined;
-    const moveSlot = (
-      state: unknown,
-    ):
-      | {
-          placement?: Record<string, unknown>;
-          state?: unknown;
-        }
-      | undefined => {
+    const slot = prepareFloatSlot(
+      strategy,
+      hook,
+      ontoId,
+      viewport,
+      items,
+      options,
+      seeded,
+      hasFloat,
+    );
+    const moveSlot = (state: unknown) => {
       if (hook.replace) {
         const next = hook.replace({ id: wrapperId, incumbent, state, options });
-        return next === undefined ? undefined : { state: next };
+        return next === undefined ? undefined : { state: next, placement: undefined };
       }
-      if (!initialPosition || !hook.release) return undefined;
-      const position = state === seeded ? initialPosition : locate(state);
-      if (!position) return undefined;
-      const remaining = state === seeded ? released?.state : hook.release({ id: ontoId, state });
-      return hook.place({
-        id: wrapperId,
-        at: position,
-        state: remaining,
-        options,
-        items: items.filter((item) => item.id !== ontoId),
-        ...(viewport ? { container: viewport } : {}),
-      });
+      return slot?.place(wrapperId, state);
     };
     const next = moveSlot(seeded);
     if (hasFloat || next !== undefined) {
-      size = wrapSize(incumbent, initialPosition);
+      size = wrapSize(incumbent, slot?.position);
       wrapperRecord = replacementFloatRecord(store, pane, strategy, incumbent);
       if (next) {
         if (next.placement) store.assertPlacementPatch(ontoId, next.placement, { force: true });

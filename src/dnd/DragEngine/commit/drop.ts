@@ -41,7 +41,13 @@ export function commitDrop(
   live: () => boolean,
 ): void {
   const { store } = world;
-  const admit = () => live() && checkAccept(world, draggingId, hover) && live();
+  let wrapperId: NodeId | undefined;
+  const admit = () => {
+    if (!live()) return false;
+    const id = wrapperId;
+    const current = id === undefined ? world : { ...world, readWrapperId: () => id };
+    return checkAccept(current, draggingId, hover) && live();
+  };
   if (hover.tear) {
     if (hover.cursor) dropTear(world, draggingId, hover.targetId, hover.cursor, live);
     return;
@@ -78,21 +84,22 @@ export function commitDrop(
       }
       return;
     }
-    const stackId = newStack ? makers.makeStackId() : parent;
-    dropStack(store, draggingId, ontoId, stackId, world.newStackConfig, from, admit);
+    wrapperId = world.readWrapperId?.('stack') ?? makers.makeStackId();
+    dropStack(store, draggingId, ontoId, wrapperId, world.newStackConfig, from, admit);
     return;
   }
   if (hover.intent?.kind === 'split') {
     const { ontoId, edge, axis } = hover.intent;
     const parent = store.getNodeTruth(ontoId as NodeId)?.membership?.parentId;
     if (parent === undefined) return;
+    wrapperId = world.readWrapperId?.('split') ?? makers.makeSplitId();
     dropSplit(store, {
       draggingId,
       targetId: parent,
       ontoId: ontoId as NodeId,
       axis,
       edge,
-      id: makers.makeSplitId(),
+      id: wrapperId,
       wrapId: () => makers.makeStackId(),
       splitConfig: makers.splitConfig,
       from: () => splitDockingFrom(world, draggingId, parent),

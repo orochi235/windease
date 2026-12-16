@@ -199,5 +199,6 @@ export interface DropWorld {
   readonly newStackConfig: Record<string, unknown> | undefined;
   readonly readTearSize: () => Size | undefined;
   readonly readCollapseDrag?: () => CollapseDrag | null;
+  readonly readWrapperId?: (kind: 'stack' | 'split') => NodeId;
   readonly topmost?: DragEngineOptions['topmost'];
 }

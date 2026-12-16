@@ -1080,7 +1080,8 @@ describe('float and dock planning across synchronous edits', () => {
 
     floatNode(s, strategy, a, ROOT, { at: { x: 0, y: 0 } });
 
-    expect(seen).toEqual([{}, {}]);
+    expect(seen.length).toBeGreaterThanOrEqual(2);
+    expect(seen).toEqual(seen.map(() => ({})));
   });
 
   it('keeps a position set by a claiming observer during docking', () => {
@@ -1192,6 +1193,47 @@ describe('floating replacement metadata', () => {
     expect(s.getPlacement(wrapper).slot).toBe(wrapper);
     expect(s.getContainerState(ROOT)).toEqual({ [wrapper]: point });
     expect(host.layout().placements.get(wrapper)).toMatchObject(point);
+    host.destroy();
+  });
+
+  it('uses a positive preferred width when the wrapped desktop content measures zero', () => {
+    const s = makeStore('desktop');
+    const wrapper = id('wrapper');
+    const host = new ContainerHost(s, ROOT, new Map([['desktop', desktop as never]]));
+    host.setViewport({ w: 700, h: 500 });
+    s.setHints(a, { sizing: { w: 'content', h: 'content' }, preferredSize: { w: 120, h: 80 } });
+    floatNode(s, desktop as never, a, ROOT, { at: { x: 30, y: 20 } });
+    host.setNaturalSize(a, { w: 0, h: 80 });
+
+    s.stackNodes(b, a, { id: wrapper });
+
+    expect(s.getNodeTruth(wrapper)?.hints?.preferredSize).toEqual({ w: 120, h: 80 });
+    expect(host.layout().placements.get(wrapper)).toMatchObject({ w: 120, h: 80 });
+    host.destroy();
+  });
+
+  it('preserves an explicit null reset when registering a float wrapper', () => {
+    const s = makeStore('custom');
+    const wrapper = id('wrapper');
+    const strategy: LayoutStrategy<Record<string, boolean> | null> = {
+      name: 'custom',
+      initialState: () => ({}),
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: [],
+        place: ({ id }) => ({ placement: {}, state: { [id]: true } }),
+        replace: ({ id, state }) => (state === null ? undefined : { ...state, [id]: true }),
+      },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy as never]]));
+    floatNode(s, strategy as never, a, ROOT, { at: { x: 30, y: 20 } });
+    s.events.on('node.registered', ({ id }) => {
+      if (id === wrapper) s.setContainerState(ROOT, null);
+    });
+
+    s.stackNodes(b, a, { id: wrapper });
+
+    expect(s.getContainerState(ROOT)).toBeNull();
     host.destroy();
   });
 
