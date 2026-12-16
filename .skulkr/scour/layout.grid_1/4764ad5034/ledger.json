@@ -121,6 +121,61 @@
    "at": "2026-12-16T01:51:29.816Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.4299343,
+   "minutes": 2.3220666666666663,
+   "at": "2026-12-16T03:15:17.309Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.3646034,
+   "minutes": 1.7997666666666667,
+   "at": "2026-12-16T03:17:06.341Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3697207,
+   "minutes": 2.03335,
+   "at": "2026-12-16T03:19:09.071Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.4475053,
+   "minutes": 2.346033333333333,
+   "at": "2026-12-16T03:21:31.358Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4003397,
+   "minutes": 2.2152333333333334,
+   "at": "2026-12-16T03:23:45.187Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -1683,6 +1738,324 @@
      10
     ]
    }
+  },
+  {
+   "id": "D65",
+   "claim": "Hover acceptance enumerates every cell in explicit spans, so the capacity check's cost grows with span area on a hot path",
+   "where": "src/layout/grid/dims.ts:104 (requestedArea)",
+   "severity": "medium",
+   "scenario": "Drag onto a grid capped at 24 columns and 40 rows with one explicitly positioned dashboard pane spanning 24 columns and 30 rows. Each acceptance check builds and inserts 720 coordinate strings for that pane alone. The hover gate must run in O(items), independent of pane area.",
+   "fix": [
+    "src/layout/grid/dims.ts"
+   ],
+   "size": "design",
+   "cause": "cell-by-cell collision check in the hover approximation",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Fit orientation picks smaller cells when spans fragment a row",
+   "where": "src/layout/grid/dims.ts:147 (fittedCols)",
+   "severity": "medium",
+   "scenario": "In a 400×300 viewport with orientation 'fit', four flowing panes each span two columns. The area estimate predicts three rows at three columns and ties that candidate with four columns, so it picks three. The actual packing has four rows at three columns, with 75px as the shorter cell side. Four columns pack into two rows and give a 100px shorter side.",
+   "fix": [
+    "src/layout/grid/dims.ts",
+    "src/layout/grid/tiling.ts"
+   ],
+   "size": "design",
+   "cause": "scoring area-derived rows instead of packed rows",
+   "confidence": "sure",
+   "recurs": "D58",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "An overlapping span can turn a zero-extent collapse into a visible pane",
+   "where": "src/layout/grid/axis.ts:166 (heldTracks)",
+   "severity": "medium",
+   "scenario": "In a three-column grid with gap -20, an empty pane occupying columns 0 and 1 asks to collapse to extent 0, and an open pane occupies column 2 in the same row. The column hold divides 20px between the first two columns to offset the negative gap, leaving 10px tracks at x=0 and x=-10. The drawn span covers 20px and counts as leading overflow, although the policy asked it to take no width.",
+   "fix": [
+    "src/layout/grid/axis.ts"
+   ],
+   "size": "function",
+   "cause": "collapse uses signed track arithmetic for a span measured by its outer bounds",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "Unplaced mode keeps rows that extend above the viewport",
+   "where": "src/layout/grid/geometry.ts:149 (gridGeometry)",
+   "severity": "medium",
+   "scenario": "Give two panes one column, pixel row tracks [30, 100], a -60px gap, a 100px-high viewport, and overflowMode 'unplaced'. The second row starts at -30 and ends at 70. The row-fit test only checks the far edge and accepts both rows. The second pane is placed above the viewport and layout reports top overflow even though the first row alone fits and unplaced mode should withhold the second.",
+   "fix": [
+    "src/layout/grid/geometry.ts"
+   ],
+   "size": "function",
+   "cause": "row culling ignores the leading bound",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "Overlapping pixel rows make sparse-grid culling scan quadratic in row count",
+   "where": "src/layout/grid/geometry.ts:164 (gridGeometry)",
+   "severity": "medium",
+   "scenario": "Take the supported sparse-grid case from overflow.test.ts with an explicit pane at row 10000, use cell.h 24, gap -1, and retain the 240px viewport and 'unplaced' mode. With the test's collapsed rail at row 0, each descending prefix rebuilds the held-axis arrays and then scans its row bounds. Almost 10000 prefixes are measured to keep about ten rows, doing tens of millions of track visits on one layout.",
+   "fix": [
+    "src/layout/grid/geometry.ts",
+    "src/layout/grid/axis.ts"
+   ],
+   "size": "design",
+   "cause": "rebuilding and rescanning every negative-gap prefix",
+   "confidence": "sure",
+   "recurs": "D64",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Exact-fit fractional rows can be visible but refuse cell drops",
+   "where": "src/layout/grid/geometry.ts:214 (gridGeometry)",
+   "severity": "low",
+   "scenario": "Use two columns, five ordinary panes, a fixed row height of 26.69px, an 80.07px-high viewport, and overflowMode 'unplaced'. Layout draws all three rows using its fit tolerance. The independently computed pixel row cap floors 80.07 / 26.69 to 2, so cellAt refuses an incoming pane over the empty second column of the visible third row even though it fits.",
+   "fix": [
+    "src/layout/grid/geometry.ts"
+   ],
+   "size": "line",
+   "cause": "pixel row cap uses a stricter rounding rule than layout",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "Compact grids give a later pin the last item slot based on its row",
+   "where": "src/layout/grid/cells.ts:192 (compactCells)",
+   "severity": "medium",
+   "scenario": "In a two-column compact grid with maxItems: 1, pin the first child at index 0 with an explicit cell at column 0, row 5, and the second at index 1 with a cell at column 1, row 0. Their claims do not collide. The compact pass admits the later pin because its stated row sorts first. The count cap should admit the earlier pin and let gravity choose where it lands.",
+   "size": "function",
+   "cause": "gravity order determines admission among pins",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "Center alignment ignores the leading edge of overlapping tracks",
+   "where": "src/layout/grid/geometry.ts:57 (alignment)",
+   "severity": "low",
+   "scenario": "Put one item on each of two pixel columns sized 30px and 100px, in a 200px container with gap -60 and justify 'center'. Their combined bounds before alignment are -30 through 70. The 65px offset places the bounds at 35 through 135, leaving margins of 35px and 65px. Centering should leave 50px at each edge. The same calculation serves row alignment.",
+   "size": "function",
+   "cause": "trailing coordinate used as occupied extent",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "A compact grid refuses a drop beside a pane it already had to unplace",
+   "where": "src/layout/grid/dims.ts:226 (fitsCapacity)",
+   "severity": "medium",
+   "scenario": "In a two-column compact grid capped at two rows, give two explicit panes column 0 and a two-row span each. The first fills column 0 and the second is already unplaced. Drag a one-cell pane into the empty column 1. Admission counts five cells and rejects the drop, even though layout can keep the first pane and place the arrival beside it without displacing anything on screen.",
+   "size": "design",
+   "cause": "compact capacity counts explicit spans already excluded by gravity",
+   "confidence": "sure",
+   "recurs": "D41",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   },
+   "fix": [
+    "src/layout/grid/dims.ts",
+    "src/layout/grid/strategy.ts"
+   ]
+  },
+  {
+   "id": "D74",
+   "claim": "Even spacing leaves unequal outer margins when pixel tracks overlap",
+   "where": "src/layout/grid/geometry.ts:60 (alignment)",
+   "severity": "low",
+   "scenario": "Place two children on pixel columns [100, 30] in a 130px container with gap -60 and justify evenly. The first column determines the group's rightmost edge, but the 30px of slack is divided into three 10px parts as if spreading the inner gap also moved that edge. The result has a 10px left margin and a 20px right margin. Equal distribution needs to account for which track actually sets the edge after spacing. The same error affects row alignment.",
+   "fix": [
+    "src/layout/grid/geometry.ts"
+   ],
+   "size": "function",
+   "cause": "evenly assumes the rightmost edge advances with every gap",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "Compact packing leaves a capacity slot empty after a pinned span fails to fit",
+   "where": "src/layout/grid/cells.ts:115 (reserveCells)",
+   "severity": "medium",
+   "scenario": "In a three-column, two-row compact grid with maxItems 3, give A and B explicit cells at (0,0) and (1,0), then add two flowing pins spanning 3×2 and 3×1. Configure the columns through tracks.cols so rows stays active. A reserves the one initial explicit slot, the 3×2 pin cannot fit, and the 3×1 pin takes row 1. The retry sets the column skyline below that flowing pin and rejects B, even though B fits beside A in row 0 and all three panes fit.",
+   "fix": [
+    "src/layout/grid/cells.ts"
+   ],
+   "size": "function",
+   "cause": "explicit reservation retry uses the skyline of already-flowed panes",
+   "confidence": "sure",
+   "recurs": "D24",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "A fill grid reports scroll overflow when every cell was rejected",
+   "where": "src/layout/grid/geometry.ts:275 (gridGeometry)",
+   "severity": "low",
+   "scenario": "Give a default-fill grid cols 2, maxRows 1 and a fixed 100px cell height in a 50px-high viewport. Its sole child requests explicit row 1, so the grid places nothing. The fallback row nevertheless reports 50px of bottom overflow. A host sizing scroll content from that result gives the user a scroll range for a grid with no placed panes.",
+   "fix": [
+    "src/layout/grid/tiling.ts",
+    "src/layout/grid/geometry.ts"
+   ],
+   "size": "function",
+   "cause": "fallback row counted as occupied extent",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "A span resize can shrink the span when the pointer moves right from the visible handle",
+   "where": "src/layout/grid/layout.ts:101 (layoutGrid)",
+   "severity": "low",
+   "scenario": "In a resizable four-column grid with 20px fixed cell widths and gap -30, start with a single pane spanning the first two columns. Layout draws the handle at x=20, the right edge of the union. Dispatch scores the current span as ending at x=30 and a one-column span at x=20. Moving the pointer right by 1px from the handle shrinks the pane, even though the drawn edge already sits next to the pointer.",
+   "fix": [
+    "src/layout/grid/resize.ts"
+   ],
+   "size": "line",
+   "cause": "resize snap uses first track start plus union width instead of union end",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1761,7 +2134,7 @@
   "lines": 1386
  },
  "lines": 987,
- "reviewAt": "383f94f39678933929e2691019dedce61472e220",
+ "reviewAt": "d41dbad093bb6c22357ddd6f1cfe43c5dd4df6ec",
  "fixMoves": [
   {
    "run": 70,
@@ -1783,6 +2156,13 @@
    "from": "f360fa51c9b75f5abb70960502ab68a2c1f8efa2",
    "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
    "changed": true
+  },
+  {
+   "run": 236,
+   "after": 10,
+   "from": "383f94f39678933929e2691019dedce61472e220",
+   "to": "ddcb3dd430c1896b0a42c8ce932eccff35f28c8e",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1794,6 +2174,24 @@
    "from": "088f76e6989076b6db8f9b9e749fa9f8e6fad05e",
    "to": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
    "changed": true
+  },
+  {
+   "id": "D44",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "ddcb3dd430c1896b0a42c8ce932eccff35f28c8e",
+   "to": "2a94c62853228f1f5a760cca78f2d7e5a21f44e9",
+   "changed": false
+  },
+  {
+   "id": "D47",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "2a94c62853228f1f5a760cca78f2d7e5a21f44e9",
+   "to": "2a94c62853228f1f5a760cca78f2d7e5a21f44e9",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1802,6 +2200,12 @@
    "from": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
    "to": "383f94f39678933929e2691019dedce61472e220",
    "kept": 0.987
+  },
+  {
+   "after": 10,
+   "from": "2a94c62853228f1f5a760cca78f2d7e5a21f44e9",
+   "to": "d41dbad093bb6c22357ddd6f1cfe43c5dd4df6ec",
+   "kept": 1
   }
  ]
 }

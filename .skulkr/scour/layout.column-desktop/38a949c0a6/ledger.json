@@ -4,10 +4,10 @@
  "files": [
   "src/layout/capacity.ts",
   "src/layout/cell-packer.ts",
+  "src/layout/channel-rects.ts",
   "src/layout/column.ts",
   "src/layout/config-check.ts",
-  "src/layout/desktop-controls.ts",
-  "src/layout/desktop.ts"
+  "src/layout/desktop-controls.ts"
  ],
  "occasions": [
   {
@@ -305,6 +305,61 @@
    "at": "2026-12-15T05:26:12.996Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.5578463,
+   "minutes": 3.5618,
+   "at": "2026-12-16T01:21:31.526Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.388474,
+   "minutes": 3.2004333333333337,
+   "at": "2026-12-16T01:24:53.267Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.43578120000000004,
+   "minutes": 4.2736,
+   "at": "2026-12-16T01:29:20.819Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.4466679,
+   "minutes": 4.037316666666666,
+   "at": "2026-12-16T01:33:33.513Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.5041673,
+   "minutes": 3.64195,
+   "at": "2026-12-16T01:37:21.998Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -410,7 +465,12 @@
     20,
     22,
     24,
-    25
+    25,
+    28,
+    29,
+    30,
+    31,
+    32
    ],
    "sources": {
     "codex": [
@@ -425,7 +485,12 @@
      20,
      22,
      24,
-     25
+     25,
+     28,
+     29,
+     30,
+     31,
+     32
     ]
    },
    "fix": [
@@ -2112,12 +2177,281 @@
      27
     ]
    }
+  },
+  {
+   "id": "D73",
+   "claim": "Mirroring corrupts rectangles that share a channel key",
+   "where": "src/layout/channel-rects.ts:34 (mapChannelRects)",
+   "severity": "low",
+   "scenario": "A custom icon strategy follows the documented rectangle-channel API and encodes two left-aligned rectangles using a shared x key, with widths 20 and 60. In a 200-pixel-wide right-origin desktop, they need x coordinates 180 and 140. Both transformed rectangles write the same key, so definition order decides which rectangle is misplaced.",
+   "fix": [
+    "src/layout-types.ts",
+    "README.md",
+    "src/layout/warp.ts"
+   ],
+   "size": "design",
+   "cause": "the schema permits shared coordinates that diverge under a transform",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30,
+     31,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Geometric containment forces unrelated channel rectangles to move together under tilt",
+   "where": "src/layout/channel-rects.ts:20 (mapChannelRects)",
+   "severity": "low",
+   "scenario": "A custom map strategy reports a large region rectangle and an independently projected marker rectangle inside it using the documented channelRects API. Under tilt, the marker is scaled and positioned in the region's projected frame instead of being projected at its own near-edge depth. Moving the marker just outside the region switches the mapping and makes it jump. The rectangle declarations carry no attachment relationship.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/layout/stack.ts",
+    "src/layout/warp.ts"
+   ],
+   "size": "design",
+   "cause": "containment is treated as an explicit frame relationship",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "A literal flat key can capture a nested strategy's conflict",
+   "where": "src/layout/config-check.ts:202 (hasValidValue)",
+   "severity": "low",
+   "scenario": "A custom strategy declares numeric keys cols, columnWidth and a literal inner.cols, with cols and columnWidth exclusive. Wrap it in desktopStrategy and set only inner: { cols: 2, columnWidth: 80 }. The forwarded conflict names inner.cols and inner.columnWidth. The merged schema also has the literal flat inner.cols, so validation reads the absent flat key and misses the conflict inside the bag that the strategy actually reads.",
+   "fix": [
+    "src/layout/inner-config.ts"
+   ],
+   "size": "design",
+   "cause": "literal keys and forwarded nested paths share one string representation",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "Column accepts an incomplete pocket configuration and silently disables pocketing",
+   "where": "src/layout/column.ts:79 (columnStrategy.configSpec)",
+   "severity": "low",
+   "scenario": "A host sets pocket: { w: 40 } while updating the options for a masonry board, or supplies pocket: { w: 40, h: 0 }. Both configurations pass the checker, but packPocketSize requires two positive dimensions and silently runs the ordinary column pass. The spec should diagnose the supplied pocket as incomplete or unusable.",
+   "fix": [
+    "src/layout/config-check.ts"
+   ],
+   "size": "design",
+   "cause": "nested pocket fields are optional and accept all finite numbers",
+   "confidence": "sure",
+   "recurs": "D44",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    30
+   ],
+   "sources": {
+    "codex": [
+     28,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "A window's zoom button stays actionable under a resize lock",
+   "where": "src/layout/desktop-controls.ts:151 (controlBox)",
+   "severity": "low",
+   "scenario": "A desktop uses controls: ['close', 'zoom'] and the host applies lock.resize to one window. The zoom button remains in keyboard navigation and is announced as actionable, but dispatchControl discards its clicks. Zoom changes the pane's size, so it should participate in the documented filtering of affordances whose affected pane is resize-locked.",
+   "size": "line",
+   "cause": "zoom control omits its resize target",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "Ordinary placement data partially matching the zoom record shape can crash zoom controls",
+   "where": "src/layout/desktop-controls.ts:125 (zoomOf)",
+   "severity": "low",
+   "scenario": "An app stores its own zoom history in the extensible placement bag, such as zoomRecord: { wrote: { x: 0, y: 0 } } for a pan-only view. When the node moves into a desktop, its placement carries over. With x: 0, y: 0, a stored size and an enabled zoom control, zoomOf reaches sameSize and dereferences the absent wrote.size during layout. A record with a matching wrote rectangle and missing prior can similarly throw when restoring. Treat unrelated or incomplete records as inactive.",
+   "size": "function",
+   "cause": "zoom state is trusted after checking only for wrote",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "Resizing a window to its supported minimum size can drop every title control",
+   "where": "src/layout/desktop-controls.ts:215 (controlAffordances)",
+   "severity": "low",
+   "scenario": "Use controls: ['close'], resizable: ['w', 'e'], edgeSize: 20 and no title drag. Resize a window without minSize to its supported minimum width of 40. Both side handles are 20 pixels wide and span the title band, so controlAffordances reserves the entire width and drops the close box. Its north-edge fallback gives no relief. Keep control access when allocating handles at the minimum, as the draggable path already does by narrowing the side handles.",
+   "fix": [
+    "src/layout/desktop/layout.ts",
+    "src/layout/desktop/resize.ts"
+   ],
+   "size": "design",
+   "cause": "control layout has no fallback for two side handles consuming the band",
+   "confidence": "sure",
+   "recurs": "D52",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    31
+   ],
+   "sources": {
+    "codex": [
+     28,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "With two stacked flat desktop wrappers, a flat option is not checked against the innermost schema, hiding its mismatch",
+   "where": "src/layout/config-check.ts:245 (registerSharedFlatFields)",
+   "severity": "medium",
+   "scenario": "The checker flags overflowMode: 'clip' passed flat to desktopStrategy(columnStrategy), because column receives the setting but only understands 'scroll' and 'unplaced'. Add a second flat desktop wrapper with desktopStrategy(desktopStrategy(columnStrategy)). Both desktops share the same overflowMode descriptor, so the outer wrapper registers no extra check and diagnostics go quiet, though column still receives and ignores 'clip'.",
+   "fix": [
+    "src/layout/inner-config.ts",
+    "src/layout/warp.ts"
+   ],
+   "size": "design",
+   "cause": "comparing only the immediate merged field drops transitive flat schemas",
+   "confidence": "sure",
+   "recurs": "D71",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30,
+     31,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "Options inherited through the prototype still affect layout, but the conflict checks skip them, so conflicts among them are never reported",
+   "where": "src/layout/config-check.ts:195 (hasValidValue), src/layout/config-check.ts:292 (checkKeys)",
+   "severity": "low",
+   "scenario": "Set desktop's nested column options to an instance with an inherited `get cols() { return 3; }` and an own `columnWidth = 100` field. The nested options bag is accepted, and column uses the getter's count and ignores columnWidth. The checker returns no mutual-exclusion warning because it only recognizes own properties; the equivalent plain options literal is diagnosed.",
+   "size": "function",
+   "cause": "option presence is tested differently from how nested strategies read options",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "A class-backed inner options bag can switch the layout to another branch, yet the conflict warning for that switch is never raised",
+   "where": "src/layout/config-check.ts:204 (hasValidValue)",
+   "severity": "low",
+   "scenario": "Pass `{ inner: new Columns() }` to `desktopStrategy(columnStrategy)`, where `Columns` initializes `columnWidth = 100` and exposes a computed `get cols() { return 3; }`. The desktop forwards the option bag and column uses three columns, silently ignoring the specified width. The checker misses the mutual exclusion because the getter lives on the prototype. The layout and its diagnostic should agree about which declared options are present.",
+   "fix": [
+    "src/layout/inner-config.ts"
+   ],
+   "size": "design",
+   "cause": "Conflict validation requires own properties while the wrapped layout reads inherited values.",
+   "confidence": "sure",
+   "recurs": "D64",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "An invalid control entry suppresses the diagnostic that the minimize shorthand is ignored",
+   "where": "src/layout/config-check.ts:224 (hasValidValue)",
+   "severity": "low",
+   "scenario": "While adding controls to a desktop with `minimizable: true`, set `controls: ['close', 'minimise']`. The checker reports the misspelled control but leaves the shorthand apparently effective. Layout filters out the misspelling, uses the explicit list and removes the existing minimize button. The precedence check should recognize an active list even when some entries generate their own diagnostics.",
+   "fix": [
+    "src/layout/desktop-controls.ts"
+   ],
+   "size": "design",
+   "cause": "conflict activation requires every list entry to validate",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1642,
- "reviewAt": "4c20232d00e6bdbbcf0d5ed6b1d947b0ef65bd73",
+ "reviewAt": "383f94f39678933929e2691019dedce61472e220",
  "fixMoves": [
   {
    "run": 10,
@@ -2180,6 +2514,13 @@
    "after": 27,
    "from": "ce970170cc69d10ff499e9dd4aff738304b41268",
    "to": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
+   "changed": true
+  },
+  {
+   "run": 197,
+   "after": 27,
+   "from": "4c20232d00e6bdbbcf0d5ed6b1d947b0ef65bd73",
+   "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
    "changed": true
   }
  ],
@@ -2255,6 +2596,16 @@
    "from": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
    "to": "4c20232d00e6bdbbcf0d5ed6b1d947b0ef65bd73",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 27,
+   "from": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "to": "383f94f39678933929e2691019dedce61472e220",
+   "kept": 1,
+   "gained": 1,
+   "lost": 1
   }
  ]
 }
