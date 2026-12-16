@@ -145,7 +145,9 @@ export function dispatchGrid({
   const existing =
     store.getNodeTruth?.(childId)?.membership?.placement.span ?? placementOf(drawn).span;
   const item =
-    existing === placementOf(drawn).span ? drawn : withPlacement(drawn, { span: existing });
+    existing === undefined || existing === placementOf(drawn).span
+      ? drawn
+      : withPlacement(drawn, { span: existing });
   const live = item === drawn ? items : items.map((pane) => (pane === drawn ? item : pane));
   const geom = gridGeometry(live, container, cfg);
   const cell = geom.cells.get(childId);
