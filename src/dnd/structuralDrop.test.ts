@@ -168,6 +168,29 @@ describe('dropSplit under drop.wrap', () => {
     expect(store.getNodeTruth(id('w1'))).toBeUndefined();
   });
 
+  it('keeps a split bound to the parent admitted before the wrapper ID callback', () => {
+    const store = buildStore(wrap);
+    store.updateContainerConfig(id('other'), { accepts: false });
+    dropSplit(store, {
+      draggingId: id('p'),
+      targetId: id('z'),
+      ontoId: id('sa'),
+      axis: 'y',
+      edge: 'end',
+      id: id('split'),
+      wrapId: () => {
+        store.moveNode(id('sa'), id('other'));
+        return id('wrapper');
+      },
+      splitConfig: undefined,
+    });
+
+    expect(store.getParentTruth(id('sa'))?.id).toBe(id('other'));
+    expect(store.getParentTruth(id('p'))?.id).toBe(id('other'));
+    expect(store.getNodeTruth(id('split'))).toBeUndefined();
+    expect(store.getNodeTruth(id('wrapper'))).toBeUndefined();
+  });
+
   it('refuses the split if a transaction observer claims its inner wrapper ID', () => {
     const s = buildStore(wrap);
     s.events.on('transaction.begin', ({ label }) => {
