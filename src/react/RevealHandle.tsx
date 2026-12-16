@@ -71,7 +71,7 @@ function revealAndFocus(
   show();
   if (
     store.getNodeTruth(id)?.lifecycle.state !== 'visible' ||
-    (binding &&
+    ((binding || !workspace) &&
       store.getNode(id)?.lifecycle.state === 'visible' &&
       focusRevealed(store, id, binding)) ||
     !view
