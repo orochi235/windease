@@ -79,6 +79,8 @@ function Tab({
       role="tab"
       className="xd-tab__label"
       data-testid={`tab-${id}`}
+      id={`xd-tab-${id}`}
+      aria-controls={`xd-panel-${id}`}
       aria-selected={active}
       aria-keyshortcuts={tearable ? undefined : 'Delete'}
       tabIndex={active ? 0 : -1}
@@ -167,7 +169,8 @@ function TabStrip({ node }: { node: Node }) {
               aria-label={`Close ${tab.title}`}
               onClick={(event) => {
                 const button = event.currentTarget;
-                focusAfterClose.current = button.ownerDocument.activeElement === button;
+                focusAfterClose.current =
+                  button.parentElement?.contains(button.ownerDocument.activeElement) ?? false;
                 store.unregisterNode(tab.id);
               }}
             >
@@ -213,7 +216,15 @@ const chrome: ChromeMap = {
     placementOf(node).floating === true ? (
       <FloatingTab node={node} />
     ) : (
-      <div className={withMetaClass('xd-page', node)} data-testid={`page-${node.id}`}>
+      <div
+        className={withMetaClass('xd-page', node)}
+        data-testid={`page-${node.id}`}
+        id={`xd-panel-${node.id}`}
+        role="tabpanel"
+        aria-labelledby={`xd-tab-${node.id}`}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: The active panel has no focusable descendants.
+        tabIndex={0}
+      >
         {titleOf(node)}
       </div>
     ),
@@ -237,13 +248,34 @@ const chrome: ChromeMap = {
   ),
 };
 
-function Readout({ rootId, top }: { rootId: NodeId; top: NodeId | null }) {
+interface DesktopFront {
+  window: NodeId | null;
+  palette: NodeId | null;
+}
+
+const EMPTY_FRONT: DesktopFront = { window: null, palette: null };
+
+function Readout({
+  rootId,
+  front,
+  stack,
+}: {
+  rootId: NodeId;
+  front: DesktopFront;
+  stack: boolean;
+}) {
   const children = useChildren(rootId);
   const floating = children.filter((c) => placementOf(c).floating === true).map((c) => c.id);
   return (
     <dl className="xd-readout">
-      <dt>Top window</dt>
-      <dd data-testid="xd-top">{top ?? ''}</dd>
+      <dt>{stack ? 'Active tab' : 'Top window'}</dt>
+      <dd data-testid="xd-top">{front.window ?? ''}</dd>
+      {front.palette ? (
+        <>
+          <dt>Always on top</dt>
+          <dd data-testid="xd-top-layer">{front.palette}</dd>
+        </>
+      ) : null}
       <dt>Floating</dt>
       <dd data-testid="xd-floating">{floating.join(' ')}</dd>
     </dl>
@@ -255,16 +287,27 @@ function ReportTopWindow({
   report,
 }: {
   placements: OverlayContext['placements'];
-  report: (top: NodeId | null) => void;
+  report: (front: DesktopFront) => void;
 }) {
+  const store = useStore();
   let top: NodeId | null = null;
-  let depth = 0;
+  let palette: NodeId | null = null;
+  let depth = -Infinity;
+  let paletteDepth = -Infinity;
   for (const [id, rect] of placements) {
-    if (rect.z <= depth) continue;
-    top = id;
-    depth = rect.z;
+    const node = store.getNode(id);
+    if (node?.kind === 'icon' || placementOf(node).icon === true) continue;
+    if (placementOf(node).layer === 'top') {
+      if (rect.z > paletteDepth) {
+        palette = id;
+        paletteDepth = rect.z;
+      }
+    } else if (rect.z > depth) {
+      top = id;
+      depth = rect.z;
+    }
   }
-  React.useLayoutEffect(() => report(top), [report, top]);
+  React.useLayoutEffect(() => report({ window: top, palette }), [report, top, palette]);
   return null;
 }
 
@@ -282,7 +325,7 @@ function RootFrame({ rootId, children }: { rootId: NodeId; children: ReactNode }
 
 function PresetView({ preset }: { preset: Preset }) {
   const store = useMemo(() => presetToStore(preset), [preset]);
-  const [top, setTop] = React.useState<NodeId | null>(null);
+  const [front, setFront] = React.useState<DesktopFront>(EMPTY_FRONT);
   const rootId = asNodeId(preset.mechanics.id);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const shadeFromTitle = (e: MouseEvent<HTMLDivElement>) => {
@@ -319,7 +362,7 @@ function PresetView({ preset }: { preset: Preset }) {
               viewport={preset.viewport}
               affordances={true}
               overlay={({ placements }) => (
-                <ReportTopWindow placements={placements} report={setTop} />
+                <ReportTopWindow placements={placements} report={setFront} />
               )}
               settleMs={0}
               className={zoneClass}
@@ -327,7 +370,7 @@ function PresetView({ preset }: { preset: Preset }) {
             />
           </RootFrame>
         </div>
-        <Readout rootId={rootId} top={top} />
+        <Readout rootId={rootId} front={front} stack={preset.mechanics.strategy === 'stack'} />
         <PresetCode preset={preset} />
       </DragProvider>
     </Provider>

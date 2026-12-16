@@ -327,12 +327,26 @@ test.describe('firefox tabs reorder by drag', () => {
 test.describe('firefox with 100 tabs', () => {
   test('click moves selection from the current tab', async ({ page }) => {
     await openPreset(page, 'firefox-100-tabs');
-    const initial = page.getByRole('button', { name: 'Tab 5', exact: true });
-    const clicked = page.getByRole('button', { name: 'Tab 1', exact: true });
-    await expect(initial).toHaveAttribute('aria-pressed', 'true');
+    const initial = page.getByRole('tab', { name: 'Tab 5', exact: true });
+    const clicked = page.getByRole('tab', { name: 'Tab 1', exact: true });
+    await expect(initial).toHaveAttribute('aria-selected', 'true');
     await clicked.click();
-    await expect(clicked).toHaveAttribute('aria-pressed', 'true');
-    await expect(initial).toHaveAttribute('aria-pressed', 'false');
+    await expect(clicked).toHaveAttribute('aria-selected', 'true');
+    await expect(initial).toHaveAttribute('aria-selected', 'false');
+  });
+
+  test('uses one tab stop and moves Firefox selection with the tab keys', async ({ page }) => {
+    await openPreset(page, 'firefox-100-tabs');
+    const strip = page.getByRole('tablist', { name: 'Firefox tabs' });
+    await expect(strip.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
+    await strip.getByRole('tab', { selected: true }).press('End');
+    const last = strip.getByRole('tab', { selected: true });
+    await expect(last).toBeFocused();
+    await expect(last).toHaveText('Tab 97');
+    await last.press('Home');
+    await expect(strip.getByRole('tab', { selected: true })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(strip.locator(':focus')).toHaveCount(0);
   });
 
   test('the tab run overflows into a scrolling frame, and the last tab scrolls into view', async ({

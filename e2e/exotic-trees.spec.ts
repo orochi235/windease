@@ -74,6 +74,11 @@ test.describe('exotic trees', () => {
     await expect(preview).toBeFocused();
     await expect(preview).toHaveAttribute('aria-selected', 'true');
     await expect(chat).toHaveAttribute('tabindex', '-1');
+    await page.keyboard.press('Tab');
+    const panel = page.getByRole('tabpanel', { name: 'Preview' });
+    await expect(panel).toBeFocused();
+    await expect(preview).toHaveAttribute('aria-controls', (await panel.getAttribute('id'))!);
+    await preview.focus();
     await page.keyboard.press('Home');
     await expect(chat).toBeFocused();
     await expect(chat).toHaveAttribute('aria-selected', 'true');
@@ -125,6 +130,42 @@ test.describe('exotic trees', () => {
       'true',
     );
   });
+  test('a short Sway workspace fits every reserved stacked tab', async ({ page }) => {
+    await openStory(page, SWAY);
+    const stack = page.locator('.xt-stack').filter({ has: page.getByTestId('xt-tab-irssi') });
+    for (const source of ['nvim', 'shell']) {
+      const target = await settledBox(stack);
+      await drag(page, source, { x: target.x + target.w / 2, y: target.y + target.h * 0.7 });
+      await expect(stack.getByTestId(`xt-tab-${source}`)).toHaveAttribute('aria-selected', 'true');
+    }
+    await page.locator('.xt-frame').evaluate((element) => {
+      element.style.width = '250px';
+    });
+    const strip = stack.getByRole('tablist');
+    await expect(strip.getByRole('tab')).toHaveCount(5);
+    await expect
+      .poll(async () => {
+        const frame = await boxOf(stack);
+        const last = await boxOf(strip.getByRole('tab').last());
+        return last.y + last.h - frame.y - frame.h;
+      })
+      .toBeLessThanOrEqual(1);
+  });
+
+  test('the selected tab also names its panel when the content is a split group', async ({
+    page,
+  }) => {
+    await openStory(page, SWAY);
+    const strip = page
+      .getByRole('tablist')
+      .filter({ has: page.getByRole('tab', { name: 'Firefox', exact: true }) });
+    const groupTab = strip.getByRole('tab').last();
+    await groupTab.click();
+    const panel = page.getByRole('tabpanel').filter({ has: page.getByTestId('xt-pane-devtools') });
+    await expect(panel).toHaveAttribute('id', (await groupTab.getAttribute('aria-controls'))!);
+    await expect(panel).toHaveAttribute('aria-labelledby', (await groupTab.getAttribute('id'))!);
+  });
+
   test('a shared pane from a horizontal split fills a tabbed container', async ({ page }) => {
     await openStory(page, SWAY);
     const tabs = await settledBox(group(page, 'tabbed-0-2'));
