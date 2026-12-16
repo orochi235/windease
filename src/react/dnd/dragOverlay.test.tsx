@@ -244,6 +244,55 @@ describe('DragProvider overlay', () => {
     expect(overlay.getAttribute('data-rejected')).toBe('true');
   });
 
+  it('keeps a concurrent touch drag from changing the mouse drag cursor', async () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const mouseSource = asNodeId('mouse-source');
+    const touchSource = asNodeId('touch-source');
+    const reject = asNodeId('reject');
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ id: reject, container: { strategyId: 'strip', config: {} } }));
+    for (const id of [mouseSource, touchSource]) {
+      store.registerNode(createNode({ id, parentId: parent }));
+      store.showNode(id);
+    }
+    let mouse!: ReturnType<typeof useDragController>;
+    let touch!: ReturnType<typeof useDragController>;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider>
+          <ControllerHandle
+            onReady={(value) => {
+              mouse = value;
+            }}
+          />
+        </DragProvider>
+        <DragProvider>
+          <ControllerHandle
+            onReady={(value) => {
+              touch = value;
+            }}
+          />
+          <TgtBox nodeId={reject} acceptPolicy={() => false} />
+        </DragProvider>
+      </Provider>,
+    );
+    await act(async () => {
+      expect(mouse.tryBegin(mouseSource, { pointerId: 1, pointerType: 'mouse' })).toBe(true);
+      expect(touch.tryBegin(touchSource, { pointerId: 2, pointerType: 'touch' })).toBe(true);
+      touch.updateHoverByPoint(10, 10);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const target = getByTestId(reject);
+    expect(touch.state()?.hover?.accepted).toBe(false);
+    expect(getComputedStyle(target).cursor).toBe('grabbing');
+
+    act(() => touch.cancel());
+    expect(getComputedStyle(target).cursor).toBe('grabbing');
+    act(() => mouse.cancel());
+    expect(getComputedStyle(target).cursor).not.toBe('grabbing');
+  });
+
   it('accepts a custom dragOverlay renderer', async () => {
     const store = new Store();
     store.registerNode(

@@ -148,14 +148,15 @@ function DragOverlayPortal({
   const node = useNode(state.draggingId);
   const cursor = state.cursor;
   const rejected = state.hover?.accepted === false;
+  const pointerType = controller.dragPointerType;
   const target = documentForDrag(controller) ?? (typeof document === 'undefined' ? null : document);
   useLayoutEffect(() => {
-    if (render !== defaultDragOverlay || !target?.head) return;
+    if (render !== defaultDragOverlay || pointerType === 'touch' || !target?.head) return;
     const cursor = target.createElement('style');
     cursor.textContent = `* { cursor: ${rejected ? 'not-allowed' : 'grabbing'} !important; }`;
     target.head.append(cursor);
     return () => cursor.remove();
-  }, [render, rejected, target]);
+  }, [render, rejected, pointerType, target]);
   const mount = useOverlayMount(target);
   const overlay = render({
     draggingId: state.draggingId,
