@@ -59,6 +59,26 @@ describe('ContainerHost insertion previews', () => {
     h.destroy();
   });
 
+  it('refreshes the layout when a caller reuses the insertion request', () => {
+    const store = new Store();
+    store.registerNode(
+      createNode({ id: ROOT, container: { strategyId: 'grid', config: { cols: 2 } } }),
+    );
+    pane(store, OTHER, ROOT);
+    registerOutside(store);
+    const h = host(store);
+    const request = { insertId: PANE, insertIndex: 0, cursor: { x: 0, y: 0 } };
+    h.setPreview(request);
+    const before = h.layout();
+    expect(before.placements.get(PANE)!.x).toBeLessThan(before.placements.get(OTHER)!.x);
+
+    request.insertIndex = 1;
+    h.setPreview(request);
+    const after = h.layout();
+    expect(after.placements.get(PANE)!.x).toBeGreaterThan(after.placements.get(OTHER)!.x);
+    h.destroy();
+  });
+
   it('collapses the grid row of a retained group that departure empties', () => {
     const store = new Store({ collapsePolicy: collapse() });
     store.registerNode(

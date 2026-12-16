@@ -256,6 +256,39 @@ describe('ContainerHost pointer input', () => {
     }
   });
 
+  it('tracks reflow that moves the element without resizing it', () => {
+    const { host: h } = host();
+    let frame: FrameRequestCallback | undefined;
+    let x = 30;
+    const cancelAnimationFrame = vi.fn();
+    const win = Object.assign(new EventTarget(), {
+      HTMLElement: EventTarget,
+      getComputedStyle: () => ({ width: '200px', height: '100px', boxSizing: 'border-box' }),
+      requestAnimationFrame: (callback: FrameRequestCallback) => {
+        frame = callback;
+        return 1;
+      },
+      cancelAnimationFrame,
+    });
+    const el = Object.assign(new EventTarget(), {
+      ownerDocument: Object.assign(new EventTarget(), { defaultView: win }),
+      offsetWidth: 200,
+      offsetHeight: 100,
+      getBoundingClientRect: () => ({ x, y: 20, left: x, top: 20, width: 200, height: 100 }),
+    });
+    const off = h.observePointer(el as unknown as Element);
+    el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY: 40 }));
+    frame?.(0);
+    expect(seen(h)).toMatchObject({ x: 20, y: 20 });
+
+    x = 10;
+    frame?.(16);
+    expect(seen(h)).toMatchObject({ x: 40, y: 20 });
+    off();
+    expect(cancelAnimationFrame).toHaveBeenCalledWith(1);
+    h.destroy();
+  });
+
   it('goes absent again when the pointer leaves', () => {
     const { host: h } = host();
     h.setPointer({ x: 40, y: 12 });
