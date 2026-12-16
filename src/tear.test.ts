@@ -893,11 +893,17 @@ describe('float and dock planning across synchronous edits', () => {
     },
   );
 
-  it('skips float metadata after a reorder listener moves the pane away', () => {
+  it('finishes the same-parent float when a reorder listener attempts a nested move', () => {
     const s = makeStore();
     s.moveNode(a, ROOT, 0);
+    const failures: unknown[] = [];
     s.events.on('node.reordered', ({ id }) => {
-      if (id === a) s.moveNode(a, STACK);
+      if (id !== a) return;
+      try {
+        s.moveNode(a, STACK);
+      } catch (error) {
+        failures.push(error);
+      }
     });
 
     floatNode(s, floating as never, a, ROOT, {
@@ -905,10 +911,10 @@ describe('float and dock planning across synchronous edits', () => {
       size: { w: 300, h: 200 },
     });
 
-    expect(s.getParentTruth(a)?.id).toBe(STACK);
-    expect(s.getPlacement(a)).toEqual({});
-    expect(s.getContainerState(ROOT)).toBeUndefined();
-    expect(s.getNodeTruth(a)?.hints?.preferredSize).toBeUndefined();
+    expect(failures).toEqual([expect.objectContaining({ code: 'structural-reentrancy' })]);
+    expect(s.getParentTruth(a)?.id).toBe(ROOT);
+    expect(s.getContainerState(ROOT)).toMatchObject({ at: { [a]: { x: 100, y: 20 } } });
+    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual({ w: 300, h: 200 });
   });
 
   it('uses the live page count when a releasing listener updates the pager', () => {
