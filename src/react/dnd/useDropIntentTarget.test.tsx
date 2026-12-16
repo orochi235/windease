@@ -766,6 +766,86 @@ it.each([
   },
 );
 
+it.each([
+  {
+    name: 'a full-width heading',
+    css: { display: 'grid', gridTemplateRows: '80px 100px', gridTemplateColumns: '150px 150px' },
+    boxes: [
+      [0, 0, 300, 80],
+      [0, 80, 150, 100],
+      [150, 80, 150, 100],
+    ],
+    point: [155, 120],
+    index: 2,
+  },
+  {
+    name: 'a multirow occupant',
+    css: { display: 'grid', gridTemplateRows: '100px 100px', gridTemplateColumns: '150px 150px' },
+    boxes: [
+      [0, 0, 150, 200],
+      [150, 0, 150, 100],
+      [150, 100, 150, 100],
+    ],
+    point: [155, 120],
+    index: 2,
+  },
+  {
+    name: 'two aligned cards in one row',
+    css: { display: 'grid', gridTemplateRows: '120px 80px', gridTemplateColumns: '150px 150px' },
+    boxes: [
+      [0, 0, 150, 30],
+      [150, 90, 150, 30],
+      [0, 120, 150, 80],
+    ],
+    point: [260, 10],
+    index: 2,
+  },
+  {
+    name: 'an auto-aligned card on a wrapped line',
+    css: { display: 'flex', flexWrap: 'wrap', columnGap: '40px' },
+    boxes: [
+      [0, 0, 60, 50],
+      [100, 0, 70, 50],
+      [200, 80, 100, 50],
+    ],
+    point: [25, 100],
+    index: 2,
+  },
+])('preserves the flow seam around $name', async ({ css, boxes, point, index }) => {
+  const store = storeWithNodes();
+  store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
+  store.showNode(THIRD);
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          preview={false}
+          retarget={false}
+          observe={() => {}}
+          flow="inferred"
+          measureThird
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  Object.assign(target.style, css);
+  bounds(getByTestId('inner'), 0, 300, 200);
+  bounds(target, 0, 300, 200);
+  for (const [i, id] of ['header', 'body', 'third'].entries()) {
+    getByTestId(id).getBoundingClientRect = () => new DOMRect(...boxes[i]!);
+  }
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(controller, point[0]!, point[1]!);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index });
+});
+
 it('groups wrapping flex items on one line despite disjoint cross-axis boxes', async () => {
   const store = storeWithNodes();
   store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
@@ -804,6 +884,12 @@ it('groups wrapping flex items on one line despite disjoint cross-axis boxes', a
 it.each([
   { cssScale: '-1 1', point: { x: 2, y: 30 }, expected: { kind: 'insert', index: 2 } },
   {
+    cssScale: '-1 1',
+    custom: true,
+    point: { x: 2, y: 30 },
+    expected: { kind: 'insert', index: 2 },
+  },
+  {
     cssScale: '1 -1',
     point: { x: 55, y: 5 },
     expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'end' },
@@ -812,7 +898,7 @@ it.each([
     cssScale: '1 -1',
     custom: true,
     point: { x: 55, y: 5 },
-    expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'end' },
+    expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'start' },
   },
 ])(
   'uses layout direction for a $cssScale reflection (custom $custom)',
@@ -832,8 +918,8 @@ it.each([
             useBuiltin={!custom}
             {...(custom
               ? {
-                  resolve: ({ rects, point, axis }: DropIntentContext) =>
-                    resolveDropIntent(rects, point, axis, { split: true }),
+                  resolve: ({ rects, point, axis, descending }: DropIntentContext) =>
+                    resolveDropIntent(rects, point, axis, { split: true, descending }),
                 }
               : {})}
             splitOnDrop

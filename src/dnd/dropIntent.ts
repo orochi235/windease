@@ -54,17 +54,14 @@ export function resolveDropIntent(
     bottom: rect.y + rect.h,
   }));
   const main = cursor[axis];
-  const insert = (): DropIntent => ({
-    kind: 'insert',
-    index: options.descending
-      ? (() => {
-          const index = rects.findIndex(
-            ({ rect }) => main > rect[axis] + (axis === 'x' ? rect.w : rect.h) / 2,
-          );
-          return index < 0 ? rects.length : index;
-        })()
-      : insertionIndexByMidpoint(bounds, main, axis),
-  });
+  const insert = (): DropIntent => {
+    if (!options.descending)
+      return { kind: 'insert', index: insertionIndexByMidpoint(bounds, main, axis) };
+    const index = rects.findIndex(
+      ({ rect }) => main > rect[axis] + (axis === 'x' ? rect.w : rect.h) / 2,
+    );
+    return { kind: 'insert', index: index < 0 ? rects.length : index };
+  };
 
   if (!options.stack && !options.split) return insert();
 
