@@ -31,7 +31,11 @@ import {
   layoutContentPointIn,
   layoutOrigin,
 } from '../view-dom.js';
-import { canCommitWorkspaceBury, canCommitWorkspaceReveal } from '../workspace.js';
+import {
+  canCommitWorkspaceBury,
+  canCommitWorkspaceReveal,
+  workspaceAffordanceClip,
+} from '../workspace.js';
 import { buryArmed } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
 import { GeometryConcealed } from './focus/useGeometrySource.js';
@@ -348,35 +352,6 @@ function sameRects(
   return true;
 }
 
-function affordanceClip(
-  affordance: WorkspaceLayout['affordances'][number],
-  rects: ReadonlyMap<NodeId, MeasuredRoot>,
-): Box | undefined {
-  if (affordance.reveal) {
-    const seam = affordance.meta as WorkspaceSeam | undefined;
-    if (!seam) return undefined;
-    const anchor = affordance.reveal.id === seam.before ? seam.after : seam.before;
-    return rects.get(anchor)?.clip;
-  }
-  const [first, second] = (affordance.affects ?? []).map((id) => rects.get(id as NodeId)?.clip);
-  if (!first || !second) return first ?? second;
-  const clip = clipBox(first, second);
-  // Separate clips may meet exactly at the seam. Keep the resize band on
-  // both sides of that shared edge while constraining its cross-axis extent.
-  const horizontal = affordance.kind === 'resize-x';
-  const start = horizontal ? 'x' : 'y';
-  const length = horizontal ? 'w' : 'h';
-  const firstEnd = first[start] + first[length];
-  const secondEnd = second[start] + second[length];
-  if (first[length] === 0 || second[length] === 0 || clip[length] > 0) return clip;
-  const shared = Math.max(first[start], second[start]);
-  if (shared !== Math.min(firstEnd, secondEnd)) return clip;
-  const center = affordance.rect[start] + affordance.rect[length] / 2;
-  if (Math.abs(shared - center) > 0.5) return clip;
-  const min = Math.min(first[start], second[start]);
-  return { ...clip, [start]: min, [length]: Math.max(firstEnd, secondEnd) - min };
-}
-
 /** Everything `arrangeWorkspace` reads off the store for `ids`, as a string a
  *  `useSyncExternalStore` snapshot can compare. */
 function arrangementKey(store: Store, ids: readonly NodeId[]): string {
@@ -479,17 +454,16 @@ export function Workspace({
     () => arrangeWorkspace(input),
     [store, roots, seams, rects, clips, zoom, seamSize, buryThreshold, key],
   );
-  const visibleAffordances = useMemo(
-    () =>
-      layout.affordances.flatMap((affordance) => {
-        const clip = affordanceClip(affordance, rects);
-        const rect = clip ? clipBox(affordance.rect, clip) : affordance.rect;
-        return rect.w > 0 && rect.h > 0 ? [{ ...affordance, rect }] : [];
-      }),
-    [layout.affordances, rects],
-  );
   const clipHitArea = (affordance: WorkspaceLayout['affordances'][number], hit: Rect): Rect => {
-    const clip = affordanceClip(affordance, rects);
+    const seam = affordance.meta as WorkspaceSeam | undefined;
+    const clip =
+      seam &&
+      workspaceAffordanceClip(
+        input,
+        seam,
+        affordance.rect,
+        affordance.reveal?.id as NodeId | undefined,
+      );
     return clip ? clipBox(hit, clip) : hit;
   };
   const zoomId = [...layout.roots].find(([, root]) => root.state === 'zoomed')?.[0];
@@ -623,7 +597,7 @@ export function Workspace({
             {children}
             <AffordanceLayer
               render={affordances}
-              affordances={visibleAffordances}
+              affordances={layout.affordances}
               clipHitArea={clipHitArea}
               dispatch={dispatch}
               store={store}

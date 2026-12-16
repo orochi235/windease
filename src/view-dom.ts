@@ -98,15 +98,21 @@ function measuredScale(el: Element, matrix?: LinearTransform): AxisScale {
   const r = box.getBoundingClientRect();
   const transform = matrix ?? linearTransform(box);
   const aligned = transform.b === 0 && transform.c === 0;
-  const x = ow > 0 && r.width > 0 ? ((aligned && transform.a < 0 ? -1 : 1) * r.width) / ow : 1;
-  const y = oh > 0 && r.height > 0 ? ((aligned && transform.d < 0 ? -1 : 1) * r.height) / oh : 1;
+  const scale = (layout: number, screen: number, gain: number) =>
+    layout > 0 && screen > 0
+      ? ((aligned && gain < 0 ? -1 : 1) * screen) / layout
+      : aligned
+        ? gain || 1
+        : 1;
+  const x = scale(ow, r.width, transform.a);
+  const y = scale(oh, r.height, transform.d);
   return { x, y };
 }
 
 /**
  * Screen pixels per CSS pixel, with a negative value on a reflected axis.
  * Rotated or skewed elements are outside this mapping. SVG elements use the
- * nearest HTMLElement ancestor. An axis without a layout box returns 1.
+ * nearest HTMLElement ancestor. An unmeasured axis uses its available transform gain.
  */
 export function elementScale(el: Element): AxisScale {
   return measuredScale(el);
@@ -340,6 +346,7 @@ export function layoutContentPointIn(
 
 /** The untransformed content extent, excluding padding, borders and scrollbars. */
 export function contentBoxSize(el: Element): { w: number; h: number } {
+  if (!el.clientWidth && !el.clientHeight && !el.getClientRects().length) return { w: 0, h: 0 };
   const style = el.ownerDocument?.defaultView?.getComputedStyle(el);
   const content = (client: number, declared: string, padding: string[], border: string[]) => {
     const pad = padding.reduce((sum, side) => sum + (pixels(side) || 0), 0);
@@ -440,7 +447,17 @@ export function contentRectMapper(el: Element) {
       // The outer bounds retain the center of the affine-transformed box.
       const dx = rect.x + rect.width / 2 - frame.x;
       const dy = rect.y + rect.height / 2 - frame.y;
-      const { w, h } = borderBoxSize(child);
+      const size = borderBoxSize(child);
+      const node = elementTransform(child, rect);
+      const { w, h } = transformedBounds(
+        {
+          a: inverse.a * node.a + inverse.c * node.b,
+          b: inverse.b * node.a + inverse.d * node.b,
+          c: inverse.a * node.c + inverse.c * node.d,
+          d: inverse.b * node.c + inverse.d * node.d,
+        },
+        { x: 0, y: 0, ...size },
+      );
       return {
         x: inverse.a * dx + inverse.c * dy + offset.x - w / 2,
         y: inverse.b * dx + inverse.d * dy + offset.y - h / 2,
