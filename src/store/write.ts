@@ -40,6 +40,11 @@ export class Journal {
     this.#afterUndo = afterUndo;
   }
 
+  /** Whether a write must be noted: callers check before building an undo, which each write would pay for. */
+  get keeping(): boolean {
+    return this.#mark !== null;
+  }
+
   get size(): number {
     return this.#entries.length;
   }
@@ -119,14 +124,14 @@ export class NodeRanks {
 }
 
 export function writeNode(c: StoreCore, id: NodeId, node: Node): void {
-  noteNode(c, id);
+  if (c.journal.keeping) noteNode(c, id);
   c.ranks.add(id);
   truthOf(c).nodes.set(id, node);
 }
 
 export function removeNode(c: StoreCore, id: NodeId): void {
   if (!c.nodes.has(id)) return;
-  noteNode(c, id);
+  if (c.journal.keeping) noteNode(c, id);
   c.ranks.delete(id);
   truthOf(c).nodes.delete(id);
 }
@@ -210,12 +215,14 @@ export function noteMachine<S extends string, E extends string>(
 }
 
 function writeEntry<V>(c: StoreCore, map: Map<NodeId, V>, id: NodeId, value: V | undefined): void {
-  const prior = map.get(id);
-  if (prior === undefined && value === undefined) return;
-  const put = (next: V | undefined) => {
-    if (next === undefined) map.delete(id);
-    else map.set(id, next);
-  };
-  c.journal.note(map, id, () => put(prior));
-  put(value);
+  if (c.journal.keeping) {
+    const prior = map.get(id);
+    c.journal.note(map, id, () => putEntry(map, id, prior));
+  }
+  putEntry(map, id, value);
+}
+
+function putEntry<V>(map: Map<NodeId, V>, id: NodeId, value: V | undefined): void {
+  if (value === undefined) map.delete(id);
+  else map.set(id, value);
 }

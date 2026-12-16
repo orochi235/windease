@@ -87,7 +87,17 @@ export function tick(c: StoreCore, now: number): boolean {
     // The first tick establishes the epoch, so a turn registered between
     // frames still gets its whole duration.
     const passed = t.lastTick === undefined ? 0 : Math.max(0, now - t.lastTick);
-    writeTurn(c, id, { ...t, elapsed: t.elapsed + passed, lastTick: now });
+    // Spelled out: this runs per turn per frame, where a spread is measurably slower.
+    writeTurn(c, id, {
+      run: t.run,
+      from: t.from,
+      committed: t.committed,
+      to: t.to,
+      ms: t.ms,
+      ease: t.ease,
+      lastTick: now,
+      elapsed: t.elapsed + passed,
+    });
     // Easing can tick the same store again. The busy turn takes the newer
     // timestamp without recursively entering its easing callback.
     if (!busyRuns.has(t.run)) sampleTurn(c, id, t.run);
