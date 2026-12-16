@@ -81,12 +81,13 @@ function succeedFocus(
   }
   // The policy can move focus itself, including a nested ancestor departure.
   if (c.focusedId !== from) return false;
-  if (
+  const keepPrevious = () =>
     reason === 'hidden' &&
-    (c.nodes.get(scope)?.lifecycle.state !== 'hidden' || !isWithin(store, from, scope))
-  ) {
-    return false;
-  }
+    (c.nodes.get(scope)?.lifecycle.state === 'visible' ||
+      !isWithin(store, from, departure.departing)) &&
+    isFocusable(store, from) &&
+    isShownInAncestors(store, from);
+  if (keepPrevious()) return false;
   if (
     chosen != null &&
     (isWithin(store, chosen, departure.departing) || !isShownSuccessor(store, chosen, departure))
@@ -96,15 +97,7 @@ function succeedFocus(
   }
   let candidate = chosen === undefined ? choose() : chosen;
   store.blurAll();
-  if (
-    reason === 'hidden' &&
-    (c.nodes.get(scope)?.lifecycle.state === 'visible' ||
-      !isWithin(store, from, departure.departing)) &&
-    isFocusable(store, from) &&
-    isShownInAncestors(store, from)
-  ) {
-    return true;
-  }
+  if (c.focusedId === null && keepPrevious()) return true;
   // A blur listener may invalidate the candidate while leaving another pane
   // available. Only an explicit refusal prevents choosing a fallback.
   const usable = (id: NodeId | null): id is NodeId =>
@@ -115,20 +108,26 @@ function succeedFocus(
   const attempted = new Set<NodeId>();
   while (c.focusedId === null && usable(candidate) && !attempted.has(candidate)) {
     attempted.add(candidate);
-    focusNode(c, candidate, departure);
+    focusNode(c, candidate, departure, () => !keepPrevious());
+    if (c.focusedId === null && keepPrevious()) return true;
     // The raise transaction can decline a candidate that its begin listener
     // just hid. Re-run selection against the current tree without reasking
     // the successor policy.
     if (c.focusedId === null) candidate = choose();
   }
   const to = c.focusedId;
+  const departureReason =
+    c.nodes.get(scope)?.lifecycle.state === 'destroyed' ||
+    c.nodes.get(from)?.lifecycle.state === 'destroyed'
+      ? 'destroyed'
+      : reason;
   store.events.emit('focus.successor', {
     from,
     to,
-    reason,
+    reason: departureReason,
     ...(chosen === null && to === null ? { refused: true } : {}),
   });
-  trace('store', `focus successor: ${from} → ${to ?? 'none'} (${reason})`);
+  trace('store', `focus successor: ${from} → ${to ?? 'none'} (${departureReason})`);
   return false;
 }
 
