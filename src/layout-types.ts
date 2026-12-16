@@ -240,6 +240,8 @@ export interface Affordance<TMeta = unknown> {
   seamSlice?: { index: number; count: number };
   /** @internal Displayed edge when different from the edge encoded in a resize id. */
   hitEdge?: string;
+  /** Visual pieces of one control share a single keyboard tab stop. */
+  keyboardGroup?: string;
   cursor?: string;
   /**
    * What the gesture does, as a verb: `'move'`, `'minimize'`. A host composes it

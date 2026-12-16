@@ -30,6 +30,8 @@ section below.
 
 ### Fixed
 
+- Each tilted grid divider has one keyboard tab stop across its visual row segments.
+  Custom affordance renderers receive their segment’s `tabStop` flag.
 - Where two drop targets at the same depth overlap, such as two container
   windows on a desktop, a drop goes to the one drawn on top instead of the one
   registered first. `DragEngineOptions` gains an optional `topmost(ids, point)`

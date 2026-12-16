@@ -1,4 +1,4 @@
-import type { Affordance, LayoutEvent, Rect } from '../../layout-types.js';
+import type { Affordance, LayoutEvent, Rect, StickyInset } from '../../layout-types.js';
 import { type Axis, activeGaps, usedCols } from './axis.js';
 import type { GridConfig, TrackSize } from './config.js';
 import type { GridGeometry } from './geometry.js';
@@ -141,8 +141,12 @@ function fixedTotal(tracks: Track[], held: readonly (number | undefined)[] | und
 /** The flat bands a perspective pass can project separately. */
 export const GRID_SEAM_BANDS = Symbol('gridSeamBands');
 export const GRID_SEAM_NEIGHBORS = Symbol('gridSeamNeighbors');
+export interface GridSeamBand extends Rect {
+  sticky?: StickyInset;
+}
+
 export interface GridSeam extends Affordance {
-  [GRID_SEAM_BANDS]?: Array<Pick<Rect, 'y' | 'h'>>;
+  [GRID_SEAM_BANDS]?: GridSeamBand[];
   [GRID_SEAM_NEIGHBORS]?: string[];
 }
 
@@ -165,10 +169,6 @@ export function trackSeams(
   const lo = across.start(0);
   const extent = Math.max(0, across.length(0, across.count));
   const out: GridSeam[] = [];
-  const bands =
-    axis === 'cols'
-      ? Array.from({ length: across.count }, (_, i) => ({ y: across.start(i), h: across.size(i) }))
-      : undefined;
   for (let i = 0; i < tracks.length; i++) {
     const seam = seamAt(geom, axis, i, pxTotal, cfg);
     if (!seam) continue;
@@ -203,6 +203,15 @@ export function trackSeams(
     const valueMax = seam.shift < 0 && seam.pixelCenterAt ? seam.pixelCenterAt(seam.min) : seam.max;
     const before = new Set(holding[i]);
     const after = new Set(holding[i + 1]);
+    const bands = cols
+      ? Array.from({ length: across.count }, (_, row) => ({
+          x: seam.center - 2,
+          y: across.start(row),
+          z: 0,
+          w: 4,
+          h: across.size(row),
+        }))
+      : undefined;
     out.push({
       ...(bands ? { [GRID_SEAM_BANDS]: bands } : {}),
       [GRID_SEAM_NEIGHBORS]: [...affects].filter((id) => before.has(id) !== after.has(id)),

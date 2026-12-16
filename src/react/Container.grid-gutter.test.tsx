@@ -58,6 +58,36 @@ describe('grid gutters in the React layer', () => {
     expect(position()).toBe(Number(hit.getAttribute('aria-valuemax')));
   });
 
+  it('exposes one keyboard stop for the visual pieces of a tracked divider', () => {
+    const bounds = {
+      orientation: 'horizontal' as const,
+      valueNow: 100,
+      valueMin: 10,
+      valueMax: 200,
+      atMin: false,
+      atMax: false,
+    };
+    const { getAllByRole } = render(
+      <AffordanceLayer
+        render
+        affordances={[0, 1, 2].map((row) => ({
+          id: `track-x-0:row-${row}`,
+          keyboardGroup: 'track-x-0',
+          kind: 'resize-x',
+          rect: { x: 98, y: row * 30, w: 4, h: 30, z: 0 },
+          bounds,
+        }))}
+        dispatch={() => {}}
+        store={new Store()}
+        hitPad={4}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+      />,
+    );
+    expect(getAllByRole('separator').map((element) => element.tabIndex)).toEqual([0, -1, -1]);
+  });
+
   it('reports a frozen gutter pointer relative to the unscrolled track', () => {
     const dispatch = vi.fn();
     const { getByRole } = render(
