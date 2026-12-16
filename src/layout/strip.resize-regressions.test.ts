@@ -758,11 +758,14 @@ describe('strip travel and intrinsic sizing', () => {
 
   it('stops redistribution before the admission gap at a zero share', () => {
     const b = { ...preferred('b', 150), placement: { share: 1 } };
-    const c = { id: 'c', lock: { resize: true } };
+    const c = { id: 'c', lock: { resize: true }, hints: { minSize: { w: 130, h: 0 } } };
     const row = strip([sized('a', 100), b, c], 400, { overflowMode: 'unplaced', fill: true });
     expect([...row.layout.placements.values()].map(({ w }) => w)).toEqual([100, 150, 150]);
-    expect(row.seam?.bounds?.valueMax).toBeCloseTo(100);
-    expect(row.drag(150).writes).toEqual([]);
+    expect(row.seam?.bounds?.valueMax).toBeCloseTo(120);
+    const { layout } = row.drag(150);
+    expect(layout.placements.get('a')?.w).toBeCloseTo(120);
+    expect(layout.placements.get('b')?.w).toBeCloseTo(130);
+    expect(layout.placements.get('c')?.w).toBeCloseTo(150);
   });
 
   it.each([
