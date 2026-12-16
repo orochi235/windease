@@ -75,7 +75,7 @@ function readoutTop({ placements, viewport }: OverlayContext): number {
 
 /** The count readout, and a ↻ on every box the packer turned, read from its
  *  `rotation` channel. */
-function PackOverlay(layout: OverlayContext) {
+function PackOverlay(layout: OverlayContext, columnNotice: string | undefined) {
   const { placements, unplaced, channels } = layout;
   const turned = [...(channels ?? [])].filter(([, c]) => c.rotation === 90);
   return (
@@ -88,20 +88,19 @@ function PackOverlay(layout: OverlayContext) {
             className="pack-demo__turned"
             data-turned={id}
             title="turned a quarter"
-            style={{ left: rect.x, top: rect.y }}
+            style={{ left: rect.x + rect.w, top: rect.y }}
           >
             ↻
           </span>
         ) : null;
       })}
-      <p
-        className="pack-demo__readout"
-        data-testid="pack-readout"
-        style={{ top: readoutTop(layout) }}
-      >
-        {placements.size} placed, {unplaced.length} unplaced
-        {channels ? `, ${turned.length} turned` : ''}
-      </p>
+      <div className="pack-demo__status" style={{ top: readoutTop(layout) }}>
+        <p data-testid="pack-readout">
+          {placements.size} placed, {unplaced.length} unplaced
+          {channels ? `, ${turned.length} turned` : ''}
+        </p>
+        {columnNotice && <p role="status">{columnNotice}</p>}
+      </div>
     </>
   );
 }
@@ -147,7 +146,11 @@ export const PackedBoxes: Story<Args> = ({
 }) => {
   const columnCount =
     strategy === 'column' && columnSizing === 'count'
-      ? Math.min(columnSize, Math.max(1, Math.floor((width + gap) / (1 + gap))))
+      ? Math.min(columnSize, gap > 0 ? Math.max(1, Math.ceil(width / gap)) : columnSize)
+      : undefined;
+  const columnNotice =
+    columnCount !== undefined && columnCount < columnSize
+      ? `Only ${columnCount} of the requested ${columnSize} columns fit at this width and gap.`
       : undefined;
   const store = useMemo(() => {
     const s = new Store();
@@ -227,12 +230,12 @@ export const PackedBoxes: Story<Args> = ({
   return (
     <Provider key={storeKey} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <PackViewport width={width} height={height} chrome={chrome} overlay={PackOverlay} />
-        {columnCount !== undefined && columnCount < columnSize && (
-          <p role="status">
-            Only {columnCount} of the requested {columnSize} columns fit at this width and gap.
-          </p>
-        )}
+        <PackViewport
+          width={width}
+          height={height}
+          chrome={chrome}
+          overlay={(layout) => PackOverlay(layout, columnNotice)}
+        />
       </StrategyRegistryProvider>
     </Provider>
   );
