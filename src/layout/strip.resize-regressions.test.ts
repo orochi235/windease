@@ -795,4 +795,76 @@ describe('strip travel and intrinsic sizing', () => {
     expect([...next.placements.values()].map(({ w }) => w)).toEqual([80, 120]);
     expect(next.affordances[0]?.bounds).toMatchObject({ valueNow: 80, atMin: true });
   });
+
+  it('trades an arrow step with the trailing pane of a full end-aligned scroller', () => {
+    const row = strip([sized('a', 100), sized('b', 100)], 200, {
+      justify: 'end',
+      overflowMode: 'scroll',
+    });
+    expect(row.seam?.bounds).toMatchObject({ valueNow: 100, valueMin: 0 });
+    const { layout } = row.drag(-8);
+    expect(layout.placements.get('a')).toMatchObject({ x: 0, w: 92 });
+    expect(layout.placements.get('b')).toMatchObject({ x: 92, w: 108 });
+    expect(layout.affordances[0]?.bounds?.valueNow).toBe(92);
+  });
+
+  it('withholds an item whose negative gap would push it before the leading edge', () => {
+    const { layout } = strip([sized('a', 20), sized('b', 200)], 200, {
+      gap: -40,
+      overflowMode: 'unplaced',
+    });
+    expect([...layout.placements.keys()]).toEqual(['a']);
+    expect(layout.unplaced).toEqual(['b']);
+    expect(layout.overflow).toBeUndefined();
+  });
+
+  it('admits shared panes without charging their unused preferred extents', () => {
+    const a = { ...preferred('a', 300), placement: { share: 0.5 } };
+    const b = { id: 'b', placement: { share: 0.5 } };
+    const { layout } = strip([a, b], 200, { overflowMode: 'unplaced' });
+    expect([...layout.placements.values()].map(({ w }) => w)).toEqual([100, 100]);
+    expect(layout.unplaced ?? []).toEqual([]);
+  });
+
+  it('omits a configured zero-width pane from headless focus succession', () => {
+    expect(
+      stripStrategy.shownChildren?.({
+        items: [preferred('a', 100), { id: 'b' }],
+        state: undefined,
+        options: { fill: false, defaultItemSize: 0 },
+      }),
+    ).toEqual(['a']);
+  });
+
+  it('preserves an explicitly zero default when assigning the step remainder', () => {
+    const { layout } = strip([sized('a', 24), { id: 'b' }], 200, {
+      fill: false,
+      defaultItemSize: 0,
+      step: 10,
+    });
+    expect([...layout.placements.values()].map(({ w }) => w)).toEqual([24, 0]);
+  });
+
+  it('lets a preferred-size pane carry the remainder before a stored pixel extent', () => {
+    const { layout } = strip([preferred('a', 53), sized('b', 50)], 103, {
+      overflowMode: 'unplaced',
+      step: 10,
+    });
+    expect([...layout.placements.values()].map(({ w }) => w)).toEqual([53, 50]);
+  });
+
+  it('derives a quarter turn from the drawn aspect rather than its reciprocal', () => {
+    const { layout } = strip(
+      [sized('a', 100, { aspect: 2, turn: 90 })],
+      300,
+      { crossAlign: 'center' },
+      300,
+    );
+    expect(layout.placements.get('a')).toMatchObject({
+      y: 50,
+      w: 100,
+      h: 200,
+      turn: { deg: 90, w: 200, h: 100 },
+    });
+  });
 });

@@ -86,6 +86,18 @@ describe('strip placement.sticky', () => {
     },
   );
 
+  it('keeps coincident sticky seam slices side by side after scrolling', () => {
+    const items = [tab('a', 80, true), tab('b', 0, true), tab('c', 0, true), tab('d', 400)];
+    const layout = run({ overflowMode: 'scroll' }, items);
+    const seams = layout.affordances.map(({ rect, sticky }) =>
+      stuckRect(rect, sticky, { x: 100, y: 0 }),
+    );
+    expect(seams).toHaveLength(3);
+    expect(seams[0]?.x).toBeCloseTo(178);
+    expect(seams[1]?.x).toBeCloseTo(seams[0]!.x + seams[0]!.w);
+    expect(seams[2]?.x).toBeCloseTo(seams[1]!.x + seams[1]!.w);
+  });
+
   it("gives a sticky pane's seam the pane's inset, at its trailing edge", () => {
     const seam = run(SCROLL).affordances.find((a) => a.childId === 'p2');
     expect(seam?.sticky).toEqual({ x: 50 + 40 - 2 });
