@@ -7,6 +7,7 @@ import {
   DuplicateNodeError,
   InvariantViolationError,
 } from '../errors.js';
+import { usesStackStrategy, wrappedSelectionConfig } from '../focus/strategy-visibility.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
 import { placeReplacementInSlot } from '../pinning.js';
 import { applyStrictFloor, assertSplitIntoFits } from '../split.js';
@@ -14,10 +15,10 @@ import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
 import { assertFloatWrapPlacement, prepareFloatWrap } from '../tear.js';
 import { trace } from '../trace.js';
+import { captureArrivalSelection } from './container.js';
 import {
   assertStructuralChange,
   assertUnlocked,
-  configKey,
   isDescendantOf,
   requireNode,
   runStructuralChange,
@@ -31,6 +32,7 @@ import { reorderInParent } from './move/reorder.js';
 import { clampPins, showArrival } from './move/settle.js';
 import {
   APPLY_DOCK_METADATA,
+  ASSERT_MOVE_DESTINATION,
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   type MutateOptions,
@@ -68,6 +70,13 @@ function wrapTargets(c: StoreCore, sourceId: NodeId, ontoId: NodeId, operation: 
   }
   const parentId = onto.membership.parentId;
   const parent = requireNode(c, parentId);
+  if ([source, onto, parent].some(({ lifecycle }) => lifecycle.state === 'destroyed')) {
+    throw new InvariantViolationError(
+      'wrap-target-moved',
+      `${operation}: a source, target, or destination was destroyed`,
+      { sourceId, ontoId, parentId },
+    );
+  }
   return {
     source,
     onto,
@@ -178,11 +187,15 @@ export function stackNodes(
   const { parentId } = t;
   const store = c.store;
 
-  if (t.parent.container?.strategyId === STACK_STRATEGY_ID) {
+  if (usesStackStrategy(store, t.parent)) {
     const assertDestination = stackDestinationGuard(store, sourceId, ontoId, parentId);
     assertDestination();
     // Check before the transaction starts as well as during the move.
-    const arrival: WrapperMoveOptions = { ...opts, [STACK_ARRIVAL]: true };
+    const arrival: WrapperMoveOptions = {
+      ...opts,
+      [STACK_ARRIVAL]: true,
+      [ASSERT_MOVE_DESTINATION]: assertDestination,
+    };
     assertMoveUnlocked(c, sourceId, t.sourceParentId, parentId, 'stackNodes', opts);
     store.transact(
       () =>
@@ -257,7 +270,7 @@ export function stackNodes(
         }
         if (pinned === null) reorderInParent(c, opts.id, at, force, true);
         transferWrappedSelection(store, live.parent, ontoId, opts.id);
-        const previousSelection = configKey(c.nodes.get(opts.id)?.container?.config, 'activeId');
+        const keepsSelection = captureArrivalSelection(c, opts.id);
         const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, 'end', {
           ...fill,
           [APPLY_DOCK_METADATA]: (id) => {
@@ -266,10 +279,7 @@ export function stackNodes(
           },
         });
         floating.release();
-        if (
-          !selected &&
-          configKey(c.nodes.get(opts.id)?.container?.config, 'activeId') === previousSelection
-        ) {
+        if (!selected && keepsSelection()) {
           showArrival(c, opts.id, sourceId, 'moved', true);
         }
         restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned, promoted);
@@ -288,17 +298,20 @@ export function stackDestinationGuard(
   parentId: NodeId,
 ) {
   const initialTab = store.getNodeTruth(ontoId)?.lifecycle;
-  const initialStack = store.getNodeTruth(parentId)?.lifecycle;
+  const initialStack = store.getNodeTruth(parentId);
   return () => {
     const target = store.getNodeTruth(ontoId);
     const parent = store.getNodeTruth(parentId);
     if (
       !target ||
       target.lifecycle !== initialTab ||
+      target.lifecycle.state === 'destroyed' ||
       target.membership?.parentId !== parentId ||
       !parent ||
-      parent.lifecycle !== initialStack ||
-      parent.container?.strategyId !== STACK_STRATEGY_ID
+      parent.lifecycle !== initialStack?.lifecycle ||
+      parent.lifecycle.state === 'destroyed' ||
+      parent.container?.strategyId !== initialStack.container?.strategyId ||
+      !usesStackStrategy(store, parent)
     ) {
       throw new InvariantViolationError(
         'stack-target-moved',
@@ -551,32 +564,29 @@ function transferWrappedSelection(
   ontoId: NodeId,
   wrapperId: NodeId,
 ): void {
-  const live = store.getNodeTruth(parent.id)?.container;
-  const strategy = parent.container?.strategyId;
+  const live = store.getNodeTruth(parent.id);
   if (
-    !live ||
-    live.strategyId !== strategy ||
+    !live?.container ||
+    live.lifecycle !== parent.lifecycle ||
+    live.container.strategyId !== parent.container?.strategyId ||
     store.getNodeTruth(wrapperId)?.membership?.parentId !== parent.id
-  ) {
+  )
     return;
-  }
+  const selection = wrappedSelectionConfig(store, live);
+  if (!selection) return;
   const patch: Record<string, unknown> = {};
-  if (
-    (strategy === 'strip' || strategy === STACK_STRATEGY_ID) &&
-    configKey(live.config, 'zoom') === ontoId
-  ) {
-    patch.zoom = wrapperId;
-  }
-  if (strategy === STACK_STRATEGY_ID) {
-    const priorTabs = live.childOrder.filter((id) => id !== wrapperId);
-    const active = effectiveStackActive(
-      live.config,
-      priorTabs,
-      (id) => store.getNodeTruth(id)?.lifecycle.state === 'visible',
-    );
+  if (selection.options.zoom === ontoId) patch.zoom = wrapperId;
+  if (selection.stack) {
+    const priorTabs = live.container.childOrder.filter((id) => id !== wrapperId);
+    const active = effectiveStackActive(selection.options, priorTabs, (id) => {
+      const child = store.getNodeTruth(id);
+      return child?.lifecycle.state === 'visible' && selection.includes(child);
+    });
     if (active === ontoId) patch.activeId = wrapperId;
   }
-  if (Object.keys(patch).length) store.updateContainerConfig(parent.id, patch, { force: true });
+  if (Object.keys(patch).length) {
+    store.updateContainerConfig(parent.id, selection.patch(patch), { force: true });
+  }
 }
 
 /** Pulling a pane out of the target subtree must leave its containers
@@ -599,7 +609,11 @@ function assertWrapKeepsTarget(
 
 /** Raw locks still block automatic unsplit when the initiating move bypasses its own locks. */
 function automaticUnsplitBlocked(group: Node, parent: Node | undefined): boolean {
-  return Boolean(group.lock?.destroy || group.lock?.dragOut || parent?.lock?.arrange);
+  return (
+    !parent?.container ||
+    parent.lifecycle.state === 'destroyed' ||
+    Boolean(group.lock?.destroy || group.lock?.dragOut || parent.lock?.arrange)
+  );
 }
 
 /** The tab must not enter a stack that would dissolve as its source is pruned. */

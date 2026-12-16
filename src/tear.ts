@@ -123,7 +123,8 @@ const lastFloat = new WeakMap<
   { isCurrent: () => boolean; strategy: AnyStrategy; viewport: Size | undefined }
 >();
 
-function floatContext(store: Store, id: NodeId) {
+/** The floating strategy currently responsible for a pane. @internal */
+export function floatContext(store: Store, id: NodeId) {
   const parent = store.getParentTruth(id);
   const cap = parent?.container;
   if (!parent || !cap || parent.hints?.render === 'flow') return undefined;
@@ -500,8 +501,10 @@ function evaluateFloatPlacement(
     state,
     options,
     items,
-    ...(node && originalParent === parentId
-      ? { incumbent: incumbent ?? nodeToLayoutItem(node) }
+    ...(node
+      ? originalParent === parentId
+        ? { incumbent: incumbent ?? nodeToLayoutItem(node) }
+        : { incoming: nodeToLayoutItem(node) }
       : {}),
     ...(input.container ? { container: input.container } : {}),
   });

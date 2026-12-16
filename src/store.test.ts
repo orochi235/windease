@@ -10,6 +10,17 @@ import { asNodeId, type NodeId } from './node.js';
 import { Store, type StoreEvents } from './store/index.js';
 import { recordEvents } from './test-utils/record-events.js';
 
+function checkReadonlyPlacement(store: Store, id: NodeId): void {
+  // @ts-expect-error Placement writes go through Store.patchPlacement.
+  store.getPlacement(id).size = { w: 240 };
+  const membership = store.getNodeTruth(id)?.membership;
+  if (membership) {
+    // @ts-expect-error Pin changes go through Store.setPinned.
+    membership.placement.pinned = 0;
+  }
+}
+void checkReadonlyPlacement;
+
 function fresh(): Store {
   return new Store();
 }

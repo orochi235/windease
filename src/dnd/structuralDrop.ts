@@ -1,7 +1,8 @@
 import { readDropConfig } from '../container-config.js';
+import { usesStackStrategy } from '../focus/strategy-visibility.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import type { NodeHints, NodeId } from '../node.js';
-import { STACK_STRATEGY_ID, type Store } from '../store/index.js';
+import type { Store } from '../store/index.js';
 import { APPLY_DOCK_METADATA } from '../store/options.js';
 import { SPLIT_SOURCE_WRAPPER } from '../store/wrap.js';
 import { dockedWrapperHints, prepareDock } from '../tear.js';
@@ -53,8 +54,9 @@ export function dropStack(
     const parentId = store.getParentTruth(ontoId)?.id;
     if (parentId === undefined) return;
     const assertDestination = destinationGuard(store, parentId, ontoId, 'stack');
-    const parent = assertDestination();
-    const destination = parent.strategyId === STACK_STRATEGY_ID ? parentId : id;
+    assertDestination();
+    const parent = store.getNodeTruth(parentId);
+    const destination = parent && usesStackStrategy(store, parent) ? parentId : id;
     const options = { id, ...(stackConfig ? { config: stackConfig } : {}) };
     const source = store.getNodeTruth(draggingId);
     const sourceParent = source?.membership?.parentId;

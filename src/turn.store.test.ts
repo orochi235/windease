@@ -309,7 +309,7 @@ describe('turnTo', () => {
     store.turnTo(other, 100, { ms: 100, ease: (t) => t });
     store.tick(0);
 
-    expect(store.tick(50)).toBe(true);
+    expect(store.tick(25)).toBe(true);
     expect(deepest).toBe(1);
     expect(turnOf(store)).toBe(45);
     expect(store.getNode(other)?.hints?.turn).toBe(50);

@@ -2818,6 +2818,12 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
+### Next release — read-only placement records
+
+`Store.getPlacement` and a node's membership expose read-only placement
+records in TypeScript. Use `store.patchPlacement(id, patch)` for placement
+edits and `store.setPinned` or `store.unpin` to manage pins.
+
 ### 2.6.0 — placement proposals, root nodes, and synchronous transactions
 
 To pin a child, register it and then call `store.setPinned(id, at?)`.

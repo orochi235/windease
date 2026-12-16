@@ -184,7 +184,7 @@ export interface MembershipCap {
    *  Free-form keys are ignored by core; consumers may add their own. Use
    *  JSON-safe values when persisting snapshots as JSON.
    */
-  placement: Record<string, unknown>;
+  readonly placement: Readonly<Record<string, unknown>>;
   transit: TransitCap;
 }
 

@@ -278,8 +278,10 @@ export class Store {
    * earlier nodes moved. Repeated ids are dropped, and a node whose ancestor is
    * also in the set is dropped with it — moving the ancestor takes it along.
    *
-   * The run arrives together, on consecutive slots at `at`, in source order
-   * when every node comes from one parent and in the order given otherwise.
+   * The run asks for consecutive slots at `at`. Destination pins can route it
+   * to an earlier or later run, or split it across free slots if necessary.
+   * It retains source order when every node comes from one parent and the
+   * order given otherwise.
    * A node already under `toParentId` is repositioned into the run rather than
    * moved: it emits `node.reordered`, not `node.moved`, and runs no transit
    * cycle. Coalescing, pin clamping and focus bookkeeping happen once, after
@@ -337,7 +339,7 @@ export class Store {
     patches.patchPlacement(this.#c, id, patch, opts);
   }
 
-  getPlacement(id: NodeId): Record<string, unknown> {
+  getPlacement(id: NodeId): Readonly<Record<string, unknown>> {
     return this.#c.nodes.get(id)?.membership?.placement ?? {};
   }
 
