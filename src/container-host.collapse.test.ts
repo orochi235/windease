@@ -134,10 +134,10 @@ describe('ContainerHost with a collapse policy', () => {
     store.setAutoUnsplit(SIDE, true);
     host.setPreview({ insertId: TOOL, insertIndex: 1, cursor: { x: 500, y: 1 } });
 
-    expect(host.layout().placements.get(SIDE)?.w).toBe(240);
-    store.setHints(survivor, { minSize: { w: 400, h: 0 } });
+    expect(host.layout().placements.get(SIDE)?.turn).toBeUndefined();
+    store.setHints(survivor, { turn: 90 });
 
-    expect(host.layout().placements.get(SIDE)?.w).toBe(400);
+    expect(host.layout().placements.get(SIDE)?.turn?.deg).toBe(90);
     host.destroy();
   });
 
