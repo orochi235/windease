@@ -1,3 +1,4 @@
+import { insertionDissolvesTarget } from '../../../drop-departure.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
 import { dockPlacementFor, dockPreferredSize, floatPlacementFor } from '../../../tear.js';
 import { trace } from '../../../trace.js';
@@ -52,6 +53,10 @@ export function checkAccept(
     targetId = parent;
   }
   if (intent && !checkIntent(world, targetId, draggingId, intent)) return false;
+  if ((tear || intent?.kind === 'cell') && insertionDissolvesTarget(store, targetId, draggingId)) {
+    traceReject(world.rejectTraces, targetId, 'departure would dissolve the destination');
+    return false;
+  }
   if (
     orderControls.size > 0 &&
     controlsDeparture(store, draggingId, targetId, (id) => orderControls.has(id))

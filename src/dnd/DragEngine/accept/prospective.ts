@@ -65,16 +65,18 @@ export function prospectiveItems(
   projected = settleInsertOrder(projected, draggingId, removed, (id) =>
     id === draggingId && !container?.allowsPinning ? null : store.getPinnedIndex(id),
   );
-  const reordered =
-    currentIndex !== -1 && parent && container && destination === targetId && !wrap
-      ? { ...parent, container: { ...container, childOrder: projected } }
+  const moved = destination === targetId && !wrap ? store.getNodeTruth(draggingId) : undefined;
+  const arriving =
+    parent && container && moved?.membership
+      ? {
+          parent: { ...parent, container: { ...container, childOrder: projected } },
+          child: {
+            ...moved,
+            membership: { ...moved.membership, parentId: targetId },
+          },
+        }
       : undefined;
-  const collapse = liveCollapseProjection(
-    store,
-    reordered ? new Set([...removed].filter((id) => id !== draggingId)) : removed,
-    replacement,
-    reordered,
-  );
+  const collapse = liveCollapseProjection(store, removed, replacement, arriving);
   const items: AcceptItem[] = [];
   let arrival: AcceptItem | undefined;
   for (const [index, id] of projected.entries()) {

@@ -145,6 +145,91 @@ describe('live drop admission', () => {
     expect(store.getContainerState(other)).toEqual({ at: {}, inner: undefined });
   });
 
+  it.each(['tear', 'cell'] as const)(
+    'refuses a %s that would dissolve its destination after pruning the source stack',
+    (kind) => {
+      const store = new Store();
+      const root = asNodeId('root');
+      const stack = asNodeId('stack');
+      const strategyId = kind === 'tear' ? 'desktop' : 'grid';
+      const desktop = desktopStrategy();
+      store.registerNode(createNode({ id: root, container: { strategyId: 'strip', config: {} } }));
+      store.registerNode(
+        createNode({
+          id: zone,
+          parentId: root,
+          container: { strategyId, config: {}, autoUnsplit: true },
+        }),
+      );
+      store.registerNode(
+        createNode({
+          id: stack,
+          parentId: zone,
+          container: {
+            strategyId: 'stack',
+            config: kind === 'tear' ? { tear: 'float' } : {},
+            autoPrune: true,
+          },
+        }),
+      );
+      store.registerNode(createNode({ id: pane, parentId: stack }));
+      for (const id of [root, zone, stack, pane]) store.showNode(id);
+      const engine = new DragEngine(store, {
+        getStrategy: (id) => (id === 'desktop' ? (desktop as never) : (gridStrategy as never)),
+      });
+      engine.addDropTarget(zone, {
+        bounds: () => bounds,
+        ...(kind === 'cell'
+          ? { getDropIntent: () => ({ kind: 'cell' as const, cell: { col: 1, row: 0 } }) }
+          : {}),
+      });
+
+      engine.tryBegin(pane);
+      engine.updateHoverByPoint(100, 50);
+      expect(engine.state()?.hover).toMatchObject({ targetId: zone, accepted: false });
+      engine.drop();
+
+      expect(store.getParentTruth(pane)?.id).toBe(stack);
+      expect(store.getParentTruth(zone)?.id).toBe(root);
+    },
+  );
+
+  it('evaluates collapse against destination membership after adding the arrival', () => {
+    const rail = asNodeId('rail');
+    const store = new Store({
+      collapsePolicy: ({ id, parentId, getNode }) => {
+        if (
+          id === rail &&
+          parentId === zone &&
+          getNode(zone)?.container?.childOrder.includes(pane) &&
+          getNode(pane)?.membership?.parentId === zone &&
+          !getNode(other)?.container?.childOrder.includes(pane)
+        )
+          return { extent: 12 };
+      },
+    });
+    for (const id of [zone, other]) {
+      store.registerNode(createNode({ id, container: { config: {}, strategyId: 'strip' } }));
+    }
+    store.registerNode(
+      createNode({ id: rail, parentId: zone, container: { config: {}, strategyId: 'strip' } }),
+    );
+    store.registerNode(createNode({ id: pane, parentId: other }));
+    for (const id of [zone, other, rail, pane]) store.showNode(id);
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, {
+      bounds: () => bounds,
+      acceptPolicy: ({ items }) => items.find(({ id }) => id === rail)?.collapse?.extent === 12,
+    });
+
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(100, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+
+    expect(store.getParentTruth(pane)?.id).toBe(zone);
+  });
+
   it.each([false, true])('refuses an insert if its target is removed (replaced: %s)', (replace) => {
     const store = setup();
     const engine = new DragEngine(store);
