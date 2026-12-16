@@ -126,8 +126,8 @@ export interface StoreEvents {
 
 type Reordered = StoreEvents['node.reordered'];
 
-// Keep the reorder context available to synchronous internal listeners without
-// changing the public event payload or retaining historical orders.
+// What internal listeners need to know of how things were before, kept off the
+// public payload. Keyed by the event, so it lasts as long as the event does.
 interface ReorderContext {
   previousOrder: readonly NodeId[];
   raised?: boolean;
@@ -144,12 +144,8 @@ export function emitReordered(
   inside?: () => void,
 ): void {
   reorderContext.set(event, { previousOrder, ...details });
-  try {
-    if (inside) emitAround(events, inside, 'node.reordered', event);
-    else events.emit('node.reordered', event);
-  } finally {
-    reorderContext.delete(event);
-  }
+  if (inside) emitAround(events, inside, 'node.reordered', event);
+  else events.emit('node.reordered', event);
 }
 
 export function previousOrderOfReorder(event: Reordered): readonly NodeId[] | undefined {
@@ -164,6 +160,23 @@ export function previousPlacementsOfReorder(
 
 export function reorderWasRaise(event: Reordered): boolean {
   return reorderContext.get(event)?.raised ?? false;
+}
+
+type Succession = StoreEvents['focus.successor'];
+const departedNames = new WeakMap<Succession, string>();
+
+/** Report a succession with the name the departing pane had before it lost focus. */
+export function emitSuccessor(
+  events: TypedEmitter<StoreEvents>,
+  event: Succession,
+  departedName: string,
+): void {
+  departedNames.set(event, departedName);
+  events.emit('focus.successor', event);
+}
+
+export function departedNameOf(event: Succession): string | undefined {
+  return departedNames.get(event);
 }
 
 type StoreEmissionTap = (name: keyof StoreEvents, payload: StoreEvents[keyof StoreEvents]) => void;

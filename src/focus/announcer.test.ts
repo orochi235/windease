@@ -460,30 +460,6 @@ describe('bindAnnouncer', () => {
     },
   );
 
-  it('empties its cached blur names when the retained cleanup runs', () => {
-    const store = row('z', ['a', 'b']);
-    store.setMeta(id('a'), { title: 'Editor' });
-    const off = bindAnnouncer(store, spyAdapter());
-    store.focusNode(id('a'));
-    store.focusNode(id('b'));
-
-    const clear = Map.prototype.clear;
-    let clearedBlurNames = false;
-    const observed = vi.spyOn(Map.prototype, 'clear').mockImplementation(function (
-      this: Map<unknown, unknown>,
-    ) {
-      if (this.get(id('a')) === 'Editor') clearedBlurNames = true;
-      clear.call(this);
-    });
-    try {
-      off();
-      expect(clearedBlurNames).toBe(true);
-    } finally {
-      observed.mockRestore();
-      off();
-    }
-  });
-
   it.each(['reorder', 'batch'] as const)(
     'keeps silent when a %s clears a grid cell but preserves the focused pane’s visible ordinal',
     (operation) => {

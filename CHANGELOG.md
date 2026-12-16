@@ -37,6 +37,10 @@ section below.
 
 ### Fixed
 
+- A store listener registered before a container's host reads the new layout from
+  it, not the one before the change. `ContainerHost.subscribe` listeners hear of
+  a store change after the store's own listeners.
+
 - Responsive reorder grips recalculate their touch-action box when their
   display changes on resize.
 - Placed panes preserve fractional depth order. Split shades keep the paint

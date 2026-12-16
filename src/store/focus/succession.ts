@@ -1,3 +1,4 @@
+import { announcementName } from '../../focus/name.js';
 import {
   chooseSuccessor,
   isFocusable,
@@ -14,6 +15,7 @@ import {
   type StoreCore,
   stageContainerReplacement,
 } from '../core.js';
+import { emitSuccessor } from '../events.js';
 import { focusNode } from './focus.js';
 
 export function isDepartingFocus(c: StoreCore, id: NodeId): boolean {
@@ -96,6 +98,8 @@ function succeedFocus(
     chosen = undefined;
   }
   let candidate = chosen === undefined ? choose() : chosen;
+  // A successor can raise itself and change the old pane's ordinal name.
+  const departedName = announcementName(store, from);
   store.blurAll();
   if (c.focusedId === null && keepPrevious()) return true;
   // A blur listener may invalidate the candidate while leaving another pane
@@ -121,12 +125,16 @@ function succeedFocus(
     c.nodes.get(from)?.lifecycle.state === 'destroyed'
       ? 'destroyed'
       : reason;
-  store.events.emit('focus.successor', {
-    from,
-    to,
-    reason: departureReason,
-    ...(chosen === null && to === null ? { refused: true } : {}),
-  });
+  emitSuccessor(
+    store.events,
+    {
+      from,
+      to,
+      reason: departureReason,
+      ...(chosen === null && to === null ? { refused: true } : {}),
+    },
+    departedName,
+  );
   trace('store', `focus successor: ${from} → ${to ?? 'none'} (${departureReason})`);
   return false;
 }
