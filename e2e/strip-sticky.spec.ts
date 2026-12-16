@@ -24,14 +24,18 @@ test.describe('strip placement.sticky', () => {
     const chat = await visibleX(page, 'chat', settledBox);
     const first = await visibleX(page, 'page-1', settledBox);
 
-    const region = page.getByRole('region', { name: 'Scrollable tabs' });
-    await expect(region).toHaveAttribute('tabindex', '0');
-    await region.press('ArrowRight');
-    await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
     await scrollBar(page, 300);
     await expect.poll(() => visibleX(page, 'page-1')).toBe(first - 300);
     await expect.poll(() => visibleX(page, 'mail')).toBe(mail);
     expect(await visibleX(page, 'chat', settledBox)).toBe(chat);
+  });
+
+  test('the horizontal scroller responds to keyboard input', async ({ page }) => {
+    await openStory(page, STORY);
+    const region = page.getByRole('region', { name: 'Scrollable tabs' });
+    await expect(region).toHaveAttribute('tabindex', '0');
+    await region.press('ArrowRight');
+    await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   });
 
   test('a pinned tab draws over the page scrolled beneath it', async ({ page }) => {
