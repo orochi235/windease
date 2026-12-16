@@ -341,6 +341,17 @@ describe('reveal handle — keyboard', () => {
     expect(stateOf(store, SIDE)).toBe('hidden');
   });
 
+  it('leaves the reveal unarmed when Space is pressed while the pointer owns it', () => {
+    const store = seed(['side']);
+    const { handle } = mount(store, 'side');
+    down(handle);
+    fireEvent.keyDown(handle, { key: ' ' });
+    expect(stateOf(store, SIDE)).toBe('hidden');
+    up(handle, 0);
+    fireEvent.keyDown(handle, { key: ' ' });
+    expect(stateOf(store, SIDE)).toBe('visible');
+  });
+
   it('shows the pane through its semantic click action', () => {
     const store = seed(['side']);
     const { handle } = mount(store, 'side');

@@ -5,7 +5,13 @@ import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { toLayoutDelta } from '../view.js';
-import { composedParent, contentBoxSize, elementScale, layoutContentPointIn } from '../view-dom.js';
+import {
+  composedParent,
+  contentBoxSize,
+  elementScale,
+  establishesPositionedBlock,
+  layoutContentPointIn,
+} from '../view-dom.js';
 import {
   type AcceptPolicy,
   type ChildOrderCommit,
@@ -83,31 +89,6 @@ function clientViewport(el: Element) {
     w,
     h,
   };
-}
-
-const POSITIONED_CONTAINING_PROPERTIES = [
-  'transform',
-  'perspective',
-  'filter',
-  'backdrop-filter',
-  'rotate',
-  'scale',
-  'translate',
-] as const;
-
-function establishesPositionedBlock(style: CSSStyleDeclaration): boolean {
-  const changed = style.willChange?.split(',').map((value) => value.trim()) ?? [];
-  return (
-    POSITIONED_CONTAINING_PROPERTIES.some((property) => {
-      const value = style.getPropertyValue?.(property);
-      return (value && value !== 'none') || changed.includes(property);
-    }) ||
-    /\b(?:layout|paint|strict|content)\b/.test(style.contain ?? '') ||
-    changed.includes('contain') ||
-    style.contentVisibility === 'auto' ||
-    style.contentVisibility === 'hidden' ||
-    changed.includes('content-visibility')
-  );
 }
 
 function overflowOf(style: CSSStyleDeclaration, axis: 'x' | 'y'): string {

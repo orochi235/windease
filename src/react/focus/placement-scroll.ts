@@ -1,4 +1,4 @@
-import { composedParent, elementTransform } from '../../view-dom.js';
+import { composedContains, composedParent, elementTransform } from '../../view-dom.js';
 
 /** Scroll translations between a strategy's shell and the DOM slot it places. */
 export function placementScroll(slot: Element, shell: Element, layoutScroller?: Element | null) {
@@ -16,7 +16,7 @@ export function placementScroll(slot: Element, shell: Element, layoutScroller?: 
         if (position === 'fixed' && containingBlock === null) return scroll;
       }
       // An out-of-flow slot skips scrollers below its containing block.
-      if (!containingBlock || ancestor.contains(containingBlock)) {
+      if (!containingBlock || composedContains(ancestor, containingBlock)) {
         const { a, b, c, d } = elementTransform(ancestor);
         scroll.x += a * scrollLeft + c * scrollTop;
         scroll.y += b * scrollLeft + d * scrollTop;

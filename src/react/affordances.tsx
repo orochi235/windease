@@ -179,7 +179,7 @@ function CustomAffordance({
   return render({
     ...args,
     dispatch: (...event) => {
-      if (mounted.current) dispatch(...event);
+      if (mounted.current) return dispatch(...event);
     },
     ...(reveal
       ? {
@@ -323,28 +323,31 @@ export function AffordanceLayer({
         // A frozen handle shifts on screen; its strategy still sees the unscrolled track.
         const offsetX = rect.x - placed.rect.x;
         const offsetY = rect.y - placed.rect.y;
-        const dispatchAtTrack: ContainerLayout['dispatchAffordance'] =
-          offsetX === 0 && offsetY === 0
-            ? dispatch
-            : (event, ...rest) => {
-                if (event.kind !== 'drag' || !event.payload.point) {
-                  dispatch(event, ...rest);
-                  return;
-                }
-                const point = event.payload.point;
-                const { x, y } = point;
-                dispatch(
-                  {
-                    ...event,
-                    payload: {
-                      ...event.payload,
-                      rawPoint: event.payload.rawPoint ?? point,
-                      point: { x: x - offsetX, y: y - offsetY },
-                    },
-                  },
-                  ...rest,
-                );
-              };
+        const dispatchAtTrack: ContainerLayout['dispatchAffordance'] = (event, ...rest) => {
+          if (
+            event.kind === 'click' &&
+            aff.kind === 'click' &&
+            event.affordanceId === aff.id &&
+            !unscopedAffordanceId(aff.id).startsWith(DESKTOP_DEPTH_PREFIX)
+          ) {
+            raiseOnPress(store, aff, parentId);
+          }
+          if (event.kind !== 'drag' || !event.payload.point || (offsetX === 0 && offsetY === 0)) {
+            return dispatch(event, ...rest);
+          }
+          const point = event.payload.point;
+          return dispatch(
+            {
+              ...event,
+              payload: {
+                ...event.payload,
+                rawPoint: event.payload.rawPoint ?? point,
+                point: { x: point.x - offsetX, y: point.y - offsetY },
+              },
+            },
+            ...rest,
+          );
+        };
         let clipHitArea: AffordanceRenderArgs['clipHitArea'];
         if (aff.reveal && (shown.w <= 0 || shown.h <= 0)) {
           // Preserve the button's keyboard action after all pointer geometry is covered.
@@ -387,7 +390,7 @@ export function AffordanceLayer({
           const clipFrozen = clipHitArea;
           clipHitArea = (hit) =>
             pageBars.reduce(
-              (area, band) => clipPageBarHit(area, shown, band),
+              (area, band) => (band.z >= aff.rect.z ? clipPageBarHit(area, shown, band) : area),
               clipFrozen?.(hit) ?? hit,
             );
         }
@@ -422,8 +425,7 @@ export function AffordanceLayer({
           <ClickAffordance
             key={key}
             affordance={aff}
-            dispatch={dispatch}
-            store={store}
+            dispatch={dispatchAtTrack}
             tabStop={canTab}
             label={affordanceLabel(store, aff)}
           />
@@ -468,20 +470,16 @@ export function AffordanceLayer({
 interface ClickAffordanceProps {
   affordance: Affordance;
   dispatch: ContainerLayout['dispatchAffordance'];
-  store: Store;
   tabStop: boolean;
   label: string | undefined;
 }
 
 /** A `click` affordance: an empty native button, which sends one `'click'` event
  *  per press from the pointer, Enter or Space. The chrome beneath draws it. */
-function ClickAffordance({ affordance, dispatch, store, tabStop, label }: ClickAffordanceProps) {
+function ClickAffordance({ affordance, dispatch, tabStop, label }: ClickAffordanceProps) {
   const press = useCallback(() => {
-    if (!unscopedAffordanceId(affordance.id).startsWith(DESKTOP_DEPTH_PREFIX)) {
-      raiseOnPress(store, affordance);
-    }
     dispatch({ affordanceId: affordance.id, kind: 'click', payload: {} });
-  }, [dispatch, store, affordance]);
+  }, [dispatch, affordance]);
   const { rect } = affordance;
   const style: CSSProperties = {
     ...AFFORDANCE_BASE,
