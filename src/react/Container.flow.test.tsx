@@ -156,7 +156,11 @@ describe('<Container> — flow mode', () => {
     );
     const first = getByTestId('first');
     expect(first.style.zIndex).toBe('0');
-    fireEvent.click(first);
+    act(() => {
+      fireEvent.click(first);
+      store.flushNow();
+    });
+    expect(store.getPlacement(asNodeId('a')).rank).toBe(1);
     expect(first.style.zIndex).toBe('1');
     expect(getByTestId('second').style.zIndex).toBe('0');
   });
