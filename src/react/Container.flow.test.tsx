@@ -326,17 +326,17 @@ describe('<Container> — switching between empty, flow, and placed', () => {
     const id = asNodeId('a');
     store.setHints(id, { sizing: { w: 'content' } });
     const snapshot = serialize(store);
-    const { container } = render(measured(store));
+    const { container } = render(tree(store));
     const measurement = container.querySelector('.windease-measure')!;
     expect(measurement).not.toBeNull();
-    const observer = [...(observed.get(measurement) ?? [])][0];
-    expect(observer).toBeDefined();
+    expect(observed.get(measurement)?.size).toBe(1);
+    const lifecycle = store.getNodeTruth(id)?.lifecycle;
 
     await act(async () => deserialize(store, snapshot));
 
+    expect(store.getNodeTruth(id)?.lifecycle).not.toBe(lifecycle);
     expect(container.querySelector('.windease-measure')).toBe(measurement);
     expect(observed.get(measurement)?.size).toBe(1);
-    expect(observed.get(measurement)?.has(observer!)).toBe(false);
   });
 
   it('keeps one box element when the container node arrives after mount', async () => {
