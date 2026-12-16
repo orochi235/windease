@@ -24,6 +24,7 @@ import {
 } from '../core.js';
 import { emitReordered } from '../events.js';
 import type { MutateOptions } from '../options.js';
+import { raisedIn } from '../participants.js';
 import { applyPlacementPatch } from '../patches.js';
 import { getPinnedIndex } from '../reads.js';
 import { isDepartingFocus, rememberFocus } from './succession.js';
@@ -164,7 +165,9 @@ function raiseIn(
     (cap) => ({ ...cap, childOrder: next }),
     { bypass: true },
   );
-  emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order, { raised: true });
+  emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order, { raised: true }, () =>
+    raisedIn(c, parentId, order),
+  );
   reportPending();
   trace('store', `raise: ${id} in ${parentId} ${fromIndex} → ${toIndex}`);
   scheduleNotify(c);

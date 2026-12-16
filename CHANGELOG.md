@@ -16,6 +16,8 @@ section below.
 - Store tree lookups (`getRoot`, `getAncestors`, `getParent`, and `getChildren`)
   read the published tree. Use the corresponding `*Truth` methods when a
   mutation needs topology that may still be pending publication.
+- `Store.getContainerView` uses the published tree. Use
+  `Store.getContainerViewTruth` for current settings and order inside mutations.
 
 - CSS-flow Zones keep a placement wrapper around every declarative pane so
   switching to a strategy preserves mounted content. Replace direct-child
@@ -40,8 +42,23 @@ section below.
 
 ### Fixed
 
+- A store listener registered before a container's host reads the new layout from
+  it, not the one before the change. `ContainerHost.subscribe` listeners hear of
+  a store change after the store's own listeners.
+
 - Collapse policies receive the prospective strip strategy and the sibling pane
   when a split preview would replace the child’s current parent.
+- Store reorders publish order, pin, and cell together. Reapplying an unchanged
+  order avoids redundant publications, and observers keep newer placement
+  and pin edits.
+- Stack fallback and drop selection use the options and children forwarded by
+  the host, including stacks nested inside floating layouts.
+- Pane moves hold their release phase until the Store validates the sources
+  and destination. Deferred group cleanup only promotes the survivor it
+  identified during removal.
+- Canceling an in-progress turn reports the restored angle even when the same
+  edit changes another hint.
+
 - Responsive reorder grips recalculate their touch-action box when their
   display changes on resize.
 - Placed panes preserve fractional depth order. Split shades keep the paint

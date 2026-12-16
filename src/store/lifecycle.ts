@@ -26,6 +26,7 @@ import {
   type StoreCore,
   scheduleNotify,
 } from './core.js';
+import { emitAround } from './events.js';
 import { adoptFocus, observeFocus, withFocusNotifications } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { stageChildOrder } from './move/order.js';
@@ -40,6 +41,7 @@ import {
   type MutateOptions,
   REHOME_NESTED_BINDINGS,
 } from './options.js';
+import { departFrom } from './participants.js';
 import { rehomeKeepsTarget } from './reads.js';
 
 const visibleLifecycleDepartures = new WeakMap<LifecycleCap, NodeId | undefined>();
@@ -120,7 +122,15 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
     const trackDeparture = oldParent?.container && from === 'visible';
     if (trackDeparture) visibleLifecycleDepartures.set(lifecycle, parentId);
     try {
-      c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to });
+      const depart = () => {
+        if (to === 'destroyed') departFrom(c, c.nodes.get(id)?.membership?.parentId, id);
+      };
+      emitAround(c.store.events, depart, 'node.transitioned', {
+        id,
+        machine: 'lifecycle',
+        from,
+        to,
+      });
     } finally {
       if (trackDeparture) visibleLifecycleDepartures.delete(lifecycle);
     }
@@ -241,8 +251,28 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     else trace('store', `unregister: ${id} already pruned after rehome`);
     if (wasIn !== undefined) {
       const defer = opts?.[DEFER_PARENT_COALESCENCE];
-      if (defer) defer(() => c.store.transact(() => coalesceParent(c, wasIn), 'coalesceParent'));
-      else coalesceParent(c, wasIn);
+      if (defer) {
+        const parent = c.nodes.get(wasIn);
+        const order = parent?.container?.childOrder;
+        if (!order || order.length > 1) return;
+        const survivor = order[0];
+        const survivorLifecycle =
+          survivor === undefined ? undefined : c.nodes.get(survivor)?.lifecycle;
+        defer(() =>
+          c.store.transact(() => {
+            const live = c.nodes.get(wasIn);
+            const current = live?.container?.childOrder;
+            if (
+              live?.lifecycle === parent?.lifecycle &&
+              current?.length === order.length &&
+              current[0] === survivor &&
+              (survivor === undefined || c.nodes.get(survivor)?.lifecycle === survivorLifecycle)
+            ) {
+              coalesceParent(c, wasIn);
+            }
+          }, 'coalesceParent'),
+        );
+      } else coalesceParent(c, wasIn);
     }
   }, 'unregisterNode');
 }

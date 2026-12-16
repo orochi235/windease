@@ -1,0 +1,95 @@
+import type { NodeId } from '../node.js';
+import { runStoreCallback, type StoreCore } from './core.js';
+import type { Store } from './store.js';
+
+/**
+ * A container's host, called at fixed points of a move or raise so the writes
+ * it makes belong to that operation.
+ *
+ * @internal
+ */
+export interface Participant {
+  /** The strategy that would answer `hook`. Hosts sharing one that threw are skipped. */
+  answers(hook: 'depart' | 'land'): object | undefined;
+  /** Drop what the container's state holds for `id`, which is leaving. */
+  depart(id: NodeId): void;
+  /** Place `ids`, which have arrived. */
+  land(ids: NodeId[]): void;
+  /** A raise changed only the paint order; `previousOrder` is the one before it. */
+  raised(previousOrder: readonly NodeId[]): void;
+}
+
+const participants = new WeakMap<Store, Map<NodeId, Set<Participant>>>();
+
+/** @internal */
+export function registerParticipant(
+  store: Store,
+  parentId: NodeId,
+  participant: Participant,
+): () => void {
+  const parents = participants.get(store) ?? new Map<NodeId, Set<Participant>>();
+  participants.set(store, parents);
+  const hosts = parents.get(parentId) ?? new Set();
+  parents.set(parentId, hosts);
+  hosts.add(participant);
+  return () => {
+    hosts.delete(participant);
+    if (hosts.size === 0 && parents.get(parentId) === hosts) parents.delete(parentId);
+  };
+}
+
+function hostsOf(c: StoreCore, parentId: NodeId): Set<Participant> | undefined {
+  return participants.get(c.store)?.get(parentId);
+}
+
+function report(error: unknown): void {
+  console.error('[windease] container host threw', error);
+}
+
+/** Container state is shared, so one host answers and the rest stand by for it. */
+function ask(
+  c: StoreCore,
+  parentId: NodeId,
+  hook: 'depart' | 'land',
+  call: (host: Participant) => void,
+): void {
+  const hosts = hostsOf(c, parentId);
+  if (!hosts) return;
+  const failed = new Set<object>();
+  for (const host of [...hosts]) {
+    if (!hosts.has(host)) continue;
+    const strategy = host.answers(hook);
+    if (!strategy || failed.has(strategy)) continue;
+    try {
+      runStoreCallback(c, () => call(host));
+      return;
+    } catch (error) {
+      failed.add(strategy);
+      report(error);
+    }
+  }
+}
+
+export function departFrom(c: StoreCore, parentId: NodeId | undefined, id: NodeId): void {
+  if (parentId !== undefined) ask(c, parentId, 'depart', (host) => host.depart(id));
+}
+
+/** Tell `parentId`'s host what arrived and is still there. */
+export function landOn(c: StoreCore, parentId: NodeId, ids: readonly NodeId[]): void {
+  const residents = ids.filter((id) => c.nodes.get(id)?.membership?.parentId === parentId);
+  if (residents.length > 0) ask(c, parentId, 'land', (host) => host.land([...residents]));
+}
+
+/** Every host holds its own panes, since each measures its own viewport. */
+export function raisedIn(c: StoreCore, parentId: NodeId, previousOrder: readonly NodeId[]): void {
+  const hosts = hostsOf(c, parentId);
+  if (!hosts) return;
+  for (const host of [...hosts]) {
+    if (!hosts.has(host)) continue;
+    try {
+      runStoreCallback(c, () => host.raised(previousOrder));
+    } catch (error) {
+      report(error);
+    }
+  }
+}

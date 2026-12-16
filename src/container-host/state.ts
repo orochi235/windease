@@ -54,6 +54,10 @@ export interface HostState {
   departureAncestors: readonly Node[];
   promotedPreviewChild: NodeId | undefined;
   dirty: boolean;
+  /** A store change is being handled, so listeners are told when it settles. */
+  holdingNotices: boolean;
+  /** The layout went stale while notices were held. */
+  noticeOwed: boolean;
   containerRef: ContainerCap | undefined;
   destroyed: boolean;
 }
@@ -88,6 +92,8 @@ export function createHostState(
     departureAncestors: [],
     promotedPreviewChild: undefined,
     dirty: false,
+    holdingNotices: false,
+    noticeOwed: false,
     containerRef: undefined,
     destroyed,
   };
@@ -100,8 +106,24 @@ export function createHostState(
 export function invalidate(s: HostState): void {
   if (s.dirty || !s.cache) return;
   s.dirty = true;
-  if (s.destroyed) return;
-  for (const fn of s.listeners) fn();
+  if (s.holdingNotices) s.noticeOwed = true;
+  else if (!s.destroyed) for (const fn of s.listeners) fn();
+}
+
+/** Run `mark`, leaving the notice it may owe to `payNotice`. */
+export function holdNotices(s: HostState, mark: () => void): void {
+  s.holdingNotices = true;
+  try {
+    mark();
+  } finally {
+    s.holdingNotices = false;
+  }
+}
+
+export function payNotice(s: HostState): void {
+  if (!s.noticeOwed) return;
+  s.noticeOwed = false;
+  if (!s.destroyed) for (const fn of s.listeners) fn();
 }
 
 /** Hand listeners the cached layout with the current scroll and view, without

@@ -1,5 +1,6 @@
 import type { Node, NodeId } from '../node.js';
 import {
+  departedNameOf,
   previousOrderOfReorder,
   previousPlacementsOfReorder,
   reorderWasRaise,
@@ -90,13 +91,12 @@ export function bindAnnouncer(
     adapter.announce(text);
   };
 
-  const blurredNames = new Map<NodeId, string>();
   const newlyShown = new Set<NodeId>();
   const moved = new Map<
     NodeId,
     { parent: NodeId | null; index: number; lifecycle: Node['lifecycle'] }
   >();
-  const offTransition = store.events.on('node.transitioned', ({ id, machine, from, to }) => {
+  const offTransition = store.events.on('node.transitioned', ({ id, machine, to }) => {
     if (machine === 'lifecycle' && to === 'visible' && geometry) {
       if (!newlyShown.size)
         queueMicrotask(() => {
@@ -104,18 +104,13 @@ export function bindAnnouncer(
         });
       newlyShown.add(id);
     }
-    if (machine !== 'focus') return;
-    // A successor can raise itself and change the old pane's ordinal name.
-    if (from === 'focused' && to === 'blurred') blurredNames.set(id, announcementName(store, id));
-    else if (to === 'focused') blurredNames.delete(id);
   });
   const offUnregistered = store.events.on('node.unregistered', ({ id }) => {
-    blurredNames.delete(id);
     moved.delete(id);
   });
-  const offSuccessor = store.events.on('focus.successor', ({ from, to, reason, refused }) => {
-    const name = blurredNames.get(from) ?? announcementName(store, from);
-    blurredNames.delete(from);
+  const offSuccessor = store.events.on('focus.successor', (event) => {
+    const { from, to, reason, refused } = event;
+    const name = departedNameOf(event) ?? announcementName(store, from);
     const what = `${name} ${DEPARTURE[reason]}`;
     say(to !== null || refused ? what : `${what}. Nothing left to focus`);
   });
@@ -208,7 +203,6 @@ export function bindAnnouncer(
     bound = false;
     moved.clear();
     newlyShown.clear();
-    blurredNames.clear();
     offTransition();
     offUnregistered();
     offSuccessor();
