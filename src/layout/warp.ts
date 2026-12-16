@@ -1429,7 +1429,8 @@ export function warp<TState, TMeta = unknown>(
           const input: LayoutInput<TState> = {
             items,
             container,
-            state,
+            state:
+              state === undefined ? (strategy.initialState?.(items, options) as TState) : state,
             options,
             ...(e.layoutPointer ? { pointer: e.layoutPointer } : {}),
           };
