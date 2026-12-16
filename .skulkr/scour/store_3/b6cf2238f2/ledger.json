@@ -2,10 +2,13 @@
  "area": "store_3",
  "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
  "files": [
-  "src/store/reads.ts",
-  "src/store/store.ts",
-  "src/store/turn.ts",
-  "src/store/wrap.ts"
+  "src/store/move/reorder.ts",
+  "src/store/move/settle.ts",
+  "src/store/move/transit.ts",
+  "src/store/options.ts",
+  "src/store/patches.ts",
+  "src/store/pins.ts",
+  "src/store/reads.ts"
  ],
  "occasions": [
   {
@@ -260,6 +263,72 @@
    "at": "2026-12-15T15:43:58.700Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.6832574,
+   "minutes": 3.69975,
+   "at": "2026-12-16T03:01:29.210Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5611181000000001,
+   "minutes": 2.895183333333333,
+   "at": "2026-12-16T03:04:23.583Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.5457122999999999,
+   "minutes": 2.8969,
+   "at": "2026-12-16T03:07:17.916Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.6048708999999999,
+   "minutes": 3.3389166666666665,
+   "at": "2026-12-16T03:10:39.666Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.48401250000000007,
+   "minutes": 2.4753666666666665,
+   "at": "2026-12-16T03:13:09.228Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.5440825,
+   "minutes": 2.9478666666666666,
+   "at": "2026-12-16T03:16:07.081Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -292,6 +361,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D1"
    }
   },
   {
@@ -328,7 +401,11 @@
      ]
     }
    },
-   "firstOccasion": 2
+   "firstOccasion": 2,
+   "movedTo": {
+    "area": "store_4",
+    "id": "D2"
+   }
   },
   {
    "id": "D3",
@@ -354,6 +431,10 @@
       1
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D3"
    }
   },
   {
@@ -384,6 +465,10 @@
       2
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D4"
    }
   },
   {
@@ -447,7 +532,11 @@
      ]
     }
    },
-   "firstOccasion": 1
+   "firstOccasion": 1,
+   "movedTo": {
+    "area": "store_4",
+    "id": "D5"
+   }
   },
   {
    "id": "D6",
@@ -478,6 +567,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D6"
    }
   },
   {
@@ -508,6 +601,10 @@
       2
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D7"
    }
   },
   {
@@ -535,6 +632,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D8"
    }
   },
   {
@@ -564,6 +665,10 @@
       2
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D9"
    }
   },
   {
@@ -593,6 +698,10 @@
       2
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D10"
    }
   },
   {
@@ -624,6 +733,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D11"
    }
   },
   {
@@ -650,6 +763,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D12"
    }
   },
   {
@@ -676,6 +793,10 @@
      3,
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D13"
    }
   },
   {
@@ -699,6 +820,10 @@
      3,
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D14"
    }
   },
   {
@@ -720,6 +845,10 @@
      1,
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D15"
    }
   },
   {
@@ -741,6 +870,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D16"
    }
   },
   {
@@ -784,7 +917,11 @@
      2
     ]
    },
-   "firstOccasion": 1
+   "firstOccasion": 1,
+   "movedTo": {
+    "area": "store_4",
+    "id": "D17"
+   }
   },
   {
    "id": "D18",
@@ -816,7 +953,11 @@
      2
     ]
    },
-   "firstOccasion": 16
+   "firstOccasion": 16,
+   "movedTo": {
+    "area": "store_4",
+    "id": "D18"
+   }
   },
   {
    "id": "D19",
@@ -836,6 +977,10 @@
     "sightings": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D19"
    }
   },
   {
@@ -868,7 +1013,11 @@
      4
     ]
    },
-   "firstOccasion": 1
+   "firstOccasion": 1,
+   "movedTo": {
+    "area": "store_4",
+    "id": "D20"
+   }
   },
   {
    "id": "D21",
@@ -888,6 +1037,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D21"
    }
   },
   {
@@ -911,6 +1064,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D22"
    }
   },
   {
@@ -948,6 +1105,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D23"
    }
   },
   {
@@ -967,6 +1128,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D24"
    }
   },
   {
@@ -990,6 +1155,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D25"
    }
   },
   {
@@ -1033,7 +1202,11 @@
     "src/store.stack.test.ts",
     "src/store.split-into.test.ts",
     "src/store/move/move-node.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "store_4",
+    "id": "D26"
+   }
   },
   {
    "id": "D27",
@@ -1055,6 +1228,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D27"
    }
   },
   {
@@ -1080,6 +1257,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D28"
    }
   },
   {
@@ -1101,6 +1282,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D29"
    }
   },
   {
@@ -1120,6 +1305,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D30"
    }
   },
   {
@@ -1142,6 +1331,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D31"
    }
   },
   {
@@ -1164,6 +1357,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D32"
    }
   },
   {
@@ -1186,6 +1383,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D33"
    }
   },
   {
@@ -1209,6 +1410,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D34"
    }
   },
   {
@@ -1232,6 +1437,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D35"
    }
   },
   {
@@ -1256,6 +1465,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D36"
    }
   },
   {
@@ -1278,6 +1491,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D37"
    }
   },
   {
@@ -1297,6 +1514,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D38"
    }
   },
   {
@@ -1316,6 +1537,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D39"
    }
   },
   {
@@ -1335,6 +1560,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D40"
    }
   },
   {
@@ -1354,6 +1583,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D41"
    }
   },
   {
@@ -1373,6 +1606,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D42"
    }
   },
   {
@@ -1392,6 +1629,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D43"
    }
   },
   {
@@ -1423,6 +1664,10 @@
      9,
      10
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D44"
    }
   },
   {
@@ -1450,6 +1695,10 @@
      13,
      17
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D45"
    }
   },
   {
@@ -1478,6 +1727,10 @@
      9,
      10
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D46"
    }
   },
   {
@@ -1499,6 +1752,10 @@
      7,
      9
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D47"
    }
   },
   {
@@ -1521,6 +1778,10 @@
     "codex": [
      7
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D48"
    }
   },
   {
@@ -1550,6 +1811,10 @@
      8,
      9
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D49"
    }
   },
   {
@@ -1582,6 +1847,10 @@
      10,
      11
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D50"
    }
   },
   {
@@ -1601,6 +1870,10 @@
     "codex": [
      7
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D51"
    }
   },
   {
@@ -1625,6 +1898,10 @@
      8,
      9
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D52"
    }
   },
   {
@@ -1644,6 +1921,10 @@
     "codex": [
      10
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D53"
    }
   },
   {
@@ -1663,6 +1944,10 @@
     "codex": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D54"
    }
   },
   {
@@ -1686,6 +1971,10 @@
     "codex": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D55"
    }
   },
   {
@@ -1708,6 +1997,10 @@
     "codex": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D56"
    }
   },
   {
@@ -1730,6 +2023,10 @@
     "codex": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D57"
    }
   },
   {
@@ -1754,6 +2051,10 @@
      12,
      13
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D58"
    }
   },
   {
@@ -1773,6 +2074,10 @@
     "codex": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D59"
    }
   },
   {
@@ -1792,6 +2097,10 @@
     "codex": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D60"
    }
   },
   {
@@ -1811,6 +2120,10 @@
     "codex": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D61"
    }
   },
   {
@@ -1833,6 +2146,10 @@
     "codex": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D62"
    }
   },
   {
@@ -1860,6 +2177,10 @@
      17,
      18
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D63"
    }
   },
   {
@@ -1881,6 +2202,10 @@
      14,
      15
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D64"
    }
   },
   {
@@ -1907,7 +2232,11 @@
    },
    "fix": [
     "src/store/move/move-node.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "store_4",
+    "id": "D65"
+   }
   },
   {
    "id": "D66",
@@ -1931,6 +2260,10 @@
      14,
      16
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D66"
    }
   },
   {
@@ -1955,6 +2288,10 @@
      15,
      16
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D67"
    }
   },
   {
@@ -1974,6 +2311,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D68"
    }
   },
   {
@@ -1997,6 +2338,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D69"
    }
   },
   {
@@ -2016,6 +2361,10 @@
     "codex": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D70"
    }
   },
   {
@@ -2039,6 +2388,10 @@
     "codex": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D71"
    }
   },
   {
@@ -2062,6 +2415,10 @@
      17,
      18
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D72"
    }
   },
   {
@@ -2081,6 +2438,10 @@
     "codex": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D73"
    }
   },
   {
@@ -2109,6 +2470,10 @@
      21,
      23
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D74"
    }
   },
   {
@@ -2139,6 +2504,10 @@
      22,
      23
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D75"
    }
   },
   {
@@ -2170,6 +2539,10 @@
      22,
      23
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D76"
    }
   },
   {
@@ -2192,6 +2565,10 @@
     "codex": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D77"
    }
   },
   {
@@ -2214,6 +2591,10 @@
     "codex": [
      20
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D78"
    }
   },
   {
@@ -2236,6 +2617,10 @@
     "codex": [
      20
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D79"
    }
   },
   {
@@ -2260,6 +2645,10 @@
      20,
      22
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D80"
    }
   },
   {
@@ -2284,6 +2673,10 @@
      21,
      23
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D81"
    }
   },
   {
@@ -2307,6 +2700,10 @@
     "codex": [
      21
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D82"
    }
   },
   {
@@ -2331,6 +2728,10 @@
      21,
      22
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D83"
    }
   },
   {
@@ -2350,6 +2751,10 @@
     "codex": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D84"
    }
   },
   {
@@ -2369,6 +2774,10 @@
     "codex": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D85"
    }
   },
   {
@@ -2399,6 +2808,874 @@
       1
      ]
     }
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "Moving a pane can leave stale focus memory or erase another pane's memory",
+   "where": "src/store.ts:863 (settle)",
+   "severity": "medium",
+   "scenario": "Focus a tab in root A, then focus another root and move the now-blurred tab from A to root B. A still remembers the departed tab, and focus succession can later choose that tab in B through A's remembered-child fallback. Conversely, when focus stays in A, moving an unrelated child out of one of A's nested groups clears A's memory of the still-present focused tab. Cleanup must check which remembered descendants actually departed each ancestor.",
+   "size": "function",
+   "cause": "clears the globally focused id instead of validating each ancestor's remembered descendant",
+   "confidence": "sure",
+   "fix": [
+    "src/focus/memory.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D7",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D7",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "Removing a sibling shifts a pin even when its held slot still exists",
+   "where": "src/store.ts:1042 (clampPins)",
+   "severity": "medium",
+   "scenario": "A parent contains [A, B, C] with B pinned at index 1. Unregister A or move it out. The remaining order is [B, C] and B's pin is rewritten to 0 even though index 1 is still available and B can hold it in [C, B].",
+   "size": "function",
+   "cause": "pin repair records the shifted order without restoring available held slots",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D14",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D24",
+     "sightings": [
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "Reordering a pinned child changes its pin without emitting the pin event",
+   "where": "src/store.ts:962 (reorderInParent)",
+   "severity": "medium",
+   "scenario": "Pin A at index 0 in [A, B], then call reorderInParent(A, 1). The pin becomes 1, but a host listening to node.pinnedChanged to track held indices gets no event for A. Moving the same pin with setPinned emits that event.",
+   "size": "function",
+   "cause": "writePin updates the pin without announcing it, and the direct reorder path never reports it",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D38",
+    "sightings": [],
+    "from": {
+     "area": "store_1",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D11",
+     "sightings": [],
+     "from": {
+      "area": "core.store",
+      "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+      "id": "D25",
+      "sightings": [
+       3
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "Replacing the full child order skips the focused pane's reorder announcement",
+   "where": "src/store/move/reorder.ts:114 (setChildOrder)",
+   "severity": "low",
+   "scenario": "A host using FocusProvider sorts two visible panes by calling setChildOrder, swapping the currently focused pane with its sibling. With no pins there is no order-specific event from this call, so the announcer stays silent even though the focused pane changed position. Changing the same order with reorderInParent triggers the announcement described in the README.",
+   "size": "function",
+   "cause": "full-order replacement emits no reorder event",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D41",
+    "sightings": [],
+    "from": {
+     "area": "store_1",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D24",
+     "sightings": [
+      1
+     ]
+    }
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "A direct child-order replacement leaves a warmed layout stale until the change is published",
+   "where": "src/store/move/reorder.ts:114 (setChildOrder)",
+   "severity": "medium",
+   "scenario": "Read a ContainerHost layout for an unpinned strip containing A then B, call setChildOrder with B then A, and immediately read the host again. The order setter emits no synchronous event, so the host's invalidation path only sees it on a later store subscription tick and returns the old positions in the meantime. reorderInParent synchronously invalidates the same host through node.reordered.",
+   "fix": [
+    "src/store/events.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "bulk reorder omits a synchronous change event",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D44",
+    "sightings": [],
+    "from": {
+     "area": "store_1",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D29",
+     "sightings": [
+      2,
+      3,
+      4
+     ]
+    }
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "A nested reorder during pin clamping can leave a pin at the wrong index",
+   "where": "src/store/move/reorder.ts:125 (setChildOrder)",
+   "severity": "medium",
+   "scenario": "Start with [A,B,C] and A and B pinned at 0 and 1. Call setChildOrder(parent,[B,C,A]). On B's pin change to 0, a listener restores [A,B,C] with another setChildOrder call. The outer clamp resumes with its captured [B,C,A] and writes A's pin as 2 even though A is back at 0. The next unrelated insertion routes around the wrong slot.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "pin updates resume against an obsolete order",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D48",
+    "sightings": [],
+    "from": {
+     "area": "store_1",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D43",
+     "sightings": [
+      5,
+      6,
+      7
+     ]
+    }
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "A pin observer can make a reorder throw after the order has already changed",
+   "where": "src/store/move/reorder.ts:69 (reorderInParent)",
+   "severity": "medium",
+   "scenario": "Reorder a pinned pane and request arrivalPlacement.size. A node.pinnedChanged listener sets that pane's resize lock. The size patch validated before the reorder, but the write rechecks the lock and throws after childOrder and the held pin have changed. The resize patch and node.reordered notification are lost.",
+   "fix": [
+    "src/store/patches.ts"
+   ],
+   "size": "function",
+   "cause": "pin notification runs between the order write and a second placement validation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D53",
+    "sightings": [],
+    "from": {
+     "area": "store_1",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D58",
+     "sightings": [
+      8
+     ]
+    }
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "A reorder can apply placement that was validated for one node to a replacement node",
+   "where": "src/store/move/reorder.ts:70 (reorderInParent)",
+   "severity": "medium",
+   "scenario": "Reorder a pinned pane with arrivalPlacement containing a size. A synchronous node.pinnedChanged listener unregisters it and registers a different pane with the same ID and lock.resize. The outer reorder applies the prevalidated size to the replacement, even though the replacement's resize lock would refuse that write.",
+   "fix": [
+    "src/store/store.ts"
+   ],
+   "size": "function",
+   "cause": "observer can replace the node between validation and placement write",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D55",
+    "sightings": [],
+    "from": {
+     "area": "store_1",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D68",
+     "sightings": [
+      9
+     ]
+    }
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "A flush triggered from a pending observer during a reorder can publish a pin at the wrong index",
+   "where": "src/store/move/reorder.ts:64 (reorderInParent)",
+   "severity": "medium",
+   "scenario": "In a throttled store, flush to start clean and reorder a pinned pane from index 0 to index 1. A throttle.pending listener flushes when the parent first goes pending. The parent order is already changed, but the child pin still reads 0 because changePin has yet to run. Subscribers can observe this inconsistent snapshot.",
+   "fix": [
+    "src/store/store.ts"
+   ],
+   "size": "function",
+   "cause": "reorder has no structural flush guard",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D56",
+    "sightings": [],
+    "from": {
+     "area": "store_1",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D69",
+     "sightings": [
+      9,
+      10
+     ]
+    }
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "Bulk child-order replacement publishes the new order before its pinned slots are updated, so subscribers briefly see pins at the wrong index",
+   "where": "src/store/move/reorder.ts:133 (setChildOrder)",
+   "severity": "low",
+   "scenario": "Publish parent P with order [A, B] and A pinned to slot 0, using stagger batch 1. Call `setChildOrder(P, [B, A])`. The first wave can expose [B, A] with A's published pin still 0, until a later wave publishes A. Both records describe the same atomic arrangement and should agree on the slot.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "pin repair is outside the parent's publication group",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D57",
+    "sightings": [],
+    "from": {
+     "area": "store_1",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D70",
+     "sightings": [
+      10
+     ]
+    }
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "A reentrant reorder can give a pane that moved to a new parent a pin index of -1",
+   "where": "src/store/move/reorder.ts:67 (reorderInParent)",
+   "severity": "medium",
+   "scenario": "In a throttled store, pin A in P, flush, and reorder A to another slot in P. A synchronous `throttle.pending` observer for P moves A to Q. The nested move settles A's pin in Q, then the outer reorder queries P for A, gets −1, and writes that value to A's live membership. The pane is left with an invalid pin in Q and the outer event reports a reorder to index −1.",
+   "fix": [
+    "src/store/core.ts"
+   ],
+   "size": "function",
+   "cause": "the reorder resumes against an obsolete parent after a synchronous notification",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D58",
+    "sightings": [],
+    "from": {
+     "area": "store_1",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D72",
+     "sightings": [
+      10
+     ]
+    }
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "A placement listener can change the order mid-reorder, so an indexed reorder announces the wrong target slot",
+   "where": "src/store/move/reorder.ts:67 (reorderInParent)",
+   "severity": "low",
+   "scenario": "In a grid ordered `[a, b, c]`, give a a cell and reorder it to index 2. A `node.placementChanged` listener reacting to cell removal restores the controlled order to `[a, b, c]` with `setChildOrder`. The outer reorder then announces a move to index 2 after the restoring reorder events have already run. A consumer applying the events in delivery order ends with the wrong slot.",
+   "size": "function",
+   "cause": "final index cached across a synchronous placement notification",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D78",
+    "sightings": [],
+    "from": {
+     "area": "store_1",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D90",
+     "sightings": [
+      14
+     ]
+    }
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "A nested reorder can make the indices that setChildOrder reports out of date",
+   "where": "src/store/move/reorder.ts:166 (applyChildOrder)",
+   "severity": "medium",
+   "scenario": "Set order from [A,B,C] to [B,C,A]. On the first node.reordered event have a listener set order back to [A,B,C]. After the nested operation finishes, the outer call still reports C and A at their obsolete indices from [B,C,A]. An event-driven position mirror processes these after the events describing the final order.",
+   "size": "function",
+   "cause": "reorder notification loop keeps emitting after a nested order replacement",
+   "confidence": "sure",
+   "fix": [
+    "src/store/move/reorder.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D80",
+    "sightings": [],
+    "from": {
+     "area": "store_1",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D96",
+     "sightings": [
+      16,
+      17,
+      18,
+      19,
+      20
+     ]
+    }
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "A reorder can erase a grid cell that a nested reorder assigned",
+   "where": "src/store/move/reorder.ts:86 (applyReorder)",
+   "severity": "medium",
+   "scenario": "A same-parent grid drop reorders A with clearCell: true, using the options passed by DragEngine's ordinary flow drop. On the parent's throttle.pending event a host snaps A to a specific cell with reorderInParent and arrivalPlacement.cell. When the outer reorder resumes, A is still under the same parent, so the outer releaseCell deletes the new cell and places A in flow.",
+   "fix": [
+    "src/store/core.ts"
+   ],
+   "size": "function",
+   "cause": "placement cleanup only checks node identity and parent after a nested mutation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D82",
+    "sightings": [],
+    "from": {
+     "area": "store_1",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D101",
+     "sightings": [
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "A reorder publishes the new child order while the grid cell placement is still the old one",
+   "where": "src/store/move/reorder.ts:78 (applyReorder)",
+   "severity": "medium",
+   "scenario": "In a throttled grid, reorder a pane out of a fixed cell. The parent is marked to bypass dwell while the cell clear is published separately. A stagger wave, or a pending focus dwell on the pane, can expose the new order while the pane still occupies its old cell. A same-parent moveNodes can do the same when the pane was clean at the initial join and only becomes dirty when its cell is cleared.",
+   "fix": [
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "order and dependent placement are not joined after both are staged",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D93",
+    "sightings": [],
+    "from": {
+     "area": "store_1",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D120",
+     "sightings": [
+      21
+     ]
+    }
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "A refused move can leave its source transit stuck in the claiming state",
+   "where": "src/store/move/transit.ts:25 (releaseForMove)",
+   "severity": "low",
+   "scenario": "In a source's releasing subscriber, send its exposed transit machine beginClaim and destroy the destination through its lifecycle machine. The existing destination validation correctly refuses the move, but cleanup skips the now-claiming source. The source remains under its original parent and reports a claim in progress even though the move has ended. Raw transit sends and destruction of a target in a release listener are both exercised separately in the store tests.",
+   "size": "line",
+   "cause": "cleanup recognizes only the releasing state",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     27,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "A nested pin edit can make a batch report an obsolete pin transition",
+   "where": "src/store/pins.ts:96 (stagePins)",
+   "severity": "low",
+   "scenario": "Pin A at 0 and B at 1, then use setChildOrder to swap them. In A's pinnedChanged listener, unpin B and then pin B at its current slot 0. B's listeners receive 0 to null and null to 0, followed by the outer batch's obsolete 1 to 0. The final index check cannot distinguish the original staged pin from a newer pin at the same index.",
+   "size": "function",
+   "cause": "deferred pin reports check the value without tracking which write produced it",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "A reorder loses the newer grid cell assigned by a nested reorder to the same slot",
+   "where": "src/store/move/reorder.ts:97 (applyReorder)",
+   "severity": "medium",
+   "scenario": "With throttling enabled, reorder an unpinned grid pane from index 0 to 1 with arrivalPlacement.cell set to column 1. In the parent's throttle.pending listener, reorder the same pane to index 1 with column 2. The nested call takes the same-index path and applies column 2 without replacing childOrder. The outer call still sees its own order array and overwrites the newer cell with column 1. A nested reorder that also changes the index already preserves the newer placement.",
+   "size": "function",
+   "cause": "arrival validation tracks order identity without tracking placement writes",
+   "confidence": "sure",
+   "recurs": "D100",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    29
+   ],
+   "sources": {
+    "codex": [
+     24,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "The container view exposes pending child order ahead of the published tree",
+   "where": "src/store/reads.ts:45 (getContainerView)",
+   "severity": "medium",
+   "scenario": "With notifyMs enabled, flush a tree with a pane in source A, then move it to B. Before the next publication, getContainerView(B).childOrder contains the pane while getChildren(B) is empty and getParent(pane) still returns A. The MoveNodes story uses the view as a useSyncExternalStore snapshot, so an unrelated render can show the new order while store-backed components still display the old tree. A snapshot reader needs a view that follows the same publication as the child records.",
+   "fix": [
+    "src/store/store.ts",
+    "src/split.ts",
+    "src/reconcile.ts",
+    "src/react/presets/shell/PresetShell.tsx",
+    "src/react/dnd/useStack.ts",
+    "docs/concepts.md"
+   ],
+   "size": "design",
+   "cause": "the container selector reads the truth map",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    26,
+    27,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     24,
+     26,
+     27,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "Stack fallback can select a tab that its host excludes",
+   "where": "src/store/move/settle.ts:217 (fallback)",
+   "severity": "medium",
+   "scenario": "A ContainerHost with includeChild excludes C from a stack ordered A, B, C, D. All four nodes are lifecycle-visible, D is active, and fallback is prev. Removing D sets activeId to C because the store only checks lifecycle visibility. The stack receives A and B, so it displays A instead of the nearest eligible previous tab B. The focus projection already filters the host's child set when working out fallback.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "fallback and layout use different child eligibility checks",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    29
+   ],
+   "sources": {
+    "codex": [
+     24,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "Cancelling a turn with another hint edit suppresses the turn's frame event",
+   "where": "src/store/patches.ts:125 (setHints)",
+   "severity": "low",
+   "scenario": "Start a turn from 10 to 90 and tick until the rendered angle is 50. Reset it with setHints(id, { turn: 10, zoom: true }). As with resetting turn alone, the rendered angle changes without committing a different turn for history. With the additional hint, the store only emits node.hintsChanged for zoom and a turn.frame listener misses the reset to 10.",
+   "size": "function",
+   "cause": "a hint event and an uncommitted turn frame are treated as mutually exclusive",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Reordering a pinned child can leave its old grid cell in place",
+   "where": "src/store/move/reorder.ts:91 (applyReorder)",
+   "severity": "medium",
+   "scenario": "A pinned, celled child A moves from index 0 to 1 in [A, B, C, D]. A node.pinnedChanged listener swaps C and D with setChildOrder, keeping A at 1. That replaces the order array, so the outer reorder skips clearing A's cell and applying any arrival placement. The grid still places A by its old cell even though the requested order change survived.",
+   "size": "function",
+   "cause": "placement edits depend on order array identity after pin observers run",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "Automatic unsplit can throw after the triggering move has committed",
+   "where": "src/store/move/settle.ts:116 (coalesceParent)",
+   "severity": "medium",
+   "scenario": "Move A out of an autoUnsplit group containing A and B. When the automatic unsplit starts releasing survivor B, B's transit subscriber destroys the grandparent through its lifecycle machine. The inner move rejects the destroyed destination, and coalesceParent lets that error escape after A has already moved. The original move should complete, leaving the now-impossible promotion undone.",
+   "size": "function",
+   "cause": "a refused automatic promotion propagates as a failure of the completed removal",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "A stack wrapped by floating loses its configured departure fallback",
+   "where": "src/store/move/settle.ts:214 (fallback)",
+   "severity": "medium",
+   "scenario": "Use floatingStrategy(stackStrategy) with three tiled tabs A, B, C and config.inner set to { activeId: B, fallback: 'next' }. Hide or remove B. The wrapper passes the nested config to stack layout, but settlement reads only the outer bag. A is displayed as the default tab instead of C, the requested next neighbor.",
+   "fix": [
+    "src/store/fallback.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "fallback uses the container's outer config instead of the effective stack options and item set",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "A pane destroyed during release still moves and claims its destination",
+   "where": "src/store/move/transit.ts:23 (releaseForMove)",
+   "severity": "medium",
+   "scenario": "A pane observes its own releasing transition and calls its lifecycle machine's send('destroy'). The pane record remains registered. releaseForMove only revalidates the destination, so moveNode and moveNodes still attach the destroyed pane to the new parent and report a successful move. A destroyed pane should stay out of the destination order.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "release validation omits the source lifecycle",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "A redundant pinned reorder suppresses the event for a real reorder",
+   "where": "src/store/move/reorder.ts:75 (applyReorder)",
+   "severity": "medium",
+   "scenario": "Pin A at index 0 in [A, B], and have a node.pinnedChanged listener reconcile A by calling reorderInParent(A, to) when its pin moves. Reorder A to 1. The listener's same-index call replaces the order array with an equivalent [B, A] and emits no reorder. The original call sees a different array and skips its reorder event too, leaving event-driven consumers without the 0-to-1 change.",
+   "size": "function",
+   "cause": "equivalent reorder replaces child order identity",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    29
+   ],
+   "sources": {
+    "codex": [
+     26,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "A release listener can enter claiming before the move updates parent links",
+   "where": "src/store/move/transit.ts:19 (releaseForMove)",
+   "severity": "medium",
+   "scenario": "Subscribe to the pane's transit machine, as in the raw transit cases in src/store.structural-observers.test.ts. On releasing, send beginClaim. The machine and store report claiming while the pane still belongs to the old parent. After the links change, the move's own beginClaim is refused because the machine is already claiming. If a release listener instead also destroys the empty destination through its lifecycle machine, destination validation throws and the pane remains claiming in its original parent because cleanup only settles releasing machines.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "release phase is unchecked after synchronous transit callbacks",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "A destination lock applied during release is ignored by the move",
+   "where": "src/store/move/transit.ts:23 (releaseForMove)",
+   "severity": "medium",
+   "scenario": "In a node.transitioned listener for the moving pane entering releasing, set lock.accept on the destination. Both moveNode and moveNodes then validate only whether the destination still has a live container and attach the pane under the newly locked destination. A lock set even slightly earlier, in transaction.begin, is consulted. Release is still before either parent link changes, so the move can refuse here and return the transit machine to idle.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "revalidation checks target structure without checking permissions",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    27,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     26,
+     27,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "A pin listener can silently cancel a reorder's arrival patch",
+   "where": "src/store/move/reorder.ts:97 (applyReorder)",
+   "severity": "low",
+   "scenario": "A grid pane is pinned at index 0. Call reorderInParent with index 1 and arrivalPlacement { cell: { col: 2, row: 0 } }. A node.pinnedChanged listener updates the parent's order with setChildOrder to synchronize another sibling while leaving the pane at index 1. The replacement order array fails sameOrder, so the requested arrival cell is never written even though the pane reached its requested index. The explicit patch should survive a sibling reorder.",
+   "size": "function",
+   "cause": "arrival patch tied to order-array identity",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "The pin selector getPinnedIndex can disagree with the published tree a subscriber sees",
+   "where": "src/store/reads.ts:44 (getPinnedIndex)",
+   "severity": "medium",
+   "scenario": "Use the staggered registration in src/store.throttle.test.ts's \"projects pinned slots against the children published in each wave\" case. During the first wave, getChildren(root) and getNode(root) expose only the pinned child, and its published pin is 0. getContainerView(root) already exposes both children and getPinnedIndex reports 1. A subscriber assembling its display from these selectors can render a slot for an unpublished node or index past the end of the published children. The selector API needs an explicit way to read these values from the same published snapshot, while mutation and projection callers still need truth.",
+   "fix": [
+    "src/store/store.ts",
+    "docs/concepts.md"
+   ],
+   "size": "design",
+   "cause": "selectors unconditionally read truth",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "The arrival placement type admits a reserved pin that every move rejects",
+   "where": "src/store/options.ts:24 (MoveOptions.arrivalPlacement)",
+   "severity": "low",
+   "scenario": "A host builds a grid-drop patch with { cell: { col: 1, row: 0 }, pinned: 0 } to place and pin a pane on arrival. The patch type accepts both keys, but moveNode, moveNodes and reorderInParent all reject it as pinned-reserved. The option should reject a known pinned key at compile time and direct hosts to setPinned, like the constructor's placement option.",
+   "size": "design",
+   "cause": "arrival patch type omits the reserved-key restriction",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "A reorder that resolves to the existing order still republishes the parent",
+   "where": "src/store/move/reorder.ts:84 (applyReorder)",
+   "severity": "low",
+   "scenario": "With child order [a, b], pin b at 1, then ask to reorder a to 1. The pin routes a back to 0, but the reorder replaces the parent record and schedules a store notification anyway. A store subscriber that reapplies this desired order on notification keeps scheduling another notification even after the order has stabilized.",
+   "size": "function",
+   "cause": "order is staged before checking the resolved permutation",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Reordering a pinned pane announces its new index while its placement still holds the old grid cell",
+   "where": "src/store/move/reorder.ts:88 (applyReorder)",
+   "severity": "medium",
+   "scenario": "Pin a grid pane at index 0 with placement.cell set, then reorder it to index 1. A synchronous node.pinnedChanged listener laying out the grid sees index 1 alongside the old cell, so the pane still occupies the old cell. The same happens with an explicit arrival cell: the listener sees the old cell. Install the resolved order, pin and cell together before announcing any part of the change.",
+   "fix": [
+    "src/store/pins.ts",
+    "src/store/patches.ts"
+   ],
+   "size": "function",
+   "cause": "pin notifications precede placement writes",
+   "confidence": "sure",
+   "recurs": "D101",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "Deferred auto-unsplit can promote a newly mounted pane after removal left the split with no survivor",
+   "where": "src/store/move/settle.ts:99 (coalesceParent)",
+   "severity": "medium",
+   "scenario": "A mounted Zone has rehome and autoUnsplit enabled, and its sole child was moved there from another JSX parent. Unmount that child while mounting a new child under the Zone in the same commit. Binding cleanup defers coalescence to a microtask and the removal leaves the Zone empty. The microtask sees the newly mounted child as the sole child and dissolves the Zone, even though the removal never left one survivor. Bind the deferred check to the removal and its candidate survivor.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "function",
+   "cause": "deferred coalescence checks the latest count without the removal's survivor",
+   "confidence": "likely",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
    }
   }
  ],
@@ -2457,7 +3734,7 @@
   "lines": 1509
  },
  "lines": 1085,
- "reviewAt": "244e6486503afa778932592b1f429cc1f29ff3e7",
+ "reviewAt": "1f2a44b44132007fe3816d1d19dd2c97f6b875e2",
  "fixMoves": [
   {
    "run": 71,
@@ -2513,6 +3790,13 @@
    "after": 23,
    "from": "e09129c2a143fac3776ef66d2f7a85e1bb89c039",
    "to": "244e6486503afa778932592b1f429cc1f29ff3e7",
+   "changed": true
+  },
+  {
+   "run": 226,
+   "after": 23,
+   "from": "244e6486503afa778932592b1f429cc1f29ff3e7",
+   "to": "8096dec61f7e1316264178631e6e77633868930a",
    "changed": true
   }
  ],
@@ -2579,6 +3863,24 @@
    "from": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
    "to": "7e0ebad1688fa22b6a06213c5eaf94c501ba7c55",
    "changed": true
+  },
+  {
+   "id": "D75",
+   "run": null,
+   "verdict": "fixed",
+   "after": 23,
+   "from": "8096dec61f7e1316264178631e6e77633868930a",
+   "to": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "changed": false
+  },
+  {
+   "id": "D76",
+   "run": null,
+   "verdict": "fixed",
+   "after": 23,
+   "from": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "to": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "changed": false
   }
  ],
  "drifts": [
@@ -2587,6 +3889,14 @@
    "from": "4db0bc8cfce0a6d23997b36963c95a0391845760",
    "to": "e09129c2a143fac3776ef66d2f7a85e1bb89c039",
    "kept": 0.948
+  },
+  {
+   "after": 23,
+   "from": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "to": "1f2a44b44132007fe3816d1d19dd2c97f6b875e2",
+   "kept": 0.984,
+   "gained": 6,
+   "lost": 3
   }
  ]
 }

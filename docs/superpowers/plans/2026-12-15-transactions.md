@@ -46,7 +46,7 @@
 
 ### Task 1: The change channel, and `ContainerHost` on it
 
-**Files:** create `src/store/changes.ts`, `src/store/changes.test.ts`; modify `src/store/events.ts`, `src/container-host/wire.ts`, `src/container-host/state.ts`; test `src/container-host.test.ts`.
+**Files:** create `src/store/changes.ts`, `src/store.changes.test.ts`; modify `src/store/events.ts`, `src/container-host/wire.ts`, `src/container-host/state.ts`; test `src/container-host.test.ts`.
 
 **Interfaces — produces:**
 
@@ -63,13 +63,13 @@ export interface ChangeHandler {
 }
 export function watchStoreChanges(store: Store, handler: ChangeHandler): () => void;
 // state.ts
-export function markStale(s: HostState): void;   // sets dirty, owes a notice
-export function notifyStale(s: HostState): void; // pays it
+export function holdNotices(s: HostState, mark: () => void): void; // `invalidate` inside owes its notice
+export function payNotice(s: HostState): void;
 ```
 
 A change carries the event's name and payload rather than a second vocabulary: every write a host reacts to already has an event. Writes with no event (`autoUnsplit`, `lastFocusedId`) still reach the host through `store.subscribe`.
 
-- [ ] **Step 1: Write the failing tests.** In `changes.test.ts`:
+- [x] **Step 1: Write the failing tests.** In `store.changes.test.ts`:
   - `hears a change before a public listener registered first`: register `store.events.on('node.metaChanged')`, then watch; `setMeta`; order is `['changed', 'listener', 'settled']`.
   - `stops hearing once unwatched, even during delivery`: handler A unwatches B in `changed`; B hears nothing.
   - `one handler throwing does not stop the others or the mutation`.
@@ -78,14 +78,14 @@ A change carries the event's name and payload rather than a second vocabulary: e
   - `a store listener registered before the host reads the new layout`: register a `node.placementChanged` listener that calls `host.layout()` first, create the host, read it, patch a size; the listener's layout holds the new size. This fails today.
   - `tells its subscribers after store listeners, once per change`: order is `['store', 'host']`.
   - `hears nothing once a listener destroys it`.
-- [ ] **Step 2: Run both files; expect the new tests to fail.**
-- [ ] **Step 3: Implement the channel.** `StoreEmitter.emit` runs taps, then `changed`, then public listeners, then `settled`. A handler's throw is logged with `console.error('[windease] change handler threw', error)`.
-- [ ] **Step 4: Move `wire` onto it.** Replace every `store.events.on` in `wire` with one `watchStoreChanges` whose `changed` is a `switch` on `change.name`, keeping each condition as it is. `changed` calls `markStale`; `settled` calls `notifyStale`. `invalidate(s)` is now `markStale(s); notifyStale(s);` for callers outside the channel. `store.subscribe` stays: it reports publication, not change. `registerStructuralHost` and the raise stay until Task 2.
-- [ ] **Step 5: Run both files; expect PASS. Commit** `store: an internal change channel, and container hosts on it`.
+- [x] **Step 2: Run both files; expect the new tests to fail.**
+- [x] **Step 3: Implement the channel.** `StoreEmitter.emit` runs taps, then `changed`, then public listeners, then `settled`. A handler's throw is logged with `console.error('[windease] change handler threw', error)`.
+- [x] **Step 4: Move `wire` onto it.** Replace every `store.events.on` in `wire` with one `watchStoreChanges` whose `changed` is a `switch` on `change.name`, keeping each condition as it is. `changed` runs inside `holdNotices`; `settled` calls `payNotice`. `invalidate` still notifies at once for callers outside the channel. `store.subscribe` stays: it reports publication, not change. `registerStructuralHost` and the raise stay until Task 2.
+- [x] **Step 5: Run both files; expect PASS. Commit** `store: an internal change channel, and container hosts on it`.
 
 ### Task 2: Hosts take part in moves and raises
 
-**Files:** create `src/store/participants.ts`, `src/store/participants.test.ts`; modify `src/store/events.ts`, `src/store/lifecycle.ts`, `src/store/move/move-node.ts`, `src/store/move/move-nodes.ts`, `src/store/focus/focus.ts`, `src/container-host/wire.ts`.
+**Files:** create `src/store/participants.ts`, `src/store.participants.test.ts`; modify `src/store/events.ts`, `src/store/lifecycle.ts`, `src/store/move/move-node.ts`, `src/store/move/move-nodes.ts`, `src/store/focus/focus.ts`, `src/container-host/wire.ts`.
 
 **Interfaces — produces:**
 
@@ -105,7 +105,7 @@ export function raisedIn(c: StoreCore, parentId: NodeId, previousOrder: readonly
 // events.ts
 /** Emit, running `inside` once the event has its place in order and before a listener hears it. */
 export function emitAround<K extends keyof StoreEvents>(
-  events: TypedEmitter<StoreEvents>, name: K, payload: StoreEvents[K], inside: () => void): void;
+  events: TypedEmitter<StoreEvents>, inside: () => void, ...args: EventEmission<StoreEvents, K>): void;
 ```
 
 Fixed points, each matching where the host's listener runs now:
@@ -118,30 +118,30 @@ Fixed points, each matching where the host's listener runs now:
 
 For `depart` and `land`, the first host that answers without throwing is the only one called; every host on the parent hears a raise. All run inside `runStoreCallback`, so today's structural guards still apply to them.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `a node.moved listener registered before the host reads state with the mover already departed`
   - `node.moved is recorded before the container.stateChanged its departure causes`, through `recordEvents`
   - `depart falls through to a host with another strategy when the first throws, and the move stands`
   - `two hosts sharing a strategy run depart once`
   - `a raw lifecycle destroy departs its parent`
   - `a raise writes held positions before a node.reordered listener registered first hears it`
-- [ ] **Step 2: Run `participants.test.ts`; expect FAIL.**
-- [ ] **Step 3: Implement.** Move `registerStructuralHost`'s `run` loop into `participants.ts`. Delete `registerStructuralHost`, `onMovesSettled`, `reportMovesSettled`, `arrivals` and `MoveCompletionEvents`. `landOn` keeps the filter to ids still resident.
-- [ ] **Step 4: Run `participants.test.ts`, then commit** `store: hosts take part in moves and raises instead of listening`, **and run the container-host, desktop, floating, tear and store tests on the fleet.**
+- [x] **Step 2: Run `store.participants.test.ts`; expect FAIL.**
+- [x] **Step 3: Implement.** Move `registerStructuralHost`'s `run` loop into `participants.ts`. Delete `registerStructuralHost`, `onMovesSettled`, `reportMovesSettled`, `arrivals` and `MoveCompletionEvents`. `landOn` keeps the filter to ids still resident.
+- [x] **Step 4: Run `store.participants.test.ts`, then commit** `store: hosts take part in moves and raises instead of listening`, **and run the container-host, desktop, floating, tear and store tests on the fleet.**
 
 ### Task 3: Events carry their own context
 
-**Files:** modify `src/store/events.ts`, `src/store/focus/succession.ts`, `src/focus/announcer.ts`; test `src/focus/announcer.test.ts`, and `src/store/events.test.ts` (new if absent).
+**Files:** modify `src/store/events.ts`, `src/store/focus/succession.ts`, `src/focus/announcer.ts`; test `src/focus/announcer.test.ts`, and `src/store.changes.test.ts`.
 
-**Interfaces — produces:** `departedNameOf(event: StoreEvents['focus.successor']): string | undefined` in `events.ts`. `previousOrderOfReorder`, `previousPlacementsOfReorder` and `reorderWasRaise` keep their signatures and now answer for as long as the event object lives.
+**Interfaces — produces:** `emitSuccessor(events, event, departedName)` and `departedNameOf(event: StoreEvents['focus.successor']): string | undefined` in `events.ts`. `previousOrderOfReorder`, `previousPlacementsOfReorder` and `reorderWasRaise` keep their signatures and now answer for as long as the event object lives.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `a reorder's previous order is readable after the emit returns`: keep the payload from a `node.reordered` listener and read it after `setChildOrder`.
   - `focus.successor knows the departed pane's name after it is gone`: keep the payload, `unregisterNode`, then `departedNameOf` returns the title. A second case with no title expects `panel 2`, the ordinal from before the successor was raised.
-- [ ] **Step 2: Run; expect FAIL.**
-- [ ] **Step 3: Implement.** `emitReordered` stops deleting its `WeakMap` entry: the key is the event, so the context dies with it. `succeedFocus` takes `announcementName(store, from)` before `store.blurAll()` and attaches it. The announcer reads `departedNameOf(event) ?? announcementName(store, from)`, and `blurredNames` goes.
-- [ ] **Step 4: Run; expect PASS. Commit** `store: an event keeps its context for as long as it lives`.
-- [ ] **Step 5: Gate step 1** with `onto test`, then land it on `main`.
+- [x] **Step 2: Run; expect FAIL.**
+- [x] **Step 3: Implement.** `emitReordered` stops deleting its `WeakMap` entry: the key is the event, so the context dies with it. `succeedFocus` takes `announcementName(store, from)` before `store.blurAll()` and attaches it. The announcer reads `departedNameOf(event) ?? announcementName(store, from)`, and `blurredNames` goes.
+- [x] **Step 4: Run; expect PASS. Commit** `store: an event keeps its context for as long as it lives`.
+- [x] **Step 5: Gate step 1** with `onto test`, then land it on `main`.
 
 ---
 

@@ -234,14 +234,14 @@ export class Store {
     return !!this.#c.nodes.get(id)?.focus;
   }
 
-  getContainerView(id: NodeId): {
-    childOrder: readonly NodeId[];
-    config: unknown;
-    allowsPinning: boolean;
-    autoUnsplit: boolean;
-    autoPrune: boolean;
-  } | null {
-    return reads.getContainerView(this.#c, id);
+  /** The container settings and child order in the published tree. */
+  getContainerView(id: NodeId): reads.ContainerView | null {
+    return reads.getContainerView(this.#c.publisher.nodes, id);
+  }
+
+  /** Truth: the container settings and unlagged child order. */
+  getContainerViewTruth(id: NodeId): reads.ContainerView | null {
+    return reads.getContainerView(this.#c.nodes, id);
   }
 
   // ===== Register / unregister =====

@@ -338,6 +338,8 @@ identity — a hard requirement, not an optimization, so an unthrottled
 | ---------------------------------- | ---------- |
 | `getNode(id)` / `nodes`            | published  |
 | `focusedId` / `rootIds`            | published  |
+| `getContainerView(id)`            | published  |
+| `getContainerViewTruth(id)`       | truth      |
 | `getNodeTruth(id)` / `nodesTruth`  | truth      |
 | `focusedIdTruth` / `rootIdsTruth`  | truth      |
 | `getPending(id)`                   | pending    |

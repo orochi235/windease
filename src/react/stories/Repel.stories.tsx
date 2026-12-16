@@ -32,7 +32,7 @@ interface Args {
 const driftOf = (d: Drift) => (d === 'unbounded' ? undefined : Number(d));
 
 function addWindow(store: Store, anchor: Anchor) {
-  const n = (store.getContainerView(ZONE_ID)?.childOrder.length ?? 0) + 1;
+  const n = (store.getContainerViewTruth(ZONE_ID)?.childOrder.length ?? 0) + 1;
   const id = asNodeId(`win-${n}`);
   const want = anchorOrigin(anchor, SIZE, STAGE, INSET);
   store.registerNode(
@@ -49,7 +49,7 @@ function addWindow(store: Store, anchor: Anchor) {
 }
 
 function clear(store: Store) {
-  for (const id of [...(store.getContainerView(ZONE_ID)?.childOrder ?? [])]) {
+  for (const id of [...(store.getContainerViewTruth(ZONE_ID)?.childOrder ?? [])]) {
     store.unregisterNode(id);
   }
 }
