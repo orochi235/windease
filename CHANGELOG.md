@@ -27,6 +27,8 @@ section below.
 - TypeScript requires `strategyId` on `Zone` unless `hints.render` is explicitly
   `'flow'`.
 - Gesture undo adapters must run synchronously and return no value.
+- Preset panes require a strategy before declaring container configuration or
+  children. Item templates still accept container defaults for data children.
 
 ### Fixed
 
