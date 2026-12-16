@@ -293,23 +293,29 @@ describe('ContainerHost', () => {
     h.destroy();
   });
 
-  it('does not call a departed host’s strategy hook from an already emitted move', () => {
+  it('departs once, before a move listener that destroys the host', () => {
     const store = build();
     const destination = asNodeId('destination');
     store.registerNode(
       createNode({ id: destination, container: { strategyId: 'stack', config: {} } }),
     );
     store.setContainerState(Z, 1);
-    store.events.on('node.moved', () => h.destroy());
+    const heard: unknown[] = [];
+    store.events.on('node.moved', () => {
+      heard.push(store.getContainerState(Z));
+      h.destroy();
+    });
     const strategy: LayoutStrategy<number> = {
       name: 'depart',
       layout: () => ({ placements: new Map(), affordances: [] }),
-      depart: () => 2,
+      depart: (_id, state) => state + 1,
     };
     const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
     store.moveNode(asNodeId('p1'), destination);
+    store.moveNode(asNodeId('p2'), destination);
 
-    expect(store.getContainerState(Z)).toBe(1);
+    expect(heard).toEqual([2, 2]);
+    expect(store.getContainerState(Z)).toBe(2);
   });
 
   it('rebuilds a cell preview when only its displacement priority changes', () => {
@@ -409,7 +415,7 @@ describe('ContainerHost', () => {
     h.destroy();
   });
 
-  it('ignores a raise delivered to a desktop host already destroyed by a listener', () => {
+  it('holds a raised window in place before a listener that destroys the desktop host', () => {
     const store = new Store();
     store.registerNode(
       createNode({
@@ -433,11 +439,11 @@ describe('ContainerHost', () => {
     const removeListener = store.events.on('node.reordered', () => h.destroy());
     const h = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy() as never]]));
     h.setViewport({ w: 400, h: 400 });
-    expect(h.layout().placements.has(a)).toBe(true);
+    const before = h.layout().placements;
     store.raise(a);
     expect(store.getChildrenTruth(Z).map(({ id }) => id)).toEqual([b, a]);
-    expect(store.getPlacement(a)).toEqual({});
-    expect(store.getPlacement(b)).toEqual({});
+    expect(store.getPlacement(a)).toEqual({ x: before.get(a)?.x, y: before.get(a)?.y });
+    expect(store.getPlacement(b)).toEqual({ x: before.get(b)?.x, y: before.get(b)?.y });
     removeListener();
   });
 
