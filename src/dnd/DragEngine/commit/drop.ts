@@ -85,7 +85,15 @@ export function commitDrop(
       return;
     }
     wrapperId = world.readWrapperId?.('stack') ?? makers.makeStackId();
-    dropStack(store, draggingId, ontoId, wrapperId, world.newStackConfig, from, admit);
+    dropStack(
+      store,
+      draggingId,
+      ontoId,
+      wrapperId,
+      world.newStackConfig,
+      () => dockingFromFor(world, draggingId, parent, true),
+      admit,
+    );
     return;
   }
   if (hover.intent?.kind === 'split') {

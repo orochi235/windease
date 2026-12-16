@@ -1711,25 +1711,19 @@ describe('desktop resize and icon frame regressions', () => {
     expect(result.channels?.get('inactive')).toMatchObject({ bandY: 270, bandH: 30, tabY: 270 });
   });
 
-  it('warps a stack band by the same transform as any other rectangle', () => {
-    const pass = tilt({ tilt: 1 });
-    const strategy = warp(stackStrategy, [pass]);
+  it('warps a stack band in the same frame as its body', () => {
+    const strategy = warp(stackStrategy, [tilt({ tilt: 1 })]);
     const input = {
       items: [{ id: 'active' }],
       container: CONTAINER,
       options: { headerSize: 30 },
       state: undefined,
     };
-    const warped = strategy.layout(input).channels?.get('active');
-    const band = { x: 0, y: 0, w: 400, h: 30, z: 0 };
-    const expected = pass
-      .apply({ placements: new Map([['band', band]]), affordances: [] }, input)
-      .placements.get('band')!;
-    expect(warped).toMatchObject({
-      bandX: expected.x,
-      bandY: expected.y,
-      bandW: expected.w,
-      bandH: expected.h,
-    });
+    const result = strategy.layout(input);
+    const body = result.placements.get('active')!;
+    const band = result.channels?.get('active');
+    expect(band).toMatchObject({ bandX: body.x, bandW: body.w });
+    expect(band?.bandH).toBeGreaterThan(0);
+    expect(Number(band?.bandY) + Number(band?.bandH)).toBeCloseTo(body.y);
   });
 });

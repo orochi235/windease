@@ -13,7 +13,6 @@ import { trace } from '../../index.js';
 import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
-import { preventNativeDrag } from './nativeDrag.js';
 import { type TrackedPress, trackPress } from './pointerDrag.js';
 import { hasNestedReorderSource } from './useReorderSources.js';
 
@@ -104,9 +103,16 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
         return;
       if (!ownsPress(e.target, e.currentTarget) || press.current?.blocksTouch(e)) return;
       const source = store.getNodeTruth(nodeId);
-      if (source?.lifecycle.state !== 'visible') return;
-      const pressParent = source.membership?.parentId;
+      const pressParent = source?.membership?.parentId;
+      if (
+        source?.lifecycle.state !== 'visible' ||
+        pressParent === undefined ||
+        store.isLocked(nodeId, 'move') ||
+        store.isLocked(pressParent, 'dragOut')
+      )
+        return;
       const grip = e.currentTarget;
+      const target = e.target;
       trace('dnd', `pointerDown on handle for ${nodeId} at (${e.clientX},${e.clientY})`);
       press.current?.dispose();
       press.current = trackPress(controller, nodeId, e, threshold, {
@@ -115,8 +121,12 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
           const child = store.getNodeTruth(nodeId);
           return (
             grip.isConnected &&
-            child?.lifecycle.state === 'visible' &&
-            child.membership?.parentId === pressParent
+            ownsPress(target, grip) &&
+            child?.lifecycle === source.lifecycle &&
+            child.lifecycle.state === 'visible' &&
+            child.membership?.parentId === pressParent &&
+            !store.isLocked(nodeId, 'move') &&
+            !store.isLocked(pressParent, 'dragOut')
           );
         },
       });
@@ -124,24 +134,18 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
     [controller, nodeId, threshold, touchHold, holds, leavesTouch, store],
   );
 
-  const locked =
-    store.isLocked(nodeId, 'move') ||
-    (parentId !== undefined && store.isLocked(parentId, 'dragOut'));
-  if (!enabled) return NOOP_HANDLERS;
+  const available =
+    enabled &&
+    node?.lifecycle.state === 'visible' &&
+    parentId !== undefined &&
+    !store.isLocked(nodeId, 'move') &&
+    !store.isLocked(parentId, 'dragOut');
+  if (!available) return NOOP_HANDLERS;
   return {
     ...NOOP_HANDLERS,
-    onPointerDown: locked ? noop : onPointerDown,
-    ...(locked
-      ? {}
-      : {
-          onDragStart: (event: DragEvent<Element>) => {
-            if (ownsPress(event.target, event.currentTarget)) preventNativeDrag(event);
-          },
-          draggable: false as const,
-        }),
+    onPointerDown,
+    draggable: false,
     'data-windease-drag-handle': nodeId,
-    ...(holds && !locked
-      ? { ref: retainGripTouchGuard, 'data-windease-touch-scroll': 'hold' }
-      : {}),
+    ...(holds ? { ref: retainGripTouchGuard, 'data-windease-touch-scroll': 'hold' } : {}),
   };
 }

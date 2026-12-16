@@ -114,12 +114,17 @@ export function liveCollapseProjection(
   store: Store,
   departing: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
-  reordered?: Node,
+  arrival?: { parent: Node; child: Node },
 ): (input: CollapseQuery) => CollapseAnswer | null {
   return collapseProjection(
-    (id) => (id === reordered?.id ? reordered : store.getNodeTruth(id)),
+    (id) => {
+      if (id === arrival?.parent.id) return arrival.parent;
+      if (id === arrival?.child.id) return arrival.child;
+      return store.getNodeTruth(id);
+    },
     departing,
     replacement,
+    arrival,
   );
 }
 
@@ -128,8 +133,9 @@ export function collapseProjection(
   read: (id: NodeId) => Node | undefined,
   departing?: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
+  arrival?: { parent: Node; child: Node },
 ): (input: CollapseQuery) => CollapseAnswer | null {
-  const projected = projectCollapseNodes(read, departing, replacement);
+  const projected = projectCollapseNodes(read, departing, replacement, arrival);
   return (input) => resolveCollapseFor(input, projected);
 }
 
@@ -137,6 +143,7 @@ function projectCollapseNodes(
   read: (id: NodeId) => Node | undefined,
   departing?: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
+  arrival?: { parent: Node; child: Node },
 ): (id: NodeId) => Node | undefined {
   if (!departing?.size && !replacement) return read;
   const cache = new Map<NodeId, Node | undefined>();
@@ -144,17 +151,18 @@ function projectCollapseNodes(
     if (cache.has(id)) return cache.get(id);
     const node = id === replacement?.survivor.id ? replacement.survivor : read(id);
     const container = node?.container;
+    const keep = id === arrival?.parent.id ? arrival.child.id : undefined;
+    const leaves = (child: NodeId) => child !== keep && departing?.has(child);
     let projected = node;
     if (
-      container?.childOrder.some(
-        (child) => child === replacement?.group.id || departing?.has(child),
-      )
+      node &&
+      container?.childOrder.some((child) => child === replacement?.group.id || leaves(child))
     ) {
       const childOrder = container.childOrder.flatMap((child) => {
         if (child === replacement?.group.id) return [replacement.survivor.id];
-        return departing?.has(child) ? [] : [child];
+        return leaves(child) ? [] : [child];
       });
-      if (node) projected = { ...node, container: { ...container, childOrder } };
+      projected = { ...node, container: { ...container, childOrder } };
     }
     cache.set(id, projected);
     return projected;

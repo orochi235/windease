@@ -42,6 +42,7 @@ export class DragEngine {
   private collapseCandidate: DropCandidate | undefined;
   private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
+  private readonly orderControlLayers = new Map<NodeId, ChildOrderCommit[]>();
   private readonly samples: SampleQueue;
   private readonly world: DropWorld;
   private readonly makers: GroupMakers;
@@ -177,12 +178,23 @@ export class DragEngine {
    */
   registerOrderControl(id: NodeId, commit: ChildOrderCommit): () => void {
     const registration: ChildOrderCommit = (...args) => commit(...args);
+    const owners = this.orderControlLayers.get(id) ?? [];
+    owners.push(registration);
+    this.orderControlLayers.set(id, owners);
     this.orderControls.set(id, registration);
     trace('dnd', `registerOrderControl: ${id} (total: ${this.orderControls.size})`);
     this.resample();
     return () => {
+      const index = owners.indexOf(registration);
+      if (index < 0) return;
+      owners.splice(index, 1);
       if (this.orderControls.get(id) !== registration) return;
-      this.orderControls.delete(id);
+      const previous = owners.at(-1);
+      if (previous) this.orderControls.set(id, previous);
+      else {
+        this.orderControls.delete(id);
+        this.orderControlLayers.delete(id);
+      }
       trace('dnd', `unregisterOrderControl: ${id} (total: ${this.orderControls.size})`);
       this.resample();
     };
@@ -259,7 +271,8 @@ export class DragEngine {
     });
     if (!gesture.begin()) return false;
     this.world.rejectTraces.clear();
-    this.readTearSize = tearSizeReader(this.world, sourceId);
+    const readTearSize = tearSizeReader(this.world, sourceId);
+    this.readTearSize = readTearSize;
     this.gesture = gesture;
     this.unbindSource = this.store.events.on('node.unregistered', ({ id }) => {
       if (id === sourceId && this.gesture === gesture) this.cancel('unregistered');
@@ -273,12 +286,17 @@ export class DragEngine {
     this.inFlight = {
       ids: [sourceId],
       accepts: (targetId) => {
-        const candidate = this.collapseCandidate;
-        if (candidate?.targetId === targetId) return this.checkAccept(candidate);
-        return checkAccept(this.world, sourceId, {
+        const current = this.gesture === gesture;
+        const candidate = current ? this.collapseCandidate : undefined;
+        if (candidate?.targetId === targetId) return checkAccept(this.world, sourceId, candidate);
+        const world = current
+          ? this.world
+          : { ...this.world, readTearSize, readCollapseDrag: () => null };
+        const cursor = current ? this.lastSample : null;
+        return checkAccept(world, sourceId, {
           targetId,
-          ...(tearStrategyFor(this.world, sourceId, targetId)
-            ? { tear: true, ...(this.lastSample ? { cursor: this.lastSample } : {}) }
+          ...(tearStrategyFor(world, sourceId, targetId)
+            ? { tear: true, ...(cursor ? { cursor } : {}) }
             : {}),
         });
       },
@@ -288,7 +306,7 @@ export class DragEngine {
       `drag start: ${sourceId} (from parent ${parentId}; ${this.dropTargets.size} drop targets registered)`,
     );
     this.emit();
-    return true;
+    return this.gesture === gesture;
   }
 
   updateHoverByPoint(x: number, y: number): void {
@@ -465,11 +483,25 @@ export class DragEngine {
     if (!this.active) return;
     const gesture = this.gesture;
     const offered = this.offeredTarget;
-    const live = () =>
-      this.gesture === gesture &&
-      this.active !== null &&
-      offered !== undefined &&
-      this.dropTargets.get(hover.targetId) === offered;
+    const cursor = this.lastSample;
+    const { insertOrder: _order, ...release } = hover;
+    const live = () => {
+      if (
+        this.gesture !== gesture ||
+        this.active === null ||
+        offered === undefined ||
+        offered !== this.offeredTarget ||
+        this.dropTargets.get(hover.targetId) !== offered ||
+        this.lastSample?.x !== cursor?.x ||
+        this.lastSample?.y !== cursor?.y ||
+        !this.collapseCandidate
+      )
+        return false;
+      // A registration can refresh an unchanged offer while updating how it
+      // will commit. Explicit pointer and intent changes supersede the release.
+      const { insertOrder: _latestOrder, ...candidate } = this.collapseCandidate;
+      return sameCandidate(candidate, release);
+    };
     commitDrop(this.world, this.makers, this.active.draggingId, hover, live);
   }
 

@@ -1,4 +1,5 @@
-import type { DragController } from '../../dnd/DragController.js';
+import type { CollapseDrag } from '../../collapse.js';
+import { type DragController, observePointerDragStart } from '../../dnd/DragController.js';
 import {
   startTouchHold,
   TOUCH_HOLD_SLOP,
@@ -79,22 +80,34 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: ClickP
   const dispose = () => {
     targetWindow.clearTimeout(expiry);
     targetWindow.removeEventListener('click', swallow, true);
-    targetWindow.removeEventListener('pointerdown', dispose, true);
+    targetWindow.removeEventListener('pointerdown', onPress, true);
     targetWindow.removeEventListener('blur', dispose);
   };
+  const onPress = (event: PointerEvent) => {
+    if (event.pointerId === start.pointerId) dispose();
+  };
   const swallow = (event: MouseEvent) => {
-    if (touch) {
-      if (event.detail === 0) return;
-      if ('pointerId' in event && event.pointerId !== start.pointerId) return;
-      if (Math.hypot(event.clientX - point.clientX, event.clientY - point.clientY) > 4) return;
-    }
+    if (event.detail === 0) return;
+    if ('pointerId' in event && event.pointerId !== start.pointerId) return;
+    if (Math.hypot(event.clientX - point.clientX, event.clientY - point.clientY) > 4) return;
+    const capabilities = (
+      event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }
+    ).sourceCapabilities;
+    if (capabilities && capabilities.firesTouchEvents !== touch) return;
+    if (
+      'pointerType' in event &&
+      event.pointerType &&
+      start.pointerType &&
+      event.pointerType !== start.pointerType
+    )
+      return;
     dispose();
     event.preventDefault();
     event.stopPropagation();
   };
   const expiry = targetWindow.setTimeout(dispose, touch ? TOUCH_CLICK_DELAY_MS : 0);
   targetWindow.addEventListener('click', swallow, true);
-  targetWindow.addEventListener('pointerdown', dispose, true);
+  targetWindow.addEventListener('pointerdown', onPress, true);
   targetWindow.addEventListener('blur', dispose);
 }
 
@@ -150,7 +163,10 @@ export function trackPress(
     (typeof window === 'undefined' ? undefined : window);
   if (!targetWindow) return { dispose() {}, blocksTouch: () => false };
   const captureTarget = targetWindow.document.documentElement;
+  const grip = start.currentTarget;
+  const pressed = start.target;
   let begun = false;
+  let startSession: CollapseDrag | null = null;
   let stopped = false;
   let hold: TouchHold | null = null;
   let unbindState: (() => void) | null = null;
@@ -159,15 +175,31 @@ export function trackPress(
   let touchId: number | undefined;
   let holdPoint = { x: start.clientX, y: start.clientY };
   const suppress = (e: Event) => e.preventDefault();
+  const suppressNativeDrag = (event: DragEvent) => {
+    const target = event.target;
+    if (
+      !grip ||
+      !target ||
+      !('nodeType' in target) ||
+      !grip.contains(target as Node) ||
+      (pressed &&
+        'nodeType' in pressed &&
+        !(target as Node).contains(pressed as Node) &&
+        !(pressed as Node).contains(target as Node)) ||
+      (!begun && options?.canBegin?.() === false)
+    )
+      return;
+    event.preventDefault();
+  };
   const suppressHoldMenu = (e: MouseEvent) => {
     const target = e.target;
-    const pressed = start.target ?? start.currentTarget;
+    const owner = pressed ?? grip;
     if (
       !target ||
       !('nodeType' in target) ||
-      !pressed ||
-      !('nodeType' in pressed) ||
-      !(pressed as Node).contains(target as Node)
+      !owner ||
+      !('nodeType' in owner) ||
+      !(owner as Node).contains(target as Node)
     ) {
       return;
     }
@@ -204,33 +236,33 @@ export function trackPress(
 
   const same = (e: PointerEvent) =>
     e.pointerId === undefined || start.pointerId === undefined || e.pointerId === start.pointerId;
-  const ours = () => !stopped && begun && controller.state()?.draggingId === nodeId;
+  const ours = () => !stopped && begun && controller.collapseDrag() === startSession;
 
   const begin = (x: number, y: number): boolean => {
     if (stopped || controller.state() || options?.canBegin?.() === false) return false;
-    const beginOptions = {
+    const accepted = controller.tryBegin(nodeId, {
       cursor: { x, y },
       targetWindow,
       ...(start.pointerId !== undefined ? { pointerId: start.pointerId } : {}),
-    };
-    if (!controller.tryBegin(nodeId, beginOptions) || controller.state()?.draggingId !== nodeId) {
-      return false;
-    }
+      ...(start.pointerType ? { pointerType: start.pointerType } : {}),
+      [observePointerDragStart]: (session) => {
+        startSession = session;
+      },
+    });
+    if (stopped || !accepted || controller.collapseDrag() !== startSession) return false;
     begun = true;
-    if (start.pointerType === 'mouse') {
-      // A stable element keeps the pointer in this document even when the grip
-      // moves into a preview or the pointer crosses an iframe.
-      try {
-        captureTarget.setPointerCapture?.(start.pointerId);
-      } catch {
-        // The browser may already have ended this press.
-      }
-    }
-    unbindState = controller.subscribe((state) => {
-      if (!state || state.draggingId !== nodeId) stop('drag ended', true);
+    unbindState = controller.subscribe(() => {
+      if (controller.collapseDrag() !== startSession) stop('drag ended', true);
     });
     targetWindow.getSelection?.()?.removeAllRanges();
     targetWindow.addEventListener('selectstart', suppress);
+    // A stable element keeps sending events to this document after the
+    // original grip moves or unmounts, across iframe boundaries too.
+    try {
+      captureTarget.setPointerCapture?.(start.pointerId);
+    } catch {
+      // The browser may already have ended this press.
+    }
     return true;
   };
 
@@ -249,10 +281,11 @@ export function trackPress(
     unbindRelease?.();
     unbindRelease = null;
     targetWindow.removeEventListener('selectstart', suppress);
+    targetWindow.removeEventListener('dragstart', suppressNativeDrag, true);
     targetWindow.removeEventListener('contextmenu', suppressHoldMenu);
     targetWindow.removeEventListener('blur', onBlur);
     unbindEscape();
-    if (consumeRelease && begun) consumeReleaseClick(start, targetWindow);
+    if (consumeRelease && startSession) consumeReleaseClick(start, targetWindow);
     releaseClaim?.();
     releaseClaim = null;
     releaseGuard?.();
@@ -280,7 +313,7 @@ export function trackPress(
       if (traveled < threshold) return;
       trace('dnd', `press on ${nodeId} traveled ${traveled.toFixed(1)}px ≥ ${threshold} — drag`);
       if (!begin(e.clientX, e.clientY)) {
-        stop('drag was refused');
+        stop('drag was refused', true);
         return;
       }
     }
@@ -322,6 +355,7 @@ export function trackPress(
   targetWindow.addEventListener('blur', onBlur);
 
   targetWindow.addEventListener('pointermove', onMove, true);
+  targetWindow.addEventListener('dragstart', suppressNativeDrag, true);
   if (start.pointerType === 'mouse') unbindMouse = watchPrimaryMouseUp(targetWindow, onUp);
   // Register before even an immediate drag begins, so this handles the
   // release and consumes the click before the controller's fallback.
@@ -336,7 +370,7 @@ export function trackPress(
       start.clientY,
       () => {
         if (!begin(holdPoint.x, holdPoint.y)) {
-          stop('drag was refused');
+          stop('drag was refused', true);
           return;
         }
         releaseClaim = claimTouchMovesFor(targetWindow, touchId);
@@ -351,12 +385,12 @@ export function trackPress(
   } else if (threshold <= 0) {
     if (begin(start.clientX, start.clientY))
       controller.updateHoverByPoint(start.clientX, start.clientY);
-    else stop('drag was refused');
+    else stop('drag was refused', true);
   }
   return {
     dispose() {
       // Once active, the controller owns the drag even if its grip unmounts.
-      if (!begun) stop('press owner unmounted');
+      if (!startSession) stop('press owner unmounted');
     },
     blocksTouch(other) {
       return (

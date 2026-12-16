@@ -422,6 +422,9 @@ describe('<Container> sticky placements', () => {
       await new Promise((resolve) => setTimeout(resolve, 25));
     });
     expect(left(container, '.windease-split-preview')).toBe('126px');
+    const shade = container.querySelector('.windease-split-preview');
+    expect(shade?.previousElementSibling?.getAttribute('data-node')).toBe('p');
+    expect(shade?.nextElementSibling?.getAttribute('data-node')).toBe('a');
   });
 
   it('adjusts the shaded laid-out source by its projected sticky inset', () => {
@@ -439,6 +442,27 @@ describe('<Container> sticky placements', () => {
         { sticky: new Map([[sourceId, { x: 6 }]]), scroll: { x: 120, y: 0 } },
       ),
     ).toMatchObject({ left: 126, top: 0, width: 40, height: 18, zIndex: 7 });
+  });
+
+  it('shades the destination when a same-parent split has no layout preview', () => {
+    const sourceId = asNodeId('source');
+    const ontoId = asNodeId('onto');
+    const placements = new Map([
+      [sourceId, { x: 0, y: 0, w: 100, h: 80, z: 0 }],
+      [ontoId, { x: 100, y: 0, w: 100, h: 80, z: 0 }],
+    ]);
+    const state = {
+      sourceId,
+      laidOut: true,
+      preview: undefined,
+      drawSplit: { ontoId, axis: 'y' as const, edge: 'start' as const },
+    };
+    expect(splitPreviewStyle(placements, state, undefined, false)).toMatchObject({
+      left: 100,
+      top: 0,
+      width: 100,
+      height: 40,
+    });
   });
 
   it('carries the sticky pane’s seam with it', () => {

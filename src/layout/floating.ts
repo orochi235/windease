@@ -252,6 +252,15 @@ function paneAt(point: Point, panes: ReadonlyMap<string, Rect>): string | undefi
   return hit;
 }
 
+/** Hit-testing from an enclosing deformation, in its drawn pane geometry. */
+export const FLOAT_FILL_TARGET = Symbol('floatFillTarget');
+
+type FloatFillEvent = LayoutEvent['payload'] & {
+  [FLOAT_FILL_TARGET]?: string | null;
+  dx: number;
+  dy: number;
+};
+
 /**
  * One drag event under `snap: 'fill'`. The free position follows the pointer
  * at the item's own size, holding the grab point in proportion when a filled
@@ -261,7 +270,7 @@ function paneAt(point: Point, panes: ReadonlyMap<string, Rect>): string | undefi
 function dragFill(
   item: LayoutItem,
   place: FloatingPlacement,
-  { dx, dy, point, rawPoint, grabRatio }: LayoutEvent['payload'] & { dx: number; dy: number },
+  { dx, dy, point, rawPoint, grabRatio, [FLOAT_FILL_TARGET]: target }: FloatFillEvent,
   ctx: {
     container: Size;
     inset: number;
@@ -306,7 +315,12 @@ function dragFill(
     free = { x: shown.x + dx, y: shown.y + dy };
   }
   const next = clampToContainer(free, size, ctx.container);
-  const pane = paneAt(hit ?? { x: next.x + size.w / 2, y: next.y + size.h / 2 }, panes);
+  const pane =
+    target === undefined
+      ? paneAt(hit ?? { x: next.x + size.w / 2, y: next.y + size.h / 2 }, panes)
+      : target !== null && panes.has(target)
+        ? target
+        : undefined;
   const placed: FloatingPlacement = { ...next, anchor: null };
   if (pane !== undefined) placed.fill = pane;
   if (fillNudge && pane === place.fill) placed.fillNudge = fillNudge;

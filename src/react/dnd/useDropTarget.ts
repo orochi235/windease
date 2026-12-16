@@ -27,21 +27,24 @@ export function useDropRegistration(
   enabled: boolean,
   ref: RefObject<Element | null>,
   options: DropTargetOptions,
+  acceptPolicy?: AcceptPolicy,
 ): void {
-  const latest = useCommittedOptions({ ref, options });
+  const latest = useCommittedOptions({ ref, options, acceptPolicy });
   const binding = useRef<{
     registration: ReturnType<DragController['registerDropTarget']>;
     options: DropTargetOptions;
+    element: Element | null;
+    acceptPolicy: AcceptPolicy | undefined;
   } | null>(null);
   useLayoutEffect(() => {
     if (!controller || !enabled) return;
-    const options = latest.current.options;
+    const { ref, options, acceptPolicy } = latest.current;
     const registration = controller.registerDropTarget(
       id,
       () => latest.current.ref.current,
       options,
     );
-    binding.current = { registration, options };
+    binding.current = { registration, options, element: ref.current, acceptPolicy };
     return () => {
       registration();
       binding.current = null;
@@ -49,11 +52,20 @@ export function useDropRegistration(
   }, [controller, id, enabled, latest]);
   useLayoutEffect(() => {
     const current = binding.current;
-    if (current && current.options !== options) {
-      current.options = options;
-      current.registration.update(options);
-    }
-  }, [options]);
+    const element = ref.current;
+    if (
+      !current ||
+      (current.options === options &&
+        current.element === element &&
+        current.acceptPolicy === acceptPolicy)
+    )
+      return;
+    current.options = options;
+    current.element = element;
+    current.acceptPolicy = acceptPolicy;
+    // Keep the same registration order, and refresh stationary offers using committed refs.
+    current.registration.update(options);
+  });
 }
 
 /** Options for {@link useDropTarget}. */
@@ -115,5 +127,12 @@ export function useDropTarget(
     }),
     [hasPolicy, hasIndex, hasIntent, latest],
   );
-  useDropRegistration(controller, nodeId, enabled !== false, ref, registrationOptions);
+  useDropRegistration(
+    controller,
+    nodeId,
+    enabled !== false,
+    ref,
+    registrationOptions,
+    options.acceptPolicy,
+  );
 }
