@@ -127,24 +127,103 @@ describe('live drop admission', () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
-  it('stops scrolling a remembered target when the target is hidden', () => {
+  it('refuses to release a drag after its containing group hides', () => {
     const store = setup();
-    const frames: (() => void)[] = [];
-    const engine = new DragEngine(store, {
-      schedule: { request: (fn) => frames.push(fn), cancel: () => {} },
-    });
-    const by = vi.fn(() => true);
-    engine.addDropTarget(zone, { bounds: () => bounds, scroll: { bounds: () => bounds, by } });
-    engine.tryBegin(pane);
-    engine.updateHoverByPoint(190, 150);
-    frames.shift()?.();
-    expect(by).toHaveBeenCalledOnce();
-    store.showNode(zone);
-    store.hideNode(zone);
-    engine.updateHoverByPoint(220, 150);
-    frames.shift()?.();
-    expect(by).toHaveBeenCalledOnce();
+    const engine = new DragEngine(store);
+    store.showNode(other);
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    expect(engine.tryBegin(pane)).toBe(true);
+    engine.updateHoverByPoint(90, 90);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    store.hideNode(other);
+
+    engine.drop({ x: 90, y: 90 });
+    expect(store.getParentTruth(pane)?.id).toBe(other);
+    expect(engine.tryBegin(pane)).toBe(false);
   });
+
+  it('checks the rejected pointer intent when collapse asks about the hovered target', () => {
+    const store = setup();
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, {
+      bounds: () => bounds,
+      getDropIntent: ({ y }) => (y < 30 ? { kind: 'reject' } : { kind: 'insert', index: 0 }),
+    });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(100, 20);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    expect(engine.collapseDrag()?.accepts?.(zone)).toBe(false);
+    engine.updateHoverByPoint(100, 80);
+    expect(engine.collapseDrag()?.accepts?.(zone)).toBe(true);
+  });
+
+  it('abandons release when an observer immediately provides a new pointer sample', () => {
+    const store = setup();
+    const second = asNodeId('second');
+    store.registerNode(createNode({ id: second, container: { strategyId: 'strip', config: {} } }));
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    engine.addDropTarget(second, { bounds: () => ({ ...bounds, x: 200 }) });
+    engine.subscribe((state) => {
+      if (state?.hover?.targetId === zone) engine.updateHoverByPoint(250, 50);
+    });
+    engine.tryBegin(pane);
+    engine.drop({ x: 100, y: 50 });
+
+    expect(store.getParentTruth(pane)?.id).toBe(other);
+    expect(engine.state()).toBeNull();
+  });
+
+  it('hands an insert to the controller registered during transaction.begin', () => {
+    const store = setup();
+    const engine = new DragEngine(store);
+    const control = vi.fn();
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'moveNode') engine.registerOrderControl(zone, control);
+    });
+    engine.tryBegin(pane);
+    engine.drop({ x: 100, y: 50 });
+
+    expect(store.getParentTruth(pane)?.id).toBe(other);
+    expect(control).toHaveBeenCalledWith([onto, pane], expect.objectContaining({ movedId: pane }));
+  });
+
+  it.each([false, true])(
+    'stops scrolling when the target branch is hidden (ancestor: %s)',
+    (ancestor) => {
+      const store = setup();
+      const inside = asNodeId('inside');
+      if (ancestor) {
+        store.registerNode(
+          createNode({
+            id: inside,
+            parentId: zone,
+            container: { strategyId: 'strip', config: {} },
+          }),
+        );
+        store.showNode(inside);
+      }
+      const frames: (() => void)[] = [];
+      const engine = new DragEngine(store, {
+        schedule: { request: (fn) => frames.push(fn), cancel: () => {} },
+      });
+      const by = vi.fn(() => true);
+      engine.addDropTarget(ancestor ? inside : zone, {
+        bounds: () => bounds,
+        scroll: { bounds: () => bounds, by },
+      });
+      engine.tryBegin(pane);
+      engine.updateHoverByPoint(190, 150);
+      frames.shift()?.();
+      expect(by).toHaveBeenCalledOnce();
+      store.showNode(zone);
+      store.hideNode(zone);
+      engine.updateHoverByPoint(220, 150);
+      frames.shift()?.();
+      expect(by).toHaveBeenCalledOnce();
+    },
+  );
 });
 
 describe('float wrapper admission', () => {

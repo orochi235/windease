@@ -11,7 +11,7 @@ import { tearSizeReader } from './commit/tear.js';
 import { sameCandidate, traceHover, withHover } from './hover.js';
 import { immediate, SampleQueue } from './samples.js';
 import { candidateFor, hitTargetAt, mergedTarget, scrollStepFor } from './targets.js';
-import { tearStrategyFor } from './tree.js';
+import { dropBranchVisible, tearStrategyFor } from './tree.js';
 import type {
   DragCancelReason,
   DragEngineOptions,
@@ -37,6 +37,7 @@ export class DragEngine {
   private readonly listeners = new Set<Listener>();
   private readonly dropTargets = new Map<NodeId, DropTarget>();
   private offeredTarget: DropTarget | undefined;
+  private collapseCandidate: DropCandidate | undefined;
   private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
   private readonly samples: SampleQueue;
@@ -60,7 +61,7 @@ export class DragEngine {
       const refresh = this.refreshGeometry;
       this.refreshGeometry = false;
       try {
-        this.sample(p.x, p.y);
+        this.sample(p);
         if (refresh && gesture === this.gesture && before === this.emission && this.active?.hover) {
           // The same screen-space offer can map to a new layout-space point.
           this.active = { ...this.active };
@@ -210,7 +211,7 @@ export class DragEngine {
       refuse: () =>
         parentId === undefined
           ? 'no membership'
-          : node?.lifecycle.state === 'hidden' || node?.lifecycle.state === 'destroyed'
+          : !dropBranchVisible(this.store, sourceId)
             ? 'source hidden or destroyed'
             : this.store.isLocked(sourceId, 'move')
               ? 'lock.move'
@@ -260,13 +261,16 @@ export class DragEngine {
     };
     this.inFlight = {
       ids: [sourceId],
-      accepts: (targetId) =>
-        checkAccept(this.world, sourceId, {
+      accepts: (targetId) => {
+        const candidate = this.collapseCandidate;
+        if (candidate?.targetId === targetId) return this.checkAccept(candidate);
+        return checkAccept(this.world, sourceId, {
           targetId,
           ...(tearStrategyFor(this.world, sourceId, targetId)
             ? { tear: true, ...(this.lastSample ? { cursor: this.lastSample } : {}) }
             : {}),
-        }),
+        });
+      },
     };
     trace(
       'dnd',
@@ -295,10 +299,10 @@ export class DragEngine {
     if (this.active && this.lastSample) this.samples.pushUnlessQueued(this.lastSample);
   }
 
-  private sample(x: number, y: number, scrolling = true): void {
+  private sample(cursor: Point, scrolling = true): void {
     const gesture = this.gesture;
     if (!this.active || !gesture) return;
-    const cursor = { x, y };
+    const { x, y } = cursor;
     this.lastSample = cursor;
     const current = () => this.gesture === gesture && this.lastSample === cursor;
     const source = this.active.draggingId;
@@ -315,10 +319,12 @@ export class DragEngine {
       const candidate = candidateFor(this.world, source, hit, target, cursor);
       if (current()) {
         this.offeredTarget = target;
+        this.collapseCandidate = candidate;
         this.offer(candidate, cursor);
       }
     } else {
       this.offeredTarget = undefined;
+      this.collapseCandidate = undefined;
       gesture.offer(null);
       this.setHover(null, cursor);
     }
@@ -348,6 +354,7 @@ export class DragEngine {
     if (this.autoScrolling) return false;
     const first = hit ?? this.scrollTargetId;
     this.scrollTargetId = undefined;
+    if (first === undefined || !dropBranchVisible(this.store, first)) return false;
     for (
       let id = first;
       id !== undefined && current();
@@ -397,14 +404,19 @@ export class DragEngine {
     // intents can change between the last move and the release.
     const latest = point ?? this.samples.queued() ?? this.lastSample;
     this.samples.clear();
+    const release = latest && { ...latest };
     try {
-      if (latest) this.sample(latest.x, latest.y, false);
+      if (release) this.sample(release, false);
     } catch (error) {
       if (this.gesture === gesture) this.cancel('rejected');
       trace('dnd', `drag release sample failed: ${error}`);
       return;
     }
     if (!this.active || this.gesture !== gesture) return;
+    if (release && this.lastSample !== release) {
+      this.cancel('rejected');
+      return;
+    }
     const hover = this.active.hover;
     if (!hover || !this.dropTargets.has(hover.targetId)) {
       const previous = hover?.targetId ?? before;
@@ -455,6 +467,7 @@ export class DragEngine {
     this.active = null;
     this.lastSample = null;
     this.offeredTarget = undefined;
+    this.collapseCandidate = undefined;
     this.inFlight = null;
     this.gesture = null;
     this.scrollTargetId = undefined;
