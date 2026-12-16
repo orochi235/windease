@@ -14,6 +14,7 @@ import {
   floatingStrategy,
   isFloating,
   rectOf,
+  resolveOrigin,
   snapCorner,
 } from './floating.js';
 import { stackStrategy } from './stack.js';
@@ -149,6 +150,33 @@ describe('floatingStrategy.layout', () => {
     const state = s.initialState([panel], {});
     const r = s.layout({ items: [panel], container, state, options: {} });
     expect(r.placements.get('legend')).toEqual({ x: 12, y: 208, z: 1, w: 100, h: 80 });
+  });
+
+  it('uses preferred height when natural content has a zero measurement', () => {
+    const item = {
+      ...panel,
+      natural: { w: 140, h: 0 },
+      hints: { preferredSize: { w: 160, h: 100 } },
+    };
+    const s = floatingStrategy();
+    const result = s.layout({
+      items: [item],
+      container,
+      state: s.initialState([item]),
+      options: {},
+    });
+    expect(result.placements.get(item.id)).toMatchObject({ w: 140, h: 100 });
+  });
+
+  it('falls back to the snapped origin after losing the anchoring pane', () => {
+    const place = {
+      x: 105,
+      y: 20,
+      anchor: 'top-left' as const,
+      anchorTo: 'gone',
+      anchoredAt: { x: 112, y: 22 },
+    };
+    expect(resolveOrigin(place, size, container, 12, new Map())).toEqual({ x: 112, y: 22 });
   });
 
   it('floats an unmarked item too when there is no inner strategy', () => {

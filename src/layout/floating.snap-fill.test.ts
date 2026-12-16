@@ -80,6 +80,22 @@ describe("floating snap: 'fill'", () => {
     expect(reduceAt(free, 120)?.at.win?.fill).toBe('sticky');
   });
 
+  it('uses the default corner before a new float fills its first pane', () => {
+    const options = { ...fill, defaultAnchor: 'bottom-right' };
+    const result = layout(s.initialState(items, options), options);
+    expect(result.placements.get('win')).toMatchObject({ x: 288, y: 208 });
+  });
+
+  it('stops repeated keyboard nudges at the edge of a filled pane', () => {
+    let next = state({ x: 200, y: 0, anchor: null, fill: 'right' });
+    for (let n = 0; n < 16; n++) {
+      next = reduce(next, drag(10, 0));
+      expect(next.at.win?.fill).toBe('right');
+    }
+    const reverse = reduce(next, drag(-10, 0));
+    expect(reverse.at.win?.fillNudge?.x).toBeCloseTo(90);
+  });
+
   it('uses free coordinates after switching from a saved corner', () => {
     const st = state({ x: 23, y: 37, anchor: 'bottom-right' });
     const larger = { w: 600, h: 500 };
