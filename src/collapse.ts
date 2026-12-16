@@ -87,7 +87,10 @@ export function resolveCollapse(
   departing?: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
 ): CollapseAnswer | null {
-  return resolveCollapseFor(input, (id) => input.store.getNode(id), departing, replacement);
+  return resolveCollapseFor(
+    input,
+    projectCollapseNodes((id) => input.store.getNode(id), departing, replacement),
+  );
 }
 
 /** @internal Match truth-based structural projections under publication throttling. */
@@ -96,38 +99,64 @@ export function resolveLiveCollapse(
   departing?: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
 ): CollapseAnswer | null {
-  return resolveCollapseFor(input, (id) => input.store.getNodeTruth(id), departing, replacement);
+  return resolveCollapseFor(
+    input,
+    projectCollapseNodes((id) => input.store.getNodeTruth(id), departing, replacement),
+  );
+}
+
+/** @internal Reuse projected records while laying out one prospective arrangement. */
+export function liveCollapseProjection(
+  store: Store,
+  departing: ReadonlySet<NodeId>,
+  replacement?: DepartureReplacement,
+  reordered?: Node,
+): (input: CollapseQuery) => CollapseAnswer | null {
+  const projected = projectCollapseNodes(
+    (id) => (id === reordered?.id ? reordered : store.getNodeTruth(id)),
+    departing,
+    replacement,
+  );
+  return (input) => resolveCollapseFor(input, projected);
+}
+
+function projectCollapseNodes(
+  read: (id: NodeId) => Node | undefined,
+  departing?: ReadonlySet<NodeId>,
+  replacement?: DepartureReplacement,
+): (id: NodeId) => Node | undefined {
+  if (!departing?.size && !replacement) return read;
+  const cache = new Map<NodeId, Node | undefined>();
+  return (id) => {
+    if (cache.has(id)) return cache.get(id);
+    const node = id === replacement?.survivor.id ? replacement.survivor : read(id);
+    const container = node?.container;
+    let projected = node;
+    if (
+      container?.childOrder.some(
+        (child) => child === replacement?.group.id || departing?.has(child),
+      )
+    ) {
+      const childOrder = container.childOrder.flatMap((child) => {
+        if (child === replacement?.group.id) return [replacement.survivor.id];
+        return departing?.has(child) ? [] : [child];
+      });
+      if (node) projected = { ...node, container: { ...container, childOrder } };
+    }
+    cache.set(id, projected);
+    return projected;
+  };
 }
 
 function resolveCollapseFor(
   input: CollapseQuery,
   read: (id: NodeId) => Node | undefined,
-  departing?: ReadonlySet<NodeId>,
-  replacement?: DepartureReplacement,
 ): CollapseAnswer | null {
   const { store, id } = input;
-  const projected = replacement
-    ? (id: NodeId) => {
-        if (id === replacement.survivor.id) return replacement.survivor;
-        const node = read(id);
-        const order = node?.container?.childOrder;
-        if (!node?.container || !order?.includes(replacement.group.id)) return node;
-        return {
-          ...node,
-          container: {
-            ...node.container,
-            childOrder: order.map((child) =>
-              child === replacement.group.id ? replacement.survivor.id : child,
-            ),
-          },
-        };
-      }
-    : read;
   const policy = store.collapsePolicy;
-  const parentId = input.parentId ?? projected(id)?.membership?.parentId;
-  if (!policy || parentId === undefined || !emptyContainer(projected, id, departing)) {
-    return null;
-  }
+  if (!policy) return null;
+  const parentId = input.parentId ?? read(id)?.membership?.parentId;
+  if (parentId === undefined || !emptyContainer(read, id)) return null;
 
   let active = consulting.get(store);
   if (active?.has(id)) return null;
@@ -138,21 +167,7 @@ function resolveCollapseFor(
   active.add(id);
   let chosen: CollapseAnswer | null | undefined;
   try {
-    const getNode = departing?.size
-      ? (id: NodeId) => {
-          const node = projected(id);
-          if (!node?.container?.childOrder.some((child) => departing.has(child))) return node;
-          const { container } = node;
-          return {
-            ...node,
-            container: {
-              ...container,
-              childOrder: container.childOrder.filter((child) => !departing.has(child)),
-            },
-          };
-        }
-      : projected;
-    chosen = policy({ ...input, parentId, getNode });
+    chosen = policy({ ...input, parentId, getNode: read });
   } catch (err) {
     trace('layout', `collapse policy threw for ${id}, leaving it open`, err);
     chosen = undefined;
