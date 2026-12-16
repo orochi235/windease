@@ -154,6 +154,61 @@
    "at": "2026-12-15T05:43:13.799Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.5879602,
+   "minutes": 4.149266666666667,
+   "at": "2026-12-16T01:23:56.708Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4508417,
+   "minutes": 3.4029166666666666,
+   "at": "2026-12-16T01:27:29.344Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.5437795000000001,
+   "minutes": 5.2405,
+   "at": "2026-12-16T01:32:57.159Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.5320537000000001,
+   "minutes": 3.666266666666667,
+   "at": "2026-12-16T01:36:43.397Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5039898,
+   "minutes": 2.9915499999999997,
+   "at": "2026-12-16T01:39:44.540Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -1945,6 +2000,372 @@
      13
     ]
    }
+  },
+  {
+   "id": "D77",
+   "claim": "Mirroring a strip seam leaves its pointer overshoot distances reversed",
+   "where": "src/layout/desktop/mirror.ts:70 (flipAffordance)",
+   "severity": "medium",
+   "scenario": "Use a warped resizable strip with an overshoot action as a right-origin desktop's icon layer, with two ordinary icons of unequal widths. Warp supplies buryTravel for its mapped seam. The displayed seam swaps its min and max candidates and bounds, but its pointer travel still uses the original min and max distances. A fast drag toward the nearer displayed end can lose the overshoot that should arm the action, or use the shorter distance when dragging toward the farther end. The React affordance reads buryTravel.min/max by the screen delta's sign.",
+   "size": "line",
+   "cause": "unreflected buryTravel",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "A trailing-edge resize can move the opposite edge of a move-locked window",
+   "where": "src/layout/desktop/dispatch.ts:141 (resizeWindow)",
+   "severity": "medium",
+   "scenario": "In a 400px desktop with clamp: 'all', put a 100px window at x: 400 and lock move. It is displayed at x: 300. Drag its east handle 50px left. Dispatch targets width 50 at x: 300, but retains the requested x: 400 and the next layout moves the window to x: 350. Its east handle stays at 400 and its west edge moves 50px. The advertised resize should respect both the anchored west edge and the move lock, or expose a bound that refuses this step.",
+   "fix": [
+    "src/layout/desktop/resize.ts"
+   ],
+   "size": "function",
+   "cause": "resize limits ignore reclamping of the locked origin",
+   "confidence": "sure",
+   "recurs": "D27",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "A requested straight resize edge disappears on short or narrow windows",
+   "where": "src/layout/desktop/resize.ts:107 (edgeRect)",
+   "severity": "low",
+   "scenario": "With resizable: true and default edgeSize 6, place a 100×24px tool window. The two corners on each vertical side each reserve 12px, so both straight west and east handles are omitted, including their single-axis keyboard controls. The corners still work and lock neither axis, but the explicitly enabled straight edges should remain reachable. A 24px-wide narrow window with drag off loses its straight north and south handles for the same reason.",
+   "size": "function",
+   "cause": "corner hit regions consume the entire edge",
+   "confidence": "sure",
+   "recurs": "D37",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "Minimizing a window to an icon moves later move-locked windows in the cascade",
+   "where": "src/layout/desktop/dispatch.ts:236 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "Use a shelf icon layer, minimize: 'icon', and two unpositioned windows A and B. With B move-locked, click A's minimize control. A leaves the cascade and B jumps from (24, 24) to (0, 0). Restoring A can shift a locked window in the other direction. Unlike drag, resize, and zoom, the minimize path writes the toggle without holding the positions that the change displaces.",
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "function",
+   "cause": "minimize bypasses cascade preservation across layer changes",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "Raising a shaded window can move it even though it has a move lock",
+   "where": "src/layout/desktop/strategy.ts:165 (hasImplicitPosition)",
+   "severity": "medium",
+   "scenario": "Use desktopStrategy() without an icon layer, minimize: 'icon', and two cascaded windows. Minimize A so it shades in its cascade slot, lock its move axis, then call store.raise(A) while a ContainerHost is attached. The host preserves implicit positions across raises, but the hook classifies A as an icon and omits it. A moves to the later cascade slot. The same misclassification applies to a shade produced when the icon layer rejects a minimized window.",
+   "fix": [
+    "src/container-host/strategy-calls.ts",
+    "src/layout-types.ts",
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "design",
+   "cause": "implicit-position check uses icon eligibility instead of actual placement",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "A nested desktop can show two restore buttons for one icon",
+   "where": "src/layout/desktop/layout.ts:117 (composeDesktop)",
+   "severity": "low",
+   "scenario": "Use desktopStrategy(desktopStrategy()) with outer minimize: 'icon' and controls: ['minimize'] on both levels. Minimize a window. The inner desktop shades the projected icon and emits its own restore button, which the outer desktop forwards as inner:desktop:minimize:<id>. The outer desktop also emits desktop:minimize:<id> across the icon. Both buttons toggle the same placement flag and remain separate keyboard and accessibility targets.",
+   "size": "function",
+   "cause": "projected restore control is forwarded and regenerated",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Mirroring strip seams that sit at the same position leaves their grab origin on the wrong side",
+   "where": "src/layout/desktop/mirror.ts:59 (flipAffordance)",
+   "severity": "medium",
+   "scenario": "Use a right-origin desktop around a resizable horizontal strip of explicit icons. Resize a middle icon to zero so the strip splits two coincident seams into separate hit regions. The rectangles swap sides in the mirror but the seamSlice indices stay put. React uses the indices both to pad each slice outward and to recover the common seam center. Padding instead expands into the neighboring handle and pointer dispatch subtracts a grab offset formed from the wrong center.",
+   "size": "function",
+   "cause": "seam slice index is not reflected with the rectangle",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Iconifying a collapsed empty container throws away its collapse extent",
+   "where": "src/layout/desktop/place.ts:59 (layers)",
+   "severity": "low",
+   "scenario": "Wrap a horizontal strip in a desktop with minimize: 'icon'. Use the documented store collapse policy to collapse an empty child container to a 24px rail, and mark that child minimized. The host supplies collapse.extent: 24 and the inner strip normally gives it priority, but the projection creates a fresh item without collapse. The strip treats the result as an ordinary 64px content-sized icon. Explicit icons retain the collapse extent under the same inner strategy.",
+   "size": "line",
+   "cause": "icon projection drops the policy result",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "A pinned end window can make the depth control do nothing even though free slots exist",
+   "where": "src/layout/desktop/dispatch.ts:197 (dispatchDesktop)",
+   "severity": "low",
+   "scenario": "In one layer the order is [Pinned, Middle, Front], with Pinned holding slot 0. Clicking Front's depth control walks off the beginning of the list and leaves Front on top. It can put Front behind Middle by using slot 1 and still preserve Pinned's slot. The same failure occurs in reverse with a pinned last slot.",
+   "size": "function",
+   "cause": "pinned-slot search only looks past the target",
+   "confidence": "sure",
+   "recurs": "D47",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "The default resize floor can stop an edge resize from reaching an explicit maximum size",
+   "where": "src/layout/desktop/resize.ts:65 (edgeRange)",
+   "severity": "low",
+   "scenario": "A 24px-wide window has hints.maxSize.w of 10, no minimum width, and the default 6px edge size. Dragging the east edge inward stops at 12px, leaving the window above its declared maximum. The implicit floor should yield so the window can reach 10px.",
+   "size": "line",
+   "cause": "the implicit floor can exceed the explicit cap",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "Toggling an ordinary window's depth can change which minimized window gets the icon slot and which falls back",
+   "where": "src/layout/desktop/dispatch.ts:184 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "In a desktop wrapping a grid capped at one icon, let child order be an ordinary window A, minimized B, and minimized C. B gets the icon slot and C falls back to a shade. Click A's depth control. C is treated as A's front peer and included in the order permutation, which produces C, B, A. C takes B's icon slot and B becomes a shade. Changing A's depth should preserve the icon layer's order.",
+   "size": "function",
+   "cause": "shaded icon candidates participate in the window-only permutation",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    18
+   ],
+   "sources": {
+    "codex": [
+     16,
+     18
+    ]
+   },
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ]
+  },
+  {
+   "id": "D88",
+   "claim": "An icon's restore button can sit above a foreground window and take clicks meant for that window",
+   "where": "src/layout/desktop/layout.ts:125 (composeDesktop)",
+   "severity": "medium",
+   "scenario": "Use a shelf icon layer with one minimized window and one open window overlapping its icon. The shelf emits no affordances and places the icon at z=0. Desktop sets the foreground window at z=1 before appending the icon's restore button. The React binding gives the button a minimum z-index of 1 and renders it after the foreground window, so clicking the foreground window over the icon can restore the obscured window. The foreground window should stack above the restore hit area.",
+   "size": "line",
+   "cause": "window depth computed before adding restore affordances",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "On a bottom-origin (vertically mirrored) desktop, the seam bands of a perspective grid stay at their unmirrored rows",
+   "where": "src/layout/desktop/mirror.ts:62 (flipAffordance)",
+   "severity": "low",
+   "scenario": "Apply a perspective Warp pass to a desktop that wraps a tracked grid of icons with iconFrom 'bottom-left'. The desktop reflects the column seam's rectangle and the icon rows, but the grid's row-band geometry stays at the top-origin coordinates. Warp uses those bands to split and position the column handle by row, so with padding, short occupied rows, or unequal row heights the handle segments do not follow the reflected rows.",
+   "size": "function",
+   "cause": "grid seam band rectangles bypass the vertical reflection",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "A depth toggle overwrites an explicit position that a reorder listener wrote during the toggle",
+   "where": "src/layout/desktop/dispatch.ts:220 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "Put a move lock on the front of two cascaded windows. In a node.reordered listener, have the host explicitly set that window's coordinates in response to its new order. Clicking its depth control performs setChildOrder, which runs the listener, then applies the precomputed coordinates from before the reorder over the listener's explicit update. The hold should apply only while the window still needs its implicit position preserved.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "design",
+   "cause": "precomputed placement holds survive synchronous changes to the held placement",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "In mirrored icon windows, the resize hit padding lands on the inside edge instead of the outside edge",
+   "where": "src/layout/desktop/mirror.ts:57 (flipAffordance)",
+   "severity": "medium",
+   "scenario": "Use desktopStrategy(desktopStrategy()) with a regular icon item and enable west-edge resize in the inner desktop. Under iconFrom 'top-right', the visible west handle is mirrored onto the icon window's right edge. The React hit-area code still recognizes its ID as a west edge and extends the hit box to the left, into the window, leaving the expected outside grip area on the right inert.",
+   "fix": [
+    "src/react/affordance-hit.ts"
+   ],
+   "size": "design",
+   "cause": "resize edge direction is inferred from the unreflected dispatch ID",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "Toggling a window's depth also swaps the positions of ordinary cascaded windows that have implicit positions",
+   "where": "src/layout/desktop/dispatch.ts:58 (holdCascade)",
+   "severity": "medium",
+   "scenario": "With depth controls enabled, open two unlocked windows without explicit positions. They show at (0,0) and (24,24). Click the rear window's depth control. The reorder raises it and exchanges their coordinates, since holdCascade only saves positions for move-locked windows. A stacking control should preserve the displayed positions, as a desktop focus raise does.",
+   "size": "function",
+   "cause": "depth reorder preserves only move-locked cascade slots",
+   "confidence": "sure",
+   "recurs": "D50",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2000,7 +2421,7 @@
   "lines": 1642
  },
  "lines": 952,
- "reviewAt": "33433ea426ec12c1566055da831c22b9f63b2289",
+ "reviewAt": "383f94f39678933929e2691019dedce61472e220",
  "fixMoves": [
   {
    "run": 47,
@@ -2057,6 +2478,13 @@
    "from": "302adc7e49a4702c505e7e01affabe838bfe150f",
    "to": "33433ea426ec12c1566055da831c22b9f63b2289",
    "changed": true
+  },
+  {
+   "run": 197,
+   "after": 13,
+   "from": "33433ea426ec12c1566055da831c22b9f63b2289",
+   "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2077,6 +2505,14 @@
    "from": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
    "to": "302adc7e49a4702c505e7e01affabe838bfe150f",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 13,
+   "from": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "to": "383f94f39678933929e2691019dedce61472e220",
+   "kept": 1
   }
  ]
 }

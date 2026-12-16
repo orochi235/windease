@@ -37,45 +37,40 @@ export function fromI3Layout(
     if (node.type === 'floating_con') {
       throw new Error(`fromI3Layout: floating container ${node.name ?? path} is unsupported`);
     }
-    const out: PresetNode = { id: '' };
     const parentLayout = parent && (parent.layout ?? 'splith');
-    if (
+    const placement =
       (parentLayout === 'splith' || parentLayout === 'splitv') &&
       typeof node.percent === 'number' &&
       node.percent > 0
-    ) {
-      out.placement = {
-        share: parentLayout === 'splith' ? { w: node.percent } : { h: node.percent },
-      };
-    }
+        ? { share: parentLayout === 'splith' ? { w: node.percent } : { h: node.percent } }
+        : undefined;
     if (node.type !== 'workspace' && !node.nodes?.length) {
       const title = node.name ?? node.swallows?.[0]?.class?.replace(/[\^$\\]/g, '') ?? path;
-      out.id = mint(title);
-      out.kind = 'panel';
-      nodes[out.id] = { meta: { title } };
-      return out;
+      const id = mint(title);
+      nodes[id] = { meta: { title } };
+      return { id, kind: 'panel', ...(placement ? { placement } : {}) };
     }
     const layout = node.layout ?? 'splith';
-    out.id = mint(`${layout}-${path}`);
-    out.kind = parent ? 'group' : 'zone';
-    nodes[out.id] = { meta: { title: `${layout} ${path}`, i3Layout: layout } };
+    const id = mint(`${layout}-${path}`);
+    const kind = parent ? 'group' : 'zone';
+    const children = (node.nodes ?? []).map((child, i) => walk(child, node, `${path}.${i}`));
+    nodes[id] = { meta: { title: `${layout} ${path}`, i3Layout: layout } };
     if (layout === 'splith' || layout === 'splitv') {
-      out.strategy = 'strip';
-      out.config = { axis: layout === 'splith' ? 'x' : 'y', fill: true };
-    } else {
-      // i3 focuses a window moved into a tabbed or stacked container. What it
-      // shows after the focused one closes is its focus history, which no
-      // `fallback` rule names.
-      out.strategy = 'stack';
-      // A stacked container draws one title bar per window, so its band grows
-      // with every window moved in.
-      out.config =
-        layout === 'tabbed'
-          ? { headerSize: I3_TITLE_BAR, show: 'dropped' }
-          : { tabs: 'stacked', tabSize: I3_TITLE_BAR, show: 'dropped' };
+      return {
+        id,
+        kind,
+        children,
+        ...(placement ? { placement } : {}),
+        strategy: 'strip',
+        config: { axis: layout === 'splith' ? 'x' : 'y', fill: true },
+      };
     }
-    out.children = (node.nodes ?? []).map((child, i) => walk(child, node, `${path}.${i}`));
-    return out;
+    // i3 focuses new arrivals and uses one title bar per window in stacked mode.
+    const config =
+      layout === 'tabbed'
+        ? { headerSize: I3_TITLE_BAR, show: 'dropped' }
+        : { tabs: 'stacked', tabSize: I3_TITLE_BAR, show: 'dropped' };
+    return { id, kind, children, ...(placement ? { placement } : {}), strategy: 'stack', config };
   };
   const mechanics = walk(root, undefined, '0');
   return { ...meta, mechanics, data: { nodes } };

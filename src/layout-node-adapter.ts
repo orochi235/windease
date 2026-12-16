@@ -178,6 +178,16 @@ export function nodeToLayoutNode(node: Node): LayoutNode {
   return out;
 }
 
+/** The destination sees an incoming pane after its source cell and membership change. */
+export function previewFilterChild(child: Node, parentId: NodeId, preview: LayoutPreview): Node {
+  const membership = child.membership;
+  if (!membership || membership.parentId === parentId) return child;
+  const placement = { ...membership.placement };
+  if (preview.cell) placement.cell = preview.cell;
+  else delete placement.cell;
+  return { ...child, membership: { ...membership, parentId, placement } };
+}
+
 /** @internal Read child order and records from the same published tree. */
 export function getPublishedChildren(store: Store, parentId: NodeId): Node[] {
   const order = store.getNode(parentId)?.container?.childOrder ?? [];
@@ -498,7 +508,9 @@ export function runStrategyWithOptions<TState>(
           !parent?.container?.childOrder.includes(split.ontoId as NodeId) ||
           store.getNode(split.ontoId as NodeId)?.lifecycle.state !== 'visible' ||
           splitDissolvesTarget(store, parentId, sourceId, split.ontoId as NodeId)
-        : (source?.membership?.parentId === parentId && includeChild && !includeChild(source)) ||
+        : (source &&
+            includeChild &&
+            !includeChild(previewFilterChild(source, parentId, preview))) ||
           insertionDissolvesTarget(store, parentId, sourceId)))
   ) {
     resolvedPreview = undefined;

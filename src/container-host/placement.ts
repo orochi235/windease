@@ -1,6 +1,7 @@
 import {
   APPLY_ATOMIC_PLACEMENT,
   type AtomicPlacementProposals,
+  REQUIRES_UNLOCKED_MOVE,
 } from '../layout/placement-proposal.js';
 import type { Affordance, PlacedRect, PlacementProposal } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
@@ -73,7 +74,12 @@ export function writePlacement(
   affordanceId: string,
   opts?: MutateOptions,
 ): void {
-  if (s.destroyed || s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId) return;
+  if (
+    s.destroyed ||
+    s.store.isLocked(s.parentId, 'arrange') ||
+    s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId
+  )
+    return;
   const commit = s.placementControls.get(id)?.commit;
   if (!commit) {
     s.store.patchPlacement(id, patch, opts);
@@ -111,20 +117,23 @@ export function applyPlacements(
   s: HostState,
   proposals: AtomicPlacementProposals,
   affordanceId: string,
-  rendered: ReadonlyMap<NodeId, PlacedRect>,
+  rendered: (id: NodeId) => PlacedRect | undefined,
   isCurrent: () => boolean,
+  fresh: () => boolean,
   written?: Set<NodeId>,
   prepareState?: () => (() => void) | undefined,
   held?: Set<NodeId>,
 ): void {
   if (s.destroyed || !isCurrent()) return;
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
+  const moving = proposals[REQUIRES_UNLOCKED_MOVE];
   const atomicWrites = atomic && new Map<NodeId, Node['lifecycle']>();
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
-  type PlannedPlacement = PlacementProposal & { lifecycle: Node['lifecycle']; hold: boolean };
-  const uncontrolled: PlannedPlacement[] = [];
-  const notices: (PlannedPlacement & { control: { commit: PlacementCommit } })[] = [];
+  type PlannedPlacement = PlacementProposal & { lifecycle: Node['lifecycle'] };
+  const planned: PlannedPlacement[] = [];
+  const notices: (PlannedPlacement & { hold: boolean; control: { commit: PlacementCommit } })[] =
+    [];
   const currentMembership = (id: NodeId, lifecycle: Node['lifecycle']) => {
     const node = s.store.getNodeTruth(id);
     return node?.lifecycle === lifecycle && node.membership?.parentId === s.parentId
@@ -133,71 +142,58 @@ export function applyPlacements(
   };
   for (const [id, patch] of patches) {
     const node = s.store.getNodeTruth(id);
-    if (!node || node.membership?.parentId !== s.parentId) continue;
+    if (!node || node.membership?.parentId !== s.parentId) return;
     const { membership } = node;
     const resizing = 'size' in patch || 'share' in patch;
     const locked = (resizing || 'span' in patch) && s.store.isLocked(id, 'resize');
-    if (locked && !holdsRenderedSize(membership.placement, patch, rendered.get(id))) {
+    if (locked && !holdsRenderedSize(membership.placement, patch, rendered(id))) {
       trace('layout', `affordance ${affordanceId}: resize proposal refused for locked child ${id}`);
       return;
     }
     s.store.assertPlacementPatch(id, patch, locked ? { force: true } : undefined);
-    const next = patchedPlacement(membership.placement, patch);
-    if (placementEqual(membership.placement, next)) continue;
-    const planned = { id, patch, lifecycle: node.lifecycle, hold: locked };
-    const control = s.placementControls.get(id);
-    if (control) notices.push({ ...planned, control });
-    else uncontrolled.push(planned);
+    planned.push({ id, patch, lifecycle: node.lifecycle });
   }
   const commitState = prepareState?.();
   const mayArrange = () => !s.destroyed && isCurrent() && !s.store.isLocked(s.parentId, 'arrange');
   const resizeLocked = (id: NodeId, patch: Record<string, unknown>) =>
     ('size' in patch || 'share' in patch || 'span' in patch) && s.store.isLocked(id, 'resize');
-  const validResize = ({ id, patch, lifecycle }: PlannedPlacement) => {
-    if (!resizeLocked(id, patch)) return true;
-    const membership = currentMembership(id, lifecycle);
-    return !membership || holdsRenderedSize(membership.placement, patch, rendered.get(id));
-  };
-  const canStart = () =>
-    mayArrange() && uncontrolled.every(validResize) && notices.every(validResize);
-  const write = () => {
-    // Freeze the validated resize decisions before placement observers run.
-    const writes = uncontrolled.map((planned) => ({
-      ...planned,
-      hold: resizeLocked(planned.id, planned.patch),
-    }));
-    for (const planned of writes) {
-      const { id, patch, hold, lifecycle } = planned;
-      if (s.destroyed || !isCurrent()) return;
-      if (!currentMembership(id, lifecycle)) continue;
-      const control = atomic ? undefined : s.placementControls.get(id);
-      if (control) {
-        notices.push({ ...planned, control });
-        continue;
-      }
-      s.store.patchPlacement(id, patch, { force: true });
-      atomicWrites?.set(id, lifecycle);
-      if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
-      if (hold) held?.add(id);
-    }
-    commitState?.();
-  };
   let started = false;
+  const commit = () => {
+    if (!mayArrange() || !fresh() || (moving && s.store.isLocked(moving, 'move'))) return;
+    const writes: (PlannedPlacement & { hold: boolean })[] = [];
+    for (const entry of planned) {
+      const { id, patch, lifecycle } = entry;
+      const membership = currentMembership(id, lifecycle);
+      if (!membership) return;
+      const hold = resizeLocked(id, patch);
+      if (hold && !holdsRenderedSize(membership.placement, patch, rendered(id))) return;
+      if (placementEqual(membership.placement, patchedPlacement(membership.placement, patch)))
+        continue;
+      const control = s.placementControls.get(id);
+      if (control) {
+        if (atomic) return;
+        notices.push({ ...entry, hold, control });
+      } else writes.push({ ...entry, hold });
+    }
+    const write = () => {
+      // Once admitted, listeners cannot split the batch by changing its strategy or locks.
+      for (const { id, patch, hold, lifecycle } of writes) {
+        if (!currentMembership(id, lifecycle)) continue;
+        s.store.patchPlacement(id, patch, { force: true });
+        atomicWrites?.set(id, lifecycle);
+        if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
+        if (hold) held?.add(id);
+      }
+      commitState?.();
+    };
+    started = true;
+    if (atomic) atomic(write);
+    else write();
+  };
+  if (atomic || planned.length > 1 || (planned.length === 1 && commitState)) {
+    s.store.transact(commit, affordanceId);
+  } else commit();
   if (atomic) {
-    // A controlled placement can change asynchronously or reject a request.
-    // The order change requires every holding write to land in this transaction.
-    if (notices.length > 0) return;
-    s.store.transact(() => {
-      if (
-        !canStart() ||
-        uncontrolled.some(
-          ({ id, lifecycle }) => s.placementControls.has(id) || !currentMembership(id, lifecycle),
-        )
-      )
-        return;
-      started = true;
-      atomic(write);
-    }, affordanceId);
     if (!started || s.destroyed || !isCurrent()) return;
     for (const [id, lifecycle] of atomicWrites ?? []) {
       if (s.destroyed || !isCurrent()) return;
@@ -210,15 +206,6 @@ export function applyPlacements(
       }
     }
     return;
-  } else {
-    const commit = () => {
-      if (!canStart()) return;
-      started = true;
-      write();
-    };
-    if (uncontrolled.length > 1 || (uncontrolled.length === 1 && commitState)) {
-      s.store.transact(commit, affordanceId);
-    } else commit();
   }
   if (!started) return;
   for (const { id, control, patch, hold, lifecycle } of notices) {
@@ -228,7 +215,7 @@ export function applyPlacements(
     if (!membership) continue;
     const resizing = 'size' in patch || 'share' in patch;
     const locked = (resizing || 'span' in patch) && s.store.isLocked(id, 'resize');
-    if (locked && !(hold && holdsRenderedSize(membership.placement, patch, rendered.get(id)))) {
+    if (locked && !(hold && holdsRenderedSize(membership.placement, patch, rendered(id)))) {
       continue;
     }
     const next = patchedPlacement(membership.placement, patch);

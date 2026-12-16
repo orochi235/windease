@@ -9,6 +9,7 @@ const large = (id: string, title = id) => tile(id, 4, 4, title);
 
 const WIN10_TILE_GAP = 4;
 const WIN10_TILE_HEIGHT = 56;
+export const WIN10_GROUP_TITLE_HEIGHT = 28;
 
 /** The Start menu's two groups are mechanics; the tiles pinned in them are the user's. */
 function win10Start(groupCols: 6 | 8): Halves {
@@ -61,7 +62,7 @@ function win10Start(groupCols: 6 | 8): Halves {
 const WIN10_CSS = `
 & { background: #1f1f1f; border-radius: 0; }
 .xg-group { background: none; }
-.xg-group__title { padding: 4px 0 8px; color: #fff; font: 13px 'Segoe UI', system-ui, sans-serif; }
+.xg-group__title { box-sizing: border-box; height: ${WIN10_GROUP_TITLE_HEIGHT}px; padding: 4px 0 8px; color: #fff; font: 13px/16px 'Segoe UI', system-ui, sans-serif; }
 .xg-tile {
   flex-direction: column-reverse;
   padding: 6px 8px;

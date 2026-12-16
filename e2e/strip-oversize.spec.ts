@@ -20,5 +20,9 @@ test.describe("strip overflowMode 'unplaced' with a first pane taller than the z
     await expect.poll(heightOf(page)).toBe(420);
     await expect(pane(page, 'notes')).toHaveCount(0);
     await expect.poll(() => scrolls(page)).toBe(true);
+    const region = page.getByRole('region', { name: 'Oversized pane' });
+    await expect(region).toHaveAttribute('tabindex', '0');
+    await region.press('ArrowDown');
+    await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   });
 });

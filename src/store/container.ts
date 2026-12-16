@@ -87,12 +87,18 @@ export function updateContainerConfig(
   stageContainerConfig(c, id, patch, opts)?.();
 }
 
+/** Record the automatic fallback without superseding an arrival or explicit selection. */
+export function selectStackFallback(c: StoreCore, id: NodeId, activeId: NodeId | undefined): void {
+  stageContainerConfig(c, id, { activeId }, { force: true }, false)?.();
+}
+
 /** Install config before announcing a structural operation that depends on it. */
 function stageContainerConfig(
   c: StoreCore,
   id: NodeId,
   patch: unknown,
   opts?: MutateOptions,
+  supersedesArrival = true,
 ): (() => void) | undefined {
   assertUnlocked(c, id, 'arrange', 'updateContainerConfig', opts);
   const node = requireNode(c, id);
@@ -122,7 +128,7 @@ function stageContainerConfig(
   }
   if (isRecord(patch) && 'activeId' in patch) {
     c.populating.delete(id);
-    activeSelectionWrites.set(node.lifecycle, {});
+    if (supersedesArrival) activeSelectionWrites.set(node.lifecycle, {});
   }
   // Value equality, not reference: the merge branch always allocates, so a
   // host recomputing config from a ResizeObserver would otherwise emit and
@@ -209,6 +215,29 @@ export function stageArrival(
   return () => {
     report?.();
     trace('store', `show: ${id} in ${parentId} (dropped)`);
+  };
+}
+
+export function stageRegistrationArrival(
+  c: StoreCore,
+  parentId: NodeId,
+  id: NodeId,
+): (() => void) | undefined {
+  const lifecycle = c.nodes.get(id)?.lifecycle;
+  const previous = configKey(c.nodes.get(parentId)?.container?.config, 'activeId');
+  const report = stageArrival(c, parentId, id, 'registered');
+  if (!report || lifecycle?.state !== 'mounted') return report;
+  const keepsSelection = captureArrivalSelection(c, parentId);
+  return () => {
+    const child = c.nodes.get(id);
+    if (child?.lifecycle === lifecycle && lifecycle.state !== 'destroyed') {
+      report();
+    } else if (
+      keepsSelection() &&
+      configKey(c.nodes.get(parentId)?.container?.config, 'activeId') === id
+    ) {
+      stageContainerConfig(c, parentId, { activeId: previous }, { force: true }, false)?.();
+    }
   };
 }
 

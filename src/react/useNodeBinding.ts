@@ -13,6 +13,7 @@ import {
   DESTROY_BEFORE_REHOME,
   REHOME_NESTED_BINDINGS,
 } from '../store/options.js';
+import { rehomeKeepsTarget } from '../store/reads.js';
 import { useNodeSelector } from './hooks.js';
 import { useChildRegistryFromContext, useParentId } from './ParentContext.js';
 import { useStore } from './Provider.js';
@@ -337,7 +338,10 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         scope.mounted.delete(id);
         scope.pendingContainers.delete(id);
       }
-      if (node?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
+      if (node?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) {
+        if (!node) writeDuringRender(() => ready(scope.owners, id));
+        return;
+      }
       const to = rehomeTarget(store, id, latest.current.opts.rehome);
       const descendants = ownedDescendants(store, scope, node);
       // Forced teardown belongs to JSX even when the host locks user removal.
@@ -363,6 +367,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             });
           };
         }
+        const removed = new Set(removal[DESTROY_BEFORE_REHOME]);
         const nested = new Map<NodeId, { to: NodeId; owned: ReadonlySet<NodeId> }>();
         const recovering: NodeId[] = [];
         for (const child of [...descendants].reverse()) {
@@ -375,13 +380,14 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             continue;
           }
           if (!child.container) continue;
-          const destination = rehomeTarget(store, id, childBinding?.rehome());
-          if (destination === undefined) continue;
+          const destination = rehomeTarget(store, child.id, childBinding?.rehome());
+          if (
+            destination === undefined ||
+            !rehomeKeepsTarget(store.nodesTruth, id, destination, to, removed)
+          )
+            continue;
           const owned = new Set(
-            child.container.childOrder.filter((id) => {
-              const member = store.getNodeTruth(id);
-              return member !== undefined && hasJSXOwner(store, member);
-            }),
+            child.container.childOrder.filter((member) => belongsToJSXParent(scope, member, id)),
           );
           nested.set(child.id, { to: destination, owned });
         }
@@ -391,6 +397,9 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
           if (!store.getNodeTruth(child)) scope.mounted.get(child)?.recover();
         }
         ready(scope.owners, id);
+        for (const child of descendants) {
+          if (!store.getNodeTruth(child.id)) ready(scope.owners, child.id);
+        }
       });
     };
   }, [id, store]);

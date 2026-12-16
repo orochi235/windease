@@ -2,16 +2,88 @@ import { registerFocusStrategies } from '../focus/strategy-visibility.js';
 import { stripResizeDependency } from '../layout-node-adapter.js';
 import type { NodeId } from '../node.js';
 import { onMovesSettled, previousOrderOfReorder, reorderWasRaise } from '../store/events.js';
+import type { Store } from '../store/index.js';
 import { registerFloatHost } from '../tear.js';
 import { forgetNatural, recollapse } from './inputs.js';
 import { type HostState, invalidate, previewDepartureAncestors } from './state.js';
 import { depart, holdRaisedPlacement, land } from './strategy-calls.js';
+
+interface StructuralHosts {
+  parents: Map<NodeId, Set<HostState>>;
+  dispose: () => void;
+}
+
+const structuralHosts = new WeakMap<Store, StructuralHosts>();
+
+/** Arrivals and departures update shared store state once per structural event. */
+function registerStructuralHost(s: HostState): () => void {
+  const { store } = s;
+  let group = structuralHosts.get(store);
+  if (!group) {
+    const parents = new Map<NodeId, Set<HostState>>();
+    const run = (
+      parent: NodeId | null | undefined,
+      hook: 'depart' | 'land',
+      invoke: (host: HostState) => void,
+    ) => {
+      if (parent == null) return;
+      const hosts = parents.get(parent);
+      if (!hosts) return;
+      const failed = new Set();
+      for (const host of [...hosts]) {
+        const strategyId = store.getNodeTruth(parent)?.container?.strategyId;
+        const strategy = strategyId === undefined ? undefined : host.registry.get(strategyId);
+        if (host.destroyed || !strategy?.[hook] || failed.has(strategy)) continue;
+        try {
+          invoke(host);
+          return;
+        } catch (error) {
+          failed.add(strategy);
+          console.error('[windease] event listener threw', error);
+        }
+      }
+    };
+    const subscriptions = [
+      store.events.on('node.transitioned', (e) => {
+        if (e.machine !== 'lifecycle' || e.to !== 'destroyed') return;
+        run(store.getNodeTruth(e.id)?.membership?.parentId, 'depart', (host) => depart(host, e.id));
+      }),
+      store.events.on('node.moved', (e) => {
+        if (e.fromParentId === e.toParentId) return;
+        run(e.fromParentId, 'depart', (host) => depart(host, e.id));
+      }),
+      onMovesSettled(store.events, (parent, ids) => {
+        run(parent, 'land', (host) => land(host, ids));
+      }),
+    ];
+    group = {
+      parents,
+      dispose: () => {
+        for (const unsubscribe of subscriptions) unsubscribe();
+      },
+    };
+    structuralHosts.set(store, group);
+  }
+  const { parents, dispose } = group;
+  const hosts = parents.get(s.parentId) ?? new Set();
+  hosts.add(s);
+  parents.set(s.parentId, hosts);
+  return () => {
+    hosts.delete(s);
+    if (hosts.size === 0) parents.delete(s.parentId);
+    if (parents.size === 0) {
+      dispose();
+      structuralHosts.delete(store);
+    }
+  };
+}
 
 /** Subscribe the host to every store change that can move its layout. Each
  *  unsubscribe goes on `s.unsubs` for `destroy` to run. */
 export function wire(s: HostState): void {
   const store = s.store;
   s.containerRef = store.getNode(s.parentId)?.container;
+  s.unsubs.push(registerStructuralHost(s));
   s.unsubs.push(
     registerFocusStrategies(store, s.parentId, {
       registry: s.registry,
@@ -36,6 +108,9 @@ export function wire(s: HostState): void {
   let publishedChild = false;
   let wired = true;
   let renderMode = store.getNode(s.parentId)?.hints?.render;
+  const filterInputs = () =>
+    s.includeChild ? store.getChildren(s.parentId).map(({ container }) => container) : [];
+  let filteredChildContainers = filterInputs();
   s.unsubs.push(() => {
     wired = false;
   });
@@ -56,10 +131,16 @@ export function wire(s: HostState): void {
   s.unsubs.push(
     store.subscribe(() => {
       const next = s.store.getNode(s.parentId);
+      const childContainers = filterInputs();
+      const filterChanged =
+        childContainers.length !== filteredChildContainers.length ||
+        childContainers.some((container, i) => container !== filteredChildContainers[i]);
+      filteredChildContainers = childContainers;
       if (
         next?.container !== s.containerRef ||
         next?.hints?.render !== renderMode ||
-        publishedChild
+        publishedChild ||
+        filterChanged
       ) {
         s.containerRef = next?.container;
         renderMode = next?.hints?.render;
@@ -97,18 +178,22 @@ export function wire(s: HostState): void {
   const child = (e: { id: NodeId }) =>
     s.store.getChildrenTruth(s.parentId).some((c) => c.id === e.id);
   // An unregistered child has already left `childOrder` when its event fires.
-  const previewSource = (e: { id: NodeId }) => e.id === s.preview?.insertId;
+  const previewParticipant = (e: { id: NodeId }) =>
+    e.id === s.preview?.insertId || (s.preview !== null && e.id === s.promotedPreviewChild);
+  const filterChild = (parentId: NodeId | null) =>
+    s.includeChild !== undefined && parentId !== null && child({ id: parentId });
   const formerChild = (e: { id: NodeId }) => s.cachedChildren.has(e.id);
   // A truth event may have invalidated a layout that was read again while
   // publication was still held. Invalidate when that child actually lands.
   s.unsubs.push(
     store.events.on('throttle.published', (e) => {
-      if (child(e) || formerChild(e) || (s.includeChild && previewSource(e))) publishedChild = true;
+      if (child(e) || formerChild(e) || previewParticipant(e)) publishedChild = true;
     }),
   );
 
   for (const name of [
     'container.added',
+    'container.allowsPinningChanged',
     'container.removed',
     'container.stateChanged',
     'container.configChanged',
@@ -116,7 +201,7 @@ export function wire(s: HostState): void {
   ] as const) {
     s.unsubs.push(
       store.events.on(name, (e) => {
-        if (self(e) || resizeDependency(e.id) || (s.includeChild && (child(e) || previewSource(e))))
+        if (self(e) || resizeDependency(e.id) || (s.includeChild && (child(e) || previewParticipant(e))))
           invalidate(s);
       }),
     );
@@ -125,7 +210,7 @@ export function wire(s: HostState): void {
     store.events.on('node.unregistered', (e) => {
       forgetNatural(s, e.id);
       s.placementControls.delete(e.id);
-      if (self(e) || formerChild(e) || previewSource(e)) invalidate(s);
+      if (self(e) || formerChild(e) || previewParticipant(e)) invalidate(s);
     }),
   );
   for (const name of [
@@ -137,7 +222,7 @@ export function wire(s: HostState): void {
     'turn.frame',
   ] as const) {
     s.unsubs.push(
-      store.events.on(name, (e) => (self(e) || child(e) || previewSource(e)) && invalidate(s)),
+      store.events.on(name, (e) => (self(e) || child(e) || previewParticipant(e)) && invalidate(s)),
     );
   }
   s.unsubs.push(
@@ -145,7 +230,7 @@ export function wire(s: HostState): void {
       if (
         self(e) ||
         child(e) ||
-        previewSource(e) ||
+        previewParticipant(e) ||
         ('render' in e.changes && resizeDependency(e.id))
       )
         invalidate(s);
@@ -155,10 +240,10 @@ export function wire(s: HostState): void {
     s.unsubs.push(
       store.events.on(
         'node.activityChanged',
-        (e) => (child(e) || previewSource(e)) && invalidate(s),
+        (e) => (child(e) || previewParticipant(e)) && invalidate(s),
       ),
       store.events.on('node.transitioned', (e) => {
-        if (e.machine === 'focus' && (child(e) || previewSource(e))) invalidate(s);
+        if (e.machine === 'focus' && (child(e) || previewParticipant(e))) invalidate(s);
       }),
     );
   }
@@ -166,14 +251,16 @@ export function wire(s: HostState): void {
   s.unsubs.push(
     store.events.on('node.transitioned', (e) => {
       if (e.machine !== 'lifecycle') return;
-      if (e.to === 'destroyed' && store.getNodeTruth(e.id)?.membership?.parentId === s.parentId)
-        depart(s, e.id);
-      if (self(e) || child(e) || previewSource(e) || resizeDependency(e.id)) invalidate(s);
+      if (self(e) || child(e) || previewParticipant(e) || resizeDependency(e.id)) invalidate(s);
     }),
   );
   s.unsubs.push(
     store.events.on('node.reordered', (e) => {
-      if (!wired || e.parentId !== s.parentId) return;
+      if (!wired) return;
+      if (e.parentId !== s.parentId) {
+        if (filterChild(e.parentId)) invalidate(s);
+        return;
+      }
       const previous = reorderWasRaise(e) ? previousOrderOfReorder(e) : undefined;
       if (previous) holdRaisedPlacement(s, previous);
       invalidate(s);
@@ -190,26 +277,21 @@ export function wire(s: HostState): void {
             if (s.placementControls.get(e.id) === control) s.placementControls.delete(e.id);
           }
         });
-        depart(s, e.id);
       }
       if (
         e.fromParentId === s.parentId ||
         e.toParentId === s.parentId ||
+        filterChild(e.fromParentId) ||
+        filterChild(e.toParentId) ||
         resizeDependency(e.fromParentId) ||
         resizeDependency(e.toParentId)
       ) {
         invalidate(s);
-      }
     }),
   );
   s.unsubs.push(
     store.events.on('node.cascadeDestroyed', (e) => {
       if (e.parentId === s.parentId || resizeDependency(e.parentId)) invalidate(s);
-    }),
-  );
-  s.unsubs.push(
-    onMovesSettled(store.events, (parentId, ids) => {
-      if (wired && parentId === s.parentId) land(s, ids);
     }),
   );
   // A resize lock lands on a *child*, leaving the parent's reference
@@ -225,7 +307,7 @@ export function wire(s: HostState): void {
       if (
         self(e) ||
         child(e) ||
-        previewSource(e) ||
+        previewParticipant(e) ||
         previewAncestorChanged ||
         (e.from.resize !== e.to.resize && resizeDependency(e.id))
       )

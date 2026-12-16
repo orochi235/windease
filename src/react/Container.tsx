@@ -31,7 +31,7 @@ import {
 export type { DropIntentContext } from './dnd/useDropIntentTarget.js';
 
 import { paintDepthsFor, paintRankOf, placedPaintDepths } from '../paint-rank.js';
-import { contentRectMapper } from '../view-dom.js';
+import { contentRectMapper, type ElementInput } from '../view-dom.js';
 import { buryArmed, clickRaiseHandler } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
 import { DragContext } from './dnd/DragProvider.js';
@@ -183,7 +183,7 @@ interface StoreContainerProps extends ContainerBoxProps {
    * visible position is what keyboard navigation compares. Without it a
    * scrolled container navigates against unscrolled positions.
    */
-  scrollRef?: RefObject<Element | null>;
+  scrollRef?: ElementInput;
   /**
    * Decide whether this container accepts a drop, overriding the strategy's
    * own `canAccept`. `true` accepts where the strategy would refuse, `false`
@@ -459,7 +459,7 @@ function StoreContainer({
 
   const { layout, readBaseLayout, permitsBuryCommit, permitsReveal } = useDropContainerLayout(
     parentId,
-    scrollRef ?? ref,
+    scrollRef === undefined ? ref : scrollRef,
     viewport,
     dropPreview.preview,
     pointer,
@@ -540,14 +540,14 @@ function StoreContainer({
           requireCell: dropCfg.fit === 'refuse' && 'all',
         }
       : {}),
-    ...(scrollRef ? { scrollRef } : {}),
+    ...(scrollRef !== undefined ? { scrollRef } : {}),
     sticky: layout.sticky,
     ...(acceptPolicy ? { acceptPolicy } : {}),
     ...(edgeScroll ? { edgeScroll } : {}),
   });
 
   const overflowExtent = useOverflowExtent(layout, ref, effectiveFit, style);
-  const leadingOverflow = !viewport && !scrollRef ? overflowExtent : undefined;
+  const leadingOverflow = !viewport && scrollRef === undefined ? overflowExtent : undefined;
   const {
     settleMs: effectiveSettleMs,
     resizing,
@@ -556,7 +556,7 @@ function StoreContainer({
   } = useSettle(settleMs, layout.viewport);
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
 
-  const extent = viewport || scrollRef ? overflowExtent : undefined;
+  const extent = viewport || scrollRef !== undefined ? overflowExtent : undefined;
   const scrollFrame = useZoomedScrollFrame(
     layout,
     extent,
@@ -756,11 +756,13 @@ function StoreContainer({
       {ids.map((id) => {
         const isReal = live.has(id);
         const placement = layout.placements.get(id);
-        const sizing = isReal && chrome ? store.getNode(id)?.hints?.sizing : undefined;
+        const child = isReal && chrome ? store.getNode(id) : undefined;
+        const sizing = child?.hints?.sizing;
         const chromeContent =
           isReal && chrome ? (
             <MeasuredContent
               id={id}
+              lifecycle={child?.lifecycle}
               widthByContent={sizing?.w === 'content'}
               observe={sizing ? layout.observeNatural : undefined}
               markContainer={sizing !== undefined}

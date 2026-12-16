@@ -116,7 +116,7 @@ export function PresetShell({
         }
       : {}),
     ...(drop?.acceptPolicy ? { acceptPolicy: drop.acceptPolicy } : {}),
-    ...(drop?.scrollRef ? { scrollRef: drop.scrollRef } : {}),
+    ...(drop?.scrollRef !== undefined ? { scrollRef: drop.scrollRef } : {}),
     sticky: drop?.sticky,
     readBaseLayout: drop?.readBaseLayout,
     ...(drop?.edgeScroll ? { edgeScroll: drop.edgeScroll } : {}),

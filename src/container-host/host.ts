@@ -118,7 +118,8 @@ export class ContainerHost {
 
   /** The latest content measurement for this child, in layout pixels. */
   naturalSize(id: NodeId): Size | undefined {
-    return this.#s.natural.get(String(id));
+    const size = this.#s.natural.get(String(id));
+    return size && { ...size };
   }
 
   /**

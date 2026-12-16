@@ -1,4 +1,4 @@
-import type { CollapseDrag } from '../collapse.js';
+import { type CollapseDrag, resolveCollapse, resolveLiveCollapse } from '../collapse.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import {
   childToLayoutItem,
@@ -118,10 +118,22 @@ export function republish(s: HostState): void {
 export function visibleItems(
   s: HostState,
   children: readonly Node[] = getPublishedChildren(s.store, s.parentId),
+  collapse = resolveCollapse,
 ): LayoutItem[] {
   return children
     .filter((child) => child.lifecycle.state === 'visible' && (s.includeChild?.(child) ?? true))
-    .map((child) => childToLayoutItem(s.store, child, s.drag ?? undefined, s.natural));
+    .map((child) =>
+      childToLayoutItem(
+        s.store,
+        child,
+        s.drag ?? undefined,
+        s.natural,
+        undefined,
+        undefined,
+        undefined,
+        collapse,
+      ),
+    );
 }
 
 export function currentState(
@@ -177,6 +189,8 @@ export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undef
     s.natural,
     undefined,
     s.parentId,
+    undefined,
+    resolveLiveCollapse,
   );
   if (item.placement) delete item.placement.cell;
   return item;

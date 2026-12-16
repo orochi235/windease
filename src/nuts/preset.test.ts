@@ -7,7 +7,9 @@ import { runScenario } from './invariants.js';
 import { PHOTOSHOP_PANELS } from './overlap-scenarios/presets/photoshop.js';
 import { WIN31_ICONS } from './overlap-scenarios/presets/win31.js';
 import {
+  type ContainerPresetNode,
   type Preset,
+  type PresetNode,
   presetProperties,
   presetScenario,
   presetToStore,
@@ -16,7 +18,9 @@ import {
   withReorder,
 } from './preset.js';
 
-const PRESET: Preset = {
+type ContainerPreset = Preset & { mechanics: ContainerPresetNode };
+
+const PRESET: ContainerPreset = {
   id: 'tiny',
   source: 'test',
   stress: 'none',
@@ -95,22 +99,113 @@ describe('presets', () => {
   );
 
   it('reserves a numeric pin before an implicit pin and preserves its grid cell', () => {
-    const store = presetToStore({
-      ...PRESET,
-      mechanics: {
-        id: 'grid',
-        strategy: 'grid',
-        children: [
-          { id: 'toolbar', placement: { pinned: true } },
-          { id: 'editor', placement: { pinned: 0, cell: { col: 2, row: 0 } } },
-        ],
-      },
-    });
+    const store = new Store();
     const editor = asNodeId('editor');
+    const observed: unknown[] = [];
+    store.events.on('node.reordered', ({ id }) => {
+      if (id === editor) observed.push([store.getPinnedIndex(id), store.getPlacement(id).cell]);
+    });
+    presetToStore(
+      {
+        ...PRESET,
+        mechanics: {
+          id: 'grid',
+          strategy: 'grid',
+          children: [
+            { id: 'toolbar', placement: { pinned: true } },
+            { id: 'editor', placement: { pinned: 0, cell: { col: 2, row: 0 } } },
+          ],
+        },
+      },
+      store,
+    );
     expect(store.getContainerView(asNodeId('grid'))?.childOrder).toEqual(['editor', 'toolbar']);
     expect(store.getPinnedIndex(editor)).toBe(0);
     expect(store.getPinnedIndex(asNodeId('toolbar'))).toBe(1);
     expect(store.getPlacement(editor).cell).toEqual({ col: 2, row: 0 });
+    expect(observed).toEqual([[0, { col: 2, row: 0 }]]);
+  });
+
+  it('only pins original children and tolerates a registration listener removing a pane', () => {
+    const store = new Store();
+    const existing = asNodeId('existing');
+    const redirected = asNodeId('redirected');
+    const removed = asNodeId('removed');
+    const incumbent = asNodeId('incumbent');
+    store.registerNode(
+      createNode({ id: existing, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.registerNode(createNode({ id: incumbent, parentId: existing }));
+    store.events.on('node.registered', ({ id }) => {
+      if (id === redirected) store.moveNode(id, existing);
+      if (id === removed) store.unregisterNode(id);
+    });
+    presetToStore(
+      {
+        ...PRESET,
+        mechanics: {
+          id: 'arrivals',
+          strategy: 'strip',
+          children: [
+            { id: redirected, placement: { pinned: 0 } },
+            { id: removed, placement: { pinned: true }, hidden: true },
+          ],
+        },
+      },
+      store,
+    );
+    expect(store.getContainerView(existing)?.childOrder).toEqual([incumbent, redirected]);
+    expect(store.getPinnedIndex(redirected)).toBeNull();
+    expect(store.getNodeTruth(removed)).toBeUndefined();
+  });
+
+  it('validates the effective stack selection and reports it after the declared tab hides', () => {
+    const preset: Preset = {
+      ...PRESET,
+      mechanics: {
+        id: 'stack',
+        strategy: 'stack',
+        config: { activeId: 'hidden', fallback: 'next' },
+        children: [{ id: 'earlier' }, { id: 'hidden', hidden: true }, { id: 'later' }],
+      },
+      data: { initialFocus: 'earlier' },
+    };
+    const store = new Store();
+    expect(() => presetToStore(preset, store)).toThrow(
+      "initialFocus earlier is behind stack's active tab later",
+    );
+    expect(store.nodesTruth.size).toBe(0);
+    expect(
+      presetProperties(preset).find(({ label }) => label === 'Strategy: stack')?.value,
+    ).toContain('activeId later');
+    expect(presetToStore({ ...preset, data: { initialFocus: 'later' } }).focusedId).toBe('later');
+  });
+
+  it('validates root placement for properties and omits false feature flags', () => {
+    const preset: Preset = {
+      ...PRESET,
+      mechanics: {
+        id: 'root',
+        strategy: 'desktop',
+        autoPrune: true,
+        autoUnsplit: true,
+        children: [
+          { id: 'tools', placement: { layer: 'top', icon: true } },
+          { id: 'canvas', placement: { floating: false, minimized: false, icon: false } },
+        ],
+      },
+    };
+    const properties = new Map(presetProperties(preset).map(({ label, value }) => [label, value]));
+    expect(properties.get('placement.layer')).toBe('1 node');
+    expect(properties.get('placement.icon')).toBe('1 node');
+    for (const label of ['placement.floating', 'placement.minimized', 'Auto-prune', 'Auto-unsplit'])
+      expect(properties.has(label)).toBe(false);
+    expect(() =>
+      presetProperties({
+        ...preset,
+        mechanics: { ...preset.mechanics, placement: { size: { w: 30 } } },
+      }),
+    ).toThrow('placement on root requires a parent');
   });
 
   it('rejects duplicate numeric pin slots before mutating a supplied store', () => {
@@ -151,7 +246,7 @@ describe('presets', () => {
         presetToStore(
           {
             ...PRESET,
-            mechanics: { id: 'new', strategy: 'strip', children },
+            mechanics: { id: 'new', strategy: 'strip', children: children as PresetNode[] },
           },
           store,
         ),
@@ -164,7 +259,7 @@ describe('presets', () => {
 });
 
 describe('preset container flags', () => {
-  const flagged: Preset = {
+  const flagged: ContainerPreset = {
     id: 'flags',
     source: 'test',
     stress: 'none',
@@ -449,7 +544,7 @@ describe('presetTree', () => {
 });
 
 describe('item templates', () => {
-  const panes: Preset = {
+  const panes: ContainerPreset = {
     id: 'tmux-ish',
     source: 'test',
     stress: 'none',
@@ -580,7 +675,14 @@ describe('withReorder', () => {
       mechanics: { id: 'dock', strategy: 'strip', item: { strategy: 'stack' } },
       data: {
         children: {
-          dock: [{ id: 'regular' }, { id: 'fixed', config: { reorder: false } }],
+          dock: [
+            {
+              id: 'regular',
+              config: { reorder: undefined, drop: { wrap: { strategyId: 'stack' } } },
+            },
+            { id: 'fixed', config: { reorder: false } },
+            { id: 'split', strategy: 'strip' },
+          ],
           regular: [{ id: 'a' }, { id: 'b' }],
           fixed: [{ id: 'c' }, { id: 'd' }],
         },
@@ -590,8 +692,23 @@ describe('withReorder', () => {
     expect(store.getContainerView(asNodeId('dock'))?.config).toMatchObject({ reorder: 'handle' });
     expect(store.getContainerView(asNodeId('regular'))?.config).toMatchObject({
       reorder: 'handle',
+      drop: { wrap: { strategyId: 'stack', config: { reorder: 'handle' } } },
     });
     expect(store.getContainerView(asNodeId('fixed'))?.config).toMatchObject({ reorder: false });
+    expect(store.getContainerView(asNodeId('split'))?.config).toMatchObject({ reorder: 'handle' });
     expect(input.mechanics.item?.config).toBeUndefined();
+  });
+
+  it('applies object lock overrides to a boolean item template by axis', () => {
+    const store = presetToStore({
+      ...PRESET,
+      mechanics: { id: 'dock', strategy: 'strip', item: { lock: true } },
+      data: { children: { dock: [{ id: 'panel', lock: { resize: false } }] } },
+    });
+    expect(store.getNodeTruth(asNodeId('panel'))?.lock).toEqual({
+      move: true,
+      destroy: true,
+      arrange: true,
+    });
   });
 });

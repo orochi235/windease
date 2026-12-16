@@ -62,6 +62,7 @@ export function layers(
         hints: { sizing: { w: 'content', h: 'content' } },
       };
       if (item.lock) asIcon.lock = item.lock;
+      if (item.collapse) asIcon.collapse = item.collapse;
       if (item.placement || item.meta) {
         const { size: _size, span: _span, share: _share, ...flags } = placementOf(item);
         asIcon.placement = flags;

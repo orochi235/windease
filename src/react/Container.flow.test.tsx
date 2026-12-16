@@ -5,9 +5,11 @@ import {
   asNodeId,
   createNode,
   type DragController,
+  deserialize,
   gridStrategy,
   type NodeHints,
   Store,
+  serialize,
   stripStrategy,
 } from '../index.js';
 import { Container, type ContainerProps } from './Container.js';
@@ -400,6 +402,25 @@ describe('<Container> — switching between empty, flow, and placed', () => {
     expect(box(container)).toBe(first);
     expect([...observed.keys()].every((el) => el.isConnected)).toBe(true);
     expect(observed.has(first as Element)).toBe(true);
+  });
+
+  it('restarts natural measurement in a retained pane after restoring the store', async () => {
+    const observed = stubObserver();
+    const store = makeStore();
+    const id = asNodeId('a');
+    store.setHints(id, { sizing: { w: 'content' } });
+    const snapshot = serialize(store);
+    const { container } = render(tree(store));
+    const measurement = container.querySelector('.windease-measure')!;
+    expect(measurement).not.toBeNull();
+    expect(observed.get(measurement)?.size).toBe(1);
+    const lifecycle = store.getNodeTruth(id)?.lifecycle;
+
+    await act(async () => deserialize(store, snapshot));
+
+    expect(store.getNodeTruth(id)?.lifecycle).not.toBe(lifecycle);
+    expect(container.querySelector('.windease-measure')).toBe(measurement);
+    expect(observed.get(measurement)?.size).toBe(1);
   });
 
   it('keeps one box element when the container node arrives after mount', async () => {

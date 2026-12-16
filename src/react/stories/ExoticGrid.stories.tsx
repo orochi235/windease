@@ -5,6 +5,7 @@ import { type ReactNode, useMemo, useRef } from 'react';
 import { asNodeId, gridStrategy, type Node, type NodeId, nodeToLayoutItem } from '../../index.js';
 import { GRID_STRATEGIES, PRESETS } from '../../nuts/grid-scenarios/index.js';
 import { pixelPageOrder } from '../../nuts/grid-scenarios/presets/pixel.js';
+import { WIN10_GROUP_TITLE_HEIGHT } from '../../nuts/grid-scenarios/presets/windows.js';
 import { type Preset, presetNodes, presetToStore } from '../../nuts/preset.js';
 import {
   type ChromeHandler,
@@ -29,6 +30,8 @@ import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
 import { PresetCode } from './presetCode.js';
 
 const titleOf = (node: Node) => String(node.meta?.title ?? node.id);
+const win10GroupInsets = { top: WIN10_GROUP_TITLE_HEIGHT + 2, right: 2, bottom: 2, left: 2 };
+const win10MapInsets = { productivity: win10GroupInsets, explore: win10GroupInsets };
 
 function spanLabel(node: Node): string | null {
   const span = node.membership?.placement?.span as { cols?: number; rows?: number } | undefined;
@@ -243,7 +246,10 @@ function PresetView({ preset }: { preset: Preset }) {
               <Readout key={g.id} id={asNodeId(g.id)} title={String(g.meta?.title ?? g.id)} />
             ))}
           </dl>
-          <PresetCode preset={preset} />
+          <PresetCode
+            preset={preset}
+            contentInsets={preset.id.startsWith('win10-start-') ? win10MapInsets : undefined}
+          />
         </DragProvider>
       </StrategyRegistryProvider>
     </Provider>

@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { desktopStrategy } from './layout/desktop/index.js';
 import { captureSeam, commitBury } from './layout/seam-bury.js';
 import { stripStrategy } from './layout/strip/index.js';
-import type { StrategyRegistry } from './layout-types.js';
+import { tilt, warp } from './layout/warp.js';
+import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { Store } from './store/index.js';
 
@@ -434,6 +436,141 @@ describe('controlled placement', () => {
     drag(h, 50);
 
     expect(s.getNode(P1)?.membership?.placement).toEqual({ tag: 'keep' });
+    h.destroy();
+  });
+});
+
+describe('placement transaction inputs', () => {
+  it('blocks both direct writes and placement owners under an arrange lock', () => {
+    const s = build();
+    const h = host(s);
+    const commit = vi.fn();
+    h.registerPlacementControl(P2, commit);
+    s.setLock(Z, { arrange: true });
+    for (const id of [P1, P2]) h.writePlacement(id, { size: { h: 120 } }, 'custom');
+    expect([sizeOf(s, P1), sizeOf(s, P2)]).toEqual([undefined, undefined]);
+    expect(commit).not.toHaveBeenCalled();
+    h.destroy();
+  });
+
+  it('holds the unwarped size of a locked neighbor during a tilted seam resize', () => {
+    const s = build({ resizeMode: 'neighbor', tilt: 1 });
+    const locked = asNodeId('locked');
+    s.registerNode(createNode({ id: locked, parentId: Z, lock: { resize: true } }));
+    s.showNode(locked);
+    for (const id of [P1, P2, locked]) s.setHints(id, { preferredSize: { w: 200, h: 100 } });
+    const h = new ContainerHost(s, Z, new Map([['stack', warp(stripStrategy, [tilt()]) as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    const before = h.layout().placements.get(locked)?.h;
+    expect(before).not.toBe(100);
+    drag(h, 10);
+    expect(sizeOf(s, P1)).toBeGreaterThan(100);
+    expect(sizeOf(s, locked)).toBe(100);
+    expect(h.layout().placements.get(locked)?.h).toBeCloseTo(before!);
+    h.destroy();
+  });
+
+  it.each(['viewport', 'departure', 'order'] as const)(
+    'discards the seam proposal after a transaction observer changes the %s',
+    (change) => {
+      const s = build({ resizeMode: 'neighbor' });
+      const h = host(s);
+      const third = asNodeId('third');
+      const other = asNodeId('other');
+      s.registerNode(createNode({ id: other, container: { strategyId: 'stack', config: {} } }));
+      if (change === 'order') {
+        s.registerNode(createNode({ id: third, parentId: Z }));
+        s.showNode(third);
+      }
+      const off = s.events.on('transaction.begin', () => {
+        off();
+        if (change === 'viewport') h.setViewport({ w: 200, h: 600 });
+        if (change === 'departure') s.moveNode(P2, other);
+        if (change === 'order') s.setChildOrder(Z, [P1, third, P2]);
+      });
+      drag(h, 20);
+      expect([sizeOf(s, P1), sizeOf(s, P2)]).toEqual([undefined, undefined]);
+      h.destroy();
+    },
+  );
+
+  it('uses current placement ownership after transaction begin', () => {
+    const s = build({ resizeMode: 'neighbor' });
+    const h = host(s);
+    const owner = vi.fn();
+    const release = h.registerPlacementControl(P1, owner);
+    const replacement = vi.fn();
+    s.events.on('transaction.begin', () => {
+      release();
+      h.registerPlacementControl(P2, replacement);
+    });
+    drag(h, 50);
+    expect(sizeOf(s, P1)).toBe(250);
+    expect(sizeOf(s, P2)).toBeUndefined();
+    expect(owner).not.toHaveBeenCalled();
+    expect(replacement).toHaveBeenCalledWith(
+      { size: { h: 150 } },
+      { affordanceId: 'resize-y-p1', parentId: Z },
+    );
+    h.destroy();
+  });
+
+  it.each(['reinstall', 'destroy', 'command'] as const)(
+    'finishes placement writes when the first listener performs %s',
+    (change) => {
+      const s = build();
+      const strategy: LayoutStrategy<number> = {
+        name: 'batch',
+        initialState: () => 0,
+        layout: () => ({
+          placements: new Map(),
+          affordances: [
+            {
+              id: 'batch',
+              kind: 'click',
+              rect: { x: 0, y: 0, z: 0, w: 2, h: 2 },
+            },
+          ],
+        }),
+        dispatchAffordance: () => [
+          { id: P1, patch: { size: { h: 210 } } },
+          { id: P2, patch: { size: { h: 190 } } },
+        ],
+        reduce: (state) => state + 1,
+        command: (state) => state + 10,
+      };
+      const h = new ContainerHost(s, Z, new Map([['stack', strategy as never]]));
+      h.setViewport({ w: 200, h: 400 });
+      s.events.on('node.placementChanged', ({ id }) => {
+        if (id !== P1) return;
+        if (change === 'reinstall') s.setStrategy(Z, 'other');
+        if (change === 'destroy') h.destroy();
+        if (change === 'command') h.command({ type: 'increment' });
+      });
+      h.dispatchAffordance({ affordanceId: 'batch', kind: 'click', payload: {} });
+      expect([sizeOf(s, P1), sizeOf(s, P2)]).toEqual([210, 190]);
+      expect(s.getContainerState(Z)).toBe(change === 'command' ? 11 : undefined);
+      h.destroy();
+    },
+  );
+
+  it('refuses a desktop drag if its source becomes move locked before its holding writes', () => {
+    const s = build({ drag: true });
+    for (const id of [P1, P2]) s.setHints(id, { preferredSize: { w: 80, h: 60 } });
+    s.setLock(P2, { move: true });
+    const h = new ContainerHost(s, Z, new Map([['stack', desktopStrategy() as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    const off = s.events.on('transaction.begin', () => {
+      off();
+      s.setLock(P1, { move: true });
+    });
+    h.dispatchAffordance({
+      affordanceId: 'desktop:drag:p1',
+      kind: 'drag',
+      payload: { dx: 40, dy: 10 },
+    });
+    expect(s.isLocked(P1, 'move')).toBe(true);
+    expect([s.getPlacement(P1), s.getPlacement(P2)]).toEqual([{}, {}]);
     h.destroy();
   });
 });

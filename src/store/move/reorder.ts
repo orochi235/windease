@@ -80,13 +80,15 @@ function applyReorder(
     if (arrival && stillHere()) applyPlacementPatch(c, id, arrival);
     return;
   }
-  const order = placeRespectingPins(parent.container.childOrder, id, targetIndex, c.pinnedIndexOf);
-  const reportPending = stageChildOrder(c, parentId, order);
+  const previous = parent.container.childOrder;
+  const next = placeRespectingPins(previous, id, targetIndex, c.pinnedIndexOf);
+  const order = next.some((child, index) => child !== previous[index]) ? next : previous;
+  const reportPending = order === previous ? undefined : stageChildOrder(c, parentId, order);
   const finalIndex = order.indexOf(id);
   if (finalIndex < 0 || !stillHere()) return;
   const sameOrder = () => stillHere() && c.nodes.get(parentId)?.container?.childOrder === order;
   if (opts?.pinOnReorder || getPinnedIndex(c, id) !== null) changePin(c, id, finalIndex);
-  reportPending();
+  reportPending?.();
   if (
     sameOrder() &&
     !keepCell &&

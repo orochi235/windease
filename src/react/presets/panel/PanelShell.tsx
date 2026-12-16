@@ -54,7 +54,7 @@ export function PanelShell(props: PanelShellProps) {
   const renderImperative = props.renderImperative;
   const { layout, readBaseLayout, permitsBuryCommit, permitsReveal } = useDropContainerLayout(
     props.id,
-    props.scrollRef ?? ref,
+    props.scrollRef === undefined ? ref : props.scrollRef,
     undefined,
     dropPreview.preview,
     undefined,
