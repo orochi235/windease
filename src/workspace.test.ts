@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { captureSeam, commitBury, commitReveal } from './layout/seam-bury.js';
 import type { Rect } from './layout-types.js';
@@ -55,6 +55,66 @@ function input(store: Store, over: Partial<WorkspaceInput> = {}): WorkspaceInput
 
 const drag = (id: string, dx: number, dy = 0) =>
   ({ affordanceId: id, kind: 'drag', payload: { dx, dy } }) as const;
+
+describe('workspace seam visibility', () => {
+  it('clips a visible seam but rejects a fully clipped drag and armed hide', () => {
+    const store = build({ side: { minSize: { w: 200, h: 0 }, size: { w: 200 } } });
+    const seam = { ...SIDE_SEAM, overshoot: 'hide' } as const;
+    const initial = input(store, { seams: [seam] });
+    const handle = arrangeWorkspace(initial).affordances[0]!;
+    expect(canCommitWorkspaceBury(initial, handle.id, SIDE)).toBe(true);
+    const partial = {
+      ...initial,
+      clips: new Map([
+        [SIDE, rect(0, 50, 800, 250)],
+        [MAIN, rect(0, 100, 800, 250)],
+      ]),
+    };
+    expect(arrangeWorkspace(partial).affordances[0]?.rect).toMatchObject({ y: 100, h: 200 });
+    const clipped = { ...initial, clips: new Map([[SIDE, rect(0, 0, 120, 400)]]) };
+    expect(arrangeWorkspace(clipped).affordances).toEqual([]);
+    expect(canCommitWorkspaceBury(clipped, handle.id, SIDE)).toBe(false);
+    const permits = vi.fn(() => true);
+    dispatchWorkspaceSeam(clipped, drag(handle.id, 50), undefined, permits);
+    expect(permits).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(store.getNodeTruth(SIDE)?.hints?.size?.w).toBe(200);
+
+    dispatchWorkspaceSeam(partial, drag(handle.id, 50), undefined, permits);
+    expect(permits).toHaveBeenLastCalledWith(
+      expect.objectContaining({ rect: expect.objectContaining({ y: 100, h: 200 }) }),
+    );
+    expect(store.getNodeTruth(SIDE)?.hints?.size?.w).toBe(250);
+  });
+
+  it('does not produce a seam until both roots are shown', () => {
+    const store = build();
+    store.registerNode(createNode({ id: asNodeId('pending'), kind: 'panel' }));
+    const pending = asNodeId('pending');
+    const workspace = input(store, {
+      roots: [SIDE, pending],
+      seams: [{ before: SIDE, after: pending, axis: 'x' }],
+      rects: new Map([...RECTS, [pending, RECTS.get(MAIN)!]]),
+    });
+    expect(arrangeWorkspace(workspace).affordances).toEqual([]);
+    dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-pending', 30));
+    expect(store.getNodeTruth(SIDE)?.hints?.size).toBeUndefined();
+    store.showNode(pending);
+    expect(arrangeWorkspace(workspace).affordances).toHaveLength(1);
+  });
+
+  it('reveals an unlocked root beside an unrelated locked hidden root', () => {
+    const store = build();
+    store.hideNode(MAIN);
+    store.hideNode(DOCK);
+    store.setLock(DOCK, { resize: true });
+    const seam = { ...SIDE_SEAM, overshoot: 'hide' } as const;
+    const sibling = { ...seam, after: DOCK };
+    const workspace = input(store, { seams: [seam, sibling] });
+    expect(arrangeWorkspace(workspace).affordances.map((a) => a.reveal?.id)).toEqual([MAIN]);
+    expect(canCommitWorkspaceReveal(workspace, seam, MAIN)).toBe(true);
+    expect(canCommitWorkspaceReveal(workspace, sibling, DOCK)).toBe(false);
+  });
+});
 
 describe('a workspace seam beside a root with lock.resize', () => {
   it('shares sizing limits and locks across seams on one root axis', () => {
@@ -118,6 +178,8 @@ describe('a workspace seam beside a root with lock.resize', () => {
     store.registerNode(
       createNode({ kind: 'zone', id: MAIN, hints: { minSize: { w: 400, h: 0 } } }),
     );
+    store.showNode(SIDE);
+    store.showNode(MAIN);
     store.flushNow();
 
     store.setLock(MAIN, { resize: true });
@@ -195,7 +257,10 @@ describe('arrangeWorkspace — seams', () => {
   it('uses different handles for different pairs with the same dashed spelling', () => {
     const store = new Store();
     const roots = ['left', 'main-top', 'left-main', 'top'].map(asNodeId);
-    for (const id of roots) store.registerNode(createNode({ kind: 'zone', id }));
+    for (const id of roots) {
+      store.registerNode(createNode({ kind: 'zone', id }));
+      store.showNode(id);
+    }
     const [first, second, third, fourth] = roots as [NodeId, NodeId, NodeId, NodeId];
     const seams: WorkspaceSeam[] = [
       { before: first, after: second, axis: 'x' },
@@ -307,6 +372,7 @@ describe('dispatchWorkspaceSeam', () => {
       store.registerNode(
         createNode({ kind: 'zone', id, container: { strategyId: 'strip', config: {} } }),
       );
+      store.showNode(id);
     }
     store.flushNow();
     dispatchWorkspaceSeam(input(store), drag('workspace-seam-side-main', 40));

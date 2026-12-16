@@ -128,8 +128,3 @@
     14px / 1 system-ui,
     sans-serif;
 }
-
-/* 16 rows of 44px with 4px gaps. */
-.ro-phone__content {
-  height: 764px;
-}

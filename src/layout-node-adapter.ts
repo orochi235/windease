@@ -1,4 +1,4 @@
-import { type CollapseDrag, resolveCollapse } from './collapse.js';
+import { type CollapseDrag, collapseProjection, resolveCollapse } from './collapse.js';
 import { settleInsertOrder } from './dnd/controlledOrder.js';
 import { orderIndexOfVisibleSeam } from './dnd/seamIndex.js';
 import { splitDropWrap, splitWrapperHints } from './dnd/structuralDrop.js';
@@ -82,6 +82,13 @@ export function childToLayoutItem(
   collapse = resolveCollapse,
 ): LayoutItem {
   const item = nodeToLayoutItem(child);
+  if (
+    parentId !== undefined &&
+    isLayoutStrip(store.getNodeTruth(parentId)) &&
+    !item.lock?.resize &&
+    hasLockedStripDescendant(store, child)
+  )
+    item.lock = { ...item.lock, resize: true };
   const held = collapse(
     {
       store,
@@ -98,6 +105,39 @@ export function childToLayoutItem(
     if (measured) item.natural = measured;
   }
   return item;
+}
+
+function isLayoutStrip(node: Node | undefined): boolean {
+  return node?.container?.strategyId === 'strip' && node.hints?.render !== 'flow';
+}
+
+function hasLockedStripDescendant(store: Store, root: Node): boolean {
+  const pending = [root];
+  while (pending.length) {
+    const node = pending.pop()!;
+    // Resizing a strip also changes the cross-axis extent of its children.
+    if (!isLayoutStrip(node)) continue;
+    for (const child of store.getChildrenTruth(node.id)) {
+      if (child.lifecycle.state !== 'visible') continue;
+      if (store.isLocked(child.id, 'resize')) return true;
+      pending.push(child);
+    }
+  }
+  return false;
+}
+
+/** Whether a change below a pane can change the resize locks of an outer strip. */
+export function stripResizeDependency(store: Store, stripId: NodeId, descendant: NodeId): boolean {
+  if (!isLayoutStrip(store.getNodeTruth(stripId))) return false;
+  for (
+    let parent = store.getParentTruth(descendant);
+    parent;
+    parent = store.getParentTruth(parent.id)
+  ) {
+    if (parent.id === stripId) return true;
+    if (!isLayoutStrip(parent)) return false;
+  }
+  return false;
 }
 
 function measuredPreviewSize(
@@ -271,6 +311,37 @@ function projectDropChildren(
     ontoId !== undefined && byId.has(ontoId)
       ? projectWrappedOrder(original, ontoId, removed, departureFirst, pinOf)
       : original.filter((id) => !removed.has(id));
+  const parent = store.getNode(parentId);
+  const source = ontoId === undefined ? store.getNodeTruth(sourceId) : undefined;
+  const pinForDestination = (id: NodeId) =>
+    parent?.container?.allowsPinning === false ? null : pinOf(id);
+  const childOrder =
+    ontoId === undefined
+      ? settleInsertOrder(
+          projectedInsertOrder(children, preview, pinForDestination, removed),
+          sourceId,
+          removed,
+          pinForDestination,
+        )
+      : order;
+  const projectedParent = parent?.container
+    ? { ...parent, container: { ...parent.container, childOrder } }
+    : undefined;
+  const projectedSource = source?.membership
+    ? { ...source, membership: { ...source.membership, parentId } }
+    : undefined;
+  const collapse = collapseProjection(
+    (id) => {
+      if (id === projectedParent?.id) return projectedParent;
+      if (id === projectedSource?.id) return projectedSource;
+      return store.getNode(id);
+    },
+    removed,
+    replacement,
+    projectedParent
+      ? { parent: projectedParent, ...(projectedSource ? { child: projectedSource } : {}) }
+      : undefined,
+  );
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
   const hiddenSlots = new Map<string, NodeId>();
@@ -315,6 +386,7 @@ function projectDropChildren(
       removed,
       parentId,
       replacement,
+      collapse,
     );
     // The survivor supplies the eventual geometry. The host still renders the
     // current group until the drop is committed.
@@ -327,7 +399,54 @@ function projectDropChildren(
       ontoId !== undefined ? withLandedPin(item, pinOf(id) === null ? null : index) : item,
     );
   }
-  return { items, hidden, hiddenSlots, removed, children, replacement };
+  return { items, hidden, hiddenSlots, removed, children, replacement, collapse };
+}
+
+function isAvailablePreview(
+  store: Store,
+  parentId: NodeId,
+  preview: LayoutPreview,
+  hasSplitStrategy: boolean,
+  includeChild?: (node: Node) => boolean,
+): boolean {
+  const sourceId = preview.insertId as NodeId;
+  const source = store.getNodeTruth(sourceId);
+  if (!source && !preview.insertItem) return false;
+  if (source && source.lifecycle.state !== 'visible') return false;
+  const split = preview.split;
+  if (split) {
+    const ontoId = split.ontoId as NodeId;
+    return (
+      hasSplitStrategy &&
+      sourceId !== ontoId &&
+      store.getNode(parentId)?.container?.childOrder.includes(ontoId) === true &&
+      store.getNode(ontoId)?.lifecycle.state === 'visible' &&
+      !splitDissolvesTarget(store, parentId, sourceId, ontoId)
+    );
+  }
+  return (
+    (!source || !includeChild || includeChild(previewFilterChild(source, parentId, preview))) &&
+    !insertionDissolvesTarget(store, parentId, sourceId)
+  );
+}
+
+/** @internal Reuse the preview's collapse inputs when checking drag acceptance. */
+export function previewCollapseItems(
+  store: Store,
+  parentId: NodeId,
+  preview: LayoutPreview,
+  drag: CollapseDrag | undefined,
+  includeChild: ((node: Node) => boolean) | undefined,
+  hasSplitStrategy: boolean,
+  incomingItem: () => LayoutItem | undefined,
+): LayoutItem[] | undefined {
+  if (!isAvailablePreview(store, parentId, preview, hasSplitStrategy, includeChild))
+    return undefined;
+  const { items } = projectDropChildren(store, parentId, preview, undefined, drag, includeChild);
+  // The split's two panes use their prospective wrapper without the drag.
+  if (preview.split) return items;
+  const incoming = preview.insertItem ?? incomingItem();
+  return withPreviewItem(items, incoming ? { ...preview, insertItem: incoming } : preview);
 }
 
 function projectedInsertOrder(
@@ -494,24 +613,8 @@ export function runStrategyWithOptions<TState>(
   const sourceId = preview?.insertId as NodeId | undefined;
   const source = sourceId === undefined ? undefined : store.getNodeTruth(sourceId);
   let resolvedPreview = preview;
-  if (
-    preview &&
-    sourceId !== undefined &&
-    ((!source && !preview.insertItem) ||
-      (source && source.lifecycle.state !== 'visible') ||
-      (split
-        ? !splitStrategy ||
-          sourceId === split.ontoId ||
-          !parent?.container?.childOrder.includes(split.ontoId as NodeId) ||
-          store.getNode(split.ontoId as NodeId)?.lifecycle.state !== 'visible' ||
-          splitDissolvesTarget(store, parentId, sourceId, split.ontoId as NodeId)
-        : (source &&
-            includeChild &&
-            !includeChild(previewFilterChild(source, parentId, preview))) ||
-          insertionDissolvesTarget(store, parentId, sourceId)))
-  ) {
+  if (preview && !isAvailablePreview(store, parentId, preview, !!splitStrategy, includeChild))
     resolvedPreview = undefined;
-  }
   if (resolvedPreview)
     resolvedPreview = withPreviewNaturalSize(store, parentId, resolvedPreview, natural);
   const drop =
@@ -540,7 +643,16 @@ export function runStrategyWithOptions<TState>(
     const { insertOrder: _settled, ...request } = resolvedPreview;
     const before = items.findIndex((item) => item.id === insertId);
     if (source && before === -1 && !resolvedPreview.insertItem) {
-      const insertItem = childToLayoutItem(store, source, drag, natural, undefined, parentId);
+      const insertItem = childToLayoutItem(
+        store,
+        source,
+        drag,
+        natural,
+        undefined,
+        parentId,
+        undefined,
+        drop.collapse,
+      );
       if (insertItem.placement) delete insertItem.placement.cell;
       resolvedPreview = { ...resolvedPreview, insertItem };
     }

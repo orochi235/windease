@@ -31,13 +31,23 @@ export function usePresetFlowLayout(
   children: readonly Node[],
   registry: ChildRegistryAPI,
   declaresSort = false,
+  rendersImperative = false,
 ): Pick<LayoutInfo, 'flowOrder' | 'flowDepth'> {
   const config = useNodeSelector(id, (node) => node.container?.config);
   const raises = readRaiseConfig(config) !== undefined;
   const ranked = isFlow && (raises || children.some((child) => paintRankOf(child) !== 0));
+  const firstImperative = rendersImperative
+    ? children.findIndex(
+        (child) => !registry.entry(child.id) && child.lifecycle.state === 'visible',
+      )
+    : -1;
+  const mixedOrder =
+    firstImperative >= 0 &&
+    children.some((child, index) => index > firstImperative && registry.entry(child.id));
   const managesOrder =
     isFlow &&
     (declaresSort ||
+      mixedOrder ||
       ranked ||
       children.some(
         (child) =>
@@ -60,7 +70,7 @@ export function usePresetFlowLayout(
 export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefined): void {
   const store = useStore();
   const contextParent = useParentId();
-  const { registerPlacementControl } = useLayoutContext();
+  const { containerId, registerPlacementControl } = useLayoutContext();
   const latest = useRef(commit);
   useLayoutEffect(() => {
     latest.current = commit;
@@ -82,16 +92,19 @@ export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefi
       parentId = store.getNodeTruth(id)?.membership?.parentId;
       const registered = parentId === undefined ? undefined : placementHostsFor(store, parentId);
       // A custom LayoutScope can still provide its own registration API.
-      const fallback = parentId === contextParent ? registerPlacementControl : undefined;
-      const hosts = registered ?? (fallback ? [fallback] : []);
-      const active = new Set(hosts);
+      const scoped =
+        parentId !== undefined && parentId === (containerId ?? contextParent)
+          ? registerPlacementControl
+          : undefined;
+      const active = new Set(registered);
+      if (scoped) active.add(scoped);
       for (const [register, off] of registrations) {
         if (!active.has(register)) {
           off();
           registrations.delete(register);
         }
       }
-      for (const register of hosts) {
+      for (const register of active) {
         if (!registrations.has(register)) registrations.set(register, register(id, handler));
       }
     };
@@ -117,7 +130,7 @@ export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefi
       for (const off of events) off();
       for (const off of registrations.values()) off();
     };
-  }, [store, id, contextParent, registerPlacementControl, enabled]);
+  }, [store, id, contextParent, containerId, registerPlacementControl, enabled]);
 }
 
 /** The measurement box a node's `hints.sizing` asks for, bound to whichever

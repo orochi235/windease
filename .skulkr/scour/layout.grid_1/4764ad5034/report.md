@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.grid_1` (8 files, 987 lines) at the f
 `4764ad5034`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.35, or 40 occasions have run.
-Stopped: D44 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.20. `skulkr scour report layout.grid_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
+Stopped: D65 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.21. `skulkr scour report layout.grid_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -25,6 +25,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   8 | codex  |       12 |   4 |       39 |  19 |  15 |       49.5 |   10.5 |    23.9% | $0.42 |    $0.08 |     2.8 |
 |   9 | codex  |       10 |   2 |       42 |  21 |  12 |       58.3 |   16.3 |    24.5% | $0.43 |    $0.09 |     2.8 |
 |  10 | codex  |        7 |   1 |       43 |  22 |  11 |       62.8 |   19.8 |    24.1% | $0.46 |    $0.09 |     2.7 |
+|  11 | codex  |        6 |   6 |       49 |  28 |  11 |       81.4 |   32.4 |    29.5% | $0.43 |    $0.09 |     2.3 |
+|  12 | codex  |        6 |   2 |       51 |  26 |  15 |       71.7 |   20.7 |    25.0% | $0.36 |    $0.10 |     1.8 |
+|  13 | codex  |        5 |   1 |       52 |  26 |  13 |       76.0 |   24.0 |    24.2% | $0.37 |    $0.10 |     2.0 |
+|  14 | codex  |        5 |   1 |       53 |  25 |  15 |       72.3 |   19.3 |    22.0% | $0.45 |    $0.11 |     2.3 |
+|  15 | codex  |        6 |   3 |       56 |  28 |  15 |       80.4 |   24.4 |    23.6% | $0.40 |    $0.11 |     2.2 |
 
 ## Estimates
 
@@ -33,8 +38,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       22 |       41.2 |   19.2 |    23.2% |       – |
-| all sources | Chao2     |        16 |       59 |       10.0 |   16.5 |    16.8% |       – |
+| codex       | Chao2     |         5 |       13 |       16.6 |    3.6 |    16.1% |       – |
+| all sources | Chao2     |        21 |       72 |       15.0 |   21.1 |    17.7% |       – |
 
 ## Defects
 
@@ -106,3 +111,16 @@ Each source's column counts the occasions that found the defect.
 | D62 | Without compacting, an explicit pin gets priority over an earlier flowed pin                                              | src/layout/grid/cells.ts:117 (reserveCells)    |     9 |     1 | medium   |
 | D63 | In a row-bounded grid, a span clipped at the bottom forces columns that are not needed                                    | src/layout/grid/dims.ts:181 (resolveDims)      |     9 |     1 | medium   |
 | D64 | A single collapse candidate can make a sparse grid trim its rows one at a time, which takes quadratic time                | src/layout/grid/geometry.ts:130 (gridGeometry) |    10 |     1 | medium   |
+| D65 | Hover acceptance enumerates every cell in explicit spans, so the capacity check's cost grows with span area on a hot path | src/layout/grid/dims.ts:104 (requestedArea)    |    11 |     5 | medium   |
+| D66 | Fit orientation picks smaller cells when spans fragment a row                                                             | src/layout/grid/dims.ts:147 (fittedCols)       |    11 |     5 | medium   |
+| D67 | An overlapping span can turn a zero-extent collapse into a visible pane                                                   | src/layout/grid/axis.ts:166 (heldTracks)       |    11 |     4 | medium   |
+| D68 | Unplaced mode keeps rows that extend above the viewport                                                                   | src/layout/grid/geometry.ts:149 (gridGeometry) |    11 |     2 | medium   |
+| D69 | Overlapping pixel rows make sparse-grid culling scan quadratic in row count                                               | src/layout/grid/geometry.ts:164 (gridGeometry) |    11 |     2 | medium   |
+| D70 | Exact-fit fractional rows can be visible but refuse cell drops                                                            | src/layout/grid/geometry.ts:214 (gridGeometry) |    11 |     1 | low      |
+| D71 | Compact grids give a later pin the last item slot based on its row                                                        | src/layout/grid/cells.ts:192 (compactCells)    |    12 |     1 | medium   |
+| D72 | Center alignment ignores the leading edge of overlapping tracks                                                           | src/layout/grid/geometry.ts:57 (alignment)     |    12 |     2 | low      |
+| D73 | A compact grid refuses a drop beside a pane it already had to unplace                                                     | src/layout/grid/dims.ts:226 (fitsCapacity)     |    13 |     2 | medium   |
+| D74 | Even spacing leaves unequal outer margins when pixel tracks overlap                                                       | src/layout/grid/geometry.ts:60 (alignment)     |    14 |     1 | low      |
+| D75 | Compact packing leaves a capacity slot empty after a pinned span fails to fit                                             | src/layout/grid/cells.ts:115 (reserveCells)    |    15 |     1 | medium   |
+| D76 | A fill grid reports scroll overflow when every cell was rejected                                                          | src/layout/grid/geometry.ts:275 (gridGeometry) |    15 |     1 | low      |
+| D77 | A span resize can shrink the span when the pointer moves right from the visible handle                                    | src/layout/grid/layout.ts:101 (layoutGrid)     |    15 |     1 | low      |

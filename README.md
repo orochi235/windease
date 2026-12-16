@@ -681,7 +681,8 @@ cell sticky on both axes draws above those sticky on one, and they draw above
 the rest. Under `tracks`, every seam draws between the two, so a column's width
 drags from the heading row, and a sticky column's seam moves with it. A seam
 scrolled under a frozen column or heading row can't be grabbed through it;
-`frozenBands` and `clipUnderBand` give a non-DOM host the same clip. See the
+`frozenPaneRects` gives a non-DOM host each frozen pane's rectangle.
+Pass the rectangles for the seam's axis to `clipUnderBands` to preserve any gap between them. See the
 **Frozen headers** grid story.
 
 The strategy never sees the scroll offset, so scrolling still doesn't re-run
@@ -1240,7 +1241,8 @@ leaves the rect alone.
 The channel keys are `scale` and `keystone` from `tilt`, `focus` and `lift` from
 `swell`, and `angle` (in degrees) from `bow`. Map those values to styles in the
 host. A strategy can also declare groups of four rectangle keys in
-`LayoutResult.channelRects`. Desktop mirroring and warp transform those
+`LayoutResult.channelRects`. Each entry needs four distinct keys that no
+other entry reuses. Desktop mirroring and warp transform those
 coordinates into the same space as the placements. Stack declares its band
 and tab coordinates this way.
 

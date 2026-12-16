@@ -1,0 +1,130 @@
+{
+ "run": 265,
+ "areas": [
+  {
+   "area": "container-host_1",
+   "ledgerCommit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+   "size": 2,
+   "batches": [
+    {
+     "n": 1,
+     "on": "1070c507a8c24d775008be4ec0ef7bc9e6821a09",
+     "defects": [
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts",
+        "src/container-host/state.ts"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/container-host/compute.ts",
+        "src/layout-node-adapter.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "[D98] (scour): fixed 886948705e (guided)",
+       "sha": "886948705e"
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] (scour): fixed 886948705e (guided)",
+       "sha": "886948705e"
+      }
+     ],
+     "commits": 116,
+     "branch": "scour265-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 190,
+      "testFiles": {
+       "failed": 0,
+       "passed": 239,
+       "total": 239
+      },
+      "tip": "32181eb75eabe7542e3cc495bba2376a9b7c7c8f"
+     },
+     "repairs": 0,
+     "costUsd": 2.0275182500000004,
+     "minutes": 13.337383333333333,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "stories.grid-nav",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 2,
+   "batches": [
+    {
+     "n": 1,
+     "on": "1070c507a8c24d775008be4ec0ef7bc9e6821a09",
+     "defects": [
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/policies.css"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/NavigationPolicy.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] (scour): fixed 886948705e (guided)",
+       "sha": "886948705e"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] (scour): fixed 886948705e (guided)",
+       "sha": "886948705e"
+      }
+     ],
+     "commits": 116,
+     "branch": "scour265-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 190,
+      "testFiles": {
+       "failed": 0,
+       "passed": 239,
+       "total": 239
+      },
+      "tip": "32181eb75eabe7542e3cc495bba2376a9b7c7c8f"
+     },
+     "repairs": 0,
+     "costUsd": 2.0275182500000004,
+     "minutes": 13.3387,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "1070c507a8c24d775008be4ec0ef7bc9e6821a09",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-16T03:55:52.460Z",
+ "verifyRefused": "2026-12-16T04:07:03.970Z",
+ "relanded": "2026-12-16T04:09:13.283Z"
+}

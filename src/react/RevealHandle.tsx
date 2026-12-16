@@ -388,7 +388,11 @@ export function RevealHandle({
       <button
         type="button"
         className="windease-affordance-hit"
-        style={{ ...CLICK_RESET, ...outerStyle }}
+        style={{
+          ...CLICK_RESET,
+          ...outerStyle,
+          ...(outerStyle.width === 0 || outerStyle.height === 0 ? { pointerEvents: 'none' } : {}),
+        }}
         data-affordance-hit={affordance.id}
         data-reveal-armed={armed !== null ? 'true' : undefined}
         onPointerDown={onPointerDown}

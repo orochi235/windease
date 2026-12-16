@@ -200,7 +200,13 @@ export {
   stackBands,
   stackStrategy,
 } from './layout/stack.js';
-export { clipUnderBand, frozenBands, stuckRect } from './layout/sticky.js';
+export {
+  clipUnderBand,
+  clipUnderBands,
+  frozenBands,
+  frozenPaneRects,
+  stuckRect,
+} from './layout/sticky.js';
 export { stripStrategy } from './layout/strip/index.js';
 export { turnedExtent } from './layout/turn.js';
 export {
@@ -302,6 +308,7 @@ export { observePixelRatio } from './pixel-ratio.js';
 export { RAISE_MODES, STACK_FALLBACK, STACK_SHOW, STACK_TEAR } from './policies.js';
 export {
   type ObservedChild,
+  type ReconcileInnerOptions,
   reconcileChildOrder,
   reconcileContainerConfig,
   reconcileContainerState,

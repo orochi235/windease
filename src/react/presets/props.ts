@@ -26,7 +26,8 @@ export interface CommonBindingProps {
   rehome?: NodeId;
   /** When true, registers this preset's wrapper element as a drop target so
    *  consumers can drag items into it. The element must have a container
-   *  capability (Zone always does; Panel needs the `container` prop). */
+   *  capability. Zone declares one by default. Panel can declare one through
+   *  `container` or acquire one through `store.ensureContainer`. */
   acceptsDrops?: boolean;
   /** Let a drop onto the middle of a child stack the two into one tabbed
    *  container. Off by default, like `<Container stackOnDrop>`: the gesture

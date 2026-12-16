@@ -41,24 +41,47 @@ section below.
 
 - Controlled cross-parent drops include the settled destination order in
   `ChildOrderChange.toOrder`, even when only the source is controlled.
+- Controlled grid destinations receive cross-parent cell drops through their
+  order callback. Apply the optional `ChildOrderChange.cell` with the new order.
 
 - Custom drop resolvers receive `descending` for reversed screen axes. Pass it
   to `resolveDropIntent` to keep insertion seams aligned in mirrored layouts.
 
 ### Fixed
 
-- A store listener registered before a container's host reads the new layout from
-  it, not the one before the change. `ContainerHost.subscribe` listeners hear of
-  a store change after the store's own listeners.
+- Collapse policies receive the evaluated parent's strategy and config as
+  `CollapseInput.parent`, including prospective splits. Split previews also
+  pass the other pane's ID as `splitWith`.
 
-- Collapse policies receive the prospective strip strategy and the sibling pane
-  when a split preview would replace the child’s current parent.
+- Headless hosts can use `frozenPaneRects` with `clipUnderBands` to keep
+  exposed seam segments between individually frozen panes.
 - Stacking recognizes stacks registered under aliases and rechecks the
   destination during release. Stack wraps retain explicit tab selections.
 - Splits reject destroyed wrap targets and check the sizes that docking
   restores. Replacement slots inherit tab selection and zoom through
   aliased or wrapped strategies.
 - Nested animation ticks advance the turn whose easing callback invoked them.
+- Moving declarative options between flat and nested wrappers preserves live
+  track sizes. Headless callers can supply the wrapper's `ReconcileInnerOptions`
+  to `reconcileContainerConfig`.
+- Strict splits use the proposed parent for collapse, allow held pane tracks,
+  and check the live wrapper before changing selection or moving panes.
+- Drop previews refresh a promoted pane’s geometry and collapsed extent
+  when its hints or drag acceptance change.
+
+- A store listener registered before a container's host reads the new layout from
+  it, not the one before the change. `ContainerHost.subscribe` listeners hear of
+  a store change after the store's own listeners.
+- Drag offers refresh when a resolver changes and refuse a target that loses
+  geometry during release. Flow drop seams account for percentage grid gaps,
+  flex margins, and reflected custom split edges.
+- Shadow-root grips suppress native drags, locked inner grips reserve their
+  presses, and canceled releases consume their clicks. Inline touch grips
+  and reorder grips follow class-based display changes.
+- Split previews keep the body tab selected. Collapse policies read the
+  prospective parent, arriving children, and surviving records of a drop.
+- Drag scroll listeners discard detached shadow roots when new roots attach.
+
 - Store reorders publish order, pin, and cell together. Reapplying an unchanged
   order avoids redundant publications, and observers keep newer placement
   and pin edits.
@@ -69,6 +92,9 @@ section below.
   identified during removal.
 - Canceling an in-progress turn reports the restored angle even when the same
   edit changes another hint.
+- Strip seams honor resize locks on visible panes in nested strips. Unlocking a
+  pane also releases its inherited restriction on the outer seam after a
+  legacy snapshot migration.
 - Throttled stores publish linked moves and focus handoffs together during
   hydration. Published pin changes retain withheld child order, and root IDs
   follow the current published membership.
@@ -80,6 +106,12 @@ section below.
   promoted during group cleanup.
 - Stack and split drops recheck docking and wrapper eligibility after host
   callbacks. A drop refuses to dissolve its own controlled destination.
+- A newly mounted hidden tab applies fallback after its siblings become
+  visible. Generated preset JSX preserves pin slots, shown and zoomed panes,
+  configured controls, and the displayed viewport. Initial focus is
+  validated before mounting and can change without remounting the layout.
+- Float transfers use current host measurements and sizes. Wrapping respects
+  reset floating state, and docking only restores a size it still owns.
 
 - Responsive reorder grips recalculate their touch-action box when their
   display changes on resize.

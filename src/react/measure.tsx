@@ -15,10 +15,13 @@ const inheritedLayout: CSSProperties = {
   justifyItems: 'inherit',
   gridTemplateColumns: 'inherit',
   gridTemplateRows: 'inherit',
+  gridTemplateAreas: 'inherit',
+  gridArea: '1 / 1 / -1 / -1',
   gridAutoFlow: 'inherit',
   gridAutoColumns: 'inherit',
   gridAutoRows: 'inherit',
-  flex: '1 1 auto',
+  flex: '0 1 auto',
+  width: '100%',
 };
 
 /**
@@ -70,6 +73,37 @@ export function MeasuredContent({
       {children}
     </div>
   );
+}
+
+export interface PlacedMeasureWidth {
+  width: number;
+  viewportWidth: number | undefined;
+}
+
+/** Reuse the pane's wrapping width and account for a changed viewport. */
+export function unplacedMeasureWidth(
+  last: PlacedMeasureWidth | undefined,
+  viewportWidth: number | undefined,
+): number | undefined {
+  if (!last || viewportWidth === undefined || last.viewportWidth === undefined) {
+    return viewportWidth ?? last?.width;
+  }
+  return Math.max(0, last.width + viewportWidth - last.viewportWidth);
+}
+
+/** Hidden content stays measurable without taking up scrollable space. */
+export function unplacedMeasureStyle(width: number | 'auto' | undefined): CSSProperties {
+  return {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width,
+    maxWidth: '100%',
+    height: 0,
+    overflow: 'clip',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+  };
 }
 
 /** Reserve scroll room without contributing to the measured viewport size. */

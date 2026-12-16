@@ -8,12 +8,14 @@ import { checkReparentPolicy } from './dnd/DragEngine/accept/check.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
 import { projectDeparture } from './drop-departure.js';
 import { resolveNavigation } from './focus/resolve.js';
+import { focusHost } from './focus/strategy-visibility.js';
 import { isFocusable, isShownInAncestors, isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeId } from './node.js';
 import { placeRespectingPins } from './pinning.js';
 import type { Store } from './store/index.js';
+import { ADMIT_MOVE, type WrapperMoveOptions } from './store/options.js';
 import { trace } from './trace.js';
 
 /** Where a directional move would land, resolved but not yet performed. */
@@ -108,6 +110,31 @@ function allowsMoveBetween(store: Store, from: NodeId, to: NodeId): boolean {
   return !store.isLocked(from, 'dragOut') && !store.isLocked(to, 'accept');
 }
 
+function moveTargetIsShown(store: Store, id: NodeId): boolean {
+  return isFocusable(store, id) && isShownInAncestors(store, id);
+}
+
+function admitsMove(
+  store: Store,
+  id: NodeId,
+  parentId: NodeId,
+  at: number,
+  { strategies, acceptPolicyFor, naturalSizeOf }: MoveAcceptance,
+): boolean {
+  return checkReparentPolicy(
+    {
+      store,
+      getStrategy: (strategyId) =>
+        strategies?.get(strategyId) ?? focusHost(store, parentId)?.registry.get(strategyId),
+      naturalSizeOf,
+    },
+    id,
+    parentId,
+    at,
+    acceptPolicyFor?.(parentId),
+  );
+}
+
 /**
  * Resolve a directional move by asking navigation where the arrow would have
  * gone, then taking that node's slot. Every refusal returns null rather than
@@ -134,7 +161,7 @@ export function resolveMove({
     geometry,
     ...(strategies ? { strategies } : {}),
   });
-  if (target === null) return null;
+  if (target === null || !moveTargetIsShown(store, target)) return null;
 
   const fromParentId = store.getNodeTruth(from)?.membership?.parentId;
   const parentId = store.getNodeTruth(target)?.membership?.parentId;
@@ -155,15 +182,16 @@ export function resolveMove({
   const at = order.indexOf(target);
   if (at < 0 || !allowsMoveBetween(store, fromParentId, parentId)) return null;
 
+  const acceptance: MoveAcceptance = {
+    ...(strategies ? { strategies } : {}),
+    ...(acceptPolicyFor ? { acceptPolicyFor } : {}),
+    ...(naturalSizeOf ? { naturalSizeOf } : {}),
+  };
   if (parentId === fromParentId) {
-    // `reorderInParent` would throw on this; resolved here so the key is inert
-    // rather than noisy, like every other refusal above.
-    if (store.isLocked(parentId, 'arrange') || allowsSiblingReorder?.(parentId) === false) {
-      return null;
-    }
+    if (allowsSiblingReorder?.(parentId) === false) return null;
     const fromAt = order.indexOf(from);
     const slot = reorderSlot(store, order, fromAt, at);
-    if (slot === undefined) return null;
+    if (slot === undefined || !admitsMove(store, from, parentId, slot, acceptance)) return null;
     trace('workspace', `move ${direction}: ${from} → ${slot} in ${parentId}`);
     return {
       kind: 'reorder',
@@ -182,18 +210,7 @@ export function resolveMove({
   )
     return null;
   const { insertionAt, finalAt } = transferSlots(store, from, parentId, order, at);
-  const getStrategy = strategies ? (id: string) => strategies.get(id) : undefined;
-  if (
-    !checkReparentPolicy(
-      { store, getStrategy, naturalSizeOf },
-      from,
-      parentId,
-      insertionAt,
-      acceptPolicyFor?.(parentId),
-    )
-  ) {
-    return null;
-  }
+  if (!admitsMove(store, from, parentId, insertionAt, acceptance)) return null;
 
   trace('workspace', `move ${direction}: ${from} → ${parentId}@${finalAt}`);
   return {
@@ -229,36 +246,47 @@ export function applyMove(
     const node = store.getNodeTruth(plan.id);
     return node?.membership?.parentId === parentId && isShownInAncestors(store, plan.id);
   };
-  const targetIsShown = (id: NodeId) => isFocusable(store, id) && isShownInAncestors(store, id);
+  const acceptance: MoveAcceptance = {
+    ...(strategies ? { strategies } : {}),
+    ...(acceptPolicyFor ? { acceptPolicyFor } : {}),
+    ...(naturalSizeOf ? { naturalSizeOf } : {}),
+  };
+  const policy = (at: number) => admitsMove(store, plan.id, plan.parentId, at, acceptance);
   if (plan.kind === 'reorder') {
-    const order = store.getNodeTruth(plan.parentId)?.container?.childOrder;
-    const target = plan.target ?? plan.occupant;
+    const valid = () => {
+      const order = store.getNodeTruth(plan.parentId)?.container?.childOrder;
+      const target = plan.target ?? plan.occupant;
+      return (
+        sourceIsVisibleIn(plan.parentId) &&
+        order?.[plan.fromAt] === plan.id &&
+        (target === undefined ||
+          (store.getNodeTruth(target)?.membership?.parentId === plan.parentId &&
+            moveTargetIsShown(store, target) &&
+            reorderSlot(store, order, plan.fromAt, order.indexOf(target)) === plan.at)) &&
+        (plan.occupant === undefined ||
+          (order[plan.at] === plan.occupant && store.getPinnedIndex(plan.occupant) === null)) &&
+        !store.isLocked(plan.id, 'move') &&
+        allowsSiblingReorder?.(plan.parentId) !== false &&
+        allowsMoveBetween(store, plan.parentId, plan.parentId)
+      );
+    };
+    const admit = () => valid() && policy(plan.at) && valid();
+    if (!admit()) return;
     if (
-      sourceIsVisibleIn(plan.parentId) &&
-      order?.[plan.fromAt] === plan.id &&
-      (target === undefined ||
-        (store.getNodeTruth(target)?.membership?.parentId === plan.parentId &&
-          targetIsShown(target) &&
-          reorderSlot(store, order, plan.fromAt, order.indexOf(target)) === plan.at)) &&
-      (plan.occupant === undefined ||
-        (order?.[plan.at] === plan.occupant && store.getPinnedIndex(plan.occupant) === null)) &&
-      !store.isLocked(plan.id, 'move') &&
-      !store.isLocked(plan.parentId, 'arrange') &&
-      allowsSiblingReorder?.(plan.parentId) !== false &&
-      allowsMoveBetween(store, plan.parentId, plan.parentId) &&
-      !(
-        orderControlFor && commitControlled(store, orderControlFor, plan.id, plan.parentId, plan.at)
-      )
-    ) {
-      store.reorderInParent(plan.id, plan.at);
-    }
+      orderControlFor &&
+      commitControlled(store, orderControlFor, plan.id, plan.parentId, plan.at)
+    )
+      return;
+    const move: WrapperMoveOptions = { [ADMIT_MOVE]: admit, clearCell: true };
+    store.moveNode(plan.id, plan.parentId, plan.at, move);
     return;
   }
   const insertionSlot = () => {
     if (plan.occupant === undefined) return plan.at;
     const order = store.getNodeTruth(plan.parentId)?.container?.childOrder;
     const anchor = plan.anchorAt ?? plan.at;
-    if (order?.[anchor] !== plan.occupant || !targetIsShown(plan.occupant)) return undefined;
+    if (order?.[anchor] !== plan.occupant || !moveTargetIsShown(store, plan.occupant))
+      return undefined;
     const { insertionAt, finalAt } = transferSlots(store, plan.id, plan.parentId, order, anchor);
     return finalAt === plan.at ? insertionAt : undefined;
   };
@@ -275,19 +303,15 @@ export function applyMove(
   if (!canTransfer()) return;
   const at = insertionSlot();
   if (at === undefined) return;
-  const getStrategy = strategies ? (id: string) => strategies.get(id) : undefined;
-  if (
-    checkReparentPolicy(
-      { store, getStrategy, naturalSizeOf },
-      plan.id,
-      plan.parentId,
-      at,
-      acceptPolicyFor?.(plan.parentId),
-    ) &&
+  const admit = () =>
     canTransfer() &&
     insertionSlot() === at &&
-    !(orderControlFor && commitControlled(store, orderControlFor, plan.id, plan.parentId, at))
-  ) {
-    store.moveNode(plan.id, plan.parentId, at);
-  }
+    policy(at) &&
+    canTransfer() &&
+    insertionSlot() === at;
+  if (!admit()) return;
+  if (orderControlFor && commitControlled(store, orderControlFor, plan.id, plan.parentId, at))
+    return;
+  const move: WrapperMoveOptions = { [ADMIT_MOVE]: admit };
+  store.moveNode(plan.id, plan.parentId, at, move);
 }

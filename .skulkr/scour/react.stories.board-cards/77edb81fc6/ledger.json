@@ -199,6 +199,83 @@
    "at": "2026-12-15T11:37:19.705Z",
    "matcher": "claude-opus-5-5",
    "findings": 1
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.2768412,
+   "minutes": 1.1004166666666666,
+   "at": "2026-12-16T02:42:05.165Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.3014924,
+   "minutes": 1.1636333333333333,
+   "at": "2026-12-16T02:43:15.589Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.2582012,
+   "minutes": 1.1408,
+   "at": "2026-12-16T02:44:24.558Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.24090550000000002,
+   "minutes": 1.0076333333333334,
+   "at": "2026-12-16T02:45:25.418Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.31203770000000003,
+   "minutes": 1.6656666666666666,
+   "at": "2026-12-16T02:47:05.828Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.3433151,
+   "minutes": 2.1042666666666667,
+   "at": "2026-12-16T02:49:12.627Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.2545755,
+   "minutes": 1.0699833333333333,
+   "at": "2026-12-16T02:50:17.370Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
   }
  ],
  "defects": [
@@ -443,16 +520,19 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    10
+    10,
+    19
    ],
    "sources": {
     "codex": [
      1,
-     10
+     10,
+     19
     ]
    },
    "fix": [
-    "src/react/stories/board-cards/pool.ts"
+    "src/react/stories/board-cards/pool.ts",
+    "src/react/stories/ExoticBoard.stories.tsx"
    ]
   },
   {
@@ -470,7 +550,8 @@
     3,
     5,
     10,
-    11
+    11,
+    19
    ],
    "sources": {
     "codex": [
@@ -478,7 +559,8 @@
      3,
      5,
      10,
-     11
+     11,
+     19
     ]
    },
    "fix": [
@@ -999,6 +1081,285 @@
      16
     ]
    }
+  },
+  {
+   "id": "D34",
+   "claim": "Dad Jokes one-shot spells can print a delayed self-return that only a permanent could carry out",
+   "where": "src/react/stories/board-cards/themes/people.ts:94 (DAD_JOKES)",
+   "severity": "low",
+   "scenario": "When cardPool generates a Dad Jokes spell, “Exile this. Return it at the next family gathering.” remains eligible because it is a bare string. The spell can advertise a future return of itself instead of receiving a line that resolves when played.",
+   "fix": [
+    "src/react/stories/board-cards/themes/people.ts",
+    "src/react/stories/board-cards/themes/things.ts"
+   ],
+   "size": "line",
+   "cause": "delayed self-return stored as unrestricted text",
+   "confidence": "sure",
+   "recurs": "D27",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    21
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Marginalia one-shot spells can print a recurring self-trigger that only a permanent could have",
+   "where": "src/react/stories/board-cards/themes/things.ts:78 (MARGINALIA)",
+   "severity": "low",
+   "scenario": "When cardPool generates a Marginalia spell, “Whenever this is revised, make a copy and lose the original.” can be selected as its rule. The line needs the card to keep listening for revisions after it resolves. Tagging it as permanent-only would leave the spell eligible for the run's one-shot lines.",
+   "fix": [
+    "src/react/stories/board-cards/themes/things.ts"
+   ],
+   "size": "line",
+   "cause": "recurring trigger stored as unrestricted text",
+   "confidence": "sure",
+   "recurs": "D27",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Divorce one-shot spells can print a lasting restriction on viewing an exiled card that only a permanent could maintain",
+   "where": "src/react/stories/board-cards/themes/people.ts:133 (DIVORCE)",
+   "severity": "low",
+   "scenario": "When cardPool selects “Exile the record collection. Neither player may look at it.” for a Divorce spell, the second sentence leaves a restriction in force after the one-shot effect resolves. The bare string passes rulesFor's spell filter. A spell version can keep the exile instruction and remove the lasting restriction.",
+   "fix": [
+    "src/react/stories/board-cards/themes/people.ts"
+   ],
+   "size": "line",
+   "cause": "lasting visibility restriction stored as unrestricted text",
+   "confidence": "sure",
+   "recurs": "D27",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Adding a normal-sized theme can silently overfill the slot plan",
+   "where": "src/react/stories/board-cards/pool.ts:52 (themePlan)",
+   "severity": "low",
+   "scenario": "Register one more 5% theme alongside the current runs, using the same share as Damp or Cookout, then generate the story's 320-card pool → land plus theme shares total 101%. The generic quota becomes negative, its slot array is empty, and the generated positive slots exceed 320. The pool loop discards the shuffled tail, so a configured land or theme count can silently be lost. Validate the total or define how an oversubscribed plan is apportioned before shuffling.",
+   "size": "function",
+   "cause": "negative residual quota converted to an empty array",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Copies of the same printing can be dealt with different artwork colors",
+   "where": "src/react/stories/board-cards/pool.ts:112 (cardPool)",
+   "severity": "low",
+   "scenario": "When the pool deals a second copy with the same set and name, it takes the first copy's printed fields but keeps the second roll for hue. The regular and enlarged card faces both use that value for the art colors, so even two nonfoil copies of the same printing can show different landscapes in color.",
+   "size": "line",
+   "cause": "per-copy hue overrides the printing's art color",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Dad Jokes one-shot spells can print an ongoing restriction on a controller that only a permanent could maintain",
+   "where": "src/react/stories/board-cards/themes/people.ts:93 (DAD_JOKES)",
+   "severity": "low",
+   "scenario": "When the pool deals a Dad Jokes spell, “Its controller may not stop at the punchline” is eligible because it is a raw string. The same bank can give the spell a delayed return at the next family gathering. The changelog promises themed spells without ongoing effects, so these lines need either a permanent requirement or self-contained spell wording.",
+   "size": "line",
+   "cause": "ongoing rule missing its permanent requirement",
+   "confidence": "sure",
+   "recurs": "D27",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    24
+   ],
+   "sources": {
+    "codex": [
+     20,
+     24
+    ]
+   },
+   "fix": [
+    "src/react/stories/board-cards/themes/things.ts"
+   ]
+  },
+  {
+   "id": "D40",
+   "claim": "Repeated themed names override the card kinds selected for those slots",
+   "where": "src/react/stories/board-cards/pool.ts:109 (cardPool)",
+   "severity": "medium",
+   "scenario": "The story calls cardPool() for 320 cards, which gives Dad Jokes about 42 slots and only 18 possible names. Once a name has appeared, a later draw of that name can roll an aura or spell and then silently emit a copy of an earlier unit or artifact. The kind weights therefore apply to candidates, and once the run's names have appeared a kind missing from those first printings has no way to appear in that run, even in the 1,200-card pools used by the tests.",
+   "fix": [
+    "src/react/stories/board-cards/generators.ts",
+    "src/react/stories/board-cards.test.ts"
+   ],
+   "size": "design",
+   "cause": "printing reuse overrides the kind after the draw",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22,
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22,
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "An attached aura can print a tap ability the board gives it no way to use",
+   "where": "src/react/stories/board-cards/themes/things.ts:201 (UNDER_THE_SINK)",
+   "severity": "low",
+   "scenario": "An Under the Sink card rolls Aura and receives “Tap: remove anything. Ask no further questions.” The card also directs the player to attach it to a unit. Once attached, the board renders an AuraTab whose click opens inspection, while only the separate CardFace invokes the turn action. The printed ability calls for a gesture the aura cannot perform in play.",
+   "fix": [
+    "src/react/stories/board-cards/card.ts",
+    "src/react/stories/board-cards/themes/people.ts"
+   ],
+   "size": "design",
+   "cause": "permanent rule eligibility treats attached auras as turnable permanents",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Dating one-shot spells can print a permanent-style activated ability that only a permanent could use",
+   "where": "src/react/stories/board-cards/themes/people.ts:48 (DATING)",
+   "severity": "low",
+   "scenario": "In the default board pool, Ghost, Returning (c59 and three later copies) is a Spell with \"Sacrifice a beverage: draw a card.\" The colon presents a repeatable activated ability, but a one-shot spell needs text that resolves on play. The untagged line lets it pass the kind filter that excludes permanent-only abilities from spells.",
+   "size": "line",
+   "cause": "untagged activated ability in the shared theme bank",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Under the Sink one-shot spells can print rules that require the card to stay on the table, which only a permanent can do",
+   "where": "src/react/stories/board-cards/themes/things.ts:197 (UNDER_THE_SINK)",
+   "severity": "low",
+   "scenario": "cardPool(320, 4) prints c72, Fumes In A Small Room, as a spell with “Its controller may not read the label.” The ongoing restriction has no duration on a one-shot card. The similar controller restrictions in DAD_JOKES and DEPARTURES also pass rulesFor as unrestricted strings.",
+   "fix": [
+    "src/react/stories/board-cards/themes/people.ts"
+   ],
+   "size": "line",
+   "cause": "missing permanent tags",
+   "confidence": "sure",
+   "recurs": "D27",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "Damp's toughness penalty applies to cards that have no toughness",
+   "where": "src/react/stories/board-cards/themes/things.ts:107 (DAMP)",
+   "severity": "low",
+   "scenario": "The default pool's c37, The Dehumidifier, says “all permanents get -0/-1” when it enters. That includes lands and artifacts, which have no power/toughness field to modify. The effect should name units with stats.",
+   "size": "line",
+   "cause": "stat effect targets all permanents",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Themed permanents can print one-shot effects with no trigger or activation to say when they happen",
+   "where": "src/react/stories/board-cards/themes/things.ts:199 (UNDER_THE_SINK)",
+   "severity": "low",
+   "scenario": "cardPool(320, 1) prints c93, The Yellow Gloves, as an artifact with “Destroy target permanent. Destroy the surface under it too.” There is no instruction for when the artifact applies the effect. The divorce line that divides permanents has the same issue, for example on the Photographs, Sorted enchantment at c25 from cardPool(320, 2). These one-shot lines need to be limited to spells or given a trigger when printed on permanents.",
+   "fix": [
+    "src/react/stories/board-cards/card.ts",
+    "src/react/stories/board-cards/themes/people.ts"
+   ],
+   "size": "function",
+   "cause": "unrestricted lines mix resolving spells with permanent abilities",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1043,7 +1404,7 @@
   "lines": 1246
  },
  "lines": 1091,
- "reviewAt": "7a362c907a917450c0a3429c195fb538ccb3824f",
+ "reviewAt": "5d25c49a34bbd4fbfb632018b16b33dd76ba599d",
  "fixMoves": [
   {
    "run": 152,
@@ -1071,6 +1432,13 @@
    "after": 17,
    "from": "0837f22383065a40e4e65fa70bbd57bc6d242dd5",
    "to": "f1abe4ee8a9b6c8f4dc32fe3de2ec88add2a1746",
+   "changed": true
+  },
+  {
+   "run": 207,
+   "after": 17,
+   "from": "7a362c907a917450c0a3429c195fb538ccb3824f",
+   "to": "474b35fbadd38546083179c957c2d262925f41a5",
    "changed": true
   }
  ],
@@ -1101,6 +1469,14 @@
    "from": "f1abe4ee8a9b6c8f4dc32fe3de2ec88add2a1746",
    "to": "7a362c907a917450c0a3429c195fb538ccb3824f",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 17,
+   "from": "474b35fbadd38546083179c957c2d262925f41a5",
+   "to": "5d25c49a34bbd4fbfb632018b16b33dd76ba599d",
+   "kept": 1
   }
  ]
 }

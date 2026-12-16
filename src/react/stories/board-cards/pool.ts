@@ -49,7 +49,9 @@ function themePlan(count: number, r: () => number): Slot[] {
     ...THEMES.map((theme) => ({ slot: { land: false, theme }, share: theme.share })),
   ];
   const themedShare = runs.reduce((total, run) => total + run.share, 0);
-  runs.push({ slot: { land: false }, share: 1 - themedShare });
+  if (themedShare > 1 + Number.EPSILON)
+    throw new RangeError('Land and theme shares exceed the card pool');
+  runs.push({ slot: { land: false }, share: Math.max(0, 1 - themedShare) });
   const quotas = runs.map(({ slot, share }) => {
     const quota = count * share;
     const seats = Math.floor(quota);
@@ -90,12 +92,18 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
     const rarity = land ? 'common' : pick(r, RARITIES);
     const p = 1 + Math.floor(r() * 6);
     const t = 1 + Math.floor(r() * 6);
+    const compatibleNames = theme?.names.filter((name) => {
+      const first = printings.get(`${theme.expansion}:${name}`);
+      return first === undefined || first.kind === kind;
+    });
     const card: PoolCard = {
       id: `c${i}`,
       kind,
       land,
       mana: pick(r, DEAL_MANA),
-      name: theme ? pick(r, theme.names) : nameFor(r, kind),
+      name: theme
+        ? pick(r, compatibleNames?.length ? compatibleNames : theme.names)
+        : nameFor(r, kind),
       power: kind === 'unit' ? `${p}/${t}` : '',
       cost: land ? 0 : 1 + Math.floor(r() * 6),
       type: theme ? `${KIND_LABEL[kind]} — ${pick(r, theme.types)}` : typeLineFor(r, kind),
@@ -109,7 +117,7 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
     const key = `${card.expansion}:${card.name}`;
     const first = printings.get(key);
     if (!first) printings.set(key, card);
-    out.push(first ? { ...first, id: card.id, foil: card.foil, hue: card.hue } : card);
+    out.push(first ? { ...first, id: card.id, foil: card.foil } : card);
   }
   return out;
 }

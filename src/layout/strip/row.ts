@@ -67,23 +67,13 @@ export function resolveRow(
 
   // Under unplaced mode an unwritten pane gets the hinted extent it
   // was admitted with, even beside a pane storing pixels.
-  const requests = placedItems.map((it) => {
-    const share = shareAxis(it, axis);
-    const usesHints = hinted || cfg.overflowMode === 'unplaced';
-    return {
-      id: it.id,
-      explicit:
-        requestedAxis(it, axis) ??
-        (share === undefined
-          ? usesHints
-            ? hintedAxis(it, axis, cfg)
-            : unhintedAxis(it, axis, cfg)
-          : undefined),
-      share,
-      min: effectiveMinAxis(it, axis),
-      max: effectiveMaxAxis(it, axis),
-    };
-  });
+  const requests = placedItems.map((item) => ({
+    id: item.id,
+    explicit: requestedRowAxis(item, axis, cfg, hinted),
+    share: shareAxis(item, axis),
+    min: effectiveMinAxis(item, axis),
+    max: effectiveMaxAxis(item, axis),
+  }));
   const clamp = clampExplicitSizes({ available: budget, items: requests });
   const sizes = placedItems.map((it) => clamp.get(it.id) ?? 0);
   const pixels = requests.reduce(
@@ -91,6 +81,20 @@ export function resolveRow(
     0,
   );
   return { sizes, shareSpace: Math.max(0, budget - pixels), requests };
+}
+
+/** Pixel request used by the row, including policy defaults and hints. */
+export function requestedRowAxis(
+  item: LayoutItem,
+  axis: 'x' | 'y',
+  cfg: StripConfig,
+  hinted: boolean,
+): number | undefined {
+  const stated = requestedAxis(item, axis);
+  if (stated !== undefined || shareAxis(item, axis) !== undefined) return stated;
+  return hinted || cfg.overflowMode === 'unplaced'
+    ? hintedAxis(item, axis, cfg)
+    : unhintedAxis(item, axis, cfg);
 }
 
 /** A turned footprint and toolbar defaults still reserve room beside stored pixels. */
@@ -133,7 +137,7 @@ export function intrinsicAxis(
 ): number {
   const v =
     requestedAxis(item, axis) ??
-    (cfg.overflowMode === 'unplaced' || shareAxis(item, axis) === undefined
+    (shareAxis(item, axis) === undefined
       ? hinted
         ? hintedAxis(item, axis, cfg)
         : unhintedAxis(item, axis, cfg)

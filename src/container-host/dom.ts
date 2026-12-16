@@ -23,7 +23,7 @@ function maxContentWidth(el: Element): number | undefined {
   if (!box.style || !view) return undefined;
   const writing = view.getComputedStyle(box).writingMode;
   const logical = /^(vertical|sideways)-/.test(writing) ? 'block-size' : 'inline-size';
-  const properties = ['width', 'max-width', logical, `max-${logical}`];
+  const properties = ['width', 'max-width', logical, `max-${logical}`, 'flex-shrink'];
   const prior = properties.map((key) => ({
     key,
     value: box.style.getPropertyValue(key),
@@ -32,6 +32,7 @@ function maxContentWidth(el: Element): number | undefined {
   try {
     box.style.setProperty('width', 'max-content', 'important');
     box.style.setProperty('max-width', 'none', 'important');
+    box.style.setProperty('flex-shrink', '0', 'important');
     box.style.setProperty(logical, 'max-content', 'important');
     box.style.setProperty(`max-${logical}`, 'none', 'important');
     const style = view.getComputedStyle(box);

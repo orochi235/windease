@@ -13,6 +13,7 @@ import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { JSX_OWNER_META_KEY } from '../useNodeBinding.js';
 import { PresetCode, presetElement, presetJsx, presetLiteral } from './presetCode.js';
+import { shareLabel } from './share-label.js';
 
 afterEach(cleanup);
 
@@ -55,6 +56,86 @@ describe('the generated JSX rebuilds its preset', () => {
       expect(store.focusedId).toBe(imperative.focusedId);
     });
   }
+});
+
+it('reserves numeric slots before assigning implicit preset pins', () => {
+  const { data: _data, ...base } = GRID[0]!;
+  const preset: Preset = {
+    ...base,
+    mechanics: {
+      id: 'root',
+      strategy: 'grid',
+      children: [
+        { id: 'toolbar', placement: { pinned: true } },
+        { id: 'editor', placement: { pinned: 0 } },
+      ],
+    },
+  };
+  const store = new Store();
+
+  render(<Provider store={store}>{presetElement(preset)}</Provider>);
+
+  expect(shape(store, preset)).toEqual(shape(presetToStore(preset), preset));
+  expect(presetJsx(preset)).toContain("id={asNodeId('toolbar')} pinned={1}");
+  expect(presetJsx(preset)).toContain("id={asNodeId('editor')} pinned={0}");
+});
+
+it('initializes a hidden active tab after its visible siblings finish mounting', () => {
+  const { data: _data, ...base } = STRIP[0]!;
+  const preset: Preset = {
+    ...base,
+    mechanics: {
+      id: 'root',
+      strategy: 'stack',
+      config: { activeId: 'b', fallback: 'next' },
+      children: [{ id: 'a' }, { id: 'b', hidden: true }, { id: 'c' }],
+    },
+  };
+  const store = new Store();
+
+  render(<Provider store={store}>{presetElement(preset)}</Provider>);
+
+  expect(store.getContainerView(asNodeId('root'))?.config).toMatchObject({ activeId: 'c' });
+  expect(shape(store, preset)).toEqual(shape(presetToStore(preset), preset));
+});
+
+it('adds and removes initial focus without remounting preset nodes', () => {
+  const { data: _data, ...base } = STRIP[0]!;
+  const preset: Preset = {
+    ...base,
+    mechanics: { id: 'root', strategy: 'strip', children: [{ id: 'editor' }, { id: 'other' }] },
+  };
+  const store = new Store();
+  const editor = asNodeId('editor');
+  const tree = (current: Preset) => <Provider store={store}>{presetElement(current)}</Provider>;
+  const { rerender } = render(tree(preset));
+  const lifecycle = store.getNodeTruth(editor)?.lifecycle;
+  store.patchPlacement(editor, { size: { w: 240 } });
+
+  rerender(tree({ ...preset, data: { initialFocus: editor } }));
+
+  expect(store.focusedIdTruth).toBe(editor);
+  expect(store.getNodeTruth(editor)?.lifecycle).toBe(lifecycle);
+  expect(store.getPlacement(editor)).toEqual({ size: { w: 240 } });
+  rerender(tree(preset));
+  expect(store.getNodeTruth(editor)?.lifecycle).toBe(lifecycle);
+});
+
+it.each(['missing', 'hidden'] as const)(
+  'rejects a %s focus target before mounting',
+  (initialFocus) => {
+    const { data: _data, ...base } = STRIP[0]!;
+    const preset: Preset = {
+      ...base,
+      mechanics: { id: 'root', strategy: 'strip', children: [{ id: 'hidden', hidden: true }] },
+      data: { initialFocus },
+    };
+    expect(() => presetElement(preset)).toThrow(new RegExp(`initialFocus ${initialFocus}`));
+  },
+);
+
+it('displays small positive shares without rounding them to zero', () => {
+  expect(shareLabel({ w: 0, h: 1 / 2144 })).toBe('w 0.000, h <0.001');
 });
 
 describe('listings', () => {
@@ -168,6 +249,36 @@ describe('listings', () => {
     expect(presetJsx(preset, 1)).not.toContain("id={asNodeId('tab-9')}");
   });
 
+  it('retains the first visible tab and a zoomed strip pane when abbreviating', () => {
+    const { data: _data, ...base } = STRIP[0]!;
+    const stack: Preset = {
+      ...base,
+      mechanics: {
+        id: 'root',
+        strategy: 'stack',
+        children: Array.from({ length: 10 }, (_, i) => ({ id: `tab-${i}`, hidden: i < 8 })),
+      },
+    };
+    const strip: Preset = {
+      ...base,
+      mechanics: {
+        id: 'root',
+        strategy: 'strip',
+        config: { zoom: 'editor' },
+        children: [{ id: 'shell' }, { id: 'editor' }, { id: 'logs' }],
+      },
+    };
+    expect(presetJsx(stack)).toContain("id={asNodeId('tab-8')}");
+    expect(presetJsx(strip, 2)).toContain("id={asNodeId('editor')}");
+  });
+
+  it.each([
+    GRID.find(({ id }) => id === 'grafana-node-exporter')!,
+    OVERLAP.find(({ id }) => id.includes('amiga'))!,
+  ])('opts into the configured strategy affordances for $id', (preset) => {
+    expect(presetJsx(preset)).toContain('affordances={true}');
+  });
+
   it('prints an own prototype-named key as a computed property', () => {
     expect(presetLiteral({ nodes: { ['__proto__']: { title: 'Editor' } } })).toContain(
       "['__proto__']: { title: 'Editor' }",
@@ -229,6 +340,19 @@ describe('the Mechanics and Data tabs', () => {
     fireEvent.keyDown(properties, { key: 'ArrowLeft' });
     expect(document.activeElement).toBe(data);
     expect(screen.getAllByRole('tab').filter((tab) => tab.tabIndex === 0)).toEqual([data]);
+  });
+
+  it('prints the viewport supplied to the preset details', () => {
+    const preset = STRIP[0]!;
+    render(
+      <Provider store={presetToStore(preset)}>
+        <PresetCode preset={preset} viewport={{ w: 321, h: 654 }} />
+      </Provider>,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'JSX' }));
+
+    expect(screen.getByRole('tabpanel').textContent).toContain('viewport={{ w: 321, h: 654 }}');
   });
 
   it('starts a newly selected listing at the top and gives its panel a tab stop', () => {

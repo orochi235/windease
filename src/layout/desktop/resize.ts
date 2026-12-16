@@ -98,15 +98,17 @@ function edgeRect(
   edgeSize: number,
   active: ReadonlySet<Edge>,
   titleBand: number,
+  hasControls: boolean,
 ): Rect | null {
   const e = Math.min(edgeSize, rect.w / 2, rect.h / 2);
   const c = Math.min(2 * edgeSize, rect.w / 2, rect.h / 2);
   if (e <= 0) return null;
   const { x, y, z, w, h } = rect;
   // Keep the title band's center reachable even at the minimum window size.
-  const side = titleBand > 0 ? Math.min(e, w / 4) : e;
+  const keepCenter = titleBand > 0 || hasControls;
+  const side = keepCenter ? Math.min(e, w / 4) : e;
   const cornerWidth = (bottom: boolean) =>
-    Math.min(titleBand > 0 ? w / 4 : w / 2, c, active.has(bottom ? 's' : 'n') ? (w - e) / 2 : c);
+    Math.min(keepCenter ? w / 4 : w / 2, c, active.has(bottom ? 's' : 'n') ? (w - e) / 2 : c);
   const cornerHeight = (right: boolean) =>
     Math.min(c, active.has(right ? 'e' : 'w') ? (h - e) / 2 : c);
   switch (edge) {
@@ -151,6 +153,7 @@ export function resizeAffordances(
   cfg: DesktopConfig,
   edges: readonly Edge[],
   titleBand: number,
+  hasControls: boolean,
 ): Affordance[] {
   const edgeSize = cfg.edgeSize ?? DEFAULT_EDGE_SIZE;
   const out: Affordance[] = [];
@@ -158,7 +161,7 @@ export function resizeAffordances(
     edges.filter((edge) => !item.lock?.move || (edge !== 'n' && edge !== 'w' && edge !== 'nw')),
   );
   for (const edge of active) {
-    const at = edgeRect(edge, rect, edgeSize, active, titleBand);
+    const at = edgeRect(edge, rect, edgeSize, active, titleBand, hasControls);
     if (!at) continue;
     const { x: xSide, y: ySide } = sidesOf(edge);
     const x = item.lock?.move && xSide === 'w' ? null : xSide;

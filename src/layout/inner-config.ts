@@ -2,9 +2,10 @@ import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
 import {
   type ConfigConflict,
   type ConfigSpec,
+  configConflictDepth,
   flatConfigConflict,
-  inheritFlatConflictScope,
   isOptionBag,
+  nestedConfigConflict,
   optionBagSpec,
   registerSharedFlatFields,
 } from './config-check.js';
@@ -12,6 +13,12 @@ import {
 type WrapperOptions = 'shared' | 'flat';
 
 type ForwardedItems = (items: LayoutItem[], options: Record<string, unknown>) => LayoutItem[];
+
+const flatInnerOptionKeys = new WeakMap<ConfigSpec, ReadonlySet<string>>();
+
+export function forwardedFlatOptionKeys(spec: ConfigSpec | undefined): ReadonlySet<string> {
+  return (spec && flatInnerOptionKeys.get(spec)) ?? new Set();
+}
 
 const wrapped = new WeakMap<
   object,
@@ -36,7 +43,7 @@ export function wrappedStrategy(wrapper: object) {
 export function nestedConfigConflicts(conflicts: readonly ConfigConflict[] = []): ConfigConflict[] {
   const nested = (key: string) => `inner.${key}`;
   return conflicts.map((conflict) =>
-    inheritFlatConflictScope(
+    nestedConfigConflict(
       conflict,
       conflict.kind === 'exclusive'
         ? { kind: 'exclusive', keys: conflict.keys.map(nested) }
@@ -109,12 +116,13 @@ export function compositeSpec(
   for (const conflict of conflicts) {
     const key = JSON.stringify(
       conflict.kind === 'exclusive'
-        ? [conflict.kind, ...conflict.keys]
-        : [conflict.kind, conflict.key, ...conflict.when],
+        ? [configConflictDepth(conflict), conflict.kind, ...conflict.keys]
+        : [configConflictDepth(conflict), conflict.kind, conflict.key, ...conflict.when],
     );
     if (!unique.has(key)) unique.set(key, conflict);
   }
   const configSpec = { ...innerSpec, ...own, inner: optionBagSpec(inner.configSpec) };
   registerSharedFlatFields(configSpec, own, inner);
+  flatInnerOptionKeys.set(configSpec, new Set(flatOnly));
   return { configSpec, configConflicts: [...unique.values()] };
 }

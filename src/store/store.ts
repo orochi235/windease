@@ -81,6 +81,7 @@ export class Store {
       focusedId: null,
       focusNotifications: null,
       drainingFocusNotifications: null,
+      focusAdoptionDepth: 0,
       focusDepartures: [],
       coalescing: false,
       subscribers,
@@ -250,8 +251,8 @@ export class Store {
     lifecycle.registerNode(this.#c, node);
   }
 
-  [REGISTER_SNAPSHOT_NODE](node: Node): void {
-    lifecycle.registerSnapshotNode(this.#c, node);
+  [REGISTER_SNAPSHOT_NODE](node: Node, activate: boolean): void {
+    lifecycle.registerSnapshotNode(this.#c, node, activate);
   }
 
   unregisterNode(id: NodeId, opts?: UnregisterOptions): void {
@@ -632,7 +633,7 @@ export class Store {
    * `transaction.begin` / `transaction.end` records one undo step.
    */
   split(id: NodeId, input: SplitInput): void {
-    runStructuralChange(this.#c, 'split', () => splitNode(this, id, input));
+    runStructuralChange(this.#c, 'split', () => splitNode(this.#c, id, input));
   }
 
   /**

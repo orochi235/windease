@@ -505,17 +505,20 @@ export function pageStrategy<TInner>(
   /** Pins arrivals to the page that shows, under `mode: 'assigned'`. */
   const landOnShownPage = ({
     ids,
+    promotedId,
     state,
     store,
     options,
     items,
   }: Parameters<NonNullable<LayoutStrategy<PageState<TInner>, string, unknown>['land']>>[0]) => {
-    // Count pages without the arrivals: the page they carried is another container's.
-    const arriving = new Set<string>(ids);
+    // A promoted child already carries this container's placement for the slot.
+    const unassigned = ids.filter((id) => id !== promotedId);
+    if (unassigned.length === 0) return state;
+    const arriving = new Set<string>(unassigned);
     const staying = items.filter((i) => !arriving.has(i.id));
     const shown = assignedArrivalPage(staying, options, state);
     if (shown === undefined) return state;
-    for (const id of ids) {
+    for (const id of unassigned) {
       if (store.getNodeTruth(id)?.membership?.placement.page === shown) continue;
       trace('layout', `page: ${id} landed on page ${shown}`);
       store.patchPlacement(id as NodeId, { page: shown });

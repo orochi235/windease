@@ -1,3 +1,4 @@
+import { MIN_NAVIGABLE_PX } from '../focus/minimum-extent.js';
 import type { LayoutResult, LayoutStrategy, Rect } from '../layout-types.js';
 import { trace } from '../trace.js';
 import {
@@ -53,9 +54,9 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
   },
   shownChildren({ container, items, options }) {
     if (!container) return undefined;
-    return [
-      ...shelfStrategy.layout({ container, items, options, state: undefined }).placements.keys(),
-    ];
+    return [...shelfStrategy.layout({ container, items, options, state: undefined }).placements]
+      .filter(([, rect]) => rect.w >= MIN_NAVIGABLE_PX && rect.h >= MIN_NAVIGABLE_PX)
+      .map(([id]) => id);
   },
   layout({ items, container, options }): LayoutResult<string> {
     const pocket = packPocketPass(shelfStrategy, { items, container, options });

@@ -128,3 +128,17 @@ export function renderedPresetLayout<T extends Pick<ContainerLayout, 'placements
   for (const id of layout.placements.keys()) if (!placements.has(id)) unplaced.add(id);
   return { ...layout, placements, unplaced: [...unplaced] };
 }
+
+/** A placed preset withholds children the strategy did not return. */
+export function presetUnplaced(
+  layout: ContainerLayout,
+  children: readonly Node[],
+  hostsLayout: boolean,
+): NodeId[] {
+  if (!hostsLayout || layout.mode !== 'placed' || !layout.viewport) return layout.unplaced;
+  const unplaced = new Set(layout.unplaced);
+  for (const { id, lifecycle } of children) {
+    if (lifecycle.state === 'visible' && !layout.placements.has(id)) unplaced.add(id);
+  }
+  return [...unplaced];
+}

@@ -1,6 +1,6 @@
 /** Themed runs about things and places. */
 
-import { permanentRule, unitRule } from '../card.js';
+import { permanentRule, spellRule, tapRule, unitRule } from '../card.js';
 import type { Theme } from './index.js';
 
 export const PROVISIONS: Theme = {
@@ -38,7 +38,7 @@ export const PROVISIONS: Theme = {
     'Vessel',
   ],
   lines: [
-    permanentRule('Tap: gain one life. The taste is remembered for a generation.'),
+    tapRule('Tap: gain one life. The taste is remembered for a generation.'),
     permanentRule('When this enters, all who stand near it fall silent.'),
     'It does not spoil. It has never spoiled.',
     permanentRule('Sacrifice this: draw a card. You will want another.'),
@@ -75,7 +75,7 @@ export const MARGINALIA: Theme = {
   lines: [
     'Return this to its author with one change and no explanation.',
     'Each player must respond. Nobody may be removed.',
-    'Whenever this is revised, make a copy and lose the original.',
+    permanentRule('Whenever this is revised, make a copy and lose the original.'),
     'It was resolved. It is open again.',
     permanentRule('Cannot be destroyed while anyone is still typing.'),
     'Its controller has read the thread. Its controller has not read the thread.',
@@ -104,7 +104,7 @@ export const DAMP: Theme = {
   types: ['Weather', 'Weather — Persistent', 'Condition', 'Damp', 'Damp — Structural'],
   lines: [
     'It will pass. It has not passed.',
-    permanentRule('Whenever this enters, all permanents get -0/-1 and feel it.'),
+    permanentRule('Whenever this enters, all units get -0/-1 and feel it.'),
     permanentRule('Cannot be removed, only moved to another room.'),
     permanentRule('Each upkeep, put a water counter on this. It never leaves.'),
     'The damp patch looks a little more like a map today.',
@@ -136,7 +136,7 @@ export const COOKOUT: Theme = {
     permanentRule('Only its controller may turn it. This is not negotiable.'),
     permanentRule('Whenever this enters, every player is offered one and takes it.'),
     unitRule('Gets +1/+1 for each guest who has stopped talking.'),
-    permanentRule('Tap: char something. It was going to be done anyway.'),
+    tapRule('Tap: char something. It was going to be done anyway.'),
     'Cannot be countered by anyone standing near it.',
     permanentRule('At end of turn, its controller says they should do this more often.'),
     permanentRule('Sacrifice a beer: untap this.'),
@@ -166,7 +166,7 @@ export const DEPARTURES: Theme = {
     'Return this to its owner. It will not be back tonight.',
     permanentRule('Whenever this leaves, each other player remembers something they meant to say.'),
     unitRule('Cannot be blocked. It has its coat on.'),
-    'Its controller says goodbye, then does not leave for twenty minutes.',
+    permanentRule('Its controller says goodbye, then does not leave for twenty minutes.'),
     'Exile this. It was going that way anyway.',
     'After eleven, the last bus still has its lights on.',
     permanentRule('While this is on the table, nobody sits back down.'),
@@ -194,11 +194,11 @@ export const UNDER_THE_SINK: Theme = {
   types: ['Solvent', 'Solvent — Unlabeled', 'Hazard', 'Hazard — Household', 'Compound'],
   lines: [
     'Do not combine this with another solvent. A player who does loses the game.',
-    'Its controller may not read the label. There is no label.',
+    permanentRule('Its controller may not read the label. There is no label.'),
     permanentRule('Whenever this enters, open a window.'),
-    'Destroy target permanent. Destroy the surface under it too.',
+    spellRule('Destroy target permanent. Destroy the surface under it too.'),
     'It has been under there since before you moved in.',
-    permanentRule('Tap: remove anything. Ask no further questions.'),
+    tapRule('Tap: remove anything. Ask no further questions.'),
     unitRule('Gets +2/+0 in an enclosed space.'),
   ],
 };

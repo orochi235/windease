@@ -305,6 +305,14 @@ export function AffordanceLayer({
       if (inset.y !== undefined) frozen.y.push(rect);
     }
   }
+  const seams: { x: Rect[]; y: Rect[] } = { x: [], y: [] };
+  for (const aff of ordered) {
+    const axis = seamAxis(aff);
+    if (!axis || aff.reveal || !aff.kind.startsWith('resize-')) continue;
+    const rect = stuckRect(aff.rect, aff.sticky, scroll, viewport);
+    const visible = clipUnderBands(rect, axis, frozen[axis], aff.sticky);
+    if (visible.w > 0 && visible.h > 0) seams[axis].push(visible);
+  }
   const keyboardGroups = new Set<string>();
   return (
     <>
@@ -355,6 +363,7 @@ export function AffordanceLayer({
         } else if (across) {
           const covers = placed.sticky?.[across] === undefined ? [...frozen[across]] : [];
           if (aff.reveal) {
+            covers.push(...seams[across]);
             for (let i = 0; i < index; i++) {
               const other = ordered[i]!;
               if (other.reveal && seamAxis(other) === across) {

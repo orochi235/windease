@@ -1,4 +1,5 @@
 import { registerFocusStrategies } from '../focus/strategy-visibility.js';
+import { stripResizeDependency } from '../layout-node-adapter.js';
 import type { NodeId } from '../node.js';
 import { type StoreChange, watchStoreChanges } from '../store/changes.js';
 import { type Participant, registerParticipant } from '../store/participants.js';
@@ -22,7 +23,7 @@ function participant(s: HostState): Participant {
       return s.destroyed || !strategy?.[hook] ? undefined : strategy;
     },
     depart: (id) => depart(s, id),
-    land: (ids) => land(s, ids),
+    land: (ids, promotedId) => land(s, ids, promotedId),
     raised: (previousOrder) => {
       if (!s.destroyed) holdRaisedPlacement(s, previousOrder);
     },
@@ -109,6 +110,8 @@ export function wire(s: HostState): void {
   // catch-all stays as the backstop: a write that reports no event is still
   // caught, just a tick late.
   const self = (id: NodeId) => id === s.parentId;
+  const resizeDependency = (id: NodeId | null) =>
+    id !== null && stripResizeDependency(store, s.parentId, id);
   const child = (id: NodeId) => store.getChildrenTruth(s.parentId).some((c) => c.id === id);
   // An unregistered child has already left `childOrder` when its event fires.
   const previewParticipant = (id: NodeId) =>
@@ -140,7 +143,12 @@ export function wire(s: HostState): void {
       case 'container.configChanged':
       case 'container.strategyChanged': {
         const { id } = change.payload;
-        if (self(id) || (s.includeChild && (child(id) || previewParticipant(id)))) invalidate(s);
+        if (
+          self(id) ||
+          resizeDependency(id) ||
+          (s.includeChild && (child(id) || previewParticipant(id)))
+        )
+          invalidate(s);
         return;
       }
       case 'node.unregistered': {
@@ -159,10 +167,14 @@ export function wire(s: HostState): void {
       case 'node.pinnedChanged':
       case 'node.metaChanged':
       case 'node.kindChanged':
-      case 'node.hintsChanged':
       case 'turn.frame':
         if (concerns(change.payload.id)) invalidate(s);
         return;
+      case 'node.hintsChanged': {
+        const { id, changes } = change.payload;
+        if (concerns(id) || ('render' in changes && resizeDependency(id))) invalidate(s);
+        return;
+      }
       case 'node.activityChanged': {
         const { id } = change.payload;
         if (s.includeChild && (child(id) || previewParticipant(id))) invalidate(s);
@@ -172,7 +184,7 @@ export function wire(s: HostState): void {
         const { id, machine } = change.payload;
         occupancyChanged();
         // Lifecycle decides which children are visible, so it changes the item set.
-        if (machine === 'lifecycle' && concerns(id)) invalidate(s);
+        if (machine === 'lifecycle' && (concerns(id) || resizeDependency(id))) invalidate(s);
         if (machine === 'focus' && s.includeChild && (child(id) || previewParticipant(id)))
           invalidate(s);
         return;
@@ -199,14 +211,17 @@ export function wire(s: HostState): void {
           fromParentId === s.parentId ||
           toParentId === s.parentId ||
           filterChild(fromParentId) ||
-          filterChild(toParentId)
+          filterChild(toParentId) ||
+          resizeDependency(fromParentId) ||
+          resizeDependency(toParentId)
         )
           invalidate(s);
         return;
       }
       case 'node.cascadeDestroyed':
         occupancyChanged();
-        if (self(change.payload.parentId)) invalidate(s);
+        if (self(change.payload.parentId) || resizeDependency(change.payload.parentId))
+          invalidate(s);
         return;
       case 'node.lockChanged': {
         // A resize lock lands on a *child*, leaving the parent's reference
@@ -218,7 +233,12 @@ export function wire(s: HostState): void {
           s.preview &&
           from.arrange !== to.arrange &&
           store.getAncestorsTruth(s.parentId).some((ancestor) => ancestor.id === id);
-        if (concerns(id) || previewAncestorChanged) invalidate(s);
+        if (
+          concerns(id) ||
+          previewAncestorChanged ||
+          (from.resize !== to.resize && resizeDependency(id))
+        )
+          invalidate(s);
         return;
       }
     }

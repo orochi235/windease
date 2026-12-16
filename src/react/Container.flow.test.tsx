@@ -4,14 +4,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   createNode,
+  type DragController,
   deserialize,
+  gridStrategy,
   type NodeHints,
   Store,
   serialize,
   stripStrategy,
 } from '../index.js';
 import { Container, type ContainerProps } from './Container.js';
-import { DragProvider } from './dnd/DragProvider.js';
+import { DragProvider, useDragController } from './dnd/DragProvider.js';
 import { GeometryProvider } from './focus/useGeometrySource.js';
 import type { Chrome } from './NodeRenderer.js';
 import { Provider } from './Provider.js';
@@ -75,12 +77,94 @@ describe('<Container> — flow mode', () => {
     expect(panes(container)).toEqual(['a', 'b']);
   });
 
-  it('leaves the children unpositioned', () => {
-    const { container } = render(tree(makeStore({ render: 'flow' })));
-    const a = container.querySelector('[data-node="a"]') as HTMLElement;
-    expect(a.style.position).toBe('');
+  it('keeps the same normal-flow positioning before and after the first raise', () => {
+    const store = makeStore({ render: 'flow' });
+    const { container } = render(tree(store));
+    const a = container.querySelector<HTMLElement>('[data-node="a"]')!;
+    const position = a.style.position;
     expect(a.style.left).toBe('');
     expect(a.style.width).toBe('');
+    act(() => {
+      store.raise(asNodeId('a'));
+      store.flushNow();
+    });
+    expect(a.style.position).toBe(position);
+    expect(a.style.zIndex).toBe('1');
+  });
+
+  it.each(['strip', 'grid'] as const)('uses CSS drop slots with a dormant %s', async (strategy) => {
+    const store = makeStore({ render: 'flow' }, true);
+    if (strategy === 'grid') {
+      store.setStrategy(Z, 'grid');
+      store.updateContainerConfig(Z, { drop: { cell: true, fit: 'refuse' } });
+    }
+    let controller!: DragController;
+    function Capture() {
+      controller = useDragController();
+      return null;
+    }
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider
+          strategies={{ grid: gridStrategy, strip: stripStrategy } as never}
+        >
+          <DragProvider dragOverlay={null}>
+            <Capture />
+            <Container
+              parentId={Z}
+              chrome={() => <span>Pane</span>}
+              style={{ display: 'flex', flexDirection: 'column' }}
+              viewport={{ w: 100, h: 200 }}
+            />
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const zone = container.querySelector<HTMLElement>('[data-node-container="z"]')!;
+    zone.getBoundingClientRect = () => new DOMRect(0, 0, 100, 200);
+    container.querySelectorAll<HTMLElement>('[data-node]').forEach((el, row) => {
+      el.getBoundingClientRect = () => new DOMRect(0, row * 100, 100, 100);
+    });
+    act(() => {
+      expect(controller.tryBegin(asNodeId('b'))).toBe(true);
+    });
+    act(() => controller.updateHoverByPoint(80, 20));
+    await waitFor(() =>
+      expect(controller.state()?.hover).toMatchObject({
+        targetId: Z,
+        accepted: true,
+        intent: { kind: 'insert', index: 0 },
+      }),
+    );
+  });
+
+  it('publishes paint depth for declarative panes under a flow container', () => {
+    const store = new Store();
+    store.registerNode(
+      createNode({
+        id: Z,
+        hints: { render: 'flow' },
+        container: { strategyId: 'flow', config: { raise: 'click' } },
+      }),
+    );
+    store.showNode(Z);
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <Container parentId={Z}>
+          <Panel id={asNodeId('a')} data-testid="first" />
+          <Panel id={asNodeId('b')} data-testid="second" />
+        </Container>
+      </Provider>,
+    );
+    const first = getByTestId('first');
+    expect(first.style.zIndex).toBe('0');
+    act(() => {
+      fireEvent.click(first);
+      store.flushNow();
+    });
+    expect(store.getPlacement(asNodeId('a')).rank).toBe(1);
+    expect(first.style.zIndex).toBe('1');
+    expect(getByTestId('second').style.zIndex).toBe('0');
   });
 
   it('claims touch drags on reorderable flow panes', () => {

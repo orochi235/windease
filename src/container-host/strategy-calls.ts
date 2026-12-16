@@ -1,8 +1,15 @@
 import { resolveLiveCollapse } from '../collapse.js';
+import { readCount } from '../layout/capacity.js';
 import { withPlacement } from '../layout/placement-of.js';
 import { buryOf } from '../layout/seam-bury.js';
+import type { StripConfig } from '../layout/strip/config.js';
+import { placedOf } from '../layout/strip/placed.js';
 import { unwarpedPlacement } from '../layout/warp.js';
-import { nodeToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
+import {
+  childToLayoutItem,
+  nodeToLayoutItem,
+  projectLayoutChildren,
+} from '../layout-node-adapter.js';
 import type {
   Affordance,
   LayoutCell,
@@ -136,7 +143,7 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
 }
 
 /** A held handle can outlive the publication that offered it. */
-function liveAffordance(s: HostState, held: Affordance): Affordance | undefined {
+function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affordance | undefined {
   const node = s.store.getNodeTruth(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
@@ -168,16 +175,38 @@ function liveAffordance(s: HostState, held: Affordance): Affordance | undefined 
     ...(s.pointer ? { pointer: s.pointer } : {}),
   });
   if (!isCurrent()) return undefined;
-  return layout.affordances.find(
+  const live = layout.affordances.find(
     (live) =>
       live.id === held.id && live.kind === held.kind && !affectsResizeLocked(s.store, live.affects),
   );
+  if (live && revealId !== undefined && strategy.name === 'strip') {
+    const cfg = options as StripConfig;
+    if (cfg.overflowMode === 'unplaced' || readCount(cfg.maxItems) !== undefined) {
+      const victim = s.store.getNodeTruth(revealId);
+      const slot = hidden.find((pane) => pane.id === revealId);
+      if (!victim || !slot) return undefined;
+      const row = [...items];
+      row.splice(
+        slot.before,
+        0,
+        childToLayoutItem(s.store, victim, s.drag ?? undefined, s.natural),
+      );
+      const axis = cfg.axis ?? 'x';
+      if (
+        !placedOf(row, cfg, axis, axis === 'x' ? viewport.w : viewport.h).placed.some(
+          (pane) => pane.id === revealId,
+        )
+      )
+        return undefined;
+    }
+  }
+  return live;
 }
 
 export function hasLiveReveal(s: HostState, held: Affordance): boolean {
   const reveal = held.reveal;
   if (!reveal) return false;
-  const live = liveAffordance(s, held);
+  const live = liveAffordance(s, held, reveal.id as NodeId);
   return live?.reveal?.id === reveal.id && live.reveal.direction === reveal.direction;
 }
 
@@ -229,14 +258,14 @@ export function dispatchAffordance(
   written?: Set<NodeId>,
   held?: Set<NodeId>,
   permits?: (live: Affordance | undefined) => boolean,
-): void {
-  if (s.destroyed) return;
+): boolean {
+  if (s.destroyed) return false;
   const node = s.store.getNodeTruth(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
-  if (!container || !viewport || node.hints?.render === 'flow') return;
+  if (!container || !viewport || node.hints?.render === 'flow') return false;
   const strategy = s.registry.get(container.strategyId);
-  if (!strategy) return;
+  if (!strategy) return false;
   const event: LayoutEvent = {
     ...input,
     ...(s.pointer ? { layoutPointer: s.pointer } : {}),
@@ -255,7 +284,7 @@ export function dispatchAffordance(
     s.store.getNodeTruth(s.parentId)?.container?.childOrder === container.childOrder;
   if (s.store.isLocked(s.parentId, 'arrange')) {
     trace('layout', `dispatchAffordance ${s.parentId}: REJECTED (lock.arrange)`);
-    return;
+    return false;
   }
   const { items, hidden } = projectLayoutChildren(
     s.store,
@@ -275,12 +304,12 @@ export function dispatchAffordance(
     ...(s.pointer ? { pointer: s.pointer } : {}),
   }) as LayoutResult<NodeId, unknown>;
   const aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
-  if (!isCurrent() || (permits && !permits(aff)) || !aff) return;
-  if (aff.kind === 'click' && event.kind !== 'click') return;
-  if (/^(drag|resize)-(x|y|xy)$/.test(aff.kind) && event.kind !== 'drag') return;
+  if (!isCurrent() || (permits && !permits(aff)) || !aff) return false;
+  if (aff.kind === 'click' && event.kind !== 'click') return false;
+  if (/^(drag|resize)-(x|y|xy)$/.test(aff.kind) && event.kind !== 'drag') return false;
   if (affectsResizeLocked(s.store, aff.affects)) {
     trace('layout', `dispatchAffordance ${event.affordanceId}: REJECTED (pane lock.resize)`);
-    return;
+    return false;
   }
   const proposed = strategy.dispatchAffordance?.({
     event,
@@ -293,6 +322,13 @@ export function dispatchAffordance(
     ...(hidden.length ? { hidden } : {}),
     state: current,
   });
+  // Track a synchronous strategy's own config writes separately from pane
+  // placements. The placement log is also used to restore hidden panes.
+  const currentNode = s.store.getNodeTruth(s.parentId);
+  const configChanged =
+    currentNode?.lifecycle === node.lifecycle &&
+    currentNode?.container?.strategyId === container.strategyId &&
+    !Object.is(currentNode.container.config, container.config);
   const reduce = strategy.reduce?.bind(strategy);
   const prepareState = () => {
     if (!reduce || !isCurrent() || s.store.isLocked(s.parentId, 'arrange')) return;
@@ -323,6 +359,7 @@ export function dispatchAffordance(
     prepareState,
     held,
   );
+  return configChanged;
 }
 
 export function command(s: HostState, cmd: StrategyCommand): void {
@@ -347,7 +384,7 @@ export function command(s: HostState, cmd: StrategyCommand): void {
   s.store.setContainerState(s.parentId, next);
 }
 
-export function land(s: HostState, ids: NodeId[]): void {
+export function land(s: HostState, ids: NodeId[], promotedId?: NodeId): void {
   if (s.destroyed) return;
   const parent = s.store.getNodeTruth(s.parentId);
   const container = parent?.container;
@@ -362,6 +399,7 @@ export function land(s: HostState, ids: NodeId[]): void {
   const current = currentState(s, strategy, items, options);
   const next = strategy.land({
     ids,
+    ...(promotedId !== undefined ? { promotedId } : {}),
     state: current as never,
     store: s.store,
     parentId: s.parentId,

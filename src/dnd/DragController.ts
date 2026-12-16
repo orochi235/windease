@@ -668,6 +668,11 @@ export class DragController {
         if (!root || !('host' in root)) continue;
         const shadow = root as ShadowRoot;
         if (roots.has(shadow) || !shadow.addEventListener) continue;
+        for (const previous of roots) {
+          if (previous.host.isConnected) continue;
+          previous.removeEventListener('scroll', refresh, true);
+          roots.delete(previous);
+        }
         roots.add(shadow);
         shadow.addEventListener('scroll', refresh, true);
       }

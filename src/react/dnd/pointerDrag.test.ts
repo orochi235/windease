@@ -63,6 +63,50 @@ it.each(['pointerup', 'mouseup'] as const)(
   },
 );
 
+it('consumes the click when a preceding capture listener cancels on pointerup', () => {
+  vi.useFakeTimers();
+  const drag = controller();
+  const grip = document.createElement('button');
+  const clicked = vi.fn();
+  grip.addEventListener('click', clicked);
+  document.body.append(grip);
+  const cancel = () => drag.cancel();
+  window.addEventListener('pointerup', cancel, { capture: true, once: true });
+  try {
+    trackPress(drag, A, { ...start, currentTarget: grip, target: grip }, 4);
+    move(1);
+    expect(drag.state()?.draggingId).toBe(A);
+    fireEvent.pointerUp(grip, start);
+    fireEvent.click(grip, { detail: 1 });
+
+    expect(drag.state()).toBeNull();
+    expect(clicked).not.toHaveBeenCalled();
+  } finally {
+    window.removeEventListener('pointerup', cancel, true);
+    grip.remove();
+  }
+});
+
+it('refuses a native drag retargeted at an open shadow host', () => {
+  const drag = controller();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shadow = host.attachShadow({ mode: 'open' });
+  const grip = document.createElement('div');
+  const image = document.createElement('img');
+  grip.append(image);
+  shadow.append(grip);
+  try {
+    trackPress(drag, A, { ...start, currentTarget: grip, target: image }, 4);
+    const event = new Event('dragstart', { bubbles: true, cancelable: true, composed: true });
+    image.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  } finally {
+    fireEvent.pointerCancel(window, start);
+    host.remove();
+  }
+});
+
 it('removes release listeners when a canceled drag’s window blurs', () => {
   vi.useFakeTimers();
   const drag = controller();
@@ -354,6 +398,7 @@ it('releases only the guards belonging to the press that ended', () => {
   const grip = document.createElement('button');
   const other = document.createElement('button');
   document.body.append(grip, other);
+  grip.addEventListener('contextmenu', (event) => event.stopPropagation());
   const menu = (target: Element, pointerType: string, pointerId: number) =>
     fireEvent(
       target,

@@ -1,7 +1,8 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef } from 'react';
 import type { TouchScrollMode } from '../../container-config.js';
 import type { NodeId } from '../../index.js';
 import { useDragHandle } from './useDragHandle.js';
+import { observeGripAncestors, updateInlineGrip } from './useReorderSources.js';
 
 /** Props for {@link DragHandle}. */
 export interface DragHandleProps {
@@ -38,6 +39,23 @@ export function DragHandle({
 }: DragHandleProps) {
   const handlers = useDragHandle(nodeId, { touchScroll, enabled });
   const claimsTouch = handlers.draggable === false && !touchScroll;
+  const grip = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = grip.current;
+    if (!element || !claimsTouch) return;
+    const update = () => updateInlineGrip(element);
+    update();
+    const view = element.ownerDocument.defaultView;
+    const observer = view?.MutationObserver && new view.MutationObserver(update);
+    observer?.observe(element, { attributes: true, attributeFilter: ['class', 'style'] });
+    observeGripAncestors(observer, element);
+    view?.addEventListener('resize', update);
+    return () => {
+      observer?.disconnect();
+      view?.removeEventListener('resize', update);
+      element.removeAttribute('data-windease-inline-grip');
+    };
+  }, [claimsTouch]);
   const gripStyle: CSSProperties = {
     touchAction: claimsTouch ? 'none' : undefined,
     ...style,
@@ -49,6 +67,7 @@ export function DragHandle({
       style={enabled ? gripStyle : { display: 'contents', ...style }}
       data-node-container={ownsChildren ? nodeId : undefined}
       {...handlers}
+      ref={claimsTouch ? grip : handlers.ref}
     >
       {children}
     </div>

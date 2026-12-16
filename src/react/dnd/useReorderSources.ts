@@ -14,7 +14,7 @@ import { readReorderConfig, readTouchScroll } from '../../container-config.js';
 import { retainGripTouchGuard } from '../../dnd/touchHold-dom.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
-import { isOrdinaryInline } from '../../view-dom.js';
+import { composedParent, isOrdinaryInline } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
 import { preventNativeDrag } from './nativeDrag.js';
@@ -66,6 +66,21 @@ const gripPolicyOwners = new WeakMap<Element, Element>();
 const GRIP_POLICY = 'data-windease-grip-policy';
 const INLINE_GRIP = 'data-windease-inline-grip';
 
+export function updateInlineGrip(element: Element): void {
+  element.removeAttribute(INLINE_GRIP);
+  const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+  if (style && isOrdinaryInline(element, style)) element.setAttribute(INLINE_GRIP, '');
+}
+
+export function observeGripAncestors(
+  observer: MutationObserver | undefined,
+  source: Element,
+): void {
+  for (let ancestor = composedParent(source); ancestor; ancestor = composedParent(ancestor)) {
+    observer?.observe(ancestor, { attributes: true, attributeFilter: ['class', 'style'] });
+  }
+}
+
 function bindHandlePolicy(
   source: Element | null,
   policy: 'claim' | 'hold',
@@ -82,10 +97,7 @@ function bindHandlePolicy(
       gripPolicyOwners.set(handle, source);
       handle.setAttribute(GRIP_POLICY, policy);
       handle.removeAttribute(INLINE_GRIP);
-      if (policy === 'claim') {
-        const style = handle.ownerDocument.defaultView?.getComputedStyle(handle);
-        if (style && isOrdinaryInline(handle, style)) handle.setAttribute(INLINE_GRIP, '');
-      }
+      if (policy === 'claim') updateInlineGrip(handle);
       next.add(handle);
     }
     for (const handle of marked) {
@@ -122,6 +134,7 @@ function bindHandlePolicy(
       'style',
     ],
   });
+  if (policy === 'claim') observeGripAncestors(observer || undefined, source);
   const releaseHold = policy === 'hold' ? retainGripTouchGuard(source) : undefined;
   return () => {
     observer?.disconnect();

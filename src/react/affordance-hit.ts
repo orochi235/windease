@@ -53,6 +53,14 @@ export const CLICK_RESET: CSSProperties = {
   color: 'inherit',
 };
 
+/** The pane a control must paint beside. Shared seam and reveal handles use their own layer. */
+export function childAffordanceOwner(affordance: Affordance): NodeId | undefined {
+  const id = affordance.childId as NodeId | undefined;
+  return !affordance.reveal && affordance.affects?.some((affected) => affected !== id) !== true
+    ? id
+    : undefined;
+}
+
 /**
  * Expands the hit area perpendicular to the gutter so a 4px line is easier to
  * grab. The outer box catches pointer events; the inner one is the visible
@@ -109,7 +117,9 @@ export function hitArea(
   if (affordance.cursor) outerStyle.cursor = affordance.cursor;
   // A handle over a stacked child sits at that child's depth; later in the DOM,
   // it wins over its own child and loses to the ones above.
-  if (affordance.rect.z > 1) outerStyle.zIndex = Math.round(affordance.rect.z);
+  if (childAffordanceOwner(affordance) !== undefined || affordance.rect.z > 1) {
+    outerStyle.zIndex = Math.round(affordance.rect.z);
+  }
   const innerStyle: CSSProperties = {
     position: 'absolute',
     left: padX,

@@ -166,7 +166,9 @@ export function heldTracks(
         const space = extent - gap * (n - 1);
         // Where an extent cannot even hold its internal gaps, collapse the
         // preceding tracks completely rather than widening the requested rail.
-        const share = space >= 0 ? space / n : k === from + n - 1 ? extent : 0;
+        // One open track represents the whole rail when signed gaps would
+        // make the tracks' union wider than their added extents.
+        const share = gap >= 0 && space >= 0 ? space / n : k === from + n - 1 ? extent : 0;
         if (space === 0 && n > 1 && gap > 0) retainsGap.add(k);
         held[k] = Math.max(held[k] ?? 0, share);
       } else open[k] = true;

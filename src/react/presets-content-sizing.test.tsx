@@ -231,8 +231,15 @@ describe('content sizing in the declarative path', () => {
       expect(probe()?.style.width).toBe('100px');
       rerender(view(120, 200));
       expect(probe()).toBeNull();
+      rerender(view(120, 100));
+      expect(probe()?.style).toMatchObject({
+        width: '120px',
+        left: '0px',
+        height: '0px',
+        overflow: 'clip',
+      });
       rerender(view(140, 100));
-      expect(probe()?.style.width).toBe('120px');
+      expect(probe()?.style.width).toBe('140px');
     },
   );
 

@@ -73,6 +73,16 @@ test.describe('repel', () => {
       .toBe(true);
   });
 
+  test('a window repelled past the stage edge is fully visible', async ({ page }) => {
+    await open(page, 'repel--repel');
+    await add(page, 'top-left', 1);
+    await add(page, 'top-left', 2);
+    const bounds = await stage(page);
+    const displaced = await settledBox(win(page, 2));
+    expect(displaced.y).toBeLessThan(bounds.y);
+    await expect(win(page, 2)).toBeInViewport({ ratio: 0.95 });
+  });
+
   test('with no drift, a second window stacks on the first', async ({ page }) => {
     await open(page, 'repel--no-drift');
     await add(page, 'top-left', 1);

@@ -1,4 +1,5 @@
 import type { LayoutResult, Rect, RectChannelKeys } from '../layout-types.js';
+import { trace } from '../trace.js';
 
 /** Transform explicit geometry channels alongside placements, keeping other
  *  numeric channels and any entries without a complete rectangle intact. */
@@ -8,6 +9,17 @@ export function mapChannelRects(
 ): LayoutResult<string>['channels'] {
   const { channelRects, channels } = result;
   if (!channels || !channelRects?.length) return channels;
+  const seen = new Set<string>();
+  const reused = new Set<string>();
+  for (const { x, y, w, h } of channelRects) {
+    for (const key of [x, y, w, h]) {
+      if (seen.has(key)) reused.add(key);
+      seen.add(key);
+    }
+  }
+  if (reused.size > 0) {
+    trace('layout', `channelRects reuse keys: ${[...reused].join(', ')}`);
+  }
   const output = new Map<string, Record<string, number>>();
   for (const [id, values] of channels) {
     let next = values;

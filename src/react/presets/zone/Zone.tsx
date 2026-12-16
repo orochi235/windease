@@ -2,7 +2,7 @@ import { type ReactNode, useRef } from 'react';
 import type { ChildSort } from '../../../child-sort.js';
 import type { FitMode, Node, NodeHints, NodeId, View } from '../../../index.js';
 import { createNode, reconcileContainerConfig, reconcileContainerState } from '../../../index.js';
-import { assertPlacementProp } from '../../../reconcile.js';
+import { assertPlacementProp, reconciliationOptionsFor } from '../../../reconcile.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
@@ -73,6 +73,7 @@ export type ZoneProps = ZoneOptions &
  * @group Components
  */
 export function Zone({ fit, ...props }: ZoneProps) {
+  const registry = useOptionalStrategyRegistry();
   // The config this component last declared. The factory writes the first one,
   // so the reconcile below sees a change only when the prop itself moves.
   const declaredConfig = useRef<unknown>(props.config ?? {});
@@ -90,7 +91,7 @@ export function Zone({ fit, ...props }: ZoneProps) {
     }
   };
   const { reconcile, reconcileLock } = usePresetReconciler(props);
-  const { id } = useNodeBinding({
+  const { id, elementRef } = useNodeBinding({
     ...defined({
       id: props.id,
       parentId: props.parentId,
@@ -140,6 +141,7 @@ export function Zone({ fit, ...props }: ZoneProps) {
         id,
         props.config ?? {},
         declaredConfig.current,
+        reconciliationOptionsFor(registry?.get(declaredStrategy.current)),
       );
       if (!store.isLocked(id, 'arrange')) {
         const previous = declaredPolicies.current;
@@ -157,7 +159,6 @@ export function Zone({ fit, ...props }: ZoneProps) {
     },
   });
 
-  const registry = useOptionalStrategyRegistry();
   const store = useStore();
   const strategyId = usePresetStrategy(id);
   // A flow zone takes the plain path even with its strategy registered: the
@@ -174,6 +175,7 @@ export function Zone({ fit, ...props }: ZoneProps) {
       {...props}
       {...(props.viewport && fit ? { fit } : {})}
       id={id}
+      elementRef={elementRef}
       measure={measure}
       placesChildren={canProvideLayout}
     />

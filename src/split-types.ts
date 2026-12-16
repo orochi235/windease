@@ -20,12 +20,17 @@ export interface SplitStrict {
  * Input bag for `Store.split`. Discriminated on `direction`, so each mode
  * requires exactly the ids it needs.
  *
+ * The split contributes one fewer new pane than `into` specifies. For a
+ * two-axis split, use columns times rows as that count. A wrap uses the target
+ * as its first pane. Flattening and root reconfiguration keep existing
+ * siblings or children, so `into` does not describe their final child count.
+ *
  * Named `SplitInput` to match `CreateNodeInput`.
  */
 export type SplitInput =
   | {
       direction: 'x' | 'y';
-      /** Total children after the split. Default 2, must be >= 2. */
+      /** Number of panes in the split, including the target slot. Default 2, minimum 2. */
       into?: number | undefined;
       /** Required in wrap mode; unused when flattening or reconfiguring. */
       groupId?: NodeId | undefined;
@@ -41,7 +46,7 @@ export type SplitInput =
       direction: 'both';
       /** `[cols, rows]`. Both >= 1, product >= 2. Use `'x'` for one row at a root. */
       into: readonly [number, number];
-      /** Outer group, then one per column, left to right. */
+      /** Outer group ID, unused at a root, then one ID per column from left to right. */
       groupIds: readonly NodeId[];
       /** Length must be `cols * rows - 1`. Fills column-major. */
       newIds: readonly NodeId[];
@@ -58,10 +63,12 @@ export type SplitInput =
        * gutters that adjust pane spans.
        */
       direction: 'grid';
+      /** Number of panes in the split, including the target slot. Minimum 2. */
       into: number;
       /** Passed through to the grid config; grid's default applies if omitted. */
       cols?: number | undefined;
       groupId?: NodeId | undefined;
+      /** Length must be `into - 1`. */
       newIds: readonly NodeId[];
       config?: Record<string, unknown> | undefined;
       force?: boolean | undefined;

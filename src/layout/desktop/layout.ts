@@ -172,7 +172,15 @@ export function composeDesktop<TInner>(
     }
     const resize = minimized
       ? []
-      : resizeAffordances(item, rect, container, cfg, resizeEdges(item, cfg), axes ? titleBand : 0);
+      : resizeAffordances(
+          item,
+          rect,
+          container,
+          cfg,
+          resizeEdges(item, cfg),
+          axes ? titleBand : 0,
+          windowControls(item, cfg).length > 0,
+        );
     affordances.push(...resize);
     const resizeRect = (edge: Edge) =>
       resize.find(({ id }) => id === `${DESKTOP_RESIZE_PREFIX}${edge}:${item.id}`)?.rect;

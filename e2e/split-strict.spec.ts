@@ -29,13 +29,29 @@ test.describe('strict split', () => {
         return Math.min(...boxes.map((box) => box?.h ?? 0));
       })
       .toBeGreaterThanOrEqual(120);
+
+    await page.getByTestId('unsplit').click();
+    await expect(refused(page)).toHaveText('');
   });
 
-  test('without strict, the same split goes through', async ({ page }) => {
+  test('an in-place repeat keeps its existing group available to unsplit', async ({ page }) => {
     await openStory(page, STORY);
     await page.getByTestId('split-y').click();
     await page.getByTestId('split-y').click();
     await expect(panels(page)).toHaveCount(3);
     await expect(refused(page)).toHaveText('');
+    await page.getByTestId('unsplit').click();
+    await expect(page.locator('[data-node-container="g1"]')).toHaveCount(0);
+    await expect(panels(page)).toHaveCount(3);
+  });
+
+  test('unsplits the newest horizontal group inside a vertical split', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByTestId('split-y').click();
+    await page.getByTestId('split-x').click();
+    await expect(page.locator('[data-node-container="g2"]')).toHaveCount(1);
+    await page.getByTestId('unsplit').click();
+    await expect(page.locator('[data-node-container="g2"]')).toHaveCount(0);
+    await expect(page.locator('[data-node-container="g1"]')).toHaveCount(1);
   });
 });
