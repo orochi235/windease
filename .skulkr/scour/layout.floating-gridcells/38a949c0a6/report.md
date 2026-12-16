@@ -1,11 +1,11 @@
 # layout.floating-gridcells: saturation
 
-Repeated blind reviews of the area `layout.floating-gridcells` (6 files, 1298 lines) at the frozen commit
+Repeated blind reviews of the area `layout.floating-gridcells` (4 files, 1298 lines) at the frozen commit
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.14. `skulkr scour report layout.floating-gridcells` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.35, or 40 occasions have run.
+Stopped: D54 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.15. `skulkr scour report layout.floating-gridcells` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -24,7 +24,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   7 | codex  |        8 |   1 |       40 |  17 |   9 |       53.8 |   13.8 |    17.8% | $0.53 |    $0.10 |     2.4 |
 |   8 | codex  |        4 |   4 |       44 |  21 |   9 |       65.4 |   21.4 |    22.0% | $0.43 |    $0.10 |     2.4 |
 |   9 | codex  |        6 |   3 |       47 |  22 |  11 |       66.6 |   19.6 |    21.5% | $0.48 |    $0.10 |     2.6 |
-|  10 | codex  |        6 |   2 |       49 |  24 |   9 |       77.8 |   28.8 |    22.8% | $0.46 |    $0.11 |     3.5 |
+|  10 | codex  |        6 |   2 |       49 |  24 |  10 |       74.9 |   25.9 |    22.9% | $0.46 |    $0.11 |     3.5 |
+|  11 | codex  |        8 |   8 |       57 |  32 |  10 |      103.5 |   46.5 |    29.0% | $0.57 |    $0.10 |     3.1 |
+|  12 | codex  |        9 |   4 |       61 |  31 |  15 |       90.4 |   29.4 |    25.2% | $0.49 |    $0.10 |     2.5 |
+|  13 | codex  |        9 |   6 |       67 |  37 |  12 |      119.7 |   52.7 |    28.8% | $0.61 |    $0.10 |     3.4 |
+|  14 | codex  |        8 |   2 |       69 |  37 |  12 |      122.0 |   53.0 |    27.1% | $0.60 |    $0.11 |     3.4 |
+|  15 | codex  |        6 |   2 |       71 |  38 |  12 |      127.2 |   56.2 |    26.5% | $0.51 |    $0.11 |     2.9 |
 
 ## Estimates
 
@@ -33,8 +38,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         1 |        6 |          – |      – |        – |       – |
-| all sources | Chao2     |        10 |       49 |       10.0 |   28.8 |    22.8% |       – |
+| codex       | Chao2     |         5 |       22 |       61.2 |   39.2 |    31.9% |       – |
+| all sources | Chao2     |        15 |       71 |       15.0 |   56.2 |    26.5% |       – |
 
 ## Defects
 
@@ -83,7 +88,7 @@ Each source's column counts the occasions that found the defect.
 | D39 | Grid packing drops legacy span values from layout items that callers build themselves                                          | src/layout/grid-cells.ts:39 (clampSpan)                      |     6 |     1 | low      |
 | D40 | A float's first drag can fail to move it out of its seeded top-left corner                                                     | src/layout/floating.ts:499 (floatingStrategy reduce)         |     7 |     1 | medium   |
 | D41 | A measured floating panel with no preferred size is refused when dropped into a floating grid                                  | src/layout/floating.ts:470 (floatingStrategy.canAccept)      |     8 |     2 | medium   |
-| D42 | A floating panel dragged off a scrolled sticky zone fills the wrong row because dragFill ignores the scroll offset             | src/layout/floating.ts:252 (dragFill)                        |     8 |     3 | medium   |
+| D42 | A floating panel dragged off a scrolled sticky zone fills the wrong row because dragFill ignores the scroll offset             | src/layout/floating.ts:252 (dragFill)                        |     8 |     2 | medium   |
 | D43 | Switching to fill snapping leaves the old corner anchors active in rectOf                                                      | src/layout/floating.ts:198 (rectOf)                          |     8 |     1 | low      |
 | D44 | A forwarded fast preview is given the already-reordered children as its current order                                          | src/layout/forward.ts:331 (forwardPreview)                   |     8 |     1 | medium   |
 | D45 | Floating move handles check the resize lock instead of the move lock                                                           | src/layout/floating.ts:428 (floatingStrategy)                |     9 |     1 | medium   |
@@ -91,3 +96,25 @@ Each source's column counts the occasions that found the defect.
 | D47 | When two children tie in a compact grid and the later one is pinned, the earlier child can be dropped                          | src/layout/grid/cells.ts:146 (compactCells)                  |     9 |     1 | medium   |
 | D48 | A null fast preview from a wrapped strategy can suppress a valid incoming preview                                              | src/layout/forward.ts:393 (forwardPreview)                   |    10 |     1 | medium   |
 | D49 | Grid reorder previews keep a cell supplied through legacy meta when they should drop it                                        | src/layout/grid/drop.ts:26 (projectGridDrop)                 |    10 |     1 | medium   |
+| D50 | A free floating window being dragged does not detect a sticky pane that has scrolled into view                                 | src/layout/floating.ts:251 (dragFill)                        |    11 |     4 | medium   |
+| D51 | A pane-anchored float loses its position when the anchoring pane disappears                                                    | src/layout/floating.ts:183 (resolveOrigin)                   |    11 |     1 | low      |
+| D52 | Whether a float drop is admitted depends on whether the wrapped tiler implements its own admission check                       | src/layout/floating.ts:500 (floatingStrategy)                |    11 |     1 | medium   |
+| D53 | The grid's cell-fit refusal is also applied to floating children, so valid float drops are refused                             | src/layout/floating.ts:519 (floatingStrategy)                |    11 |     1 | medium   |
+| D54 | Forwarded affordance dispatch is given hidden slots computed in the wrong coordinate frame                                     | src/layout/forward.ts:226 (forwardInner)                     |    11 |     5 | medium   |
+| D55 | Forwarded fast previews keep hidden slots indexed against the order from before the drop                                       | src/layout/forward.ts:392 (forwardPreview)                   |    11 |     5 | medium   |
+| D56 | A forwarded fast preview overwrites a strategy state that is validly null                                                      | src/layout/forward.ts:353 (forwardPreview)                   |    11 |     3 | medium   |
+| D57 | A seam from the tiled grid intercepts clicks inside the first floating window                                                  | src/layout/floating.ts:409 (compose)                         |    11 |     3 | medium   |
+| D58 | A float whose natural measurement is zero is hidden even though it has a usable preferred size                                 | src/layout/floating.ts:151 (sizeOf)                          |    12 |     2 | medium   |
+| D59 | An inner strategy cannot hand a wrapped fast preview back to the host for default handling                                     | src/layout/forward.ts:387 (forwardPreview)                   |    12 |     1 | medium   |
+| D60 | Fill mode ignores the documented default anchor for newly placed floats                                                        | src/layout/floating.ts:201 (rectOf)                          |    12 |     1 | low      |
+| D61 | Forwarded arrival hooks write nested strategy config at the top level instead of at their nesting level                        | src/layout/forward.ts:260 (forwardInner)                     |    12 |     1 | low      |
+| D62 | A float dragged onto a scrolled sticky pane fills the row beneath it                                                           | src/layout/floating.ts:252 (dragFill)                        |    13 |     2 | medium   |
+| D63 | Repeated arrow presses past a filled pane at the container edge make the float alternate between full and free size            | src/layout/floating.ts:263 (dragFill)                        |    13 |     1 | medium   |
+| D64 | Nested floating and desktop grids lose the drop policy during cell hit testing                                                 | src/layout/forward.ts:298 (forwardInner cellAt)              |    13 |     1 | medium   |
+| D65 | A wrapped fast preview can reject a reorder that its fallback layout visibly performs                                          | src/layout/forward.ts:395 (forwardPreview)                   |    13 |     3 | medium   |
+| D66 | Floating passes tiled previews an insertion index that still counts floats                                                     | src/layout/floating.ts:393 (compose)                         |    13 |     1 | low      |
+| D67 | A second forwarded config write can erase an update made by a synchronous listener                                             | src/layout/forward.ts:216 (forwardInner dispatchAffordance)  |    13 |     1 | low      |
+| D68 | Wrapping a cursor-driven fast preview turns it into an append instead of an insert at the cursor                               | src/layout/forward.ts:379 (forwardPreview)                   |    14 |     1 | medium   |
+| D69 | Corner-snapped floating windows do not follow their frozen pane when the container scrolls                                     | src/layout/floating.ts:434 (compose)                         |    14 |     1 | medium   |
+| D70 | Dragging a window out of a fill zone that sits below the fold can move the window offscreen                                    | src/layout/floating.ts:268 (dragFill)                        |    15 |     1 | medium   |
+| D71 | Forwarding an index preview erases the dragged incumbent's original cell before the inner fast-preview hook runs               | src/layout/forward.ts:369 (forwardPreview)                   |    15 |     1 | low      |
