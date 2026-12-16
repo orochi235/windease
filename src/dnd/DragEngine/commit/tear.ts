@@ -102,6 +102,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
         measured: readonly (Size | undefined)[];
         collapsed: readonly (number | undefined)[];
         size: Size | undefined;
+        fallback: Size | undefined;
       }
     | undefined;
 
@@ -117,8 +118,9 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     }
     const frame = layoutFrame(world.dropTargets.get(stackId));
     const strategy = world.getStrategy?.(container.strategyId);
+    let fallback: Size | undefined;
     if (frame && strategy) {
-      const extent = frame.container;
+      const extent = { ...frame.container };
       const children = store
         .getChildrenTruth(stackId)
         .filter((child) => child.lifecycle.state === 'visible');
@@ -155,7 +157,8 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
           state: containerStateFor(store, stackId, strategy, { items, options: config }),
           options: config,
         });
-        const body = placements.get(draggingId) ?? placements.values().next().value;
+        const body = placements.get(draggingId);
+        const alternate = placements.values().next().value;
         previous = {
           container,
           extent,
@@ -165,14 +168,19 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
           measured: measured.map((size) => size && { ...size }),
           collapsed: collapsed.map((held) => held?.extent),
           size: body && body.w > 0 && body.h > 0 ? { w: body.w, h: body.h } : undefined,
+          fallback:
+            alternate && alternate.w > 0 && alternate.h > 0
+              ? { w: alternate.w, h: alternate.h }
+              : undefined,
         };
       }
       if (previous.size) return previous.size;
+      fallback = previous.fallback;
     }
     if (source?.hints?.sizing) {
       const measured = world.naturalSizeOf?.(stackId, draggingId);
       if (measured && measured.w > 0 && measured.h > 0) return measured;
     }
-    return undefined;
+    return fallback;
   };
 }

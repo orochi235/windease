@@ -1,3 +1,4 @@
+import { insertionDissolvesTarget } from '../../../drop-departure.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
 import { dockPlacementFor, dockPreferredSize, floatPlacementFor } from '../../../tear.js';
 import { trace } from '../../../trace.js';
@@ -45,10 +46,17 @@ export function checkAccept(
   if (specialized && !sameParentCell && orderControls.has(parentId)) return false;
   if (intent?.kind === 'stack' || intent?.kind === 'split') {
     const parent = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
-    if (parent === undefined) return false;
+    if (parent === undefined || (parent !== hoveredId && !isWithin(world, parent, hoveredId))) {
+      traceReject(world.rejectTraces, hoveredId, 'structural drop target left the hovered branch');
+      return false;
+    }
     targetId = parent;
   }
   if (intent && !checkIntent(world, targetId, draggingId, intent)) return false;
+  if ((tear || intent?.kind === 'cell') && insertionDissolvesTarget(store, targetId, draggingId)) {
+    traceReject(world.rejectTraces, targetId, 'departure would dissolve the destination');
+    return false;
+  }
   if (
     orderControls.size > 0 &&
     controlsDeparture(store, draggingId, targetId, (id) => orderControls.has(id))
