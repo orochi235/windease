@@ -27,6 +27,23 @@ describe('grid cell capacity', () => {
     expect([...out.placements.keys()]).toEqual(['pin']);
   });
 
+  it.each([undefined, 'up'])(
+    'admits the earlier flowing pin before a later occupied cell at the count cap (%s)',
+    (compact) => {
+      const earlier = { id: 'flow', placement: { pinned: 0 } };
+      for (const pin of [undefined, 1]) {
+        const out = gridStrategy.layout({
+          items: [earlier, cell('celled', pin)],
+          container,
+          options: { cols: 2, maxItems: 1, compact },
+          state: undefined,
+        });
+        expect([...out.placements.keys()]).toEqual(['flow']);
+        expect(out.unplaced).toEqual(['celled']);
+      }
+    },
+  );
+
   it('reuses a reserved capacity slot when the flowing pin cannot fit', () => {
     const out = gridStrategy.layout({
       items: [

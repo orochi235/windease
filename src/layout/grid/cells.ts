@@ -96,13 +96,28 @@ export function reserveCells(
     if (at) placed.set(item.id, { ...at, ...span });
   };
   if (compact) {
-    // Pins win a count limit. When every item can enter, the compacting
-    // skyline resolves cell ties in the actual child order.
     const prioritizePins = childOrder !== order && itemCap < order.length;
-    compactCells(packer, childOrder, itemCap, placed, prioritizePins, displace);
+    const pins = prioritizePins
+      ? order.filter((item) => {
+          const cell = explicitCell(item);
+          return isPinned(item) && (!cell || cell.col < cols);
+        })
+      : [];
+    const flowSlots = pins.slice(0, itemCap).filter((item) => !explicitCell(item)).length;
+    compactCells(packer, childOrder, itemCap - flowSlots, placed, prioritizePins, displace);
+    if (flowSlots > 0) {
+      for (const item of pins) {
+        if (placed.size >= itemCap) break;
+        placeFlow(item);
+      }
+      // If a reserved flow slot could not fit, return it to the compact queue.
+      if (placed.size < itemCap) {
+        compactCells(packer, childOrder, itemCap, placed, prioritizePins, displace);
+      }
+    }
   } else if (childOrder !== order) {
-    // Settle the cell owners in child order before deciding which ones the
-    // capacity budget admits. Keep slots for pins that will be placed by flow.
+    // Settle ownership of explicit cells in child order. Among feasible pins,
+    // reserve the count budget in order before giving anyone a physical slot.
     const reservations = new Map<string, ReservedCell>();
     const probe = new CellPacker(cols, rowCap);
     for (const item of childOrder) {
@@ -111,19 +126,30 @@ export function reserveCells(
     }
     const pins = order.filter(
       (item) => isPinned(item) && (!explicitCell(item) || reservations.has(item.id)),
-    ).length;
-    let pinsLeft = pins;
+    );
+    const selected = new Set(pins.slice(0, itemCap).map(({ id }) => id));
+    const flowSlots = [...selected].filter((id) => !reservations.has(id)).length;
+    const reserveBlock = (item: LayoutItem, block: ReservedCell) => {
+      if (packer.reserve(block.col, block.row, block.cols, block.rows)) placed.set(item.id, block);
+    };
     for (const item of order) {
       if (placed.size >= itemCap) break;
       const block = reservations.get(item.id);
       if (!block) continue;
-      if (isPinned(item)) pinsLeft--;
-      else if (placed.size >= itemCap - pinsLeft) {
-        deferred.push({ item, block });
-        continue;
-      }
-      packer.reserve(block.col, block.row, block.cols, block.rows);
-      placed.set(item.id, block);
+      if (selected.has(item.id) || (!isPinned(item) && placed.size < itemCap - flowSlots)) {
+        reserveBlock(item, block);
+      } else if (!isPinned(item)) deferred.push({ item, block });
+    }
+    for (const item of pins) {
+      if (placed.size >= itemCap) break;
+      if (placed.has(item.id)) continue;
+      const block = reservations.get(item.id);
+      if (block) reserveBlock(item, block);
+      else placeFlow(item);
+    }
+    for (const { item, block } of deferred) {
+      if (placed.size >= itemCap) break;
+      reserveBlock(item, block);
     }
   } else {
     for (const item of order) {
@@ -132,21 +158,9 @@ export function reserveCells(
       if (at) reserveExplicit(packer, item, at, placed);
     }
   }
-  if (deferred.length > 0) {
-    for (const item of order) {
-      if (placed.size >= itemCap || !isPinned(item)) break;
-      placeFlow(item);
-    }
-    // A flowed pin can be too wide or have no free block. Give its reserved
-    // budget back to eligible explicit cells before filling with open flow.
-    for (const { item, block } of deferred) {
-      if (placed.size >= itemCap) break;
-      if (packer.reserve(block.col, block.row, block.cols, block.rows)) placed.set(item.id, block);
-    }
-  }
   for (const item of order) {
     if (placed.size >= itemCap) break;
-    if (!placed.has(item.id) && (deferred.length === 0 || !isPinned(item))) placeFlow(item);
+    if (!placed.has(item.id)) placeFlow(item);
   }
   return placed;
 }
@@ -172,7 +186,7 @@ function compactCells(
   for (let index = 0; index < order.length; index++) {
     const item = order[index] as LayoutItem;
     const at = explicitCell(item);
-    if (at && at.col < cols) celled.push({ item, ...at, index });
+    if (at && at.col < cols && !placed.has(item.id)) celled.push({ item, ...at, index });
   }
   celled.sort((a, b) => {
     const priority = prioritizePins ? Number(isPinned(b.item)) - Number(isPinned(a.item)) : 0;
@@ -180,6 +194,11 @@ function compactCells(
     return priority || a.row - b.row || drop || a.col - b.col || a.index - b.index;
   });
   const skyline = new Array<number>(cols).fill(0);
+  for (const cell of placed.values()) {
+    for (let c = cell.col; c < cell.col + cell.cols; c++) {
+      skyline[c] = Math.max(skyline[c]!, cell.row + cell.rows);
+    }
+  }
   let moved = 0;
   for (const { item, col, row } of celled) {
     if (placed.size >= itemCap) break;
@@ -187,7 +206,7 @@ function compactCells(
     let top = 0;
     for (let c = col; c < col + span.cols; c++) top = Math.max(top, skyline[c] as number);
     if (rowCap !== undefined && top + span.rows > rowCap) continue;
-    packer.reserve(col, top, span.cols, span.rows);
+    if (!packer.reserve(col, top, span.cols, span.rows)) continue;
     for (let c = col; c < col + span.cols; c++) skyline[c] = top + span.rows;
     placed.set(item.id, { col, row: top, ...span });
     if (top !== row) moved++;
