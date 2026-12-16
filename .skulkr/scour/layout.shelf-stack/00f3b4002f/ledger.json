@@ -118,6 +118,61 @@
    "at": "2026-12-15T05:54:16.704Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.49228360000000004,
+   "minutes": 3.1783333333333337,
+   "at": "2026-12-16T01:39:01.364Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.373771,
+   "minutes": 2.1410166666666663,
+   "at": "2026-12-16T01:41:11.472Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.44606710000000005,
+   "minutes": 2.33045,
+   "at": "2026-12-16T01:43:32.063Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.3415155,
+   "minutes": 1.8701333333333332,
+   "at": "2026-12-16T01:45:25.624Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4743758,
+   "minutes": 2.5590166666666665,
+   "at": "2026-12-16T01:48:01.002Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -570,11 +625,15 @@
    "confidence": "sure",
    "firstOccasion": 7,
    "sightings": [
-    7
+    7,
+    11,
+    13
    ],
    "sources": {
     "codex": [
-     7
+     7,
+     11,
+     13
     ]
    }
   },
@@ -668,12 +727,329 @@
      10
     ]
    }
+  },
+  {
+   "id": "D23",
+   "claim": "A placement owner that throws during a seam hide leaves some panes restored and the hide only partly applied",
+   "where": "src/layout/seam-bury.ts:265 (commitBury)",
+   "severity": "medium",
+   "scenario": "A row mixes controlled and uncontrolled pane placement. During resize, a controlled pane accepts the new size. When the user releases an armed hide, its onPlacementChange handler throws on the restoration request. The victim is already hidden, and any later uncontrolled siblings in the restore loop keep their dragged sizes. The transaction never rolls back, so showing the victim again can leave the row squeezed.",
+   "fix": [
+    "src/container-host/placement.ts",
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "design",
+   "cause": "interleaved placement notifications and store mutations",
+   "confidence": "sure",
+   "recurs": "D1",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "If the target is removed during a gesture, a seam reveal can show a replacement node or throw",
+   "where": "src/layout/seam-bury.ts:281 (commitReveal)",
+   "severity": "medium",
+   "scenario": "A headless host calls commitReveal for a hidden pane. Its synchronous transaction.begin subscriber unregisters that pane when the seam-show transaction opens. The callback still calls showNode with the stale id and throws an unknown-node error. If the subscriber registers a different mounted pane under the same id, the reveal shows that replacement. The original hidden pane should be revalidated after the begin event.",
+   "fix": [
+    "src/layout/seam-bury.ts"
+   ],
+   "size": "function",
+   "cause": "lifecycle validation precedes synchronous transaction listeners",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Skyline rounds a flush neighbor's edge inward, so a box that fits can be left unplaced",
+   "where": "src/layout/skyline.ts:30 (topOver)",
+   "severity": "medium",
+   "scenario": "Pack 100.1×20, 20.1×20, 79.8×100, then 120.2×20 in a 200×100 bounded bin with no gap. The first two boxes make a 20px shelf whose computed end is 120.19999999999999. The third box stands beside it. The fourth should fit flush below the short pair, but the strict segment comparison counts the tall box's full height for a subpixel rounding overlap and rejects the placement. The outer width comparison already tolerates this rounding.",
+   "fix": [
+    "src/layout/skyline.ts"
+   ],
+   "size": "line",
+   "cause": "exact segment boundary comparison amid tolerant fit checks",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Headless frozen-band clipping hides parts of a seam that have nothing covering them",
+   "where": "src/layout/sticky.ts:53 (frozenBands)",
+   "severity": "medium",
+   "scenario": "Freeze the x position of the first and last row's labels in a three-row grid, leaving the middle row's label unfrozen. Scroll until the frozen labels overlap a vertical track seam. The documented frozenBands and clipUnderBand combination treats the middle row as covered and can reduce the seam to zero height, while React keeps the exposed middle stretch by clipping against each label separately.",
+   "fix": [
+    "src/index.ts",
+    "README.md"
+   ],
+   "size": "design",
+   "cause": "axis-aligned bounding box fills gaps between sticky panes",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "On a seam hide, a sibling that replaced a pane during the gesture is given that pane's captured size",
+   "where": "src/layout/seam-bury.ts:246 (commitBury)",
+   "severity": "medium",
+   "scenario": "A host's seam-hide transaction.begin subscriber replaces a resized sibling with a new panel under the same ID and parent. The restore patch was prepared for the original sibling, but commitBury records identities after the subscriber runs. It accepts the new lifecycle as the one to restore and overwrites the replacement panel's declared size with the old sibling's pre-drag size.",
+   "fix": [
+    "src/layout/seam-bury.ts"
+   ],
+   "size": "design",
+   "cause": "restore identities captured after transaction.begin",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "A stack reports a focusable child even when its tabs take up the whole body",
+   "where": "src/layout/stack.ts:127 (shownChildren)",
+   "severity": "low",
+   "scenario": "A host querying shownChildren passes a 240×72 viewport and three visible tabs with tabs set to stacked and tabSize set to 24. The hook reports the active panel as eligible for focus. The layout gives it a zero-height body, which the store's viewport-based focus projection excludes. The strategy can answer consistently when the caller supplies the viewport.",
+   "fix": [
+    "src/layout/stack.ts"
+   ],
+   "size": "function",
+   "cause": "visibility query ignores supplied viewport and tab geometry",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Rejected wide skyline items repeatedly rescan the same outline",
+   "where": "src/layout/skyline.ts:63 (lowestSpot)",
+   "severity": "medium",
+   "scenario": "Pack a bounded 1,000px-square atlas with 1,000 one-pixel-wide sprites of heights 1,000 through 1 in descending order, then try 1,000 sprites sized 500×1,000. The first pass leaves 1,000 distinct positive-height segments. Every later sprite has no possible fit, yet each tries about 500 starts and scans about 500 segments per start, for roughly 250 million segment visits on every layout. A bounded scan can discard candidates above the available ceiling immediately, and the window maxima can be computed without rescanning the same spans.",
+   "size": "function",
+   "cause": "quadratic range scans per candidate item on an unchanged skyline",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Shelf visibility reports sprites smaller than the focusable extent",
+   "where": "src/layout/shelf.ts:57 (shelfStrategy.shownChildren)",
+   "severity": "low",
+   "scenario": "An image gallery lays out at half-pixel CSS sizes, including a 0.5px-wide thumbnail. Given the viewport, the shelf visibility hook returns its ID because it was packed. The focus layout projection excludes the same placement because its width is below the one-pixel navigation minimum.",
+   "size": "line",
+   "cause": "visibility checks placement membership without its extent",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Split preview keeps a floating placement that the committed drop clears, so the preview and the committed layout differ",
+   "where": "src/layout/split-preview.ts:27 (splitPreviewPlacements)",
+   "severity": "medium",
+   "scenario": "Drop onto a floating pane to split it, with a placement-sensitive strip implementation registered for new split groups, such as a strip wrapped in `floatingStrategy`. Preview strips the old size, share, cell and pin but hands the new group's strategy the target's old `floating: true`. It previews that child in the floating layer. The committed wrap transfers the float slot to the parent group and clears the child's float keys, making the child tile in the new group.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "prospective child placement omits the docking cleanup",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A seam hide can leave keyboard focus on a pane that it restores to zero width",
+   "where": "src/layout/seam-bury.ts:259 (commitBury)",
+   "severity": "medium",
+   "scenario": "In a 300px horizontal strip with neighbor resizing and overshoot set to hide, start with fixed widths A=200, B=0 and C=100. Focus A, whose minimum is 80px. Drag the seam between A and B to A's floor and release after arming the hide. Hiding A runs focus succession while B still has its temporary 120px width, so the store focuses B. Restoration then puts B back at zero, with focus still there. Succession should choose C from the final layout.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/store/focus/succession.ts"
+   ],
+   "size": "design",
+   "cause": "hide triggers focus succession before restoring the row",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A seam reveal shows a pane that a callback moved out of the seam during transaction.begin, because the target is not rechecked after begin",
+   "where": "src/layout/seam-bury.ts:283 (commitReveal)",
+   "severity": "low",
+   "scenario": "A transaction.begin listener moves the hidden pane from the fold seam's strip into another container during seam-show. The preflight saw a hidden pane in the original strip, but the callback shows it in the new container. A listener that unregisters it instead can make showNode throw for the missing ID.",
+   "size": "function",
+   "cause": "target identity, parent and lifecycle checked only before synchronous transaction observers",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "A seam hide still commits after its parent's arrangement becomes locked during the gesture",
+   "where": "src/layout/seam-bury.ts:239 (commitBury)",
+   "severity": "medium",
+   "scenario": "An armed strip seam passes the gesture's arrange check on release. A transaction.begin observer sets lock.arrange on the strip before seam-hide runs. The callback rechecks the pane's hide and resize locks and proceeds to hide it and restore sizes. The handle should lose permission when the parent locks before the first gesture mutation.",
+   "size": "function",
+   "cause": "transaction callback omits the parent's arrange guard",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "src/layout/seam-bury.ts"
+   ]
+  },
+  {
+   "id": "D35",
+   "claim": "Split preview keeps the target pane's collapse extent from the outer parent, which the committed split does not give it, so the preview and the committed layout differ",
+   "where": "src/layout/split-preview.ts:36 (splitPreviewPlacements)",
+   "severity": "medium",
+   "scenario": "A collapse policy keeps an empty group at 40px while it is a direct child of a particular toolbar and leaves it open elsewhere. Split onto that group. The target's preview item carries the toolbar's 40px collapse result into the prospective inner strip, where it takes precedence over strip sizing. After the drop the target is under the new split group and the same policy no longer collapses it, so the two panes divide the slot differently.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/dnd/structuralDrop.ts"
+   ],
+   "size": "design",
+   "cause": "prospective layout copies a parent-dependent result from the old layout item",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 768,
- "reviewAt": "90031be13f822965ef624037b1d6115fbb6f8970",
+ "reviewAt": "383f94f39678933929e2691019dedce61472e220",
  "fixMoves": [
   {
    "run": 31,
@@ -708,6 +1084,13 @@
    "after": 10,
    "from": "e3a8c2d4fe6197ce3222cabc05d7034f44783120",
    "to": "90031be13f822965ef624037b1d6115fbb6f8970",
+   "changed": true
+  },
+  {
+   "run": 197,
+   "after": 10,
+   "from": "90031be13f822965ef624037b1d6115fbb6f8970",
+   "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
    "changed": true
   }
  ],
@@ -747,6 +1130,14 @@
    "from": "ed5c61ec1bf2593fe154574eb3e4d1a35e20e7b2",
    "to": "e3a8c2d4fe6197ce3222cabc05d7034f44783120",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 10,
+   "from": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "to": "383f94f39678933929e2691019dedce61472e220",
+   "kept": 0.993
   }
  ]
 }

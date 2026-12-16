@@ -326,6 +326,83 @@
    "at": "2026-12-15T11:27:31.187Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.32812949999999996,
+   "minutes": 1.47845,
+   "at": "2026-12-16T00:13:36.856Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.4830079,
+   "minutes": 2.3800166666666667,
+   "at": "2026-12-16T00:16:01.354Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.349719,
+   "minutes": 1.5696833333333333,
+   "at": "2026-12-16T00:17:37.360Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.4697762,
+   "minutes": 2.261633333333333,
+   "at": "2026-12-16T00:19:53.935Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.4023854,
+   "minutes": 1.7395,
+   "at": "2026-12-16T00:21:40.410Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.34490889999999996,
+   "minutes": 1.7305333333333333,
+   "at": "2026-12-16T00:23:25.268Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.4394399,
+   "minutes": 2.3137666666666665,
+   "at": "2026-12-16T00:25:45.706Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -2836,12 +2913,311 @@
      29
     ]
    }
+  },
+  {
+   "id": "D105",
+   "claim": "Duplicate nested layouts can mark a pane that is visibly placed as unplaced in published geometry",
+   "where": "src/react/focus/usePublishGeometry.ts:255 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Mount narrow and wide views of the same nested strip under a GeometryProvider, with overflow that unplaces a pane only in the narrow view. The wide view publishes its rect, but both non-root publishers unconditionally claim the container's unplaced entry. If the narrow view publishes last, useGeometrySource.isPlaced returns false for the pane even though its visible rect is in the registry. Root duplicates already gate both publications on ownership of the live origin.",
+   "fix": [
+    "src/react/focus/useGeometrySource.ts"
+   ],
+   "size": "design",
+   "cause": "nested rect and unplaced publications have independent ownership",
+   "confidence": "sure",
+   "recurs": "D92",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "A measured flow grid loses its named grid areas because inheritedLayout does not carry them into the measurement wrapper",
+   "where": "src/react/measure.tsx:5 (inheritedLayout)",
+   "severity": "medium",
+   "scenario": "Put a flow Zone in a vertical strip with hints.sizing.h set to content. Use CSS grid-template-areas on the Zone and grid-area on its child panels. Measurement turns the inner wrapper into the grid that actually lays out the panels. It inherits the track dimensions but not grid-template-areas, so the panels' named areas resolve against a different grid and can create implicit tracks. The pane positions and measured height should reflect the declared areas.",
+   "size": "line",
+   "cause": "measurement grid omits grid-template-areas",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    32,
+    35,
+    36
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31,
+     32,
+     35,
+     36
+    ]
+   },
+   "fix": [
+    "src/react/measure.tsx"
+   ]
+  },
+  {
+   "id": "D107",
+   "claim": "A nested layout does not hear scroll events inside a descendant shadow root, so its published focus geometry goes stale",
+   "where": "src/react/focus/usePublishGeometry.ts:128 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "A placed root renders a group whose chrome portals a nested Container into a custom element's shadow root. Inside the nested Container, a relative overflow wrapper scrolls its pane slots without a scrollRef, as supported for intervening scrollers in Container.root-origin.test.tsx. The nested publisher registers a measurement but no scroll listener. The root listens only on the window and the shadow roots enclosing its own shell, and the inner scroll event does not cross its shadow boundary. Published child rects keep their old positions until something else refreshes the registry.",
+   "size": "function",
+   "cause": "scroll listeners cover only the root publisher's ancestor chain",
+   "confidence": "sure",
+   "recurs": "D99",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    34,
+    35
+   ],
+   "sources": {
+    "codex": [
+     30,
+     34,
+     35
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "A nested duplicate renderer can publish child geometry from the view that lost root ownership",
+   "where": "src/react/focus/usePublishGeometry.ts:255 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Mount two placed views of one store root side by side under one GeometryProvider, with a nested container visible in both. The second root owns the published root and immediate child rects. Change the first view's nested viewport or shell padding. Its nested publisher can overwrite the leaf rects and unplaced list even though its root lost ownership. It composes the first view's local geometry with the second view's published slot origin, so navigation can target an area or pane that the owning view does not show there.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/focus/useGeometrySource.ts"
+   ],
+   "size": "design",
+   "cause": "ownership checked only at roots",
+   "confidence": "sure",
+   "recurs": "D90",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    34
+   ],
+   "sources": {
+    "codex": [
+     31,
+     34
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "Published geometry subtracts an ancestor's scroll offset twice across a shadow boundary",
+   "where": "src/react/focus/usePublishGeometry.ts:271 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Give a Container a scrollRef to an outer scrolling element and portal the layout into a shadow root hosted inside that scroller. After scrolling down 40 px at scale 1, the layout element's bounding rect already moves up 40 px. Element.contains does not cross the shadow boundary, so the publisher subtracts the same 40 px again. Directional navigation refreshes and still compares a pane 40 px above where it is drawn.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "function",
+   "cause": "light-DOM containment used for a composed ancestor",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    32,
+    33,
+    36
+   ],
+   "sources": {
+    "codex": [
+     31,
+     32,
+     33,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "Placement geometry leaves out scroll offsets of slots inside a shadow root",
+   "where": "src/react/focus/usePublishGeometry.ts:53 (scrolledSlots)",
+   "severity": "medium",
+   "scenario": "A declarative Zone renders a child through a React portal into a web component's shadow root. The portal target is a scrolling positioned wrapper, and the child's absolute placement box is positioned against it. Scrolling this wrapper moves the slot without changing the strategy rect. A geometry refresh still reports the original position because the scan never enters the host's shadow root to find the placement box.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "function",
+   "cause": "slot discovery traverses only light DOM",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    33,
+    36
+   ],
+   "sources": {
+    "codex": [
+     31,
+     33,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "Page scroll leaves descendants that are measured on their own at stale document coordinates",
+   "where": "src/react/focus/usePublishGeometry.ts:157 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "A placed root contains a flow container with a fixed-position descendant, such as a floating tool pane. Scrolling the document leaves that pane stationary on screen but changes its document coordinates. The Document scroll target passes neither relationship check, so only the placing root republishes. Its ordinary document-space slots are unchanged and the flow publisher receives no refresh, leaving the old rect available through useGeometrySource until another trigger refreshes it.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "function",
+   "cause": "page scroll excluded from descendant refresh",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    36
+   ],
+   "sources": {
+    "codex": [
+     31,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "A measured flex-row pane can keep its fallback width after its text is measured",
+   "where": "src/react/measure.tsx:21 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "Put a CSS-flow Zone with display flex and row direction in a horizontal strip, request content sizing on width, and render a label with normal word wrapping whose unwrapped width exceeds the fallback pane width. The wrapper becomes a shrinkable flex item. The observer temporarily sets its width to max-content, but flex layout still shrinks the wrapper to the current pane width. The strip receives the width it already assigned instead of the label's unwrapped width.",
+   "fix": [
+    "src/react/measure.tsx",
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "flex shrink stays enabled during intrinsic width measurement",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "A separately rendered member keeps stale published geometry when its wrapper scrolls",
+   "where": "src/react/focus/usePublishGeometry.ts:130 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Render a member Zone with an explicit parentId inside an ordinary overflow wrapper, as a React sibling of its store parent's view. Its children initially publish from the member Zone's measured shell. Scrolling the wrapper moves that shell without resizing or rerendering it. The member has no scroll listener, and the store root's listener sees the wrapper as neither an ancestor nor a descendant, so it refreshes only its own publisher. Geometry consumers keep the member's old child coordinates until another refresh occurs.",
+   "size": "function",
+   "cause": "scroll observation assumes DOM nesting follows store membership",
+   "confidence": "sure",
+   "recurs": "D103",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "A measured flow grid puts all of its content into the first grid cell",
+   "where": "src/react/measure.tsx:63 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "Put a content-height Zone inside a placed strip and arrange the Zone's children with `display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))` → the shell makes the measurement div its only grid item and auto-places it in the first column. The measurement div then applies the same two-column template inside that single column, so the visible children use half the intended grid width and wrapped text can report the wrong height.",
+   "fix": [
+    "src/react/presets/shell/PresetShell.tsx"
+   ],
+   "size": "design",
+   "cause": "the shell and its measurement child both establish the grid",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    34,
+    36
+   ],
+   "sources": {
+    "codex": [
+     33,
+     34,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "A flex-column pane can report the height it was given as its natural height",
+   "where": "src/react/measure.tsx:21 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "Give a flow Panel `display: flex; flex-direction: column` and `hints.sizing.h: 'content'` inside a vertical strip. Give the panel 240px through `placement.size.h` while its content only needs 80px, then clear that placement size → the measurement div grows to fill the 240px flex column, so the strip reads 240px as the content height and keeps the pane there after the override is cleared. It should return to its intrinsic height.",
+   "fix": [
+    "src/react/measure.tsx"
+   ],
+   "size": "function",
+   "cause": "flex growth feeds the assigned height back into the measurement",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    34,
+    35
+   ],
+   "sources": {
+    "codex": [
+     33,
+     34,
+     35
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "A duplicate container hidden with CSS can publish geometry that replaces the visible view's geometry",
+   "where": "src/react/focus/usePublishGeometry.ts:234 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Mount two Container views of one root under the same GeometryProvider and hide the second via a responsive CSS class using `display: none`. The second view still has a DOM ref and a visible store node, so its zero border box can overwrite the visible root's rect. It then owns publication for the children and can report phantom placements or remove the visible view's child geometry. The visible view's next refresh preserves the hidden view's ownership because its own measured rect has not changed.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "function",
+   "cause": "root ownership accepts a shell without a rendered box",
+   "confidence": "sure",
+   "recurs": "D90",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1571,
- "reviewAt": "7a362c907a917450c0a3429c195fb538ccb3824f",
+ "reviewAt": "7220fe723cb7dd970739ec597e79d694d3bc2454",
  "fixMoves": [
   {
    "run": 4,
@@ -2912,6 +3288,13 @@
    "from": "0837f22383065a40e4e65fa70bbd57bc6d242dd5",
    "to": "f1abe4ee8a9b6c8f4dc32fe3de2ec88add2a1746",
    "changed": true
+  },
+  {
+   "run": 207,
+   "after": 29,
+   "from": "7a362c907a917450c0a3429c195fb538ccb3824f",
+   "to": "474b35fbadd38546083179c957c2d262925f41a5",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2932,6 +3315,14 @@
    "from": "f1abe4ee8a9b6c8f4dc32fe3de2ec88add2a1746",
    "to": "7a362c907a917450c0a3429c195fb538ccb3824f",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 29,
+   "from": "474b35fbadd38546083179c957c2d262925f41a5",
+   "to": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+   "kept": 0.968
   }
  ]
 }
