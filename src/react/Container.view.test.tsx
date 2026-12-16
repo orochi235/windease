@@ -705,6 +705,27 @@ describe('seams under a view', () => {
   });
 });
 
+it('puts authored grid area and flex order on the fitted Container frame', () => {
+  const store = new Store();
+  store.registerNode(createNode({ id: ZONE, container: { strategyId: 'strip', config: {} } }));
+  const { container } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <Container
+          parentId={ZONE}
+          fit="contain"
+          viewport={{ w: 400, h: 100 }}
+          style={{ gridArea: 'editor', order: 3 }}
+        />
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const box = container.querySelector<HTMLElement>('[data-node-container="z"]')!;
+  expect(box.parentElement?.style).toMatchObject({ gridArea: 'editor', order: '3' });
+  expect(box.style.gridArea).toBe('');
+  expect(box.style.order).toBe('');
+});
+
 describe('<Zone view>', () => {
   it('applies the same transform to the zone box', () => {
     const store = new Store();

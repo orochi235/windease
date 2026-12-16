@@ -51,7 +51,7 @@ import { type LayoutInfo, LayoutScope, useLayoutContext } from './LayoutContext.
 import { MeasuredContent } from './measure.js';
 import { type Chrome, NodeRenderer, resolveChrome } from './NodeRenderer.js';
 import { ParentScope } from './ParentContext.js';
-import { useStore } from './Provider.js';
+import { Context, useStore } from './Provider.js';
 import { presetPlacedPaint } from './presets/shell/SplitPreview.js';
 import { ResizeGestureContext } from './resize-gesture.js';
 import {
@@ -314,9 +314,8 @@ function DeclarativeContainer({
   className,
   style,
 }: DeclarativeContainerProps) {
-  const children = useChildren(parentId);
-  const config = useNode(parentId)?.container?.config;
-  const flowDepth = flowPaintDepth(children, readRaiseConfig(config) !== undefined);
+  const store = useContext(Context);
+  const content = <ParentScope parentId={parentId}>{childrenProp}</ParentScope>;
   const containerStyle: CSSProperties = viewport
     ? { ...CONTAINER_BASE, width: viewport.w, height: viewport.h, ...style }
     : { ...CONTAINER_BASE, width: '100%', height: '100%', ...style };
@@ -327,16 +326,26 @@ function DeclarativeContainer({
       data-node-container={parentId}
       data-node-container-root=""
     >
-      <LayoutScope
-        value={{
-          ...DECLARATIVE_LAYOUT,
-          containerId: parentId,
-          ...(flowDepth ? { flowDepth } : {}),
-        }}
-      >
-        <ParentScope parentId={parentId}>{childrenProp}</ParentScope>
-      </LayoutScope>
+      {store ? (
+        <DeclarativePaint parentId={parentId}>{content}</DeclarativePaint>
+      ) : (
+        <LayoutScope value={{ ...DECLARATIVE_LAYOUT, containerId: parentId }}>
+          {content}
+        </LayoutScope>
+      )}
     </div>
+  );
+}
+
+function DeclarativePaint({ parentId, children }: { parentId: NodeId; children: ReactNode }) {
+  const config = useNode(parentId)?.container?.config;
+  const flowDepth = flowPaintDepth(useChildren(parentId), readRaiseConfig(config) !== undefined);
+  return (
+    <LayoutScope
+      value={{ ...DECLARATIVE_LAYOUT, containerId: parentId, ...(flowDepth ? { flowDepth } : {}) }}
+    >
+      {children}
+    </LayoutScope>
   );
 }
 
