@@ -1,0 +1,247 @@
+{
+ "run": 266,
+ "areas": [
+  {
+   "area": "stories.zones-stack",
+   "ledgerCommit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "601b1605acb613edee4a2db2072e19c1afe22953",
+     "defects": [
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Pages.stories.tsx"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Pages.stories.tsx"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Pages.stories.tsx"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Pages.stories.tsx"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Pages.stories.tsx"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/pack.css"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/pack.css"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/pack.css"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/pages.css"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/pages.css"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/pages.css"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Playground.stories.tsx"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/playground.css",
+        "src/react/stories/Playground.stories.tsx"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": true,
+       "files": [
+        "src/react/stories/Playground.stories.tsx"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "e2e/pack.spec.ts"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/parallel-zones-dnd.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] (scour): fixed d5e725c0b0 (guided)",
+       "sha": "d5e725c0b0"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] (scour): fixed d5e725c0b0 (guided)",
+       "sha": "d5e725c0b0"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] (scour): fixed d5e725c0b0 (guided)",
+       "sha": "d5e725c0b0"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] (scour): fixed d5e725c0b0 (guided)",
+       "sha": "d5e725c0b0"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] (scour): fixed d5e725c0b0 (guided)",
+       "sha": "d5e725c0b0"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] (scour): fixed 91dd821cfc (guided)",
+       "sha": "91dd821cfc"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] (scour): fixed 91dd821cfc (guided)",
+       "sha": "91dd821cfc"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] (scour): fixed 91dd821cfc (guided)",
+       "sha": "91dd821cfc"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] (scour): fixed eadbe16df0 (guided)",
+       "sha": "eadbe16df0"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] (scour): fixed eadbe16df0 (guided)",
+       "sha": "eadbe16df0"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] (scour): fixed eadbe16df0 (guided)",
+       "sha": "eadbe16df0"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] (scour): fixed c6408c4be6 (guided)",
+       "sha": "c6408c4be6"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] (scour): fixed c6408c4be6 (guided)",
+       "sha": "c6408c4be6"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] (scour): fixed c6408c4be6 (guided)",
+       "sha": "c6408c4be6"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] (scour): fixed 91dd821cfc (guided)",
+       "sha": "91dd821cfc"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] (scour): fixed eadbe16df0 (guided)",
+       "sha": "eadbe16df0"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour266-stories.zones-stack-b1",
+     "verify": {
+      "ok": true,
+      "files": 13,
+      "tip": "e6bd2f60a9930e1e2953d0a2d7802e57cbb83bfd"
+     },
+     "repairs": 0,
+     "costUsd": 0.13423420000000003,
+     "minutes": 9.450933333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "601b1605acb613edee4a2db2072e19c1afe22953",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-16T04:12:23.246Z"
+}

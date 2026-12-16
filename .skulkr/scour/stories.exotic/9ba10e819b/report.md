@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.exotic` (7 files, 1320 lines) at the
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.35, or 40 occasions have run.
-Stopped: D35 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.18. `skulkr scour report stories.exotic` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.18. `skulkr scour report stories.exotic` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -36,7 +36,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       22 |       35.5 |   13.5 |    29.5% |       – |
 | all sources | Chao2     |        13 |       52 |       13.0 |   63.4 |    32.5% |       – |
 
 ## Defects

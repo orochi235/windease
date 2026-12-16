@@ -1,7 +1,7 @@
 .pack-demo {
   max-height: 640px;
   overflow: auto;
-  padding-bottom: 2em;
+  padding-bottom: 4em;
 }
 
 .pack-demo__viewport {
@@ -12,7 +12,7 @@
   position: absolute;
   z-index: 2;
   inset: 0;
-  outline: 1px dashed currentColor;
+  outline: 1px dotted currentColor;
   pointer-events: none;
   content: "";
 }
@@ -28,23 +28,29 @@
   white-space: nowrap;
 }
 
-.pack-demo__readout {
+.pack-demo__readout,
+.pack-demo__status {
   position: absolute;
   left: 0;
   margin: 0.25em 0 0;
   white-space: nowrap;
 }
 
+.pack-demo__status p {
+  margin: 0 0 0.25em;
+}
+
 .pack-demo__turned {
   position: absolute;
   z-index: 1;
   padding: 0 0.25em;
+  transform: translateX(-100%);
   pointer-events: none;
 }
 
 .pack-demo__pocket {
   position: absolute;
-  z-index: 0;
+  z-index: 1;
   border: 1px dashed currentColor;
   border-radius: 4px;
   opacity: 0.55;

@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.presets-hooks` (5 files, 1571 lines) a
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.15. `skulkr scour report react.presets-hooks` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
+Stopped: D106 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.18. `skulkr scour report react.presets-hooks` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -44,6 +44,13 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  27 | codex  |        2 |   1 |      100 |  48 |  27 |      141.1 |   41.1 |    25.3% | $0.33 |    $0.12 |     1.5 |
 |  28 | codex  |        5 |   2 |      102 |  50 |  26 |      148.4 |   46.4 |    25.7% | $0.44 |    $0.12 |     2.4 |
 |  29 | codex  |        3 |   2 |      104 |  52 |  26 |      154.2 |   50.2 |    26.4% | $0.41 |    $0.12 |     2.1 |
+|  30 | codex  |        3 |   3 |      107 |  55 |  26 |      163.2 |   56.2 |    27.6% | $0.33 |    $0.12 |     1.5 |
+|  31 | codex  |        6 |   5 |      112 |  59 |  27 |      174.4 |   62.4 |    28.8% | $0.48 |    $0.12 |     2.4 |
+|  32 | codex  |        3 |   1 |      113 |  59 |  27 |      175.4 |   62.4 |    28.4% | $0.35 |    $0.12 |     1.6 |
+|  33 | codex  |        5 |   3 |      116 |  61 |  27 |      182.8 |   66.8 |    28.7% | $0.47 |    $0.12 |     2.3 |
+|  34 | codex  |        4 |   0 |      116 |  57 |  31 |      166.9 |   50.9 |    26.2% | $0.40 |    $0.12 |     1.7 |
+|  35 | codex  |        3 |   0 |      116 |  57 |  29 |      170.4 |   54.4 |    25.9% | $0.34 |    $0.13 |     1.7 |
+|  36 | codex  |        5 |   0 |      116 |  56 |  28 |      170.4 |   54.4 |    24.9% | $0.44 |    $0.13 |     2.3 |
 
 ## Estimates
 
@@ -52,7 +59,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        29 |      104 |       29.0 |   50.2 |    26.4% |       – |
+| codex       | Chao2     |         7 |       12 |       15.4 |    3.4 |    11.8% |       – |
+| all sources | Chao2     |        36 |      116 |       36.0 |   54.4 |    24.9% |       – |
 
 ## Defects
 
@@ -164,3 +172,15 @@ Each source's column counts the occasions that found the defect.
 | D102 | A placed layout scope suppresses published geometry for a preset it does not itself place                                                                                                                            | src/react/focus/usePublishGeometry.ts:238 (usePublishGeometry)                                                        |    28 |     1 | low      |
 | D103 | Scrolling an outer wrapper moves a flow root but does not trigger re-measurement, so its children's published rects stay at the old positions                                                                        | src/react/focus/usePublishGeometry.ts:127 (usePublishGeometry)                                                        |    29 |     1 | low      |
 | D104 | When layout caps a pane's width, its content height is still measured at the uncapped natural width, so the reported height is wrong                                                                                 | src/react/measure.tsx:43 (MeasuredContent)                                                                            |    29 |     1 | medium   |
+| D105 | Duplicate nested layouts can mark a pane that is visibly placed as unplaced in published geometry                                                                                                                    | src/react/focus/usePublishGeometry.ts:255 (usePublishGeometry)                                                        |    30 |     1 | medium   |
+| D106 | A measured flow grid loses its named grid areas because inheritedLayout does not carry them into the measurement wrapper                                                                                             | src/react/measure.tsx:5 (inheritedLayout)                                                                             |    30 |     5 | medium   |
+| D107 | A nested layout does not hear scroll events inside a descendant shadow root, so its published focus geometry goes stale                                                                                              | src/react/focus/usePublishGeometry.ts:128 (usePublishGeometry)                                                        |    30 |     3 | medium   |
+| D108 | A nested duplicate renderer can publish child geometry from the view that lost root ownership                                                                                                                        | src/react/focus/usePublishGeometry.ts:255 (usePublishGeometry)                                                        |    31 |     2 | medium   |
+| D109 | Published geometry subtracts an ancestor's scroll offset twice across a shadow boundary                                                                                                                              | src/react/focus/usePublishGeometry.ts:271 (usePublishGeometry)                                                        |    31 |     4 | medium   |
+| D110 | Placement geometry leaves out scroll offsets of slots inside a shadow root                                                                                                                                           | src/react/focus/usePublishGeometry.ts:53 (scrolledSlots)                                                              |    31 |     3 | medium   |
+| D111 | Page scroll leaves descendants that are measured on their own at stale document coordinates                                                                                                                          | src/react/focus/usePublishGeometry.ts:157 (usePublishGeometry)                                                        |    31 |     2 | low      |
+| D112 | A measured flex-row pane can keep its fallback width after its text is measured                                                                                                                                      | src/react/measure.tsx:21 (MeasuredContent)                                                                            |    31 |     1 | medium   |
+| D113 | A separately rendered member keeps stale published geometry when its wrapper scrolls                                                                                                                                 | src/react/focus/usePublishGeometry.ts:130 (usePublishGeometry)                                                        |    32 |     1 | medium   |
+| D114 | A measured flow grid puts all of its content into the first grid cell                                                                                                                                                | src/react/measure.tsx:63 (MeasuredContent)                                                                            |    33 |     3 | medium   |
+| D115 | A flex-column pane can report the height it was given as its natural height                                                                                                                                          | src/react/measure.tsx:21 (MeasuredContent)                                                                            |    33 |     3 | medium   |
+| D116 | A duplicate container hidden with CSS can publish geometry that replaces the visible view's geometry                                                                                                                 | src/react/focus/usePublishGeometry.ts:234 (usePublishGeometry)                                                        |    33 |     1 | medium   |

@@ -271,6 +271,17 @@
    "at": "2026-12-15T23:51:53.059Z",
    "matcher": "claude-opus-5-5",
    "findings": 12
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5412651,
+   "minutes": 3.1285166666666666,
+   "at": "2026-12-16T03:12:38.417Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
   }
  ],
  "defects": [
@@ -897,7 +908,8 @@
     19,
     21,
     22,
-    23
+    23,
+    25
    ],
    "sources": {
     "codex": [
@@ -919,7 +931,8 @@
      19,
      21,
      22,
-     23
+     23,
+     25
     ]
    }
   },
@@ -1235,14 +1248,16 @@
     7,
     8,
     13,
-    18
+    18,
+    25
    ],
    "sources": {
     "codex": [
      7,
      8,
      13,
-     18
+     18,
+     25
     ]
    }
   },
@@ -2037,7 +2052,8 @@
     15,
     18,
     23,
-    24
+    24,
+    25
    ],
    "sources": {
     "codex": [
@@ -2045,7 +2061,8 @@
      15,
      18,
      23,
-     24
+     24,
+     25
     ]
    }
   },
@@ -3090,11 +3107,13 @@
    "confidence": "sure",
    "firstOccasion": 21,
    "sightings": [
-    21
+    21,
+    25
    ],
    "sources": {
     "codex": [
-     21
+     21,
+     25
     ]
    }
   },
@@ -3273,12 +3292,188 @@
      24
     ]
    }
+  },
+  {
+   "id": "D131",
+   "claim": "The fixture dispatcher throws on a stale proposal that the live host discards",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:23 (dispatchStrategyAffordance)",
+   "severity": "low",
+   "scenario": "A strategy proposes a resize for a pane that has already left the fixture parent and is now resize-locked in its new parent. The helper validates the patch and throws before it reaches its membership filter, while the live placement pipeline skips the foreign pane before checking resize permission and can still apply proposals for remaining children.",
+   "size": "line",
+   "cause": "validation precedes membership filtering",
+   "confidence": "sure",
+   "recurs": "D128",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "The packing contract can pass a sorter that rewrites the input items",
+   "where": "src/test-utils/pack-contract.ts:392 (describePackContract)",
+   "severity": "low",
+   "scenario": "Change a sorted packer to round each item's preferred width in place after building its result. The fixture checks only the IDs after the call, so it passes despite the strategy mutating its caller's sizing data. The other sorted cases supply fresh clones, preventing the mutation from showing up on a later call.",
+   "size": "line",
+   "cause": "input purity assertion compares IDs only",
+   "confidence": "sure",
+   "recurs": "D60",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "A float transfer uses stale source measurements changed by transaction.begin",
+   "where": "src/tear.ts:337 (floatNode)",
+   "severity": "medium",
+   "scenario": "Use the measurement-seeded release hook exercised in src/tear.test.ts, with a content-sized resident in the source and no persisted source state. A floatNode transaction.begin listener changes that resident's natural width from 60 to 200 using ContainerHost.setNaturalSize. No Node reference changes, so the float reuses the old release plan and persists 60. Docking through prepareDock reseeds this same source at the transaction boundary and preserves 200.",
+   "size": "function",
+   "cause": "release reuse compares source nodes without comparing their projected layout inputs",
+   "confidence": "sure",
+   "recurs": "D112",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "A sized float saves the old preferred size after a releasing listener replaces it",
+   "where": "src/tear.ts:390 (floatNode)",
+   "severity": "medium",
+   "scenario": "A tab has preferred size 120 by 80. During its releasing transition, a listener changes the preferred size to 180 by 90. The tab tears at 300 by 200. With no placement-size or destination change, the old plan writes a record for the 120 by 80 hint, then skips writing 300 by 200 because the hint changed. The resulting float has inactive size metadata claiming it wrote a size that it never applied.",
+   "size": "function",
+   "cause": "placement record and preferred-size write use different arrival checks",
+   "confidence": "sure",
+   "recurs": "D98",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "Dock restores a size from a record that a releasing listener removed",
+   "where": "src/tear.ts:1004 (prepareDock)",
+   "severity": "medium",
+   "scenario": "Float a pane at 300 by 200 with a saved 120 by 80 preferred size and a former fixed width of 100. On the dock's releasing event, a listener clears its sizeRecord to keep the floating extent and leaves the live size unset. The dock preserves the listener's record change in the deletion loop but still restores both saved sizes from the obsolete record.",
+   "size": "function",
+   "cause": "restore is independent of live float-record ownership",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "Float placement and state can come from two incompatible hook results",
+   "where": "src/tear.ts:421 (floatNode)",
+   "severity": "medium",
+   "scenario": "A custom float hook returns a placement slot key and stores the slot's coordinates under the same key in its next state, like the slot-based strategy in src/tear.test.ts. A placementChanged listener advances the destination's slot allocator when the first result lands. floatNode reruns the hook and takes only the new state, so the child's old key points to no coordinates in the new state and its layout disappears.",
+   "size": "design",
+   "cause": "state-only replan drops its paired placement",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "Wrapping a float can select an unmeasured host over one with usable geometry",
+   "where": "src/tear.ts:131 (floatContext)",
+   "severity": "low",
+   "scenario": "Mount a host with a viewport for the slot-based strategy in src/tear.test.ts, then construct a second host for the same container and registry before giving it a viewport. Stack onto the floating pane during that interval. The new host wins even though its viewport is null. The release-and-place fallback cannot locate the pane, so the wrapper inherits its old slot key and the original slot is released without being transferred.",
+   "size": "function",
+   "cause": "host selection stops at the first matching strategy regardless of viewport",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "Atomic fixture writes can resize a replacement pane that never supplied geometry",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:26 (dispatchStrategyAffordance)",
+   "severity": "low",
+   "scenario": "Extend the atomic reorder fixture in src/test-utils/dispatch-strategy-affordance.test.ts so its reorder listener unregisters the left pane and registers a new pane with the same ID under the same parent. The helper forces the old pane's size patch onto the new pane because the ID and parent still match. The live host checks lifecycle identity and leaves the replacement untouched.",
+   "size": "function",
+   "cause": "write guard checks parent identity without pane identity",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "A wrap can resurrect floating state that a registration listener reset",
+   "where": "src/tear.ts:843 (prepareFloatWrap)",
+   "severity": "medium",
+   "scenario": "Float panes into a floatingStrategy parent to create persisted positions, then stack onto one. In the new wrapper's node.registered listener, call setContainerState(parentId, undefined) to reset the parent to its initial state. The fallback passes seeded to the replace hook, but seeded is the persisted state from before the reset. The hook relabels the old slot and writes back the discarded positions of unrelated windows.",
+   "size": "function",
+   "cause": "an undefined reset reuses the pre-reset persisted value as the seed",
+   "confidence": "sure",
+   "recurs": "D104",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 691,
- "reviewAt": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+ "reviewAt": "9cc244257b62427e836635b200bb3222296fcf5c",
  "fixMoves": [
   {
    "run": 20,
@@ -3334,6 +3529,13 @@
    "after": 18,
    "from": "306b07c6eeaa939dc78d116e1fcfc2eab4b71b5a",
    "to": "8096dec61f7e1316264178631e6e77633868930a",
+   "changed": true
+  },
+  {
+   "run": 231,
+   "after": 24,
+   "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "to": "5d25c49a34bbd4fbfb632018b16b33dd76ba599d",
    "changed": true
   }
  ],
@@ -3436,6 +3638,24 @@
    "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "to": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "changed": false
+  },
+  {
+   "id": "D105",
+   "run": null,
+   "verdict": "fixed",
+   "after": 24,
+   "from": "5d25c49a34bbd4fbfb632018b16b33dd76ba599d",
+   "to": "2a94c62853228f1f5a760cca78f2d7e5a21f44e9",
+   "changed": false
+  },
+  {
+   "id": "D40",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 25,
+   "from": "9cc244257b62427e836635b200bb3222296fcf5c",
+   "to": "9cc244257b62427e836635b200bb3222296fcf5c",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3450,6 +3670,12 @@
    "from": "8096dec61f7e1316264178631e6e77633868930a",
    "to": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "kept": 1
+  },
+  {
+   "after": 24,
+   "from": "2a94c62853228f1f5a760cca78f2d7e5a21f44e9",
+   "to": "9cc244257b62427e836635b200bb3222296fcf5c",
+   "kept": 0.999
   }
  ]
 }

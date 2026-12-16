@@ -44,6 +44,7 @@ const PAGES = 4;
 const DESK = asNodeId('desk');
 const INBOX = asNodeId('inbox');
 const TILES = asNodeId('tiles');
+const PAGE_BUTTON = 'button[data-affordance^="page:"]';
 
 /** The switcher's dots, and Page Up / Page Down to flip pages. */
 function PageBar({
@@ -73,13 +74,29 @@ function PageBar({
       drag.cancel();
       command({ type });
     };
+    const onPageClick = (event: MouseEvent) => {
+      const button = (event.target as Element | null)?.closest?.(PAGE_BUTTON);
+      if (button && button.getAttribute('aria-current') !== 'page') drag.cancel();
+    };
     story.addEventListener('keydown', onKey);
-    return () => story.removeEventListener('keydown', onKey);
+    story.addEventListener('click', onPageClick, true);
+    return () => {
+      story.removeEventListener('keydown', onKey);
+      story.removeEventListener('click', onPageClick, true);
+    };
   }, [command, count, drag, page, scope]);
   return <PageDots layout={layout} />;
 }
 
-function PageSelect({ id, page }: { id: NodeId; page: unknown }) {
+function PageSelect({
+  id,
+  page,
+  scope,
+}: {
+  id: NodeId;
+  page: unknown;
+  scope: RefObject<HTMLElement | null>;
+}) {
   const store = useStore();
   return (
     <select
@@ -87,7 +104,16 @@ function PageSelect({ id, page }: { id: NodeId; page: unknown }) {
       aria-label={`Move ${id} to page`}
       data-testid={`move-${id}`}
       value={typeof page === 'number' ? page : 0}
-      onChange={(e) => store.patchPlacement(id, { page: Number(e.target.value) })}
+      onChange={(e) => {
+        const next = Number(e.currentTarget.value);
+        if (e.currentTarget === e.currentTarget.ownerDocument.activeElement && next !== page) {
+          const story = scope.current;
+          (
+            story?.querySelector<HTMLElement>(`${PAGE_BUTTON}[aria-current="page"]`) ?? story
+          )?.focus();
+        }
+        store.patchPlacement(id, { page: next });
+      }}
     >
       {Array.from({ length: PAGES }, (_, p) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: pages are their index.
@@ -154,7 +180,7 @@ export const Desktops: Story = () => {
           </DragHandle>
           <div className="pages-window__body">
             {node.membership?.parentId === DESK ? (
-              <PageSelect id={node.id} page={node.membership.placement.page} />
+              <PageSelect id={node.id} page={node.membership.placement.page} scope={scope} />
             ) : (
               'Drag me in'
             )}
@@ -222,7 +248,9 @@ function makeTiles(count: number): Store {
 
 function addTile(s: Store, n: number): void {
   const id = asNodeId(`tile-${n}`);
-  s.registerNode(createNode({ kind: 'tile', focus: true, id, parentId: TILES }));
+  s.registerNode(
+    createNode({ kind: 'tile', focus: true, id, parentId: TILES, meta: { title: String(n) } }),
+  );
   s.showNode(id);
 }
 
@@ -230,8 +258,15 @@ function addTile(s: Store, n: number): void {
  *  then columns; the built-in resolver reads one axis only. */
 function beforeTileUnder(
   store: Store,
+  scope: HTMLElement | null,
   { rects, point, visibleIndex, sourceId }: DropIntentContext,
 ): DropIntent {
+  for (const button of scope?.querySelectorAll(PAGE_BUTTON) ?? []) {
+    const { left, right, top, bottom } = button.getBoundingClientRect();
+    if (point.x >= left && point.x < right && point.y >= top && point.y < bottom) {
+      return { kind: 'reject' };
+    }
+  }
   if (rects.length === 0) {
     const index = store.getNodeTruth(TILES)?.container?.childOrder.indexOf(sourceId) ?? -1;
     return index < 0
@@ -266,32 +301,33 @@ export const Flowed: Story = () => {
           <GeometryProvider>
             <section
               ref={scope}
-              className="pages-tiles"
               aria-label="Paged tiles"
               // biome-ignore lint/a11y/noNoninteractiveTabindex: The demo has scoped Page Up and Page Down shortcuts.
               tabIndex={0}
             >
-              <Container
-                parentId={TILES}
-                chrome={chrome}
-                className="pages-fill"
-                affordances
-                dropIntent={(context) => beforeTileUnder(store, context)}
-                overlay={(layout) => <PageBar layout={layout} scope={scope} />}
-              />
+              <div className="pages-tiles">
+                <Container
+                  parentId={TILES}
+                  chrome={chrome}
+                  className="pages-fill"
+                  affordances
+                  dropIntent={(context) => beforeTileUnder(store, scope.current, context)}
+                  overlay={(layout) => <PageBar layout={layout} scope={scope} />}
+                />
+              </div>
+              <button
+                type="button"
+                className="pages-add"
+                onClick={() => {
+                  addTile(store, next);
+                  setNext(next + 1);
+                }}
+              >
+                Add a tile
+              </button>
             </section>
           </GeometryProvider>
         </DragProvider>
-        <button
-          type="button"
-          className="pages-add"
-          onClick={() => {
-            addTile(store, next);
-            setNext(next + 1);
-          }}
-        >
-          Add a tile
-        </button>
         <p className="pages-hint">
           Tiles flow onto a new page when this one is full. Click a page number, or press{' '}
           <kbd>Page Up</kbd> / <kbd>Page Down</kbd>, to turn the page. Drag a tile to move it: it

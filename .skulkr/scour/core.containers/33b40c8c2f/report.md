@@ -4,8 +4,8 @@ Repeated blind reviews of the area `core.containers` (6 files, 1380 lines) at th
 `33b40c8c2f`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.34, or 40 occasions have run.
-Stopped: D56 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.20. `skulkr scour report core.containers` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
+Stopped: D63 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.24. `skulkr scour report core.containers` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -33,6 +33,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  16 | codex  |        4 |   0 |       60 |  25 |  21 |       74.0 |   14.0 |    18.3% | $0.33 |    $0.10 |     2.0 |
 |  17 | codex  |        3 |   1 |       61 |  26 |  20 |       76.9 |   15.9 |    18.8% | $0.47 |    $0.10 |     2.2 |
 |  18 | codex  |        3 |   1 |       62 |  27 |  20 |       79.2 |   17.2 |    19.3% | $0.39 |    $0.11 |     2.0 |
+|  19 | codex  |        4 |   3 |       65 |  30 |  20 |       86.3 |   21.3 |    21.0% | $0.41 |    $0.11 |     2.1 |
+|  20 | codex  |        4 |   1 |       66 |  29 |  22 |       84.2 |   18.2 |    19.6% | $0.46 |    $0.12 |     2.1 |
+|  21 | codex  |        4 |   0 |       66 |  28 |  21 |       83.8 |   17.8 |    18.5% | $0.33 |    $0.12 |     1.4 |
+|  22 | codex  |        4 |   1 |       67 |  29 |  20 |       87.1 |   20.1 |    18.8% | $0.41 |    $0.13 |     2.3 |
+|  23 | codex  |        3 |   0 |       67 |  28 |  21 |       84.9 |   17.9 |    17.7% | $0.36 |    $0.13 |     1.7 |
+|  24 | codex  |        3 |   0 |       67 |  28 |  21 |       84.9 |   17.9 |    17.4% | $0.40 |    $0.14 |     1.8 |
 
 ## Estimates
 
@@ -41,8 +47,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         2 |        5 |        6.5 |    1.5 |    44.4% |       – |
-| all sources | Chao2     |        18 |       62 |       18.0 |   17.2 |    19.3% |       – |
+| codex       | Chao2     |         6 |        6 |        6.0 |    0.0 |     3.2% |       – |
+| all sources | Chao2     |        24 |       67 |       24.0 |   17.9 |    17.4% |       – |
 
 ## Defects
 
@@ -95,7 +101,7 @@ Each source's column counts the occasions that found the defect.
 | D43 | A seam can restore placement into a pane that has since moved to another container                                                                | src/container-host.ts:679 (writePlacement)                                         |     5 |     1 | medium   |
 | D44 | A published empty pane expands again before the layout that removes it is published                                                               | src/collapse.ts:99 (resolveCollapseFor)                                            |     6 |     2 | medium   |
 | D45 | The container config type rejects the value that turns off inherited reordering                                                                   | src/container-config.ts:94 (ContainerConfigKeys)                                   |     6 |     1 | low      |
-| D46 | Strict cell fit can be configured without enabling cell drops                                                                                     | src/container-config.ts:40 (DropConfig)                                            |     6 |    10 | low      |
+| D46 | Strict cell fit can be configured without enabling cell drops                                                                                     | src/container-config.ts:40 (DropConfig)                                            |     6 |    16 | medium   |
 | D47 | A zero collapse answer disables drops on the target even when its parent lays it out at full size                                                 | src/collapse.ts:92 (resolveCollapseFor)                                            |     8 |     1 | medium   |
 | D48 | Collapse drag acceptance rejects a grid drop that the grid's cell policy would allow                                                              | src/collapse.ts:145 (collapse)                                                     |     8 |     1 | medium   |
 | D49 | A close request can reach an unregister listener even when a descendant blocks the close cascade                                                  | src/close.ts:24 (requestClose)                                                     |     9 |     1 | medium   |
@@ -112,3 +118,8 @@ Each source's column counts the occasions that found the defect.
 | D60 | Strict cell fit accepts a span that gets clipped to the whole destination grid instead of rejecting it                                            | src/container-config.ts:43 (DropConfig.fit)                                        |    15 |     1 | medium   |
 | D61 | Strict cell fit lets an index drop land on a cell that doesn't fit within the same grid                                                           | src/container-config.ts:42 (DropConfig.fit)                                        |    17 |     1 | medium   |
 | D62 | When an unsplit promotes a hidden survivor, its new parent can be left empty while drop admission still treats that parent as open                | src/drop-departure.ts:46 (projectDeparture)                                        |    18 |     1 | medium   |
+| D63 | A collapse policy evaluating a pane for a new parent still sees the pane's old parent                                                             | src/collapse.ts:127 (resolveCollapseFor)                                           |    19 |     5 | medium   |
+| D64 | Each collapse policy reads the parent's config again, which makes drop admission quadratic                                                        | src/collapse.ts:144 (resolveCollapseFor)                                           |    19 |     4 | medium   |
+| D65 | During admission, an incumbent child's collapse policy cannot see the arriving sibling                                                            | src/collapse.ts:150 (resolveCollapseFor)                                           |    19 |     2 | medium   |
+| D66 | The collapse projection keeps records of panes that were pruned or dissolved readable, so collapse policies can still see them                    | src/collapse.ts:109 (resolveCollapseFor)                                           |    20 |     4 | medium   |
+| D67 | Drop admission's emptiness check walks hidden descendants that can never reach canAccept, which adds work to the drag hot path                    | src/collapse.ts:67 (emptyContainer)                                                |    22 |     1 | medium   |

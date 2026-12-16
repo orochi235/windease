@@ -43,13 +43,13 @@ const atOrigin = async (page: Page) =>
   (await placed(page)).filter((b) => b.x === 0 && b.y === 0).map((b) => b.id);
 
 test.describe('the Pack story drives the packers from config', () => {
-  test('boxes can extend past the dashed viewport outline', async ({ page }) => {
+  test('boxes can extend past the dotted viewport outline', async ({ page }) => {
     await openStory(page, `${STORY}&arg-strategy=shelf&arg-height=120`);
     const viewport = page.locator('.pack-demo__viewport');
     await expect(viewport).toHaveCSS('height', '120px');
     expect(
       await viewport.evaluate((element) => getComputedStyle(element, '::after').outlineStyle),
-    ).toBe('dashed');
+    ).toBe('dotted');
     await expect
       .poll(async () => Math.max(...(await placed(page)).map((box) => box.y + box.h)))
       .toBeGreaterThan(120);
@@ -119,6 +119,13 @@ test.describe('the Pack story drives the packers from config', () => {
     await expect.poll(async () => (await wide()).rotation).toBe(90);
     expect(await wide()).toMatchObject({ w: 150, h: 200 });
     await expect(page.getByTestId('pack-readout')).toContainText(/, [1-9]\d* turned$/);
+    const marker = await settledBox(page.locator('[data-turned="box-3"]'));
+    const labelRight = await page.getByText('200×150', { exact: true }).evaluate((label) => {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return range.getBoundingClientRect().right;
+    });
+    expect(marker.x).toBeGreaterThanOrEqual(labelRight);
   });
 
   for (const strategy of ['shelf', 'skyline', 'column']) {
@@ -154,11 +161,21 @@ test.describe('the Pack story drives the packers from config', () => {
   }) => {
     await openStory(
       page,
-      `${STORY}&arg-strategy=column&arg-columnSizing=count&arg-width=160&arg-gap=8&arg-columnSize=30`,
+      `${STORY}&arg-strategy=column&arg-columnSizing=count&arg-width=160&arg-gap=8&arg-columnSize=30&arg-overflowMode=unplaced`,
     );
-    await expect(page.getByRole('status')).toHaveText(
-      'Only 18 of the requested 30 columns fit at this width and gap.',
+    const notice = page.getByRole('status');
+    await expect(notice).toHaveText(
+      'Only 20 of the requested 30 columns fit at this width and gap.',
     );
+    const count = await settledBox(page.getByTestId('pack-readout'));
+    expect((await settledBox(notice)).y).toBeGreaterThanOrEqual(count.y + count.h);
+    expect((await placed(page)).length).toBeGreaterThan(0);
+
+    await openStory(
+      page,
+      `${STORY}&arg-strategy=column&arg-columnSizing=count&arg-width=160&arg-gap=8&arg-columnSize=19`,
+    );
+    await expect(notice).toHaveCount(0);
     expect((await placed(page)).length).toBeGreaterThan(0);
   });
 
@@ -183,6 +200,7 @@ test('the Pocket story fits the full dimension label inside its smallest boxes',
   await expect(label).toBeVisible();
   await expect(page.getByTestId('pocket-readout')).toContainText('pocketed (dashed outline)');
   await expect(page.getByTestId('pack-pocket')).toBeEmpty();
+  await expect(page.getByTestId('pack-pocket')).toHaveCSS('border-top-style', 'dashed');
   expect(
     await label.evaluate((element) => {
       const box = element.getBoundingClientRect();

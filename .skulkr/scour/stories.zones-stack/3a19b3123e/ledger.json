@@ -133,6 +133,94 @@
    "at": "2026-12-15T06:26:19.235Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5143738,
+   "minutes": 3.1288666666666667,
+   "at": "2026-12-16T03:43:53.832Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.4580796,
+   "minutes": 2.8032666666666666,
+   "at": "2026-12-16T03:46:44.033Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.3538759,
+   "minutes": 1.9614833333333332,
+   "at": "2026-12-16T03:48:43.025Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4087653,
+   "minutes": 2.0677833333333333,
+   "at": "2026-12-16T03:50:48.471Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.5756429000000001,
+   "minutes": 3.20225,
+   "at": "2026-12-16T03:54:02.253Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.45843809999999996,
+   "minutes": 3.4283333333333337,
+   "at": "2026-12-16T03:57:30.682Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.44100770000000006,
+   "minutes": 4.423616666666667,
+   "at": "2026-12-16T04:02:35.798Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.4103765,
+   "minutes": 4.6253,
+   "at": "2026-12-16T04:07:48.850Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -876,12 +964,400 @@
      11
     ]
    }
+  },
+  {
+   "id": "D35",
+   "claim": "Main's add button keeps creating panels after the grid reaches its item cap, and the new panels never appear",
+   "where": "src/react/stories/Playground.stories.tsx:212 (addPanel)",
+   "severity": "medium",
+   "scenario": "Set Main's maxItems to 2 with its two seeded panels still in place. Click + Panel → Main. The button stays enabled and adds panel-3 to the store and snapshot, but the grid leaves it unplaced and the story gives no feedback. Repeated clicks accumulate unseen panels. The toolbar should refuse additions at the configured capacity, as it does for Sidebar.",
+   "size": "function",
+   "cause": "capacity checked only for Sidebar",
+   "confidence": "sure",
+   "recurs": "D23",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15,
+    16,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15,
+     16,
+     18,
+     19
+    ]
+   },
+   "fix": [
+    "src/react/stories/Playground.stories.tsx"
+   ]
+  },
+  {
+   "id": "D36",
+   "claim": "On mobile, the paged grid squeezes inbox cards so narrow that their labels disappear",
+   "where": "src/react/stories/PagedGrid.stories.tsx:57 (makeBoard)",
+   "severity": "medium",
+   "scenario": "At the story's phone layout, drag the board cards back to the inbox, switching pages to collect the last two. The inbox accepts all ten cards, but its 144px section has only about 5px per card after strip padding and gaps. The clipped 24px title bars no longer show the card names. The inbox needs enough space to keep the accepted cards identifiable and operable.",
+   "fix": [
+    "src/react/stories/pages.css"
+   ],
+   "size": "function",
+   "cause": "unbounded admission into a fixed-height squeezing strip",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15,
+    18
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "The Playground gutter can shrink the Dock until there is no room left for its tools",
+   "where": "src/react/stories/Playground.stories.tsx:92 (makeStore)",
+   "severity": "medium",
+   "scenario": "Move the Main–Dock gutter to its lower limit with End or by dragging down. The Dock can shrink to 80px, but its title, three checkbox rows, and their padding and gaps consume more than 80px. The flexed tool area below the controls can reach zero height, leaving its seeded tools without a usable drag surface.",
+   "fix": [
+    "src/react/stories/playground.css",
+    "src/react/stories/Playground.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "pane floor excludes controls and minimum usable tool area",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Dropping a flowed tile on the page switcher moves the tile to the end of the current page",
+   "where": "src/react/stories/Pages.stories.tsx:241 (beforeTileUnder)",
+   "severity": "medium",
+   "scenario": "On the first page, drag tile 1 onto the Page 2 number and release. The switcher lies below all the tile rectangles, so the resolver counts every other drawn tile and commits an end-of-page reorder while staying on page 1. The page-navigation controls should be outside the tile reorder surface.",
+   "size": "function",
+   "cause": "the insertion resolver counts rows through the page bar",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15,
+    19
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15,
+     19
+    ]
+   },
+   "fix": [
+    "src/react/stories/Pages.stories.tsx"
+   ]
+  },
+  {
+   "id": "D39",
+   "claim": "Pack's rotation marker covers part of the dimension label it annotates",
+   "where": "src/react/stories/Pack.stories.tsx:91 (PackOverlay)",
+   "severity": "low",
+   "scenario": "Choose Shelf at width 180 with Rotate enabled. The 200×150 box turns and receives a ↻ marker at its upper-left corner. The marker paints over the left edge of the displayed 200×150 title, where the chrome prints the original width. The marker and dimension should both be readable.",
+   "fix": [
+    "src/react/stories/pack.css"
+   ],
+   "size": "line",
+   "cause": "rotation marker and dimension title occupy the same corner",
+   "confidence": "likely",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "The Pocket readout points to the wrong outline",
+   "where": "src/react/stories/Pack.stories.tsx:321 (PocketOverlay)",
+   "severity": "low",
+   "scenario": "Open Pocket with its default settings. When the pocket is populated, the readout identifies it by a dashed outline. The pocket element has a solid border, while the dashed outline marks the entire viewport, so following the readout identifies the wrong region.",
+   "fix": [
+    "src/react/stories/pack.css"
+   ],
+   "size": "line",
+   "cause": "pocket border style and readout disagree",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Page keyboard shortcuts stop working right after a tile is added in the Flowed story",
+   "where": "src/react/stories/Pages.stories.tsx:267 (Flowed)",
+   "severity": "low",
+   "scenario": "On page 1, click Add a tile, then press Page Down as the story instructs. Focus remains on the button, which is outside the section where PageBar listens for keydown, so the displayed page stays at 1.",
+   "fix": [
+    "src/react/stories/Pages.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "shortcut scope excludes a story control",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "On a narrow phone, a drag cannot reach both parallel zones",
+   "where": "src/react/stories/ParallelZonesDnd.stories.tsx:126 (DragBetween)",
+   "severity": "medium",
+   "scenario": "Open the story at 360 px wide and try the advertised left-to-right drag. The fixed 720 px row places the right zone 368 px from the row's start. Starting a touch drag claims the swipe and the story enables no edge scrolling, so the user cannot pan from the visible left zone to the destination during the gesture.",
+   "fix": [
+    "src/react/stories/parallel-zones-dnd.css"
+   ],
+   "size": "function",
+   "cause": "fixed-width side-by-side drop targets",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    19
+   ],
+   "sources": {
+    "codex": [
+     13,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Sending a window to another desktop drops keyboard focus out of the story",
+   "where": "src/react/stories/Pages.stories.tsx:90 (PageSelect)",
+   "severity": "medium",
+   "scenario": "Focus the mail window's page menu and select Page 4 by keyboard. The page patch removes the focused menu with the window. The story does not move focus to a surviving control, so pressing Page Down cannot reach the scoped listener. Focus should stay in the desktop demo so the user can navigate to the window they just moved.",
+   "size": "function",
+   "cause": "focused menu unmounts without a focus handoff",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     18
+    ]
+   },
+   "fix": [
+    "src/react/stories/Pages.stories.tsx"
+   ]
+  },
+  {
+   "id": "D44",
+   "claim": "Count mode rejects column counts that would fit when columns take fractional widths",
+   "where": "src/react/stories/Pack.stories.tsx:148 (PackedBoxes)",
+   "severity": "low",
+   "scenario": "Select Column, Count, width 160, gap 8 and count 19. The story forces 18 columns and reports that only 18 fit. Nineteen columns leave 16 pixels after the 18 gaps, so the strategy can use columns 16/19 pixels wide and span them for the demo boxes.",
+   "fix": [
+    "e2e/pack.spec.ts"
+   ],
+   "size": "line",
+   "cause": "assumes a one-pixel minimum column width",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "On phones, cards returned to the inbox overflow and spill over the board",
+   "where": "src/react/stories/PagedGrid.stories.tsx:102 (CellDrop)",
+   "severity": "medium",
+   "scenario": "At a 375px viewport, switch to Page 2 and drag room-2 into the inbox. The responsive inbox stays 144px high. The 60px cards start at y=8, 76 and 144 within it, so the third card paints outside the inbox and into the board's top row. The inbox needs to grow or contain the overflow so every returned card stays reachable in its own zone.",
+   "fix": [
+    "src/react/stories/pages.css"
+   ],
+   "size": "function",
+   "cause": "fixed inbox height with capacity for only the seeded cards",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Switching pages with the page buttons leaves a flowed-tile drag active",
+   "where": "src/react/stories/Pages.stories.tsx:278 (Flowed)",
+   "severity": "medium",
+   "scenario": "On page 1, start dragging tile-1, keep the pointer held, then focus the Page 2 button and press Enter with the keyboard. The native affordance switches pages without cancelling the drag. The drag controller keeps the active session even when tile-1's handle unmounts, so moving over a tile on page 2 and releasing can reorder tile-1 into that page. Switching with Page Down in the same state cancels the drag and preserves the order.",
+   "size": "function",
+   "cause": "cancellation wired only to the page shortcut path",
+   "confidence": "sure",
+   "recurs": "D22",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "The column-limit notice in PackedBoxes is drawn over the placement readout",
+   "where": "src/react/stories/Pack.stories.tsx:231 (PackedBoxes)",
+   "severity": "low",
+   "scenario": "Select Column, Count, width 160, gap 8, column count 30 and Unplaced overflow. The limit notice follows the fixed-height viewport in normal flow, while the placement readout is absolutely positioned at the viewport bottom. Both put text at the same left edge in the band immediately below the viewport, so the two lines overprint instead of remaining legible.",
+   "fix": [
+    "src/react/stories/pack.css"
+   ],
+   "size": "function",
+   "cause": "absolute readout occupies the status paragraph's space",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Flowed tiles are named by their position rather than by the number drawn on them, so the name and the visible label disagree",
+   "where": "src/react/stories/Pages.stories.tsx:223 (addTile)",
+   "severity": "low",
+   "scenario": "Drag tile 23 onto the first tile of page 2, as in the story's cross-page reorder test. Its face still says 23, but Container gives its group an aria-label from the fallback sibling index, such as “tile 13” when 12 items fit on page 1. Assistive technology should identify the same tile number that the story displays before and after a reorder.",
+   "fix": [
+    "src/react/stories/Pages.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "numbered tile has no meta.title",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "The horizontal Playground gutter can resize Main or Sidebar so small that their controls can no longer be used",
+   "where": "src/react/stories/Playground.stories.tsx:81 (makeStore)",
+   "severity": "medium",
+   "scenario": "Drag the divider between the left group and Sidebar nearly all the way to either end, or press Home or End on its separator. Neither pane has a positive horizontal sizing floor. The seam legally shrinks one pane to a width narrower than its controls, so the labels and inputs spill out of their pane or are clipped at the canvas edge and the pane loses its usable drop area. The vertical split already keeps room for its controls through explicit size floors.",
+   "fix": [
+    "src/react/stories/Playground.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "missing horizontal floors for control-bearing panes",
+   "confidence": "sure",
+   "recurs": "D21",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "The paged grid can put its rightmost drop cells outside the Ladle story pane, so they cannot be reached as drop targets",
+   "where": "src/react/stories/PagedGrid.stories.tsx:102 (CellDrop)",
+   "severity": "medium",
+   "scenario": "Open the story with Ladle's navigation visible at a browser width above 760px and a story pane narrower than 760px. The row stays 760px wide and can put the rightmost drop cells outside the visible pane. The inbox and board should stack when their available width runs out.",
+   "fix": [
+    "src/react/stories/pages.css"
+   ],
+   "size": "function",
+   "cause": "viewport breakpoint ignores width consumed by the story host",
+   "confidence": "likely",
+   "recurs": "D29",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1557,
- "reviewAt": "f360fa51c9b75f5abb70960502ab68a2c1f8efa2",
+ "reviewAt": "5555b97274bf6ee96433e0b03e8e0f0b4dbaacf6",
  "fixMoves": [
   {
    "run": 27,
@@ -896,6 +1372,13 @@
    "from": "c8f80849ec1cc446e0754487c764c32fc7acfa50",
    "to": "15dc0c9f9a8887f1b26db839cfeea921a2e67eb8",
    "changed": true
+  },
+  {
+   "run": 190,
+   "after": 11,
+   "from": "f360fa51c9b75f5abb70960502ab68a2c1f8efa2",
+   "to": "4db0bc8cfce0a6d23997b36963c95a0391845760",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -907,6 +1390,14 @@
    "from": "15dc0c9f9a8887f1b26db839cfeea921a2e67eb8",
    "to": "f360fa51c9b75f5abb70960502ab68a2c1f8efa2",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 11,
+   "from": "4db0bc8cfce0a6d23997b36963c95a0391845760",
+   "to": "5555b97274bf6ee96433e0b03e8e0f0b4dbaacf6",
+   "kept": 0.99
   }
  ]
 }

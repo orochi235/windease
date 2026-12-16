@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.dnd_1` (7 files, 856 lines) at the fro
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D52 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.11. `skulkr scour report react.dnd_1` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.11. `skulkr scour report react.dnd_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -20,6 +20,7 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   3 | codex  |        7 |   2 |        9 |   4 |   2 |       11.7 |    2.7 |    15.7% | $0.34 |    $0.11 |     1.7 |
 |   4 | codex  |        9 |   5 |       14 |   8 |   2 |       26.0 |   12.0 |    26.4% | $0.37 |    $0.10 |     2.0 |
 |   5 | codex  |        8 |   3 |       17 |  10 |   2 |       37.0 |   20.0 |    26.7% | $0.35 |    $0.10 |     1.9 |
+|   6 | codex  |        5 |   5 |       22 |  15 |   2 |       68.9 |   46.9 |    36.5% | $0.39 |    $0.10 |     2.1 |
 
 ## Estimates
 
@@ -28,8 +29,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        25 |       66 |      129.0 |   63.0 |    31.2% |       – |
-| all sources | Chao2     |        25 |       66 |        5.0 |   63.0 |    31.2% |       – |
+| codex       | Chao2     |         1 |        5 |          – |      – |        – |       – |
+| all sources | Chao2     |        26 |       71 |        6.0 |   80.8 |    34.0% |       – |
 
 ## Defects
 
@@ -103,3 +104,8 @@ Each source's column counts the occasions that found the defect.
 | D64 | A handle that refused the press (while looking unlocked) still cancels a native drag that starts in its descendants                     | src/react/dnd/useDragHandle.ts:137 (useDragHandle)                                                            |     5 |     1 | low      |
 | D65 | The default drag ghost puts a second copy of the title in the accessibility tree                                                        | src/react/dnd/defaultDragOverlay.tsx:62 (defaultDragOverlay)                                                  |     5 |     1 | low      |
 | D66 | When a start subscriber vetoes the drag synchronously, the release click that follows is not suppressed                                 | src/react/dnd/pointerDrag.ts:216 (trackPress)                                                                 |     5 |     1 | medium   |
+| D67 | A class-styled inline DragHandle lets the browser scroll instead of dragging on touch                                                   | src/react/dnd/DragHandle.tsx:42 (DragHandle)                                                                  |     6 |     1 | medium   |
+| D68 | Native drag suppression misses explicit grips inside a shadow root, so the browser's native drag is not canceled                        | src/react/dnd/pointerDrag.ts:178 (trackPress)                                                                 |     6 |     1 | medium   |
+| D69 | Canceling a drag in an earlier pointerup capture listener lets the release click through to activate controls                           | src/react/dnd/pointerDrag.ts:288 (trackPress)                                                                 |     6 |     1 | low      |
+| D70 | The hold-to-drag context menu guard runs after descendant handlers, which can stop the event before the guard suppresses the menu       | src/react/dnd/pointerDrag.ts:384 (trackPress)                                                                 |     6 |     1 | low      |
+| D71 | Locking an inner grip lets its press drag the enclosing pane                                                                            | src/react/dnd/useDragHandle.ts:143 (useDragHandle)                                                            |     6 |     1 | medium   |

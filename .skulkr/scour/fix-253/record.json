@@ -1,0 +1,406 @@
+{
+ "run": 253,
+ "areas": [
+  {
+   "area": "layout.shelf-stack",
+   "ledgerCommit": "00f3b4002fb422358aa1f05e390a1172ceca2896",
+   "size": 13,
+   "batches": [
+    {
+     "n": 1,
+     "on": "797d35604177c6a718c2a4feeb287ce4f70da0c4",
+     "defects": [
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/layout/skyline.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/layout/skyline.ts"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts",
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts",
+        "src/dnd/structuralDrop.ts"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts",
+        "src/store/focus/succession.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": true,
+       "files": [
+        "src/container-host/placement.ts",
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/layout/shelf.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/layout/stack.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": true,
+       "files": [
+        "src/index.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] (scour): fixed 73181ab09e (guided)",
+       "sha": "73181ab09e"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] (scour): fixed 73181ab09e (guided)",
+       "sha": "73181ab09e"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] (scour): fixed 73181ab09e (guided)",
+       "sha": "73181ab09e"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] (scour): fixed 73181ab09e (guided)",
+       "sha": "73181ab09e"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed 73181ab09e (guided)",
+       "sha": "73181ab09e"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] (scour): fixed 73181ab09e (guided)",
+       "sha": "73181ab09e"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] (scour): fixed 73181ab09e (guided)",
+       "sha": "73181ab09e"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] (scour): fixed 73181ab09e (guided)",
+       "sha": "73181ab09e"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] (scour): fixed 73181ab09e (guided)",
+       "sha": "73181ab09e"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] (scour): fixed 73181ab09e (guided)",
+       "sha": "73181ab09e"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] (scour): fixed 73181ab09e (guided)",
+       "sha": "73181ab09e"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed 73181ab09e (guided)",
+       "sha": "73181ab09e"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] (scour): fixed 73181ab09e (guided)",
+       "sha": "73181ab09e"
+      }
+     ],
+     "commits": 188,
+     "branch": "scour253-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 190,
+      "testFiles": {
+       "failed": 0,
+       "passed": 239,
+       "total": 239
+      },
+      "tip": "92a9a6395c5c9f926abfe8b48baaf65bcb1c98ea"
+     },
+     "repairs": 0,
+     "costUsd": 0.10629543600000002,
+     "minutes": 55.990966666666665,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "react.presets-hooks",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 12,
+   "batches": [
+    {
+     "n": 1,
+     "on": "797d35604177c6a718c2a4feeb287ce4f70da0c4",
+     "defects": [
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D113",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts",
+        "src/react/focus/useGeometrySource.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/react/measure.tsx"
+       ]
+      },
+      {
+       "id": "D112",
+       "recurrent": false,
+       "files": [
+        "src/react/measure.tsx",
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/react/measure.tsx"
+       ]
+      },
+      {
+       "id": "D114",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] (scour): fixed 1db388ec4c (guided)",
+       "sha": "1db388ec4c"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] (scour): fixed 1db388ec4c (guided)",
+       "sha": "1db388ec4c"
+      },
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] (scour): fixed 1db388ec4c (guided)",
+       "sha": "1db388ec4c"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] (scour): fixed 1db388ec4c (guided)",
+       "sha": "1db388ec4c"
+      },
+      {
+       "id": "D116",
+       "verdict": "fixed",
+       "line": "[D116] (scour): fixed 1db388ec4c (guided)",
+       "sha": "1db388ec4c"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] (scour): fixed 1db388ec4c (guided)",
+       "sha": "1db388ec4c"
+      },
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] (scour): fixed 1db388ec4c (guided)",
+       "sha": "1db388ec4c"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] (scour): fixed 1db388ec4c (guided)",
+       "sha": "1db388ec4c"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] (scour): fixed 1db388ec4c (guided)",
+       "sha": "1db388ec4c"
+      },
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] (scour): fixed 1db388ec4c (guided)",
+       "sha": "1db388ec4c"
+      },
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] (scour): fixed 1db388ec4c (guided)",
+       "sha": "1db388ec4c"
+      },
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] (scour): fixed 1db388ec4c (guided)",
+       "sha": "1db388ec4c"
+      }
+     ],
+     "commits": 188,
+     "branch": "scour253-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 190,
+      "testFiles": {
+       "failed": 0,
+       "passed": 239,
+       "total": 239
+      },
+      "tip": "92a9a6395c5c9f926abfe8b48baaf65bcb1c98ea"
+     },
+     "repairs": 0,
+     "costUsd": 0.098118864,
+     "minutes": 55.9974,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "797d35604177c6a718c2a4feeb287ce4f70da0c4",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-16T03:22:05.406Z",
+ "relanded": "2026-12-16T04:18:05.630Z"
+}

@@ -206,6 +206,72 @@
    "at": "2026-12-15T16:38:54.208Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.41131850000000003,
+   "minutes": 2.1305166666666664,
+   "at": "2026-12-15T23:54:12.549Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.4633275,
+   "minutes": 2.0891333333333333,
+   "at": "2026-12-15T23:56:18.487Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.3308538,
+   "minutes": 1.35735,
+   "at": "2026-12-15T23:57:40.560Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.40715080000000003,
+   "minutes": 2.3313333333333333,
+   "at": "2026-12-16T00:00:01.301Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.3584568,
+   "minutes": 1.6979,
+   "at": "2026-12-16T00:01:43.655Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.404897,
+   "minutes": 1.7845166666666668,
+   "at": "2026-12-16T00:03:31.151Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -1408,10 +1474,13 @@
    "id": "D46",
    "claim": "Strict cell fit can be configured without enabling cell drops",
    "where": "src/container-config.ts:40 (DropConfig)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "A React grid host sets `drop: { fit: 'refuse' }` to refuse drops without a valid cell. The declared config accepts it, and grid's direct `cellAt` applies the span check, but both React drop registrations leave out `cellAt` and `requireCell` unless `drop.cell` is `true` or `'displace'`. The drag can still land by child index. The config should require an enabled cell mode when `fit` is set.",
    "fix": [
-    "src/container-config.ts"
+    "src/container-config.ts",
+    "src/react/Container.tsx",
+    "src/react/presets/shell/PresetShell.tsx",
+    "src/layout/grid/config.ts"
    ],
    "size": "design",
    "cause": "independent fields for a dependent option",
@@ -1427,7 +1496,13 @@
     13,
     14,
     16,
-    17
+    17,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
    ],
    "sources": {
     "codex": [
@@ -1440,7 +1515,13 @@
      13,
      14,
      16,
-     17
+     17,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24
     ]
    }
   },
@@ -1825,13 +1906,154 @@
      18
     ]
    }
+  },
+  {
+   "id": "D63",
+   "claim": "A collapse policy evaluating a pane for a new parent still sees the pane's old parent",
+   "where": "src/collapse.ts:127 (resolveCollapseFor)",
+   "severity": "medium",
+   "scenario": "Move a visible empty strip from a sidebar into a main strip. A collapse policy reads `getNode(id)?.membership?.parentId` to collapse sidebar panes to zero and leave main-strip panes open. During drop admission or a strict split the policy gets the prospective `parentId`, but following the queried pane's membership through the documented reader still leads to the sidebar. It returns zero for the prospective layout, then keeps the pane open after the move. A strict split can therefore admit a pane whose restored minimum no longer fits.",
+   "fix": [
+    "src/split.ts",
+    "src/dnd/DragEngine/accept/prospective.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "prospective parent only applied to the policy argument",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21,
+    22,
+    24
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21,
+     22,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "Each collapse policy reads the parent's config again, which makes drop admission quadratic",
+   "where": "src/collapse.ts:144 (resolveCollapseFor)",
+   "severity": "medium",
+   "scenario": "Drag a panel from another root over a strip containing many visible empty containers. Each container's collapse policy reads `getNode(parentId)?.container?.config` to select its collapsed size. Admission builds the projected items on every pointermove for a strategy with `canAccept`. The departure set is nonempty because it includes the dragged panel. Every policy call scans the entire destination child order to look for departures, even though the dragged panel was never a destination child. With N empty containers the N parent reads do N full scans.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "repeated linear scans of the same projected parent",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21,
+    24
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "During admission, an incumbent child's collapse policy cannot see the arriving sibling",
+   "where": "src/collapse.ts:150 (resolveCollapseFor)",
+   "severity": "medium",
+   "scenario": "A strip initially contains one empty drawer. Its collapse policy reads `getNode(parentId)?.container?.childOrder.length` and closes the drawer only while it has no siblings. A panel is dragged in from another strip. Admission builds a prospective item list containing both panes, but the policy reader only removes children from the live order and still sees one child. A capacity check can therefore admit the panel with the drawer at zero extent. When the panel lands, the drawer opens and the same two panes exceed the capacity.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "the projected parent order omits the arrival",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    23
+   ],
+   "sources": {
+    "codex": [
+     19,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "The collapse projection keeps records of panes that were pruned or dissolved readable, so collapse policies can still see them",
+   "where": "src/collapse.ts:109 (resolveCollapseFor)",
+   "severity": "medium",
+   "scenario": "A strip has an empty tool tray whose policy reads a named sidebar by ID to decide whether the tray should become a rail. Drag the sidebar's last pane into the strip with autoPrune enabled on the sidebar. The projected strip order omits the sidebar, but getNode(sidebarId) still returns a visible node. The policy sees a sidebar during the drop and no sidebar after commit. A dissolved autoUnsplit group similarly remains readable after its slot has been replaced.",
+   "size": "function",
+   "cause": "the projected reader changes child orders without removing dead records",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/dnd/DragEngine/accept/prospective.ts",
+    "src/collapse.ts",
+    "src/drop-departure.ts"
+   ]
+  },
+  {
+   "id": "D67",
+   "claim": "Drop admission's emptiness check walks hidden descendants that can never reach canAccept, which adds work to the drag hot path",
+   "where": "src/collapse.ts:67 (emptyContainer)",
+   "severity": "medium",
+   "scenario": "Enable `collapse()` and hover a drop over a strip containing a single nested tool pane with many hidden children, such as tools toggled off through a View menu. The admission projection calls `resolveLiveCollapse` on that pane on each pointer move. The emptiness scan visits all its hidden children even though the destination still hands the strategy only a constant number of items. The work grows with the hidden child count.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts",
+    "src/store/lifecycle.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "design",
+   "cause": "hover-time collapse derives visibility by rescanning child order",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1380,
  "firstArea": "core_1",
- "reviewAt": "62f218454f4f3daafb75707a28e60a237c77a63d",
+ "reviewAt": "7220fe723cb7dd970739ec597e79d694d3bc2454",
  "fixMoves": [
   {
    "run": 6,
@@ -1867,6 +2089,13 @@
    "from": "a4b608250deb9cb3bfb85a32c05b35b6305727fa",
    "to": "cd54b72134d9f7b83b03f6e16cfa8f1eecfa1e55",
    "changed": true
+  },
+  {
+   "run": 226,
+   "after": 18,
+   "from": "62f218454f4f3daafb75707a28e60a237c77a63d",
+   "to": "8096dec61f7e1316264178631e6e77633868930a",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1896,6 +2125,15 @@
    "from": "cd54b72134d9f7b83b03f6e16cfa8f1eecfa1e55",
    "to": "3279d99fe4f9a655ee9e0b6d45a496d020765298",
    "changed": false
+  },
+  {
+   "id": "D56",
+   "run": null,
+   "verdict": "fixed",
+   "after": 18,
+   "from": "8096dec61f7e1316264178631e6e77633868930a",
+   "to": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1912,6 +2150,12 @@
    "from": "3279d99fe4f9a655ee9e0b6d45a496d020765298",
    "to": "62f218454f4f3daafb75707a28e60a237c77a63d",
    "kept": 0.992
+  },
+  {
+   "after": 18,
+   "from": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "to": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+   "kept": 1
   }
  ]
 }

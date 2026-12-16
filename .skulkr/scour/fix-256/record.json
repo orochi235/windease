@@ -1,0 +1,356 @@
+{
+ "run": 256,
+ "areas": [
+  {
+   "area": "react.presets_1",
+   "ledgerCommit": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
+   "size": 10,
+   "batches": [
+    {
+     "n": 1,
+     "on": "db9981f3294d57919f62c35bfcbab8f73e536701",
+     "defects": [
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/layout-hooks.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": false,
+       "files": [
+        "src/react/placement-hosts.ts",
+        "src/react/presets-affordances.test.tsx",
+        "src/react/presets/layout-hooks.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/AbsoluteWrapper.tsx"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/AbsoluteWrapper.tsx"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/Panel.tsx"
+       ]
+      },
+      {
+       "id": "D102",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/PanelShell.tsx"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/props.ts"
+       ]
+      },
+      {
+       "id": "D104",
+       "recurrent": false,
+       "files": [
+        "src/react/presets-content-sizing.test.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D99",
+       "verdict": "fixed",
+       "line": "[D99] (scour): fixed c6040ecaac (guided)",
+       "sha": "c6040ecaac"
+      },
+      {
+       "id": "D103",
+       "verdict": "fixed",
+       "line": "[D103] (scour): fixed c6040ecaac (guided)",
+       "sha": "c6040ecaac"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] (scour): fixed c6040ecaac (guided)",
+       "sha": "c6040ecaac"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] (scour): fixed c6040ecaac (guided)",
+       "sha": "c6040ecaac"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] (scour): fixed a29ccb7cac (guided)",
+       "sha": "a29ccb7cac"
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] (scour): fixed a29ccb7cac (guided)",
+       "sha": "a29ccb7cac"
+      },
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] (scour): fixed c6040ecaac (guided)",
+       "sha": "c6040ecaac"
+      },
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] (scour): fixed a29ccb7cac (guided)",
+       "sha": "a29ccb7cac"
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] (scour): fixed c6040ecaac (guided)",
+       "sha": "c6040ecaac"
+      },
+      {
+       "id": "D104",
+       "verdict": "fixed",
+       "line": "[D104] (scour): fixed a29ccb7cac (guided)",
+       "sha": "a29ccb7cac"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour256-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 24,
+      "testFiles": {
+       "failed": 0,
+       "passed": 60,
+       "total": 60
+      },
+      "tip": "4860d689ef7455f3faed45b7dbfc1b0ad82f7303"
+     },
+     "repairs": 0,
+     "costUsd": 0.0351785,
+     "minutes": 8.122833333333332,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "stories.helpers",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 10,
+   "batches": [
+    {
+     "n": 1,
+     "on": "db9981f3294d57919f62c35bfcbab8f73e536701",
+     "defects": [
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SplitOperation.stories.tsx"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SplitOperation.stories.tsx"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SplitOperation.stories.tsx"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Scrolling.stories.tsx"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Scrolling.stories.tsx"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SeamBury.stories.tsx"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SeamBury.stories.tsx"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/reorder.css"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/repel.css"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Stack.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] (scour): fixed 746d14257d (guided)",
+       "sha": "746d14257d"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed 746d14257d (guided)",
+       "sha": "746d14257d"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed 746d14257d (guided)",
+       "sha": "746d14257d"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed 746d14257d (guided)",
+       "sha": "746d14257d"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed 746d14257d (guided)",
+       "sha": "746d14257d"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] (scour): fixed 746d14257d (guided)",
+       "sha": "746d14257d"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] (scour): fixed 746d14257d (guided)",
+       "sha": "746d14257d"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed 746d14257d (guided)",
+       "sha": "746d14257d"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed 746d14257d (guided)",
+       "sha": "746d14257d"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] (scour): fixed 746d14257d (guided)",
+       "sha": "746d14257d"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour256-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 24,
+      "testFiles": {
+       "failed": 0,
+       "passed": 60,
+       "total": 60
+      },
+      "tip": "4860d689ef7455f3faed45b7dbfc1b0ad82f7303"
+     },
+     "repairs": 0,
+     "costUsd": 0.0351785,
+     "minutes": 8.12815,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "db9981f3294d57919f62c35bfcbab8f73e536701",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-16T03:31:17.581Z",
+ "landing": "left out: scour256-group-b1 is not in main; red: batch/2026-12-16-scour256 and its branches kept; worktree /Users/mike/src/windease/.worktrees/batch-2026-12-16-scour256; logs in /Users/mike/.local/state/skulkr/windease/scour/fix-256",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 1,
+   "ok": true,
+   "commits": 0,
+   "verify": {
+    "ok": true,
+    "files": 25,
+    "testFiles": {
+     "failed": 0,
+     "passed": 60,
+     "total": 60
+    }
+   },
+   "costUsd": 0,
+   "at": "2026-12-16T03:54:52.896Z"
+  }
+ ]
+}
