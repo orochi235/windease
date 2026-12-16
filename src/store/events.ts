@@ -8,7 +8,7 @@ import type {
 } from '../throttle/index.js';
 import { openChannel, type StoreChange } from './changes.js';
 import { runStoreCallback, type StoreCore } from './core.js';
-import { afterCommit, holdDelivery } from './transaction.js';
+import { afterCommit, holdDelivery, MACHINE, type Transaction } from './transaction.js';
 
 /**
  * Every event the store emits, as name → payload. Subscribe with `store.events.on`.
@@ -241,14 +241,21 @@ export class StoreEmitter extends TypedEmitter<StoreEvents> {
     else if (!c.transaction && !inside && !this.#taps && !this.hears(name)) return;
     const send = () => this.deliver<K>(...args);
     if (c.transaction || !inside) {
-      afterCommit(c, name as string, send);
+      afterCommit(c, name, send);
       inside?.();
       return;
     }
     holdDelivery(c, () => {
-      afterCommit(c, name as string, send);
+      afterCommit(c, name, send);
       inside();
     });
+  }
+
+  /** Whether delivering a transaction would reach nobody. */
+  unheard({ queue, pair }: Pick<Transaction, 'queue' | 'pair'>): boolean {
+    if (this.#core.changes.watched || this.#taps) return false;
+    if (pair && (this.hears('transaction.begin') || this.hears('transaction.end'))) return false;
+    return queue.every(({ name }) => name !== MACHINE && !this.hears(name));
   }
 
   /** Tell listeners of an event that has committed. */

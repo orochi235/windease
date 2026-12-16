@@ -23,6 +23,9 @@ interface Entry {
   earlier: number | undefined;
 }
 
+/** Journals this short are searched, which costs less than indexing them: most mutations write a few keys. */
+const SEARCHED = 12;
+
 interface Savepoint {
   readonly at: number;
   readonly outer: number;
@@ -41,8 +44,8 @@ export interface Subscription {
  */
 export class Journal {
   readonly #entries: Entry[] = [];
-  /** Where each key was last noted, under the collection holding it. */
-  readonly #noted = new Map<object, Map<unknown, number>>();
+  /** Where each key was last noted, under the collection holding it. Null while few enough to search. */
+  #noted: Map<object, Map<unknown, number>> | null = null;
   readonly #afterUndo: () => void;
   /** The latest mark, or null while nothing could be undone and nothing is kept. */
   #mark: number | null = null;
@@ -77,14 +80,13 @@ export class Journal {
     let kept = at;
     for (let i = at; i < this.#entries.length; i++) {
       const entry = this.#entries[i]!;
-      const keys = this.#noted.get(entry.group)!;
       if (entry.earlier !== undefined && entry.earlier >= outer) {
-        keys.set(entry.key, entry.earlier);
+        this.#index(entry.group, entry.key, entry.earlier);
         continue;
       }
       if (kept !== i) {
         this.#entries[kept] = entry;
-        keys.set(entry.key, kept);
+        this.#index(entry.group, entry.key, kept);
       }
       kept += 1;
     }
@@ -95,24 +97,41 @@ export class Journal {
   /** Keep how to put `key` of `group` back, unless this mark already has it. */
   note(group: object, key: unknown, undo: () => void): void {
     if (this.#mark === null) return;
+    const earlier = this.#find(group, key);
+    if (earlier !== undefined && earlier >= this.#mark) return;
+    this.#entries.push({ undo, group, key, earlier });
+    if (this.#noted) this.#index(group, key, this.#entries.length - 1);
+    else if (this.#entries.length > SEARCHED) {
+      this.#noted = new Map();
+      for (const [at, entry] of this.#entries.entries()) this.#index(entry.group, entry.key, at);
+    }
+  }
+
+  #find(group: object, key: unknown): number | undefined {
+    if (this.#noted) return this.#noted.get(group)?.get(key);
+    for (let at = this.#entries.length - 1; at >= 0; at--) {
+      const entry = this.#entries[at]!;
+      if (entry.key === key && entry.group === group) return at;
+    }
+    return undefined;
+  }
+
+  #index(group: object, key: unknown, at: number | undefined): void {
+    if (!this.#noted) return;
     let keys = this.#noted.get(group);
     if (!keys) {
       keys = new Map();
       this.#noted.set(group, keys);
     }
-    const earlier = keys.get(key);
-    if (earlier !== undefined && earlier >= this.#mark) return;
-    keys.set(key, this.#entries.length);
-    this.#entries.push({ undo, group, key, earlier });
+    if (at === undefined) keys.delete(key);
+    else keys.set(key, at);
   }
 
   undoTo(mark: number): void {
     while (this.#entries.length > mark) {
       const { undo, group, key, earlier } = this.#entries.pop()!;
       undo();
-      const keys = this.#noted.get(group)!;
-      if (earlier === undefined) keys.delete(key);
-      else keys.set(key, earlier);
+      this.#index(group, key, earlier);
     }
     this.#mark = mark;
     this.#afterUndo();
@@ -120,9 +139,8 @@ export class Journal {
 
   /** Make every write so far final, and keep none until the next mark. */
   clear(): void {
-    // Emptied rather than dropped: the groups are the store's own, and every mutation notes into them.
-    for (const { group, key } of this.#entries) this.#noted.get(group)!.delete(key);
     this.#entries.length = 0;
+    this.#noted = null;
     this.#mark = null;
   }
 }
@@ -206,6 +224,19 @@ export function writeFocusedId(c: StoreCore, id: NodeId | null): void {
 
 export function writeTurn(c: StoreCore, id: NodeId, turn: PendingTurn | undefined): void {
   writeEntry(c, truthOf(c).turning, id, turn);
+}
+
+/** Move a turn on to `now`. With nothing to undo it is edited in place: this runs per turn per frame. */
+export function advanceTurn(c: StoreCore, id: NodeId, turn: PendingTurn, now: number): void {
+  const passed = turn.lastTick === undefined ? 0 : Math.max(0, now - turn.lastTick);
+  const elapsed = turn.elapsed + passed;
+  if (c.journal.keeping) {
+    writeTurn(c, id, { ...turn, lastTick: now, elapsed });
+    return;
+  }
+  const live = turn as { -readonly [K in keyof PendingTurn]: PendingTurn[K] };
+  live.lastTick = now;
+  live.elapsed = elapsed;
 }
 
 /** Attach a node's machines to the store, or with no `attach` let them go. */

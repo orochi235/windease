@@ -3,9 +3,9 @@ import { trace } from '../trace.js';
 import { requireNode, type StoreCore } from './core.js';
 import type { Ease, TurnOptions } from './options.js';
 import { mutate, scheduleNotify, stageDirty } from './transaction.js';
-import { writeNode, writeTurn } from './write.js';
+import { advanceTurn, writeNode, writeTurn } from './write.js';
 
-/** A running turn. Ticks replace it, keeping `run`. */
+/** A running turn. Only `advanceTurn` moves it on, keeping `run`. */
 export interface PendingTurn {
   /** Identifies this turn from the call that started it to its commit. */
   readonly run: object;
@@ -87,18 +87,7 @@ export function tick(c: StoreCore, now: number): boolean {
     if (c.turning.get(id) !== t) continue;
     // The first tick establishes the epoch, so a turn registered between
     // frames still gets its whole duration.
-    const passed = t.lastTick === undefined ? 0 : Math.max(0, now - t.lastTick);
-    // Spelled out: this runs per turn per frame, where a spread is measurably slower.
-    writeTurn(c, id, {
-      run: t.run,
-      from: t.from,
-      committed: t.committed,
-      to: t.to,
-      ms: t.ms,
-      ease: t.ease,
-      lastTick: now,
-      elapsed: t.elapsed + passed,
-    });
+    advanceTurn(c, id, t, now);
     // Easing can tick the same store again. The busy turn takes the newer
     // timestamp without recursively entering its easing callback.
     if (!busyRuns.has(t.run)) sampleTurn(c, id, t.run);

@@ -4,14 +4,20 @@ import type { MachineName } from '../throttle/index.js';
 import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.js';
 import { trace } from '../trace.js';
 import type { StoreCore, SynchronousCallback } from './core.js';
+import type { StoreEvents } from './events.js';
 
 /** The `transaction.begin` / `transaction.end` pair a composite operation emits. */
 export interface TransactionPair {
   readonly label?: string;
 }
 
+/** Queued in place of an event: a machine's own entry callback and subscribers. */
+export const MACHINE = 'machine';
+
+type DeliveryName = keyof StoreEvents | typeof MACHINE;
+
 interface Delivery {
-  readonly name: string;
+  readonly name: DeliveryName;
   readonly run: () => void;
   /** How many listener responses led to this one, known once it commits. */
   responses: number;
@@ -125,6 +131,10 @@ export function transact<T>(c: StoreCore, fn: SynchronousCallback<T>, label?: st
 
 function commit(c: StoreCore, tx: Transaction): void {
   if (!tx.touched && tx.queue.length === 0 && !tx.pair && !tx.flush && !tx.reset) return;
+  if (!c.delivery && !tx.flush && !tx.reset && c.publisher.passthrough && c.emitter.unheard(tx)) {
+    if (tx.touched) c.publisher.schedule();
+    return;
+  }
   holdDelivery(c, (session) => {
     const responses = session.current ? session.current.responses + 1 : 0;
     for (const queued of tx.queue) queued.responses = responses;
@@ -162,13 +172,13 @@ function tell(c: StoreCore, tx: Transaction): void {
   c.publisher.commitChanges(changes, tx.links ?? [], tx.globals);
 }
 
-function queue(session: DeliverySession, name: string, run: () => void): void {
+function queue(session: DeliverySession, name: DeliveryName, run: () => void): void {
   const { current } = session;
   session.queue.push({ name, run, responses: current ? current.responses + 1 : 0 });
 }
 
 /** Queue a delivery for commit, or make it now when nothing is open. */
-export function afterCommit(c: StoreCore, name: string, run: () => void): void {
+export function afterCommit(c: StoreCore, name: DeliveryName, run: () => void): void {
   if (c.transaction) c.transaction.queue.push({ name, run, responses: 0 });
   else holdDelivery(c, (session) => queue(session, name, run));
 }

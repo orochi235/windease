@@ -42,6 +42,7 @@ import {
   afterCommit,
   flushNow,
   holdDelivery,
+  MACHINE,
   mutate,
   notifyAfterDelivery,
   resetPublished,
@@ -101,7 +102,7 @@ export class Store {
       },
       machineOwner: {
         around: (advance) => mutate(c, advance),
-        defer: (deliver) => afterCommit(c, 'machine', () => runStoreCallback(c, deliver)),
+        defer: (deliver) => afterCommit(c, MACHINE, () => runStoreCallback(c, deliver)),
       },
       focusNotifications: null,
       focusDepartures: [],
