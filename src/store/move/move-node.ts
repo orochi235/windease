@@ -25,7 +25,7 @@ import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patch
 import { stageChildOrder } from './order.js';
 import { reorderInParent } from './reorder.js';
 import { fallback, settle, showArrival, stageClampedPins } from './settle.js';
-import { advanceTransit, releaseForMove } from './transit.js';
+import { advanceTransit, assertMoveSource, releaseForMove } from './transit.js';
 
 export function moveNode(
   c: StoreCore,
@@ -59,6 +59,7 @@ function moveOne(
       id,
     });
   }
+  assertMoveSource(c, node);
   assertMoveUnlocked(c, id, node.membership.parentId, newParentId, 'moveNode', opts);
   const newParent = requireNode(c, newParentId);
   if (id === newParentId || isDescendantOf(c, newParentId, id)) {
@@ -93,6 +94,7 @@ function moveOne(
   const transit = node.membership.transit;
   releaseForMove(c, [transit], () => {
     assertMoveTarget(requireNode(c, newParentId), id);
+    assertMoveSource(c, node);
     assertMoveUnlocked(c, id, fromParentId, newParentId, 'moveNode', opts);
   });
   const keepsSelection = captureArrivalSelection(c, newParentId);

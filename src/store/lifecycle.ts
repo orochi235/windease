@@ -251,8 +251,28 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     else trace('store', `unregister: ${id} already pruned after rehome`);
     if (wasIn !== undefined) {
       const defer = opts?.[DEFER_PARENT_COALESCENCE];
-      if (defer) defer(() => c.store.transact(() => coalesceParent(c, wasIn), 'coalesceParent'));
-      else coalesceParent(c, wasIn);
+      if (defer) {
+        const parent = c.nodes.get(wasIn);
+        const order = parent?.container?.childOrder;
+        if (!order || order.length > 1) return;
+        const survivor = order[0];
+        const survivorLifecycle =
+          survivor === undefined ? undefined : c.nodes.get(survivor)?.lifecycle;
+        defer(() =>
+          c.store.transact(() => {
+            const live = c.nodes.get(wasIn);
+            const current = live?.container?.childOrder;
+            if (
+              live?.lifecycle === parent?.lifecycle &&
+              current?.length === order.length &&
+              current[0] === survivor &&
+              (survivor === undefined || c.nodes.get(survivor)?.lifecycle === survivorLifecycle)
+            ) {
+              coalesceParent(c, wasIn);
+            }
+          }, 'coalesceParent'),
+        );
+      } else coalesceParent(c, wasIn);
     }
   }, 'unregisterNode');
 }
