@@ -132,6 +132,61 @@
    "at": "2026-12-15T05:58:17.899Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.48896900000000004,
+   "minutes": 2.7286333333333332,
+   "at": "2026-12-16T01:51:11.963Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.49450510000000003,
+   "minutes": 2.8373166666666667,
+   "at": "2026-12-16T01:54:03.180Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.49232470000000006,
+   "minutes": 2.783116666666667,
+   "at": "2026-12-16T01:56:50.759Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5468118,
+   "minutes": 3.0473666666666666,
+   "at": "2026-12-16T01:59:54.348Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.37369690000000005,
+   "minutes": 2.01445,
+   "at": "2026-12-16T02:01:55.889Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -1882,6 +1937,261 @@
      10
     ]
    }
+  },
+  {
+   "id": "D65",
+   "claim": "Coincident sticky resize seams merge back into one when the strip scrolls, so one divider becomes unreachable",
+   "where": "src/layout/strip/handles.ts:187 (stickTo)",
+   "severity": "medium",
+   "scenario": "In a scrolling row with consecutive sticky panes sized 80px, 0px and 0px, followed by a wide pane, all three seams start at the 80px boundary. Layout splits the 4px handle into three adjacent slices, but all receive the same sticky inset of 78px. After scrolling, the slices lie directly on top of each other and the middle handle, which has no hit padding, is unreachable by pointer.",
+   "size": "line",
+   "cause": "sticky inset discards the seam slice's offset",
+   "confidence": "sure",
+   "recurs": "D61",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "A full end-aligned scroll strip advertises leftward seam travel that does not move the seam",
+   "where": "src/layout/strip/layout.ts:101 (layoutStrip)",
+   "severity": "medium",
+   "scenario": "Two 100px fixed panes in a 200px strip with `overflowMode: 'scroll'` and `justify: 'end'` advertise a seam range down to 0px. ArrowLeft shrinks the first pane by 8px and leaves the next at 100px. End alignment adds 8px before the first pane, leaving the seam at 100px while the leading pane shrinks.",
+   "fix": [
+    "src/layout/strip/drag/admission.ts"
+   ],
+   "size": "function",
+   "cause": "the scroll resize branch bypasses the size transfer assumed by full end-aligned bounds",
+   "confidence": "sure",
+   "recurs": "D52",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "A quarter-turned pane with only an aspect hint draws at the reciprocal aspect ratio",
+   "where": "src/layout/strip/shape.ts:60 (crossOf)",
+   "severity": "medium",
+   "scenario": "A horizontal strip with `crossAlign: 'center'`, 300px available height, and a pane with `placement.size.w: 100` and `hints: { aspect: 2, turn: 90 }` reserves a 100×50px slot. With no preferred or measured box, the quarter-turn fallback draws a 50×100px pane. The declared 2:1 drawn aspect needs a 100×200px rotated footprint and a 200×100px drawn box.",
+   "size": "function",
+   "cause": "the aspect fallback derives the rotated footprint as though the pane were upright",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "A reveal can consume the pane's reveal handle while the pane stays unplaced",
+   "where": "src/layout/strip/handles.ts:139 (revealHandles)",
+   "severity": "medium",
+   "scenario": "A 300px extent-limited strip has two 150px panes. Bury the trailing pane, then open a different 150px pane before the hidden one. The old trailing pane still has a reveal handle. Activating it shows the node in the store, but admission leaves it unplaced behind the two panes that fill the strip. Its handle is gone because the node is no longer hidden. The reveal should remain available for a later attempt when the pane can actually open.",
+   "fix": [
+    "src/layout/strip/layout.ts",
+    "src/layout/strip/placed.ts"
+   ],
+   "size": "function",
+   "cause": "reveal eligibility skips the capacity check for the restored row",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "Headless focus succession includes panes whose configured width is always zero",
+   "where": "src/layout/strip/strategy.ts:60 (shownChildren)",
+   "severity": "medium",
+   "scenario": "A headless horizontal strip uses `fill: false` and `defaultItemSize: 0`, with a 100px preferred pane and a hintless sibling. The sibling has zero width at every viewport size, yet the no-viewport visibility query lists it as eligible for focus. After a focus departure the headless successor can pick this sibling even though the strategy would always render it at zero width.",
+   "fix": [
+    "src/layout/strip/row.ts"
+   ],
+   "size": "function",
+   "cause": "the no-viewport query ignores fixed sizes supplied by the hint-sizing path",
+   "confidence": "sure",
+   "recurs": "D56",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "A relocated reveal handle's pointer target can cover a neighboring resize seam that is still live",
+   "where": "src/layout/strip/handles.ts:130 (revealHandles)",
+   "severity": "medium",
+   "scenario": "In a 104px neighbor strip with overshoot 'hide', use visible panes of widths 100px and 4px, with a hidden pane between them. The live seam occupies x=98–102. There is only 2px on its right, so packing moves the 4px reveal to x=94–98 and keeps its rightward direction. The default React hit pad extends the reveal to x=102. On initial render that reveal is painted after the seam and catches presses anywhere on the visible seam. Both handles should remain grabbable at their drawn positions.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "reveal packing reserves visible seam rectangles but the binding pads into them",
+   "confidence": "sure",
+   "recurs": "D25",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "The step rounding remainder moves a pixel-sized pane off its grid when it sits beside a preferred-size pane",
+   "where": "src/layout/strip/step.ts:105 (stepped)",
+   "severity": "low",
+   "scenario": "In a 103px row with overflowMode 'unplaced' and step 10, give the first pane preferred width 53 and the second pane placement.size.w of 50. Both are admitted and snap to 50. The second pane takes the remaining 3px, so its pixel size renders as 53 while the preferred-size pane renders as 50. The documented remainder goes to the last pane without a pixel size, which would keep the second pane at 50.",
+   "size": "function",
+   "cause": "remainder priority treats preferred sizing as stored pixels",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "In unplaced mode, a preferred-width hint can get panes withheld even when a share overrides that hint",
+   "where": "src/layout/strip/placed.ts:50 (placedOf)",
+   "severity": "medium",
+   "scenario": "In a 200px row using overflowMode 'unplaced', give two panes a width share of 0.5 each and give the first a preferred width of 300px. Admission treats the first as 300px, marks it oversized, and withholds the second. The resolver treats the first as shared and the row has room for both at 100px each.",
+   "fix": [
+    "src/layout/strip/row.ts"
+   ],
+   "size": "function",
+   "cause": "admission charges a preferred extent that sizing ignores",
+   "confidence": "sure",
+   "recurs": "D10",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Unplaced mode admits panes whose rendered boxes cross the strip's leading edge",
+   "where": "src/layout/strip/placed.ts:51 (placedOf)",
+   "severity": "low",
+   "scenario": "Use overflowMode 'unplaced' in a 200px horizontal strip with a -40px gap and fixed widths of 20px and 200px. The scalar used budget reaches just 180px, so both panes are admitted. The second pane actually starts at -20px, and layout reports leading overflow. It should go to unplaced because its box crosses the container edge. Negative strip gaps are exercised in src/layout/strip.overflow-mode.test.ts.",
+   "size": "function",
+   "cause": "admission tests the final extent without checking the leading edge",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "A resize seam can remove a hidden pane's reveal handle, which is its only keyboard affordance",
+   "where": "src/layout/strip/handles.ts:87 (revealHandles)",
+   "severity": "low",
+   "scenario": "After hiding a pane in a neighbor strip with overshoot 'hide', shrink the strip until its padded interior is 4px wide. With two remaining panes that each render at 2px, their centered 4px seam covers the interior. The function returns no reveal affordance for the hidden pane, so even keyboard activation through the handle is lost. The binding already supports a keyboard-only reveal when a reveal rect is fully covered by a frozen band.",
+   "size": "function",
+   "cause": "absence of free pointer geometry suppresses the reveal action",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "The step rounding remainder gives a pane whose default width is zero a visible width",
+   "where": "src/layout/strip/step.ts:68 (stepped)",
+   "severity": "low",
+   "scenario": "A strip uses fill false, defaultItemSize 0 and step 10. Pane A has placement.size.w of 24px and pane B has no size or hints. In a roomy row the unstepped sizes are 24 and 0. Snapping leaves a 4px remainder, which the reverse adjustment order gives to B because it excludes only a zero stored in placement.size. B renders at 4px even though the configured default gives it no extent.",
+   "size": "line",
+   "cause": "remainder eligibility distinguishes zero by its storage location instead of its resolved request",
+   "confidence": "sure",
+   "recurs": "D26",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2049,7 +2359,7 @@
   "lines": 1600
  },
  "lines": 1022,
- "reviewAt": "6e224128c7f00fd3637987ba75044389b4e1ea30",
+ "reviewAt": "383f94f39678933929e2691019dedce61472e220",
  "fixMoves": [
   {
    "run": 153,
@@ -2071,6 +2381,13 @@
    "from": "1c8424a9ea3cc184c59b3b06d5420556424b5684",
    "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "changed": true
+  },
+  {
+   "run": 197,
+   "after": 11,
+   "from": "6e224128c7f00fd3637987ba75044389b4e1ea30",
+   "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2091,6 +2408,14 @@
    "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "to": "6e224128c7f00fd3637987ba75044389b4e1ea30",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 11,
+   "from": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "to": "383f94f39678933929e2691019dedce61472e220",
+   "kept": 0.982
   }
  ]
 }
