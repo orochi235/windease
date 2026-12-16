@@ -26,7 +26,9 @@ const SPEC: ConfigSpec = {
 describe('checkStrategyConfig', () => {
   it('uses a class instance as the active inner options of a composite', () => {
     class ColumnOptions {
-      cols = 2;
+      get cols() {
+        return 2;
+      }
     }
     const strategy = desktopStrategy(columnStrategy);
     const check = (config: unknown) =>
@@ -38,6 +40,47 @@ describe('checkStrategyConfig', () => {
     expect(check({ inner: Object.assign(new ColumnOptions(), { columnWidth: 100 }) })).toEqual([
       "desktop(column): config 'inner.cols' and 'inner.columnWidth' are mutually exclusive — set one",
     ]);
+  });
+
+  it('resolves forwarded conflict keys inside the active inner bag', () => {
+    const column = {
+      ...columnStrategy,
+      configSpec: { ...columnStrategy.configSpec, 'inner.cols': 'number' } satisfies ConfigSpec,
+    };
+    const desktop = desktopStrategy(column);
+    const config = { inner: { cols: 2, columnWidth: 80 } };
+    expect(
+      checkStrategyConfig(desktop.name, config, desktop.configSpec!, desktop.configConflicts),
+    ).toContainEqual(expect.stringMatching(/inner.cols.*inner.columnWidth.*mutually exclusive/));
+  });
+
+  it('validates the innermost column after two flat desktop wrappers', () => {
+    const desktop = desktopStrategy(desktopStrategy(columnStrategy));
+    expect(
+      checkStrategyConfig(
+        desktop.name,
+        { overflowMode: 'clip' },
+        desktop.configSpec!,
+        desktop.configConflicts,
+      ),
+    ).toContainEqual(expect.stringMatching(/^column: config 'overflowMode'/));
+  });
+
+  it('diagnoses a shorthand ignored by a control list with a misspelled entry', () => {
+    const desktop = desktopStrategy(columnStrategy);
+    expect(
+      checkStrategyConfig(
+        desktop.name,
+        { controls: ['close', 'minimise'], minimizable: true },
+        desktop.configSpec!,
+        desktop.configConflicts,
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/minimise/),
+        expect.stringMatching(/minimizable.*ignored/),
+      ]),
+    );
   });
 
   it('checks shared flat options against both desktop and column', () => {

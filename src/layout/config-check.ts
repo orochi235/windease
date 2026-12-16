@@ -178,50 +178,52 @@ function describe(spec: readonly (string | boolean)[] | string): string {
     : String(spec);
 }
 
-/** Segments of a validated option key. Literal keys can themselves contain dots. */
-function configPath(spec: ConfigSpec, key: string): string[] {
-  const parts: string[] = [];
-  let schema = spec;
-  let rest = key;
-  while (!Object.hasOwn(schema, rest)) {
-    const dot = rest.indexOf('.');
-    const name = rest.slice(0, dot);
-    parts.push(name);
-    const field = schema[name];
-    schema = (field instanceof OptionBagSpec ? field.fields : field) as ConfigSpec;
-    rest = rest.slice(dot + 1);
-  }
-  parts.push(rest);
-  return parts;
+/** A forwarded scope takes precedence over a literal key at that layer. */
+function configPath(spec: ConfigSpec, key: string, depth: number): string[] {
+  const dot = key.indexOf('.');
+  if (dot === -1 || (depth === 0 && Object.hasOwn(spec, key))) return [key];
+  const name = key.slice(0, dot);
+  const field = Object.hasOwn(spec, name) ? spec[name] : undefined;
+  const nested = field instanceof OptionBagSpec ? field.fields : field;
+  return [
+    name,
+    ...configPath(
+      nested &&
+        typeof nested === 'object' &&
+        !Array.isArray(nested) &&
+        !(nested instanceof ListSpec)
+        ? (nested as ConfigSpec)
+        : {},
+      key.slice(dot + 1),
+      Math.max(0, depth - 1),
+    ),
+  ];
 }
 
-function hasValidValue(config: unknown, spec: ConfigSpec, key: string): boolean {
-  if (!isOptionBag(config)) return false;
-  // A literal declared key takes precedence over the dotted path syntax
-  // used for conflicts forwarded through nested specs.
-  const dot = Object.hasOwn(spec, key) ? -1 : key.indexOf('.');
-  const name = dot === -1 ? key : key.slice(0, dot);
-  if (!Object.hasOwn(config, name) || !Object.hasOwn(spec, name)) return false;
+function hasValidValue(config: unknown, spec: ConfigSpec, path: readonly string[]): boolean {
+  const [name, ...tail] = path;
+  if (name === undefined || !isOptionBag(config) || !Object.hasOwn(spec, name)) return false;
   const value = config[name];
   const field = spec[name];
   if (value === undefined || field === undefined) return false;
   if (field instanceof OptionBagSpec) {
     return (
       isOptionBag(value) &&
-      (dot === -1 ||
-        (field.fields !== undefined && hasValidValue(value, field.fields, key.slice(dot + 1))))
+      (tail.length === 0 ||
+        (field.fields !== undefined && hasValidValue(value, field.fields, tail)))
     );
   }
-  if (dot !== -1) {
+  if (tail.length > 0) {
     return (
       typeof field === 'object' &&
       !Array.isArray(field) &&
       !(field instanceof ListSpec) &&
       isPlainObject(value) &&
-      hasValidValue(value, field as ConfigSpec, key.slice(dot + 1))
+      hasValidValue(value, field as ConfigSpec, tail)
     );
   }
   if (field instanceof ListSpec) {
+    if (!field.single && !field.boolean) return Array.isArray(value);
     const allowed = (item: unknown) => field.values.includes(item as string);
     return Array.isArray(value)
       ? (!field.single || value.length > 0) && value.every(allowed)
@@ -241,15 +243,22 @@ interface FlatFields {
 
 const flatInnerFields = new WeakMap<ConfigSpec, FlatFields[]>();
 const flatConflictScopes = new WeakMap<ConfigConflict, string[]>();
+const nestedConflictDepths = new WeakMap<ConfigConflict, number>();
+
+export function configConflictDepth(conflict: ConfigConflict): number {
+  return nestedConflictDepths.get(conflict) ?? 0;
+}
 
 /** A conflict inherited from a flat wrapper only applies without its inner bag. */
 export function flatConfigConflict(conflict: ConfigConflict): ConfigConflict {
   const copy = { ...conflict };
   flatConflictScopes.set(copy, []);
+  nestedConflictDepths.set(copy, configConflictDepth(conflict));
   return copy;
 }
 
-export function inheritFlatConflictScope(from: ConfigConflict, to: ConfigConflict): ConfigConflict {
+export function nestedConfigConflict(from: ConfigConflict, to: ConfigConflict): ConfigConflict {
+  nestedConflictDepths.set(to, configConflictDepth(from) + 1);
   const scope = flatConflictScopes.get(from);
   if (scope) flatConflictScopes.set(to, ['inner', ...scope]);
   return to;
@@ -417,45 +426,36 @@ function checkKeys(
     }
   }
 
-  const set = (key: string): boolean => hasValidValue(config, spec, key);
   const parents = new Map<string, string>();
   const blockers = new Map<string, Set<string>>();
   const pending = new Set<string>();
   const resolved = new Map<string, boolean>();
+  const pathOf = (key: string, conflict: ConfigConflict) =>
+    configPath(spec, key, configConflictDepth(conflict));
+  const address = (path: readonly string[]) => JSON.stringify(path);
 
-  function remember(key: string) {
-    if (pending.has(key) || resolved.has(key)) return;
-    if (!set(key)) {
+  function remember(path: string[]): string {
+    const key = address(path);
+    if (pending.has(key) || resolved.has(key)) return key;
+    if (!hasValidValue(config, spec, path)) {
       resolved.set(key, false);
-      return;
+      return key;
     }
     pending.add(key);
-    const path = configPath(spec, key);
-    while (path.length > 1) {
-      path.pop();
-      const parent = path.join('.');
-      const parentPath = configPath(spec, parent);
-      if (parentPath.length === path.length && parentPath.every((part, i) => part === path[i])) {
-        parents.set(key, parent);
-        remember(parent);
-        break;
-      }
-    }
+    if (path.length > 1) parents.set(key, remember(path.slice(0, -1)));
+    return key;
   }
 
   const scopedConflicts = (conflicts ?? []).filter((conflict) => appliesInBag(conflict, config));
   for (const conflict of scopedConflicts) {
     if (conflict.kind === 'exclusive') {
-      for (const key of conflict.keys) remember(key);
+      for (const key of conflict.keys) remember(pathOf(key, conflict));
       continue;
     }
-    remember(conflict.key);
-    const keys = blockers.get(conflict.key) ?? new Set<string>();
-    for (const key of conflict.when) {
-      remember(key);
-      keys.add(key);
-    }
-    blockers.set(conflict.key, keys);
+    const target = remember(pathOf(conflict.key, conflict));
+    const keys = blockers.get(target) ?? new Set<string>();
+    for (const key of conflict.when) keys.add(remember(pathOf(key, conflict)));
+    blockers.set(target, keys);
   }
   // A key is active only when its containing bag is active and all its
   // blockers are inactive. Resolve from known values, leaving cycles unset.
@@ -476,20 +476,22 @@ function checkKeys(
     }
     if (pending.size === previous) break;
   }
-  const active = (key: string) => resolved.get(key) === true;
+  const active = (key: string, conflict: ConfigConflict) =>
+    resolved.get(address(pathOf(key, conflict))) === true;
 
   for (const conflict of scopedConflicts) {
     if (conflict.kind === 'exclusive') {
-      const clashing = [...new Set(conflict.keys)].filter(active);
+      const clashing = [...new Set(conflict.keys)].filter((key) => active(key, conflict));
       if (clashing.length > 1) {
         problems.push(`${strategyName}: config ${list(clashing)} are mutually exclusive — set one`);
       }
       continue;
     }
-    if (!set(conflict.key)) continue;
-    const parent = parents.get(conflict.key);
-    if (parent !== undefined && !active(parent)) continue;
-    const effective = conflict.when.filter(active);
+    const path = pathOf(conflict.key, conflict);
+    if (!hasValidValue(config, spec, path)) continue;
+    const parent = parents.get(address(path));
+    if (parent !== undefined && resolved.get(parent) !== true) continue;
+    const effective = conflict.when.filter((key) => active(key, conflict));
     if (effective.length > 0) {
       problems.push(
         `${strategyName}: config '${conflict.key}' is ignored when ${list(effective)} is set`,

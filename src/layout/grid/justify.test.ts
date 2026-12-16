@@ -186,3 +186,15 @@ describe('gridStrategy — align', () => {
     expect(checkStrategyConfig('grid', { align: 'middle' }, spec)).toHaveLength(1);
   });
 });
+
+describe('grid alignment with tracks that overlap', () => {
+  it.each([
+    { justify: 'center', widths: [30, 100], viewport: 200, margin: 50 },
+    { justify: 'evenly', widths: [100, 30], viewport: 130, margin: 15 },
+  ])('uses the full union when aligning $justify', ({ justify, widths, viewport, margin }) => {
+    const out = run(ids(2), { tracks: { cols: widths }, gap: -60, justify }, viewport);
+    const rects = [...out.placements.values()];
+    expect(Math.min(...rects.map(({ x }) => x))).toBeCloseTo(margin);
+    expect(Math.max(...rects.map(({ x, w }) => x + w))).toBeCloseTo(viewport - margin);
+  });
+});

@@ -178,3 +178,21 @@ describe('gridStrategy and a collapsed child', () => {
     });
   });
 });
+
+it.each([0, 12])('keeps a collapsed overlapping span at %d pixels', (extent) => {
+  const out = gridStrategy.layout({
+    items: [
+      {
+        id: 'rail',
+        collapse: { extent },
+        placement: { cell: { col: 0, row: 0 }, span: { cols: 2 } },
+      },
+      { id: 'open', placement: { cell: { col: 2, row: 0 } } },
+    ],
+    container: { w: 200, h: 200 },
+    state: undefined,
+    options: { cols: 3, gap: -20 },
+  });
+  expect(out.placements.get('rail')).toMatchObject({ w: extent, collapsed: true });
+  expect(out.overflow?.left ?? 0).toBe(0);
+});

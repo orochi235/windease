@@ -124,7 +124,36 @@ function sameSize(a: unknown, b: Size): boolean {
 /** The record of a window that is zoomed now, or undefined. */
 export function zoomOf(placement: Record<string, unknown> | undefined): ZoomRecord | undefined {
   const rec = placement?.[ZOOM_RECORD_KEY] as ZoomRecord | undefined;
-  if (!rec?.wrote) return undefined;
+  const finite = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isFinite(value);
+  const partialSize = (size: unknown) => {
+    if (typeof size !== 'object' || size === null || Array.isArray(size)) return false;
+    const { w, h } = size as { w?: unknown; h?: unknown };
+    return (w === undefined || finite(w)) && (h === undefined || finite(h));
+  };
+  if (
+    !rec?.wrote ||
+    !finite(rec.wrote.x) ||
+    !finite(rec.wrote.y) ||
+    !finite(rec.wrote.size?.w) ||
+    !finite(rec.wrote.size?.h) ||
+    !rec.prior ||
+    !finite(rec.prior.x) ||
+    !finite(rec.prior.y) ||
+    !(rec.prior.size === null || partialSize(rec.prior.size)) ||
+    (rec.prior.cascaded !== undefined && rec.prior.cascaded !== true)
+  )
+    return undefined;
+  const coordinates = rec.prior.coordinates;
+  if (
+    coordinates !== undefined &&
+    (typeof coordinates !== 'object' ||
+      coordinates === null ||
+      Array.isArray(coordinates) ||
+      (coordinates.x !== undefined && !finite(coordinates.x)) ||
+      (coordinates.y !== undefined && !finite(coordinates.y)))
+  )
+    return undefined;
   const { x, y, size } = rec.wrote;
   if (placement?.x !== x || placement?.y !== y || !sameSize(placement?.size, size))
     return undefined;
@@ -156,6 +185,7 @@ function controlBox(
     cursor: 'pointer',
     label,
     childId: item.id,
+    ...(control === 'zoom' ? { affects: [item.id] } : {}),
   };
 }
 

@@ -1870,3 +1870,39 @@ describe('desktop icon and resize projections', () => {
     ).toMatchObject({ w: 24, collapsed: true });
   });
 });
+
+describe('desktop title controls at layout boundaries', () => {
+  it.each([
+    { x: 0, y: 0 },
+    { x: 0, y: 0, size: { w: 100, h: 80 } },
+  ])('treats a partial zoom rectangle %j as inactive', (wrote) => {
+    const { affordance, click } = harness();
+    const s = desktop({ controls: ['zoom'] }, [
+      { id: 'a', placement: { x: 0, y: 0, size: { w: 100, h: 80 }, zoomRecord: { wrote } } },
+    ]);
+    expect(affordance(s, 'desktop:zoom:a').label).toMatch(/^zoom/i);
+    expect(() => click(s, 'desktop:zoom:a')).not.toThrow();
+  });
+
+  it('filters only the zoom control when the pane is resize locked', () => {
+    const { strategy, affordance } = harness();
+    const s = desktop({ controls: ['close', 'zoom'] }, [{ id: 'a' }]);
+    expect(affordance(s, 'desktop:zoom:a').affects).toEqual(['a']);
+    s.setLock(asNodeId('a'), { resize: true });
+    const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    const ids = host.layout().affordances.map(({ id }) => id);
+    expect(ids).toContain('desktop:close:a');
+    expect(ids).not.toContain('desktop:zoom:a');
+  });
+
+  it('makes room for close between two resize edges at the minimum width', () => {
+    const { affordance } = harness();
+    const s = desktop({ controls: ['close'], resizable: ['w', 'e'], edgeSize: 20 }, [
+      { id: 'a', w: 40 },
+    ]);
+    expect(affordance(s, 'desktop:resize:w:a').rect.w).toBe(10);
+    expect(affordance(s, 'desktop:resize:e:a').rect.w).toBe(10);
+    expect(affordance(s, 'desktop:close:a').rect.w).toBeGreaterThan(0);
+  });
+});
