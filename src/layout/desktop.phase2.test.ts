@@ -1832,8 +1832,8 @@ describe('desktop icon and resize projections', () => {
       seamSlice: { index: 0, count: 2 },
       buryTravel: { min: 10, max: 30 },
       [GRID_SEAM_BANDS]: [
-        { y: 10, h: 35 },
-        { y: 55, h: 20 },
+        { x: 30, y: 10, z: 2, w: 5, h: 35 },
+        { x: 32, y: 55, z: 2, w: 5, h: 20 },
       ],
     };
     const mirror = mirrorOf({ iconFrom: 'bottom-right' });
@@ -1841,8 +1841,8 @@ describe('desktop icon and resize projections', () => {
     expect(shown.seamSlice).toEqual({ index: 1, count: 2 });
     expect(shown.buryTravel).toEqual({ min: 30, max: 10 });
     expect(shown[GRID_SEAM_BANDS]).toEqual([
-      { y: 255, h: 35 },
-      { y: 225, h: 20 },
+      { x: 365, y: 255, z: 2, w: 5, h: 35 },
+      { x: 363, y: 225, z: 2, w: 5, h: 20 },
     ]);
     expect(flipAffordance(shown, mirror, CONTAINER)).toEqual(seam);
   });
