@@ -154,7 +154,8 @@ export const gridStrategy: LayoutStrategy<void, string> = {
       if (occupant && placed) {
         const stated = explicitCell(occupant);
         cell.row = stated?.row ?? placed.row;
-        const candidate = source ?? { id: sourceId };
+        const candidate = source ?? (sourceId === undefined ? undefined : { id: sourceId });
+        if (!candidate) return cell;
         const landsAtTarget = () => {
           const projected = projectGridDrop(items, {
             insertId: candidate.id,
