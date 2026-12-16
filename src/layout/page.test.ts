@@ -673,3 +673,114 @@ describe('page layout and preview use matching geometry', () => {
     expect(result.affordances.some((a) => a.kind.startsWith('resize'))).toBe(false);
   });
 });
+
+describe('page projections', () => {
+  it('keeps desktop clipping while bounding its scrollable icon strategy', () => {
+    const strategy = desktopStrategy(gridStrategy);
+    const result = run(
+      strategy,
+      [
+        { id: 'wide', hints: { preferredSize: { w: 200, h: 50 } } },
+        { id: 'a', placement: { icon: true } },
+        { id: 'b', placement: { icon: true } },
+      ],
+      {
+        mode: 'flowed',
+        inner: {
+          overflowMode: 'clip',
+          cols: 1,
+          cell: { w: 100, h: 100 },
+        },
+      },
+    );
+    expect([...result.placements.keys()]).toEqual(['a', 'wide']);
+    expect(result.channels?.get('b')).toMatchObject({ page: 1 });
+    expect(result.overflow).toBeUndefined();
+  });
+
+  it('flows a nested assigned pager whose children carry high page assignments', () => {
+    const result = run(pageStrategy(gridStrategy), [win('a', 2), win('b', 2)], {
+      mode: 'flowed',
+      inner: { mode: 'assigned', inner: { cols: 2 } },
+    });
+    expect([...result.placements.keys()]).toEqual(['a', 'b']);
+  });
+
+  it('keeps a flowed strip reveal on the page led by its hidden pane', () => {
+    const strategy = pageStrategy(stripStrategy);
+    const options = {
+      mode: 'flowed',
+      inner: { axis: 'x', maxItems: 2, resizeMode: 'neighbor', overshoot: 'hide' },
+    };
+    const items = ['a', 'b', 'd'].map((id) => win(id));
+    const hidden = [{ id: 'c', before: 2 }];
+    const state = strategy.initialState(items, options);
+    const first = strategy.layout({ items, options, state, container, hidden });
+    const next = strategy.layout({
+      items,
+      options,
+      state: { ...state, page: 1 },
+      container,
+      hidden,
+    });
+    expect(first.affordances.some((a) => a.reveal?.id === 'c')).toBe(false);
+    expect(next.affordances.some((a) => a.reveal?.id === 'c')).toBe(true);
+  });
+
+  it('keeps a wrapped float predicate selective', () => {
+    const strategy = pageStrategy(floatingStrategy(gridStrategy));
+    expect(strategy.float?.floats?.({ id: 'tile', placement: { page: 1 } }, {})).toBe(false);
+    expect(
+      strategy.float?.floats?.({ id: 'window', placement: { page: 1, floating: true } }, {}),
+    ).toBe(true);
+  });
+
+  it('queries actual shelf placements for measured assigned-page visibility', () => {
+    const strategy = pageStrategy(shelfStrategy);
+    const options = {};
+    const items = [
+      { id: 'wide', hints: { preferredSize: { w: 140, h: 40 } } },
+      { id: 'fits', hints: { preferredSize: { w: 80, h: 40 } } },
+    ];
+    const state = strategy.initialState(items, options);
+    expect(strategy.shownChildren?.({ items, options, state, container })).toEqual(['fits']);
+  });
+
+  it('counts a reorder on its origin page even when another page is active', () => {
+    const strategy = pageStrategy(gridStrategy);
+    const options = { inner: { maxItems: 1 } };
+    const items = [win('full', 0), win('moving', 1)];
+    const initial = strategy.initialState(items, options);
+    expect(
+      strategy.canAccept?.(items, options, { state: initial, sourceId: 'moving', reorder: true }),
+    ).toBe(true);
+    expect(
+      strategy.canAccept?.(items, options, {
+        state: { ...initial, page: 1 },
+        sourceId: 'moving',
+        reorder: true,
+      }),
+    ).toBe(true);
+    expect(
+      strategy.canAccept?.(items, options, { state: initial, sourceId: 'moving', reorder: false }),
+    ).toBe(false);
+  });
+
+  it('allows hits on scrolled grid cells below a top-bar page body', () => {
+    const strategy = pageStrategy(gridStrategy);
+    const items = ['a', 'b', 'c'].map((id) => win(id));
+    const options = {
+      bar: 20,
+      barSide: 'top',
+      inner: {
+        cols: 1,
+        fill: false,
+        cell: { h: 50 },
+        overflowMode: 'scroll',
+      },
+    };
+    const input = { items, container, options, point: { x: 25, y: 130 }, sourceId: 'c' };
+    expect(strategy.cellAt?.(input)).toEqual({ col: 0, row: 2 });
+    expect(strategy.cellAt?.({ ...input, point: { x: 25, y: 15 } })).toBeUndefined();
+  });
+});

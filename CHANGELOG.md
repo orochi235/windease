@@ -30,6 +30,9 @@ section below.
 
 ### Fixed
 
+- Assigned pagers check capacity on the current child's own page during a
+  reorder. The strategy `canAccept` context includes an optional `reorder` flag.
+
 - Floating panes can drop into a grid wrapper with strict cell fitting.
   A strategy's `cellAt` can return `null` to fall through to ordinary insertion.
 

@@ -12,6 +12,7 @@ import { desktopStrategy } from './desktop/index.js';
 import { floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid/index.js';
 import { compositeSpec } from './inner-config.js';
+import { justifiedStrategy } from './justified.js';
 import { pageStrategy } from './page.js';
 
 const SPEC: ConfigSpec = {
@@ -52,6 +53,60 @@ describe('checkStrategyConfig', () => {
     ]);
     expect(check({ overflowMode: 'scroll' })).toEqual([]);
     expect(check({ overflowMode: 'clip', inner: { overflowMode: 'unplaced' } })).toEqual([]);
+  });
+
+  it('checks flat conflicts only in the bag each wrapper actually forwards', () => {
+    const inner = {
+      ...gridStrategy,
+      configSpec: { inset: 'number', handleSize: 'number' } satisfies ConfigSpec,
+      configConflicts: [
+        { kind: 'exclusive', keys: ['inset', 'handleSize'] },
+      ] satisfies ConfigConflict[],
+    };
+    const wrapper = floatingStrategy(inner);
+    const check = (strategy: typeof wrapper, config: unknown) =>
+      checkStrategyConfig(strategy.name, config, strategy.configSpec!, strategy.configConflicts);
+    expect(check(wrapper, { inset: 12, handleSize: 24 })).toHaveLength(1);
+    expect(check(wrapper, { inset: 12, handleSize: 24, inner: {} })).toEqual([]);
+    const paged = pageStrategy(wrapper);
+    const checkPage = (config: unknown) =>
+      checkStrategyConfig(paged.name, config, paged.configSpec!, paged.configConflicts);
+    expect(checkPage({ inner: { inset: 12, handleSize: 24, inner: {} } })).toEqual([]);
+    expect(checkPage({ inner: { inset: 12, handleSize: 24 } })).toHaveLength(1);
+  });
+
+  it('preserves shared flat validation through a second wrapper', () => {
+    const strategy = floatingStrategy(desktopStrategy(columnStrategy));
+    expect(
+      checkStrategyConfig(
+        strategy.name,
+        { overflowMode: 'clip' },
+        strategy.configSpec!,
+        strategy.configConflicts,
+      ),
+    ).toContainEqual(expect.stringMatching(/^column: config 'overflowMode'/));
+  });
+
+  it('keeps desktop overflow active even when the inner float wrapper ignores it', () => {
+    const strategy = desktopStrategy(floatingStrategy(gridStrategy));
+    expect(
+      checkStrategyConfig(
+        strategy.name,
+        { overflowMode: 'clip', inner: {} },
+        strategy.configSpec!,
+        strategy.configConflicts,
+      ),
+    ).toEqual([]);
+  });
+
+  it('diagnoses a misspelled justified pocket dimension', () => {
+    expect(
+      checkStrategyConfig(
+        'justified',
+        { pocket: { w: 40, height: 40 } },
+        justifiedStrategy.configSpec!,
+      ),
+    ).toContainEqual(expect.stringMatching(/unknown config key 'pocket.height'/));
   });
 
   it('reports ignored flat keys when an inner wrapper also declares inner', () => {

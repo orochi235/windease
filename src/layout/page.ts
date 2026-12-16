@@ -73,40 +73,39 @@ export function isPageStrategy(strategy: object | undefined): boolean {
   return strategy !== undefined && pageInners.has(strategy);
 }
 
-function boundedOptions(options: Record<string, unknown>): Record<string, unknown> {
-  return {
-    ...options,
-    overflowMode: 'unplaced',
-    ...(isPlainObject(options.inner) ? { inner: boundedOptions(options.inner) } : {}),
-  };
-}
+type WrappedOptions = Pick<LayoutStrategy, 'configSpec'>;
 
-function nestedPageOptions(
+function pageOptions(
   options: Record<string, unknown>,
-  strategy: object,
+  strategy: object & WrappedOptions,
+  bounded: boolean,
 ): Record<string, unknown> {
+  const takesUnplaced = strategy.configSpec?.overflowMode;
+  const local =
+    bounded && Array.isArray(takesUnplaced) && takesUnplaced.includes('unplaced')
+      ? { ...options, overflowMode: 'unplaced' }
+      : options;
   const page = pageInners.get(strategy);
   const wrapper = wrappedStrategy(strategy);
   const next = page ?? wrapper?.inner;
-  if (!next) return options;
-  const inner =
-    wrapper?.options === 'shared' ? options : innerConfig(options, wrapper?.options === 'flat');
-  const nested = nestedPageOptions(inner, next);
-  const forwarded =
-    nested === inner ? options : inner === options ? nested : { ...options, inner: nested };
-  if (!page || options.mode === 'flowed') return forwarded;
+  let forwarded = local;
+  if (next) {
+    const shared = wrapper?.options === 'shared';
+    const inner = shared ? local : innerConfig(options, wrapper?.options === 'flat');
+    const nested = pageOptions(inner, next, bounded || page !== undefined);
+    if (nested !== inner) forwarded = shared ? nested : { ...local, inner: nested };
+  }
+  if (!page || local.mode === 'flowed') return forwarded;
   trace('layout', 'page: nested pager flows because its outer pager owns placement.page');
   return { ...forwarded, mode: 'flowed' };
 }
 
 /** The configuration passed to the wrapped layout. @internal */
-export const innerOptions = (options: unknown, strategy?: object) => {
+export const innerOptions = (options: unknown, strategy?: object & WrappedOptions) => {
   const inner = innerConfig(options, false);
-  return (options as PageConfig | undefined)?.mode === 'flowed'
-    ? boundedOptions(inner)
-    : strategy
-      ? nestedPageOptions(inner, strategy)
-      : inner;
+  return strategy
+    ? pageOptions(inner, strategy, (options as PageConfig | undefined)?.mode === 'flowed')
+    : inner;
 };
 
 function barSize(cfg: PageConfig): number {
@@ -206,15 +205,21 @@ function assignedPages(items: LayoutItem[], cfg: PageConfig): LayoutItem[][] {
 
 /**
  * The shown page's items under `mode: 'assigned'`, with the dragged child
- * counted on it: the page it carries is another container's, or the one it is
- * leaving.
+ * counted on it. A reorder keeps the source on its assigned page, even
+ * when the pager changed pages during the drag.
  */
 function shownWithSource(
   items: LayoutItem[],
   cfg: PageConfig,
   page: number | undefined,
   sourceId: string | undefined,
+  reorder = false,
 ): LayoutItem[] {
+  const source = reorder ? items.find((item) => item.id === sourceId) : undefined;
+  if (source) {
+    const origin = assignedPage(source);
+    return items.filter((item) => assignedPage(item) === origin);
+  }
   const indexed = items.map((item) => ({
     item,
     page: item.id === sourceId ? undefined : assignedPage(item),
@@ -227,6 +232,14 @@ function shownWithSource(
   return indexed
     .filter((entry) => entry.page === shown || entry.page === undefined)
     .map((entry) => entry.item);
+}
+
+function flowedHidden(hidden: HiddenItem[], items: LayoutItem[], shown: LayoutItem[]) {
+  const ids = new Set(shown.map(({ id }) => id));
+  return innerHidden(hidden, items, shown, ({ before }) => {
+    const neighbor = items[before] ?? items[before - 1];
+    return !neighbor || ids.has(neighbor.id);
+  });
 }
 
 function paginate<TInner>(
@@ -279,12 +292,7 @@ function paginate<TInner>(
     if (pages.length === 0) pages.push([]);
     const shown = clampPage(state.page, pages.length);
     const onPage = pages[shown] ?? [];
-    const ids = new Set(onPage.map((item) => item.id));
-    const localHidden =
-      hidden &&
-      innerHidden(hidden, items, onPage, (item) =>
-        item.before === 0 ? shown === 0 : ids.has(items[item.before - 1]?.id ?? ''),
-      );
+    const localHidden = hidden && flowedHidden(hidden, items, onPage);
     const localIndex = preview ? onPage.findIndex((item) => item.id === preview.insertId) : -1;
     const flowPreview =
       preview && !preview.split && localIndex >= 0
@@ -532,13 +540,7 @@ export function pageStrategy<TInner>(
           const page = clampPage(state?.page ?? 0, assignedPages(items, cfg).length);
           return innerHidden(hidden, items, shown, (item) => assignedPage(item) === page);
         }
-        const visible = new Set(shown.map((item) => item.id));
-        const first = items[0];
-        return innerHidden(hidden, items, shown, (item) =>
-          item.before === 0
-            ? !first || visible.has(first.id)
-            : visible.has(items[item.before - 1]?.id ?? ''),
-        );
+        return flowedHidden(hidden, items, shown);
       },
       options: (options) => innerOptions(options, inner),
       writeOptions: (patch, options) => innerConfigPatch(patch, options, false),
@@ -684,14 +686,14 @@ export function pageStrategy<TInner>(
       const shown = paged
         ? (paged.pages[paged.shown] ?? [])
         : shownWithSource(items, cfg, safe.page, undefined);
-      const ids =
-        inner.shownChildren?.({
-          items: shown,
-          state: safe.inner,
-          options: innerOptions(options, inner),
-          ...(body ? { container: body } : {}),
-        }) ?? shown.map(({ id }) => id);
-      return paged ? ids.filter((id) => paged.result.placements.has(id)) : ids;
+      const query = { items: shown, state: safe.inner, options: innerOptions(options, inner) };
+      const ids = inner.shownChildren?.({ ...query, ...(body ? { container: body } : {}) });
+      if (!body) return ids ?? shown.map(({ id }) => id);
+      const result =
+        paged?.result ?? (ids === undefined && inner.layout({ ...query, container: body }));
+      return result
+        ? (ids ?? shown.map(({ id }) => id)).filter((id) => result.placements.has(id))
+        : ids;
     },
 
     layout: (input) => compose(input, (i) => inner.layout(i)),
@@ -747,11 +749,18 @@ export function pageStrategy<TInner>(
           canAccept(items, options, context) {
             const cfg = options as PageConfig;
             if (cfg.mode === 'flowed') return true;
-            const onPage = shownWithSource(items, cfg, context?.state?.page, context?.sourceId);
+            const onPage = shownWithSource(
+              items,
+              cfg,
+              context?.state?.page,
+              context?.sourceId,
+              context?.reorder,
+            );
             const ok =
               inner.canAccept?.call(inner, onPage, innerOptions(options, inner), {
                 ...(context?.state ? { state: context.state.inner } : {}),
                 ...(context?.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
+                ...(context?.reorder !== undefined ? { reorder: context.reorder } : {}),
               }) ?? true;
             if (!ok) trace('layout', `page: page ${context?.state?.page ?? 0} is full`);
             return ok;
@@ -766,7 +775,8 @@ export function pageStrategy<TInner>(
             if (cfg.mode === 'flowed') return undefined;
             const { size, dy } = areaOf(container, cfg);
             const y = point.y - dy;
-            if (size.h < container.h && (y < 0 || y >= size.h)) return undefined;
+            if (size.h < container.h && (y < 0 || (dy === 0 && y >= size.h && y < container.h)))
+              return undefined;
             const shown = shownWithSource(items, cfg, state?.page, undefined);
             const incumbent = items.find((item) => item.id === sourceId);
             if (incumbent && !shown.includes(incumbent)) return undefined;
