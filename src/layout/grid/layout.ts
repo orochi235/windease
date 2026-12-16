@@ -65,8 +65,8 @@ export function layoutGrid(
       x: columns.start,
       y: rows.start,
       z: 0,
-      w: columns.end - columns.start,
-      h: rows.end - rows.start,
+      w: x.uniform ? x.length(cell.col, cell.cols) : columns.end - columns.start,
+      h: y.uniform ? y.length(cell.row, cell.rows) : rows.end - rows.start,
     };
     if (gridCellHeld(item, cell, geom.heldCols, geom.heldRows)) rect.collapsed = true;
     placements.set(item.id, rect);

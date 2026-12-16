@@ -126,6 +126,47 @@ describe('gridStrategy — overflowMode', () => {
     expect(out.overflow).toEqual({ w: 20, h: 0 });
   });
 
+  it('measures a span and its overflow through overlapping pixel columns', () => {
+    const out = run(
+      [{ id: 'span', placement: { span: { cols: 2 } } }],
+      { tracks: { cols: [100, 30] }, gap: -60 },
+      80,
+    );
+    expect(out.placements.get('span')?.w).toBe(100);
+    expect(out.overflow).toEqual({ w: 20, h: 0 });
+  });
+
+  it('uses the furthest overlapping row for alignment, culling, and overflow', () => {
+    const options = { cols: 1, tracks: { rows: [100, 30] }, gap: -60, align: 'end' };
+    const out = run(items(2), options, 100, 80);
+    expect(out.placements.get('p0')?.y).toBe(0);
+    expect(out.overflow).toEqual({ w: 0, h: 20 });
+    expect(run(items(2), { ...options, overflowMode: 'unplaced' }, 100, 80).unplaced).toEqual([
+      'p0',
+      'p1',
+    ]);
+  });
+
+  it('reports leading overflow from a track that starts before the viewport', () => {
+    const out = run(items(2), { tracks: { cols: [30, 100] }, gap: -60 });
+    expect(out.placements.get('p1')?.x).toBe(-30);
+    expect(out.overflow).toEqual({ w: 0, h: 0, left: 30 });
+  });
+
+  it('does not trim a sparse collapsed grid one row at a time', () => {
+    const out = run(
+      [
+        { id: 'rail', collapse: { extent: 24 } },
+        { id: 'distant', placement: { cell: { col: 0, row: 10000 } } },
+      ],
+      { cols: 1, cell: { h: 24 }, overflowMode: 'unplaced' },
+      100,
+      240,
+    );
+    expect(out.unplaced).toEqual(['distant']);
+    expect(out.placements.get('rail')?.h).toBe(24);
+  });
+
   it('reports nothing when no item states a floor', () => {
     for (const overflowMode of ['squeeze', 'scroll', 'unplaced']) {
       expect(run(items(4), { cols: 2, overflowMode }).overflow).toBeUndefined();

@@ -80,7 +80,8 @@ export function uniformAxis(
     start,
     size: () => size,
     bounds,
-    length: (_i, n) => (n < 1 ? 0 : size + (n - 1) * Math.abs(stride)),
+    length: (_i, n) =>
+      n < 1 ? 0 : stride < 0 ? size - (n - 1) * stride : n * size + (n - 1) * between,
     uniform: { size, stride },
   };
 }
