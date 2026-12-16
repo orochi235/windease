@@ -66,6 +66,9 @@ section below.
   to `reconcileContainerConfig`.
 - Strict splits use the proposed parent for collapse, allow held pane tracks,
   and check the live wrapper before changing selection or moving panes.
+- Drop previews refresh a promoted pane’s geometry and collapsed extent
+  when its hints or drag acceptance change.
+
 - A store listener registered before a container's host reads the new layout from
   it, not the one before the change. `ContainerHost.subscribe` listeners hear of
   a store change after the store's own listeners.

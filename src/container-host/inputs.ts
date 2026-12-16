@@ -1,6 +1,15 @@
-import { type CollapseDrag, resolveCollapse } from '../collapse.js';
+import { type CollapseDrag, collapseProjection, resolveCollapse } from '../collapse.js';
+import { settleInsertOrder } from '../dnd/controlledOrder.js';
+import { projectDeparture } from '../drop-departure.js';
+import { splitPreviewOptions } from '../layout/split-preview.js';
+import {
+  getPublishedChildren,
+  previewFilterChild,
+  projectedInsertOrder,
+} from '../layout-node-adapter.js';
 import type { LayoutPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { projectWrappedOrder } from '../pinning.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
@@ -112,20 +121,109 @@ export function setDrag(s: HostState, drag: CollapseDrag | null): void {
   recollapse(s);
 }
 
-/** Which children the collapse policy holds, and at what extent. */
+function previewCollapse(s: HostState, preview: LayoutPreview): [NodeId, number][] {
+  const { store, parentId, drag } = s;
+  const parent = store.getNode(parentId);
+  const container = parent?.container;
+  const sourceId = preview.insertId as NodeId;
+  const source = store.getNodeTruth(sourceId);
+  const children = getPublishedChildren(store, parentId);
+  if (
+    !parent ||
+    !container ||
+    (source &&
+      (source.lifecycle.state !== 'visible' ||
+        (!preview.split &&
+          s.includeChild &&
+          !s.includeChild(previewFilterChild(source, parentId, preview)))))
+  )
+    return ordinaryCollapse(s);
+
+  const split = preview.split;
+  const local = !split && source?.membership?.parentId === parentId;
+  const { removed, replacement } = local
+    ? { removed: new Set<NodeId>(), replacement: undefined }
+    : projectDeparture(store, sourceId, parentId);
+  const pinOf = (id: NodeId) => (container.allowsPinning ? store.getPinnedIndex(id) : null);
+  const ontoId = split?.ontoId as NodeId | undefined;
+  const order =
+    split && ontoId !== undefined
+      ? projectWrappedOrder(
+          children.map(({ id }) => id),
+          ontoId,
+          removed,
+          split.edge === 'start' ||
+            store.getAncestorsTruth(sourceId).some(({ id }) => id === ontoId),
+          pinOf,
+        )
+      : settleInsertOrder(
+          projectedInsertOrder(children, preview, pinOf, removed),
+          sourceId,
+          removed,
+          pinOf,
+        );
+  const projectedParent = { ...parent, container: { ...container, childOrder: order } };
+  const arriving =
+    !split && source?.membership
+      ? { ...source, membership: { ...source.membership, parentId } }
+      : undefined;
+  const resolve = collapseProjection(
+    (id) => {
+      if (id === parentId) return projectedParent;
+      if (arriving?.id === id) return arriving;
+      return store.getNode(id);
+    },
+    removed,
+    replacement,
+    arriving ? { parent: projectedParent, child: arriving } : undefined,
+  );
+  const heldChildren: [NodeId, number][] = [];
+  for (const id of order) {
+    if (id === ontoId) continue;
+    const child =
+      id === replacement?.group.id
+        ? replacement.survivor
+        : id === sourceId && arriving
+          ? arriving
+          : store.getNode(id);
+    if (child?.lifecycle.state !== 'visible' || s.includeChild?.(child) === false) continue;
+    const losesChild = child.container?.childOrder.some((id) => removed.has(id));
+    const held = resolve({
+      store,
+      id: child.id,
+      parentId,
+      ...(drag && !losesChild ? { drag } : {}),
+    });
+    if (held) heldChildren.push([child.id, held.extent]);
+  }
+  if (split && ontoId !== undefined) {
+    const parent = { strategyId: 'strip', config: splitPreviewOptions(split) };
+    for (const [id, splitWith] of [
+      [sourceId, ontoId],
+      [ontoId, sourceId],
+    ] as const) {
+      const held = resolveCollapse({ store, id, parentId, parent, splitWith }, removed);
+      if (held) heldChildren.push([id, held.extent]);
+    }
+  }
+  return heldChildren;
+}
+
+function ordinaryCollapse(s: HostState): [NodeId, number][] {
+  const { store, parentId, drag } = s;
+  const heldChildren: [NodeId, number][] = [];
+  for (const child of getPublishedChildren(store, parentId)) {
+    if (child.lifecycle.state !== 'visible' || s.includeChild?.(child) === false) continue;
+    const held = resolveCollapse({ store, id: child.id, parentId, ...(drag ? { drag } : {}) });
+    if (held) heldChildren.push([child.id, held.extent]);
+  }
+  return heldChildren;
+}
+
+/** Which projected children the collapse policy holds, and at what extent. */
 export function collapseKey(s: HostState): string {
   if (!s.store.collapsePolicy) return '';
-  const drag = s.drag;
-  const heldChildren: [NodeId, number][] = [];
-  const ids = s.store.getChildrenTruth(s.parentId).map((child) => child.id);
-  const incoming = s.preview?.insertId as NodeId | undefined;
-  if (incoming !== undefined && !s.preview?.split && !ids.includes(incoming)) ids.push(incoming);
-  for (const id of ids) {
-    const input = { store: s.store, id, parentId: s.parentId };
-    const held = resolveCollapse(drag ? { ...input, drag } : input);
-    if (held) heldChildren.push([id, held.extent]);
-  }
-  return JSON.stringify(heldChildren);
+  return JSON.stringify(s.preview ? previewCollapse(s, s.preview) : ordinaryCollapse(s));
 }
 
 /** Invalidate when the collapse policy's answers have moved since the last

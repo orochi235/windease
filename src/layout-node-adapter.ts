@@ -402,7 +402,8 @@ function projectDropChildren(
   return { items, hidden, hiddenSlots, removed, children, replacement, collapse };
 }
 
-function projectedInsertOrder(
+/** @internal The insertion order used by the drawn preview and host invalidation. */
+export function projectedInsertOrder(
   children: readonly Node[],
   preview: LayoutPreview,
   pinOf: (id: NodeId) => number | null,
