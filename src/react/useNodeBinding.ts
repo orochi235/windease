@@ -1,4 +1,11 @@
-import { useId, useInsertionEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import {
+  type RefObject,
+  useId,
+  useInsertionEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+} from 'react';
 import { type Node, type NodeId, reconcilePinned, type Store, trace } from '../index.js';
 import {
   type BindingRehomeOptions,
@@ -151,6 +158,7 @@ export interface NodeBindingOptions {
 
 export interface NodeBindingResult {
   id: NodeId;
+  elementRef: RefObject<HTMLDivElement | null>;
 }
 
 /** Owner stamped on preset nodes to distinguish duplicate and imperative mounts. */
@@ -171,6 +179,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const parentIdFromCtx = useParentId();
   const parentId = opts.parentId ?? parentIdFromCtx ?? null;
   const reactId = useId();
+  const elementRef = useRef<HTMLDivElement | null>(null);
 
   // Stable auto-id when none provided. Strip React's id-internal colons since
   // some downstream tooling treats them as CSS selectors.
@@ -406,7 +415,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const registry = useChildRegistryFromContext();
   registry.observe(id);
   useLayoutEffect(() => {
-    registry.report({ id, order: opts.order });
+    registry.report({ id, order: opts.order, element: elementRef.current });
   });
   useLayoutEffect(() => () => registry.forget(id), [registry, id]);
 
@@ -438,5 +447,5 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     didLayout.current = true;
   });
 
-  return { id };
+  return { id, elementRef };
 }

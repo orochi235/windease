@@ -68,7 +68,7 @@ export function Panel(props: PanelProps) {
     props,
     props.onPlacementChange !== undefined,
   );
-  const { id } = useNodeBinding({
+  const { id, elementRef } = useNodeBinding({
     ...defined({
       id: props.id,
       parentId: props.parentId,
@@ -170,5 +170,13 @@ export function Panel(props: PanelProps) {
   const registry = useOptionalStrategyRegistry();
   const strategyId = usePresetStrategy(id);
   const hostsLayout = strategyId !== undefined && registry?.has(strategyId) === true;
-  return <PanelShell {...props} id={id} measure={measure} hostsLayout={hostsLayout} />;
+  return (
+    <PanelShell
+      {...props}
+      id={id}
+      elementRef={elementRef}
+      measure={measure}
+      hostsLayout={hostsLayout}
+    />
+  );
 }
