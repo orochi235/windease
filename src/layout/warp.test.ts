@@ -13,8 +13,11 @@ import type {
 } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
+import { floatNode } from '../tear.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
+import { checkStrategyConfig } from './config-check.js';
 import { desktopStrategy } from './desktop/index.js';
+import { floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid/index.js';
 import { trackBury } from './seam-bury.js';
 import { stackStrategy } from './stack.js';
@@ -737,6 +740,78 @@ describe('warp preserves strategy geometry', () => {
     ).toMatchObject({ armed: true, candidateId: 'a' });
   });
 
+  it('projects bury travel in the same tilted frame as its owning pane', () => {
+    const base = fixedStrategy({ a: rect(0, 0, 100, 100) });
+    base.layout = () => ({
+      ...resultOf({ a: rect(0, 0, 100, 100) }),
+      affordances: [
+        {
+          id: 'seam',
+          childId: 'a',
+          kind: 'resize-x',
+          rect: rect(98, 0, 4, 400),
+          bounds: {
+            orientation: 'horizontal',
+            valueNow: 100,
+            valueMin: 40,
+            valueMax: 160,
+            atMin: false,
+            atMax: false,
+          },
+          bury: { atMax: 'b', action: 'hide', threshold: 20 },
+        },
+      ],
+    });
+    const container = { w: 400, h: 400 };
+    const result = warp(base, [tilt({ tilt: 1 })]).layout({
+      container,
+      items: [],
+      state: undefined,
+      options: {},
+    });
+    const pane = result.placements.get('a')!;
+    expect(result.affordances[0]?.buryTravel?.max).toBeCloseTo((60 * pane.w) / 100);
+  });
+
+  it('keeps the tilted band seated on its tab body', () => {
+    const value = warp(stackStrategy, [tilt({ tilt: 1 })]).layout({
+      container: { w: 400, h: 400 },
+      items: [item('a'), item('b')],
+      state: undefined,
+      options: { headerSize: 40, tabs: 'stacked' },
+    });
+    const body = value.placements.get('a')!;
+    for (const id of ['a', 'b']) {
+      const band = value.channels!.get(id)!;
+      expect(band.bandY! + band.bandH!).toBeCloseTo(body.y);
+    }
+  });
+
+  it('keeps the swelled inactive tab band on the shared body when a window floats', () => {
+    const strategy = warp(floatingStrategy(stackStrategy), [swell({ gain: 2 })]);
+    const base = [item('a'), item('b')];
+    const sampled = (items: LayoutItem[]) =>
+      strategy.layout({
+        container: { w: 200, h: 200 },
+        items,
+        pointer: { x: 100, y: 100 },
+        state: { at: { float: { x: 30, y: 20, anchor: null } }, inner: undefined },
+        options: { headerSize: 40, tabs: 'stacked' },
+      });
+    const docked = sampled(base);
+    const floated = sampled([
+      ...base,
+      {
+        id: 'float',
+        placement: { floating: true },
+        hints: { preferredSize: { w: 30, h: 30 } },
+      },
+    ]);
+    expect(floated.placements.has('float')).toBe(true);
+    expect(floated.channels?.get('b')?.bandY).toBeCloseTo(docked.channels!.get('b')!.bandY!);
+    expect(floated.channels?.get('b')?.bandH).toBeCloseTo(floated.channels!.get('a')!.bandH!);
+  });
+
   it('keeps a swelled tab band flush with its body and shared by inactive tabs', () => {
     const result = warp(stackStrategy, [swell({ gain: 2, lift: 0 })]).layout({
       container: { w: 200, h: 200 },
@@ -885,6 +960,102 @@ describe('warp preserves strategy geometry', () => {
     expect(b.tabY! + b.tabH!).toBeCloseTo(b.bandY! + b.bandH!);
   });
 
+  it('preserves shared desktop and grid field validation through warp', () => {
+    const base = desktopStrategy(gridStrategy);
+    const warped = warp(base, [bow(0.4)]);
+    const options = { overflowMode: 'clip' };
+    expect(checkStrategyConfig(warped.name, options, warped.configSpec!)).toEqual(
+      checkStrategyConfig(base.name, options, base.configSpec!),
+    );
+    expect(checkStrategyConfig(warped.name, options, warped.configSpec!)).not.toEqual([]);
+  });
+
+  it('keeps the window overflow added around a warped icon grid', () => {
+    const iconGrid = warp(gridStrategy, [tilt({ tilt: 1 })]);
+    const desktop = desktopStrategy(iconGrid);
+    const strategy = warp(desktop, [bow(0.4)]);
+    const items: LayoutItem[] = [
+      { id: 'icon', placement: { icon: true } },
+      { id: 'window', placement: { x: 350, y: 100, size: { w: 100, h: 100 } } },
+    ];
+    const options = { clamp: false };
+    const result = strategy.layout({
+      items,
+      options,
+      container: { w: 400, h: 400 },
+      state: desktop.initialState(items, options),
+    });
+    expect(result.overflow?.w).toBe(50);
+  });
+
+  it('uses the same scroll extent for nested and flat decorations', () => {
+    const desktop = desktopStrategy();
+    const bulge = swell({ gain: 2, reach: 40 });
+    const camera = tilt({ tilt: 1 });
+    const items = [{ id: 'window', placement: { x: 350, y: 100, size: { w: 50, h: 100 } } }];
+    const options = { clamp: false };
+    const input = {
+      items,
+      options,
+      container: { w: 400, h: 400 },
+      pointer: { x: 300, y: 50 },
+      state: desktop.initialState(items, options),
+    };
+    const flat = warp(desktop, [bulge, camera]).layout(input);
+    const nested = warp(warp(desktop, [bulge]), [camera]).layout(input);
+    expect(nested.placements).toEqual(flat.placements);
+    expect(flat.overflow?.w).toBeCloseTo(20);
+    expect(nested.overflow).toEqual(flat.overflow);
+  });
+
+  it('finds the empty column alongside a tilted occupied row', () => {
+    const strategy = warp(gridStrategy, [tilt({ tilt: 1 })]);
+    const frame = { w: 400, h: 400 };
+    const options = { cols: 4, cell: { w: 100, h: 100 } };
+    expect(
+      strategy.cellAt?.({
+        items: [{ id: 'pane' }],
+        container: frame,
+        options,
+        point: { x: 175, y: 45 },
+        sourceId: 'incoming',
+      }),
+    ).toEqual({ col: 1, row: 0 });
+  });
+
+  it('puts a sized tear at the requested tilted top-left corner', () => {
+    const store = new Store();
+    const parent = asNodeId('desktop');
+    const source = asNodeId('stack');
+    const pane = asNodeId('window');
+    const desktop = desktopStrategy();
+    const strategy = warp(desktop, [tilt({ tilt: 1 })]);
+    const options = { clamp: false };
+    const container = { w: 400, h: 400 };
+    store.registerNode(
+      createNode({ id: parent, container: { strategyId: 'desktop', config: options } }),
+    );
+    store.registerNode(createNode({ id: source, container: { strategyId: 'stack', config: {} } }));
+    store.registerNode(createNode({ id: pane, parentId: source }));
+    store.showNode(pane);
+
+    floatNode(store, strategy as never, pane, parent, {
+      at: { x: 200, y: 150 },
+      size: { w: 100, h: 100 },
+      container,
+    });
+
+    const items = [nodeToLayoutItem(store.getNodeTruth(pane)!)];
+    const result = strategy.layout({
+      items,
+      container,
+      options,
+      state: desktop.initialState(items, options),
+    });
+    expect(result.placements.get(pane)?.x).toBeCloseTo(200);
+    expect(result.placements.get(pane)?.y).toBeCloseTo(150);
+  });
+
   it('hits the top grid pane when rounded depths tie', () => {
     const strategy = warp(gridStrategy, [tilt({ tilt: 1 })]);
     const items = [
@@ -915,6 +1086,58 @@ describe('warp preserves strategy geometry', () => {
         pointer: point,
       }),
     ).toBeUndefined();
+  });
+
+  it.each([false, true])(
+    'keeps warped row bands attached through a nested tilt with sticky=%s',
+    (sticky) => {
+      const inner = swell(
+        sticky ? { gain: 2, axis: 'y', reach: 100 } : { lift: 40, axis: 'y', reach: 100 },
+      );
+      const outer = tilt({ tilt: 1 });
+      const strategy = warp(warp(gridStrategy, [inner]), [outer]);
+      const items: LayoutItem[] = ['a', 'b', 'c', 'd'].map((id, index) => ({
+        id,
+        ...(sticky && index % 2 === 0 ? { placement: { sticky: 'x' } } : {}),
+      }));
+      const container = { w: 400, h: 400 };
+      const pointer = forward(outer, { x: 50, y: sticky ? 100 : 50 }, args({ container }));
+      const result = strategy.layout({
+        items,
+        container,
+        pointer,
+        state: undefined,
+        options: { resizable: true, tracks: { cols: [100, 100] }, cell: { w: 100, h: 100 } },
+      });
+      const segments = result.affordances.filter(({ id }) => id.startsWith('track-x-0:row-'));
+      expect(segments.map(({ keyboardGroup }) => keyboardGroup)).toEqual([
+        'track-x-0',
+        'track-x-0',
+      ]);
+      for (const [row, id] of ['a', 'c'].entries()) {
+        const pane = result.placements.get(id)!;
+        const seam = segments[row]!;
+        expect(seam.rect.x + seam.rect.w / 2).toBeCloseTo(pane.x + pane.w);
+        expect(seam.rect.y).toBeCloseTo(pane.y);
+        expect(seam.rect.h).toBeCloseTo(pane.h);
+        if (sticky) expect(seam.sticky!.x! + seam.rect.w / 2).toBeCloseTo(pane.w);
+      }
+    },
+  );
+
+  it('projects a tilted divider at the depth of its spanning cells', () => {
+    const strategy = warp(gridStrategy, [tilt({ tilt: 1 })]);
+    const items = ['left', 'right'].map((id) => ({ id, placement: { span: { rows: 2 } } }));
+    const result = strategy.layout({
+      items,
+      container: { w: 400, h: 400 },
+      state: undefined,
+      options: { resizable: true, tracks: { cols: [100, 100] }, cell: { w: 100, h: 100 } },
+    });
+    const edge = result.placements.get('left')!.x + result.placements.get('left')!.w;
+    const segments = result.affordances.filter(({ id }) => id.startsWith('track-x-0:row-'));
+    expect(segments).toHaveLength(2);
+    for (const { rect } of segments) expect(rect.x + rect.w / 2).toBeCloseTo(edge);
   });
 
   it('aligns each tilted track seam with its row divider', () => {
@@ -1004,6 +1227,241 @@ describe('warp inverts the motion of an affordance', () => {
       expect(store.getPlacement(id)?.y).toBeGreaterThan(-800);
     }
   });
+
+  it.each(['tilt', 'swell'] as const)(
+    'tests floating fill against drawn panes under %s',
+    (mode) => {
+      const tilted = mode === 'tilt';
+      const floating = floatingStrategy(gridStrategy);
+      const strategy = warp(floating, [
+        tilted ? tilt({ tilt: 1 }) : swell({ gain: 1, lift: 40, reach: 100 }),
+      ]);
+      const items: LayoutItem[] = [
+        {
+          id: 'tile',
+          ...(tilted ? {} : { placement: { cell: { col: 0, row: 1 }, span: { cols: 2 } } }),
+        },
+        { id: 'window', placement: { floating: true }, hints: { preferredSize: { w: 20, h: 40 } } },
+      ];
+      const options = { snap: 'fill', cols: 2, cell: { w: 100, h: 100 }, handleSize: 0 };
+      const container = { w: 400, h: 400 };
+      const state = {
+        ...floating.initialState(items, options),
+        at: { window: { x: 0, y: 360, anchor: null } },
+      };
+      const point = tilted ? { x: 110, y: 45 } : { x: 10, y: 80 };
+      const before = strategy.layout({ items, state, options, container, pointer: point });
+      const affordance = before.affordances.find(({ id }) => id === 'floating:drag:window')!;
+      const tile = before.placements.get('tile')!;
+      expect(point.y >= tile.y && point.y < tile.y + tile.h).toBe(tilted);
+      const next = strategy.reduce?.(
+        state,
+        {
+          kind: 'drag',
+          affordanceId: affordance.id,
+          layoutPointer: point,
+          payload: {
+            point,
+            dx: point.x - affordance.rect.x - 10,
+            dy: point.y - affordance.rect.y - 10,
+          },
+        },
+        { items, container, options, affordance },
+      );
+      expect(next?.at.window?.fill).toBe(tilted ? 'tile' : undefined);
+    },
+  );
+
+  it('keeps a warped floating pane filled when its sticky target has scrolled', () => {
+    const floating = floatingStrategy(gridStrategy);
+    const strategy = warp(floating, [tilt({ tilt: 1 })]);
+    const items: LayoutItem[] = [
+      { id: 'frozen', placement: { sticky: 'y' } },
+      { id: 'window', placement: { floating: true }, hints: { preferredSize: { w: 40, h: 40 } } },
+    ];
+    const options = { snap: 'fill', cols: 1, cell: { w: 100, h: 100 } };
+    const container = { w: 400, h: 400 };
+    const state = {
+      ...floating.initialState(items, options),
+      at: { window: { x: 0, y: 0, anchor: null, fill: 'frozen' } },
+    };
+    const laid = strategy.layout({ items, state, options, container });
+    const affordance = laid.affordances.find(({ id }) => id === 'floating:drag:window')!;
+    const pane = laid.placements.get('frozen')!;
+    expect(affordance.sticky?.y).toBeDefined();
+    const point = { x: pane.x + pane.w / 2, y: pane.y + pane.h / 2 };
+    const rawPoint = { ...point, y: point.y + 120 };
+
+    const next = strategy.reduce?.(
+      state,
+      {
+        kind: 'drag',
+        affordanceId: affordance.id,
+        payload: { point, rawPoint, dx: 1, dy: 1 },
+      },
+      { items, container, options, affordance },
+    );
+
+    expect(next?.at.window?.fill).toBe('frozen');
+  });
+
+  it('uses the same stationary swell field for both endpoints of a resize', () => {
+    const base = fixedStrategy({});
+    base.layout = () => ({
+      ...resultOf({}),
+      affordances: [{ id: 'seam', kind: 'resize-x', rect: rect(98, 0, 4, 200) }],
+    });
+    const strategy = warp(base, [swell({ gain: 2, reach: 100 })]);
+    const pointer = { x: 100, y: 40 };
+    const laid = strategy.layout({
+      items: [],
+      container: CONTAINER,
+      options: {},
+      state: undefined,
+      pointer,
+    });
+    const affordance = laid.affordances[0]!;
+    strategy.reduce?.(
+      undefined,
+      {
+        kind: 'drag',
+        affordanceId: affordance.id,
+        layoutPointer: pointer,
+        payload: { dx: 20, point: { x: 120, y: 40 } },
+      },
+      { items: [], container: CONTAINER, options: {}, affordance },
+    );
+    expect(base.seen[0]?.payload.dx).toBeCloseTo(200 - Math.sqrt(36000));
+  });
+
+  it('holds a north desktop resize at the pane’s fixed near-edge depth', () => {
+    const store = new Store();
+    const parentId = asNodeId('desktop');
+    const id = asNodeId('window');
+    const desktop = desktopStrategy();
+    const strategy = warp(desktop, [tilt({ tilt: 1 })]);
+    const container = { w: 400, h: 400 };
+    const options = { resize: true };
+    store.registerNode(
+      createNode({ id: parentId, container: { strategyId: 'desktop', config: options } }),
+    );
+    store.registerNode(
+      createNode({ id, parentId, placement: { x: 100, y: 100, size: { w: 100, h: 100 } } }),
+    );
+    store.showNode(id);
+    const input = () => {
+      const items = [nodeToLayoutItem(store.getNodeTruth(id)!)];
+      return { items, container, options, state: desktop.initialState(items, options) };
+    };
+    const layout = strategy.layout(input());
+    const affordance = layout.affordances.find(({ id }) => id === 'desktop:resize:n:window')!;
+    const { x, y, w, h } = affordance.rect;
+    const point = { x: x + w / 2, y: y + h / 2 - 20 };
+    dispatchStrategyAffordance(strategy, {
+      ...input(),
+      store,
+      parentId,
+      affordance,
+      event: { kind: 'drag', affordanceId: affordance.id, payload: { point, dx: 0, dy: -20 } },
+    });
+
+    expect(store.getPlacement(id)).toMatchObject({ y: 70, size: { h: 130 } });
+    const after = strategy.layout(input()).affordances.find(({ id }) => id === affordance.id)!.rect;
+    expect(after.y + after.h / 2).toBeCloseTo(point.y);
+  });
+
+  it('keeps the south desktop edge grab under the pointer as its depth changes', () => {
+    const store = new Store();
+    const parentId = asNodeId('desktop');
+    const id = asNodeId('window');
+    const desktop = desktopStrategy();
+    const strategy = warp(desktop, [tilt({ tilt: 1 })]);
+    const container = { w: 400, h: 400 };
+    const options = { resizable: true, clamp: false };
+    store.registerNode(
+      createNode({ id: parentId, container: { strategyId: 'desktop', config: options } }),
+    );
+    store.registerNode(
+      createNode({ id, parentId, placement: { x: 100, y: 100, size: { w: 100, h: 100 } } }),
+    );
+    store.showNode(id);
+    const input = () => {
+      const items = [nodeToLayoutItem(store.getNodeTruth(id)!)];
+      return { items, container, options, state: desktop.initialState(items, options) };
+    };
+    const find = () =>
+      strategy.layout(input()).affordances.find(({ id }) => id === 'desktop:resize:s:window')!;
+    const affordance = find();
+    const { x, y, w, h } = affordance.rect;
+    const point = { x: x + w / 2, y: y + h / 4 + 30 };
+    dispatchStrategyAffordance(strategy, {
+      ...input(),
+      store,
+      parentId,
+      affordance,
+      event: { kind: 'drag', affordanceId: affordance.id, payload: { point, dx: 0, dy: 30 } },
+    });
+    const after = find().rect;
+    expect(after.y + after.h / 4).toBeCloseTo(point.y);
+    expect(store.getPlacement(id)?.y).toBe(100);
+  });
+
+  it.each(['tilt', 'cross swell'] as const)(
+    'follows the pointer in a strip under %s',
+    (deformation) => {
+      const store = new Store();
+      const parentId = asNodeId('strip');
+      const a = asNodeId('a');
+      const b = asNodeId('b');
+      const tilted = deformation === 'tilt';
+      const axis = tilted ? 'x' : 'y';
+      const extent = tilted ? 'w' : 'h';
+      const options = { axis, crossAlign: 'start' };
+      const container = { w: 400, h: tilted ? 400 : 300 };
+      const pointer = { x: 200, y: 120 };
+      const strategy = warp(stripStrategy, tilted ? [tilt({ tilt: 1 })] : [swell({ gain: 2 })]);
+      store.registerNode(
+        createNode({ id: parentId, container: { strategyId: 'strip', config: options } }),
+      );
+      for (const id of [a, b]) {
+        store.registerNode(
+          createNode({
+            id,
+            parentId,
+            hints: { preferredSize: { w: 100, h: 100 }, ...(tilted ? { aspect: 1 } : {}) },
+          }),
+        );
+        store.showNode(id);
+      }
+      const input = () => ({
+        items: [a, b].map((id) => nodeToLayoutItem(store.getNodeTruth(id)!)),
+        container,
+        options,
+        state: undefined,
+        ...(tilted ? {} : { pointer }),
+      });
+      const handle = () =>
+        strategy.layout(input()).affordances.find(({ childId }) => childId === a)!;
+      const affordance = handle();
+      const step = tilted ? 10 : 20;
+      const { x, y, w, h } = affordance.rect;
+      const point = { x: x + w / 2 + (tilted ? step : 0), y: y + h / 2 + (tilted ? 0 : step) };
+      dispatchStrategyAffordance(strategy, {
+        ...input(),
+        store,
+        parentId,
+        affordance,
+        event: {
+          kind: 'drag',
+          affordanceId: affordance.id,
+          ...(tilted ? {} : { layoutPointer: pointer }),
+          payload: { point, dx: tilted ? step : 0, dy: tilted ? 0 : step },
+        },
+      });
+      const shown = handle().rect;
+      expect(shown[axis] + shown[extent] / 2).toBeCloseTo(point[axis], 3);
+    },
+  );
 
   it('moves an unstepped strip divider under the cursor in a moving swell field', () => {
     const store = new Store();

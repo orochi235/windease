@@ -24,6 +24,6 @@ export function turnedExtent(w: number, h: number, deg: number): Size {
 
 /** Whether `deg` changes the drawing orientation. A half turn keeps the
  *  same footprint and still needs turn metadata to draw the child rotated. */
-export function turns(deg: number | undefined): deg is number {
+export function turns(deg: number | undefined): boolean {
   return deg !== undefined && Number.isFinite(deg) && deg % 360 !== 0;
 }

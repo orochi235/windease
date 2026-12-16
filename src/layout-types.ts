@@ -242,6 +242,8 @@ export interface Affordance<TMeta = unknown> {
   seamSlice?: { index: number; count: number };
   /** @internal Displayed edge when different from the edge encoded in a resize id. */
   hitEdge?: string;
+  /** Visual pieces of one control share a single keyboard tab stop. */
+  keyboardGroup?: string;
   cursor?: string;
   /**
    * What the gesture does, as a verb: `'move'`, `'minimize'`. A host composes it
@@ -744,6 +746,8 @@ export interface FloatHook<TState = unknown> {
   place(input: {
     id: string;
     at: { x: number; y: number };
+    /** Preferred extent supplied by a sized tear, available to deformation wrappers. */
+    size?: Size;
     state: TState;
     options: Record<string, unknown>;
     container?: Size;
