@@ -242,6 +242,13 @@ test('picking another preset from the dropdown packs it', async ({ page }) => {
   await expect(
     page.locator('[data-node-container="google-keep-notes:root"] > [data-node]'),
   ).not.toHaveCount(0);
+
+  await page.getByTestId('addon-control').click();
+  const scenario = page.locator('select#scenario');
+  await expect(scenario).toHaveValue('google-keep-notes');
+  await scenario.selectOption('pinterest-home-feed');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('preset-picker')).toHaveValue('pinterest-home-feed');
 });
 
 test('Keep targets the note in the pointed column and Reset restores the original order', async ({

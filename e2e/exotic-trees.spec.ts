@@ -130,6 +130,28 @@ test.describe('exotic trees', () => {
       'true',
     );
   });
+  test('a short Sway workspace fits every reserved stacked tab', async ({ page }) => {
+    await openStory(page, SWAY);
+    const stack = page.locator('.xt-stack').filter({ has: page.getByTestId('xt-tab-irssi') });
+    for (const source of ['nvim', 'shell']) {
+      const target = await settledBox(stack);
+      await drag(page, source, { x: target.x + target.w / 2, y: target.y + target.h * 0.7 });
+      await expect(stack.getByTestId(`xt-tab-${source}`)).toHaveAttribute('aria-selected', 'true');
+    }
+    await page.locator('.xt-frame').evaluate((element) => {
+      element.style.width = '250px';
+    });
+    const strip = stack.getByRole('tablist');
+    await expect(strip.getByRole('tab')).toHaveCount(5);
+    await expect
+      .poll(async () => {
+        const frame = await boxOf(stack);
+        const last = await boxOf(strip.getByRole('tab').last());
+        return last.y + last.h - frame.y - frame.h;
+      })
+      .toBeLessThanOrEqual(1);
+  });
+
   test('a shared pane from a horizontal split fills a tabbed container', async ({ page }) => {
     await openStory(page, SWAY);
     const tabs = await settledBox(group(page, 'tabbed-0-2'));
