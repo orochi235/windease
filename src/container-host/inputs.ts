@@ -1,5 +1,6 @@
 import type { CollapseDrag } from '../collapse.js';
 import { previewCollapseItems, projectContainerChildren } from '../layout-node-adapter.js';
+import type { LayoutPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { SPLIT_STRATEGY_ID } from '../store/index.js';
 import { notifyNaturalSizeChange } from '../tear.js';
