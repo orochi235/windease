@@ -330,7 +330,7 @@ describe('Gesture — release', () => {
     expect(onEnd.mock.calls).toEqual([['cancel']]);
   });
 
-  it('returns cancellation when a commit cancels and starts another gesture', () => {
+  it('finishes the commit if its owner cancels during the write', () => {
     const onEnd = vi.fn();
     const { g, commit } = make({ onEnd });
     commit.mockImplementation(() => {
@@ -340,13 +340,13 @@ describe('Gesture — release', () => {
     });
     g.begin();
     g.offer('a');
-    expect(g.release()).toBe(false);
+    expect(g.release()).toBe(true);
     expect(commit).toHaveBeenCalledExactlyOnceWith('a');
-    expect(onEnd.mock.calls).toEqual([['cancel']]);
-    expect(g.state()).toMatchObject({ active: true, armed: 'b' });
+    expect(onEnd.mock.calls).toEqual([['commit']]);
+    expect(g.state()).toMatchObject({ active: false, armed: null });
   });
 
-  it('returns cancellation when the undo transaction cancels after the write', () => {
+  it('finishes the commit if the undo transaction cancels after the write', () => {
     const onEnd = vi.fn();
     const { g, commit } = make({
       onEnd,
@@ -361,9 +361,9 @@ describe('Gesture — release', () => {
     g.begin();
     g.offer('pane');
 
-    expect(g.release()).toBe(false);
+    expect(g.release()).toBe(true);
     expect(commit).toHaveBeenCalledExactlyOnceWith('pane');
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith('cancel');
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith('commit');
   });
 
   it('runs onEnd when the disarm callback fails', () => {
@@ -436,6 +436,66 @@ describe('Gesture — undo', () => {
     g.begin();
     g.cancel('original source removed');
     expect(active).toEqual([true, true, false]);
+  });
+
+  it.each(['label', 'permission'] as const)(
+    'uses the final offer’s undo label after %s refreshes it',
+    (refresh) => {
+      const first = { id: 'pane', destination: 'first' };
+      const latest = { ...first, destination: 'latest' };
+      let release = false;
+      let offerNew = true;
+      const replace = (target: typeof first) => {
+        if (release && offerNew && target === first) {
+          offerNew = false;
+          g.offer(latest);
+        }
+      };
+      const transact = vi.fn((apply: () => undefined, _label?: string) => apply());
+      const { g, commit } = make<typeof first>({
+        same: (a, b) => a.id === b.id,
+        permits: (target) => {
+          if (refresh === 'permission') replace(target);
+          return true;
+        },
+        undo: {
+          label: (target) => {
+            if (refresh === 'label') replace(target);
+            return target === first ? undefined : target.destination;
+          },
+          transact,
+        },
+      });
+      g.begin();
+      g.offer(first);
+      release = true;
+
+      expect(g.release()).toBe(true);
+      expect(transact).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 'latest');
+      expect(commit).toHaveBeenCalledExactlyOnceWith(latest);
+    },
+  );
+
+  it('finishes cleanup before a disarm hook can start another gesture', () => {
+    const calls: string[] = [];
+    const { g } = make({
+      onArm: (target) => {
+        if (target === null) calls.push(g.begin() ? 'started while ending' : 'waited');
+      },
+      onEnd: () => calls.push('cleaned up'),
+    });
+    g.subscribe((state) => {
+      if (!state.active && g.begin()) {
+        calls.push('started');
+        g.offer('second');
+      }
+    });
+    g.begin();
+    g.offer('first');
+    g.cancel('ended');
+
+    expect(calls).toEqual(['waited', 'cleaned up', 'started']);
+    expect(g.state()).toMatchObject({ active: true, armed: 'second' });
   });
 
   it('checks the refreshed target after the undo transaction opens', () => {

@@ -6,13 +6,41 @@ import { trace } from './trace.js';
 export interface HistoryControllerOptions<TSnapshot = unknown> {
   /** Entries kept before the oldest is evicted, at least 1; `Infinity` keeps everything. Default 100. */
   capacity?: number;
-  /** Compare with the current snapshot before changing redo history. Supply an
-   *  equality check when a deferred Store subscriber pushes snapshots, so an
-   *  echo of an undo or redo does not become a new edit. */
+  /** Compare with the current snapshot before changing redo history. Without
+   *  a comparator, transaction ends compare plain snapshot data by value.
+   *  Supply a comparator for opaque snapshots and deferred subscriber pushes. */
   equals?: (current: TSnapshot, next: TSnapshot) => boolean;
 }
 
 const DEFAULT_CAPACITY = 100;
+
+function sameTransactionSnapshot(
+  first: unknown,
+  second: unknown,
+  seen = new WeakMap<object, object>(),
+): boolean {
+  if (Object.is(first, second)) return true;
+  if (typeof first !== 'object' || !first || typeof second !== 'object' || !second) return false;
+  const prototype = Object.getPrototypeOf(first);
+  if (prototype !== Object.getPrototypeOf(second)) return false;
+  if (Array.isArray(first)) {
+    if (!Array.isArray(second) || first.length !== second.length) return false;
+  } else if (prototype !== Object.prototype && prototype !== null) {
+    return false;
+  }
+  const compared = seen.get(first);
+  if (compared) return compared === second;
+  seen.set(first, second);
+  const keys = Reflect.ownKeys(first);
+  if (keys.length !== Reflect.ownKeys(second).length) return false;
+  return keys.every((key) => {
+    const a = Object.getOwnPropertyDescriptor(first, key);
+    const b = Object.getOwnPropertyDescriptor(second, key);
+    return (
+      !!a && !!b && 'value' in a && 'value' in b && sameTransactionSnapshot(a.value, b.value, seen)
+    );
+  });
+}
 
 /**
  * Undo/redo over whole snapshots, generic in what a snapshot is — pair it with
@@ -131,7 +159,7 @@ export class HistoryController<TSnapshot> {
     this.txnDepth -= 1;
     trace('history', `endTransaction (depth now ${this.txnDepth})`);
     if (this.txnDepth === 0) {
-      this.commit(snapshot);
+      this.commit(snapshot, true);
     }
   }
 
@@ -145,9 +173,14 @@ export class HistoryController<TSnapshot> {
     this.txnDepth = 0;
   }
 
-  private commit(snapshot: TSnapshot): void {
+  private commit(snapshot: TSnapshot, transaction = false): void {
     const { stack, cursor, commitRevision } = this;
-    const equal = cursor >= 0 && this.equals?.(stack[cursor] as TSnapshot, snapshot);
+    const current = stack[cursor] as TSnapshot;
+    const equal =
+      cursor >= 0 &&
+      (this.equals
+        ? this.equals(current, snapshot)
+        : transaction && sameTransactionSnapshot(current, snapshot));
     if (
       this.stack !== stack ||
       this.cursor !== cursor ||

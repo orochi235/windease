@@ -1,6 +1,12 @@
 import type { LayoutItem, LayoutPreview, LayoutStrategy, Rect } from '../layout-types.js';
 import { placementOf } from './placement-of.js';
 
+export function splitPreviewOptions(
+  split: NonNullable<LayoutPreview['split']>,
+): Record<string, unknown> {
+  return { fill: true, ...split.config, axis: split.axis };
+}
+
 /**
  * Where the two panes land inside the slot a prospective split would take.
  *
@@ -35,7 +41,7 @@ export function splitPreviewPlacements(
     const { meta: _meta, ...item } = child;
     return { ...item, placement, ...(Object.keys(placement).length ? { meta: placement } : {}) };
   });
-  const options = { fill: true, ...split.config, axis: split.axis };
+  const options = splitPreviewOptions(split);
   const result = strategy.layout({
     items,
     container: { w: slot.w, h: slot.h },

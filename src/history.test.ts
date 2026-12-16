@@ -144,6 +144,22 @@ describe('HistoryController', () => {
     expect(h.undo()).toBe(2);
   });
 
+  it('preserves redo after a no-op transaction that serializes an unchanged store', () => {
+    const store = new Store();
+    const pane = asNodeId('pane');
+    store.registerNode(createNode({ id: pane, meta: { title: 'before' } }));
+    const history = new HistoryController<SerializedStore>();
+    history.push(serialize(store));
+    store.events.on('transaction.begin', () => history.beginTransaction());
+    store.events.on('transaction.end', () => history.endTransaction(serialize(store)));
+    store.transact(() => store.setMeta(pane, { title: 'after' }));
+    history.undo((snapshot) => deserialize(store, snapshot));
+
+    store.transact(() => {});
+    expect(history.canRedo()).toBe(true);
+    expect(history.redo()?.nodes[0]?.meta?.title).toBe('after');
+  });
+
   it('preserves redo when a transaction snapshot equals the current entry', () => {
     const history = new HistoryController<{ value: number }>({
       equals: (a, b) => a.value === b.value,

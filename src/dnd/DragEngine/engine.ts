@@ -237,6 +237,7 @@ export class DragEngine {
           offered === this.dropTargets.get(c.targetId)
         );
       },
+      interruptibleCommit: true,
       commit: (c) => {
         if (
           this.store.getNodeTruth(sourceId)?.lifecycle === node?.lifecycle &&
