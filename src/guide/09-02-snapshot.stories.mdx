@@ -7,9 +7,8 @@ import { DraftBanner } from './Draft.tsx';
 
 # Snapshot and hydrate
 
-A layout is worth saving: the user arranged it, and they expect it back. The
-whole tree serialises to plain JSON — no custom revivers, no class instances to
-reconstruct — so you can put it wherever you already put state.
+The whole layout tree serializes to a snapshot you can save alongside the rest
+of your application's state.
 
 ```ts
 const snap = serialize(store);
@@ -18,8 +17,13 @@ localStorage.setItem('layout', JSON.stringify(snap));
 const store = deserialize(JSON.parse(localStorage.getItem('layout')));
 ```
 
-Snapshot data is JSON-safe and independent of the live store. Versions 2
-through 4 migrate to version 5 on read. A missing or unsupported version throws.
+Snapshot data is independent of the live store. Use JSON-safe values in metadata,
+activity, placement, container config, and container state when you save a
+snapshot as JSON. A Date survives `deserialize(serialize(store))` in memory and
+returns as a string through `JSON.stringify` and `JSON.parse`.
+
+Versions 2 through 4 migrate to version 5 on read. A missing or unsupported
+version throws.
 
 ## What is deliberately not in it
 

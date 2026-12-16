@@ -109,6 +109,7 @@ export type FocusCap = Machine<FocusState, FocusEvent>;
  */
 export interface ContainerCap {
   strategyId: string;
+  /** Use JSON-safe config values when persisting snapshots as JSON. */
   config: unknown;
   /**
    * Canonical record of this container's children **and their order**. The
@@ -149,6 +150,7 @@ export interface ContainerCap {
    * see the keyboard-navigation design.
    */
   lastFocusedId?: NodeId;
+  /** Use JSON-safe state values when persisting snapshots as JSON. */
   state?: unknown;
 }
 
@@ -179,7 +181,8 @@ export interface MembershipCap {
    *  - `rank?: number` — paint rank in a flow parent (`hints.render: 'flow'`),
    *     written by a raise there in place of moving the child; higher paints
    *     on top, ties in childOrder.
-   *  Free-form keys are ignored by core; consumers may add their own.
+   *  Free-form keys are ignored by core; consumers may add their own. Use
+   *  JSON-safe values when persisting snapshots as JSON.
    */
   placement: Record<string, unknown>;
   transit: TransitCap;
@@ -199,7 +202,9 @@ export interface Node {
   id: NodeId;
   /** Free-form label for what the node is; see `NodeKind` JSDoc. Optional. */
   kind?: NodeKind;
+  /** Use JSON-safe metadata when persisting snapshots as JSON. */
   meta?: Record<string, unknown>;
+  /** Use JSON-safe activity values when persisting snapshots as JSON. */
   activity?: Record<string, unknown>;
   hints?: NodeHints;
   /** Optional numeric sort key used by container presets when reconciling

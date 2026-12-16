@@ -300,8 +300,8 @@ export class ContainerHost {
     written?: Set<NodeId>,
     held?: Set<NodeId>,
     permits?: (live: Affordance | undefined) => boolean,
-  ): void {
-    dispatchAffordance(this.#s, input, written, held, permits);
+  ): boolean {
+    return dispatchAffordance(this.#s, input, written, held, permits);
   }
 
   /**

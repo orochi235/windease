@@ -258,14 +258,14 @@ export function dispatchAffordance(
   written?: Set<NodeId>,
   held?: Set<NodeId>,
   permits?: (live: Affordance | undefined) => boolean,
-): void {
-  if (s.destroyed) return;
+): boolean {
+  if (s.destroyed) return false;
   const node = s.store.getNodeTruth(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
-  if (!container || !viewport || node.hints?.render === 'flow') return;
+  if (!container || !viewport || node.hints?.render === 'flow') return false;
   const strategy = s.registry.get(container.strategyId);
-  if (!strategy) return;
+  if (!strategy) return false;
   const event: LayoutEvent = {
     ...input,
     ...(s.pointer ? { layoutPointer: s.pointer } : {}),
@@ -284,7 +284,7 @@ export function dispatchAffordance(
     s.store.getNodeTruth(s.parentId)?.container?.childOrder === container.childOrder;
   if (s.store.isLocked(s.parentId, 'arrange')) {
     trace('layout', `dispatchAffordance ${s.parentId}: REJECTED (lock.arrange)`);
-    return;
+    return false;
   }
   const { items, hidden } = projectLayoutChildren(
     s.store,
@@ -304,12 +304,12 @@ export function dispatchAffordance(
     ...(s.pointer ? { pointer: s.pointer } : {}),
   }) as LayoutResult<NodeId, unknown>;
   const aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
-  if (!isCurrent() || (permits && !permits(aff)) || !aff) return;
-  if (aff.kind === 'click' && event.kind !== 'click') return;
-  if (/^(drag|resize)-(x|y|xy)$/.test(aff.kind) && event.kind !== 'drag') return;
+  if (!isCurrent() || (permits && !permits(aff)) || !aff) return false;
+  if (aff.kind === 'click' && event.kind !== 'click') return false;
+  if (/^(drag|resize)-(x|y|xy)$/.test(aff.kind) && event.kind !== 'drag') return false;
   if (affectsResizeLocked(s.store, aff.affects)) {
     trace('layout', `dispatchAffordance ${event.affordanceId}: REJECTED (pane lock.resize)`);
-    return;
+    return false;
   }
   const proposed = strategy.dispatchAffordance?.({
     event,
@@ -322,6 +322,13 @@ export function dispatchAffordance(
     ...(hidden.length ? { hidden } : {}),
     state: current,
   });
+  // Track a synchronous strategy's own config writes separately from pane
+  // placements. The placement log is also used to restore hidden panes.
+  const currentNode = s.store.getNodeTruth(s.parentId);
+  const configChanged =
+    currentNode?.lifecycle === node.lifecycle &&
+    currentNode?.container?.strategyId === container.strategyId &&
+    !Object.is(currentNode.container.config, container.config);
   const reduce = strategy.reduce?.bind(strategy);
   const prepareState = () => {
     if (!reduce || !isCurrent() || s.store.isLocked(s.parentId, 'arrange')) return;
@@ -352,6 +359,7 @@ export function dispatchAffordance(
     prepareState,
     held,
   );
+  return configChanged;
 }
 
 export function command(s: HostState, cmd: StrategyCommand): void {

@@ -51,6 +51,9 @@ section below.
   identified during removal.
 - Canceling an in-progress turn reports the restored angle even when the same
   edit changes another hint.
+- Strip seams honor resize locks on visible panes in nested strips. Unlocking a
+  pane also releases its inherited restriction on the outer seam after a
+  legacy snapshot migration.
 
 - Responsive reorder grips recalculate their touch-action box when their
   display changes on resize.

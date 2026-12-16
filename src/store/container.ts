@@ -2,7 +2,7 @@ import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
 import { effectiveStack } from '../focus/strategy-visibility.js';
 import { mergeConfigRecord } from '../layout/inner-config.js';
 import { resolveLock } from '../lock.js';
-import type { LifecycleCap, NodeId } from '../node.js';
+import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { isRecord, sameConfig } from '../same-config.js';
 import { trace } from '../trace.js';
 import {
@@ -26,6 +26,24 @@ const containerInstallations = new WeakMap<LifecycleCap, object>();
 const strategyInstallations = new WeakMap<LifecycleCap, object>();
 const selections = new WeakMap<LifecycleCap, object>();
 const activeSelectionWrites = new WeakMap<LifecycleCap, object>();
+
+/** Capture even a container that is about to be registered. */
+export function captureContainerInstallation(
+  store: Store,
+  { id, lifecycle, container }: Node,
+): () => boolean {
+  const installation = containerInstallations.get(lifecycle);
+  return () => {
+    const live = store.getNodeTruth(id);
+    return (
+      container !== undefined &&
+      live?.lifecycle === lifecycle &&
+      lifecycle.state !== 'destroyed' &&
+      live.container !== undefined &&
+      containerInstallations.get(lifecycle) === installation
+    );
+  };
+}
 
 /** Check whether a planned strategy operation still belongs to its installation. */
 export function captureContainerStrategy(store: Store, id: NodeId): () => boolean {

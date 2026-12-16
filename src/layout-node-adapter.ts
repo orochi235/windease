@@ -82,6 +82,13 @@ export function childToLayoutItem(
   collapse = resolveCollapse,
 ): LayoutItem {
   const item = nodeToLayoutItem(child);
+  if (
+    parentId !== undefined &&
+    isLayoutStrip(store.getNodeTruth(parentId)) &&
+    !item.lock?.resize &&
+    hasLockedStripDescendant(store, child)
+  )
+    item.lock = { ...item.lock, resize: true };
   const held = collapse(
     {
       store,
@@ -98,6 +105,39 @@ export function childToLayoutItem(
     if (measured) item.natural = measured;
   }
   return item;
+}
+
+function isLayoutStrip(node: Node | undefined): boolean {
+  return node?.container?.strategyId === 'strip' && node.hints?.render !== 'flow';
+}
+
+function hasLockedStripDescendant(store: Store, root: Node): boolean {
+  const pending = [root];
+  while (pending.length) {
+    const node = pending.pop()!;
+    // Resizing a strip also changes the cross-axis extent of its children.
+    if (!isLayoutStrip(node)) continue;
+    for (const child of store.getChildrenTruth(node.id)) {
+      if (child.lifecycle.state !== 'visible') continue;
+      if (store.isLocked(child.id, 'resize')) return true;
+      pending.push(child);
+    }
+  }
+  return false;
+}
+
+/** Whether a change below a pane can change the resize locks of an outer strip. */
+export function stripResizeDependency(store: Store, stripId: NodeId, descendant: NodeId): boolean {
+  if (!isLayoutStrip(store.getNodeTruth(stripId))) return false;
+  for (
+    let parent = store.getParentTruth(descendant);
+    parent;
+    parent = store.getParentTruth(parent.id)
+  ) {
+    if (parent.id === stripId) return true;
+    if (!isLayoutStrip(parent)) return false;
+  }
+  return false;
 }
 
 function measuredPreviewSize(

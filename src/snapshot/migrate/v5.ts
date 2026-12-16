@@ -99,6 +99,7 @@ function childrenOutsideTree(
 /** Carry the legacy subtree bounds to the new pane the outer strip resizes. */
 function splitGroupHints(
   direction: 'horizontal' | 'vertical',
+  gap: number,
   a?: NodeHints,
   b?: NodeHints,
 ): NodeHints {
@@ -108,12 +109,14 @@ function splitGroupHints(
   const lower = (key: 'w' | 'h') => {
     const first = read(a?.minSize?.[key], 0);
     const second = read(b?.minSize?.[key], 0);
-    return key === axis ? Math.min(first + second, Number.MAX_VALUE) : Math.max(first, second);
+    return key === axis
+      ? Math.max(0, Math.min(first + second + gap, Number.MAX_VALUE))
+      : Math.max(first, second);
   };
   const upper = (key: 'w' | 'h') => {
     const first = read(a?.maxSize?.[key], Infinity);
     const second = read(b?.maxSize?.[key], Infinity);
-    return key === axis ? first + second : Math.min(first, second);
+    return key === axis ? Math.max(0, first + second + gap) : Math.min(first, second);
   };
   const minSize = { w: lower('w'), h: lower('h') };
   const maxW = upper('w');
@@ -173,7 +176,7 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
     const flatten = (reason: string): void => {
       const savedCount = originalChildOrder.filter((id) => {
         const state = byId.get(id)?.lifecycle;
-        return state === 'mounted' || state === 'visible';
+        return state === 'visible';
       }).length;
       container.config = stripConfigFor(defaultDirection, gap, strict, savedCount);
       trace('store', `snapshot: split container ${sn.id} kept flat — ${reason}`);
@@ -220,7 +223,7 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
         const leaf = byId.get(node.id);
         if (leaf?.membership) {
           const { pinned, ...placement } = leaf.membership.placement;
-          const allowsPinning = parentId !== sn.id || container.allowsPinning;
+          const allowsPinning = container.allowsPinning;
           if (allowsPinning && (typeof pinned === 'number' || pinned === true))
             placement.pinned = slot;
           leaf.membership = { parentId, placement };
@@ -233,25 +236,24 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
         convert(node.b, [...path, 1], groupId, 1),
       ];
       const [a, b] = childOrder.map((id) => byId.get(id));
-      const hints = splitGroupHints(node.direction, a?.hints, b?.hints);
-      const resize = a?.lock?.resize || b?.lock?.resize;
-      const arrange = sn.lock?.arrange;
+      const hints = splitGroupHints(node.direction, gap, a?.hints, b?.hints);
+      const lock = {
+        ...(sn.lock?.arrange ? { arrange: true } : {}),
+        ...(sn.lock?.accept ? { accept: true } : {}),
+        ...(sn.lock?.dragOut ? { dragOut: true } : {}),
+      };
       const group: SerializedNode = {
         id: groupId,
         kind: 'group',
         lifecycle: 'visible',
         ...(hints.minSize || hints.maxSize ? { hints } : {}),
-        // Parent seams inherit descendant resize locks, and all nested seams
-        // belonged to the original arrangement-locked parent.
-        ...(resize || arrange
-          ? { lock: { ...(resize ? { resize } : {}), ...(arrange ? { arrange } : {}) } }
-          : {}),
+        ...(Object.keys(lock).length > 0 ? { lock } : {}),
         membership: { parentId, placement: {} },
         container: {
           strategyId: 'strip',
           config: stripConfigFor(node.direction, gap, strict),
           childOrder,
-          allowsPinning: true,
+          allowsPinning: container.allowsPinning,
         },
       };
       byId.set(groupId, group);

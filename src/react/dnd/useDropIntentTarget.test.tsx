@@ -1266,5 +1266,10 @@ it.each([false, true])(
       targetId: innerSplits ? stack : Z,
       intent: innerSplits ? inner : outer,
     });
+    if (innerSplits) {
+      getByTestId('stack').setAttribute('inert', '');
+      await sample(c, 21, 20);
+      expect(c.state()?.hover).toMatchObject({ targetId: Z, intent: outer });
+    }
   },
 );
