@@ -66,17 +66,6 @@ describe('strip resize regressions', () => {
     expect(displaced.overflow?.w).toBe(120);
   });
 
-  it('tries the last safe whole step before a zero share would hide a pane', () => {
-    const peer = { ...preferred('b', 8), placement: { share: 1 } };
-    const row = strip([sized('a', 100), peer], 120, {
-      overflowMode: 'unplaced',
-      resizeMode: 'neighbor',
-      step: 10,
-    });
-    expect(row.seam?.bounds?.valueMax).toBe(110);
-    expect(row.drag(50).layout.placements.get('a')?.w).toBe(110);
-  });
-
   it('uses the closest stepped seam after a centered full row gains slack', () => {
     const row = strip([sized('a', 100), sized('b', 100)], 200, { justify: 'center', step: 10 });
     const displaced = row.drag(-4).layout;
@@ -186,34 +175,34 @@ describe('strip resize regressions', () => {
       resizeMode: 'neighbor',
       step: 10,
     });
-    expect(row.seam?.bounds).toMatchObject({ valueNow: 150, valueMax: 170 });
-    expect(row.drag(20).layout.placements.get('a')?.w).toBe(170);
-    expect(row.drag(20).layout.unplaced).toEqual(['c']);
+    expect(row.seam?.bounds).toMatchObject({ valueNow: 120, valueMax: 270 });
+    const { layout } = row.drag(150);
+    expect(layout.placements.get('a')?.w).toBe(270);
+    expect(layout.placements.get('c')?.w).toBe(30);
+    expect(layout.unplaced ?? []).toEqual([]);
   });
 
-  it.each([
-    [undefined, 150],
-    [10, 150],
-    [100, 100],
-  ])('cannot cross an admission gap to reach an explicit zero with step %s', (step, last) => {
-    const b = { ...preferred('b', 150), placement: { share: 1 } };
-    const row = strip([sized('a', 100), b, sized('c', 100)], 300, {
-      overflowMode: 'unplaced',
-      resizeMode: 'neighbor',
-      overshoot: 'hide',
-      step,
-    });
-    const { valueNow, valueMax } = row.seam!.bounds!;
-    expect(valueNow).toBe(100);
-    expect(valueMax).toBeCloseTo(last, 5);
-    expect(row.seam?.bury?.atMax).toBeUndefined();
-    for (const travel of [valueMax - valueNow, 200]) {
-      const { layout } = row.drag(travel);
-      expect(layout.unplaced).toEqual(['c']);
-      expect(layout.placements.get('a')?.w).toBeCloseTo(last, 5);
-      expect(layout.placements.get('b')?.w).toBeCloseTo(300 - last, 5);
-    }
-  });
+  it.each([undefined, 10, 100])(
+    'admits a share through zero despite its preferred hint (step %s)',
+    (step) => {
+      const b = { ...preferred('b', 150), placement: { share: 1 } };
+      const row = strip([sized('a', 100), b, sized('c', 100)], 300, {
+        overflowMode: 'unplaced',
+        resizeMode: 'neighbor',
+        overshoot: 'hide',
+        step,
+      });
+      expect(row.seam?.bounds).toMatchObject({ valueNow: 100, valueMax: 200 });
+      expect(row.seam?.bury?.atMax).toBe('b');
+      for (const travel of [100, 200]) {
+        const { layout } = row.drag(travel);
+        expect(layout.unplaced ?? []).toEqual([]);
+        expect(layout.placements.get('a')?.w).toBe(200);
+        expect(layout.placements.get('b')?.w).toBe(0);
+        expect(layout.placements.get('c')?.w).toBe(100);
+      }
+    },
+  );
 
   it('still stores zero when the neighbor stays admitted all the way there', () => {
     const b = { id: 'b', placement: { share: 1 } };
@@ -756,16 +745,19 @@ describe('strip travel and intrinsic sizing', () => {
     expect(next.placements.get('b')).toMatchObject({ x: 120, w: 60 });
   });
 
-  it('stops redistribution before the admission gap at a zero share', () => {
+  it("keeps the locked follower admitted across a shared pane's shrink to zero", () => {
     const b = { ...preferred('b', 150), placement: { share: 1 } };
     const c = { id: 'c', lock: { resize: true }, hints: { minSize: { w: 130, h: 0 } } };
     const row = strip([sized('a', 100), b, c], 400, { overflowMode: 'unplaced', fill: true });
     expect([...row.layout.placements.values()].map(({ w }) => w)).toEqual([100, 150, 150]);
-    expect(row.seam?.bounds?.valueMax).toBeCloseTo(120);
-    const { layout } = row.drag(150);
-    expect(layout.placements.get('a')?.w).toBeCloseTo(120);
-    expect(layout.placements.get('b')?.w).toBeCloseTo(130);
-    expect(layout.placements.get('c')?.w).toBeCloseTo(150);
+    expect(row.seam?.bounds?.valueMax).toBe(250);
+    for (const delta of [20, 100, 150]) {
+      const { layout } = row.drag(delta);
+      expect(layout.unplaced ?? []).toEqual([]);
+      expect(layout.placements.get('a')?.w).toBeCloseTo(100 + delta);
+      expect(layout.placements.get('b')?.w).toBeCloseTo(150 - delta);
+      expect(layout.placements.get('c')?.w).toBeCloseTo(150);
+    }
   });
 
   it.each([
