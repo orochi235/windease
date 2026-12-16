@@ -57,7 +57,7 @@ function makeStore(navigationPolicy?: (i: ResolveInput) => NodeId | null | undef
  */
 function wrapAround({ store, from, intent }: ResolveInput): NodeId | null | undefined {
   if (intent === 'up' || intent === 'down') return null;
-  if (intent !== 'left' && intent !== 'right') return undefined;
+  if (from === null || (intent !== 'left' && intent !== 'right')) return undefined;
   const parent = store.getNode(from)?.membership?.parentId;
   if (parent === undefined) return undefined;
   const order = store

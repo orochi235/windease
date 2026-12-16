@@ -66,6 +66,63 @@ describe('desktop affordances in <Container>', () => {
     expect(hit('desktop:drag:b').style.zIndex).toBe('2');
   });
 
+  it('raises from custom clicks only while the pane still belongs to that desktop', () => {
+    const store = new Store();
+    const destination = asNodeId('destination');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const c = asNodeId('c');
+    for (const id of [ZONE, destination]) {
+      store.registerNode(
+        createNode({ id, container: { strategyId: 'desktop', config: { raise: 'click' } } }),
+      );
+    }
+    for (const [id, parentId] of [
+      [a, ZONE],
+      [b, ZONE],
+      [c, destination],
+    ] as const) {
+      store.registerNode(createNode({ id, parentId }));
+      store.showNode(id);
+    }
+    const { getByRole } = render(
+      <AffordanceLayer
+        render={({ affordance, dispatch }) => (
+          <button
+            type="button"
+            onClick={() => dispatch({ kind: 'click', affordanceId: affordance.id, payload: {} })}
+          >
+            Minimize
+          </button>
+        )}
+        affordances={[
+          {
+            id: 'desktop:minimize:a',
+            kind: 'click',
+            childId: a,
+            rect: { x: 0, y: 0, w: 16, h: 16, z: 0 },
+          },
+        ]}
+        dispatch={() => {}}
+        store={store}
+        parentId={ZONE}
+        tabStop
+        hitPad={4}
+        keyStep={8}
+        onActiveChange={() => {}}
+      />,
+    );
+    const minimize = getByRole('button', { name: 'Minimize' });
+    fireEvent.click(minimize);
+    expect(store.getNodeTruth(ZONE)?.container?.childOrder).toEqual([b, a]);
+    act(() => {
+      store.moveNode(a, destination, 0);
+      store.flushNow();
+    });
+    fireEvent.click(minimize);
+    expect(store.getNodeTruth(destination)?.container?.childOrder).toEqual([a, c]);
+  });
+
   it('keeps existing resize edges above a newly enabled drag band', async () => {
     const { store, hit } = renderDesktop({ drag: false, resize: true });
     const top = hit('desktop:resize:n:a');

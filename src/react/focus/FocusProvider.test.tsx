@@ -329,40 +329,51 @@ describe('FocusProvider — the caret across a remount', () => {
     },
   );
 
-  it('proposes Shift+Arrow order changes to the controlled container host', async () => {
-    const store = makeStore();
-    const commit = vi.fn();
-    const { container } = render(
-      <Provider store={store}>
-        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-          <GeometryProvider>
-            <DragProvider>
-              <FocusProvider>
-                <Container
-                  parentId={asNodeId('z')}
-                  chrome={() => null}
-                  viewport={{ w: 200, h: 100 }}
-                  onChildOrderChange={commit}
-                />
-              </FocusProvider>
-            </DragProvider>
-          </GeometryProvider>
-        </StrategyRegistryProvider>
-      </Provider>,
-    );
-    act(() => store.focusNode(asNodeId('a')));
-    const pane = container.querySelector<HTMLElement>('[data-node="a"]')!;
-    await waitFor(() => expect(document.activeElement).toBe(pane));
+  it.each([false, true])(
+    'proposes visible-target Shift+Arrow changes (hidden neighbor %s)',
+    async (hideNeighbor) => {
+      const store = makeStore();
+      const commit = vi.fn();
+      if (hideNeighbor) {
+        store.registerNode(createNode({ id: asNodeId('c'), parentId: asNodeId('z'), focus: true }));
+        store.showNode(asNodeId('c'));
+      }
+      const { container } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <GeometryProvider>
+              <DragProvider>
+                <FocusProvider>
+                  <Container
+                    parentId={asNodeId('z')}
+                    chrome={() => null}
+                    viewport={{ w: 200, h: 100 }}
+                    onChildOrderChange={commit}
+                  />
+                </FocusProvider>
+              </DragProvider>
+            </GeometryProvider>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      act(() => store.focusNode(asNodeId('a')));
+      const pane = container.querySelector<HTMLElement>('[data-node="a"]')!;
+      await waitFor(() => expect(document.activeElement).toBe(pane));
 
-    fireEvent.keyDown(pane, { key: 'ArrowRight', shiftKey: true });
+      if (hideNeighbor)
+        container.querySelector<HTMLElement>('[data-node="b"]')!.style.visibility = 'hidden';
+      fireEvent.keyDown(pane, { key: 'ArrowRight', shiftKey: true });
 
-    expect(commit).toHaveBeenCalledWith(['b', 'a'], {
-      movedId: 'a',
-      fromParentId: 'z',
-      toParentId: 'z',
-    });
-    expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(['a', 'b']);
-  });
+      expect(commit).toHaveBeenCalledWith(hideNeighbor ? ['b', 'c', 'a'] : ['b', 'a'], {
+        movedId: 'a',
+        fromParentId: 'z',
+        toParentId: 'z',
+      });
+      expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(
+        hideNeighbor ? ['a', 'b', 'c'] : ['a', 'b'],
+      );
+    },
+  );
 
   it('navigates across a focused gutter on the axis the gutter does not resize', async () => {
     const store = twoZoneStore();
