@@ -78,6 +78,73 @@ describe('affordances in the declarative path', () => {
     expect(trailing).toMatchObject({ [point]: 120, [dimension]: 6 });
   });
 
+  it('paints each overlapping pane’s drag control at its own tied depth', () => {
+    const strategy: typeof stripStrategy = {
+      ...stripStrategy,
+      layout: ({ items }) => ({
+        placements: new Map(items.map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 80, h: 80 }])),
+        affordances: items.map(({ id }) => ({
+          id: `grip-${id}`,
+          childId: id,
+          kind: 'drag-xy',
+          rect: { x: 0, y: 0, z: 0, w: 80, h: 12 },
+        })),
+      }),
+    };
+    const { container } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ overlay: strategy as never }}>
+          <Zone id={Z} strategyId="overlay" viewport={{ w: 100, h: 100 }} affordances>
+            <Panel id={A} />
+            <Panel id={B} />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const layers = [A, B].map((id) => {
+      const pane = container.querySelector<HTMLElement>(`[data-placement-box="${id}"]`)!;
+      const grip = container.querySelector<HTMLElement>(`[data-affordance-hit="grip-${id}"]`)!;
+      expect(grip.style.zIndex).toBe(pane.style.zIndex);
+      return Number(grip.style.zIndex);
+    });
+    expect(layers).toEqual([0, 1]);
+  });
+
+  it('withholds controls for reserved windows without an imperative renderer', () => {
+    const store = new Store();
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
+          <Zone
+            id={Z}
+            strategyId="desktop"
+            config={{ controls: ['close', 'minimize'] }}
+            viewport={{ w: 500, h: 300 }}
+            affordances
+          >
+            <Panel id={A} placement={{ x: 0, y: 0, size: { w: 160, h: 100 } }} />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    act(() => {
+      store.registerNode(
+        createNode({
+          kind: 'panel',
+          id: B,
+          parentId: Z,
+          placement: { x: 180, y: 0, size: { w: 160, h: 100 } },
+        }),
+      );
+      store.showNode(B);
+      store.flushNow();
+    });
+    expect(container.querySelector('[data-affordance="desktop:close:a"]')).toBeTruthy();
+    expect(container.querySelector('[data-affordance="desktop:minimize:a"]')).toBeTruthy();
+    expect(container.querySelector('[data-affordance="desktop:close:b"]')).toBeNull();
+    expect(container.querySelector('[data-affordance="desktop:minimize:b"]')).toBeNull();
+  });
+
   it('renders a seam for a Zone that asked for one', () => {
     const { container } = render(tree(new Store()));
     const g = gutter(container);

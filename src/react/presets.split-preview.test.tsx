@@ -234,6 +234,39 @@ describe('<Zone splitPreview>', () => {
     expect(previewEl(container)?.style.zIndex).toBe(front.style.zIndex);
   });
 
+  it('shades the target half when a same-zone desktop split cannot lay out', async () => {
+    let controller!: DragController;
+    const { container } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
+          <DragProvider>
+            <CaptureController into={(value) => (controller = value)} />
+            <Zone
+              id={Z}
+              strategyId="desktop"
+              viewport={{ w: 200, h: 100 }}
+              acceptsDrops
+              splitOnDrop
+            >
+              <Panel id={A} placement={{ x: 0, y: 0, size: { w: 100, h: 100 } }} />
+              <Panel id={B} placement={{ x: 100, y: 0, size: { w: 100, h: 100 } }} />
+            </Zone>
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+
+    await hover(controller, container, { x: 105, y: 50 });
+    expect(controller.state()?.hover).toMatchObject({
+      accepted: true,
+      intent: { kind: 'split', ontoId: B },
+    });
+    expect(paneBox(container, A)).toMatchObject({ left: '0px', width: '100px' });
+    expect(previewEl(container)).toMatchObject({
+      style: { left: '100px', top: '0px', width: '50px', height: '100px' },
+    });
+  });
+
   it('inserts the shade immediately after the rear pane in a planar strip', async () => {
     let controller!: DragController;
     const { container } = render(
@@ -324,6 +357,34 @@ describe('<Zone splitPreview>', () => {
 });
 
 describe('<Zone> insertion preview', () => {
+  it('resolves the horizontal seams of a strip registered under an alias', async () => {
+    let controller!: DragController;
+    const { container } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ dock: stripStrategy as never }}>
+          <DragProvider>
+            <CaptureController into={(value) => (controller = value)} />
+            <Zone
+              id={Z}
+              strategyId="dock"
+              config={{ fill: true }}
+              viewport={{ w: 200, h: 100 }}
+              acceptsDrops
+            >
+              <Panel id={A} />
+              <Panel id={B} />
+            </Zone>
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+
+    await hover(controller, container, { x: 130, y: 50 });
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+    controller.updateHoverByPoint(180, 50);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  });
+
   it('lays the row out as if the drop had happened', async () => {
     let controller!: DragController;
     const { container } = render(

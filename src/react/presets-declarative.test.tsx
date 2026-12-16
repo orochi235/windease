@@ -51,6 +51,66 @@ describe('declarative presets', () => {
     expect(slots()).toEqual(['1', '0']);
   });
 
+  it('draws a locked mixed flex zone in Store order', () => {
+    const store = new Store();
+    const zone = asNodeId('flow');
+    const jsx = asNodeId('jsx');
+    const imperative = asNodeId('imperative');
+    const { container, getByTestId } = render(
+      <Provider store={store}>
+        <Zone
+          id={zone}
+          hints={{ render: 'flow' }}
+          style={{ display: 'flex' }}
+          renderImperative={(node) => node.id}
+        >
+          <Panel id={jsx} data-testid="jsx" />
+        </Zone>
+      </Provider>,
+    );
+    act(() => {
+      store.registerNode(createNode({ id: imperative, parentId: zone, kind: 'panel' }));
+      store.showNode(imperative);
+      store.setLock(zone, { arrange: true });
+      store.setChildOrder(zone, [imperative, jsx], { force: true });
+      store.flushNow();
+    });
+    expect(getByTestId('jsx').style.order).toBe('1');
+    expect(container.querySelector<HTMLElement>(`[data-node="${imperative}"]`)?.style.order).toBe(
+      '0',
+    );
+  });
+
+  it('withholds a JSX pane a placed strategy omitted without listing it as unplaced', () => {
+    const store = new Store();
+    const drop = asNodeId('omitted');
+    const first = asNodeId('placed');
+    const strategy: typeof stripStrategy = {
+      ...stripStrategy,
+      layout: ({ items }) => ({
+        placements: new Map(
+          items
+            .filter(({ id }) => id !== drop)
+            .map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 80, h: 45 }]),
+        ),
+        affordances: [],
+      }),
+    };
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ sample: strategy as never }}>
+          <Zone strategyId="sample" viewport={{ w: 80, h: 90 }}>
+            <Panel id={first} data-testid="placed" />
+            <Panel id={drop} data-testid="omitted" />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(getByTestId('placed')).toBeVisible();
+    expect(getByTestId('omitted')).not.toBeVisible();
+    expect(getByTestId('omitted').hasAttribute('data-node')).toBe(false);
+  });
+
   it('preserves unrelated flow slots when one raised group pane reorders or leaves', () => {
     const store = new Store();
     const root = asNodeId('flow-slots');
@@ -889,11 +949,11 @@ describe('declarative presets', () => {
           <Zone strategyId="strip" viewport={{ w: 200, h: 100 }}>
             <Zone
               hints={{ render: 'flow', sizing: { h: 'content' } }}
-              style={{ display: 'flex', gap: 8 }}
+              style={{ display: 'grid', gridTemplateAreas: '"main side"', gap: 8 }}
               data-testid="measured-flow"
             >
-              <Panel />
-              <Panel />
+              <Panel style={{ gridArea: 'main' }} />
+              <Panel style={{ gridArea: 'side' }} />
             </Zone>
           </Zone>
         </StrategyRegistryProvider>
@@ -901,7 +961,7 @@ describe('declarative presets', () => {
     );
     const measurement =
       getByTestId('measured-flow').querySelector<HTMLElement>('.windease-measure');
-    expect(measurement?.style).toMatchObject({ display: 'inherit', flexDirection: 'inherit' });
+    expect(measurement?.style).toMatchObject({ display: 'inherit', gridTemplateAreas: 'inherit' });
   });
 
   it('rejects going from flow to placed when the Zone has no strategy', () => {

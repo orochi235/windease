@@ -124,7 +124,8 @@ export function commitDrop(
         store.patchPlacement(draggingId, { cell });
       } else {
         if (lookupControl(targetId)) {
-          if (admit()) commitControlled(store, lookupControl, draggingId, targetId, undefined, cell);
+          if (admit())
+            commitControlled(store, lookupControl, draggingId, targetId, undefined, cell);
           return;
         }
         const move: WrapperMoveOptions = { arrivalPlacement: { cell }, [ADMIT_MOVE]: admit };
