@@ -2,6 +2,7 @@ export default { title: 'Exotic / Trees' };
 
 import type { Story } from '@ladle/react';
 import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { asNodeId, type Node, type NodeId } from '../../index.js';
 import { type Preset, presetToStore } from '../../nuts/preset.js';
 import {
@@ -147,31 +148,39 @@ function TreePane({ node }: { node: Node }) {
   );
 }
 
+function StackFrame({ node }: { node: Node }) {
+  const [tabHost, setTabHost] = useState<HTMLDivElement | null>(null);
+  const cfg = node.container?.config as
+    | { tabs?: string; headerSize?: number; tabSize?: number }
+    | undefined;
+  return (
+    <div className={withMetaClass('xt-stack', node)} data-testid={`xt-group-${node.id}`}>
+      <div ref={setTabHost} />
+      <Container
+        parentId={node.id}
+        chrome={chrome}
+        className="xt-fill"
+        overlay={() =>
+          tabHost
+            ? createPortal(
+                <TabStrip
+                  id={node.id}
+                  stacked={cfg?.tabs === 'stacked'}
+                  headerSize={cfg?.headerSize ?? 20}
+                  tabSize={cfg?.tabSize ?? cfg?.headerSize ?? 20}
+                />,
+                tabHost,
+              )
+            : null
+        }
+      />
+    </div>
+  );
+}
+
 const chrome: ChromeMap = {
   group: ({ node }) => {
-    const stack = node.container?.strategyId === 'stack';
-    const cfg = node.container?.config as
-      | { tabs?: string; headerSize?: number; tabSize?: number }
-      | undefined;
-    if (stack) {
-      return (
-        <div className={withMetaClass('xt-stack', node)} data-testid={`xt-group-${node.id}`}>
-          <Container
-            parentId={node.id}
-            chrome={chrome}
-            className="xt-fill"
-            overlay={() => (
-              <TabStrip
-                id={node.id}
-                stacked={cfg?.tabs === 'stacked'}
-                headerSize={cfg?.headerSize ?? 20}
-                tabSize={cfg?.tabSize ?? cfg?.headerSize ?? 20}
-              />
-            )}
-          />
-        </div>
-      );
-    }
+    if (node.container?.strategyId === 'stack') return <StackFrame node={node} />;
     const axis = (node.container?.config as { axis?: string } | undefined)?.axis ?? 'x';
     return (
       <div

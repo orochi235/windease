@@ -50,6 +50,7 @@ function Pane({ node }: { node: Node }) {
         className={className}
         data-testid={testId}
         aria-label={titleOf(node)}
+        data-firefox-tab={node.id}
         role="tab"
         tabIndex={tabs.selected === node.id ? 0 : -1}
         aria-selected={tabs.selected === node.id}
@@ -137,10 +138,10 @@ function PresetView({ preset }: { preset: Preset }) {
   );
   const navigate = (id: string, event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const tabs = store
-      .getChildren(rootId)
-      .filter((child) => child.lifecycle.state === 'visible' && (!zoomed || child.id === zoomed));
-    const index = tabs.findIndex((tab) => tab.id === id);
+    const tabs = [
+      ...(frameRef.current?.querySelectorAll<HTMLButtonElement>('[data-firefox-tab]') ?? []),
+    ];
+    const index = tabs.findIndex((tab) => tab.dataset.firefoxTab === id);
     const count = tabs.length;
     const next =
       event.key === 'ArrowRight'
@@ -152,13 +153,12 @@ function PresetView({ preset }: { preset: Preset }) {
             : event.key === 'End'
               ? count - 1
               : -1;
-    const tab = tabs[next];
-    if (!tab) return;
+    const button = tabs[next];
+    const nextId = button?.dataset.firefoxTab;
+    if (!button || !nextId) return;
     event.preventDefault();
-    select(tab.id);
-    frameRef.current
-      ?.querySelector<HTMLButtonElement>(`[data-testid="xs-pane-${CSS.escape(tab.id)}"]`)
-      ?.focus();
+    select(nextId);
+    button.focus();
   };
   const tabs = selected === undefined ? null : { selected: zoomed || selected, select, navigate };
   return (
