@@ -5,6 +5,7 @@ import type { NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
 import { trace } from '../../trace.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
+import { forgetTargetRejections } from '../reject-trace.js';
 import { checkAccept } from './accept/check.js';
 import { commitDrop, createIdMaker, type GroupMakers } from './commit/drop.js';
 import { tearSizeReader } from './commit/tear.js';
@@ -315,6 +316,10 @@ export class DragEngine {
     if (scrolled) hit = hitAtPoint();
     if (!current()) return;
     const before = this.emission;
+    const previousTarget = this.active?.hover?.targetId;
+    if (previousTarget !== undefined && previousTarget !== hit?.id) {
+      forgetTargetRejections(this.world.rejectTraces, previousTarget);
+    }
     if (hit) {
       const target = this.dropTargets.get(hit.id);
       const candidate = candidateFor(this.world, source, hit, target, cursor);
@@ -466,6 +471,7 @@ export class DragEngine {
 
   private clear(): void {
     this.samples.clear();
+    this.world.rejectTraces.clear();
     this.refreshGeometry = false;
     this.unbindSource?.();
     this.unbindSource = undefined;

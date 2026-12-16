@@ -1,7 +1,19 @@
 import type { AcceptsConfig } from '../container-config.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
+import { isTraceEnabled } from '../trace.js';
 import { traceReject } from './reject-trace.js';
+
+const allowedKinds = new WeakMap<readonly string[], ReadonlySet<string>>();
+
+function permitsKind(kinds: readonly string[], kind: string): boolean {
+  let allowed = allowedKinds.get(kinds);
+  if (!allowed) {
+    allowed = new Set(kinds);
+    allowedKinds.set(kinds, allowed);
+  }
+  return allowed.has(kind);
+}
 
 /** What {@link acceptsConfigAdmits} judges one drop by. */
 export interface AcceptsConfigInput {
@@ -43,12 +55,13 @@ export function acceptsConfigAdmits({
   const { kinds, max } = accepts as Exclude<AcceptsConfig, false | 'tear'>;
   if (Array.isArray(kinds)) {
     const kind = store.getNodeTruth(draggingId)?.kind;
-    if (kind === undefined || !kinds.includes(kind)) {
-      traceReject(
-        traced,
-        targetId,
-        `accepts.kinds [${kinds.join(', ')}] has no '${kind ?? '(none)'}' for ${draggingId}`,
-      );
+    if (kind === undefined || !permitsKind(kinds, kind)) {
+      if (isTraceEnabled('dnd'))
+        traceReject(
+          traced,
+          targetId,
+          `accepts.kinds [${kinds.join(', ')}] has no '${kind ?? '(none)'}' for ${draggingId}`,
+        );
       return false;
     }
   }

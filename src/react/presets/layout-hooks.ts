@@ -49,10 +49,9 @@ export function usePresetFlowLayout(
     if (!managesOrder) return {};
     const flowOrder = new Map(children.map((child, index) => [child.id, index]));
     if (!ranked) return { flowOrder };
-    const byId = new Map(children.map((child) => [child.id, child]));
-    const flowDepth = paintDepthsFor([...flowOrder.keys()], (child) =>
-      paintRankOf(byId.get(child)),
-    );
+    const visible = children.filter((child) => child.lifecycle.state === 'visible');
+    const byId = new Map(visible.map((child) => [child.id, child]));
+    const flowDepth = paintDepthsFor([...byId.keys()], (child) => paintRankOf(byId.get(child)));
     return { flowOrder, flowDepth };
   }, [children, managesOrder, ranked]);
 }

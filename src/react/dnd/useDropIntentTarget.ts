@@ -131,13 +131,14 @@ function flowAxis(
     const rows = !css.flexDirection.startsWith('column');
     return vertical === rows ? 'y' : 'x';
   }
-  if (rects.length > 1) return axisFromRects(rects);
   const block = vertical ? 'x' : 'y';
-  if (!css || !['grid', 'inline-grid', 'inline grid', 'block grid'].includes(css.display))
-    return block;
+  if (!css || !['grid', 'inline-grid', 'inline grid', 'block grid'].includes(css.display)) {
+    return rects.length > 1 ? axisFromRects(rects) : block;
+  }
   const columns = css.gridAutoFlow.includes('column');
   const template = columns ? css.gridTemplateRows : css.gridTemplateColumns;
   const tracks = template.replace(/\[[^\]]*\]/g, '').trim();
+  if ((!tracks || tracks === 'none') && rects.length > 1) return axisFromRects(rects);
   const repeat = /^repeat\(\s*(\d+)/.exec(tracks)?.[1];
   const spansMultipleTracks = repeat ? Number(repeat) > 1 : tracks.split(/\s+/).length > 1;
   const followsBlock = columns === spansMultipleTracks;

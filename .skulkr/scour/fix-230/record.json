@@ -1,0 +1,283 @@
+{
+ "run": 230,
+ "areas": [
+  {
+   "area": "dnd_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 17,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "defects": [
+      {
+       "id": "D89",
+       "recurrent": false,
+       "files": [
+        "src/dnd/acceptsConfig.ts"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D90",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/dnd/acceptsConfig.ts",
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D85",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.test.ts"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/dnd/dropIntent.ts"
+       ]
+      },
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/drop.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D89",
+       "verdict": "fixed",
+       "line": "[D89] (scour): fixed bec60ff304 (guided)",
+       "sha": "bec60ff304"
+      },
+      {
+       "id": "D97",
+       "verdict": "fixed",
+       "line": "[D97] (scour): fixed c197b73760 (guided)",
+       "sha": "c197b73760"
+      },
+      {
+       "id": "D90",
+       "verdict": "fixed",
+       "line": "[D90] (scour): fixed bec60ff304 (guided)",
+       "sha": "bec60ff304"
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "[D84] (scour): fixed c197b73760 (guided)",
+       "sha": "c197b73760"
+      },
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] (scour): fixed bec60ff304 (guided)",
+       "sha": "bec60ff304"
+      },
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "[D94] (scour): fixed bec60ff304 (guided)",
+       "sha": "bec60ff304"
+      },
+      {
+       "id": "D95",
+       "verdict": "fixed",
+       "line": "[D95] (scour): fixed bec60ff304 (guided)",
+       "sha": "bec60ff304"
+      },
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "[D92] (scour): fixed bec60ff304 (guided)",
+       "sha": "bec60ff304"
+      },
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "[D98] (scour): fixed bec60ff304 (guided)",
+       "sha": "bec60ff304"
+      },
+      {
+       "id": "D85",
+       "verdict": "fixed",
+       "line": "[D85] (scour): fixed bec60ff304 (guided)",
+       "sha": "bec60ff304"
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] (scour): fixed bec60ff304 (guided)",
+       "sha": "bec60ff304"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] (scour): fixed bec60ff304 (guided)",
+       "sha": "bec60ff304"
+      },
+      {
+       "id": "D88",
+       "verdict": "fixed",
+       "line": "[D88] (scour): fixed bec60ff304 (guided)",
+       "sha": "bec60ff304"
+      },
+      {
+       "id": "D99",
+       "verdict": "fixed",
+       "line": "[D99] (scour): fixed bec60ff304 (guided)",
+       "sha": "bec60ff304"
+      },
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] (scour): fixed bec60ff304 (guided)",
+       "sha": "bec60ff304"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] (scour): fixed bec60ff304 (guided)",
+       "sha": "bec60ff304"
+      }
+     ],
+     "commits": 55,
+     "branch": "scour230-dnd_2-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": 2.4464311000000003,
+     "minutes": 70.65418333333334,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "ad5d2ddaa757392a56f04f6c11df7ee6fd8fc15f",
+     "defects": [
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/dnd/structuralDrop.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "[D93] (scour): fixed 49228463c2 (guided)",
+       "sha": "49228463c2"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour230-dnd_2-b2",
+     "verify": {
+      "ok": true,
+      "files": 20,
+      "testFiles": {
+       "failed": 0,
+       "passed": 191,
+       "total": 191
+      },
+      "tip": "eec8bcc7197b3d7b2535394d05ac1f45f2393003"
+     },
+     "repairs": 0,
+     "costUsd": 0.0412604,
+     "minutes": 4.5583,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-16T00:54:54.733Z"
+ },
+ "started": "2026-12-15T23:44:15.412Z",
+ "verifyRefused": "2026-12-16T00:56:32.941Z",
+ "relanded": "2026-12-16T00:59:28.366Z"
+}

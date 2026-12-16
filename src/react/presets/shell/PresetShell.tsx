@@ -355,6 +355,7 @@ export function PresetShell({
           data-testid={testId}
           data-node={concealed ? undefined : id}
           data-node-container={id}
+          data-node-container-root=""
           data-preview={preview?.active ? 'true' : undefined}
           data-split-preview={preview?.split ? 'true' : undefined}
           {...buryArmed(armedByParent === id)}

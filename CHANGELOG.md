@@ -57,7 +57,8 @@ section below.
   so a drop at the seam before a raised pane, after the last pane, or into the
   last slot now reorders as drawn, and a reloaded snapshot paints the row as it
   was. A flow raise emits `node.placementChanged` instead of `node.reordered`.
-  Placed containers raise as before.
+  Placed containers raise as before. `<Container>`, Zone and Panel number
+  that `z-index` from 0 over the visible panes alone.
 
 - Keyboard navigation excludes withheld workspace roots and reads geometry
   from the renderer that owns a pane. Offscreen content probes preserve the

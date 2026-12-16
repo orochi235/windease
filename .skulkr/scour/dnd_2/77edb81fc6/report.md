@@ -4,8 +4,8 @@ Repeated blind reviews of the area `dnd_2` (15 files, 1131 lines) at the frozen 
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.34, or 40 occasions have run.
-Stopped: D70 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.27. `skulkr scour report dnd_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.35, or 40 occasions have run.
+Stopped: D82 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.30. `skulkr scour report dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -42,6 +42,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  25 | codex  |        7 |   0 |       73 |  41 |  12 |      140.2 |   67.2 |    26.3% | $0.54 |    $0.18 |     3.4 |
 |  26 | codex  |        6 |   0 |       73 |  39 |  13 |      129.3 |   56.3 |    24.0% | $0.55 |    $0.18 |     3.0 |
 |  27 | codex  |        8 |   0 |       73 |  38 |  12 |      130.9 |   57.9 |    22.3% | $0.40 |    $0.19 |     2.0 |
+|  28 | codex  |        6 |   5 |       78 |  43 |  12 |      152.3 |   74.3 |    24.5% | $0.61 |    $0.18 |     3.2 |
+|  29 | codex  |        7 |   5 |       83 |  47 |  13 |      165.0 |   82.0 |    25.7% | $0.68 |    $0.18 |     3.8 |
+|  30 | codex  |        6 |   2 |       85 |  47 |  14 |      161.3 |   76.3 |    24.9% | $0.58 |    $0.18 |     2.8 |
+|  31 | codex  |        7 |   2 |       87 |  47 |  15 |      158.3 |   71.3 |    24.0% | $0.59 |    $0.19 |     3.4 |
+|  32 | codex  |        8 |   3 |       90 |  47 |  17 |      152.9 |   62.9 |    22.8% | $0.55 |    $0.19 |     2.7 |
+|  33 | codex  |        7 |   2 |       92 |  49 |  14 |      175.2 |   83.2 |    23.1% | $0.70 |    $0.19 |     3.9 |
 
 ## Estimates
 
@@ -50,8 +56,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       14 |       15.2 |    1.2 |     4.9% |       – |
-| all sources | Chao2     |        30 |       80 |       27.0 |   51.6 |    21.2% |       – |
+| codex       | Chao2     |         6 |       20 |       45.2 |   25.2 |    24.4% |       – |
+| all sources | Chao2     |        36 |       99 |       33.0 |   74.4 |    22.1% |       – |
 
 ## Defects
 
@@ -59,7 +65,7 @@ Each source's column counts the occasions that found the defect.
 
 | id  | defect                                                                                                                                             | where                                                                 | first | codex | severity |
 |-----|----------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|------:|------:|----------|
-| D1  | Child rectangle measurement runs from a core module                                                                                                | src/dnd/insertionIndex.ts:38 (childRectsForContainer)                 |     1 |    27 | medium   |
+| D1  | Child rectangle measurement runs from a core module                                                                                                | src/dnd/insertionIndex.ts:38 (childRectsForContainer)                 |     1 |    33 | medium   |
 | D2  | A wrapping split can fail after the split has already committed                                                                                    | src/dnd/structuralDrop.ts:65 (dropSplit)                              |     6 |     1 | medium   |
 | D3  | An armed touch hold blocks independent touches from scrolling                                                                                      | src/dnd/touchHold-dom.ts:4 (onTouchMove)                              |     4 |     1 | low      |
 | D4  | Mutating a zero edge-scroll result changes future calls                                                                                            | src/dnd/edgeScroll.ts:20 (ZERO)                                       |     – |     0 | low      |
@@ -139,3 +145,22 @@ Each source's column counts the occasions that found the defect.
 | D78 | Structural docking can release the same floating child twice                                                                                       | src/dnd/structuralDrop.ts:34 (dropStack and dropSplit)                |    24 |     2 | medium   |
 | D79 | Controlled order callbacks can assign the same surviving pane to two parents                                                                       | src/dnd/controlledOrder.ts:94 (commitControlled)                      |    24 |     1 | medium   |
 | D80 | A registered descendant stays a drop target after its ancestor is hidden                                                                           | src/dnd/DragEngine/targets.ts:70 (hitTargetAt)                        |    24 |     2 | medium   |
+| D81 | When a later target layer is present, mergedTarget discards optional geometry that an earlier layer supplied                                       | src/dnd/DragEngine/targets.ts:59 (mergedTarget)                       |    28 |     4 | medium   |
+| D82 | A stack drop can pass the live tear policy and still be committed as a plain move instead of a stack drop                                          | src/dnd/structuralDrop.ts:59 (dropStack)                              |    28 |     5 | medium   |
+| D83 | Tear detection treats a flow container as if it were a floating ancestor                                                                           | src/dnd/DragEngine/tree.ts:45 (tearStrategyFor)                       |    28 |     1 | medium   |
+| D84 | Rejection tracing keeps a separate entry for every distinct changing diagnostic, so its retained history grows without bound                       | src/dnd/reject-trace.ts:11 (traceReject)                              |    28 |     3 | low      |
+| D85 | Structural drops within the same parent skip the configured child-count limit                                                                      | src/dnd/acceptsConfig.ts:55 (acceptsConfigAdmits)                     |    28 |     2 | low      |
+| D86 | An inactive target registration supplies the drop resolver used for the active document's merged target                                            | src/dnd/DragEngine/targets.ts:17 (mergedTarget)                       |    29 |     3 | medium   |
+| D87 | The controlled source callback loses the destination seam                                                                                          | src/dnd/controlledOrder.ts:112 (commitControlled)                     |    29 |     1 | medium   |
+| D88 | A zero-width strip pane can capture a structural drop                                                                                              | src/dnd/dropIntent.ts:66 (resolveDropIntent)                          |    29 |     1 | low      |
+| D89 | Kind rejection rebuilds the full allowed-kind list on every hover sample, which is wasted work on the hot path                                     | src/dnd/acceptsConfig.ts:46 (acceptsConfigAdmits)                     |    29 |     1 | low      |
+| D90 | Rejection-trace deduplication keeps entries for targets the drag has left until the drag ends                                                      | src/dnd/reject-trace.ts:10 (traceReject)                              |    29 |     2 | low      |
+| D91 | A controlled destination's order callback is offered a child order for a group that the drop will dissolve                                         | src/dnd/controlledOrder.ts:120 (commitControlled)                     |    30 |     3 | medium   |
+| D92 | Hover hit-testing walks ancestor visibility before using bounds to rule out targets, which wastes work on every hover sample                       | src/dnd/DragEngine/targets.ts:107 (hitTargetAt)                       |    30 |     1 | low      |
+| D93 | A split wrapper ID callback can redirect an already-admitted split so it commits under a different parent                                          | src/dnd/structuralDrop.ts:157 (dropSplit)                             |    31 |     3 | medium   |
+| D94 | A ceding stack can turn its own explicit rejection into a split on the enclosing target                                                            | src/dnd/DragEngine/targets.ts:117 (hitTargetAt)                       |    31 |     1 | medium   |
+| D95 | An inner stack's hit-test resolves the same pointer sample twice                                                                                   | src/dnd/DragEngine/targets.ts:117 (hitTargetAt)                       |    32 |     1 | low      |
+| D96 | A full-width first grid row makes axis detection choose the wrong axis, so drag seams run the wrong way                                            | src/dnd/insertionIndex.ts:91 (axisFromRects)                          |    32 |     1 | medium   |
+| D97 | Rejection-trace entries are not cleared at drag teardown and carry over into later drags                                                           | src/dnd/reject-trace.ts:8 (traceReject)                               |    32 |     1 | low      |
+| D98 | Checking a nested target's branch visibility rebuilds its ancestor list each time, so the work grows quadratically with nesting depth              | src/dnd/DragEngine/tree.ts:17 (dropBranchVisible)                     |    33 |     1 | low      |
+| D99 | Geometry harvesting picks up children from nested stores that reuse the same container ID                                                          | src/dnd/insertionIndex.ts:57 (childElementsForContainer)              |    33 |     1 | low      |

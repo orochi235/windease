@@ -969,6 +969,27 @@ describe('declarative presets', () => {
     expect([a.style.order, b.style.order]).toEqual(['1', '0']);
   });
 
+  it('numbers flow paint depth over visible panes only, as Container does', () => {
+    const store = new Store();
+    const zone = asNodeId('flow');
+    const ids = ['a', 'gone', 'c'].map(asNodeId);
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <Zone id={zone} hints={{ render: 'flow' }} config={{ raise: 'focus' }}>
+          {ids.map((id) => (
+            <Panel key={id} id={id} data-testid={id} />
+          ))}
+        </Zone>
+      </Provider>,
+    );
+    act(() => {
+      store.hideNode(ids[1]!);
+      store.focusNode(ids[0]!);
+      store.flushNow();
+    });
+    expect([getByTestId('a').style.zIndex, getByTestId('c').style.zIndex]).toEqual(['1', '0']);
+  });
+
   it('keeps child content mounted when fit is enabled on a measured zone', () => {
     const store = new Store();
     const tree = (fit: boolean) => (

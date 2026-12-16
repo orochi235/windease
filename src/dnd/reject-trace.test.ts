@@ -4,6 +4,18 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { DragEngine } from './DragEngine/index.js';
+import { traceReject } from './reject-trace.js';
+
+it('bounds the number of retained diagnostics as rejection reasons change', () => {
+  const seen = new Set<string>();
+  const traces = captureTrace('dnd');
+  for (let count = 0; count < 100; count++) {
+    traceReject(seen, 'target', `count ${count}`);
+  }
+  traceReject(seen, 'target', 'count 99');
+  expect(seen.size).toBeLessThan(100);
+  expect(traces.matching(/target: REJECT.*count 99/)).toHaveLength(1);
+});
 
 it('deduplicates the same refusal independently for concurrent drags', () => {
   const source = asNodeId('source');

@@ -315,6 +315,72 @@
    "at": "2026-12-15T16:27:39.157Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.6072694,
+   "minutes": 3.2099333333333333,
+   "at": "2026-12-15T23:26:45.890Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.6757411000000001,
+   "minutes": 3.7523666666666666,
+   "at": "2026-12-15T23:30:31.507Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.5845956000000001,
+   "minutes": 2.7921166666666664,
+   "at": "2026-12-15T23:33:19.625Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.5879317000000001,
+   "minutes": 3.4314,
+   "at": "2026-12-15T23:36:46.174Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.5454933,
+   "minutes": 2.7123166666666667,
+   "at": "2026-12-15T23:39:29.436Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.6975724999999999,
+   "minutes": 3.9005,
+   "at": "2026-12-15T23:43:23.991Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -364,7 +430,13 @@
     24,
     25,
     26,
-    27
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33
    ],
    "sources": {
     "codex": [
@@ -394,7 +466,13 @@
      24,
      25,
      26,
-     27
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33
     ]
    },
    "carried": {
@@ -2363,6 +2441,440 @@
      26
     ]
    }
+  },
+  {
+   "id": "D81",
+   "claim": "When a later target layer is present, mergedTarget discards optional geometry that an earlier layer supplied",
+   "where": "src/dnd/DragEngine/targets.ts:59 (mergedTarget)",
+   "severity": "medium",
+   "scenario": "A host registers a scaled target with a scale and content-point callback, then adds a present layer for the same ID that provides bounds and a policy only → the merged target reports neither callback and drop calculations use fallback coordinates. Omitted options should retain the earlier answers under the layer contract.",
+   "size": "function",
+   "cause": "optional geometry getters bypass field-by-field inheritance",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    30,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     30,
+     31,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "A stack drop can pass the live tear policy and still be committed as a plain move instead of a stack drop",
+   "where": "src/dnd/structuralDrop.ts:59 (dropStack)",
+   "severity": "medium",
+   "scenario": "Drag a floating pane onto a tab in an existing stack with tear disabled. A transaction.begin listener sets tear to 'float' on that stack during stackDrop. Admission rechecks the live config and projects a dock, but the commit uses the earlier empty dock plan and moves the pane with floating placement, floated size, and source strategy state still attached. A drop admitted as a dock should apply the dock metadata and release the source.",
+   "fix": [
+    "src/dnd/DragEngine/commit/drop.ts"
+   ],
+   "size": "function",
+   "cause": "docking strategy and metadata plan are captured before the live admission check",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30,
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30,
+     31,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Tear detection treats a flow container as if it were a floating ancestor",
+   "where": "src/dnd/DragEngine/tree.ts:45 (tearStrategyFor)",
+   "severity": "medium",
+   "scenario": "A CSS-flow container keeps its desktop strategy configured and contains a stack with tear set to 'float'. Dropping a tab over the flow ancestor invokes the desktop float hook, removes the tab, and writes coordinates the flow container ignores. The flow ancestor should be skipped when finding the nearest ancestor that actually places floating children.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "float capability lookup ignores the node's flow render mode",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Rejection tracing keeps a separate entry for every distinct changing diagnostic, so its retained history grows without bound",
+   "where": "src/dnd/reject-trace.ts:11 (traceReject)",
+   "severity": "low",
+   "scenario": "With dnd tracing enabled, hold a drag over a full live container while its visible child count changes as content arrives. The built-in accepts.max rejection includes the count, so each distinct count adds a Set entry for the same target and rule. Ending the drag leaves those entries retained until another drag begins. The trace cache should bound its storage during the drag and release it at drag end.",
+   "fix": [
+    "src/dnd/acceptsConfig.ts",
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "function",
+   "cause": "full volatile message is the deduplication key and reset is begin-only",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     28,
+     31,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "Structural drops within the same parent skip the configured child-count limit",
+   "where": "src/dnd/acceptsConfig.ts:55 (acceptsConfigAdmits)",
+   "severity": "low",
+   "scenario": "An application has four visible panes in a strip, enables split-on-drop, and changes accepts.max to 2. Dragging one of the strip's own panes onto a sibling's split band creates a group and leaves three visible children. The README exempts reorders and says a split checks the resulting list, but this split skips max because the source already belongs to the strip.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "direct parent equality stands in for a reorder",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    31
+   ],
+   "sources": {
+    "codex": [
+     28,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "An inactive target registration supplies the drop resolver used for the active document's merged target",
+   "where": "src/dnd/DragEngine/targets.ts:17 (mergedTarget)",
+   "severity": "medium",
+   "scenario": "Extend the same-ID cross-document registration setup in DragController.test.ts with a local insertion resolver and a later portal insertion resolver. A drag in the local document hits the local bounds, but the portal's resolver still replaces the local one and can calculate a seam against its own children or return undefined and cause an append. Use the resolver associated with geometry available to the active pointer.",
+   "size": "function",
+   "cause": "only geometry is selected by registration presence",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30,
+    32
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30,
+     32
+    ]
+   },
+   "fix": [
+    "src/dnd/DragController.test.ts"
+   ]
+  },
+  {
+   "id": "D87",
+   "claim": "The controlled source callback loses the destination seam",
+   "where": "src/dnd/controlledOrder.ts:112 (commitControlled)",
+   "severity": "medium",
+   "scenario": "Register an order callback for the source only and drag its pane into an uncontrolled destination containing A and B. Dropping before A and dropping after B send identical source orders and identical change objects, and neither drop writes to the store. The README assigns the destination move to the host in this case, but the callback provides no destination index or proposed destination order with which to reproduce the gesture.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "design",
+   "cause": "only the destination callback receives the destination proposal",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "A zero-width strip pane can capture a structural drop",
+   "where": "src/dnd/dropIntent.ts:66 (resolveDropIntent)",
+   "severity": "low",
+   "scenario": "Use a horizontal strip with a pane resized to zero width, as exercised by strip.collapse.test.ts, and enable stack or split drops. On the pane's x coordinate, its zero-width rect passes the hit test and both main-axis band comparisons fail. If it wins the depth comparison, a pointer halfway down the seam stacks onto the invisible pane, or a pointer near the top splits it. The seam should remain available for insertion or a hit on an actual visible pane.",
+   "size": "line",
+   "cause": "inclusive hit test treats zero-area rects as structural targets",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "Kind rejection rebuilds the full allowed-kind list on every hover sample, which is wasted work on the hot path",
+   "where": "src/dnd/acceptsConfig.ts:46 (acceptsConfigAdmits)",
+   "severity": "low",
+   "scenario": "A workspace generates its allowed panel kinds from its registered extensions and sets accepts.kinds on a one-pane target. Moving an unlisted kind over it scans the entire allowlist each time and joins it into a diagnostic string before the trace guard runs, even with tracing disabled. The work grows with registered kinds while the prospective item count stays fixed.",
+   "size": "function",
+   "cause": "uncached kind lookup and eager trace formatting",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "Rejection-trace deduplication keeps entries for targets the drag has left until the drag ends",
+   "where": "src/dnd/reject-trace.ts:10 (traceReject)",
+   "severity": "low",
+   "scenario": "Enable dnd tracing while diagnosing a workspace that registers and unregisters drop targets as the user scrolls through it. Holding one drag over successive targets configured with accepts: false adds a distinct retained string for every target visited, even after those targets unregister. The set has no size limit, and ending the drag leaves its strings in the engine until the next successful drag begins.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "function",
+   "cause": "unbounded per-target deduplication with reset at the next begin",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    32
+   ],
+   "sources": {
+    "codex": [
+     29,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "A controlled destination's order callback is offered a child order for a group that the drop will dissolve",
+   "where": "src/dnd/controlledOrder.ts:120 (commitControlled)",
+   "severity": "medium",
+   "scenario": "Use the dissolving-destination fixture in DragEngine.structural-safety.test.ts with the outer container uncontrolled and register an order callback on the destination itself. Its only child is an auto-pruning group containing the dragged pane. An uncontrolled drop into the destination prunes the inner group and unsplits the destination, leaving the pane in the outer container. The controlled path instead sends the destination owner [source] and identifies the destination as toParentId, proposing a tree that retains the group the drop would remove.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/move.ts"
+   ],
+   "size": "design",
+   "cause": "controlled commit models promotion of a child group but omits promotion out of the destination itself",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     30,
+     32,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "Hover hit-testing walks ancestor visibility before using bounds to rule out targets, which wastes work on every hover sample",
+   "where": "src/dnd/DragEngine/targets.ts:107 (hitTargetAt)",
+   "severity": "low",
+   "scenario": "Register the nested split containers of a workspace, then drag in a separate root. Every pointer sample builds a full ancestor array for every registered split even when its bounds are nowhere near the cursor. A chain of depth D alone visits at least D(D+1)/2 ancestors per sample and allocates D arrays. This work is independent of the number of prospective destination items.",
+   "fix": [
+    "src/dnd/DragEngine/tree.ts"
+   ],
+   "size": "function",
+   "cause": "full ancestry traversal runs before geometric rejection and repeats common ancestors",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "A split wrapper ID callback can redirect an already-admitted split so it commits under a different parent",
+   "where": "src/dnd/structuralDrop.ts:157 (dropSplit)",
+   "severity": "medium",
+   "scenario": "Enable drop.wrap and supply makeStackId that synchronously moves the onto-pane to another unlocked container while allocating its ID. The destination and acceptance checks have already run against the original parent. splitInto resolves the pane's new parent and splits it there, using the original parent's inherited config, even if the new parent has accepts: false. The drop should stay bound to the admitted parent.",
+   "size": "function",
+   "cause": "host callback after the final destination check",
+   "confidence": "sure",
+   "recurs": "D65",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     31,
+     32,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "A ceding stack can turn its own explicit rejection into a split on the enclosing target",
+   "where": "src/dnd/DragEngine/targets.ts:117 (hitTargetAt)",
+   "severity": "medium",
+   "scenario": "Put a stack inside a strip with splitOnDrop enabled and give the stack a custom dropIntent that returns { kind: 'reject' } over a protected part of its body. The React stack still cedes points over its shown pane. If the strip resolves a split at that point, the hit test gives it the hover and the drop can restructure the tree. The explicit rejection should refuse the point.",
+   "size": "function",
+   "cause": "handoff only protects split intents",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "An inner stack's hit-test resolves the same pointer sample twice",
+   "where": "src/dnd/DragEngine/targets.ts:117 (hitTargetAt)",
+   "severity": "low",
+   "scenario": "Hover over the body of a React stack with no enclosing split available. Its cedes callback is true, so hitTargetAt calls the stack resolver to check for an inner split. candidateFor then calls the same resolver again. The normal stack resolver harvests pane geometry on both calls, and a custom resolver can give a different second answer than the one used for the handoff decision.",
+   "size": "function",
+   "cause": "the handoff check discards its own resolution",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "A full-width first grid row makes axis detection choose the wrong axis, so drag seams run the wrong way",
+   "where": "src/dnd/insertionIndex.ts:91 (axisFromRects)",
+   "severity": "medium",
+   "scenario": "Use a CSS flow grid with a full-width header followed by a row of three cards, with no declared drop axis. The header and first card overlap horizontally and sit in different rows, so the first-two-rect probe returns y. The flow resolver then treats the horizontal card row as a vertical run and can offer the same insertion seam at the left and right of a card. The grid's normal row-wise placement needs x.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "geometry from the first two children overrides the grid's placement direction",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Rejection-trace entries are not cleared at drag teardown and carry over into later drags",
+   "where": "src/dnd/reject-trace.ts:8 (traceReject)",
+   "severity": "low",
+   "scenario": "Enable dnd tracing and drag across a virtualized board that mounts new rejecting drop targets while it scrolls. Each different target ID and reason adds a permanent entry for that gesture, even after the target unregisters. The engine retains the entire set after release or cancel until another drag starts. A long drag can thus retain a growing collection of targets and rejection strings with no bound.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "function",
+   "cause": "uncapped per-gesture deduplication retained across teardown",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "Checking a nested target's branch visibility rebuilds its ancestor list each time, so the work grows quadratically with nesting depth",
+   "where": "src/dnd/DragEngine/tree.ts:17 (dropBranchVisible)",
+   "severity": "low",
+   "scenario": "A workspace built from nested splits registers each enclosing pane as a drop target. Each hover checks branch visibility for every registration. getAncestorsTruth inserts each ancestor at the front of an array, taking quadratic work in branch depth for one target before the visibility scan can reject even an immediately hidden ancestor. A direct parent walk would take linear time per target and stop at the first hidden ancestor.",
+   "size": "function",
+   "cause": "root-first array construction on the hover path",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "Geometry harvesting picks up children from nested stores that reuse the same container ID",
+   "where": "src/dnd/insertionIndex.ts:57 (childElementsForContainer)",
+   "severity": "low",
+   "scenario": "Render an independent windease workspace inside a pane of another workspace. Give both roots the ID workspace and both stores a child named details. When the outer drop target measures its children, the nested details element passes the parent attribute check and the outer resolver's child-ID filter. Its rectangle can supply a phantom seam or redirect a structural drop onto the outer details pane. Geometry harvesting should stop at the nested container's own boundary.",
+   "fix": [
+    "src/react/Container.tsx"
+   ],
+   "size": "function",
+   "cause": "DOM ownership inferred from a store-local string ID",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2489,9 +3001,18 @@
    "from": "0837f22383065a40e4e65fa70bbd57bc6d242dd5",
    "to": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
    "changed": false
+  },
+  {
+   "id": "D70",
+   "run": null,
+   "verdict": "fixed",
+   "after": 27,
+   "from": "3c065a071bb9c3fb370b5dbf79aafc7637656ac3",
+   "to": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "changed": true
   }
  ],
- "reviewAt": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
+ "reviewAt": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
  "fixMoves": [
   {
    "run": 39,
@@ -2548,6 +3069,13 @@
    "from": "320a5f0d276aeb779babfd0bf2292aac796342ed",
    "to": "13aa00dc29b51623b19449b4c83694dfaf01e768",
    "changed": true
+  },
+  {
+   "run": 223,
+   "after": 27,
+   "from": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
+   "to": "3c065a071bb9c3fb370b5dbf79aafc7637656ac3",
+   "changed": true
   }
  ],
  "drifts": [
@@ -2556,6 +3084,12 @@
    "from": "13aa00dc29b51623b19449b4c83694dfaf01e768",
    "to": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
    "kept": 0.993
+  },
+  {
+   "after": 27,
+   "from": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "to": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "kept": 0.99
   }
  ]
 }

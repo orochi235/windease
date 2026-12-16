@@ -14,13 +14,17 @@ import type { DropWorld } from './types.js';
 
 /** A registered destination cannot receive drops inside a closed subtree. */
 export function dropBranchVisible(store: Store, id: NodeId): boolean {
-  const ancestors = store.getAncestorsTruth(id);
-  return (
-    ancestors.length > 0 &&
-    ancestors.every(
-      ({ lifecycle }) => lifecycle.state !== 'hidden' && lifecycle.state !== 'destroyed',
-    )
-  );
+  let child = store.getNodeTruth(id);
+  if (!child || child.lifecycle.state === 'hidden' || child.lifecycle.state === 'destroyed')
+    return false;
+  while (child.membership) {
+    const parent = store.getNodeTruth(child.membership.parentId);
+    if (!parent || parent.lifecycle.state === 'hidden' || parent.lifecycle.state === 'destroyed') {
+      return false;
+    }
+    child = parent;
+  }
+  return true;
 }
 
 /** Whether `id` sits anywhere under `ancestor`. */
