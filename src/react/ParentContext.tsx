@@ -1,8 +1,22 @@
-import { createContext, type ReactNode, useContext, useMemo, useReducer } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+} from 'react';
 import type { NodeId } from '../index.js';
 
 /** Current parent id for descendant presets. `null` means "root of the store". */
 export const ParentContext = createContext<NodeId | null>(null);
+
+type DeferInitialHide = (hide: () => void) => void;
+const InitialHideContext = createContext<DeferInitialHide | undefined>(undefined);
+
+export function useDeferInitialHide(): DeferInitialHide | undefined {
+  return useContext(InitialHideContext);
+}
 
 /**
  * Push `parentId` into context for the subtree. Use inside container presets.
@@ -10,7 +24,27 @@ export const ParentContext = createContext<NodeId | null>(null);
  * @group Components
  */
 export function ParentScope({ parentId, children }: { parentId: NodeId; children: ReactNode }) {
-  return <ParentContext.Provider value={parentId}>{children}</ParentContext.Provider>;
+  const visibility = useMemo(() => {
+    const pending = new Set<() => void>();
+    const flush = () => {
+      const batch = [...pending];
+      pending.clear();
+      for (const hide of batch) hide();
+    };
+    return {
+      flush,
+      defer(hide: () => void) {
+        if (pending.size === 0) queueMicrotask(flush);
+        pending.add(hide);
+      },
+    };
+  }, []);
+  useLayoutEffect(visibility.flush);
+  return (
+    <ParentContext.Provider value={parentId}>
+      <InitialHideContext.Provider value={visibility.defer}>{children}</InitialHideContext.Provider>
+    </ParentContext.Provider>
+  );
 }
 
 /** A child's committed sort key and its identity in the parent's JSX. */

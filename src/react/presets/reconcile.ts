@@ -161,25 +161,44 @@ export function usePresetReconciler(props: CommonBindingProps, controlledPlaceme
   return { reconcile, reconcileLock, rememberPlacement };
 }
 
-/** The `hidden` prop, applied to the store. Passed to `useNodeBinding` as its
- *  `lifecycle`, so it runs after commit rather than during render. */
+const pendingInitialHides = new WeakMap<Node['lifecycle'], object>();
+
+/** Apply declared visibility after React commits the preset. */
 export function lifecycleFor(hidden: boolean | undefined) {
-  return (store: Store, id: NodeId) => {
-    // Truth, not the published record: a throttled store can still be
-    // publishing the last transition, and resending it is illegal.
+  return (store: Store, id: NodeId, deferInitialHide?: (hide: () => void) => void) => {
     const node = store.getNodeTruth(id);
-    const state = node?.lifecycle.state;
-    if (!node || state === 'destroyed') return;
+    if (!node || node.lifecycle.state === 'destroyed') return;
+    const { lifecycle, membership } = node;
+    const state = lifecycle.state;
     if (hidden) {
-      // The lifecycle reaches `hidden` only through `visible`.
+      if (pendingInitialHides.has(lifecycle)) return;
+      if (state === 'mounted' && membership && deferInitialHide) {
+        // Show every sibling before any first-mount hide can select a fallback.
+        const ticket = {};
+        pendingInitialHides.set(lifecycle, ticket);
+        store.showNode(id);
+        deferInitialHide(() => {
+          if (pendingInitialHides.get(lifecycle) !== ticket) return;
+          pendingInitialHides.delete(lifecycle);
+          const current = store.getNodeTruth(id);
+          if (
+            current?.lifecycle === lifecycle &&
+            current.membership?.parentId === membership.parentId &&
+            lifecycle.state === 'visible'
+          )
+            store.hideNode(id, { force: true });
+        });
+        return;
+      }
       if (state === 'mounted') store.showNode(id);
-      const live = store.getNodeTruth(id);
-      if (live?.lifecycle === node.lifecycle && live.lifecycle.state === 'visible') {
+      const current = store.getNodeTruth(id);
+      if (current?.lifecycle === lifecycle && lifecycle.state === 'visible') {
         store.hideNode(id, { force: true });
       }
-    } else if (hidden === false || state === 'mounted') {
-      // Unset, it shows the node once and leaves later hides to whoever made them.
-      if (state !== 'visible') store.showNode(id);
+    } else {
+      pendingInitialHides.delete(lifecycle);
+      // Unset, show the node once and leave later hides to whoever made them.
+      if ((hidden === false || state === 'mounted') && state !== 'visible') store.showNode(id);
     }
   };
 }

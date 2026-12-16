@@ -66,8 +66,6 @@ section below.
   it, not the one before the change. `ContainerHost.subscribe` listeners hear of
   a store change after the store's own listeners.
 
-- Collapse policies receive the prospective strip strategy and the sibling pane
-  when a split preview would replace the child’s current parent.
 - Store reorders publish order, pin, and cell together. Reapplying an unchanged
   order avoids redundant publications, and observers keep newer placement
   and pin edits.
@@ -92,6 +90,12 @@ section below.
   promoted during group cleanup.
 - Stack and split drops recheck docking and wrapper eligibility after host
   callbacks. A drop refuses to dissolve its own controlled destination.
+- A newly mounted hidden tab applies fallback after its siblings become
+  visible. Generated preset JSX preserves pin slots, shown and zoomed panes,
+  configured controls, and the displayed viewport. Initial focus is
+  validated before mounting and can change without remounting the layout.
+- Float transfers use current host measurements and sizes. Wrapping respects
+  reset floating state, and docking only restores a size it still owns.
 
 - Responsive reorder grips recalculate their touch-action box when their
   display changes on resize.

@@ -51,6 +51,21 @@ it('leaves both panes untouched when a direct seam patch is locked', () => {
   expect(store.getPlacement(right)).toEqual({ size: { w: 100 } });
 });
 
+it('skips stale proposals before checking another parent’s resize locks', () => {
+  const { store, left, right, dispatch, seam } = fixture();
+  const elsewhere = asNodeId('elsewhere');
+  store.registerNode(
+    createNode({ id: elsewhere, container: { strategyId: 'fixture', config: {} } }),
+  );
+  store.moveNode(left, elsewhere);
+  store.setLock(left, { resize: true });
+
+  dispatch(seam);
+
+  expect(store.getPlacement(left)).toEqual({ size: { w: 100 } });
+  expect(store.getPlacement(right)).toEqual({ size: { w: 80 } });
+});
+
 it('keeps both validated seam writes when the first placement observer locks the second pane', () => {
   const { store, left, right, dispatch, seam } = fixture();
   store.events.on('node.placementChanged', ({ id }) => {
@@ -93,5 +108,25 @@ it('applies the remaining holds after a reorder observer removes a pane', () => 
   );
 
   expect(store.getNodeTruth(left)).toBeUndefined();
+  expect(store.getPlacement(right)).toEqual({ size: { w: 80 } });
+});
+
+it('does not apply geometry collected from a pane replaced inside an atomic write', () => {
+  const { store, root, left, right, dispatch, seam } = fixture();
+  store.events.on('node.reordered', () => {
+    store.unregisterNode(left);
+    store.registerNode(createNode({ id: left, parentId: root, placement: { size: { w: 240 } } }));
+  });
+
+  dispatch(() =>
+    Object.assign(seam(), {
+      [APPLY_ATOMIC_PLACEMENT]: (write: () => void) => {
+        store.setChildOrder(root, [right, left]);
+        write();
+      },
+    }),
+  );
+
+  expect(store.getPlacement(left)).toEqual({ size: { w: 240 } });
   expect(store.getPlacement(right)).toEqual({ size: { w: 80 } });
 });
