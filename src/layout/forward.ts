@@ -9,10 +9,10 @@ import type {
   LayoutStrategy,
   Size,
 } from '../layout-types.js';
-import { isRecord } from '../same-config.js';
+import type { NodeId } from '../node.js';
+import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
-import { mergeConfigRecord } from './inner-config.js';
 import { withPreviewItem } from './preview-items.js';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
@@ -104,6 +104,42 @@ export type ForwardedHook = (typeof FORWARDED_HOOKS)[number];
 type Hooks<TState> = Partial<Pick<LayoutStrategy<TState, string, unknown>, ForwardedHook>>;
 
 const INNER_PREFIX = 'inner:';
+
+type ConfigStore = Pick<Store, 'getNodeTruth' | 'updateContainerConfig'>;
+const scopedOptions = new WeakMap<ConfigStore, (id: NodeId) => Record<string, unknown>>();
+
+function liveOptions(store: ConfigStore, id: NodeId): Record<string, unknown> {
+  const read = scopedOptions.get(store);
+  return read ? read(id) : strategyOptions(store.getNodeTruth(id)?.container?.config);
+}
+
+/** Read each write's config through every enclosing wrapper, including observer edits. */
+function forwardConfig<S extends ConfigStore, TState, TInner>(
+  store: S,
+  parentId: NodeId,
+  view: InnerView<TState, TInner>,
+): S {
+  const write = view.writeOptions;
+  if (!write) return store;
+  const update: Store['updateContainerConfig'] = (id, patch, opts) =>
+    store.updateContainerConfig(
+      id,
+      id === parentId ? write(patch, liveOptions(store, id)) : patch,
+      opts,
+    );
+  const scoped = new Proxy(store, {
+    get(target, key) {
+      if (key === 'updateContainerConfig') return update;
+      const value = Reflect.get(target, key, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  scopedOptions.set(scoped, (id) => {
+    const current = liveOptions(store, id);
+    return id === parentId ? (view.options?.(current) ?? current) : current;
+  });
+  return scoped;
+}
 
 /** The originating affordance id, for behavior that follows it across wrappers. */
 export function unscopedAffordanceId(id: string): string {
@@ -230,32 +266,9 @@ export function forwardInner<TState, TInner>(
         affordance: dctx.affordance,
       };
       const affordance = inwardAffordance(dctx.affordance, ctx);
-      const write = view.writeOptions;
-      let currentOptions = ctx.options;
-      const store = !write
-        ? dctx.store
-        : new Proxy(dctx.store, {
-            get(target, key) {
-              if (key === 'updateContainerConfig') {
-                const update: Store['updateContainerConfig'] = (id, patch, opts) => {
-                  if (id !== dctx.parentId) return target.updateContainerConfig(id, patch, opts);
-                  const outerPatch = write(patch, currentOptions);
-                  target.updateContainerConfig(id, outerPatch, opts);
-                  // Each wrapper keeps its own bag, so this also composes
-                  // when another forwarded writer is wrapping this one.
-                  currentOptions = isRecord(outerPatch)
-                    ? mergeConfigRecord(currentOptions, outerPatch)
-                    : {};
-                };
-                return update;
-              }
-              const value = Reflect.get(target, key, target);
-              return typeof value === 'function' ? value.bind(target) : value;
-            },
-          });
       return dispatchAffordance.call(inner, {
         ...dctx,
-        store,
+        store: forwardConfig(dctx.store, dctx.parentId, view),
         event: event(originalEvent(dctx.event), ctx),
         affordance,
         container: container(dctx.container, dctx.options),
@@ -289,6 +302,7 @@ export function forwardInner<TState, TInner>(
         lctx.state,
         land.call(inner, {
           ...lctx,
+          store: forwardConfig(lctx.store, lctx.parentId, view),
           state: unwrap(lctx.state),
           container: size,
           options: options(lctx.options),
@@ -322,10 +336,15 @@ export function forwardInner<TState, TInner>(
     out.cellAt = (input) => {
       const pointer =
         input.pointer && (view.pointer?.(input.pointer, input) ?? point(input.pointer, input));
+      const innerOptions = options(input.options);
+      const drop = input.options.drop;
       return cellAt.call(inner, {
         ...input,
         items: items(input),
-        options: options(input.options),
+        options:
+          drop === undefined || innerOptions === input.options
+            ? innerOptions
+            : { ...innerOptions, drop },
         container: container(input.container, input.options),
         point: point(input.point, input),
         ...(pointer ? { pointer } : {}),

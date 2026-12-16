@@ -512,13 +512,71 @@ describe('forwarding preserves effects and geometry in the inner frame', () => {
     store.registerNode(
       createNode({ id: Z, container: { strategyId: 'wrapped', config: options } }),
     );
+    const off = store.events.on('container.configChanged', ({ id }) => {
+      if (id !== Z) return;
+      off();
+      store.updateContainerConfig(Z, {
+        inner: { pages: 1, inner: { first: 30, second: 20, carried: false } },
+      });
+    });
     const host = new ContainerHost(store, Z, new Map([['wrapped', strategy as never]]));
     host.setViewport(viewport);
     host.dispatchAffordance({ affordanceId: handle.id, kind: 'drag', payload: { dx: 2 } });
     expect(store.getNodeTruth(Z)?.container?.config).toEqual({
-      inner: { pages: 1, inner: { first: 30, second: 40, carried: true } },
+      inner: { pages: 1, inner: { first: 30, second: 40, carried: false } },
     });
     host.destroy();
+  });
+
+  it('writes an arriving tiled pane into the nested config read by its landing hook', () => {
+    const arriving = asNodeId('arriving');
+    const inner: LayoutStrategy<void, string> = {
+      name: 'select-arrival',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      land({ ids, store, parentId }) {
+        store.updateContainerConfig(parentId, { activeId: ids.at(-1) });
+      },
+    };
+    const strategy = floatingStrategy(inner);
+    const options = { inner: { activeId: 'previous', gap: 8 } };
+    const items = [{ id: arriving }];
+    const store = new Store();
+    store.registerNode(
+      createNode({ id: Z, container: { strategyId: 'wrapped', config: options } }),
+    );
+    store.registerNode(createNode({ id: arriving, parentId: Z }));
+    strategy.land?.({
+      ids: [arriving],
+      state: strategy.initialState(items, options),
+      store,
+      parentId: Z,
+      container: viewport,
+      options,
+      items,
+    });
+    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+      inner: { activeId: arriving, gap: 8 },
+    });
+  });
+
+  it('applies the floating wrapper’s outer drop policy to the nested grid cell', () => {
+    const strategy = floatingStrategy(gridStrategy);
+    const source = { id: 'source', placement: { cell: { col: 0, row: 0 }, span: { cols: 2 } } };
+    const items = [source];
+    const options = { inner: { cols: 3 } };
+    const input = {
+      items,
+      options,
+      state: strategy.initialState(items, options),
+      sourceId: source.id,
+      container: viewport,
+      point: { x: viewport.w * 0.85, y: viewport.h * 0.5 },
+    };
+
+    expect(strategy.cellAt?.(input)).toMatchObject({ col: 2, row: 0 });
+    expect(
+      strategy.cellAt?.({ ...input, options: { ...options, drop: { cell: true, fit: 'refuse' } } }),
+    ).toBeUndefined();
   });
 
   it('inverts a hosted warp reducer through the drawn handle rectangle', () => {
