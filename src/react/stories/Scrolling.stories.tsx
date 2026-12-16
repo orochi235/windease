@@ -155,15 +155,10 @@ function paneChrome(draggable: boolean): ChromeMap {
   };
 }
 
-/**
- * The seam: without `scrollRef` the reported position of a pane is where the
- * strategy put it, not where it is, and arrowing through a scrolled dock walks
- * positions the panes have left.
- */
+/** Arrow-key navigation through panes in a scrolling wrapper. */
 export const ScrollAwareNavigation: Story = () => {
   const store = useMemo(() => makeDock(), []);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [wired, setWired] = useState(true);
   const [offset, setOffset] = useState(0);
   const chrome = useMemo(() => paneChrome(false), []);
 
@@ -173,15 +168,6 @@ export const ScrollAwareNavigation: Story = () => {
         <GeometryProvider>
           <FocusProvider>
             <div className="cap-bar">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={wired}
-                  data-testid="scroll-toggle"
-                  onChange={(e) => setWired(e.target.checked)}
-                />{' '}
-                report the offset (<code>scrollRef</code>)
-              </label>
               <span>scrollTop: {Math.round(offset)}</span>
             </div>
             <div
@@ -194,15 +180,13 @@ export const ScrollAwareNavigation: Story = () => {
                 chrome={chrome}
                 viewport={{ w: 284, h: 344 }}
                 className="windease-zone"
-                {...(wired ? { scrollRef } : {})}
+                scrollRef={scrollRef}
               />
             </div>
             <p className="cap-hint">
               The dock is <code>overflowMode: 'scroll'</code>, so its box is sized to{' '}
-              <code>viewport + overflow</code> and the wrapper above scrolls it. Scroll to the
-              bottom, click a pane, then arrow around. With the offset reported, navigation follows
-              what you can see. Untick and do it again: placements are unscrolled, so the resolver
-              compares positions the panes vacated and the caret lands somewhere else.
+              <code>viewport + overflow</code> and the wrapper scrolls it. Scroll down, select a
+              pane, then press the up and down arrows to focus its neighbors.
             </p>
           </FocusProvider>
         </GeometryProvider>
@@ -423,10 +407,10 @@ export const GridOverflowModes: Story = () => {
           </div>
           <p className="cap-hint">
             Eight cells with a 110px floor in a 284px box. <code>squeeze</code> ignores the floors
-            and divides the space anyway — four rows of 65px. <code>scroll</code> holds every cell
-            at 110px and reports the excess, so the box grows and the wrapper scrolls.{' '}
-            <code>unplace</code> keeps the rows that fit and sends the rest to <code>unplaced</code>
-            , which is why cells disappear rather than shrink.
+            and divides the space anyway — four rows of 61px after padding and gaps.{' '}
+            <code>scroll</code> holds every cell at 110px and reports the excess, so the box grows
+            and the wrapper scrolls. <code>unplaced</code> keeps the rows that fit and sends the
+            rest to <code>unplaced</code>, which is why cells disappear rather than shrink.
           </p>
         </GeometryProvider>
       </StrategyRegistryProvider>

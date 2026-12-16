@@ -37,7 +37,7 @@ export const Stack: Story<Args> = ({ gap, padding }) => {
           id,
           parentId: ZONE_ID,
           hints: { preferredSize: { w: 0, h } },
-          meta: { title: `Item (h=${h}px)` },
+          meta: { title: `Item ${i + 1} (preferred height ${h}px)` },
         }),
       );
       s.showNode(id);

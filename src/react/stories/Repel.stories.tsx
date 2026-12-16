@@ -1,7 +1,7 @@
 export default { title: 'Repel' };
 
 import type { Story } from '@ladle/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   ANCHORS,
   type Anchor,
@@ -11,7 +11,13 @@ import {
   repelStrategy,
   Store,
 } from '../../index.js';
-import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
+import {
+  type ChromeMap,
+  Container,
+  type OverlayContext,
+  Provider,
+  StrategyRegistryProvider,
+} from '../index.js';
 import './repel.css';
 import './windease.css';
 
@@ -58,6 +64,29 @@ const chrome: ChromeMap = {
   window: ({ node }) => <div className="repel-window">{String(node.meta?.title ?? node.id)}</div>,
 };
 
+type StagePadding = { top: number; right: number; bottom: number; left: number };
+const EMPTY_PADDING: StagePadding = { top: 0, right: 0, bottom: 0, left: 0 };
+
+function ReportStagePadding({
+  placements,
+  onPadding,
+}: {
+  placements: OverlayContext['placements'];
+  onPadding: (padding: StagePadding) => void;
+}) {
+  useLayoutEffect(() => {
+    const padding = { ...EMPTY_PADDING };
+    for (const rect of placements.values()) {
+      padding.left = Math.max(padding.left, -rect.x);
+      padding.top = Math.max(padding.top, -rect.y);
+      padding.right = Math.max(padding.right, rect.x + rect.w - STAGE.w);
+      padding.bottom = Math.max(padding.bottom, rect.y + rect.h - STAGE.h);
+    }
+    onPadding(padding);
+  }, [placements, onPadding]);
+  return null;
+}
+
 function RepelZone({ gap, drift }: Args) {
   const store = useMemo(() => {
     const s = new Store();
@@ -75,17 +104,33 @@ function RepelZone({ gap, drift }: Args) {
     store.updateContainerConfig(ZONE_ID, { gap, drift: driftOf(drift) });
   }, [store, gap, drift]);
   const [anchor, setAnchor] = useState<Anchor>('center');
+  const [padding, setPadding] = useState(EMPTY_PADDING);
 
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div className="repel-stage">
-          <Container
-            parentId={ZONE_ID}
-            chrome={chrome}
-            viewport={STAGE}
-            className="windease-zone"
-          />
+        <div className="repel-scroll">
+          <div
+            className="repel-field"
+            style={{
+              paddingTop: padding.top,
+              paddingRight: padding.right,
+              paddingBottom: padding.bottom,
+              paddingLeft: padding.left,
+            }}
+          >
+            <div className="repel-stage">
+              <Container
+                parentId={ZONE_ID}
+                chrome={chrome}
+                viewport={STAGE}
+                className="windease-zone windease-zone--unclipped"
+                overlay={({ placements }) => (
+                  <ReportStagePadding placements={placements} onPadding={setPadding} />
+                )}
+              />
+            </div>
+          </div>
         </div>
         <div className="repel-controls">
           <label>
