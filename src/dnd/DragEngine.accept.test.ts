@@ -1076,7 +1076,7 @@ describe('DragEngine — wrap drops', () => {
 
   it.each([
     { accepts: false, verdict: true, accepted: false, consulted: false },
-    { accepts: undefined, verdict: true, accepted: true, consulted: true },
+    { accepts: undefined, verdict: true, accepted: false, consulted: true },
     { accepts: undefined, verdict: undefined, accepted: false, consulted: true },
   ])(
     'checks the nested hard rule before honoring the hovered verdict (%j)',

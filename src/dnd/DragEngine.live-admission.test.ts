@@ -174,6 +174,22 @@ describe('live drop admission', () => {
     expect(engine.state()).toBeNull();
   });
 
+  it('translates the visible seam after a transaction listener hides a pane', () => {
+    const store = setup();
+    const second = asNodeId('second');
+    store.registerNode(createNode({ id: second, parentId: zone }));
+    store.showNode(second);
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, { bounds: () => bounds, getInsertionIndex: () => 1 });
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'moveNode') store.hideNode(onto);
+    });
+    engine.tryBegin(pane);
+    engine.drop({ x: 100, y: 50 });
+
+    expect(store.getContainerView(zone)?.childOrder).toEqual([onto, second, pane]);
+  });
+
   it('hands an insert to the controller registered during transaction.begin', () => {
     const store = setup();
     const engine = new DragEngine(store);
