@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { asNodeId, deserialize } from '../src/index.js';
-import { boxOf, openStory } from './fixtures.js';
+import { boxOf, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'playground--playground';
 
@@ -90,15 +90,15 @@ test('the Playground gutters leave room for the controls and Dock tools at their
   const main = page.locator('[data-node="main"]');
   const sidebar = page.locator('[data-node="sidebar"]');
   await horizontal.press('Home');
-  expect((await boxOf(main)).w).toBeGreaterThanOrEqual(229);
+  expect((await settledBox(main)).w).toBeGreaterThanOrEqual(229);
   await expect(main.getByLabel('maxItems')).toBeVisible();
   await horizontal.press('End');
-  expect((await boxOf(sidebar)).w).toBeGreaterThanOrEqual(169);
+  expect((await settledBox(sidebar)).w).toBeGreaterThanOrEqual(169);
   await expect(sidebar.getByLabel('maxItems')).toBeVisible();
 
   await page.locator('[data-affordance-hit="resize-y-main"]').press('End');
   const tools = page.locator('[data-node-container="dock"].pg-zone-inner');
-  expect((await boxOf(tools)).h).toBeGreaterThan(35);
+  expect((await settledBox(tools)).h).toBeGreaterThan(35);
   await expect(tools.getByText('Tool 1', { exact: true })).toBeVisible();
 });
 
