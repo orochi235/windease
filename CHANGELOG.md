@@ -28,6 +28,11 @@ section below.
   `'flow'`.
 - Gesture undo adapters must run synchronously and return no value.
 
+### Added
+
+- Custom drop resolvers receive `descending` for reversed screen axes. Pass it
+  to `resolveDropIntent` to keep insertion seams aligned in mirrored layouts.
+
 ### Fixed
 
 - Where two drop targets at the same depth overlap, such as two container

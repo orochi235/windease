@@ -22,6 +22,8 @@ export interface DropIntentOptions {
   split?: boolean;
   /** Band thickness as a fraction of the child's extent. Defaults to 0.25. */
   band?: number;
+  /** The main axis runs from the higher screen coordinate to the lower one. */
+  descending?: boolean;
 }
 
 /** Largest band fraction that still leaves a centre, so no pane is ever too
@@ -51,10 +53,17 @@ export function resolveDropIntent(
     top: rect.y,
     bottom: rect.y + rect.h,
   }));
-  const main = axis === 'x' ? cursor.x : cursor.y;
+  const main = cursor[axis];
   const insert = (): DropIntent => ({
     kind: 'insert',
-    index: insertionIndexByMidpoint(bounds, main, axis),
+    index: options.descending
+      ? (() => {
+          const index = rects.findIndex(
+            ({ rect }) => main > rect[axis] + (axis === 'x' ? rect.w : rect.h) / 2,
+          );
+          return index < 0 ? rects.length : index;
+        })()
+      : insertionIndexByMidpoint(bounds, main, axis),
   });
 
   if (!options.stack && !options.split) return insert();
@@ -79,7 +88,7 @@ export function resolveDropIntent(
 
   // Main axis wins the corners: an insert is the reversible answer, and a
   // gesture that reaches a corner was usually aiming at the seam.
-  const mainOffset = main - mainStart;
+  const mainOffset = options.descending ? mainStart + mainExtent - main : main - mainStart;
   if (mainOffset < mainExtent * band) return { kind: 'insert', index: hit };
   if (mainOffset > mainExtent * (1 - band)) return { kind: 'insert', index: hit + 1 };
 
