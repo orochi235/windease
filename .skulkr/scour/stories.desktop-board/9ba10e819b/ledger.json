@@ -3,6 +3,7 @@
  "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
  "files": [
   "src/react/stories/DesktopControls.stories.tsx",
+  "src/react/stories/DesktopOverlap.stories.tsx",
   "src/react/stories/DropOnEdge.stories.tsx",
   "src/react/stories/ExoticBoard.stories.tsx"
  ],
@@ -181,6 +182,61 @@
    "at": "2026-12-15T06:15:56.862Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.5421461,
+   "minutes": 2.702516666666667,
+   "at": "2026-12-16T03:43:37.267Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5817975,
+   "minutes": 3.515333333333333,
+   "at": "2026-12-16T03:47:08.861Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.6187469,
+   "minutes": 3.6052,
+   "at": "2026-12-16T03:50:46.711Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.5893589,
+   "minutes": 3.338983333333333,
+   "at": "2026-12-16T03:54:08.419Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.5665992,
+   "minutes": 4.4268833333333335,
+   "at": "2026-12-16T03:58:43.815Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -1326,12 +1382,326 @@
      16
     ]
    }
+  },
+  {
+   "id": "D52",
+   "claim": "Zooming a window leaves the move and resize handles it fully covers in the keyboard tab order",
+   "where": "src/react/stories/DesktopControls.stories.tsx:33 (STRATEGIES.desktop.layout)",
+   "severity": "medium",
+   "scenario": "Zoom mail to cover the desktop, then tab through the desktop. The filter removes the covered Close, Minimize, and Zoom buttons for notes and palette, but retains their fully covered title-band and resize handles. These handles remain keyboard stops and can move or resize a window the user cannot see.",
+   "size": "function",
+   "cause": "occlusion filtering only applies to click affordances",
+   "confidence": "sure",
+   "recurs": "D43",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18,
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18,
+     19,
+     20,
+     21
+    ]
+   },
+   "fix": [
+    "src/react/stories/DesktopControls.stories.tsx"
+   ]
+  },
+  {
+   "id": "D53",
+   "claim": "A drop on Front's painted title bar can land in the Back window behind it",
+   "where": "src/react/stories/DesktopOverlap.stories.tsx:84 (CHROME strip-window)",
+   "severity": "medium",
+   "scenario": "Drag a Tray pane to desktop-relative (200, 110). Front's title bar is painted there over Back's body, but only the bodies register as targets. The cursor is inside Back's target and outside Front's, so the drop enters Back even though the story says the painted top window gets it.",
+   "size": "function",
+   "cause": "window drop targets omit the title bars",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    21
+   ],
+   "sources": {
+    "codex": [
+     17,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "A tapped aura takes up a different footprint in the drop preview than it does once attached to the host",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:83 (auraPreviewItem)",
+   "severity": "low",
+   "scenario": "Turn the opening-hand aura a quarter, tap enough lands to pay for it, then drag it onto a friendly unit. The preview changes the card to a 20×26 chip but retains its quarter-turn, so strip lays out a 26×20 footprint. On release the resting AuraSlot draws a 20×26 upright tab. The tab changes orientation and can shift its neighbors even though the preview was already drawing chips.",
+   "size": "function",
+   "cause": "live chip layout preserves a rotation the resting renderer ignores",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     17,
+     19
+    ]
+   },
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ]
+  },
+  {
+   "id": "D55",
+   "claim": "A crowded band changes scale when the card shown in its drop preview is actually dropped",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:825 (Band)",
+   "severity": "low",
+   "scenario": "Fill Your lands with 16 visible cards, then hover another affordable card over that row. Its insertion preview uses the fixed logical viewport for 16 cards, roughly 710 pixels wide. The move increments the count, widening the logical viewport to roughly 744 pixels even though the displayed frame stays the same. The fit shrinks and repositions the existing cards and the arrival at release, so the preview shows a different layout.",
+   "size": "function",
+   "cause": "fitted viewport counts committed children only",
+   "confidence": "likely",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "The overlap desktop sets up title-bar dragging but never mounts the drag handles",
+   "where": "src/react/stories/DesktopOverlap.stories.tsx:102 (DropOnTop)",
+   "severity": "low",
+   "scenario": "Drag Back by the exposed part of its title bar to change the overlap → the window stays put. The story enables desktop title dragging in the store, but the outer Container defaults affordance rendering to false, so it never mounts the title drag handles.",
+   "fix": [
+    "src/react/stories/DesktopOverlap.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "missing affordance rendering opt-in",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "A stoplight covered jointly by two higher windows stays keyboard-operable",
+   "where": "src/react/stories/DesktopControls.stories.tsx:34 (STRATEGIES.desktop.layout)",
+   "severity": "low",
+   "scenario": "Drag Mail and Palette in front of Notes so their adjoining sides meet through the middle of Notes' close light and their bodies cover both halves of the light → no part of the light is visible, but tabbing to it and pressing Enter still closes Notes. Each covering window is tested independently for containing the entire light.",
+   "fix": [
+    "src/react/stories/DesktopControls.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "occlusion test ignores combined coverage",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    21
+   ],
+   "sources": {
+    "codex": [
+     18,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "An attached aura dragged back into the hand previews as a chip instead of a hand card",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:908 (YourHand)",
+   "severity": "medium",
+   "scenario": "Play the opening aura onto a unit, then drag its tab back over the hand → the insertion preview reserves space using the tab's 20×26 size and aspect. Releasing opens a full card and moves the neighboring cards again. The native preview projects the aura's current hints, and the move listener at line 1245 restores the full-card hints only after the drop.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "hand preview uses source hints for a destination-specific size",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "An attached aura changes orientation when another aura starts dragging",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:691 (AuraSlot)",
+   "severity": "low",
+   "scenario": "Click an aura in hand to turn it, attach it to a field unit, then start dragging another affordable aura. The first aura is an upright tab at rest but rotates sideways when the host switches to its live drop Container, and snaps upright again when the drag ends. The move handler preserves its turn hint, the live strip honors that hint, and the resting AuraTab has no equivalent transform.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "resting and live aura layouts interpret the turn hint differently",
+   "confidence": "sure",
+   "recurs": "D27",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "A drop on a pane's painted bottom edge can resolve to an insertion instead of an edge split",
+   "where": "src/react/stories/DropOnEdge.stories.tsx:106 (SplitOnDrop panel chrome)",
+   "severity": "low",
+   "scenario": "Drag Bravo to the painted lower border of Alpha, halfway across its width. The story's panel is content-box height 100% plus two 1px borders, so the lower border extends below the pane rectangle used by the intent resolver. That pixel gives a row insertion even though the story promises a split at the middle of the bottom edge.",
+   "fix": [
+    "src/react/stories/drop-on-edge.css"
+   ],
+   "size": "line",
+   "cause": "panel border lies outside the hit-tested box",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "The inspect button covers the card's printed mana and cost",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:807 (CardFace)",
+   "severity": "medium",
+   "scenario": "Look at a face-up card at its resting size on the table or in hand. CardPrint puts the mana and cost at the left of the title row, underneath the 22px Inspect button positioned 3px from the left and 4px from the top of the same frame. The button obscures the value needed to decide whether the card can be played.",
+   "fix": [
+    "src/react/stories/exotic-board.css"
+   ],
+   "size": "line",
+   "cause": "inspect control overlaps the printed cost",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "On a turned (rotated) unit, aura drop insertion is computed along the wrong screen axis",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:693 (AuraSlot)",
+   "severity": "medium",
+   "scenario": "Attach an aura to a unit, turn the unit a quarter, then drag another aura over it. The existing tab now runs along the unit's vertical edge, but the live target still splits before and after at a screen-X midpoint. Moving the pointer up or down past the tab cannot choose the two sides at the same X position. The insertion should follow the unit's rotated local row.",
+   "size": "function",
+   "cause": "local horizontal axis used for screen-space insertion",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "A touch swipe that starts on an attached aura tab starts a drag instead of scrolling the page",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:761 (AuraTab)",
+   "severity": "low",
+   "scenario": "On a touch device, swipe vertically starting on an aura attached to a unit in Your units → the aura handle waits for a hold, but the containing unit's whole-card reorder wrapper applies touch-action: none, so the page cannot pan either. The host and tab should agree on a touch policy that leaves a quick swipe to the page.",
+   "size": "line",
+   "cause": "containing reorder wrapper overrides the nested hold gesture's scroll policy",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "A touch long press on a card can open the inspection view while the board is starting a drag",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:799 (CardFace)",
+   "severity": "medium",
+   "scenario": "On a touch browser that emits a contextmenu event for a long press, hold a hand card to drag it. The card's React handler opens the modal for that event. The hold gesture's contextmenu listener runs later at the window and only prevents the browser menu, so it cannot prevent the story from opening the modal over the drag. The same unconditional handler is on attached aura tabs.",
+   "size": "function",
+   "cause": "inspection treats the touch hold as an inspection request",
+   "confidence": "likely",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "The board's instructions tell players to drop the opening aura onto targets that refuse it",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:1274 (DuelBoard)",
+   "severity": "low",
+   "scenario": "The opening hand deliberately includes an aura. After turning enough lands, follow the story's instruction and drag the aura onto either of your bands. Both band policies reject it regardless of available mana. The working gesture is to drop onto one of your units on the table, which the directions never mention.",
+   "size": "line",
+   "cause": "generic instructions omit the aura's required target",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1521,
- "reviewAt": "1503169f41061b8c0490fba972eb979404a538d4",
+ "reviewAt": "5555b97274bf6ee96433e0b03e8e0f0b4dbaacf6",
  "fixMoves": [
   {
    "run": 25,
@@ -1359,6 +1729,13 @@
    "after": 16,
    "from": "33433ea426ec12c1566055da831c22b9f63b2289",
    "to": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
+   "changed": true
+  },
+  {
+   "run": 197,
+   "after": 16,
+   "from": "1503169f41061b8c0490fba972eb979404a538d4",
+   "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
    "changed": true
   }
  ],
@@ -1389,6 +1766,15 @@
    "from": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
    "to": "1503169f41061b8c0490fba972eb979404a538d4",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 16,
+   "from": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "to": "5555b97274bf6ee96433e0b03e8e0f0b4dbaacf6",
+   "kept": 0.943,
+   "gained": 1
   }
  ]
 }
