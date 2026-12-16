@@ -218,6 +218,39 @@ describe('Store lifecycle departures', () => {
     expect(store.getContainerView(source)?.config).toMatchObject({ activeId: next });
   });
 
+  it.each(['destroyed', 'hidden destination'] as const)(
+    'hands off focus when a successor policy leaves the pane in a %s state',
+    (operation) => {
+      const next = asNodeId('next');
+      const target = asNodeId('target');
+      const store = new Store({
+        successorPolicy: ({ store, departing }) => {
+          if (operation === 'destroyed') store.getNodeTruth(departing)?.lifecycle.send('destroy');
+          else store.moveNode(departing, target);
+          return next;
+        },
+      });
+      const strip = { strategyId: 'strip', config: {} };
+      const source = add(store, 'source', undefined, strip);
+      add(store, 'target', undefined, strip);
+      const focused = asNodeId('focused');
+      store.registerNode(createNode({ id: focused, parentId: source, focus: true }));
+      store.registerNode(createNode({ id: next, focus: true }));
+      store.showNode(focused);
+      store.showNode(next);
+      store.hideNode(target);
+      store.focusNode(focused);
+      const events = recordEvents(store, 'focus.successor');
+
+      store.hideNode(operation === 'destroyed' ? focused : source);
+
+      expect(store.focusedId).toBe(next);
+      expect(store.getNodeTruth(focused)?.focus?.state).toBe('blurred');
+      const reason = operation === 'destroyed' ? 'destroyed' : 'hidden';
+      expect(events.of('focus.successor')).toEqual([{ from: focused, to: next, reason }]);
+    },
+  );
+
   it('applies hide fallback to the stack that showed a reparented pane', () => {
     const store = new Store();
     const a = asNodeId('a');

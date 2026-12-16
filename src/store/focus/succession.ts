@@ -81,13 +81,13 @@ function succeedFocus(
   }
   // The policy can move focus itself, including a nested ancestor departure.
   if (c.focusedId !== from) return false;
-  const keepPrevious = () =>
+  const noLongerLeaving = () =>
     reason === 'hidden' &&
     (c.nodes.get(scope)?.lifecycle.state === 'visible' ||
       !isWithin(store, from, departure.departing)) &&
-    isFocusable(store, from) &&
-    isShownInAncestors(store, from);
-  if (keepPrevious()) return false;
+    isFocusable(store, from);
+  if (noLongerLeaving()) return false;
+  const keepPrevious = () => noLongerLeaving() && isShownInAncestors(store, from);
   if (
     chosen != null &&
     (isWithin(store, chosen, departure.departing) || !isShownSuccessor(store, chosen, departure))

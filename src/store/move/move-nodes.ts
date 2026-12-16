@@ -69,13 +69,16 @@ export function moveNodes(
     sourceOf.set(id, fromParentId);
   }
   const arrival = opts?.arrivalPlacement && { ...opts.arrivalPlacement };
-  const assertMoveAllowed = () => {
+  const assertMoveLocks = () => {
     assertUnlocked(c, toParentId, 'accept', 'moveNodes', opts);
     for (const id of run) {
       assertUnlocked(c, id, 'move', 'moveNodes', opts);
       assertUnlocked(c, sourceOf.get(id) as NodeId, 'dragOut', 'moveNodes', opts);
-      if (arrival) assertPlacementPatch(c, id, arrival, opts);
     }
+  };
+  const assertMoveAllowed = () => {
+    assertMoveLocks();
+    if (arrival) for (const id of run) assertPlacementPatch(c, id, arrival, opts);
   };
   assertMoveAllowed();
 
@@ -92,7 +95,7 @@ export function moveNodes(
     const transitMachines = releasing.flatMap((id) => c.nodes.get(id)?.membership?.transit ?? []);
     releaseForMove(c, transitMachines, () => {
       assertMoveTarget(requireNode(c, toParentId));
-      assertMoveAllowed();
+      assertMoveLocks();
     });
     const keepsSelection = captureArrivalSelection(c, toParentId);
 
