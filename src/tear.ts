@@ -154,7 +154,8 @@ export function floatAncestor(
   while (cursor !== undefined) {
     const node = store.getNodeTruth(cursor);
     const strategyId = node?.container?.strategyId;
-    if (strategyId && getStrategy(strategyId)?.float) return cursor;
+    if (node?.hints?.render !== 'flow' && strategyId && getStrategy(strategyId)?.float)
+      return cursor;
     cursor = node?.membership?.parentId;
   }
   return null;

@@ -55,7 +55,9 @@ export function childElementsForContainer(container: Element): { id: string; ele
     const parent = element.parentElement;
     if (
       parent !== container &&
-      (containerId === null || parent?.getAttribute('data-node-container') !== containerId)
+      (containerId === null ||
+        parent?.getAttribute('data-node-container') !== containerId ||
+        parent.parentElement?.closest('[data-node], [data-node-container]') !== container)
     )
       continue;
     const id = element.getAttribute('data-node');

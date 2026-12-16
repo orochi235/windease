@@ -16,3 +16,9 @@ export function traceReject(seen: Set<string> | undefined, targetId: string, rea
   }
   trace('dnd', line);
 }
+
+/** Forget diagnostics when the pointer leaves a target. */
+export function forgetTargetRejections(seen: Set<string>, targetId: string): void {
+  const prefix = `checkAccept ${targetId}: REJECT (`;
+  for (const line of seen) if (line.startsWith(prefix)) seen.delete(line);
+}

@@ -12,6 +12,61 @@ import type { DropCandidate, DropTarget, DropWorld, Point } from './types.js';
  */
 export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
   if (layers.length === 0) return null;
+  if (!layers.some((layer) => layer.present)) return mergeAvailableLayers(layers);
+
+  let available: DropTarget[] = [];
+  let merged: DropTarget | undefined;
+  const current = () => {
+    const next = layers.filter((layer) => layer.present?.() ?? true);
+    if (
+      next.length !== available.length ||
+      next.some((layer, index) => layer !== available[index])
+    ) {
+      available = next;
+      merged = next.length > 0 ? mergeAvailableLayers(next) : undefined;
+    }
+    return merged;
+  };
+  return {
+    present: () => current() !== undefined,
+    bounds: () => current()?.bounds() ?? null,
+    get frame() {
+      return current()?.frame;
+    },
+    get layoutExtent() {
+      return current()?.layoutExtent;
+    },
+    get contentPoint() {
+      return current()?.contentPoint;
+    },
+    get scale() {
+      return current()?.scale;
+    },
+    get depth() {
+      return current()?.depth;
+    },
+    get scroll() {
+      return current()?.scroll;
+    },
+    get acceptPolicy() {
+      return current()?.acceptPolicy;
+    },
+    get cedes() {
+      return current()?.cedes;
+    },
+    get splits() {
+      return current()?.splits;
+    },
+    get getDropIntent() {
+      return current()?.getDropIntent;
+    },
+    get getInsertionIndex() {
+      return current()?.getInsertionIndex;
+    },
+  } as DropTarget;
+}
+
+function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
   const merged: Record<string, unknown> = {};
   let cedesWithResolver = false;
   for (const layer of layers) {
@@ -44,39 +99,7 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
         merged[key] = typeof value === 'function' ? value.bind(layer) : value;
     }
   }
-  const target = merged as unknown as DropTarget;
-  if (!layers.some((layer) => layer.present)) return target;
-
-  const newestFirst = [...layers].reverse();
-  const geometry = () => newestFirst.find((layer) => layer.present?.() ?? true);
-  return {
-    ...target,
-    present: () => geometry() !== undefined,
-    bounds: () => geometry()?.bounds() ?? null,
-    get frame() {
-      const layer = geometry();
-      return layer?.frame?.bind(layer);
-    },
-    get layoutExtent() {
-      const layer = geometry();
-      return layer?.layoutExtent?.bind(layer);
-    },
-    get contentPoint() {
-      const layer = geometry();
-      return layer?.contentPoint?.bind(layer);
-    },
-    get scale() {
-      const layer = geometry();
-      return layer?.scale?.bind(layer);
-    },
-    get depth() {
-      const layer = geometry();
-      return layer?.depth?.bind(layer);
-    },
-    get scroll() {
-      return geometry()?.scroll;
-    },
-  } as DropTarget;
+  return merged as unknown as DropTarget;
 }
 
 function contains(r: Rect, x: number, y: number): boolean {
@@ -87,7 +110,7 @@ function contains(r: Rect, x: number, y: number): boolean {
  *  inner target that ceded the point to it. */
 export interface Hit {
   id: NodeId;
-  ceded: DropIntent | undefined;
+  resolution?: { intent: DropIntent | undefined };
 }
 
 /**
@@ -103,9 +126,10 @@ export function hitTargetAt(
 ): Hit | null {
   const under: { id: NodeId; depth: number; target: DropTarget }[] = [];
   for (const [id, target] of world.dropTargets) {
-    if (!world.store.getNodeTruth(id)?.container || !dropBranchVisible(world.store, id)) continue;
+    if (!world.store.getNodeTruth(id)?.container) continue;
     const r = target.bounds();
-    if (!r || !contains(r, x, y) || shut(id, r)) continue;
+    if (!r || !contains(r, x, y) || !dropBranchVisible(world.store, id)) continue;
+    if (shut(id, r)) continue;
     under.push({ id, depth: target.depth?.() ?? 0, target });
   }
   if (under.length === 0) return null;
@@ -126,8 +150,11 @@ export function hitTargetAt(
       best = won;
     }
   }
-  let ceded: DropIntent | undefined;
-  if (best.target.cedes?.(point) && best.target.getDropIntent?.(point)?.kind !== 'split') {
+  let resolution: Hit['resolution'];
+  if (best.target.cedes?.(point)) {
+    resolution = { intent: best.target.getDropIntent?.(point) };
+  }
+  if (resolution && resolution.intent?.kind !== 'split' && resolution.intent?.kind !== 'reject') {
     // An ancestor can take the handoff even when the host supplied no DOM
     // depths. Visit the actual enclosing containers from nearest to farthest.
     const byId = new Map(under.map((u) => [u.id, u]));
@@ -139,14 +166,14 @@ export function hitTargetAt(
         if (asked?.kind === 'split') {
           trace('dnd', `hover: ${best.id} cedes to ${parent}'s split of ${asked.ontoId}`);
           best = outer;
-          ceded = asked;
+          resolution = { intent: asked };
           break;
         }
       }
       parent = world.store.getNodeTruth(parent)?.membership?.parentId;
     }
   }
-  return { id: best.id, ceded };
+  return { id: best.id, ...(resolution ? { resolution } : {}) };
 }
 
 /** Where a drop on `hit` at `point` would land: a tear, or the intent and
@@ -161,7 +188,7 @@ export function candidateFor(
 ): DropCandidate {
   if (tearStrategyFor(world, draggingId, hit.id))
     return { targetId: hit.id, tear: true, cursor: point };
-  const resolved = hit.ceded ?? target?.getDropIntent?.(point);
+  const resolved = hit.resolution ? hit.resolution.intent : target?.getDropIntent?.(point);
   // Resolvers can reuse their own mutable data. The candidate owns this sample.
   const intent =
     resolved?.kind === 'cell'
