@@ -459,7 +459,7 @@ describe('placement transaction inputs', () => {
     s.registerNode(createNode({ id: locked, parentId: Z, lock: { resize: true } }));
     s.showNode(locked);
     for (const id of [P1, P2, locked]) s.setHints(id, { preferredSize: { w: 200, h: 100 } });
-    const h = new ContainerHost(s, Z, new Map([['stack', warp(stripStrategy, tilt()) as never]]));
+    const h = new ContainerHost(s, Z, new Map([['stack', warp(stripStrategy, [tilt()]) as never]]));
     h.setViewport({ w: 200, h: 400 });
     const before = h.layout().placements.get(locked)?.h;
     expect(before).not.toBe(100);
