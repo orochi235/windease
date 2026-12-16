@@ -17,9 +17,30 @@ plan is [`2026-12-15-transactions.md`](superpowers/plans/2026-12-15-transactions
 Its Tasks 1–3 (build step 1) are on `main`: the change channel (`src/store/changes.ts`), hosts taking part in moves and
 raises (`src/store/participants.ts`), and events keeping their context.
 
-**Next: Task 4, on a branch `transactions`, only after Mike says so.** It needs the store, split, tear and dnd scour
-areas off (`$S tier <area> off`) and their open rounds landed; guided rounds were running there. Tasks 4–11 ship
-together as 3.0.0; 2.6.0 goes without them.
+**Mike said "yes" on 2026-12-16 (~00:28)** to starting Task 4 and turning those areas off. Work is on the branch
+`transactions`, worktree `.worktrees/transactions`. The store, split, tear and dnd scour areas are off until Task 11
+turns them back on (`$S tier <area> on`). Tasks 4–11 ship together as 3.0.0; 2.6.0 goes without them.
+
+Tasks 4–6 are done there: the whole suite passed on the branch with no test edited, and the baseline and how to run it
+are at the top of `src/store.bench.ts`. After that suite run, only the benchmarks, `write.ts`'s undo notes and `tick`
+changed; the next `onto test` covers them.
+
+**Next: Task 7, the breaking switch.** Watch `tick`: at `a37c0b55` it is already about 15% over the baseline (21.3 against
+18.5 µs), from replacing a turn each tick instead of editing it, and the limit is 20%. The other three are level.
+Measure again after Task 7. A queued onto job syncs the tree when it starts, not when it is launched, so leave the
+worktree alone while one waits, and use `set -o pipefail` when piping its output.
+
+Choices made while building, not in the plan:
+
+- `coreOf(store)` in `src/store/core.ts` hands tests the private core; it is not exported from the package.
+- The journal keeps nothing until `mark()` and stops at `clear()`, so it costs nothing until Task 7 marks it.
+- Machine states are noted inside the store's own transition observers, so a raw `machine.send` is covered.
+- `pinWrites` in `pins.ts` is an identity token the plan missed; it is journaled too.
+- A turn's identity is now its `run` token, because `tick` replaces the entry.
+- Still outside the journal, for Task 8 to settle: `lastFloat` and `floatWrapLayouts` in `src/tear.ts`.
+
+**For Mike to stop:** windease's broken guided-drive refill watcher, pid 941 (`drive-refill.mjs`). A hook refuses killing
+it from a session. It fails on every check, so it opens nothing.
 
 - **Policies may not change the store.** Mike asked whether there was a case for it and leaned against ("seems
   unequivocally messier?"); the ban stays.
