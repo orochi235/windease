@@ -140,9 +140,9 @@ describe('DragEngine — drop intent', () => {
         canAccept: (items) => items.find(({ id }) => id === onto)?.placement?.slot === wrapper,
         float: {
           keys: ['slot'],
-          place({ id, at, state, items }) {
+          place({ id, at: { x, y }, state, items }) {
             const slot = items?.some((item) => item.id === onto) ? 'occupied' : id;
-            return { placement: { slot }, state: { ...state, [slot]: at } };
+            return { placement: { slot }, state: { ...state, [slot]: { x, y } } };
           },
           release({ id, state }) {
             const { [id]: _departing, ...next } = state;

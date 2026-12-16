@@ -193,7 +193,7 @@ export function checkReparentPolicy(
 }
 
 function checkTargetPolicy(
-  world: Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf'> &
+  world: Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf' | 'readWrapperId'> &
     Partial<Pick<DropWorld, 'rejectTraces'>>,
   draggingId: NodeId,
   targetId: NodeId,

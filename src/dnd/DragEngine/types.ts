@@ -199,6 +199,7 @@ export interface DropWorld {
   readonly newStackConfig: Record<string, unknown> | undefined;
   readonly readTearSize: () => Size | undefined;
   readonly readCollapseDrag?: () => CollapseDrag | null;
+  /** Reserve the wrapper id for a floating slot policy and reuse it at commit. */
   readonly readWrapperId?: (kind: 'stack' | 'split') => NodeId;
   readonly topmost?: DragEngineOptions['topmost'];
 }
