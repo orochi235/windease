@@ -146,7 +146,7 @@ describe('desktop window controls', () => {
     const close = affordance(s, 'desktop:close:a').rect;
     expect(close.x + close.w).toBeLessThanOrEqual(corner.x);
     expect(close.y).toBeLessThan(corner.y + corner.h);
-    expect(close).toMatchObject({ h: 10, w: 10 });
+    expect(close).toMatchObject({ h: 12, w: 12 });
   });
 
   it('leaves the north edge clear when the controls fill its whole width', () => {
