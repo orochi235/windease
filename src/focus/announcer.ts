@@ -7,7 +7,7 @@ import {
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { announcementName } from './name.js';
-import { canNavigateWithin, hasReachableRect } from './navigable.js';
+import { hasReachableRect } from './navigable.js';
 import { shownChildren, type VisibilityProjection } from './strategy-visibility.js';
 import { isShownInAncestors, isWithin } from './successor.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
@@ -51,8 +51,8 @@ function shownBranch(store: Store, id: NodeId, geometry?: GeometrySource): boole
   return (
     isShownInAncestors(store, id) &&
     (!geometry ||
-      [id, ...store.getAncestors(id).map((node) => node.id)].every((node) =>
-        canNavigateWithin(store, geometry, node),
+      [id, ...store.getAncestors(id).map((node) => node.id)].every(
+        (node) => geometry.isPlaced?.(node) !== false && geometry.isCollapsed?.(node) !== true,
       ))
   );
 }
