@@ -15,15 +15,14 @@ you decide on 3. pick whatever is cleanest".
 [Design](superpowers/specs/2026-12-15-transactions-design.md), [plan](superpowers/plans/2026-12-15-transactions.md).
 **Fast-forwarded onto `main` at `17faca76` (2026-12-16):** store transactions, 2.6.0 folded into 3.0.0, every deprecated
 name dropped (`item.meta` is `node.meta`), and `focusNode` refusing a hidden pane or one under a hidden ancestor. Seen
-passing on the fleet before the merge: typecheck, vitest, and Playwright in Chromium. The post-merge `onto test` is the
-confirming run; read its result before deleting the `transactions` branch and `.worktrees/transactions`.
+passing on the fleet before the merge: typecheck, vitest, and Playwright in Chromium. The post-merge `onto test` passed
+(job `23bfce5e`), and the branch and worktree are deleted.
 
 Open:
 
 - **`LayoutStrategy` requiring `initialState`** (TODO "API vocabulary", scour core.node-machines D71) is one more
   breaking change that could go in 3.0. Mike has not said whether it does.
 - **Ask before tagging or publishing.** Mike settled what 3.0.0 holds, not when it ships.
-- The `dnd` scour area was the only one still tiered off; turn it on with `$S tier dnd on`.
 
 How it was checked, beyond the suite:
 
@@ -55,7 +54,7 @@ journal would answer it, if a `moveNode` benchmark allows), and nothing gives on
 
 The number this moves: reentrancy defects filed against `src/store` (159 of 312 undismissed on 2026-12-15), from the
 registry in `.skulkr/defects/` and the categories in `~/.local/state/skulkr/windease/categories.json`. Read it again once
-the areas are back on and have delved the merged code.
+the areas (all back on) have delved the merged code.
 
 **For Mike to stop:** windease's broken guided-drive refill watcher, pid 941 (`drive-refill.mjs`). A hook refuses killing
 it from a session. It fails on every check, so it opens nothing.
