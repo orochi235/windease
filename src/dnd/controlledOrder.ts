@@ -12,6 +12,8 @@ export interface ChildOrderChange {
   fromParentId: NodeId;
   /** Where it is going. Equal to the controlled parent on a reorder. */
   toParentId: NodeId;
+  /** The settled destination order of a cross-parent drop. */
+  toOrder?: NodeId[];
   /** This insert releases the source’s fixed grid cell. Apply with the order. */
   clearsCell?: true;
 }
@@ -41,6 +43,7 @@ export function controlsDeparture(
     return parent !== undefined && parent !== destination && controlled(parent);
   };
   return (
+    (replacement?.group.id === destination && controlled(destination)) ||
     rewritesControlledParent(replacement?.group.id) ||
     [...removed].some((id) => id !== source && rewritesControlledParent(id))
   );
@@ -108,7 +111,7 @@ export function commitControlled(
     : undefined;
 
   let destinationOrder: NodeId[] | undefined;
-  if (toCommit) {
+  if (toCommit || fromParentId !== toParentId) {
     const current = store.getNodeTruth(toParentId)?.container?.childOrder ?? [];
     const without = current.filter((cid) => cid !== movedId);
     const at = Math.max(0, Math.min(insertIndex ?? without.length, without.length));
@@ -127,6 +130,7 @@ export function commitControlled(
     destinationOrder = settled.map((id) =>
       id === replacement?.group.id ? replacement.survivor.id : id,
     );
+    if (fromParentId !== toParentId) change.toOrder = [...destinationOrder];
   }
   try {
     if (destinationOrder) toCommit?.(destinationOrder, change);

@@ -2,7 +2,7 @@ import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import type { PendingPublish } from '../payloads.js';
 import type { MachineName } from '../policy.js';
-import { schedule } from './flush.js';
+import { notifyDeadline, schedule } from './flush.js';
 import { eligibleAt, emitPending } from './gate.js';
 import { linkedEntries } from './globals.js';
 import type { DirtyEntry, PublisherState } from './state.js';
@@ -76,6 +76,7 @@ export function markDirty(
       const entry: DirtyEntry = {
         id,
         since: now,
+        notifyAt: notifyDeadline(s, now),
         pendingAnnounced: false,
         touched: now,
         dwellMs: dwellForMachine,

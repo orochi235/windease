@@ -62,7 +62,7 @@ export function dropStack(
     const sourceParent = source?.membership?.parentId;
     const readFrom = () => (typeof from === 'function' ? from() : from);
     const initialFrom = readFrom();
-    const prepared = initialFrom && prepareDock(store, draggingId, destination, initialFrom);
+    if (initialFrom) prepareDock(store, draggingId, destination, initialFrom);
     store.transact(
       () => {
         if (!admitted(admit)) return;
@@ -75,10 +75,7 @@ export function dropStack(
         )
           return;
         const currentFrom = readFrom();
-        const dock =
-          currentFrom === initialFrom
-            ? prepared
-            : currentFrom && prepareDock(store, draggingId, destination, currentFrom);
+        const dock = currentFrom && prepareDock(store, draggingId, destination, currentFrom);
         dock?.recheck();
         store.stackNodes(draggingId, ontoId, {
           ...options,
@@ -87,7 +84,7 @@ export function dropStack(
         dock?.release();
         trace('dnd', `drop: stack ${draggingId} onto ${ontoId} as ${id}`);
       },
-      prepared ? 'dockStack' : 'stackDrop',
+      initialFrom ? 'dockStack' : 'stackDrop',
     );
   } catch (err) {
     trace('dnd', `drop failed: ${(err as Error).message}`);
@@ -152,14 +149,6 @@ export function dropSplit(store: Store, d: SplitDrop): void {
       ) {
         throw new Error(`split source ${d.draggingId} changed parents`);
       }
-      const from = typeof d.from === 'function' ? d.from() : d.from;
-      if (
-        from &&
-        sourceParent !== undefined &&
-        store.getNodeTruth(sourceParent)?.container?.strategyId !== sourceParentStrategy
-      ) {
-        throw new Error(`split source ${d.draggingId} changed floating strategy`);
-      }
       // Apply the destination's current settings after begin listeners run.
       const inherited = (parent.config ?? {}) as Record<string, unknown>;
       const config = {
@@ -171,8 +160,8 @@ export function dropSplit(store: Store, d: SplitDrop): void {
         ),
         ...d.splitConfig,
       };
-      const wrap = splitDropWrap(parent.config, live?.container?.strategyId);
-      const wrapper = wrap ? d.wrapId() : undefined;
+      let wrap = splitDropWrap(parent.config, live.container?.strategyId);
+      let wrapper = wrap ? d.wrapId() : undefined;
       if (wrapper !== undefined) {
         if (!admitted(d.admit)) return;
         if (assertDestination().config !== parent.config) {
@@ -185,9 +174,20 @@ export function dropSplit(store: Store, d: SplitDrop): void {
         ) {
           throw new Error(`split source ${d.draggingId} changed parents`);
         }
-        if (wrapper === d.id || store.getNodeTruth(wrapper)) {
+        wrap = splitDropWrap(parent.config, current.container?.strategyId);
+        if (!wrap) wrapper = undefined;
+        else if (wrapper === d.id || store.getNodeTruth(wrapper)) {
           throw new Error(`split wrapper ${wrapper} is already in use`);
         }
+      }
+      const from = typeof d.from === 'function' ? d.from() : d.from;
+      if (
+        typeof d.from !== 'function' &&
+        from &&
+        sourceParent !== undefined &&
+        store.getNodeTruth(sourceParent)?.container?.strategyId !== sourceParentStrategy
+      ) {
+        throw new Error(`split source ${d.draggingId} changed floating strategy`);
       }
       const dock =
         wrapper !== undefined && from ? prepareDock(store, d.draggingId, wrapper, from) : undefined;

@@ -100,7 +100,12 @@ describe('DragEngine — dock and controlled release', () => {
     startDock(engine);
     expect(() => engine.drop()).not.toThrow();
 
-    const change = { movedId: pane, fromParentId: desktopId, toParentId: stackId };
+    const change = {
+      movedId: pane,
+      fromParentId: desktopId,
+      toParentId: stackId,
+      toOrder: [pane, first, second],
+    };
     expect(destination).toHaveBeenCalledWith([pane, first, second], change);
     expect(source).toHaveBeenCalledWith([], change);
     expect(store.getParentTruth(pane)?.id).toBe(desktopId);

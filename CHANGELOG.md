@@ -37,6 +37,9 @@ section below.
 
 ### Added
 
+- Controlled cross-parent drops include the settled destination order in
+  `ChildOrderChange.toOrder`, even when only the source is controlled.
+
 - Custom drop resolvers receive `descending` for reversed screen axes. Pass it
   to `resolveDropIntent` to keep insertion seams aligned in mirrored layouts.
 
@@ -70,6 +73,17 @@ section below.
 - Strip seams honor resize locks on visible panes in nested strips. Unlocking a
   pane also releases its inherited restriction on the outer seam after a
   legacy snapshot migration.
+- Throttled stores publish linked moves and focus handoffs together during
+  hydration. Published pin changes retain withheld child order, and root IDs
+  follow the current published membership.
+- Notify, dwell, and stagger deadlines coexist when subscribers write during
+  publication. Mutually dependent registration groups publish together, and
+  forced drains cancel timers regardless of the clock's handle type.
+- Drop hit testing respects zero-area targets, overlapping shadow trees, and
+  resolver refusals for tears. Insertion previews account for hidden panes
+  promoted during group cleanup.
+- Stack and split drops recheck docking and wrapper eligibility after host
+  callbacks. A drop refuses to dissolve its own controlled destination.
 
 - Responsive reorder grips recalculate their touch-action box when their
   display changes on resize.

@@ -210,14 +210,41 @@ describe('DragEngine controlled departure', () => {
     expect(engine.state()?.hover?.accepted).toBe(true);
     engine.drop();
 
-    const change = { movedId: source, fromParentId: group, toParentId: target };
+    const change = {
+      movedId: source,
+      fromParentId: group,
+      toParentId: target,
+      toOrder: [onto, source],
+    };
     expect(owners.next).toHaveBeenCalledExactlyOnceWith([onto, source], change);
     expect(owners.old).toHaveBeenCalledExactlyOnceWith([], change);
     expect(store.getParentTruth(onto)?.id).toBe(group);
   });
 
-  it.each([true, false])(
-    'settles a dissolving destination when outer control is %s',
+  it('previews a seam before the next visible pane when the promoted survivor is hidden', () => {
+    const store = new Store();
+    add(store, { id: target, container: plainStrip });
+    add(store, { id: group, parentId: target, container: { ...plainStrip, autoUnsplit: true } });
+    add(store, { id: source, parentId: group });
+    const hidden = asNodeId('hidden');
+    add(store, { id: hidden, parentId: group });
+    add(store, { id: onto, parentId: target });
+    store.hideNode(hidden);
+    const engine = new DragEngine(store);
+    engine.addDropTarget(target, { bounds, getDropIntent: () => ({ kind: 'insert', index: 1 }) });
+
+    aim(engine);
+
+    expect(engine.state()?.hover).toMatchObject({
+      insertIndex: 0,
+      insertOrder: [hidden, source, onto],
+    });
+    engine.drop();
+    expect(store.getContainerView(target)?.childOrder).toEqual([hidden, source, onto]);
+  });
+
+  it.each(['outer', 'destination', 'none'] as const)(
+    'settles a dissolving destination with %s control',
     (controlled) => {
       const store = new Store();
       add(store, { id: outer, container: plainStrip });
@@ -227,13 +254,14 @@ describe('DragEngine controlled departure', () => {
       const engine = new DragEngine(store);
       engine.addDropTarget(target, { bounds, getDropIntent: () => ({ kind: 'insert', index: 0 }) });
       const owner = vi.fn();
-      if (controlled) engine.registerOrderControl(outer, owner);
+      if (controlled !== 'none')
+        engine.registerOrderControl(controlled === 'outer' ? outer : target, owner);
       aim(engine);
-      expect(engine.state()?.hover?.accepted).toBe(!controlled);
+      expect(engine.state()?.hover?.accepted).toBe(controlled === 'none');
       engine.drop();
 
       expect(owner).not.toHaveBeenCalled();
-      if (controlled) {
+      if (controlled !== 'none') {
         expect(store.getParentTruth(source)?.id).toBe(group);
         expect(store.getContainerView(outer)?.childOrder).toEqual([target]);
       } else {
