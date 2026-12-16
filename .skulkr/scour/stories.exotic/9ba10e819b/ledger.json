@@ -97,6 +97,61 @@
    "at": "2026-12-15T05:56:26.453Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.6784958000000001,
+   "minutes": 3.5415166666666664,
+   "at": "2026-12-16T00:32:11.777Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5961784,
+   "minutes": 3.0203833333333336,
+   "at": "2026-12-16T00:35:13.619Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.6069635,
+   "minutes": 3.6396333333333333,
+   "at": "2026-12-16T00:38:53.953Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5165592,
+   "minutes": 3.328683333333333,
+   "at": "2026-12-16T00:42:18.239Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.6409544999999999,
+   "minutes": 3.2072666666666665,
+   "at": "2026-12-16T00:45:35.387Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -301,17 +356,18 @@
    "sightings": [
     1,
     2,
-    3,
-    4
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     4
+     3
     ]
-   }
+   },
+   "late": [
+    4
+   ]
   },
   {
    "id": "D9",
@@ -482,19 +538,19 @@
    "sightings": [
     4,
     5,
-    6,
-    7,
-    8
+    6
    ],
    "sources": {
     "codex": [
      4,
      5,
-     6,
-     7,
-     8
+     6
     ]
-   }
+   },
+   "late": [
+    7,
+    8
+   ]
   },
   {
    "id": "D17",
@@ -781,12 +837,519 @@
      8
     ]
    }
+  },
+  {
+   "id": "D31",
+   "claim": "Closing a focused Chrome tab with its close button can strand keyboard focus",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:169 (TabStrip)",
+   "severity": "medium",
+   "scenario": "In Safari, focus the active tab label with the keyboard and click its × button. Safari leaves the button unfocused, so closing removes the focused label while the focus recovery flag stays false. Focus should move to the selected previous tab, as it does when closing the same tab with Delete.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "focus recovery checks only the close button",
+   "confidence": "likely",
+   "recurs": "D15",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "The Pack scenario picker leaves Ladle's scenario control on the previous scenario",
+   "where": "src/react/stories/ExoticPack.stories.tsx:72 (Scenarios)",
+   "severity": "low",
+   "scenario": "Open the default Pinterest scenario and use the in-story picker to select Masonry.js. The canvas and in-story picker show Masonry while the Ladle scenario control still shows Pinterest. Selecting that already-selected Pinterest option in Ladle cannot send a changed argument to switch the canvas back.",
+   "fix": [
+    "src/react/stories/ExoticPack.stories.tsx",
+    "src/react/stories/PresetPicker.tsx"
+   ],
+   "size": "design",
+   "cause": "independently controlled selectors for one scenario",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Dock icons lose their visual identities after dragging in another app",
+   "where": "src/react/stories/ExoticGrid.stories.tsx:108 (Tile)",
+   "severity": "low",
+   "scenario": "In the iPhone Dock preset, drag Mail into the Dock beside Phone. They share the silver icon style, and the dock CSS hides the only rendered app name. The two icons are visually identical and the story offers no way to reveal their names at the point of interaction.",
+   "fix": [
+    "src/react/stories/ExoticGrid.stories.tsx",
+    "src/nuts/grid-scenarios/presets/ios.ts"
+   ],
+   "size": "function",
+   "cause": "dock chrome suppresses labels on generic icons",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "The Strip preset picker and Ladle control can show different presets",
+   "where": "src/react/stories/ExoticStrip.stories.tsx:163 (Presets)",
+   "severity": "low",
+   "scenario": "Choose one preset in Ladle and then choose Firefox with the in-story picker. The live story shows Firefox while Ladle still shows the original preset. Selecting the original entry in Ladle again cannot change the argument because that entry is already selected.",
+   "fix": [
+    "src/react/stories/ExoticStrip.stories.tsx",
+    "src/react/stories/PresetPicker.tsx"
+   ],
+   "size": "design",
+   "cause": "independently controlled selectors for one preset",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A short Sway stack clips tabs that its strategy reserves room to display",
+   "where": "src/react/stories/ExoticTrees.stories.tsx:77 (TabStrip)",
+   "severity": "medium",
+   "scenario": "Open Sway Workspace, move two panes into the left stacked group, then narrow the story frame to 250px. The group's 60% share of the frame height is about 84px. The strategy divides the available band among five tabs, but the story draws five 20px buttons. The wrapper clips the last button to a sliver, and a narrower frame hides it entirely.",
+   "fix": [
+    "src/react/stories/ExoticTrees.stories.tsx",
+    "src/react/stories/exotic-trees.css"
+   ],
+   "size": "design",
+   "cause": "fixed CSS tab heights ignore the strategy's clamped band geometry",
+   "confidence": "sure",
+   "recurs": "D16",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Tree tabs have no accessible relationship to the content they switch",
+   "where": "src/react/stories/ExoticTrees.stories.tsx:50 (TreeTab)",
+   "severity": "low",
+   "scenario": "Navigate the Slack and Spotify tabs in Sway Workspace with a screen reader. The selected state changes, but neither tab identifies its controlled panel and the body only exposes a generic group. A user navigating by tab panel cannot find the content associated with the selected tab.",
+   "fix": [
+    "src/react/stories/ExoticTrees.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "tab roles without named and linked tab panels",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Adding panes in Snap Fill can clip the legend's button",
+   "where": "src/react/stories/Floating.stories.tsx:168 (FloatingZone)",
+   "severity": "low",
+   "scenario": "Snap the legend into a pane, then click Add a pane seven times. The two-column grid now divides the fixed stage into six rows, and the legend shrinks to the snapped row's roughly 51px height. Its two text lines and padding push the button below the clipped bottom edge. Reflow should leave the example's button reachable, including while the legend stays snapped.",
+   "fix": [
+    "src/react/stories/Floating.stories.tsx",
+    "src/react/stories/floating.css"
+   ],
+   "size": "function",
+   "cause": "fixed legend content has no overflow path in a shrinking slot",
+   "confidence": "likely",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "The flow reorder story gives no visible demonstration of raising a pane",
+   "where": "src/react/stories/FlowMode.stories.tsx:216 (ReorderFlowZone)",
+   "severity": "low",
+   "scenario": "Enable Raise focused panes, then click First and Third. The story puts the panes in separate 120px columns with an 8px gap and renders no rank readout. The resulting z-index changes have no visible effect because the panes never overlap, so the checkbox's effect can only be verified in developer tools.",
+   "fix": [
+    "src/react/stories/FlowMode.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "separated panes never exercise paint-order changes visually",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "The top-window readout names a window as top while an always-on-top palette sits above it",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:253 (ReportTopWindow)",
+   "severity": "medium",
+   "scenario": "Open Mac OS 9 WindowShade and click the exposed Finder body to raise it above Note Pad. The readout picks the greatest z across all placements, so it still names the always-on-top Application Switcher instead of Finder, the front window in the normal layer that the desktop story’s click-to-raise test expects.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "top-window selection includes the top layer",
+   "confidence": "sure",
+   "recurs": "D1",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "iPhone Home Screen reorder can't tell apart drop targets within the same row",
+   "where": "src/react/stories/ExoticGrid.stories.tsx:83 (GroupFrame)",
+   "severity": "medium",
+   "scenario": "On the iPhone Home Screen preset, drag Mail to the middle of Photos and then try the middle of Notes. Photos and Notes are in the same row. The story supplies a horizontal resolver for the dock only. The Home Screen falls back to vertical midpoint insertion, so both points choose the same seam and cannot move Mail to distinct positions in that row.",
+   "fix": [
+    "src/react/stories/ExoticGrid.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "row-major grid uses a one-axis insertion resolver",
+   "confidence": "sure",
+   "recurs": "D22",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Google Keep drops ignore which column the pointer is over",
+   "where": "src/react/stories/ExoticPack.stories.tsx:123 (Scenarios)",
+   "severity": "medium",
+   "scenario": "In Google Keep, drag a later note toward the upper half of either of the first two side-by-side notes, at the same height. Both drops resolve to the same insertion seam because the default policy scans vertical midpoints in child order. The pointer over the second column should be able to address the second card independently of the first.",
+   "fix": [
+    "src/react/stories/ExoticPack.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "masonry cards use a vertical midpoint scan",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "In the 150-tab Chrome preset the active tab has no readable label",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:139 (TabStrip)",
+   "severity": "medium",
+   "scenario": "Open Chrome with 150 tabs. At the designed 1024px width, the tab wrappers all shrink to their 28px minimum. Each close button consumes 16px, and the label's horizontal padding consumes 8px of the 12px left. The resulting 4px text area cannot fit even the ellipsis in the story font. The scroller reveals the active tab wrapper, but the user still cannot read which tab is active.",
+   "fix": [
+    "src/react/stories/exotic-desktop.css"
+   ],
+   "size": "line",
+   "cause": "minimum tab width leaves no room for its label",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "addPane skips Pane 5 when the reference floater is enabled",
+   "where": "src/react/stories/Floating.stories.tsx:133 (addPane)",
+   "severity": "low",
+   "scenario": "Render the floating story with snap set to fill and the layer control enabled, then press Add a pane. The four tiles and the reference floater count toward the next pane number, so the first added tile is Pane 6. There are only four existing panes, so it should be Pane 5.",
+   "fix": [
+    "src/react/stories/Floating.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "the counter excludes only one floater",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "The Floating story leaves its root node in the mounted lifecycle state",
+   "where": "src/react/stories/Floating.stories.tsx:64 (useZoneStore)",
+   "severity": "low",
+   "scenario": "Open Handle Band or any other Floating story. Store initialization shows the tiles and legend and never shows the root. React's Container still renders because it only suppresses hidden or destroyed parents, but the root of the displayed workspace is still mounted in the store. The repository requires a show transition for every node the story creates.",
+   "fix": [
+    "src/react/stories/Floating.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "missing showNode call for the root",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Trading-desk instructions point users to a tab stack that does not exist",
+   "where": "src/react/stories/ExoticTrees.stories.tsx:211 (Tree)",
+   "severity": "low",
+   "scenario": "Select the saved Trading Desk preset and try the instruction to drag a pane from a split into a tab stack. That workspace has strip, grid and desktop containers, with no stack to receive the pane. The instructions should describe a move users can perform in the selected workspace.",
+   "fix": [
+    "src/react/stories/ExoticTrees.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "preset-independent gesture instructions",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "In the Chrome preset, the top-window readout stays blank even though a tab is visible",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:261 (ReportTopWindow)",
+   "severity": "low",
+   "scenario": "Open the Chrome tab preset or activate another tab. The stack places the active tab at depth 0, which the readout skips because its starting depth is also 0. The readout should show the visible tab ID or be omitted for a root stack.",
+   "size": "function",
+   "cause": "zero depth used as the empty sentinel",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "The packing story has no way to reset Google Keep notes after they are reordered",
+   "where": "src/react/stories/ExoticPack.stories.tsx:106 (Scenarios)",
+   "severity": "low",
+   "scenario": "Select Google Keep and reorder its notes with a drag. Its preset has `reorder: true`, so the drag changes the live store. The shared picker only renders Reset when given a callback, which this story omits. Restoring the preset order requires leaving the preset and selecting it again.",
+   "size": "function",
+   "cause": "reset callback and run key omitted",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "An app dragged out of the full Pixel page cannot be dropped back into the cell it left empty",
+   "where": "src/react/stories/ExoticGrid.stories.tsx:88 (GroupFrame)",
+   "severity": "medium",
+   "scenario": "In Android Full by Count, drag the first app to the picker, then drag it back to its vacant top-left cell. The page still registers an order control, so the engine rejects the cross-parent cell intent even though the vacant cell fits the app. The page should accept the app there and preserve its neighbors' cells.",
+   "fix": [
+    "src/nuts/grid-scenarios/presets/pixel.ts",
+    "src/dnd/DragEngine/accept/intent.ts",
+    "src/dnd/DragEngine/commit/drop.ts"
+   ],
+   "size": "design",
+   "cause": "controlled order conflicts with incoming cell drops",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Chrome and Photoshop tabs have no accessible link to the bodies they activate",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:79 (Tab)",
+   "severity": "low",
+   "scenario": "Navigate between Chrome tabs with a screen reader. The buttons expose their selected state, but their rendered pages are plain divs without tabpanel semantics or tab associations. The active page should be discoverable as the selected tab's labelled panel.",
+   "size": "function",
+   "cause": "tab semantics applied only to the strip",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Keyboard users must tab through every Firefox app tab to leave the strip",
+   "where": "src/react/stories/ExoticStrip.stories.tsx:39 (Pane)",
+   "severity": "low",
+   "scenario": "Open Firefox 100 Tabs and press Tab from the first pinned tab to reach the control below the strip. All 100 tab buttons are sequential tab stops, and arrow keys cannot change the selection. The tab strip should have one sequential stop with keyboard movement between its tabs.",
+   "size": "design",
+   "cause": "the tab strip uses independent buttons without shared keyboard navigation",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Chrome's active tab panel cannot be reached by keyboard navigation",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:216 (chrome.tab)",
+   "severity": "low",
+   "scenario": "In Chrome with 150 tabs, focus the selected tab and press Tab. The displayed page is a plain div with no focusable content, so Tab leaves the stack for later story controls. The page also has no tabpanel role or association with its tab, so assistive technology cannot identify it as the selected tab's panel.",
+   "size": "function",
+   "cause": "missing tabpanel semantics and focus stop",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Keyboard focus cannot reach the selected panel in the tree story's tab stacks",
+   "where": "src/react/stories/ExoticTrees.stories.tsx:50 (TreeTab)",
+   "severity": "low",
+   "scenario": "Select Preview with the arrow keys in Golden Layout, then press Tab. Its title and body are static markup and have no focusable tabpanel linked to Preview, so focus moves to another control without entering the selected panel. Screen readers also lack the association between the selected tab and its contents.",
+   "size": "function",
+   "cause": "tabs are rendered without associated tabpanels",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1320,
- "reviewAt": "8a60d09acdbe8b5ecce3c2bd60a967c78906012f",
+ "reviewAt": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
  "fixMoves": [
   {
    "run": 29,
@@ -800,6 +1363,13 @@
    "after": 6,
    "from": "5f50291082549277a2880c1c3345436e08ff98c4",
    "to": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
+   "changed": true
+  },
+  {
+   "run": 184,
+   "after": 8,
+   "from": "8a60d09acdbe8b5ecce3c2bd60a967c78906012f",
+   "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "changed": true
   }
  ],
@@ -821,6 +1391,14 @@
    "from": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
    "to": "8a60d09acdbe8b5ecce3c2bd60a967c78906012f",
    "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 8,
+   "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+   "to": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
+   "kept": 0.99
   }
  ]
 }

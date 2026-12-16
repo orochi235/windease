@@ -70,7 +70,7 @@ export interface DropIntentTargetOptions {
   dropIntent?: ((ctx: DropIntentContext) => DropIntent | undefined) | undefined;
   /** The cell under a point in the container's layout pixels, for `drop.cell`.
    *  A valid cell wins over an index. */
-  cellAt?: ((point: Point, sourceId: NodeId) => LayoutCell | undefined) | undefined;
+  cellAt?: ((point: Point, sourceId: NodeId) => LayoutCell | null | undefined) | undefined;
   /** Require a valid cell for arrivals, or for all moves including in-parent reorders. */
   requireCell?: boolean | 'all' | undefined;
   /** The ref to the element that scrolls this container's content. A ref, not
@@ -353,9 +353,10 @@ export function useDropIntentTarget(
           const cell = cellAt(layoutContentPointIn(point, el), sourceId);
           if (cell) return { kind: 'cell', cell };
           if (
-            requireCell === 'all' ||
-            (requireCell === true &&
-              store.getNodeTruth(sourceId)?.membership?.parentId !== parentId)
+            cell === undefined &&
+            (requireCell === 'all' ||
+              (requireCell === true &&
+                store.getNodeTruth(sourceId)?.membership?.parentId !== parentId))
           ) {
             return { kind: 'reject' };
           }

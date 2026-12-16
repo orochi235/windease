@@ -2,7 +2,7 @@ import type { Affordance, LayoutEvent, Rect, StickyInset } from '../../layout-ty
 import { type Axis, activeGaps, usedCols } from './axis.js';
 import type { GridConfig, TrackSize } from './config.js';
 import type { GridGeometry } from './geometry.js';
-import { listedTracks, MIN_TRACK, pixelTotal, type Track, toTrackSize } from './tracks.js';
+import { listedTracks, MIN_TRACK, type Track, toTrackSize } from './tracks.js';
 
 function seamCenter(axis: Axis, i: number): number {
   const end = axis.start(i) + axis.size(i);
@@ -14,13 +14,12 @@ function seamCenter(axis: Axis, i: number): number {
  * its own, the tracks past it shifting; a share track trades with a share
  * track after it. A share before a pixel track, or the last track when it is a
  * share, has no seam: nothing it could trade with keeps the seam under the
- * pointer. `pxTotal` is the sum of the axis's pixel tracks.
+ * pointer.
  */
 function seamAt(
   geom: GridGeometry,
   axis: 'cols' | 'rows',
   i: number,
-  pxTotal: number,
   cfg: GridConfig,
 ):
   | {
@@ -31,8 +30,8 @@ function seamAt(
       max: number;
       center: number;
       shift: number;
-      pixelCenterAt?: (extent: number) => number;
-      pixelLimits?: readonly [Axis, Axis];
+      project(extent: number): Axis;
+      resize(extent: number): Track[];
     }
   | undefined {
   const tracks = axis === 'cols' ? geom.colTracks : geom.rowTracks;
@@ -48,10 +47,8 @@ function seamAt(
   if ('px' in track) {
     const usable = axis === 'cols' ? geom.usableW : geom.usableH;
     const baseGap = cfg.gap ?? 0;
-    const shareCount = tracks.reduce(
-      (count, size, index) => count + Number('share' in size && held?.[index] === undefined),
-      0,
-    );
+    const isShare = (size: Track, index: number) => 'share' in size && held?.[index] === undefined;
+    const shareCount = tracks.filter(isShare).length;
     if (
       alignment === 'between' &&
       shareCount === 0 &&
@@ -74,6 +71,14 @@ function seamAt(
     }
     const width = along.size(changing);
     const min = Math.min(MIN_TRACK, width);
+    // An occupied share still depends on the whole track list. For a
+    // pixel-only occupied run the trailing tracks do not set its edge.
+    const occupied = tracks.slice(0, used);
+    const budget = changing < used && !occupied.some(isShare) ? occupied : tracks;
+    const pxTotal = budget.reduce(
+      (sum, track, index) => sum + (held?.[index] ?? ('px' in track ? track.px : 0)),
+      0,
+    );
     const room =
       shift < 0
         ? width + Math.max(0, slack)
@@ -81,14 +86,15 @@ function seamAt(
           ? usable
           : usable -
             (pxTotal - width) -
-            baseGap * activeGaps(tracks.length, held) -
-            shareCount * floor;
+            baseGap * activeGaps(budget.length, held) -
+            budget.filter(isShare).length * floor;
     const max = Math.max(width, room);
-    const project = (extent: number) => {
+    const resize = (extent: number) => {
       const next = tracks.slice();
       next[changing] = { px: extent };
-      return geom.projectTracks(axis, next);
+      return next;
     };
+    const project = (extent: number) => geom.projectTracks(axis, resize(extent));
     const atMin = project(min);
     const atMax = project(max);
     if (
@@ -104,38 +110,39 @@ function seamAt(
       max,
       center,
       shift,
-      pixelCenterAt: (extent) => seamCenter(project(extent), i),
-      ...((alignment === 'between' || alignment === 'evenly') && {
-        pixelLimits: [atMin, atMax],
-      }),
+      project,
+      resize,
     };
   }
   const next = tracks[i + 1];
   if (!next || !('share' in next) || held?.[i + 1] !== undefined) return undefined;
   const combined = now + along.size(i + 1);
   const minimum = Math.max(MIN_TRACK, floor);
+  const min = Math.min(minimum, now);
   const max = Math.max(now, combined - minimum);
-  // The occupied trailing edge stays against the frame while alignment has room.
-  if (
-    alignment === 'end' &&
-    i === used - 1 &&
-    max - now <= along.start(0) - (cfg.padding ?? 0) + 1e-9
-  )
-    return undefined;
-  return {
-    pair: true,
-    track: i,
-    now,
-    min: Math.min(minimum, now),
-    max,
-    center,
-    shift: 0,
+  if (max - min <= 1e-9) return undefined;
+  let unit = Number.POSITIVE_INFINITY;
+  for (const [index, size] of tracks.entries()) {
+    if ('share' in size && held?.[index] === undefined) {
+      unit = Math.min(unit, along.size(index) / size.share);
+    }
+  }
+  if (!Number.isFinite(unit) || unit <= 0) return undefined;
+  const resize = (extent: number) => {
+    if (Math.abs(extent - now) <= 1e-9) return tracks;
+    const changed = tracks.slice();
+    changed[i] = { share: extent / unit };
+    changed[i + 1] = { share: (combined - extent) / unit };
+    return changed;
   };
-}
-
-function fixedTotal(tracks: Track[], held: readonly (number | undefined)[] | undefined): number {
-  if (!held) return pixelTotal(tracks);
-  return tracks.reduce((sum, track, i) => sum + (held[i] ?? ('px' in track ? track.px : 0)), 0);
+  const project = (extent: number) => geom.projectTracks(axis, resize(extent));
+  if (
+    Math.abs(seamCenter(project(min), i) - center) <= 1e-9 &&
+    Math.abs(seamCenter(project(max), i) - center) <= 1e-9
+  ) {
+    return undefined;
+  }
+  return { pair: true, track: i, now, min, max, center, shift: 0, project, resize };
 }
 
 /** The flat bands a perspective pass can project separately. */
@@ -164,45 +171,41 @@ export function trackSeams(
     const n = axis === 'cols' ? cell.cols : cell.rows;
     for (let k = from; k < from + n && k < holding.length; k++) holding[k]?.push(id);
   }
+  const along = axis === 'cols' ? geom.x : geom.y;
   const held = axis === 'cols' ? geom.heldCols : geom.heldRows;
-  const pxTotal = fixedTotal(tracks, held);
+  const endAligned = (axis === 'cols' ? cfg.justify : cfg.align) === 'end';
+  const pixelOnly = tracks.every((track, index) => 'px' in track || held?.[index] !== undefined);
   const lo = across.start(0);
   const extent = Math.max(0, across.length(0, across.count));
   const out: GridSeam[] = [];
   for (let i = 0; i < tracks.length; i++) {
-    const seam = seamAt(geom, axis, i, pxTotal, cfg);
+    const seam = seamAt(geom, axis, i, cfg);
     if (!seam) continue;
-    const affects = new Set(holding[seam.track]);
-    if (seam.pair) for (const id of holding[i + 1] ?? []) affects.add(id);
-    else {
-      for (let k = 0; k < tracks.length; k++) {
-        if ('share' in (tracks[k] as Track) && held?.[k] === undefined) {
-          for (const id of holding[k] ?? []) affects.add(id);
-        }
-      }
-    }
-    if (seam.pixelLimits) {
-      const along = axis === 'cols' ? geom.x : geom.y;
-      for (const [id, cell] of geom.cells) {
-        const from = axis === 'cols' ? cell.col : cell.row;
-        const span = axis === 'cols' ? cell.cols : cell.rows;
-        if (
-          span > 1 &&
-          seam.pixelLimits.some(
-            (limit) => Math.abs(limit.length(from, span) - along.length(from, span)) > 1e-9,
-          )
-        )
-          affects.add(id);
+    const atMin = seam.project(seam.min);
+    const atMax = seam.project(seam.max);
+    const affects: string[] = [];
+    for (const [id, cell] of geom.cells) {
+      const from = axis === 'cols' ? cell.col : cell.row;
+      const span = axis === 'cols' ? cell.cols : cell.rows;
+      const current = along.length(from, span);
+      if ([atMin, atMax].some((limit) => Math.abs(limit.length(from, span) - current) > 1e-9)) {
+        affects.push(id);
       }
     }
     const cols = axis === 'cols';
     // An end-aligned seam moves against the extent of the following track.
     // Expose its screen position to the keyboard on that axis.
     const valueNow = seam.shift < 0 ? seam.center : seam.now;
-    const valueMin = seam.shift < 0 && seam.pixelCenterAt ? seam.pixelCenterAt(seam.max) : seam.min;
-    const valueMax = seam.shift < 0 && seam.pixelCenterAt ? seam.pixelCenterAt(seam.min) : seam.max;
+    const valueMin = seam.shift < 0 ? seamCenter(atMax, i) : seam.min;
+    const valueMax = seam.shift < 0 ? seamCenter(atMin, i) : seam.max;
     const before = new Set(holding[i]);
     const after = new Set(holding[i + 1]);
+    // A pixel seam can start resizing its following track once the grid
+    // fits the frame. Both tracks identify the press across that switch.
+    const participants =
+      endAligned && pixelOnly && after.size > 0 && held?.[i + 1] === undefined
+        ? [...new Set([...before, ...after])]
+        : undefined;
     const bands = cols
       ? Array.from({ length: across.count }, (_, row) => ({
           x: seam.center - 2,
@@ -214,7 +217,7 @@ export function trackSeams(
       : undefined;
     out.push({
       ...(bands ? { [GRID_SEAM_BANDS]: bands } : {}),
-      [GRID_SEAM_NEIGHBORS]: [...affects].filter((id) => before.has(id) !== after.has(id)),
+      [GRID_SEAM_NEIGHBORS]: affects.filter((id) => before.has(id) !== after.has(id)),
       id: `track-${cols ? 'x' : 'y'}-${i}`,
       kind: cols ? 'resize-x' : 'resize-y',
       rect: cols
@@ -222,7 +225,8 @@ export function trackSeams(
         : { x: lo, y: seam.center - 2, z: 0, w: extent, h: 4 },
       cursor: cols ? 'ew-resize' : 'ns-resize',
       name: `resize ${cols ? 'column' : 'row'} ${seam.track + 1}`,
-      affects: [...affects],
+      affects,
+      ...(participants ? { resizeParticipants: participants } : {}),
       bounds: {
         orientation: cols ? 'horizontal' : 'vertical',
         valueNow,
@@ -256,49 +260,28 @@ export function draggedTracks(
 ): TrackSize[] | undefined {
   const tracks = axis === 'cols' ? geom.colTracks : geom.rowTracks;
   if (!tracks) return undefined;
-  const held = axis === 'cols' ? geom.heldCols : geom.heldRows;
-  const seam = seamAt(geom, axis, i, fixedTotal(tracks, held), cfg);
+  const seam = seamAt(geom, axis, i, cfg);
   if (!seam) return undefined;
   const { point, grabOffset } = event.payload;
   const xy = axis === 'cols' ? 'x' : 'y';
   const delta = axis === 'cols' ? (event.payload.dx ?? 0) : (event.payload.dy ?? 0);
   const target = point ? point[xy] - (grabOffset?.[xy] ?? 0) : undefined;
-  const want = target !== undefined ? seam.now + target - seam.center : seam.now + delta;
-
+  const centerAt = (extent: number) => seamCenter(seam.project(extent), i);
+  const alignment = axis === 'cols' ? cfg.justify : cfg.align;
+  const extent =
+    target !== undefined
+      ? extentAt(target, seam, centerAt, !seam.pair)
+      : !seam.pair && alignment === 'end'
+        ? extentAt(seam.center + delta, seam, centerAt, true)
+        : clampTrack(seam, seam.pair ? seam.now + delta : Math.round(seam.now + delta));
+  if (Math.abs(extent - seam.now) <= 1e-9) return undefined;
+  const adjusted = seam.resize(extent);
   const raw = listedTracks(cfg, axis) ?? [];
   const need = seam.pair ? i + 2 : seam.track + 1;
   const out: unknown[] = [];
   for (let k = 0; k < Math.max(raw.length, need); k++) {
-    const t = tracks[k];
-    out.push(t ? toTrackSize(t) : raw[k]);
-  }
-  const track = tracks[seam.track] as Track;
-  if ('px' in track) {
-    const pixelCenterAt = seam.pixelCenterAt;
-    const px =
-      target !== undefined && pixelCenterAt
-        ? pixelExtentAt(target, seam, pixelCenterAt)
-        : pixelCenterAt && (axis === 'cols' ? cfg.justify : cfg.align) === 'end'
-          ? pixelExtentAt(seam.center + delta, seam, pixelCenterAt)
-          : clampTrack(seam, Math.round(seam.shift < 0 ? seam.now - delta : want));
-    if (px === track.px) return undefined;
-    out[seam.track] = px;
-  } else {
-    const size = clampTrack(seam, want);
-    const next = tracks[i + 1] as { share: number };
-    const along = axis === 'cols' ? geom.x : geom.y;
-    const combined = seam.now + along.size(i + 1);
-    let unit = Number.POSITIVE_INFINITY;
-    for (let k = 0; k < tracks.length; k++) {
-      const t = tracks[k] as Track;
-      if ('share' in t && held?.[k] === undefined) unit = Math.min(unit, along.size(k) / t.share);
-    }
-    if (unit <= 0 || !Number.isFinite(unit) || size === seam.now) return undefined;
-    const own = size / unit;
-    const other = (combined - size) / unit;
-    if (own === track.share && other === next.share) return undefined;
-    out[i] = { share: own };
-    out[i + 1] = { share: other };
+    const track = adjusted[k];
+    out.push(track ? toTrackSize(track) : raw[k]);
   }
   return out as TrackSize[];
 }
@@ -309,13 +292,18 @@ function clampTrack(bounds: TrackBounds, size: number): number {
   return Math.min(bounds.max, Math.max(bounds.min, size));
 }
 
-/** Invert the rendered motion before choosing the nearest writable pixel size. */
-function pixelExtentAt(
+/** Invert the rendered motion before choosing the nearest writable track size. */
+function extentAt(
   target: number,
   seam: TrackBounds & { center: number; now: number },
   centerAt: (size: number) => number,
+  wholePixels: boolean,
 ): number {
-  if (target === seam.center) return seam.now;
+  if (Math.abs(target - seam.center) <= 1e-6) return seam.now;
+  if (!wholePixels) {
+    const direct = clampTrack(seam, seam.now + target - seam.center);
+    if (Math.abs(centerAt(direct) - target) <= 1e-9) return direct;
+  }
   const direction = Math.sign(target - seam.center);
   const moveAt = (size: number) => (centerAt(size) - seam.center) * direction;
   const shrink = moveAt(seam.min);
@@ -325,9 +313,11 @@ function pixelExtentAt(
 
   const travel = Math.min(reach, Math.abs(target - seam.center));
   const limit = grow >= shrink ? seam.max : seam.min;
+  const projected = seam.now + (limit - seam.now) * (travel / reach);
+  if (!wholePixels && Math.abs(moveAt(projected) - travel) <= 1e-9) return projected;
   let near = seam.now;
   let far = limit;
-  while (Math.abs(far - near) > 0.25) {
+  while (Math.abs(far - near) > (wholePixels ? 0.25 : 1e-7)) {
     const middle = near + (far - near) / 2;
     if (middle === near || middle === far) break;
     if (moveAt(middle) < travel) near = middle;
@@ -335,13 +325,9 @@ function pixelExtentAt(
   }
 
   const candidate = near + (far - near) / 2;
-  const sizes = [
-    Math.round(candidate),
-    Math.floor(candidate),
-    Math.ceil(candidate),
-    limit,
-    seam.now,
-  ];
+  const sizes = wholePixels
+    ? [Math.round(candidate), Math.floor(candidate), Math.ceil(candidate), limit, seam.now]
+    : [candidate, limit, seam.now];
   let best = seam.now;
   let rendered = seam.center;
   for (const size of sizes) {

@@ -17,12 +17,14 @@ import {
   type ChromeMap,
   Container,
   DragProvider,
+  type DropIntentContext,
   type OverlayContext,
   Provider,
   StrategyRegistryProvider,
 } from '../index.js';
 import './exotic-pack.css';
 import './windease.css';
+import { nearestDropRect } from './nearestDropRect.js';
 import { PresetInfo } from './PresetInfo.js';
 import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
@@ -67,14 +69,23 @@ function TurnedOverlay({ placements, channels }: OverlayContext) {
   });
 }
 
+function keepDropIntent({ rects, point, visibleIndex }: DropIntentContext) {
+  const index = nearestDropRect(rects, point);
+  const target = rects[index]?.rect;
+  const seam = target ? index + Number(point.y >= target.y + target.h / 2) : 0;
+  return { kind: 'insert' as const, index: visibleIndex(seam) };
+}
+
 export const Scenarios: Story<Args> = ({ scenario, strategy: pick, width }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [preset, pickPreset] = usePresetPick(STORY_PRESETS, scenario);
+  const [preset, pickPreset, run] = usePresetPick(STORY_PRESETS, scenario, 'scenario');
+  const { key: runKey } = run;
   const strategy = pick === 'preset' ? ownStrategy(preset) : pick;
   const vw = width > 0 ? width : preset.viewport.w;
   const vh = preset.viewport.h;
   const activePreset = useMemo(() => withStrategy(preset, strategy), [preset, strategy]);
-  const store = useMemo(() => presetToStore(activePreset), [activePreset]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reset rebuilds the preset store.
+  const store = useMemo(() => presetToStore(activePreset), [activePreset, runKey]);
   const rootId = asNodeId(preset.mechanics.id);
   const getRoot = () => store.getNode(rootId);
   const root = useSyncExternalStore((notify) => store.subscribe(notify), getRoot, getRoot);
@@ -103,10 +114,15 @@ export const Scenarios: Story<Args> = ({ scenario, strategy: pick, width }) => {
 
   return (
     <section className="exotic-pack" aria-label="Exotic pack scenario">
-      <PresetPicker presets={STORY_PRESETS} value={preset} onChange={pickPreset} />
+      <PresetPicker
+        presets={STORY_PRESETS}
+        value={preset}
+        onChange={pickPreset}
+        onReset={run.reset}
+      />
       {/* A Provider captures its store on first render, so the key is what swaps it. The picker
           stays outside, or every pick would remount the select the user just used. */}
-      <Provider key={`${preset.id}:${strategy}`} store={store}>
+      <Provider key={`${runKey}:${strategy}`} store={store}>
         <StrategyRegistryProvider strategies={STRATEGIES}>
           <PresetInfo preset={preset}>
             <p className="preset-info__live">
@@ -128,6 +144,7 @@ export const Scenarios: Story<Args> = ({ scenario, strategy: pick, width }) => {
                 settleMs={0}
                 className="windease-zone windease-zone--unclipped"
                 overlay={TurnedOverlay}
+                {...(preset.id === 'google-keep-notes' ? { dropIntent: keepDropIntent } : {})}
               />
             </DragProvider>
           </div>

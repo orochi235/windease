@@ -286,7 +286,7 @@ export class ContainerHost {
    * can return a displacement priority for an occupied cell. Undefined before
    * measurement, without a cell hook, or where the strategy offers no cell.
    */
-  cellAt(point: { x: number; y: number }, sourceId?: NodeId): LayoutCell | undefined {
+  cellAt(point: { x: number; y: number }, sourceId?: NodeId): LayoutCell | null | undefined {
     return cellAt(this.#s, point, sourceId);
   }
 

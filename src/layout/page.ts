@@ -437,6 +437,8 @@ function pageFloat<TInner>(
         : { placement, state: { ...state, inner: r.state } };
     },
   };
+  const floats = hook.floats?.bind(hook);
+  if (floats) out.floats = (item, options) => floats(item, innerOptions(options, inner));
   const hasImplicitPosition = hook.hasImplicitPosition?.bind(hook);
   if (hasImplicitPosition)
     out.hasImplicitPosition = (item, options) =>
@@ -525,10 +527,28 @@ export function pageStrategy<TInner>(
           options,
           container,
         ),
+      hidden: (hidden, { items, options, state }, shown) => {
+        const cfg = options as PageConfig;
+        if (cfg.mode !== 'flowed') {
+          const page = clampPage(state?.page ?? 0, assignedPages(items, cfg).length);
+          return innerHidden(hidden, items, shown, (item) => assignedPage(item) === page);
+        }
+        const visible = new Set(shown.map((item) => item.id));
+        const first = items[0];
+        return innerHidden(hidden, items, shown, (item) =>
+          item.before === 0
+            ? !first || visible.has(first.id)
+            : visible.has(items[item.before - 1]?.id ?? ''),
+        );
+      },
       options: (options) => innerOptions(options, inner),
       writeOptions: (patch, options) => innerConfigPatch(patch, options, false),
       container: (c, o) => areaOf(c, o).size,
       point: (p, { container, options }) => ({ x: p.x, y: p.y - areaOf(container, options).dy }),
+      viewport: (viewport, { container, options }) => {
+        const { size } = areaOf(container, options);
+        return { ...viewport, h: Math.max(0, viewport.h - (container.h - size.h)) };
+      },
       affordance: (a, { container, options }) => ({
         ...a,
         rect: shift(a.rect, -areaOf(container, options).dy),

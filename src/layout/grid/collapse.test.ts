@@ -14,6 +14,12 @@ const at = (id: string, col: number, row: number, extra: Partial<LayoutItem> = {
 const shut = (extent = 0) => ({ collapse: { extent } });
 
 describe('gridStrategy and a collapsed child', () => {
+  it('excludes a collapsed rail from headless focus order', () => {
+    const items = [{ id: 'open' }, { id: 'rail', collapse: { extent: 0 } }];
+    const options = { cols: 1 };
+    expect(gridStrategy.shownChildren?.({ items, options, state: undefined })).toEqual(['open']);
+  });
+
   it('gives back a column whose only child is collapsed to nothing', () => {
     const r = run([at('a', 0, 0), at('b', 1, 0, shut()), at('c', 2, 0)], { cols: 3, gap: 10 });
     expect(r.placements.get('a')).toMatchObject({ x: 0, w: 295 });
@@ -39,6 +45,28 @@ describe('gridStrategy and a collapsed child', () => {
     expect(r.placements.get('a')).toMatchObject({ y: 0, h: 195 });
     expect(r.placements.get('b')).toMatchObject({ y: 205, h: 0, collapsed: true });
     expect(r.placements.get('c')).toMatchObject({ y: 205, h: 195 });
+  });
+
+  it('releases the gap before a fully collapsed final row', () => {
+    const r = run(
+      [at('a', 0, 0, { hints: { minSize: { w: 0, h: 100 } } }), at('rail', 0, 1, shut())],
+      { cols: 1, gap: 10, overflowMode: 'scroll' },
+      100,
+      100,
+    );
+    expect(r.placements.get('a')?.h).toBe(100);
+    expect(r.overflow).toBeUndefined();
+  });
+
+  it('retains a gap when the requested span extent equals the gap', () => {
+    const rail = {
+      id: 'rail',
+      placement: { cell: { col: 0, row: 0 }, span: { cols: 2 } },
+      collapse: { extent: 12 },
+    };
+    const options = { cols: 2, gap: 12 };
+    expect(run([rail], options).placements.get('rail')?.w).toBe(12);
+    expect(run([rail, at('other', 0, 1, shut(5))], options).placements.get('rail')?.w).toBe(17);
   });
 
   it('gives back the row of a flowed child left alone in it', () => {

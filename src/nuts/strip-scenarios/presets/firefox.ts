@@ -29,8 +29,8 @@ const FIREFOX_CSS = `
   color: #15141a;
   font: 12px system-ui, sans-serif;
 }
-.xs-pane[aria-pressed='true'] { background-color: #fff; }
-.xs-pane[aria-pressed] { padding: 0; text-align: start; }
+.xs-pane[aria-selected='true'] { background-color: #fff; }
+.xs-pane[aria-selected] { padding: 0; text-align: start; }
 .xs-pane:hover { background-color: #e0e0e6; }
 .xs-pane__title { display: block; padding: 8px 8px; background: none; border: 0; font-weight: normal; }
 .xs-pane__title::before { content: '◍ '; color: #5b5b66; }

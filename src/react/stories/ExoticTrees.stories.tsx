@@ -2,7 +2,8 @@ export default { title: 'Exotic / Trees' };
 
 import type { Story } from '@ladle/react';
 import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { asNodeId, type NodeId } from '../../index.js';
+import { createPortal } from 'react-dom';
+import { asNodeId, type Node, type NodeId } from '../../index.js';
 import { type Preset, presetToStore } from '../../nuts/preset.js';
 import {
   GOLDEN_PRESET,
@@ -18,6 +19,7 @@ import {
   StrategyRegistryProvider,
   useDragHandle,
   useStack,
+  useStore,
 } from '../index.js';
 import '../styles.css';
 import './exotic-trees.css';
@@ -51,6 +53,8 @@ function TreeTab({
       className="xt-tab"
       style={{ height, touchAction: 'none' }}
       data-testid={`xt-tab-${id}`}
+      id={`xt-tab-${id}`}
+      aria-controls={`xt-panel-${id}`}
       aria-selected={active}
       tabIndex={active ? 0 : -1}
       title={title}
@@ -73,7 +77,7 @@ function TabStrip({
   headerSize: number;
   tabSize: number;
 }) {
-  const { tabs, activeId, activate } = useStack(id);
+  const { tabs, activeId, activate, band } = useStack(id);
   const height = stacked ? tabSize : headerSize;
   const navigate = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -98,7 +102,7 @@ function TabStrip({
   return (
     <div
       className={stacked ? 'xt-tabs xt-tabs--stacked' : 'xt-tabs'}
-      style={{ height: stacked ? undefined : height }}
+      style={{ height: band?.h ?? (stacked ? undefined : height) }}
       role="tablist"
       aria-orientation={stacked ? 'vertical' : 'horizontal'}
     >
@@ -108,7 +112,7 @@ function TabStrip({
           id={tab.id}
           title={tab.title}
           active={tab.id === activeId}
-          height={height}
+          height={tab.bar?.h ?? (stacked ? height : (band?.h ?? height))}
           onPick={() => activate(tab.id)}
           onNavigate={(event) => navigate(index, event)}
         />
@@ -117,48 +121,80 @@ function TabStrip({
   );
 }
 
-const chrome: ChromeMap = {
-  group: ({ node }) => {
-    const stack = node.container?.strategyId === 'stack';
-    const cfg = node.container?.config as
-      | { tabs?: string; headerSize?: number; tabSize?: number }
-      | undefined;
-    if (stack) {
-      return (
-        <div className={withMetaClass('xt-stack', node)} data-testid={`xt-group-${node.id}`}>
-          <TabStrip
-            id={node.id}
-            stacked={cfg?.tabs === 'stacked'}
-            headerSize={cfg?.headerSize ?? 20}
-            tabSize={cfg?.tabSize ?? cfg?.headerSize ?? 20}
-          />
-          <Container parentId={node.id} chrome={chrome} className="xt-fill" />
-        </div>
-      );
-    }
+function useTabPanel(node: Node) {
+  const store = useStore();
+  const parent = node.membership ? store.getNode(node.membership.parentId) : undefined;
+  return parent?.container?.strategyId === 'stack'
+    ? {
+        role: 'tabpanel',
+        id: `xt-panel-${node.id}`,
+        'aria-labelledby': `xt-tab-${node.id}`,
+        tabIndex: 0,
+      }
+    : {};
+}
+
+function TreePane({ node }: { node: Node }) {
+  const panel = useTabPanel(node);
+  const share = shareLabel(node.membership?.placement?.share);
+  return (
+    <div className={withMetaClass('xt-pane', node)} {...panel}>
+      <header className="xt-pane__title" data-testid={`xt-pane-${node.id}`} data-windease-handle>
+        {String(node.meta?.title ?? node.id)}
+      </header>
+      <p className="xt-pane__size">
+        {share === undefined ? 'no placement.share' : `placement.share ${share}`}
+      </p>
+    </div>
+  );
+}
+
+function TreeGroup({ node }: { node: Node }) {
+  const panel = useTabPanel(node);
+  const [tabHost, setTabHost] = useState<HTMLDivElement | null>(null);
+  const cfg = node.container?.config as
+    | { tabs?: string; headerSize?: number; tabSize?: number }
+    | undefined;
+  if (node.container?.strategyId !== 'stack') {
     const axis = (node.container?.config as { axis?: string } | undefined)?.axis ?? 'x';
     return (
       <div
         className={withMetaClass(`xt-split xt-split--${axis}`, node)}
         data-testid={`xt-group-${node.id}`}
+        {...panel}
       >
         <Container parentId={node.id} chrome={chrome} affordances className="xt-fill" />
       </div>
     );
-  },
-  panel: ({ node }) => {
-    const share = shareLabel(node.membership?.placement?.share);
-    return (
-      <div className={withMetaClass('xt-pane', node)}>
-        <header className="xt-pane__title" data-testid={`xt-pane-${node.id}`} data-windease-handle>
-          {String(node.meta?.title ?? node.id)}
-        </header>
-        <p className="xt-pane__size">
-          {share === undefined ? 'no placement.share' : `placement.share ${share}`}
-        </p>
-      </div>
-    );
-  },
+  }
+  return (
+    <div className={withMetaClass('xt-stack', node)} data-testid={`xt-group-${node.id}`} {...panel}>
+      <div ref={setTabHost} />
+      <Container
+        parentId={node.id}
+        chrome={chrome}
+        className="xt-fill"
+        overlay={() =>
+          tabHost
+            ? createPortal(
+                <TabStrip
+                  id={node.id}
+                  stacked={cfg?.tabs === 'stacked'}
+                  headerSize={cfg?.headerSize ?? 20}
+                  tabSize={cfg?.tabSize ?? cfg?.headerSize ?? 20}
+                />,
+                tabHost,
+              )
+            : null
+        }
+      />
+    </div>
+  );
+}
+
+const chrome: ChromeMap = {
+  group: ({ node }) => <TreeGroup node={node} />,
+  panel: ({ node }) => <TreePane node={node} />,
 };
 
 function TreeProperties({
@@ -207,14 +243,21 @@ function Tree({ preset }: { preset: Preset }) {
           </div>
           <TreeProperties preset={preset} frameRef={frameRef} savedWorkspace={savedWorkspace} />
           <div className="xt-prose">
-            <p>
-              Drag a pane into a container of another kind: a horizontal split into a vertical one,
-              or a split into a tab stack. A tab stack shows the pane it receives and fills its body
-              with it. The pane keeps the <code>placement.share</code> it was saved with, which
-              names its axis, so in a split on the other axis a share of a width is not read as a
-              height. A pane with no share for the split's axis, like one saved as a tab, gets what
-              the shares leave, or the mean share when they leave less than that.
-            </p>
+            {savedWorkspace ? (
+              <p>
+                Scroll across the saved workspace to reach the price ladders and order tickets. Drag
+                a pane by its title to reorder it within its group.
+              </p>
+            ) : (
+              <p>
+                Drag a pane into a container of another kind: a horizontal split into a vertical
+                one, or a split into a tab stack. A tab stack shows the pane it receives and fills
+                its body with it. The pane keeps the <code>placement.share</code> it was saved with,
+                which names its axis, so in a split on the other axis a share of a width is not read
+                as a height. A pane with no share for the split's axis, like one saved as a tab,
+                gets what the shares leave, or the mean share when they leave less than that.
+              </p>
+            )}
           </div>
         </DragProvider>
       </StrategyRegistryProvider>

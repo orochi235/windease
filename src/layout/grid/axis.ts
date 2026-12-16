@@ -47,9 +47,12 @@ export interface Axis {
   gap: number;
   /** Internal boundaries of collapsed spans, which retain their base gap. */
   fixedGaps?: ReadonlySet<number>;
+  /** Tracks held at zero that consume no gap. */
+  shut?: readonly boolean[];
   start(i: number): number;
   size(i: number): number;
-  /** The length of `n` tracks from `i`, the gaps between them included. */
+  /** The outer edges and length of the requested span, including its gaps. */
+  bounds(i: number, n: number): { start: number; end: number };
   length(i: number, n: number): number;
   /** Set on an untracked axis, whose cells are all one size. */
   uniform?: { size: number; stride: number };
@@ -64,12 +67,21 @@ export function uniformAxis(
 ): Axis {
   const between = gap + extra;
   const stride = size + between;
+  const start = (i: number) => origin + i * stride;
+  const bounds = (i: number, n: number) => {
+    const first = start(i);
+    if (n < 1) return { start: first, end: first };
+    const last = start(i + n - 1);
+    return { start: Math.min(first, last), end: Math.max(first, last) + size };
+  };
   return {
     count,
     gap: between,
-    start: (i) => origin + i * stride,
+    start,
     size: () => size,
-    length: (_i, n) => n * size + (n - 1) * between,
+    bounds,
+    length: (_i, n) =>
+      n < 1 ? 0 : stride < 0 ? size - (n - 1) * stride : n * size + (n - 1) * between,
     uniform: { size, stride },
   };
 }
@@ -85,19 +97,39 @@ export function listedAxis(
 ): Axis {
   const between = gap + extra;
   const starts = new Array<number>(sizes.length + 1);
+  const lastOpen = shut ? shut.lastIndexOf(false) : sizes.length - 1;
   starts[0] = origin;
   for (let i = 0; i < sizes.length; i++) {
-    const nextGap = shut?.[i] ? 0 : fixedGaps?.has(i) ? gap : between;
-    starts[i + 1] = (starts[i] as number) + (sizes[i] as number) + nextGap;
+    const nextGap = shut?.[i] || i >= lastOpen ? 0 : fixedGaps?.has(i) ? gap : between;
+    starts[i + 1] = starts[i]! + sizes[i]! + nextGap;
   }
-  const end = (i: number) => (starts[i] as number) + (sizes[i] as number);
+  const start = (i: number) => starts[Math.min(i, sizes.length)]!;
+  const edge = (i: number) => starts[i]! + sizes[i]!;
+  const bounds = (i: number, n: number) => {
+    let from = start(i);
+    const last = Math.min(i + n, sizes.length) - 1;
+    if (last < i) return { start: from, end: from };
+    let end = edge(last);
+    if (gap < 0 || between < 0) {
+      for (let k = i; k <= last; k++) {
+        from = Math.min(from, start(k));
+        end = Math.max(end, edge(k));
+      }
+    }
+    return { start: from, end };
+  };
   return {
     count: sizes.length,
     gap: between,
+    ...(shut ? { shut } : {}),
     ...(fixedGaps?.size ? { fixedGaps } : {}),
-    start: (i) => starts[Math.min(i, sizes.length)] as number,
-    size: (i) => sizes[i] as number,
-    length: (i, n) => (n < 1 ? 0 : end(Math.min(i + n, sizes.length) - 1) - (starts[i] as number)),
+    start,
+    size: (i) => sizes[i]!,
+    bounds,
+    length: (i, n) => {
+      const { start, end } = bounds(i, n);
+      return end - start;
+    },
   };
 }
 
@@ -106,16 +138,22 @@ export function listedAxis(
  * undefined for a track some open child still needs. A child spanning several
  * such tracks splits its extent across them.
  */
+export interface HeldTracks {
+  sizes: (number | undefined)[];
+  shut: boolean[];
+}
+
 export function heldTracks(
   items: LayoutItem[],
   cells: Map<string, ReservedCell>,
   axis: 'cols' | 'rows',
   count: number,
   gap: number,
-): (number | undefined)[] | undefined {
+): HeldTracks | undefined {
   if (!items.some((it) => it.collapse !== undefined)) return undefined;
   const held = new Array<number | undefined>(count).fill(undefined);
   const open = new Array<boolean>(count).fill(false);
+  const retainsGap = new Set<number>();
   for (const item of items) {
     const cell = cells.get(item.id);
     if (!cell) continue;
@@ -128,13 +166,16 @@ export function heldTracks(
         const space = extent - gap * (n - 1);
         // Where an extent cannot even hold its internal gaps, collapse the
         // preceding tracks completely rather than widening the requested rail.
-        const share = space > 0 ? space / n : k === from + n - 1 ? extent : 0;
+        const share = space >= 0 ? space / n : k === from + n - 1 ? extent : 0;
+        if (space === 0 && n > 1 && gap > 0) retainsGap.add(k);
         held[k] = Math.max(held[k] ?? 0, share);
       } else open[k] = true;
     }
   }
   for (let k = 0; k < count; k++) if (open[k]) held[k] = undefined;
-  return held.some((v) => v !== undefined) ? held : undefined;
+  return held.some((v) => v !== undefined)
+    ? { sizes: held, shut: held.map((size, i) => size === 0 && !retainsGap.has(i)) }
+    : undefined;
 }
 
 /** Whether any track inside a pane’s span is held by its collapse policy. */
@@ -179,23 +220,25 @@ export function heldSpanGaps(
   return fixed.size > 0 ? fixed : undefined;
 }
 
-/** listedAxis draws a gap after each track that is open and not last. */
+/** Number of gaps eligible to grow after the occupied tracks are aligned. */
 export function activeGaps(
   count: number,
   held?: readonly (number | undefined)[],
   fixed?: ReadonlySet<number>,
+  shut?: readonly boolean[],
 ): number {
-  let gaps = Math.max(0, count - 1);
-  if (held || fixed) {
-    for (let i = 0; i < count - 1; i++) if (held?.[i] === 0 || fixed?.has(i)) gaps--;
-  }
+  const closed = (i: number) => (shut ? shut[i] === true : held?.[i] === 0);
+  let last = count - 1;
+  while (last >= 0 && closed(last)) last--;
+  let gaps = Math.max(0, last);
+  for (let i = 0; i < last; i++) if (closed(i) || fixed?.has(i)) gaps--;
   return gaps;
 }
 
 /** An axis whose `held` tracks sit at their extent and whose others split the
  *  room that leaves, as their own tracks say or evenly. */
 export function heldAxis(
-  held: (number | undefined)[],
+  held: HeldTracks,
   tracks: Track[] | undefined,
   fixed: number | undefined,
   usable: number,
@@ -205,11 +248,11 @@ export function heldAxis(
   extra: number,
   fixedGaps?: ReadonlySet<number>,
 ): Axis {
-  const shut = held.map((v) => v === 0);
-  const sized = held.map((v, i) =>
+  const { sizes, shut } = held;
+  const sized = sizes.map((v, i) =>
     v !== undefined ? { px: v } : (tracks?.[i] ?? implicitTrack(fixed)),
   );
-  const gaps = activeGaps(held.length, held);
+  const gaps = activeGaps(sizes.length, sizes, undefined, shut);
   return listedAxis(
     trackSizes(sized, usable, gap, floor, gaps),
     gap,

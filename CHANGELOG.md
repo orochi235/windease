@@ -30,6 +30,8 @@ section below.
 
 ### Fixed
 
+- Floating panes can drop into a grid wrapper with strict cell fitting.
+  A strategy's `cellAt` can return `null` to fall through to ordinary insertion.
 - Each tilted grid divider has one keyboard tab stop across its visual row segments.
   Custom affordance renderers receive their segment’s `tabStop` flag.
 - Where two drop targets at the same depth overlap, such as two container

@@ -207,6 +207,18 @@ test.describe('iPhone dock (fixed icon cells, spaced evenly)', () => {
     return { boxes, between, left, right };
   }
 
+  test('reorders the home screen by the icon under the pointer in the same row', async ({
+    page,
+  }) => {
+    await pick(page, 'ios-dock', 'ios-app-1');
+    const photos = await settledBox(node(page, 'ios-app-4'));
+    const mail = centerOf(await settledBox(node(page, 'ios-app-1')));
+    await dragMouse(page, mail, { x: photos.x + 4, y: photos.y + photos.h / 2 });
+    await expect
+      .poll(async () => (await order(page, 'ios-page')).slice(0, 4))
+      .toEqual(['ios-app-2', 'ios-app-3', 'ios-app-1', 'ios-app-4']);
+  });
+
   test('shows all three docked apps', async ({ page }) => {
     await pick(page, 'ios-dock', 'ios-app-1');
     await expect(unplaced(page, 'ios-dock')).toHaveText('(none)');
@@ -234,6 +246,8 @@ test.describe('iPhone dock (fixed icon cells, spaced evenly)', () => {
     await dragOnto(page, 'ios-app-1', { frame: 'ios-dock' }, 'ios-dock', 'accept');
 
     await expect.poll(() => order(page, 'ios-dock')).toContain('ios-app-1');
+    await expect(node(page, 'ios-app-1').getByText('Mail', { exact: true })).toBeVisible();
+    await expect(node(page, 'ios-dock-app-1').getByText('Phone', { exact: true })).toBeVisible();
     const ids = ['ios-dock-app-1', 'ios-dock-app-2', 'ios-dock-app-3', 'ios-app-1'];
     await expect
       .poll(async () => {
@@ -437,24 +451,32 @@ test('Windows Snap keeps its tall-left zone and readable title', async ({ page }
 });
 
 test.describe('Grafana dashboard (24 columns)', () => {
-  test('a title drag targets an occupied column and displaces its panel', async ({ page }) => {
-    await pick(page, 'grafana-node-exporter', 'cpu-busy');
-    const title = node(page, 'cpu-busy').getByText('CPU Busy');
-    const from = centerOf(await settledBox(title));
-    const occupied = await settledBox(node(page, 'sys-load'));
-    const to = { x: occupied.x + 4, y: occupied.y + 4 };
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move(to.x, to.y, { steps: 14 });
-    await expect(frame(page, 'dashboard')).toHaveClass(/xg-frame--accept/);
-    await page.mouse.up();
-    await expect
-      .poll(async () => (await boxOf(node(page, 'cpu-busy'))).x)
-      .toBeCloseTo(occupied.x, 0);
-    await expect
-      .poll(async () => (await boxOf(node(page, 'sys-load'))).y)
-      .toBeGreaterThan(occupied.y);
-  });
+  for (const [row, offset] of [
+    ['first', 4],
+    ['second', 42],
+  ] as const) {
+    test(`a title drag on the ${row} row of a spanning panel displaces it`, async ({ page }) => {
+      await pick(page, 'grafana-node-exporter', 'cpu-busy');
+      const title = node(page, 'cpu-busy').getByText('CPU Busy');
+      const from = centerOf(await settledBox(title));
+      const occupied = await settledBox(node(page, 'sys-load'));
+      const to = { x: occupied.x + 4, y: occupied.y + offset };
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 14 });
+      await expect(frame(page, 'dashboard')).toHaveClass(/xg-frame--accept/);
+      await page.mouse.up();
+      await expect
+        .poll(async () => (await boxOf(node(page, 'cpu-busy'))).x)
+        .toBeCloseTo(occupied.x, 0);
+      await expect
+        .poll(async () => (await boxOf(node(page, 'cpu-busy'))).y)
+        .toBeCloseTo(occupied.y, 0);
+      await expect
+        .poll(async () => (await boxOf(node(page, 'sys-load'))).y)
+        .toBeGreaterThan(occupied.y);
+    });
+  }
 
   test('shows a readable row title with the span annotation hidden', async ({ page }) => {
     await pick(page, 'grafana-node-exporter', 'row-quick');

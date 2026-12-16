@@ -66,6 +66,61 @@
    "at": "2026-12-15T05:32:56.624Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.40484850000000006,
+   "minutes": 2.939916666666667,
+   "at": "2026-12-16T01:40:55.071Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.37605120000000003,
+   "minutes": 2.242,
+   "at": "2026-12-16T01:43:10.962Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4215659,
+   "minutes": 2.809683333333333,
+   "at": "2026-12-16T01:46:00.481Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4331992,
+   "minutes": 2.7708166666666667,
+   "at": "2026-12-16T01:48:48.007Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.4554807,
+   "minutes": 2.6718166666666665,
+   "at": "2026-12-16T01:51:29.816Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -322,13 +377,20 @@
    "severity": "medium",
    "scenario": "In a three-column resizable grid, place an open panel at column zero and a collapsed empty container at column two. The open panel can expand into column one without touching the held track, but its span seam disappears because any held column suppresses all horizontal span seams.",
    "fix": [
-    "src/layout/grid.ts"
+    "src/layout/grid.ts",
+    "src/layout/grid/resize.ts"
    ],
    "size": "design",
    "cause": "nonuniform collapse geometry disables resize for the whole axis",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   },
    "carried": {
     "area": "layout.grid",
     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
@@ -337,7 +399,8 @@
      1,
      3
     ]
-   }
+   },
+   "firstOccasion": 9
   },
   {
    "id": "D11",
@@ -1112,6 +1175,514 @@
      5
     ]
    }
+  },
+  {
+   "id": "D44",
+   "claim": "In a compact grid at the item cap, a flowing pin is discarded so an unpinned explicit cell can take the last slot",
+   "where": "src/layout/grid/cells.ts:98 (reserveCells)",
+   "severity": "medium",
+   "scenario": "With `cols: 2, maxItems: 1, compact: 'up'`, give one child a pin and no cell and give another child cell (1,0). Both have room, but the unpinned child uses the entire count budget in the compact pass and the pinned child goes unplaced. Pinned children should have first claim on the count budget, as they do without compaction.",
+   "size": "function",
+   "cause": "compact pin priority only sorts explicitly celled children",
+   "confidence": "sure",
+   "recurs": "D23",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   },
+   "fix": [
+    "src/layout/grid/cells.ts"
+   ]
+  },
+  {
+   "id": "D45",
+   "claim": "The capacity check rejects a free cell when existing spans already overlap, because the overlapping area is counted twice",
+   "where": "src/layout/grid/dims.ts:78 (requestedArea)",
+   "severity": "medium",
+   "scenario": "In a `cols: 3, maxRows: 1` grid, A starts in column 0 and spans two columns. B starts in column 1 and is already unplaced because it overlaps A. Drop a one-column child in column 2. The target cell and final packing both have room, but acceptance counts B's cell as well as A's span and the arrival, gets four against capacity three, and refuses the drop.",
+   "size": "design",
+   "cause": "capacity sums overlapping footprints when their origins differ",
+   "confidence": "sure",
+   "recurs": "D41",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8,
+     10
+    ]
+   },
+   "fix": [
+    "src/layout/grid/dims.ts"
+   ]
+  },
+  {
+   "id": "D46",
+   "claim": "The GridConfig docs promise a conflict error for a cap that is intentionally ignored",
+   "where": "src/layout/grid/config.ts:5 (GridConfig)",
+   "severity": "low",
+   "scenario": "A caller supplies `cols: 3, maxCols: 4, maxItems: 6`. The comments say combining maxCols with maxItems throws, but the fixed column count makes maxCols inactive and both layout and acceptance succeed. The configuration tests explicitly require that behavior, so the option comments should qualify the exclusivity rule to cover active maximums.",
+   "size": "line",
+   "cause": "option comments omit the inactive-cap exception",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "src/layout/grid/config.ts"
+   ]
+  },
+  {
+   "id": "D47",
+   "claim": "With overlapping rows, overflow and alignment use the final row's edge instead of the furthest edge",
+   "where": "src/layout/grid/geometry.ts:123 (gridGeometry)",
+   "severity": "medium",
+   "scenario": "Transpose the overlapping-column case from overflow.test.ts. Use two children, `cols: 1, tracks: { rows: [100, 30] }, gap: -60` and an 80px-tall viewport. The second row starts at y=40 and ends at 70, while the first ends at 100. The grid reports no vertical overflow. With `overflowMode: 'unplaced'` it also leaves the protruding child placed. With `align: 'end'` the first row moves down and ends at 110. The bottommost occupied edge should govern all three decisions.",
+   "size": "function",
+   "cause": "row fit and overflow use the final track's trailing edge",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   },
+   "fix": [
+    "src/layout/grid/geometry.ts"
+   ]
+  },
+  {
+   "id": "D48",
+   "claim": "Space-between justification leaves unused space after overlapping columns",
+   "where": "src/layout/grid/geometry.ts:213 (gridGeometry)",
+   "severity": "low",
+   "scenario": "Put a child in each column with `tracks: { cols: [100, 30] }, gap: -60, justify: 'between'` in a 130px-wide box. The last column's original right edge is 70, but the first reaches 100. The code adds 30px to the gap and the last column still ends at 100. Between justification promises to put the leftover space between columns, which would move the last column's right edge to 130.",
+   "size": "function",
+   "cause": "spreading assumes every added gap extends the occupied edge by the same amount",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Fitting fixed-width columns can give an infinite column count when the overlap is complete",
+   "where": "src/layout/grid/dims.ts:35 (fitCols)",
+   "severity": "medium",
+   "scenario": "Set fixed 60px cells with `cell: { w: 60 }, gap: -60` in a 300px-wide grid to fully overlap the cells. Negative gaps already support overlap in the grid. The stride is zero, so auto fitting produces Infinity, and reserving even the first child reaches an infinite typed-array allocation in CellPacker. The zero-stride combination needs a finite tiling or a configuration error before packing.",
+   "size": "function",
+   "cause": "fixed-width fitting divides by an unchecked stride",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8,
+     9,
+     10
+    ]
+   },
+   "fix": [
+    "src/layout/grid/dims.ts",
+    "src/layout/grid/tiling.ts"
+   ]
+  },
+  {
+   "id": "D50",
+   "claim": "An invalid grid config is silently accepted until the first child appears",
+   "where": "src/layout/grid/layout.ts:46 (layoutGrid)",
+   "severity": "low",
+   "scenario": "Mount an empty grid with `maxItems: 4, maxRows: 2`. Layout returns an empty result without checking the options, but laying out the first child throws invalid-grid-config and canAccept throws even on an empty items list. The documented exclusive-cap rule should be enforced independently of child count.",
+   "size": "line",
+   "cause": "empty layout bypasses dimension validation",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   },
+   "fix": [
+    "src/layout/grid/layout.ts"
+   ]
+  },
+  {
+   "id": "D51",
+   "claim": "A fixed row count sizes the columns from children that maxItems already excludes",
+   "where": "src/layout/grid/dims.ts:181 (resolveDims)",
+   "severity": "medium",
+   "scenario": "Lay out eight ordinary children with `rows: 1, maxItems: 2` in an 800px-wide grid. Width follows the area requested by all eight children, so the two admitted children are 100px wide and six columns are permanently empty. Changing the number of already unplaced children changes the widths of the two visible panes. Auto-sizing for the fixed row count should use the admitted demand.",
+   "size": "function",
+   "cause": "fixed-row dimension estimation does not apply the item cap",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "A direct reorder preview leaves the source child at its old index",
+   "where": "src/layout/grid/drop.ts:26 (projectGridDrop)",
+   "severity": "medium",
+   "scenario": "Call the public grid layout with current children [A, B, C] and `preview: { insertId: 'A', insertIndex: 2, reorder: true, cursor: { x: 250, y: 10 } }`. Layout reports a preview but draws [A, B, C]. The documented layout preview should draw [B, C, A], which is also what the fast preview path draws from the same current children.",
+   "fix": [
+    "src/layout/grid/strategy.ts",
+    "src/layout-types.ts",
+    "src/layout/grid/drop.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "a present source is treated as already spliced without an input flag distinguishing the two cases",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "A collapsed span loses its requested extent when that extent equals the sum of the gaps it crosses",
+   "where": "src/layout/grid/axis.ts:131 (heldTracks)",
+   "severity": "low",
+   "scenario": "A collapsed panel spanning two columns is alone in those columns and requests a 12px rail in a grid with a 12px gap. The equality case puts 12px in the trailing track and shuts the preceding track, unlike a 13px rail which keeps the gap. With an overlapping collapsed single-column panel holding the preceding track at 5px on a different row, the gap reappears and the first rail becomes 29px, versus 17.5px with a 13px request.",
+   "fix": [
+    "src/layout/grid/axis.ts"
+   ],
+   "size": "design",
+   "cause": "a collapsed span’s gap suppression depends on other rails’ track maxima",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "maxItems bypasses the grid's smaller bounded cell capacity, so the capacity check accepts drops that do not fit",
+   "where": "src/layout/grid/dims.ts:188 (fitsCapacity)",
+   "severity": "medium",
+   "scenario": "A one-row grid configured with tracks.cols: [100, 100], rows: 1, and maxItems: 5 already contains two one-cell panels. A third panel passes canAccept because three is below five, and the layout leaves one panel unplaced because the grid has just two cells. Both types of capacity should be enforced when both apply.",
+   "fix": [
+    "src/layout/grid/dims.ts"
+   ],
+   "size": "line",
+   "cause": "the maxItems branch returns before checking the bounded cell area",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Compact displacement can place the displaced child below the occupied cell the pointer selected",
+   "where": "src/layout/grid/cells.ts:180 (compactCells)",
+   "severity": "medium",
+   "scenario": "In a one-column compact grid with drop.cell: 'displace', two panels both have stored row 0 and settle at visual rows 0 and 1. Dropping a third panel on visual row 1 assigns it stored row 1 and a higher drop priority. Both stored-row-0 panels still sort first, so the third lands in row 2 and never displaces the panel under the pointer.",
+   "fix": [
+    "src/layout/grid/cells.ts",
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "drop priority breaks ties in stored rows while the pointer selects a visual row",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "An explicit span that was already rejected still counts toward requested area and blocks a drop into a free cell",
+   "where": "src/layout/grid/dims.ts:96 (requestedArea)",
+   "severity": "medium",
+   "scenario": "In a three-column grid capped at one row, the first panel claims columns 0 and 1. A second panel starts at column 1 and requests two columns, so packing already leaves it unplaced. An incoming one-cell panel would fit column 2, but canAccept counts both overlapping spans and rejects the new panel on an area of five against three.",
+   "fix": [
+    "src/layout/grid/dims.ts"
+   ],
+   "size": "design",
+   "cause": "capacity deduplication recognizes only identical explicit origins",
+   "confidence": "sure",
+   "recurs": "D41",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "A span's extent can come out narrower than an overlapping column it covers",
+   "where": "src/layout/grid/axis.ts:100 (listedAxis)",
+   "severity": "medium",
+   "scenario": "One panel spans two pixel columns [100, 30] with gap: -60. The second column starts at 40px and ends at 70px, within the first column's 100px extent. The panel is drawn only 70px wide, so an 80px viewport also misses the overflow for the full span. The span should cover the full 100px extent of its columns.",
+   "fix": [
+    "src/layout/grid/axis.ts",
+    "src/layout/grid/layout.ts"
+   ],
+   "size": "design",
+   "cause": "span length uses the last track's edge even when a preceding track extends further",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Fit orientation chooses the wrong column count when ordinary tiles span more than one cell",
+   "where": "src/layout/grid/dims.ts:165 (resolveDims)",
+   "severity": "medium",
+   "scenario": "Auto-fit four flowing panes, each with `span: { rows: 2 }`, in a 300×600 viewport. The score treats them as four unit cells and picks one column on a tie with two. Actual packing then makes eight 75px-high rows. Two columns would make four 150px-high rows and square 150×150 cells, the better fit promised by the option.",
+   "fix": [
+    "src/layout/grid/dims.ts",
+    "src/layout/grid/tiling.ts"
+   ],
+   "size": "design",
+   "cause": "fit scores unit-item rows before packing spans",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Negative gaps can place panes past the leading edge of the viewport, and no overflow is reported",
+   "where": "src/layout/grid/layout.ts:133 (layoutGrid)",
+   "severity": "medium",
+   "scenario": "Lay out two children with `tracks: { cols: [30, 100] }, gap: -60` in a 100px-wide viewport. The second starts at x=-30 and ends at x=70. The result omits overflow, so a host relying on that result has no indication that 30px is clipped off the left. The overflow contract has a `left` field for this case. The same problem affects `top` for rows.",
+   "fix": [
+    "src/layout/grid/geometry.ts",
+    "src/layout/grid/layout.ts"
+   ],
+   "size": "function",
+   "cause": "overflow only measures trailing edges",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "A span resize handle is advertised even when dispatch refuses every step it could take",
+   "where": "src/layout/grid/layout.ts:86 (layoutGrid)",
+   "severity": "low",
+   "scenario": "Use `cols: 2, cell: { w: 60 }, gap: -60, resizable: true` and a tile with a two-column span. Layout advertises a horizontal handle with a minimum span of one. A keyboard step toward that minimum does nothing because dispatch rejects a zero stride before checking whether the event even carries a pointer. The advertised keyboard action should change the span.",
+   "fix": [
+    "src/layout/grid/layout.ts",
+    "src/layout/grid/resize.ts"
+   ],
+   "size": "function",
+   "cause": "affordance bounds omit the dispatch stride guard",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "A zero-height final row still takes a gap's worth of space from the open rows",
+   "where": "src/layout/grid/axis.ts:89 (listedAxis)",
+   "severity": "medium",
+   "scenario": "In a one-column, 100px-tall grid with a 10px gap, put one open pane above a child collapsed to zero. The open pane gets only 90px because the gap after it is still charged, even though there is no visible row below it. When the open pane has a 100px minimum in scroll mode, the stray gap even reports 10px of overflow. A fully closed final track should release its adjoining gap.",
+   "fix": [
+    "src/layout/grid/axis.ts",
+    "src/layout/grid/geometry.ts"
+   ],
+   "size": "function",
+   "cause": "gap accounting only tests the track before each gap",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "Without compacting, an explicit pin gets priority over an earlier flowed pin",
+   "where": "src/layout/grid/cells.ts:117 (reserveCells)",
+   "severity": "medium",
+   "scenario": "In a two-column grid with maxItems: 1, pin the first child at index 0 and leave it in flow. Pin the second at index 1 and set its cell to (1, 0). The explicit pass admits the second child before trying the first. The first pin should keep the slot, matching the child-order tiebreak for excess pins.",
+   "size": "function",
+   "cause": "count admission puts explicit reservations ahead of equally prioritized flow",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "In a row-bounded grid, a span clipped at the bottom forces columns that are not needed",
+   "where": "src/layout/grid/dims.ts:181 (resolveDims)",
+   "severity": "medium",
+   "scenario": "Set rows: 3 and leave columns automatic. Place one pane explicitly at (0, 2) with span.rows: 3 and add one flowing pane. Both fit in one column because the explicit span is clipped to one row. The sizing pass charges all three rows for the explicit pane, creates two columns, and draws both panes at half the available width.",
+   "size": "line",
+   "cause": "dimension estimation skips the clipping used during explicit reservation",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "A single collapse candidate can make a sparse grid trim its rows one at a time, which takes quadratic time",
+   "where": "src/layout/grid/geometry.ts:130 (gridGeometry)",
+   "severity": "medium",
+   "scenario": "Use a 240px-high grid with `{ cols: 1, cell: { h: 24 }, overflowMode: 'unplaced' }`, an empty container collapsed to a 24px rail in row 0, and a widget explicitly assigned to row 10000 of a sparse sheet. Even though most rows are empty, fitting the grid walks down from row 10001 one row at a time and allocates and traverses arrays proportional to each candidate row count. A layout can stall while deciding that the widget is off the sheet's visible portion.",
+   "size": "design",
+   "cause": "linear prefix search rebuilds full track arrays for every candidate",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1190,7 +1761,7 @@
   "lines": 1386
  },
  "lines": 987,
- "reviewAt": "f360fa51c9b75f5abb70960502ab68a2c1f8efa2",
+ "reviewAt": "383f94f39678933929e2691019dedce61472e220",
  "fixMoves": [
   {
    "run": 70,
@@ -1205,6 +1776,13 @@
    "from": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
    "to": "f360fa51c9b75f5abb70960502ab68a2c1f8efa2",
    "changed": true
+  },
+  {
+   "run": 197,
+   "after": 5,
+   "from": "f360fa51c9b75f5abb70960502ab68a2c1f8efa2",
+   "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1216,6 +1794,14 @@
    "from": "088f76e6989076b6db8f9b9e749fa9f8e6fad05e",
    "to": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
    "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 5,
+   "from": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "to": "383f94f39678933929e2691019dedce61472e220",
+   "kept": 0.987
   }
  ]
 }

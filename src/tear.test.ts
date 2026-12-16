@@ -16,6 +16,7 @@ import {
   stackStrategy,
   stripStrategy,
 } from './index.js';
+import { pageStrategy } from './layout/page.js';
 import {
   containerStateFor,
   dockNode,
@@ -806,25 +807,138 @@ describe('float and dock planning across synchronous edits', () => {
     },
   };
 
-  it.each(['measurement', 'begin listener'] as const)('seeds a fresh release from %s', (source) => {
+  it.each(['measurement', 'begin placement', 'begin measurement'] as const)(
+    'seeds a fresh release from %s',
+    (source) => {
+      const s = makeStore('custom');
+      s.moveNode(a, ROOT);
+      s.moveNode(b, ROOT);
+      s.setHints(b, { sizing: { w: 'content' }, preferredSize: { w: 60, h: 40 } });
+      const host = new ContainerHost(s, ROOT, new Map([['custom', custom]]));
+      if (source === 'measurement') host.setNaturalSize(b, { w: 200, h: 40 });
+      else if (source === 'begin placement') {
+        s.patchPlacement(b, { x: 100 });
+        s.events.on('transaction.begin', ({ label }) => {
+          if (label === 'dockNode') s.patchPlacement(b, { x: 200 });
+        });
+      } else {
+        host.setNaturalSize(b, { w: 60, h: 40 });
+        s.events.on('transaction.begin', ({ label }) => {
+          if (label === 'dockNode') host.setNaturalSize(b, { w: 200, h: 40 });
+        });
+      }
+      expect(s.getContainerState(ROOT)).toBeUndefined();
+      dockNode(s, a, STACK, { from: custom });
+
+      expect(s.getContainerState(ROOT)).toEqual({ [STACK]: 0, [b]: 200 });
+      expect(s.getParentTruth(a)?.id).toBe(STACK);
+      host.destroy();
+    },
+  );
+
+  it('uses the destination host’s measured natural size during imperative float', () => {
     const s = makeStore('custom');
+    s.setHints(STACK, { sizing: { w: 'content' } });
+    const strategy: LayoutStrategy<unknown> = {
+      ...custom,
+      float: {
+        keys: ['x'],
+        place({ state }) {
+          return { placement: { x: (state as Record<string, number>)[STACK] } };
+        },
+      },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy]]));
+    host.setNaturalSize(STACK, { w: 210, h: 40 });
+
+    floatNode(s, strategy, a, ROOT, { at: { x: 0, y: 0 } });
+
+    expect(s.getPlacement(a).x).toBe(210);
+    host.destroy();
+  });
+
+  it('replans an unseeded float release when a source resident changes at begin', () => {
+    const s = makeStore('custom');
+    const destination = id('destination');
+    s.registerNode(
+      createNode({
+        id: destination,
+        kind: 'zone',
+        container: { strategyId: 'desktop', config: {} },
+      }),
+    );
     s.moveNode(a, ROOT);
     s.moveNode(b, ROOT);
-    s.setHints(b, { sizing: { w: 'content' }, preferredSize: { w: 60, h: 40 } });
-    const host = new ContainerHost(s, ROOT, new Map([['custom', custom]]));
-    if (source === 'measurement') host.setNaturalSize(b, { w: 200, h: 40 });
-    else {
-      s.patchPlacement(b, { x: 100 });
-      s.events.on('transaction.begin', ({ label }) => {
-        if (label === 'dockNode') s.patchPlacement(b, { x: 200 });
-      });
-    }
-    expect(s.getContainerState(ROOT)).toBeUndefined();
-    dockNode(s, a, STACK, { from: custom });
+    s.patchPlacement(b, { x: 100 });
+    s.events.on('transaction.begin', ({ label }) => {
+      if (label === 'floatNode') s.patchPlacement(b, { x: 200 });
+    });
+
+    floatNode(s, desktop as never, a, destination, { at: { x: 0, y: 0 }, from: custom });
 
     expect(s.getContainerState(ROOT)).toEqual({ [STACK]: 0, [b]: 200 });
-    expect(s.getParentTruth(a)?.id).toBe(STACK);
-    host.destroy();
+  });
+
+  it.each([undefined, { w: 240, h: 160 }])(
+    'saves the size supplied while releasing for the next dock (initial size: %j)',
+    (initial) => {
+      const s = makeStore('desktop');
+      const resized = { w: 320, h: 200 };
+      if (initial) s.patchPlacement(a, { size: initial });
+      const off = s.events.on('node.transitioned', ({ id, machine, to }) => {
+        if (id === a && machine === 'transit' && to === 'releasing')
+          s.patchPlacement(a, { size: resized });
+      });
+      const size = { w: 280, h: 180 };
+
+      floatNode(s, desktop as never, a, ROOT, { at: { x: 0, y: 0 }, size });
+
+      expect(s.getPlacement(a).size).toBeUndefined();
+      expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual(size);
+      off();
+      dockNode(s, a, STACK, { from: desktop as never });
+      expect(s.getPlacement(a).size).toEqual(resized);
+    },
+  );
+
+  it('finishes the same-parent float when a reorder listener attempts a nested move', () => {
+    const s = makeStore();
+    s.moveNode(a, ROOT, 0);
+    const failures: unknown[] = [];
+    s.events.on('node.reordered', ({ id }) => {
+      if (id !== a) return;
+      try {
+        s.moveNode(a, STACK);
+      } catch (error) {
+        failures.push(error);
+      }
+    });
+
+    floatNode(s, floating as never, a, ROOT, {
+      at: { x: 100, y: 20 },
+      size: { w: 300, h: 200 },
+    });
+
+    expect(failures).toEqual([expect.objectContaining({ code: 'structural-reentrancy' })]);
+    expect(s.getParentTruth(a)?.id).toBe(ROOT);
+    expect(s.getContainerState(ROOT)).toMatchObject({ at: { [a]: { x: 100, y: 20 } } });
+    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual({ w: 300, h: 200 });
+  });
+
+  it('uses the live page count when a releasing listener updates the pager', () => {
+    const s = makeStore('page(desktop)');
+    const strategy = pageStrategy(desktop);
+    s.updateContainerConfig(ROOT, { pages: 3 });
+    s.setContainerState(ROOT, { page: 2, inner: undefined });
+    s.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === a && machine === 'transit' && to === 'releasing') {
+        s.updateContainerConfig(ROOT, { pages: 1 });
+      }
+    });
+
+    floatNode(s, strategy, a, ROOT, { at: { x: 100, y: 20 } });
+
+    expect(s.getPlacement(a).page).toBe(0);
   });
 
   it('leaves the new host registered when an old cleanup is reused', () => {
@@ -908,6 +1022,82 @@ describe('float and dock planning across synchronous edits', () => {
     },
   );
 
+  it('reads the live top bar offset when floating into a pager', () => {
+    const s = makeStore('page(desktop)');
+    const strategy = pageStrategy(desktop);
+    s.updateContainerConfig(ROOT, { pages: 3, bar: 20, barSide: 'top' });
+    s.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === a && machine === 'transit' && to === 'releasing') {
+        s.updateContainerConfig(ROOT, { bar: 40 });
+      }
+    });
+
+    floatNode(s, strategy, a, ROOT, { at: { x: 100, y: 75 }, container: { w: 500, h: 400 } });
+
+    expect(s.getPlacement(a)).toMatchObject({ x: 100, y: 35 });
+  });
+
+  it('keeps a destination state edit triggered by writing the floated pane’s hints', () => {
+    const s = makeStore();
+    floatNode(s, floating as never, b, ROOT, { at: { x: 10, y: 20 } });
+    s.events.on('node.hintsChanged', ({ id }) => {
+      if (id !== a) return;
+      const state = s.getContainerState(ROOT) as FloatingState;
+      s.setContainerState(ROOT, {
+        ...state,
+        at: { ...state.at, [b]: { x: 400, y: 25, anchor: null } },
+      });
+    });
+
+    floatNode(s, floating as never, a, ROOT, {
+      at: { x: 100, y: 20 },
+      size: { w: 300, h: 200 },
+    });
+
+    expect(s.getContainerState(ROOT)).toMatchObject({
+      at: { [a]: { x: 100, y: 20 }, [b]: { x: 400, y: 25 } },
+    });
+  });
+
+  it('normalizes non-record options for float placement and its initial state', () => {
+    const s = makeStore('custom');
+    const seen: unknown[] = [];
+    s.updateContainerConfig(ROOT, [12]);
+    const strategy: LayoutStrategy<unknown> = {
+      ...custom,
+      initialState(_items, options) {
+        seen.push(options);
+        return {};
+      },
+      float: {
+        keys: ['x'],
+        place({ options }) {
+          seen.push(options);
+          return { placement: { x: 12 } };
+        },
+      },
+    };
+
+    floatNode(s, strategy, a, ROOT, { at: { x: 0, y: 0 } });
+
+    expect(seen.length).toBeGreaterThanOrEqual(2);
+    expect(seen).toEqual(seen.map(() => ({})));
+  });
+
+  it('keeps a position set by a claiming observer during docking', () => {
+    const s = makeStore('desktop');
+    floatNode(s, desktop as never, a, ROOT, { at: { x: 5, y: 10 } });
+    s.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === a && machine === 'transit' && to === 'claiming') {
+        s.patchPlacement(a, { x: 30, y: 45 });
+      }
+    });
+
+    dockNode(s, a, STACK, { from: desktop as never });
+
+    expect(s.getPlacement(a)).toEqual({ x: 30, y: 45 });
+  });
+
   it('makes the supplied size visible to the destination land hook', () => {
     const s = makeStore('custom');
     const size = { w: 300, h: 200 };
@@ -958,6 +1148,9 @@ describe('float and dock planning across synchronous edits', () => {
 });
 
 describe('floating replacement metadata', () => {
+  const a = id('a');
+  const b = id('b');
+
   it.each([false, true])('places a new indexed slot for the wrapper (replan: %s)', (replan) => {
     type Point = { x: number; y: number };
     type Slots = Record<string, Point>;
@@ -1003,6 +1196,47 @@ describe('floating replacement metadata', () => {
     expect(s.getPlacement(wrapper).slot).toBe(wrapper);
     expect(s.getContainerState(ROOT)).toEqual({ [wrapper]: point });
     expect(host.layout().placements.get(wrapper)).toMatchObject(point);
+    host.destroy();
+  });
+
+  it('uses a positive preferred width when the wrapped desktop content measures zero', () => {
+    const s = makeStore('desktop');
+    const wrapper = id('wrapper');
+    const host = new ContainerHost(s, ROOT, new Map([['desktop', desktop as never]]));
+    host.setViewport({ w: 700, h: 500 });
+    s.setHints(a, { sizing: { w: 'content', h: 'content' }, preferredSize: { w: 120, h: 80 } });
+    floatNode(s, desktop as never, a, ROOT, { at: { x: 30, y: 20 } });
+    host.setNaturalSize(a, { w: 0, h: 80 });
+
+    s.stackNodes(b, a, { id: wrapper });
+
+    expect(s.getNodeTruth(wrapper)?.hints?.preferredSize).toEqual({ w: 120, h: 80 });
+    expect(host.layout().placements.get(wrapper)).toMatchObject({ w: 120, h: 80 });
+    host.destroy();
+  });
+
+  it('preserves an explicit null reset when registering a float wrapper', () => {
+    const s = makeStore('custom');
+    const wrapper = id('wrapper');
+    const strategy: LayoutStrategy<Record<string, boolean> | null> = {
+      name: 'custom',
+      initialState: () => ({}),
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: [],
+        place: ({ id }) => ({ placement: {}, state: { [id]: true } }),
+        replace: ({ id, state }) => (state === null ? undefined : { ...state, [id]: true }),
+      },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy as never]]));
+    floatNode(s, strategy as never, a, ROOT, { at: { x: 30, y: 20 } });
+    s.events.on('node.registered', ({ id }) => {
+      if (id === wrapper) s.setContainerState(ROOT, null);
+    });
+
+    s.stackNodes(b, a, { id: wrapper });
+
+    expect(s.getContainerState(ROOT)).toBeNull();
     host.destroy();
   });
 

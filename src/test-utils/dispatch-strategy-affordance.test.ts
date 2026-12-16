@@ -1,12 +1,13 @@
 import { expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { LockedError } from '../errors.js';
+import { APPLY_ATOMIC_PLACEMENT } from '../layout/placement-proposal.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from './dispatch-strategy-affordance.js';
 
-it('leaves both panes untouched when a direct seam patch is locked', () => {
+function fixture() {
   const store = new Store();
   const root = asNodeId('root');
   const left = asNodeId('left');
@@ -15,17 +16,14 @@ it('leaves both panes untouched when a direct seam patch is locked', () => {
   for (const id of [left, right]) {
     store.registerNode(createNode({ id, parentId: root, placement: { size: { w: 100 } } }));
   }
-  store.setLock(right, { resize: true });
-  const strategy: LayoutStrategy<void> = {
-    name: 'fixture',
-    layout: () => ({ placements: new Map(), affordances: [] }),
-    dispatchAffordance: () => [
-      { id: left, patch: { size: { w: 120 } } },
-      { id: right, patch: { size: { w: 80 } } },
-    ],
-  };
-
-  expect(() =>
+  const dispatch = (
+    dispatchAffordance: NonNullable<LayoutStrategy<void>['dispatchAffordance']>,
+  ) => {
+    const strategy: LayoutStrategy<void> = {
+      name: 'fixture',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      dispatchAffordance,
+    };
     dispatchStrategyAffordance(strategy, {
       event: { affordanceId: 'resize', kind: 'drag', payload: { dx: 20, dy: 0 } },
       affordance: { id: 'resize', kind: 'resize-x', rect: { x: 100, y: 0, z: 0, w: 4, h: 50 } },
@@ -34,9 +32,66 @@ it('leaves both panes untouched when a direct seam patch is locked', () => {
       container: { w: 200, h: 50 },
       items: [{ id: left }, { id: right }],
       options: {},
-    }),
-  ).toThrow(LockedError);
+    });
+  };
+  const seam = () => [
+    { id: left, patch: { size: { w: 120 } } },
+    { id: right, patch: { size: { w: 80 } } },
+  ];
+  return { store, root, left, right, dispatch, seam };
+}
+
+it('leaves both panes untouched when a direct seam patch is locked', () => {
+  const { store, left, right, dispatch, seam } = fixture();
+  store.setLock(right, { resize: true });
+
+  expect(() => dispatch(seam)).toThrow(LockedError);
 
   expect(store.getPlacement(left)).toEqual({ size: { w: 100 } });
   expect(store.getPlacement(right)).toEqual({ size: { w: 100 } });
+});
+
+it('keeps both validated seam writes when the first placement observer locks the second pane', () => {
+  const { store, left, right, dispatch, seam } = fixture();
+  store.events.on('node.placementChanged', ({ id }) => {
+    if (id === left) store.setLock(right, { resize: true });
+  });
+
+  dispatch(seam);
+
+  expect(store.getPlacement(left)).toEqual({ size: { w: 120 } });
+  expect(store.getPlacement(right)).toEqual({ size: { w: 80 } });
+  expect(store.isLocked(right, 'resize')).toBe(true);
+});
+
+it('publishes one placement change per pane for proposals in the same dispatch', () => {
+  const { store, left, dispatch } = fixture();
+  const observed: unknown[] = [];
+  store.events.on('node.placementChanged', ({ id }) => observed.push(store.getPlacement(id)));
+
+  dispatch(() => [
+    { id: left, patch: { size: { w: 120 }, x: 5 } },
+    { id: left, patch: { x: 10 } },
+  ]);
+
+  expect(observed).toEqual([{ size: { w: 120 }, x: 10 }]);
+});
+
+it('applies the remaining holds after a reorder observer removes a pane', () => {
+  const { store, root, left, right, dispatch, seam } = fixture();
+  store.events.on('node.reordered', () => {
+    if (store.getNodeTruth(left)) store.unregisterNode(left);
+  });
+
+  dispatch(() =>
+    Object.assign(seam(), {
+      [APPLY_ATOMIC_PLACEMENT]: (write: () => void) => {
+        store.setChildOrder(root, [right, left]);
+        write();
+      },
+    }),
+  );
+
+  expect(store.getNodeTruth(left)).toBeUndefined();
+  expect(store.getPlacement(right)).toEqual({ size: { w: 80 } });
 });
