@@ -382,6 +382,32 @@ describe('ContainerHost land', () => {
     h.destroy();
   });
 
+  it('clamps an arrival page after its former group auto-prunes', () => {
+    const store = build();
+    const group = asNodeId('pruned');
+    const arrival = asNodeId('stray');
+    store.updateContainerConfig(DESK, { pages: undefined });
+    store.unregisterNode(asNodeId('b'));
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: DESK,
+        placement: { page: 2 },
+        container: { strategyId: 'strip', config: {}, autoPrune: true },
+      }),
+    );
+    store.showNode(group);
+    store.moveNode(arrival, group);
+    const h = host(store);
+    h.command({ type: 'page', to: 2 });
+
+    store.moveNode(arrival, DESK);
+
+    expect(store.getNodeTruth(group)).toBeUndefined();
+    expect(store.getPlacement(arrival).page).toBe(0);
+    h.destroy();
+  });
+
   it('lands a throttled desktop icon on the page shown by the inner strategy', () => {
     const clock = new FakeClock();
     const store = build(new Store({ throttle: { notifyMs: 100 }, clock }));

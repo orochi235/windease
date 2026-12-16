@@ -123,44 +123,43 @@ export function commitDrop(
     }
     return;
   }
-  const at = orderIndexFor(world, draggingId, hover.targetId, hover.asked);
-  const from = dockingFromFor(world, draggingId, hover.targetId);
-  const sourceParent = store.getNodeTruth(draggingId)?.membership?.parentId;
-  if (
-    from &&
-    (world.orderControls.has(hover.targetId) ||
-      (sourceParent !== undefined && world.orderControls.has(sourceParent)))
-  )
-    return;
+  const target = hover.targetId;
+  const lookupControl = (id: NodeId) => world.orderControls.get(id);
+  const initialSource = store.getNodeTruth(draggingId)?.membership?.parentId;
+  const initialDock = dockingFromFor(world, draggingId, target);
+  const controlled = (source: NodeId | undefined) =>
+    Boolean(lookupControl(target) || (source !== undefined && lookupControl(source)));
   try {
-    if (
+    if (controlled(initialSource)) {
+      if (initialDock) return;
       commitControlled(
         store,
-        (parentId) => world.orderControls.get(parentId),
+        lookupControl,
         draggingId,
-        hover.targetId,
-        at,
-      )
-    ) {
+        target,
+        orderIndexFor(world, draggingId, target, hover.asked),
+      );
       return;
     }
-    if (from) {
-      // Re-read policy and seam after transaction.begin observers have run.
-      store.transact(() => {
-        if (!admit()) return;
-        const currentFrom = dockingFromFor(world, draggingId, hover.targetId);
-        if (!currentFrom) return;
-        const index = orderIndexFor(world, draggingId, hover.targetId, hover.asked);
-        dockNode(store, draggingId, hover.targetId, {
+    const insert = () => {
+      if (!admit()) return;
+      const index = orderIndexFor(world, draggingId, target, hover.asked);
+      const from = dockingFromFor(world, draggingId, target);
+      if (from) {
+        if (controlled(store.getNodeTruth(draggingId)?.membership?.parentId)) return;
+        dockNode(store, draggingId, target, {
           ...(index !== undefined ? { at: index } : {}),
-          from: currentFrom,
+          from,
         });
-      }, 'dockNode');
-      return;
-    }
-    const move: WrapperMoveOptions = { clearCell: true, [ADMIT_MOVE]: admit };
-    store.moveNode(draggingId, hover.targetId, at, move);
-    trace('dnd', `drop: ${draggingId} → ${hover.targetId}@${at ?? 'append'}`);
+        return;
+      }
+      if (commitControlled(store, lookupControl, draggingId, target, index)) return;
+      const move: WrapperMoveOptions = { clearCell: true };
+      store.moveNode(draggingId, target, index, move);
+      trace('dnd', `drop: ${draggingId} → ${target}@${index ?? 'append'}`);
+    };
+    if (initialSource === target) insert();
+    else store.transact(insert, initialDock ? 'dockNode' : 'moveNode');
   } catch (err) {
     trace('dnd', `drop failed: ${(err as Error).message}`);
   }

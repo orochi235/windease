@@ -136,7 +136,6 @@ function moveOne(
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
 
   advanceTransit(c, transit, 'settle');
-  reportMovesSettled(c, newParentId, [id]);
 
   fallback(c, fromParentId, id, sourceOrder, 'moved', wasVisible);
   settle(c, {
@@ -145,6 +144,7 @@ function moveOne(
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });
+  reportMovesSettled(c, newParentId, [id]);
   if (opts?.[STACK_ARRIVAL] !== false && keepsSelection()) {
     showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);
   }

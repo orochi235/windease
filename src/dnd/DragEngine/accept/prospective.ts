@@ -1,4 +1,4 @@
-import { resolveLiveCollapse } from '../../../collapse.js';
+import { liveCollapseProjection } from '../../../collapse.js';
 import { projectDeparture } from '../../../drop-departure.js';
 import { projectedArrivalPage } from '../../../layout/page.js';
 import { placementOf } from '../../../layout/placement-of.js';
@@ -33,7 +33,8 @@ export function prospectiveItems(
   destination = targetId,
 ): AcceptItem[] {
   const { store } = world;
-  const container = store.getNodeTruth(targetId)?.container;
+  const parent = store.getNodeTruth(targetId);
+  const container = parent?.container;
   const order = [...(container?.childOrder ?? [])];
   const intent = drop?.intent;
   const wrap = intent !== undefined && wraps(world, intent);
@@ -64,6 +65,16 @@ export function prospectiveItems(
   projected = settleInsertOrder(projected, draggingId, removed, (id) =>
     id === draggingId && !container?.allowsPinning ? null : store.getPinnedIndex(id),
   );
+  const reordered =
+    currentIndex !== -1 && parent && container && destination === targetId && !wrap
+      ? { ...parent, container: { ...container, childOrder: projected } }
+      : undefined;
+  const collapse = liveCollapseProjection(
+    store,
+    reordered ? new Set([...removed].filter((id) => id !== draggingId)) : removed,
+    replacement,
+    reordered,
+  );
   const items: AcceptItem[] = [];
   let arrival: AcceptItem | undefined;
   for (const [index, id] of projected.entries()) {
@@ -71,11 +82,7 @@ export function prospectiveItems(
     const child = lifted ?? store.getNodeTruth(id);
     if (child?.lifecycle.state !== 'visible') continue;
     const item = nodeToLayoutItem(child) as AcceptItem;
-    const held = resolveLiveCollapse(
-      { store, id: child.id, parentId: targetId },
-      removed,
-      replacement,
-    );
+    const held = collapse({ store, id: child.id, parentId: targetId });
     if (held) item.collapse = held;
     const parentId = lifted ? id : child.membership?.parentId;
     if (parentId !== undefined && item.hints?.sizing && (id !== draggingId || !drop?.tear)) {
@@ -146,6 +153,7 @@ function projectedWrapItems(
   const departureFirst =
     (intent.kind === 'split' && intent.edge === 'start') || isWithin(world, source, onto);
   const order = projectWrappedOrder(original, onto, departing, departureFirst, pinOf);
+  const collapse = liveCollapseProjection(store, departing, replacement);
   const items: AcceptItem[] = [];
   for (const [index, id] of order.entries()) {
     if (id === onto) {
@@ -174,11 +182,7 @@ function projectedWrapItems(
     const child = lifted ?? store.getNodeTruth(id);
     if (child?.lifecycle.state !== 'visible') continue;
     const item = nodeToLayoutItem(child) as AcceptItem;
-    const held = resolveLiveCollapse(
-      { store, id: child.id, ...(parentId !== undefined ? { parentId } : {}) },
-      departing,
-      replacement,
-    );
+    const held = collapse({ store, id: child.id, ...(parentId !== undefined ? { parentId } : {}) });
     if (held) item.collapse = held;
     const parent = lifted ? id : child.membership?.parentId;
     if (parent !== undefined && item.hints?.sizing) {

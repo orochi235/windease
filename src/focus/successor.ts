@@ -54,6 +54,7 @@ export function isShownInAncestors(store: Store, id: NodeId, departure?: FocusDe
   let child = store.getNodeTruth(id);
   if (!child || !rendersSubtree(child)) return false;
   const promotion = projectedPromotion(store, departure);
+  if (child.id === promotion?.group.id) return false;
   while (child.membership) {
     const promoted = child.id === promotion?.survivor.id ? promotion : undefined;
     const membership = promoted?.survivor.membership;
@@ -68,7 +69,7 @@ export function isShownInAncestors(store: Store, id: NodeId, departure?: FocusDe
             order: parent.container.childOrder.map((id) =>
               id === promoted.group.id ? promoted.survivor.id : id,
             ),
-            placements: new Map([[child.id, membership.placement]]),
+            replacement: promoted,
           }
         : departure,
     );

@@ -39,6 +39,45 @@ function row(zone: string, children: string[], store = new Store()): Store {
 }
 
 describe('bindAnnouncer', () => {
+  it('counts geometry-stale arrivals and newly shown peers in the destination', async () => {
+    const s = row('source', ['editor']);
+    row('target', ['notes', 'new'], s);
+    s.setMeta(id('target'), { title: 'Target' });
+    s.setMeta(id('editor'), { title: 'Editor' });
+    s.hideNode(id('new'));
+    const adapter = spyAdapter();
+    bindAnnouncer(s, adapter, {
+      rectOf: (id) =>
+        id === 'new' || id === 'target'
+          ? null
+          : { x: 0, y: 0, z: 0, w: id === 'editor' ? 0 : 100, h: 100 },
+      isCollapsed: (id) => (id === 'editor' ? true : undefined),
+    });
+    s.focusNode(id('editor'));
+    s.transact(() => {
+      s.showNode(id('new'));
+      s.moveNode(id('editor'), id('target'));
+    });
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual(['Editor moved to Target, position 3 of 3']);
+  });
+
+  it('announces a reorder without measurements and stays silent in an unplaced root', () => {
+    const s = row('z', ['a', 'b']);
+    s.setMeta(id('a'), { title: 'Editor' });
+    let placed = true;
+    const adapter = spyAdapter();
+    bindAnnouncer(s, adapter, {
+      rectOf: () => null,
+      isPlaced: (pane) => (pane === 'z' ? placed : undefined),
+    });
+    s.focusNode(id('a'));
+    s.reorderInParent(id('a'), 1);
+    placed = false;
+    s.reorderInParent(id('a'), 0);
+    expect(adapter.spoken).toEqual(['Editor moved to position 2 of 2']);
+  });
+
   it('announces the departure when the focused node is destroyed', () => {
     const s = row('z', ['a', 'b']);
     const adapter = spyAdapter();

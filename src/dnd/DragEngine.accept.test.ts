@@ -1076,7 +1076,7 @@ describe('DragEngine — wrap drops', () => {
 
   it.each([
     { accepts: false, verdict: true, accepted: false, consulted: false },
-    { accepts: undefined, verdict: true, accepted: true, consulted: true },
+    { accepts: undefined, verdict: true, accepted: false, consulted: true },
     { accepts: undefined, verdict: undefined, accepted: false, consulted: true },
   ])(
     'checks the nested hard rule before honoring the hovered verdict (%j)',
@@ -1163,6 +1163,42 @@ describe('DragEngine — wrap drops', () => {
     expect(engine.state()?.hover?.accepted).toBe(false);
     engine.drop();
     expect(policy).not.toHaveBeenCalled();
+    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+  });
+
+  it('runs the destination strategy even when a redirecting hover policy accepts', () => {
+    const store = fullStore();
+    const outer = asNodeId('z2');
+    const inner = asNodeId('inner');
+    store.registerNode(
+      createNode({
+        id: inner,
+        parentId: outer,
+        container: { strategyId: 'destination', config: {} },
+      }),
+    );
+    store.showNode(inner);
+    store.moveNode(asNodeId('a'), inner);
+    const canAccept = vi.fn(() => false);
+    const engine = new DragEngine(store, {
+      getStrategy: (strategy) =>
+        strategy === 'destination'
+          ? {
+              name: 'destination',
+              layout: () => ({ placements: new Map(), affordances: [] }),
+              canAccept,
+            }
+          : undefined,
+    });
+    engine.addDropTarget(outer, {
+      bounds: () => SQUARE,
+      getDropIntent: () => ({ kind: 'split', ontoId: 'a', axis: 'y', edge: 'start' }),
+      acceptPolicy: () => true,
+    });
+    engine.tryBegin(asNodeId('p'));
+    engine.drop({ x: 50, y: 50 });
+
+    expect(canAccept).toHaveBeenCalled();
     expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
   });
 

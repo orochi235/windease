@@ -622,6 +622,60 @@ export function applyFloatWrapperRecord(
   }
 }
 
+const floatWrapLayouts = new WeakMap<
+  Node['lifecycle'],
+  {
+    container: Node['container'];
+    strategy: AnyStrategy;
+    viewport: Size;
+    children: readonly Node[];
+    items: readonly LayoutItem[];
+    placements: ReturnType<AnyStrategy['layout']>['placements'];
+  }
+>();
+
+function floatWrapPlacements(
+  parent: Node,
+  strategy: AnyStrategy,
+  viewport: Size,
+  children: readonly Node[],
+  items: LayoutItem[],
+  options: Record<string, unknown>,
+  state: unknown,
+) {
+  const cached = floatWrapLayouts.get(parent.lifecycle);
+  const matching =
+    cached &&
+    cached.container === parent.container &&
+    cached.strategy === strategy &&
+    cached.viewport.w === viewport.w &&
+    cached.viewport.h === viewport.h &&
+    cached.children.length === children.length &&
+    children.every((child, index) => child === cached.children[index]) &&
+    cached.items.length === items.length &&
+    items.every((item, index) => {
+      const previous = cached.items[index];
+      return (
+        previous?.id === item.id &&
+        previous.natural?.w === item.natural?.w &&
+        previous.natural?.h === item.natural?.h &&
+        previous.collapse?.extent === item.collapse?.extent
+      );
+    });
+  if (matching) return cached.placements;
+
+  const placements = strategy.layout({ items, options, container: viewport, state }).placements;
+  floatWrapLayouts.set(parent.lifecycle, {
+    container: parent.container,
+    strategy,
+    viewport: { ...viewport },
+    children,
+    items,
+    placements,
+  });
+  return placements;
+}
+
 /** The outer placement and size adjustments shared with drag acceptance. */
 export function floatWrapProjection(store: Store, ontoId: NodeId, getWrapperId?: () => NodeId) {
   const pane = store.getNodeTruth(ontoId);
@@ -647,11 +701,21 @@ export function floatWrapProjection(store: Store, ontoId: NodeId, getWrapperId?:
       patch: undefined,
     };
   }
-  const items = projectFloatItems(store, store.getChildrenTruth(parent.id), (id) =>
-    natural?.get(id),
-  );
+  const children = store.getChildrenTruth(parent.id);
+  const items = projectFloatItems(store, children, (id) => natural?.get(id));
   const state = containerStateFor(store, parent.id, strategy, { items, options });
-  const slot = prepareFloatSlot(strategy, hook, ontoId, viewport, items, options, state, explicit);
+  const slot = prepareFloatSlot(
+    strategy,
+    hook,
+    ontoId,
+    viewport,
+    items,
+    options,
+    state,
+    explicit,
+    (at, container) =>
+      floatWrapPlacements(parent, strategy, container, children, items, options, at),
+  );
   return {
     ...record,
     size: explicit || slot?.position ? wrapSize(incumbent, slot?.position) : undefined,
@@ -670,13 +734,14 @@ function prepareFloatSlot(
   options: Record<string, unknown>,
   seeded: unknown,
   explicit: boolean,
+  placements = (state: unknown, container: Size) =>
+    strategy.layout({ items, options, container, state }).placements,
 ) {
   const release = hook.release?.bind(hook);
   if (!viewport || hook.replace || !release || (!explicit && hook.keys.length > 0)) return;
   const released = release({ id: ontoId, state: seeded });
   if (!explicit && released === seeded) return;
-  const locate = (state: unknown) =>
-    strategy.layout({ items, options, container: viewport, state }).placements.get(ontoId);
+  const locate = (state: unknown) => placements(state, viewport).get(ontoId);
   const position = locate(seeded);
   if (!position) return;
   const residents = items.filter((item) => item.id !== ontoId);

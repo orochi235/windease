@@ -43,6 +43,23 @@ function scene(
 }
 
 describe('resolveNavigation — strategy override', () => {
+  it('passes normalized options and accepts a reachable pane in a sibling group', () => {
+    const navigate = vi.fn(({ options }) => (Object.keys(options).length === 0 ? 'nested' : null));
+    const { store, geometry, strategies } = scene(navigate);
+    store.updateContainerConfig(id('z'), false);
+    store.ensureContainer(id('b'), 'strip', {});
+    store.registerNode(createNode({ id: id('nested'), parentId: id('b'), focus: true }));
+    store.showNode(id('nested'));
+    const measured = {
+      rectOf: (id: NodeId) =>
+        id === 'nested' ? { x: 140, y: 0, z: 0, w: 50, h: 50 } : geometry.rectOf(id),
+    };
+    expect(
+      resolveNavigation({ store, geometry: measured, strategies, intent: 'right', from: id('a') }),
+    ).toBe(id('nested'));
+    expect(navigate.mock.calls[0]?.[0].options).toEqual({});
+  });
+
   it('uses the attached strategy when the caller omits its strategy map', () => {
     const { store, geometry, strategies } = scene(() => null);
     const host = new ContainerHost(store, id('z'), strategies);
