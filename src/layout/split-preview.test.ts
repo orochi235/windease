@@ -37,15 +37,16 @@ describe('splitPreviewPlacements', () => {
     expect(out?.get('b')).toEqual({ x: 100, y: 145, z: 0, w: 300, h: 95 });
   });
 
-  it('supplies the old placement alias with the sanitized split weights', () => {
+  it("supplies the sanitized split weights, and each child's own meta", () => {
     const weights: LayoutStrategy<never, string, unknown> = {
       name: 'placement-weights',
       layout: ({ items, container }) => {
         const [a, b] = items;
-        expect(a?.meta).toBe(a?.placement);
-        expect(b?.meta).toEqual({ weight: 3 });
-        const first = Number(a?.meta?.weight);
-        const second = Number(b?.meta?.weight);
+        expect(a?.meta).toBeUndefined();
+        expect(b?.placement).toEqual({ weight: 3 });
+        expect(b?.meta).toEqual({ title: 'B' });
+        const first = Number(a?.placement?.weight);
+        const second = Number(b?.placement?.weight);
         const width = (container.w * first) / (first + second);
         return {
           placements: new Map([
@@ -58,7 +59,7 @@ describe('splitPreviewPlacements', () => {
     };
     const out = splitPreviewPlacements(slot, 'd', split({ axis: 'x' }), weights, [
       { id: 'd', placement: { weight: 1 } },
-      { id: 'b', meta: { weight: 3, size: { w: 280 }, pinned: true } },
+      { id: 'b', placement: { weight: 3, size: { w: 280 }, pinned: 0 }, meta: { title: 'B' } },
     ]);
     expect(out?.get('d')?.w).toBe(75);
     expect(out?.get('b')?.w).toBe(225);

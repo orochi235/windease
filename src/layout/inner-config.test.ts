@@ -11,7 +11,7 @@ import { stripStrategy } from './strip/index.js';
 const icon = (id: string): LayoutItem => ({
   id,
   hints: { preferredSize: { w: 50, h: 50 } },
-  meta: { minimized: true },
+  placement: { minimized: true },
 });
 
 /** Where the shelf under a desktop puts two minimized windows' icons. */

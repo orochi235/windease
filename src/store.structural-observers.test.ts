@@ -1151,7 +1151,7 @@ describe('Store structural observers', () => {
   });
 
   it.each(['pane', 'group'] as const)(
-    'hands focus on from a hidden %s before a blur listener takes it back',
+    'keeps focus on the successor when a blur listener refocuses a pane in a hidden %s',
     (kind) => {
       const store = new Store();
       const group = zone('group');
@@ -1176,8 +1176,8 @@ describe('Store structural observers', () => {
       store.hideNode(kind === 'group' ? group.id : active.id);
       expect(attempt).toHaveBeenCalledOnce();
       expect(successors.of('focus.successor')).toMatchObject([{ from: active.id, to: next.id }]);
-      expect(store.focusedIdTruth).toBe(active.id);
-      expect(store.getNodeTruth(next.id)?.focus?.state).toBe('blurred');
+      expect(store.focusedIdTruth).toBe(next.id);
+      expect(store.getNodeTruth(active.id)?.focus?.state).toBe('blurred');
     },
   );
 

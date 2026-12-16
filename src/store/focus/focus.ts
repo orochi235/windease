@@ -23,7 +23,7 @@ import { applyPlacementPatch } from '../patches.js';
 import { getPinnedIndex } from '../reads.js';
 import { markDirty, markGlobalsDirty } from '../transaction.js';
 import { writeFocusedId, writeNode } from '../write.js';
-import { isDepartingFocus, rememberFocus } from './succession.js';
+import { refusesFocus, rememberFocus } from './succession.js';
 
 /** Focus `id`, raising it where a container on its path says to. `departure` is
  *  what is leaving when focus is being handed on, which a raise must not count. */
@@ -53,13 +53,9 @@ export function restoreFocus(c: StoreCore, id: NodeId): void {
   handFocusTo(c, id, target.focus);
 }
 
-/** Whether focusing the node would change anything, and it is there to stay. */
-function takesFocus(c: StoreCore, { id, lifecycle, focus }: Node): boolean {
-  return (
-    lifecycle.state !== 'destroyed' &&
-    !isDepartingFocus(c, id) &&
-    !(focus?.state === 'focused' && c.focusedId === id)
-  );
+/** Whether focusing the node would change anything, and it can hold focus. */
+function takesFocus(c: StoreCore, { id, focus }: Node): boolean {
+  return !refusesFocus(c, id) && !(focus?.state === 'focused' && c.focusedId === id);
 }
 
 function handFocusTo(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>): void {
@@ -175,7 +171,7 @@ export function blurAll(c: StoreCore): void {
 /** Reconcile a raw focus transition or a newly registered, already-focused machine. */
 export function adoptFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>): void {
   if (c.focusedId === id) return;
-  if (c.nodes.get(id)?.lifecycle.state === 'destroyed' || isDepartingFocus(c, id)) {
+  if (refusesFocus(c, id)) {
     focus.send('blur');
     return;
   }

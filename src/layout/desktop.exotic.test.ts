@@ -57,7 +57,7 @@ function layoutStore(store: Store, parent: string, preset: Preset) {
   const strategy = OVERLAP_STRATEGIES[node!.container!.strategyId]!;
   const items = store.getChildren(asNodeId(parent) as NodeId);
   const state = strategy.initialState?.(
-    items.map((n) => ({ id: n.id, meta: { ...(n.membership?.placement ?? {}) } })),
+    items.map((n) => ({ id: n.id, placement: { ...(n.membership?.placement ?? {}) } })),
     node!.container!.config as Record<string, unknown>,
   );
   const id = asNodeId(parent) as NodeId;
@@ -129,7 +129,7 @@ describe('desktop presets: generic invariants', () => {
         [...r.placements.entries()].filter(([, rect]) => rect.z === 0).map(([id]) => id),
       );
       const windows = scenario.items.filter((i) => r.placements.has(i.id) && !iconIds.has(i.id));
-      const top = (i: (typeof windows)[number]) => (i.meta?.layer === 'top' ? 1 : 0);
+      const top = (i: (typeof windows)[number]) => (i.placement?.layer === 'top' ? 1 : 0);
       const ranked = [...windows].sort((a, b) => top(a) - top(b));
       expect(ranked.map((i) => r.placements.get(i.id)!.z)).toEqual(ranked.map((_, k) => k + 1));
     },
@@ -185,7 +185,7 @@ describe('desktop presets: behavior as config', () => {
     const r = runPreset(preset);
     const shaded = new Set(
       scenarioOf(preset)
-        .items.filter((i) => i.meta?.minimized === true)
+        .items.filter((i) => i.placement?.minimized === true)
         .map((i) => i.id),
     );
     const windows = [...r.placements].filter(([id, rect]) => rect.z > 0 && !shaded.has(id));
@@ -292,7 +292,7 @@ describe('Mac OS 9 WindowShade', () => {
 describe('Windows 3.1 minimized icons', () => {
   const scenario = scenarioOf(WIN31_ICONS);
   const r = runPreset(WIN31_ICONS);
-  const minimized = scenario.items.filter((i) => i.meta?.minimized === true).map((i) => i.id);
+  const minimized = scenario.items.filter((i) => i.placement?.minimized === true).map((i) => i.id);
 
   it('gives every minimized window its icon slot at the icon size, at z 0', () => {
     expect(minimized).toHaveLength(15);
@@ -609,7 +609,8 @@ describe('desktop pathology', () => {
     const items = Array.from({ length: 60 }, (_, i) => ({
       id: `w${i}`,
       hints: { preferredSize: { w: rand(0, 400), h: rand(0, 300) } },
-      meta: rand(0, 3) === 0 ? { minimized: true } : { x: rand(-500, 1500), y: rand(-500, 1000) },
+      placement:
+        rand(0, 3) === 0 ? { minimized: true } : { x: rand(-500, 1500), y: rand(-500, 1000) },
     }));
     const scenario = { items, container: { w: 1024, h: 768 }, options: {} };
     const a = run(scenario, 'desktop');

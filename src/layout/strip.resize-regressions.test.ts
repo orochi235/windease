@@ -490,20 +490,6 @@ describe('strip resize regressions', () => {
     expect([...moved.placements.values()].map((pane) => pane.w)).toEqual([80, 100]);
   });
 
-  it('reads legacy size and share while giving placement precedence', () => {
-    const row = strip(
-      [
-        { id: 'a', meta: { size: { w: 65, h: 18 }, sticky: true } },
-        { id: 'b', meta: { share: 0.75 }, placement: { share: 0.6 } },
-        { id: 'c', meta: { share: 0.4 } },
-      ],
-      165,
-      { overflowMode: 'scroll' },
-    );
-    expect([...row.layout.placements.values()].map((pane) => pane.w)).toEqual([65, 60, 40]);
-    expect(row.drag(10).writes[0]?.patch.size).toEqual({ w: 75, h: 18 });
-  });
-
   it('reserves the turned footprint of a content-sized pane', () => {
     const row = strip(
       [

@@ -1486,7 +1486,7 @@ describe('warp inverts the motion of an affordance', () => {
     const desktop = desktopStrategy();
     const strategy = warp(desktop, [tilt({ tilt: 1 })]);
     const container = { w: 400, h: 400 };
-    const options = { resize: true };
+    const options = { resizable: true };
     store.registerNode(
       createNode({ id: parentId, container: { strategyId: 'desktop', config: options } }),
     );

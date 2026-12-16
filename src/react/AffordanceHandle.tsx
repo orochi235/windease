@@ -26,7 +26,7 @@ import {
   trace,
   trackBury,
 } from '../index.js';
-import { buryOf, coordinatedSeamWriter } from '../layout/seam-bury.js';
+import { coordinatedSeamWriter } from '../layout/seam-bury.js';
 import type { Store } from '../store/index.js';
 import { layoutOrigin } from '../view-dom.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
@@ -159,7 +159,7 @@ export function AffordanceHandle({
   const captured = useRef<{ before: SeamCapture; written: Set<NodeId>; held: Set<NodeId> } | null>(
     null,
   );
-  const bury = buryOf(affordance);
+  const bury = affordance.bury;
   const hides = bury?.action === 'hide';
   const tracksWorkspaceTravel = hides && parentId === undefined;
   const buryAction = useRef<'hide' | 'destroy' | null>(null);

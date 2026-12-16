@@ -11,12 +11,6 @@ export const DEFAULT_BURY_THRESHOLD = 24;
 /** Main-axis thickness of a seam, and of the handle over a hidden pane. */
 export const SEAM_SIZE = 4;
 
-/** The bury an affordance declares, read from the `join` key it was called
- *  until 3.0 when a custom strategy still emits that. */
-export function buryOf(affordance: Affordance): AffordanceBury | undefined {
-  return affordance.bury ?? affordance.join;
-}
-
 /** Input to {@link trackBury}: the seam's current overshoot and the rules for
  *  whether the node it would destroy may be destroyed.
  *  @group Layout */
@@ -202,7 +196,7 @@ export function commitBury(
   written?: ReadonlySet<NodeId>,
   held?: ReadonlySet<NodeId>,
 ): void {
-  if (buryOf(affordance)?.action !== 'hide') {
+  if (affordance.bury?.action !== 'hide') {
     trace('store', `bury: ${affordance.id} destroys ${victimId}`);
     store.unregisterNode(victimId);
     return;
@@ -294,16 +288,3 @@ export function commitReveal(store: Store, affordance: Affordance): void {
     store.showNode(id);
   }, 'seam-show');
 }
-
-/** @deprecated Renamed {@link DEFAULT_BURY_THRESHOLD}; removed in 3.0. */
-export const DEFAULT_JOIN_THRESHOLD = DEFAULT_BURY_THRESHOLD;
-/** @deprecated Renamed {@link BuryState}; removed in 3.0. */
-export type JoinState = BuryState;
-/** @deprecated Renamed {@link TrackBuryInput}, whose `join` is now `bury`; removed in 3.0. */
-export type TrackJoinInput = Omit<TrackBuryInput, 'bury'> & { join: AffordanceBury };
-/** @deprecated Renamed {@link trackBury}; removed in 3.0. */
-export function trackJoin({ join, ...rest }: TrackJoinInput): BuryState {
-  return trackBury({ ...rest, bury: join });
-}
-/** @deprecated Renamed {@link commitBury}; removed in 3.0. */
-export const commitJoin = commitBury;

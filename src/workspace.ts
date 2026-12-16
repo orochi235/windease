@@ -48,8 +48,6 @@ export interface WorkspaceInput {
   seamSize?: number;
   /** Pixels past a floor before a hide arms. Defaults to 24. */
   buryThreshold?: number;
-  /** @deprecated Renamed `buryThreshold`; removed in 3.0. */
-  joinThreshold?: number;
 }
 
 /**
@@ -377,8 +375,7 @@ function constrainSeam(
   return { ...g, rect, min, max, pos };
 }
 
-const thresholdOf = (input: WorkspaceInput) =>
-  input.buryThreshold ?? input.joinThreshold ?? DEFAULT_BURY_THRESHOLD;
+const thresholdOf = (input: WorkspaceInput) => input.buryThreshold ?? DEFAULT_BURY_THRESHOLD;
 
 function buryFor(input: WorkspaceInput, g: SeamGeometry, read: Read): AffordanceBury | undefined {
   const { seam, min, max, total } = g;
@@ -443,7 +440,7 @@ function seamAffordance(input: WorkspaceInput, g: SeamGeometry, read: Read): Aff
       atMin: g.pos <= g.min + EPSILON,
       atMax: g.pos >= g.max - EPSILON,
     },
-    ...(bury ? { bury, join: bury } : {}),
+    ...(bury ? { bury } : {}),
   };
 }
 

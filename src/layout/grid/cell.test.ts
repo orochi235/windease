@@ -59,8 +59,8 @@ describe('grid cell capacity', () => {
     expect(out.unplaced).toEqual(['blocked']);
   });
 
-  it('reserves a legacy meta span through layout and capacity checks', () => {
-    const wide: LayoutItem = { id: 'wide', meta: { span: { cols: 2 } } };
+  it('reserves a span through layout and capacity checks', () => {
+    const wide: LayoutItem = { id: 'wide', placement: { span: { cols: 2 } } };
     const out = gridStrategy.layout({
       items: [wide, { id: 'next' }],
       container: { w: 300, h: 100 },
@@ -511,7 +511,7 @@ describe('gridStrategy — placement.cell', () => {
     });
 
     it('clears a flow reorder cell supplied through legacy metadata', () => {
-      const items: LayoutItem[] = [{ id: 'a', meta: { cell: { col: 0, row: 0 } } }, flow('b')];
+      const items: LayoutItem[] = [{ id: 'a', placement: { cell: { col: 0, row: 0 } } }, flow('b')];
       const result = gridStrategy.getDropPreview?.({
         items,
         container: { w: 200, h: 100 },

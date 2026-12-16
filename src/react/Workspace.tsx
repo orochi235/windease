@@ -197,8 +197,6 @@ export interface WorkspaceProps {
   seamSize?: number;
   /** Pixels past a floor before a seam with `overshoot: 'hide'` arms. Default 24. */
   buryThreshold?: number;
-  /** @deprecated Renamed `buryThreshold`; removed in 3.0. */
-  joinThreshold?: number;
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
@@ -406,7 +404,6 @@ export function Workspace({
   affordanceKeyStep = 8,
   seamSize,
   buryThreshold: buryThresholdProp,
-  joinThreshold,
   className,
   style,
   children,
@@ -446,7 +443,7 @@ export function Workspace({
   );
 
   const clips = useMemo(() => new Map([...rects].map(([id, { clip }]) => [id, clip])), [rects]);
-  const buryThreshold = buryThresholdProp ?? joinThreshold;
+  const buryThreshold = buryThresholdProp;
   const input: WorkspaceInput = {
     store,
     roots,

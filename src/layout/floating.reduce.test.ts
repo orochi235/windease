@@ -3,7 +3,11 @@ import type { LayoutEvent, LayoutItem } from '../layout-types.js';
 import { type FloatingState, floatingStrategy } from './floating.js';
 
 const container = { w: 400, h: 300 };
-const panel: LayoutItem = { id: 'legend', meta: { floating: true }, natural: { w: 100, h: 80 } };
+const panel: LayoutItem = {
+  id: 'legend',
+  placement: { floating: true },
+  natural: { w: 100, h: 80 },
+};
 const context = { container, options: {}, items: [panel] };
 
 const drag = (dx: number, dy: number): LayoutEvent => ({
@@ -49,7 +53,7 @@ describe('floatingStrategy.reduce', () => {
         {
           ...panel,
           natural: { w: 90, h: 90 },
-          meta: { floating: true, snapCorners: ['top-left'] },
+          placement: { floating: true, snapCorners: ['top-left'] },
         },
       ],
     };
@@ -86,7 +90,7 @@ describe('floatingStrategy.reduce', () => {
   });
 
   it('never snaps to a corner the item excludes', () => {
-    const only = [{ ...panel, meta: { floating: true, snapCorners: ['bottom-right'] } }];
+    const only = [{ ...panel, placement: { floating: true, snapCorners: ['bottom-right'] } }];
     const next = s.reduce?.(at(30, 30), drag(-18, -18), { ...context, items: only });
     expect(next?.at.legend?.anchor).toBeNull();
   });
@@ -194,7 +198,7 @@ describe('floatingStrategy.reduce snapping to panes', () => {
       affordances: [],
     }),
   };
-  const tiled: LayoutItem = { id: 'pane-a', meta: {} };
+  const tiled: LayoutItem = { id: 'pane-a', placement: {} };
   const withPanes = (options: Record<string, unknown>) => ({
     container,
     options,

@@ -12,9 +12,8 @@ import { DEFAULT_BURY_THRESHOLD, SEAM_SIZE } from '../seam-bury.js';
 import type { StripConfig } from './config.js';
 import { EPS } from './step.js';
 
-/** How far a seam travels before it arms, under either threshold name. */
-const thresholdOf = (cfg: StripConfig) =>
-  cfg.buryThreshold ?? cfg.joinThreshold ?? DEFAULT_BURY_THRESHOLD;
+/** How far a seam travels before it arms. */
+const thresholdOf = (cfg: StripConfig) => cfg.buryThreshold ?? DEFAULT_BURY_THRESHOLD;
 
 /** The bury a seam between `item` and `next` declares, or undefined when this
  *  container has not opted in. */
@@ -23,8 +22,8 @@ export function buryFor(
   item: LayoutItem | undefined,
   next: LayoutItem | undefined,
 ): AffordanceBury | undefined {
-  const mode = cfg.overshoot ?? (cfg.joinOnOvershoot ? 'destroy' : undefined);
-  if (mode !== 'destroy' && mode !== 'join' && mode !== 'hide') return undefined;
+  const mode = cfg.overshoot;
+  if (mode !== 'destroy' && mode !== 'hide') return undefined;
   const min = mode === 'hide' && item?.lock?.hide ? undefined : item?.id;
   const max = mode === 'hide' && next?.lock?.hide ? undefined : next?.id;
   if (min === undefined && max === undefined) return undefined;

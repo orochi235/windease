@@ -287,14 +287,6 @@ describe('desktop overflow', () => {
     expect(layoutOf(s).overflow).toBeUndefined();
   });
 
-  it('still reads the deprecated overflow, with overflowMode outranking it', () => {
-    const items = [{ id: 'a', placement: { x: -50, y: -10 } }];
-    expect(layoutOf(desktop({ overflow: 'clip' }, items)).overflow).toBeUndefined();
-    expect(
-      layoutOf(desktop({ overflow: 'clip', overflowMode: 'scroll' }, items)).overflow,
-    ).toBeDefined();
-  });
-
   it('declares overflowMode in its config spec', () => {
     expect(strategy.configSpec).toMatchObject({ overflowMode: ['clip', 'scroll'] });
   });

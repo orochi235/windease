@@ -107,7 +107,6 @@ export function flipAffordance(a: Affordance, m: Mirror | null, c: Size): Afford
       atMax: b.atMin,
     };
     if (a.bury) out.bury = flipBury(a.bury);
-    if (a.join) out.join = flipBury(a.join);
   }
   return out;
 }

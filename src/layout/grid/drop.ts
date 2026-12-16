@@ -26,6 +26,5 @@ export function projectGridDrop(
   if (!ghost) return withPreviewItem(items, preview);
   const { cell, ...placement } = placementOf(ghost);
   if (cell === undefined) return [...items];
-  const { meta: _meta, ...item } = ghost;
-  return items.map((it, i) => (i === at ? { ...item, placement } : it));
+  return items.map((it, i) => (i === at ? { ...ghost, placement } : it));
 }

@@ -602,16 +602,6 @@ describe('desktop resize', () => {
     expect(ids(t)).toHaveLength(8);
   });
 
-  it('still reads the deprecated resize, in config and placement, under resizable', () => {
-    expect(ids(desktop({ resize: true }, [{ id: 'a', placement: { x: 0, y: 0 } }]))).toHaveLength(
-      8,
-    );
-    const s = desktop({ resize: true }, [{ id: 'a', placement: { resize: false } }]);
-    expect(ids(s).some((id) => id.endsWith(':a'))).toBe(false);
-    const t = desktop({ resizable: false, resize: true }, [{ id: 'b', placement: { x: 0, y: 0 } }]);
-    expect(ids(t)).toHaveLength(0);
-  });
-
   it('gives a shaded window nothing to resize', () => {
     const s = desktop({ resizable: true }, [{ id: 'a', placement: { minimized: true } }]);
     expect(ids(s)).toEqual([]);
@@ -807,8 +797,9 @@ describe('desktop resize', () => {
     host.destroy();
   });
 
-  it('declares resize and edgeSize in its config spec', () => {
-    expect(strategy.configSpec).toMatchObject({ resize: 'boolean', edgeSize: 'number' });
+  it('declares resizable and edgeSize in its config spec', () => {
+    expect(strategy.configSpec).toMatchObject({ edgeSize: 'number' });
+    expect(strategy.configSpec).toHaveProperty('resizable');
   });
 });
 
@@ -856,7 +847,7 @@ describe('desktop layer', () => {
   });
 
   it("stacks a window's affordances at its layered z", () => {
-    const s = desktop({ drag: true, resize: true }, [
+    const s = desktop({ drag: true, resizable: true }, [
       { id: 'dock', placement: { x: 0, y: 0, layer: 'top' } },
       { id: 'a', placement: { x: 0, y: 0 } },
     ]);
@@ -1158,14 +1149,20 @@ describe('projected desktop icons', () => {
     ).toBe(1);
   });
 
-  it('keeps projected icon flags under both placement keys', () => {
+  it("keeps an icon's placement flags, without its window size, and its own meta", () => {
     const { icons } = layers(
-      [{ id: 'w', meta: { minimized: true, size: { w: 500, h: 300 }, category: 'work' } }],
+      [
+        {
+          id: 'w',
+          placement: { minimized: true, size: { w: 500, h: 300 }, category: 'work' },
+          meta: { title: 'Mail' },
+        },
+      ],
       { minimize: 'icon' },
       true,
     );
-    expect(icons[0]?.meta).toEqual({ minimized: true, category: 'work' });
-    expect(icons[0]?.meta).toBe(icons[0]?.placement);
+    expect(icons[0]?.placement).toEqual({ minimized: true, category: 'work' });
+    expect(icons[0]?.meta).toEqual({ title: 'Mail' });
   });
 
   it('stores grid-track edits under the nested icon options', () => {
@@ -1223,7 +1220,7 @@ describe('projected desktop icons', () => {
 describe('desktop iconFrom', () => {
   const icon = (id: string): LayoutItem => ({
     id,
-    meta: { icon: true },
+    placement: { icon: true },
     hints: { preferredSize: { w: 64, h: 64 } },
   });
   const icons = (n: number) => Array.from({ length: n }, (_, i) => icon(`i${i + 1}`));
@@ -1277,7 +1274,7 @@ describe('desktop iconFrom', () => {
   it('leaves windows where they are', () => {
     const win: LayoutItem = {
       id: 'w',
-      meta: { x: 10, y: 20 },
+      placement: { x: 10, y: 20 },
       hints: { preferredSize: { w: 50, h: 40 } },
     };
     const r = run([win, icon('i1')], { iconFrom: 'bottom-right' });
@@ -1287,7 +1284,7 @@ describe('desktop iconFrom', () => {
   it('puts the restore toggle over an iconified window where it now shows', () => {
     const win: LayoutItem = {
       id: 'w',
-      meta: { minimized: true },
+      placement: { minimized: true },
       hints: { preferredSize: { w: 50, h: 40 } },
     };
     const r = run([win], { iconFrom: 'bottom-left', minimize: 'icon', minimizable: true });
@@ -1539,7 +1536,7 @@ describe('desktop wrap', () => {
 
   it('counts a shaded window at its shaded height', () => {
     const items = unplacedWins(11);
-    items[10] = { ...items[10], id: 'w11', meta: { minimized: true } } as LayoutItem;
+    items[10] = { ...items[10], id: 'w11', placement: { minimized: true } } as LayoutItem;
     const r = run(items, { wrap: true });
     expect(at(r, 'w11')).toEqual({ x: 240, y: 240 });
   });
@@ -1703,7 +1700,7 @@ describe('desktop resize and icon frame regressions', () => {
     });
   });
 
-  it('mirrors the legacy join victims with the horizontal seam', () => {
+  it('mirrors the bury victims with the horizontal seam', () => {
     const seam: Affordance = {
       id: 'seam',
       kind: 'resize-x',
@@ -1716,10 +1713,10 @@ describe('desktop resize and icon frame regressions', () => {
         atMin: false,
         atMax: false,
       },
-      join: { atMin: 'left', atMax: 'right', threshold: 8 },
+      bury: { atMin: 'left', atMax: 'right', threshold: 8 },
     };
     const mirrored = flipAffordance(seam, mirrorOf({ iconFrom: 'top-right' }), CONTAINER);
-    expect(mirrored.join).toEqual({ atMin: 'right', atMax: 'left', threshold: 8 });
+    expect(mirrored.bury).toEqual({ atMin: 'right', atMax: 'left', threshold: 8 });
   });
 
   it('mirrors both shared and withheld stack tab geometry', () => {

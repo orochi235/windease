@@ -22,7 +22,7 @@ export function isPinned(item: LayoutItem): boolean {
  * Select which items survive when a container is over capacity.
  *
  * Rules:
- *  1. Pinned items (`meta.pinned` set to a number — a legacy boolean `true`
+ *  1. Pinned items (`placement.pinned` set to a number — a legacy boolean `true`
  *     does not count) win the capacity race and survive first, in
  *     childOrder.
  *  2. Unpinned items fill any remaining slots, also in childOrder.

@@ -83,8 +83,7 @@ function item(i: number, allFloat = false): LayoutItem {
   return {
     id: `i${i}`,
     hints: { preferredSize: { w: 120, h: 90 } },
-    placement: { size: { w: 120, h: 90 } },
-    meta: { x: 16 * i, y: 12 * i, floating: allFloat || i % 2 === 0, size: { w: 120, h: 90 } },
+    placement: { x: 16 * i, y: 12 * i, floating: allFloat || i % 2 === 0, size: { w: 120, h: 90 } },
   };
 }
 
@@ -112,14 +111,14 @@ const FIELDS: Record<string, (it: LayoutItem, v: number) => LayoutItem> = {
   }),
   'placement.size': (it, v) => {
     const size = { w: v, h: v };
-    return { ...it, placement: { ...it.placement, size }, meta: { ...it.meta, size } };
+    return { ...it, placement: { ...it.placement, size } };
   },
   'placement.span': (it, v) => {
     const span = { cols: v, rows: v };
-    return { ...it, placement: { ...it.placement, span }, meta: { ...it.meta, span } };
+    return { ...it, placement: { ...it.placement, span } };
   },
-  'meta x/y': (it, v) => ({ ...it, meta: { ...it.meta, x: v, y: v } }),
-  'meta.pinned': (it, v) => ({ ...it, meta: { ...it.meta, pinned: v } }),
+  'placement x/y': (it, v) => ({ ...it, placement: { ...it.placement, x: v, y: v } }),
+  'placement.pinned': (it, v) => ({ ...it, placement: { ...it.placement, pinned: v } }),
 };
 
 function run(entry: Entry, list: LayoutItem[], container: Size): LayoutResult<string> {
@@ -226,8 +225,7 @@ describe('canAccept on 10k items', () => {
   const BUDGET_MS = 16;
   const many = Array.from({ length: 10_000 }, (_, i) => ({
     id: `i${i}`,
-    placement: { span: { cols: 1 + (i % 3), rows: 1 } },
-    meta: { floating: i % 5 === 0 },
+    placement: { span: { cols: 1 + (i % 3), rows: 1 }, floating: i % 5 === 0 },
   }));
   const cases: [string, AnyStrategy, Record<string, unknown>][] = [
     ['grid maxCols/maxRows', as(gridStrategy), { maxCols: 120, maxRows: 120 }],

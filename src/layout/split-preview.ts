@@ -41,8 +41,7 @@ export function splitPreviewPlacements(
     const placement = Object.fromEntries(
       Object.entries(carried).filter(([, value]) => value !== undefined),
     );
-    const { meta: _meta, ...item } = child;
-    return { ...item, placement, ...(Object.keys(placement).length ? { meta: placement } : {}) };
+    return { ...child, placement };
   });
   const options = splitPreviewOptions(split);
   const result = strategy.layout({

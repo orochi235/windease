@@ -5,7 +5,7 @@ import { repelStrategy } from './repel.js';
 const at = (id: string, x: number, y: number, w = 100, h = 50): LayoutItem => ({
   id,
   natural: { w, h },
-  meta: { x, y },
+  placement: { x, y },
 });
 const run = (items: LayoutItem[], options: Record<string, unknown> = {}) =>
   repelStrategy.layout({ items, container: { w: 1000, h: 1000 }, state: undefined, options });
@@ -80,7 +80,9 @@ describe('repelStrategy', () => {
   });
 
   it('sizes an item from hints.preferredSize when it has no natural size', () => {
-    const r = run([{ id: 'a', hints: { preferredSize: { w: 30, h: 20 } }, meta: { x: 5, y: 6 } }]);
+    const r = run([
+      { id: 'a', hints: { preferredSize: { w: 30, h: 20 } }, placement: { x: 5, y: 6 } },
+    ]);
     expect(r.placements.get('a')).toEqual({ x: 5, y: 6, z: 1, w: 30, h: 20 });
   });
 
@@ -106,7 +108,7 @@ describe('repelStrategy', () => {
   });
 
   it('gives an unplaced item no z, so later items stay nearer in order', () => {
-    const r = run([at('a', 0, 0), { id: 'x', meta: { x: 0, y: 0 } }, at('b', 300, 0)]);
+    const r = run([at('a', 0, 0), { id: 'x', placement: { x: 0, y: 0 } }, at('b', 300, 0)]);
     expect(r.unplaced).toEqual(['x']);
     expect([r.placements.get('a')?.z, r.placements.get('b')?.z]).toEqual([1, 2]);
   });
@@ -114,7 +116,7 @@ describe('repelStrategy', () => {
   it('reports an item with no position or no size as unplaced', () => {
     const r = run([
       { id: 'a', natural: { w: 10, h: 10 } },
-      { id: 'b', meta: { x: 0, y: 0 } },
+      { id: 'b', placement: { x: 0, y: 0 } },
     ]);
     expect(r.unplaced).toEqual(['a', 'b']);
     expect(r.placements.size).toBe(0);

@@ -74,7 +74,7 @@ function layoutStore(store: Store, parent: string, viewport: Size) {
 function presetLikeItems(store: Store, parent: string): LayoutItem[] {
   return store.getChildren(asNodeId(parent) as NodeId).map((n) => ({
     id: n.id,
-    meta: { ...(n.membership?.placement ?? {}) },
+    placement: { ...(n.membership?.placement ?? {}) },
   }));
 }
 
@@ -88,7 +88,7 @@ describe('floating presets: generic invariants', () => {
       expect(malformedRects(r.placements)).toEqual([]);
       expect(dropped(s.items, r)).toEqual([]);
       expect(runScenario(strategy, s)).toEqual(r);
-      const floatingIds = s.items.filter((i) => i.meta?.floating === true).map((i) => i.id);
+      const floatingIds = s.items.filter((i) => i.placement?.floating === true).map((i) => i.id);
       const floatingRects = new Map(floatingIds.map((id) => [id, r.placements.get(id)!]));
       expect(outOfBounds(floatingRects, s.container)).toEqual([]);
     },
@@ -362,7 +362,7 @@ describe('Photoshop: tearing a panel out and docking it by its config', () => {
 describe('unplugged monitor: saved free positions outside the container', () => {
   const palette: LayoutItem = {
     id: 'inspector',
-    meta: { floating: true },
+    placement: { floating: true },
     natural: { w: 300, h: 500 },
   };
   const strategy = floatingOver();

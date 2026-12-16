@@ -4,14 +4,10 @@ import type { Affordance } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import {
-  buryOf,
   commitBury,
-  commitJoin,
   commitReveal,
   DEFAULT_BURY_THRESHOLD,
-  DEFAULT_JOIN_THRESHOLD,
   trackBury,
-  trackJoin,
   trackReveal,
 } from './seam-bury.js';
 
@@ -218,24 +214,6 @@ describe('trackBury — the candidate', () => {
 describe('trackBury — constants', () => {
   it('publishes the default threshold strategies fall back to', () => {
     expect(DEFAULT_BURY_THRESHOLD).toBe(24);
-  });
-});
-
-describe('the names it had before 2.3', () => {
-  it('runs trackJoin as trackBury, taking the bury as join', () => {
-    const input = { overshoot: 0, delta: 30, atMin: false, atMax: true, canDestroy: yes };
-    expect(trackJoin({ ...input, join: BURY })).toEqual(trackBury({ ...input, bury: BURY }));
-  });
-
-  it('keeps commitJoin and the threshold', () => {
-    expect(commitJoin).toBe(commitBury);
-    expect(DEFAULT_JOIN_THRESHOLD).toBe(DEFAULT_BURY_THRESHOLD);
-  });
-
-  it('reads a bury from a strategy that still emits join', () => {
-    const rect = { x: 0, y: 0, z: 0, w: 4, h: 100 };
-    expect(buryOf({ id: 's', kind: 'resize-x', rect, join: BURY })).toBe(BURY);
-    expect(buryOf({ id: 's', kind: 'resize-x', rect, bury: BURY })).toBe(BURY);
   });
 });
 

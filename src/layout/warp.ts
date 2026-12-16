@@ -171,7 +171,7 @@ type RectMapping = (
 
 function mapBuryTravel(affordance: Affordance, map: RectMapping): Affordance['buryTravel'] {
   const { bounds, rect, id } = affordance;
-  if (!bounds || (!affordance.bury && !affordance.join)) return undefined;
+  if (!bounds || !affordance.bury) return undefined;
   const axis = bounds.orientation === 'horizontal' ? 'x' : 'y';
   const extent = axis === 'x' ? 'w' : 'h';
   const center = (mapped: Rect) => mapped[axis] + mapped[extent] / 2;
@@ -1371,7 +1371,7 @@ export function warp<TState, TMeta = unknown>(
         affordances: result.affordances.map((drawn) => {
           const original = frames.get(drawn.id)?.original;
           const bounds = original?.bounds;
-          const bury = original?.bury ?? original?.join;
+          const bury = original?.bury;
           if (!original || !bounds || !bury || !drawn.buryTravel) return drawn;
           const axis = bounds.orientation === 'horizontal' ? 'x' : 'y';
           const deltaKey = axis === 'x' ? 'dx' : 'dy';

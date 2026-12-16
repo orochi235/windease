@@ -83,7 +83,6 @@ describe('DragEngine — drop intent', () => {
               id: onto,
               hints,
               placement: { cell: { col: 2, row: 1 } },
-              meta: { cell: { col: 2, row: 1 } },
             },
             ...(trailing ? [expect.objectContaining({ id: 'd' })] : []),
             expect.objectContaining({ id: pin, placement: { pinned: trailing ? 2 : 1 } }),

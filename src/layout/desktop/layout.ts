@@ -222,8 +222,7 @@ export function composeDesktop<TInner>(
   delete out.overflow;
   if (unplaced.length > 0) out.unplaced = unplaced;
   const over =
-    (cfg.overflowMode ?? cfg.overflow) !== 'clip' &&
-    (overW > 0 || overH > 0 || overLeft > 0 || overTop > 0);
+    cfg.overflowMode !== 'clip' && (overW > 0 || overH > 0 || overLeft > 0 || overTop > 0);
   if (over) {
     out.overflow = { w: Math.max(0, overW), h: Math.max(0, overH) };
     if (overLeft > 0) out.overflow.left = overLeft;

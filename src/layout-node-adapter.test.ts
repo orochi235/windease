@@ -32,20 +32,22 @@ describe('nodeToLayoutItem', () => {
     });
   });
 
-  it('projects the whole placement bag into placement, with meta as the same object', () => {
+  it('projects the whole placement bag into placement and node.meta into meta', () => {
     const n = createNode({
       kind: 'panel',
       focus: true,
       id: asNodeId('p'),
       parentId: asNodeId('z'),
       placement: { column: 'left' },
+      meta: { title: 'Files' },
     });
     const item = nodeToLayoutItem(withPin(n, 0));
     expect(item.placement).toEqual({ pinned: 0, column: 'left' });
-    expect(item.meta).toBe(item.placement);
+    expect(item.meta).toEqual({ title: 'Files' });
+    expect(item.meta).not.toBe(n.meta);
   });
 
-  it('omits meta when placement is empty', () => {
+  it('omits placement and meta when the node has neither', () => {
     const n = createNode({
       kind: 'panel',
       focus: true,
@@ -53,6 +55,7 @@ describe('nodeToLayoutItem', () => {
       parentId: asNodeId('z'),
     });
     const item = nodeToLayoutItem(n);
+    expect(item.placement).toBeUndefined();
     expect(item.meta).toBeUndefined();
   });
 

@@ -5,10 +5,10 @@ const sized = (
   id: string,
   w: number,
   h: number,
-  meta: Record<string, unknown> = {},
+  placement: Record<string, unknown> = {},
 ): LayoutItem => ({
   id,
-  meta,
+  placement,
   hints: { preferredSize: { w, h } },
 });
 
@@ -56,10 +56,10 @@ export const FLOATING_PATHOLOGY: Scenario[] = [
     stress: '0×0 and negative sizes are withheld; NaN from a failed measurement too',
     container: { w: 800, h: 600 },
     items: [
-      { id: 'zero', meta: { floating: true }, natural: { w: 0, h: 0 } },
-      { id: 'negative', meta: { floating: true }, natural: { w: -10, h: 50 } },
-      { id: 'nan', meta: { floating: true }, natural: { w: Number.NaN, h: 120 } },
-      { id: 'ok', meta: { floating: true }, natural: { w: 200, h: 120 } },
+      { id: 'zero', placement: { floating: true }, natural: { w: 0, h: 0 } },
+      { id: 'negative', placement: { floating: true }, natural: { w: -10, h: 50 } },
+      { id: 'nan', placement: { floating: true }, natural: { w: Number.NaN, h: 120 } },
+      { id: 'ok', placement: { floating: true }, natural: { w: 200, h: 120 } },
     ],
     options: {},
   },
@@ -68,7 +68,7 @@ export const FLOATING_PATHOLOGY: Scenario[] = [
     source: 'A floating layer mounted before its host has laid out',
     stress: '0×0 container with every corner anchor',
     container: { w: 0, h: 0 },
-    items: [{ id: 'p', meta: { floating: true }, natural: { w: 120, h: 80 } }],
+    items: [{ id: 'p', placement: { floating: true }, natural: { w: 120, h: 80 } }],
     options: {},
   },
 ];

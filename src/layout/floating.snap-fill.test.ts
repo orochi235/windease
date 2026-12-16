@@ -22,10 +22,10 @@ const halves: LayoutStrategy<void, string> = {
 };
 
 const container: Size = { w: 400, h: 300 };
-const win: LayoutItem = { id: 'win', meta: { floating: true }, natural: { w: 100, h: 80 } };
+const win: LayoutItem = { id: 'win', placement: { floating: true }, natural: { w: 100, h: 80 } };
 const zones: LayoutItem[] = [
-  { id: 'left', meta: {} },
-  { id: 'right', meta: {} },
+  { id: 'left', placement: {} },
+  { id: 'right', placement: {} },
 ];
 const items = [...zones, win];
 const fill = { snap: 'fill' };

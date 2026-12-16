@@ -10,7 +10,7 @@ function sheet(extra: Record<string, unknown> = {}) {
   for (let r = 0; r < 4; r++) {
     for (let c = 0; c < 4; c++) {
       const sticky = r === 0 && c === 0 ? true : r === 0 ? 'y' : c === 0 ? 'x' : undefined;
-      items.push({ id: `r${r}c${c}`, ...(sticky === undefined ? {} : { meta: { sticky } }) });
+      items.push({ id: `r${r}c${c}`, ...(sticky === undefined ? {} : { placement: { sticky } }) });
     }
   }
   return gridStrategy.layout({
@@ -41,7 +41,7 @@ describe('gridStrategy placement.sticky', () => {
   it('stacks sticky rows in order, each after the ones before it', () => {
     const items: LayoutItem[] = [0, 1, 2].map((row) => ({
       id: `h${row}`,
-      ...(row < 2 ? { meta: { sticky: 'y' } } : {}),
+      ...(row < 2 ? { placement: { sticky: 'y' } } : {}),
     }));
     const r = gridStrategy.layout({
       items,
@@ -136,7 +136,7 @@ describe('gridStrategy placement.sticky', () => {
 
   it("ignores a value it does not know, as strip's sticky does", () => {
     const r = gridStrategy.layout({
-      items: [{ id: 'a', meta: { sticky: 'z' } }],
+      items: [{ id: 'a', placement: { sticky: 'z' } }],
       container: { w: 50, h: 50 },
       state: undefined,
       options: {},

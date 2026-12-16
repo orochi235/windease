@@ -163,7 +163,7 @@ describe('floatingStrategy over a grid', () => {
   it("answers cellAt from the grid's tiled items", () => {
     const strategy = floatingStrategy(gridStrategy);
     const low: LayoutItem = { id: 'low', placement: { cell: { col: 0, row: 1 } } };
-    const items: LayoutItem[] = [low, { id: 'f', meta: { floating: true } }];
+    const items: LayoutItem[] = [low, { id: 'f', placement: { floating: true } }];
     const input = { container: { w: 320, h: 110 }, point: { x: 230, y: 80 } };
     const options = { inner: { cols: 3, gap: 10, cell: { h: 50 } } };
     expect(strategy.cellAt?.({ ...input, items, options })).toEqual({ col: 2, row: 1 });
@@ -226,8 +226,7 @@ describe('pageStrategy over a floating strategy', () => {
 describe('desktopStrategy over a grid', () => {
   const low: LayoutItem = {
     id: 'low',
-    meta: { icon: true },
-    placement: { cell: { col: 0, row: 1 } },
+    placement: { icon: true, cell: { col: 0, row: 1 } },
   };
   const container = { w: 320, h: 110 };
   const grid = { cols: 3, gap: 10, cell: { h: 50 } };
@@ -363,7 +362,7 @@ describe('forwarded hooks reach the inner strategy in its own frame', () => {
   it('floating lands arrivals through the inner strategy, minus its floating children', () => {
     const { strategy: inner, calls } = probe();
     const s = floatingStrategy(inner);
-    const items: LayoutItem[] = [{ id: 'a' }, { id: 'f', meta: { floating: true } }];
+    const items: LayoutItem[] = [{ id: 'a' }, { id: 'f', placement: { floating: true } }];
     const next = s.land?.({
       ids: [asNodeId('a')],
       state: { at: {}, inner: 'mine' },
@@ -380,7 +379,7 @@ describe('forwarded hooks reach the inner strategy in its own frame', () => {
   it("floating's reduce hands the inner strategy only its tiled children", () => {
     const { strategy: inner, calls } = probe();
     const s = floatingStrategy(inner);
-    const items: LayoutItem[] = [{ id: 'a' }, { id: 'f', meta: { floating: true } }];
+    const items: LayoutItem[] = [{ id: 'a' }, { id: 'f', placement: { floating: true } }];
     s.reduce?.(
       { at: {}, inner: 'mine' },
       { affordanceId: 'seam', kind: 'drag', payload: { dx: 1 } },

@@ -20,13 +20,13 @@ function seams(options: Record<string, unknown>): Affordance[] {
 describe('strip bury declaration', () => {
   it('omits bury by default', () => {
     for (const aff of seams({ axis: 'x', resizeMode: 'neighbor' })) {
-      expect(aff.join).toBeUndefined();
+      expect(aff.bury).toBeUndefined();
     }
   });
 
   it('omits bury under redistribute, which has no single victim', () => {
     for (const aff of seams({ axis: 'x', resizeMode: 'redistribute', overshoot: 'destroy' })) {
-      expect(aff.join).toBeUndefined();
+      expect(aff.bury).toBeUndefined();
     }
   });
 

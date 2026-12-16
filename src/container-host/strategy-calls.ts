@@ -1,7 +1,6 @@
 import { resolveLiveCollapse } from '../collapse.js';
 import { readCount } from '../layout/capacity.js';
 import { withPlacement } from '../layout/placement-of.js';
-import { buryOf } from '../layout/seam-bury.js';
 import type { StripConfig } from '../layout/strip/config.js';
 import { placedOf } from '../layout/strip/placed.js';
 import { unwarpedPlacement } from '../layout/warp.js';
@@ -211,11 +210,11 @@ export function hasLiveReveal(s: HostState, held: Affordance): boolean {
 }
 
 export function hasLiveBury(s: HostState, held: Affordance, victim: NodeId): boolean {
-  const expected = buryOf(held);
+  const expected = held.bury;
   if (!expected) return false;
   const live = liveAffordance(s, held);
   if (!live?.bounds) return false;
-  const bury = buryOf(live);
+  const bury = live.bury;
   if (!bury || (bury.action ?? 'destroy') !== (expected.action ?? 'destroy')) return false;
   const { atMin, atMax } = live.bounds;
   if (atMin && atMax) return false;

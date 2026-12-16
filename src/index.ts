@@ -175,18 +175,13 @@ export {
   type BuryState,
   captureSeam,
   commitBury,
-  commitJoin,
   commitReveal,
   DEFAULT_BURY_THRESHOLD,
-  DEFAULT_JOIN_THRESHOLD,
-  type JoinState,
   type RevealState,
   type SeamCapture,
   type TrackBuryInput,
-  type TrackJoinInput,
   type TrackRevealInput,
   trackBury,
-  trackJoin,
   trackReveal,
 } from './layout/seam-bury.js';
 export { shelfStrategy } from './layout/shelf.js';
@@ -233,7 +228,6 @@ export {
 export type {
   Affordance,
   AffordanceBury,
-  AffordanceJoin,
   AffordanceReveal,
   BuiltinAffordanceKind,
   DropPreview,

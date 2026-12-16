@@ -111,9 +111,9 @@ export interface LayoutItem {
    */
   placement?: LayoutPlacement;
   /**
-   * @deprecated The same bag as `placement`, which now carries every key. In
-   * 3.0 `meta` carries the node's own `node.meta` instead, as `LayoutNode.meta`
-   * does.
+   * The node's own `node.meta`, projected by `nodeToLayoutItem` when it has any.
+   * No built-in strategy reads it; a custom one can lay out by what a node is
+   * rather than by how it sits in this parent, which is `placement`.
    */
   meta?: Record<string, unknown>;
   /** The node's `lock`, projected by `nodeToLayoutItem` when any axis is set.
@@ -185,9 +185,6 @@ export interface AffordanceBury {
    */
   action?: 'destroy' | 'hide';
 }
-
-/** @deprecated Renamed {@link AffordanceBury}; removed in 3.0. */
-export type AffordanceJoin = AffordanceBury;
 
 /**
  * The hidden node a handle brings back. A strategy emits one over the slot a
@@ -333,8 +330,6 @@ export interface Affordance<TMeta = unknown> {
   bury?: AffordanceBury;
   /** Pointer travel to each bury limit in the rendered layout's pixels. */
   buryTravel?: { min: number; max: number };
-  /** @deprecated Renamed `bury`, and built-in strategies set both until 3.0. */
-  join?: AffordanceBury;
   /** Present on a handle that shows a hidden node rather than resizing one. */
   reveal?: AffordanceReveal;
 }

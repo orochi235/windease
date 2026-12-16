@@ -106,10 +106,8 @@ export function prospectiveItems(
       }
       if (Object.keys(placement).length > 0) {
         item.placement = placement;
-        item.meta = placement;
       } else {
         delete item.placement;
-        delete item.meta;
       }
       if (projection?.preferredSize === null) {
         delete item.hints?.preferredSize;
@@ -119,7 +117,7 @@ export function prospectiveItems(
       }
     } else if (store.getPinnedIndex(id) !== null) {
       const placement = { ...placementOf(item), pinned: index };
-      item.placement = item.meta = placement;
+      item.placement = placement;
     }
     items.push(item);
   }
@@ -131,7 +129,7 @@ export function prospectiveItems(
       const page = projectedArrivalPage(strategy, arrival, staying, options, () =>
         containerStateFor(store, targetId, strategy, { items: staying, options }),
       );
-      if (page !== undefined) arrival.placement = arrival.meta = { ...placementOf(arrival), page };
+      if (page !== undefined) arrival.placement = { ...placementOf(arrival), page };
     }
   }
   return items;
@@ -176,7 +174,7 @@ function projectedWrapItems(
       const item: AcceptItem = { id: onto, ...(hints ? { hints } : {}) };
       if (pinOf(onto) === null) delete inherited.pinned;
       else inherited.pinned = index;
-      if (Object.keys(inherited).length) item.placement = item.meta = inherited;
+      if (Object.keys(inherited).length) item.placement = inherited;
       items.push(item);
       continue;
     }
@@ -193,7 +191,7 @@ function projectedWrapItems(
     }
     if (pinOf(id) !== null) {
       const placement = { ...placementOf(item), pinned: index };
-      item.placement = item.meta = placement;
+      item.placement = placement;
     }
     items.push(item);
   }

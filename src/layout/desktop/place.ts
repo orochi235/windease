@@ -63,10 +63,10 @@ export function layers(
       };
       if (item.lock) asIcon.lock = item.lock;
       if (item.collapse) asIcon.collapse = item.collapse;
-      if (item.placement || item.meta) {
+      if (item.meta) asIcon.meta = item.meta;
+      if (item.placement) {
         const { size: _size, span: _span, share: _share, ...flags } = placementOf(item);
         asIcon.placement = flags;
-        asIcon.meta = flags;
       }
       out.icons.push(asIcon);
     } else out.windows.push(item);

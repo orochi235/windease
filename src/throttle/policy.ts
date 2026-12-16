@@ -101,10 +101,6 @@ export interface StoreOptions {
   successorPolicy?: SuccessorPolicy;
   /** Replaces the built-in navigation resolution. See {@link NavigationPolicy}. */
   navigationPolicy?: NavigationPolicy;
-  /** @deprecated Use `successorPolicy`, which wins when both are set. */
-  chooseSuccessor?: SuccessorPolicy;
-  /** @deprecated Use `navigationPolicy`, which wins when both are set. */
-  resolveNavigation?: NavigationPolicy;
   /** Decides what an empty container collapses to. See {@link CollapsePolicy}. */
   collapsePolicy?: CollapsePolicy;
 }

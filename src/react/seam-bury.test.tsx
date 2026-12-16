@@ -190,16 +190,6 @@ describe('seam bury — arming', () => {
     expect(container.querySelector('[data-affordance-hit][data-bury-armed]')).not.toBeNull();
   });
 
-  it('marks the armed pane and seam under the name before 2.3 too', () => {
-    const { container, seam } = mount(store);
-    down(seam);
-    move(seam, 30, move(seam, TO_CLAMP));
-    expect(container.querySelector('[data-node][data-join-armed]')?.getAttribute('data-node')).toBe(
-      'b',
-    );
-    expect(container.querySelector('[data-affordance-hit][data-join-armed]')).not.toBeNull();
-  });
-
   it('releasing while armed destroys the victim and leaves its siblings', () => {
     const { seam } = mount(store);
     down(seam);

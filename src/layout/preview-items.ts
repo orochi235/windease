@@ -24,7 +24,7 @@ export function withPreviewItem(
   const current = placementOf(item);
   if (!preview.cell && 'cell' in current) {
     const { cell: _cell, ...placement } = current;
-    item = { ...item, placement, meta: placement };
+    item = { ...item, placement };
   }
   out.splice(index, 0, item);
   return out;

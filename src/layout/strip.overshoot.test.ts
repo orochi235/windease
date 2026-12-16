@@ -26,31 +26,14 @@ describe('strip overshoot declaration', () => {
     expect(first?.bury).toEqual({ atMin: 'a', atMax: 'b', threshold: 24 });
   });
 
-  it("reads the deprecated overshoot: 'join' and joinOnOvershoot as 'destroy'", () => {
-    const destroy = seams({ resizeMode: 'neighbor', overshoot: 'destroy' }).map((a) => a.bury);
-    expect(seams({ resizeMode: 'neighbor', overshoot: 'join' }).map((a) => a.bury)).toEqual(
-      destroy,
-    );
-    expect(seams({ resizeMode: 'neighbor', joinOnOvershoot: true }).map((a) => a.bury)).toEqual(
-      destroy,
-    );
+  it('arms past buryThreshold', () => {
+    const [first] = seams({ resizeMode: 'neighbor', overshoot: 'destroy', buryThreshold: 40 });
+    expect(first?.bury?.threshold).toBe(40);
   });
 
-  it('reads the deprecated joinThreshold, which buryThreshold outranks', () => {
-    const [old] = seams({ resizeMode: 'neighbor', overshoot: 'destroy', joinThreshold: 40 });
-    expect(old?.bury?.threshold).toBe(40);
-    const [both] = seams({
-      resizeMode: 'neighbor',
-      overshoot: 'destroy',
-      joinThreshold: 40,
-      buryThreshold: 30,
-    });
-    expect(both?.bury?.threshold).toBe(30);
-  });
-
-  it('sets the deprecated join key to the same bury', () => {
-    for (const aff of seams({ resizeMode: 'neighbor', overshoot: 'hide' })) {
-      expect(aff.join).toBe(aff.bury);
+  it('declares nothing under the names removed in 3.0', () => {
+    for (const old of [{ overshoot: 'join' }, { joinOnOvershoot: true }]) {
+      for (const aff of seams({ resizeMode: 'neighbor', ...old })) expect(aff.bury).toBeUndefined();
     }
   });
 
@@ -82,17 +65,12 @@ describe('strip overshoot declaration', () => {
     expect(first?.bury).toEqual({ atMin: 'a', atMax: 'b', threshold: 24 });
   });
 
-  it('lets overshoot outrank joinOnOvershoot', () => {
-    const [first] = seams({ resizeMode: 'neighbor', overshoot: 'hide', joinOnOvershoot: true });
-    expect(first?.bury?.action).toBe('hide');
-  });
-
   it('declares nothing under redistribute, which has no single victim', () => {
     for (const aff of seams({ overshoot: 'hide' })) expect(aff.bury).toBeUndefined();
   });
 
   it('is in the config spec', () => {
-    expect(stripStrategy.configSpec?.overshoot).toEqual(['destroy', 'hide', 'join']);
+    expect(stripStrategy.configSpec?.overshoot).toEqual(['destroy', 'hide']);
   });
 });
 

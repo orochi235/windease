@@ -262,7 +262,7 @@ function paginate<TInner>(
         ? items.map((item) => {
             if (item.id !== preview.insertId || placementOf(item).cell === undefined) return item;
             const { cell: _cell, ...placement } = placementOf(item);
-            return { ...item, placement, meta: placement };
+            return { ...item, placement };
           })
         : items;
     const fits = (prefix: LayoutItem[]): boolean => {
@@ -741,7 +741,7 @@ export function pageStrategy<TInner>(
       const items = ctx.items.map((item) => {
         if (!arrivals.has(item.id)) return item;
         const placement = ctx.store.getNodeTruth(item.id as NodeId)?.membership?.placement;
-        return placement ? { ...item, placement, meta: placement } : item;
+        return placement ? { ...item, placement } : item;
       });
       return fwd.land({ ...ctx, items, state: next });
     },

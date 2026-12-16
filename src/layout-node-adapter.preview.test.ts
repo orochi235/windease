@@ -878,7 +878,6 @@ describe('runStrategyForContainer — preview', () => {
         layout(input) {
           const item = input.items.find((child) => child.id === source);
           seen.push(item?.placement?.pinned);
-          expect(item?.meta?.pinned).toBe(item?.placement?.pinned);
           if (input.preview)
             expect(input.preview.insertItem?.placement?.pinned).toBe(item?.placement?.pinned);
           return stripStrategy.layout(input);

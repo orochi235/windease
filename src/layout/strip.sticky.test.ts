@@ -15,7 +15,7 @@ import { stripStrategy } from './strip/index.js';
 const tab = (id: string, w: number, sticky = false): LayoutItem => ({
   id,
   placement: { size: { w } },
-  ...(sticky ? { meta: { size: { w }, sticky: true } } : {}),
+  ...(sticky ? { placement: { size: { w }, sticky: true } } : {}),
 });
 
 const row = [tab('p1', 40, true), tab('p2', 40, true), tab('a', 200), tab('b', 200), tab('c', 200)];
@@ -50,7 +50,7 @@ describe('strip placement.sticky', () => {
 
   it('sticks on the y axis of a vertical strip', () => {
     const items = [
-      { id: 'h', placement: { size: { h: 20 } }, meta: { sticky: true } },
+      { id: 'h', placement: { size: { h: 20 }, sticky: true } },
       { id: 'a', placement: { size: { h: 200 } } },
     ];
     expect(run({ ...SCROLL, axis: 'y' }, items).sticky).toEqual(new Map([['h', { y: 6 }]]));
@@ -143,7 +143,7 @@ describe('ContainerHost carries sticky insets', () => {
           parentId: Z,
           placement: {
             size: { w: it.placement?.size?.w ?? 0 },
-            ...(it.meta ? { sticky: true } : {}),
+            ...(it.placement?.sticky ? { sticky: true } : {}),
           },
         }),
       );

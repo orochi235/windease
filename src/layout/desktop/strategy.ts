@@ -107,12 +107,10 @@ export function desktopStrategy<TInner>(
           handleSize: 'number',
           clamp: DESKTOP_CLAMP,
           overflowMode: DESKTOP_OVERFLOW,
-          overflow: DESKTOP_OVERFLOW,
           minimizable: 'boolean',
           controls: listOf(DESKTOP_CONTROLS),
           controlsSide: DESKTOP_CONTROLS_SIDE,
           resizable: booleanOrList(EDGES),
-          resize: 'boolean',
           edgeSize: 'number',
           iconFrom: DESKTOP_ICON_FROM,
           wrap: 'boolean',
@@ -150,7 +148,7 @@ export function desktopStrategy<TInner>(
               const membership = ctx.store.getNodeTruth(id)?.membership;
               if (membership?.parentId !== ctx.parentId) return item;
               const placement = membership.placement;
-              const current = { ...item, placement, meta: placement };
+              const current = { ...item, placement };
               const position = held?.get(id);
               return change?.id === id || position
                 ? withPlacement(current, {

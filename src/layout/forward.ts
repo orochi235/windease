@@ -455,7 +455,6 @@ export function forwardPreview<TState, TInner>(
             items[source] = {
               ...item,
               placement: { ...placementOf(item), cell: originalCell },
-              ...(item.meta ? { meta: { ...item.meta, cell: originalCell } } : {}),
             };
         }
         // The fast hook has incumbent items, while the fallback layout uses

@@ -485,7 +485,7 @@ describe('gridStrategy — placement.size is currently ignored', () => {
 });
 
 describe('gridStrategy — pinned capacity', () => {
-  const pinned = (id: string, at: number) => ({ id, meta: { pinned: at } });
+  const pinned = (id: string, at: number) => ({ id, placement: { pinned: at } });
 
   it('overflows unpinned children before pinned ones', () => {
     const result = gridStrategy.layout({
@@ -541,7 +541,7 @@ describe('gridStrategy — pinned capacity', () => {
       items: [
         mkItem('a'),
         mkItem('b'),
-        { id: 'p', meta: { pinned: 0 }, placement: { span: { cols: 2, rows: 2 } } },
+        { id: 'p', placement: { pinned: 0, span: { cols: 2, rows: 2 } } },
       ],
       container: { w: 300, h: 200 },
       state: undefined as void,

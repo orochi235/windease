@@ -17,9 +17,9 @@ function run(
   return s.layout({ items, container, state, options });
 }
 
-const win = (id: string, meta: Record<string, unknown> = {}, w = 100, h = 80): LayoutItem => ({
+const win = (id: string, placement: Record<string, unknown> = {}, w = 100, h = 80): LayoutItem => ({
   id,
-  meta,
+  placement,
   hints: { preferredSize: { w, h } },
 });
 
@@ -32,8 +32,7 @@ describe('desktopStrategy windows', () => {
   it('takes size from placement.size over natural over preferredSize, per axis', () => {
     const item: LayoutItem = {
       id: 'a',
-      meta: { x: 0, y: 0 },
-      placement: { size: { w: 150 } },
+      placement: { x: 0, y: 0, size: { w: 150 } },
       natural: { w: 90, h: 70 },
       hints: { preferredSize: { w: 10, h: 10 } },
     };
@@ -123,7 +122,7 @@ describe('desktopStrategy minimize', () => {
 });
 
 describe('desktopStrategy icons', () => {
-  const icon = (id: string): LayoutItem => ({ id, meta: { icon: true } });
+  const icon = (id: string): LayoutItem => ({ id, placement: { icon: true } });
 
   it('tiles icons with the inner strategy at depth zero, under every window', () => {
     const r = run([win('w', { x: 0, y: 0 }), icon('i1'), icon('i2')], { cols: 2 }, gridStrategy);
@@ -156,7 +155,7 @@ describe('desktopStrategy icons', () => {
   it("combines the inner strategy's overflow with the windows' by maximum", () => {
     const tall: LayoutItem = {
       id: 'i',
-      meta: { icon: true },
+      placement: { icon: true },
       hints: { preferredSize: { w: 10, h: 500 } },
     };
     const r = run([tall, win('w', { x: 380, y: 0 })], {}, shelfStrategy);

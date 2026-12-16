@@ -57,8 +57,8 @@ function presetAffordances(node: PresetNode): boolean {
   if (node.strategy === 'grid') return node.config?.resizable === true;
   if (node.strategy !== 'desktop') return false;
   const config = node.config ?? {};
-  const enabled = ({ drag, resizable, resize, controls }: Record<string, unknown>) =>
-    Boolean(drag || resizable || resize || (Array.isArray(controls) && controls.length));
+  const enabled = ({ drag, resizable, controls }: Record<string, unknown>) =>
+    Boolean(drag || resizable || (Array.isArray(controls) && controls.length));
   return (
     enabled(config) || (node.children?.some((child) => enabled(child.placement ?? {})) ?? false)
   );

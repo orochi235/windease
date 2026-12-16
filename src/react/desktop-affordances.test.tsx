@@ -124,7 +124,7 @@ describe('desktop affordances in <Container>', () => {
   });
 
   it('keeps existing resize edges above a newly enabled drag band', async () => {
-    const { store, hit } = renderDesktop({ drag: false, resize: true });
+    const { store, hit } = renderDesktop({ drag: false, resizable: true });
     const top = hit('desktop:resize:n:a');
     expect(top).not.toBeNull();
     expect(hit('desktop:drag:a')).toBeNull();

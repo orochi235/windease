@@ -14,7 +14,7 @@ const mkItem = (id: string, opts?: { preferredW?: number; preferredH?: number })
     : {}),
 });
 
-const pinned = (id: string, at: number): LayoutItem => ({ id, meta: { pinned: at } });
+const pinned = (id: string, at: number): LayoutItem => ({ id, placement: { pinned: at } });
 
 describe('stripStrategy', () => {
   it('lays out horizontally by default', () => {
@@ -318,7 +318,7 @@ describe('stripStrategy capacity', () => {
 
   it('lets pinned items win the capacity race', () => {
     const list = items(4);
-    list[3]!.meta = { pinned: 0 };
+    list[3]!.placement = { pinned: 0 };
     const res = stripStrategy.layout({
       items: list,
       container: { w: 1000, h: 100 },

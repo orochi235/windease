@@ -71,7 +71,7 @@ export class Store {
   readonly collapsePolicy: CollapsePolicy | undefined;
 
   constructor(options: StoreOptions = {}) {
-    this.navigationPolicy = options.navigationPolicy ?? options.resolveNavigation;
+    this.navigationPolicy = options.navigationPolicy;
     this.collapsePolicy = options.collapsePolicy;
     const nodes = new Map<NodeId, Node>();
     const ranks = new NodeRanks();
@@ -129,7 +129,7 @@ export class Store {
       turnTickGeneration: 0,
       populating: new Set(),
       lifecycleSubscriptions: new Map(),
-      successorPolicy: options.successorPolicy ?? options.chooseSuccessor,
+      successorPolicy: options.successorPolicy,
       pinnedIndexOf: (id) => this.getPinnedIndex(id),
     };
     this.#c = c;

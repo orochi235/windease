@@ -35,8 +35,8 @@ import {
 
 /**
  * Convert a Node into the LayoutItem shape strategies consume. The node's
- * `membership.placement` projects whole into `placement`, and into the
- * deprecated `meta` as the same object.
+ * `membership.placement` projects whole into `placement`, and its own `meta`
+ * into `meta`.
  */
 export function nodeToLayoutItem(node: Node): LayoutItem {
   const item: LayoutItem = { id: node.id };
@@ -59,8 +59,8 @@ export function nodeToLayoutItem(node: Node): LayoutItem {
   const placement = node.membership?.placement;
   if (placement && Object.keys(placement).length > 0) {
     item.placement = { ...placement };
-    item.meta = item.placement;
   }
+  if (node.meta && Object.keys(node.meta).length > 0) item.meta = { ...node.meta };
   if (node.lock && Object.values(node.lock).some((v) => v === true)) item.lock = { ...node.lock };
   return item;
 }
@@ -370,7 +370,7 @@ function projectDropChildren(
       const measured = hints?.sizing && !floating?.size ? natural?.get(child.id) : undefined;
       const item = {
         id,
-        ...(Object.keys(placement).length ? { placement, meta: placement } : {}),
+        ...(Object.keys(placement).length ? { placement } : {}),
         ...(hints ? { hints } : {}),
         ...(measured ? { natural: measured } : {}),
       };
@@ -492,7 +492,7 @@ function withLandedPin(item: LayoutItem, pin: number | null): LayoutItem {
   const placement = { ...current };
   if (pin === null) delete placement.pinned;
   else placement.pinned = pin;
-  return { ...item, placement, meta: placement };
+  return { ...item, placement };
 }
 
 /** Pin metadata for the fast preview path, which keeps ordinary child items. */
@@ -834,7 +834,6 @@ export function runStrategyWithOptions<TState>(
         {
           ...rest,
           placement,
-          meta: placement,
           ...(projected.hints ? { hints: projected.hints } : {}),
           ...(projected.natural ? { natural: projected.natural } : {}),
         },

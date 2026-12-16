@@ -48,17 +48,11 @@ export interface StripConfig {
    * rather than absorbing it. Ignored unless `resizeMode: 'neighbor'`; a
    * redistribute seam spreads its delta across every sibling and so has no
    * single pane to name.
-   *
-   * `'join'` is the deprecated name for `'destroy'`, removed in 3.0.
    */
-  overshoot?: 'destroy' | 'hide' | 'join';
-  /** @deprecated `overshoot: 'destroy'`; removed in 3.0. `overshoot` outranks it. */
-  joinOnOvershoot?: boolean;
+  overshoot?: 'destroy' | 'hide';
   /** Main-axis pixels past the floor before a bury arms, and of travel before
    *  a hidden pane's handle shows it. Defaults to 24. */
   buryThreshold?: number;
-  /** @deprecated Renamed `buryThreshold`; removed in 3.0. */
-  joinThreshold?: number;
   /**
    * Absolute cap on the number of items the zone accepts. Items beyond this
    * count go to `unplaced` and the default `canAccept` rejects drops that

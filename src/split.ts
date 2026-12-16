@@ -407,7 +407,7 @@ function proposedPane(
   prospective?: ProspectiveParent,
   requestedFloor?: Partial<Size>,
 ): StrictPane {
-  const { placement, meta: _meta, ...item } = nodeToLayoutItem(node);
+  const { placement, ...item } = nodeToLayoutItem(node);
   const dock = retainPlacement ? undefined : splitDockProjection(store, node.id);
   const hints = dock ? dock.hints : item.hints;
   const collapse = resolveLiveCollapse({ store, id: node.id, ...prospective }, departing);
@@ -415,7 +415,7 @@ function proposedPane(
   return {
     ...item,
     hints: { ...hints, minSize: floor },
-    ...(retainPlacement && placement ? { placement, meta: placement } : {}),
+    ...(retainPlacement && placement ? { placement } : {}),
     ...(natural ? { natural } : {}),
     ...(collapse ? { collapse } : {}),
     ...(requestedFloor ? { requestedFloor, expandedFloor: node.hints?.minSize ?? {} } : {}),

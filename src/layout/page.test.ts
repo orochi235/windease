@@ -17,7 +17,7 @@ import { stripStrategy } from './strip/index.js';
 const container = { w: 100, h: 100 };
 
 const win = (id: string, page?: unknown): LayoutItem =>
-  page === undefined ? { id } : { id, meta: { page } };
+  page === undefined ? { id } : { id, placement: { page } };
 
 const tiles = (n: number): LayoutItem[] => Array.from({ length: n }, (_, i) => ({ id: `t${i}` }));
 
@@ -380,10 +380,7 @@ describe('pageStrategy — drops under assigned', () => {
   });
 
   it("finds a free cell among the shown page's children only", () => {
-    const items = [
-      { id: 'a', meta: { page: 1 }, placement: { cell: { col: 0, row: 0 } } },
-      win('new'),
-    ];
+    const items = [{ id: 'a', placement: { page: 1, cell: { col: 0, row: 0 } } }, win('new')];
     const at = { x: 10, y: 10 };
     const input = { items, container, options: GRID, point: at, sourceId: 'new' };
     expect(s.cellAt?.({ ...input, state: state(1) })).toBeUndefined();

@@ -89,8 +89,8 @@ describe('snapCorner', () => {
 
 describe('isFloating', () => {
   it('is true only for an item whose placement bag sets floating', () => {
-    expect(isFloating({ id: 'a', meta: { floating: true } })).toBe(true);
-    expect(isFloating({ id: 'a', meta: { floating: false } })).toBe(false);
+    expect(isFloating({ id: 'a', placement: { floating: true } })).toBe(true);
+    expect(isFloating({ id: 'a', placement: { floating: false } })).toBe(false);
     expect(isFloating({ id: 'a' })).toBe(false);
   });
 });
@@ -101,20 +101,20 @@ describe('eligibleCorners', () => {
   });
 
   it('honors a valid subset', () => {
-    expect(eligibleCorners({ id: 'a', meta: { snapCorners: ['top-right'] } })).toEqual([
+    expect(eligibleCorners({ id: 'a', placement: { snapCorners: ['top-right'] } })).toEqual([
       'top-right',
     ]);
   });
 
   it('falls back to every corner when the subset names nothing real', () => {
-    expect(eligibleCorners({ id: 'a', meta: { snapCorners: ['middle'] } })).toEqual(
+    expect(eligibleCorners({ id: 'a', placement: { snapCorners: ['middle'] } })).toEqual(
       FLOATING_CORNERS,
     );
   });
 });
 
 describe('rectOf', () => {
-  const item: LayoutItem = { id: 'a', meta: { floating: true }, natural: { w: 100, h: 80 } };
+  const item: LayoutItem = { id: 'a', placement: { floating: true }, natural: { w: 100, h: 80 } };
 
   it('resolves an anchored item against the corner, ignoring stored coordinates', () => {
     const rect = rectOf(item, { x: 999, y: 999, anchor: 'bottom-right' }, container, 12);
@@ -134,14 +134,18 @@ describe('rectOf', () => {
   it('falls back to preferredSize when nothing has measured the item yet', () => {
     const unmeasured: LayoutItem = {
       id: 'a',
-      meta: { floating: true },
+      placement: { floating: true },
       hints: { preferredSize: { w: 40, h: 20 } },
     };
     expect(rectOf(unmeasured, { x: 0, y: 0, anchor: null }, container, 12).w).toBe(40);
   });
 });
 
-const panel: LayoutItem = { id: 'legend', meta: { floating: true }, natural: { w: 100, h: 80 } };
+const panel: LayoutItem = {
+  id: 'legend',
+  placement: { floating: true },
+  natural: { w: 100, h: 80 },
+};
 const pane: LayoutItem = { id: 'main' };
 
 describe('floatingStrategy.layout', () => {
@@ -261,7 +265,7 @@ describe('floatingStrategy.layout', () => {
 
   it('withholds an item nothing has sized yet rather than placing it at 0x0', () => {
     const s = floatingStrategy();
-    const unsized: LayoutItem = { id: 'ghost', meta: { floating: true } };
+    const unsized: LayoutItem = { id: 'ghost', placement: { floating: true } };
     const r = s.layout({
       items: [unsized],
       container,
@@ -387,9 +391,9 @@ describe('floatingStrategy delegation', () => {
 });
 
 describe('floatingStrategy layer', () => {
-  const float = (id: string, meta: Record<string, unknown> = {}): LayoutItem => ({
+  const float = (id: string, placement: Record<string, unknown> = {}): LayoutItem => ({
     id,
-    meta: { floating: true, ...meta },
+    placement: { floating: true, ...placement },
     natural: { w: 100, h: 80 },
   });
   const zs = (items: LayoutItem[], ids: string[]) => {

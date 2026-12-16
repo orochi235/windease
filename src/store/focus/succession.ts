@@ -1,16 +1,21 @@
 import { announcementName } from '../../focus/name.js';
 import { chooseSuccessor, isShownSuccessor, isWithin } from '../../focus/successor.js';
-import type { NodeId } from '../../node.js';
+import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { isDescendantOf, replaceContainer, type StoreCore } from '../core.js';
 import { emitSuccessor } from '../events.js';
 import { askPolicy } from '../transaction.js';
 import { focusNode } from './focus.js';
 
-export function isDepartingFocus(c: StoreCore, id: NodeId): boolean {
+/** Whether the node cannot hold focus: it or an ancestor is hidden, destroyed or
+ *  on its way out. One still `mounted` can, since it has yet to be shown. */
+export function refusesFocus(c: StoreCore, id: NodeId): boolean {
+  const gone = (node: Node | undefined) =>
+    node?.lifecycle.state === 'hidden' || node?.lifecycle.state === 'destroyed';
   return (
     c.focusDepartures.some(({ departing }) => isWithin(c.store, id, departing)) ||
-    c.store.getAncestorsTruth(id).some((node) => node.lifecycle.state === 'destroyed')
+    gone(c.nodes.get(id)) ||
+    c.store.getAncestorsTruth(id).some(gone)
   );
 }
 

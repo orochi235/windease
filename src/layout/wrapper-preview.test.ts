@@ -499,7 +499,7 @@ describe('getDropPreview matches layout({ preview }), bare and through a wrapper
     const strategy = desktopStrategy(gridStrategy);
     const options = { iconFrom: 'top-right', inner: { cols: 4, cell: { h: 50 } } };
     const r = strategy.getDropPreview?.({
-      items: [{ id: 'i0', meta: { icon: true } }],
+      items: [{ id: 'i0', placement: { icon: true } }],
       container: { w: 400, h: 300 },
       options,
       insertId: 'i0',

@@ -42,13 +42,9 @@ export interface DesktopConfig extends DesktopControlsConfig {
   /** `'scroll'` (the default) reports windows past any edge as `overflow`, so a
    *  host can scroll to them; `'clip'` reports none. */
   overflowMode?: (typeof DESKTOP_OVERFLOW)[number];
-  /** @deprecated Renamed `overflowMode`; removed in 3.0. `overflowMode` outranks it. */
-  overflow?: (typeof DESKTOP_OVERFLOW)[number];
   /** Resize windows from all edges and corners, or from the listed edges.
    *  A window's own `placement.resizable` overrides it. */
   resizable?: boolean | readonly Edge[];
-  /** @deprecated Renamed `resizable`, in config and in placement; removed in 3.0. */
-  resize?: boolean;
   /** Thickness of the edges `resizable` grabs; corners are twice it. */
   edgeSize?: number;
   /** The corner the icon layer fills from. `inner` lays icons out from the
