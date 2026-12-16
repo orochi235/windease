@@ -710,11 +710,13 @@ function StoreContainer({
       {ids.map((id) => {
         const isReal = live.has(id);
         const placement = layout.placements.get(id);
-        const sizing = isReal && chrome ? store.getNode(id)?.hints?.sizing : undefined;
+        const child = isReal && chrome ? store.getNode(id) : undefined;
+        const sizing = child?.hints?.sizing;
         const chromeContent =
           isReal && chrome ? (
             <MeasuredContent
               id={id}
+              lifecycle={child?.lifecycle}
               widthByContent={sizing?.w === 'content'}
               observe={sizing ? layout.observeNatural : undefined}
               markContainer={sizing !== undefined}
