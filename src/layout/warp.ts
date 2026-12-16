@@ -26,8 +26,9 @@ import type {
 } from '../layout-types.js';
 import { trace } from '../trace.js';
 import { mapChannelRects } from './channel-rects.js';
-import type { ConfigSpec } from './config-check.js';
+import { type ConfigSpec, inheritSharedFlatFields } from './config-check.js';
 import { DESKTOP_RESIZE_PREFIX } from './desktop/config.js';
+import { FLOAT_FILL_TARGET, FLOATING_DRAG_PREFIX, isFloating } from './floating.js';
 import {
   forwardInner,
   forwardPreview,
@@ -35,13 +36,17 @@ import {
   type RunInner,
   unscopedAffordanceId,
 } from './forward.js';
+import type { GridConfig } from './grid/config.js';
+import { gridGeometry } from './grid/geometry.js';
 import {
   GRID_SEAM_BANDS,
   GRID_SEAM_NEIGHBORS,
   type GridSeam,
   type GridSeamBand,
 } from './grid/seams.js';
+import { gridStrategy } from './grid/strategy.js';
 import { withInnerStrategy } from './inner-config.js';
+import { itemSize } from './item-place.js';
 import { withPlacement } from './placement-of.js';
 import { dispatchStrip } from './strip/drag/dispatch.js';
 
@@ -470,8 +475,10 @@ interface TranslatingPass extends Pass {
   ): Point;
 }
 const INVERT_PANE_EDGE = Symbol('invertPaneEdge');
+const INVERT_FLOAT_ORIGIN = Symbol('invertFloatOrigin');
 interface TiltPass extends TranslatingPass {
   [INVERT_PANE_EDGE]: TranslatingPass[typeof INVERT_TRANSLATION];
+  [INVERT_FLOAT_ORIGIN](point: Point, size: Size, args: PassArgs): Point;
   [SPLIT_GRID_SEAMS](args: PassArgs): boolean;
 }
 interface TrackBand extends Affordance {
@@ -652,6 +659,7 @@ export function tilt(camera: Camera = {}): Pass {
     // A grab that moves with the near edge keeps its distance from that edge.
     [INVERT_TRANSLATION]: invertPaneGrab,
     [INVERT_PANE_EDGE]: invertPaneGrab,
+    [INVERT_FLOAT_ORIGIN]: (point, size, args) => unproject(point, lensOf(camera, args), size.h),
     invertAffordance(point, original, shown, args, affordance) {
       const affine = invertInFrame(point, original, shown);
       if (
@@ -1061,8 +1069,10 @@ function invertEvent(
   }
   if (previous) {
     const isResize = affordance?.kind.startsWith('resize-');
+    const gesturePointer = rawPoint ?? point;
+    const followsGesture = at.pointer?.x === gesturePointer.x && at.pointer.y === gesturePointer.y;
     const oldPointer =
-      at.pointer && isResize
+      at.pointer && isResize && followsGesture
         ? { x: at.pointer.x - (dx ?? 0), y: at.pointer.y - (dy ?? 0) }
         : at.pointer;
     const from = invertPoint(passes, previous, { ...at, pointer: oldPointer }, frames, affordance);
@@ -1078,6 +1088,7 @@ interface WarpFrames {
   original: Affordance;
   frames: Rect[];
   panes?: (Rect | undefined)[];
+  shown?: ReadonlyMap<string, PlacedRect>;
 }
 interface WarpedAffordance extends Affordance {
   [WARPED_AFFORDANCE]?: WarpFrames;
@@ -1085,7 +1096,12 @@ interface WarpedAffordance extends Affordance {
 
 const WARP_CONTENT = Symbol('warpContent');
 interface WarpContent extends LayoutResult<string> {
-  [WARP_CONTENT]?: { base: LayoutResult<string>; layout: LayoutResult<string> };
+  [WARP_CONTENT]?: {
+    base: LayoutResult<string>;
+    passes: readonly Pass[];
+    placements: LayoutResult<string>['placements'];
+    overflow: Overflow | undefined;
+  };
 }
 
 function outside(placements: ReadonlyMap<string, Rect>, container: Size): Required<Overflow> {
@@ -1152,6 +1168,7 @@ export function warp<TState, TMeta = unknown>(
   const configSpec =
     strategy.configSpec &&
     Object.assign({}, strategy.configSpec, ...passes.map((pass) => pass.configSpec));
+  if (configSpec && strategy.configSpec) inheritSharedFlatFields(configSpec, strategy.configSpec);
 
   const contentPasses = passes.filter((pass) => pass.affectsOverflow !== false);
   const name = `warp(${[strategy.name, ...passes.map((p) => p.name)].join(', ')})`;
@@ -1182,7 +1199,11 @@ export function warp<TState, TMeta = unknown>(
         : {}),
     });
     const base = result;
-    const inheritedContent = (base as WarpContent)[WARP_CONTENT];
+    const inherited = (base as WarpContent)[WARP_CONTENT];
+    const inheritedContent =
+      inherited?.placements === base.placements && inherited.overflow === base.overflow
+        ? inherited
+        : undefined;
     seeFrame?.(base.placements);
     const splitsGridSeams = passes.some((pass) =>
       (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(args),
@@ -1225,7 +1246,15 @@ export function warp<TState, TMeta = unknown>(
         affordances: result.affordances.map((a): WarpedAffordance => {
           const mapped = frames.get(a.id);
           return mapped?.frames.length === passes.length + 1
-            ? { ...a, [WARPED_AFFORDANCE]: mapped }
+            ? {
+                ...a,
+                [WARPED_AFFORDANCE]: {
+                  ...mapped,
+                  ...(unscopedAffordanceId(a.id).startsWith(FLOATING_DRAG_PREFIX)
+                    ? { shown: result.placements }
+                    : {}),
+                },
+              }
             : a;
         }),
       };
@@ -1238,11 +1267,14 @@ export function warp<TState, TMeta = unknown>(
     }
     if (!moved && !inheritedContent) return result;
     const flatBase = inheritedContent?.base ?? base;
-    const contentPointers = pointersFor(contentPasses, input.pointer, args);
-    let content = inheritedContent?.layout ?? base;
+    const contentChain = inheritedContent
+      ? [...inheritedContent.passes, ...contentPasses]
+      : contentPasses;
+    let content = flatBase;
     if (!inheritedContent && passes.length === contentPasses.length) content = result;
     else {
-      contentPasses.forEach((pass, i) => {
+      const contentPointers = pointersFor(contentChain, input.pointer, args);
+      contentChain.forEach((pass, i) => {
         content = pass.apply(content, { ...args, pointer: contentPointers[i] });
       });
     }
@@ -1251,7 +1283,12 @@ export function warp<TState, TMeta = unknown>(
     const tagged: WarpContent = {
       ...viewport,
       ...(overflow ? { overflow } : {}),
-      [WARP_CONTENT]: { base: flatBase, layout: content },
+      [WARP_CONTENT]: {
+        base: flatBase,
+        passes: contentChain,
+        placements: result.placements,
+        overflow,
+      },
     };
     return tagged;
   };
@@ -1391,13 +1428,59 @@ export function warp<TState, TMeta = unknown>(
           state: input.state,
           options: input.options,
         };
-        return float.place({ ...input, at: invertPoint(passes, input.at, args) });
+        const size = input.size ?? (input.incumbent && itemSize(input.incumbent));
+        let at = input.at;
+        for (let i = passes.length - 1; i >= 0; i--) {
+          const pass = passes[i] as Partial<TiltPass> | undefined;
+          at =
+            size && pass?.[INVERT_FLOAT_ORIGIN]
+              ? pass[INVERT_FLOAT_ORIGIN](at, size, args)
+              : (pass?.invert?.(at, args) ?? at);
+        }
+        return float.place({ ...input, at });
       },
     };
+  const contains = (rect: Rect, at: Point) =>
+    at.x >= rect.x && at.x < rect.x + rect.w && at.y >= rect.y && at.y < rect.y + rect.h;
+
+  const gridRowPoint = (point: Point, args: PassArgs): Point | undefined => {
+    if (
+      strategy.cellAt !== gridStrategy.cellAt ||
+      !passes.some((pass) => (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(args))
+    )
+      return;
+    const { x, y } = gridGeometry(args.items, args.container, args.options as GridConfig);
+    const pointers = pointersFor(passes, args.pointer, args);
+    for (let row = 0; row < y.count; row++) {
+      const flat = {
+        x: x.start(0),
+        y: y.start(row),
+        w: x.length(0, x.count),
+        h: y.size(row),
+        z: 0,
+      };
+      const id = 'row';
+      let result: LayoutResult<string> = { placements: new Map([[id, flat]]), affordances: [] };
+      const frames: Rect[] = [flat];
+      for (const [index, pass] of passes.entries()) {
+        result = pass.apply(result, { ...args, pointer: pointers[index] });
+        const rect = result.placements.get(id);
+        if (!rect) break;
+        frames.push(rect);
+      }
+      const shown = result.placements.get(id);
+      if (shown && frames.length === passes.length + 1 && contains(shown, point)) {
+        return invertPoint(passes, point, args, frames);
+      }
+    }
+  };
+
   const pointOnCell = (point: Point, args: PassArgs): Point | undefined => {
     if (!passes.some((pass) => pass.invertAffordance)) return invertPoint(passes, point, args);
     const frames: ReadonlyMap<string, PlacedRect>[] = [];
-    const state = (args.state ?? strategy.initialState?.(args.items, args.options)) as TState;
+    const state = (
+      args.state === undefined ? strategy.initialState?.(args.items, args.options) : args.state
+    ) as TState;
     const result = compose(
       {
         items: args.items,
@@ -1409,8 +1492,6 @@ export function warp<TState, TMeta = unknown>(
       (input) => strategy.layout(input) as LayoutResult<string>,
       (placements) => frames.push(placements),
     );
-    const contains = (rect: Rect, at: Point) =>
-      at.x >= rect.x && at.x < rect.x + rect.w && at.y >= rect.y && at.y < rect.y + rect.h;
     let hit: { id: string; z: number } | undefined;
     for (const { id } of args.items) {
       const rect = result.placements.get(id);
@@ -1418,12 +1499,14 @@ export function warp<TState, TMeta = unknown>(
         hit = { id, z: Math.round(rect.z) };
     }
     const hitFrames = hit && frames.map((frame) => frame.get(hit.id));
-    const innerPoint = invertPoint(
-      passes,
-      point,
-      args,
-      hitFrames?.every((rect) => rect !== undefined) ? hitFrames : undefined,
-    );
+    const innerPoint =
+      (!hit ? gridRowPoint(point, args) : undefined) ??
+      invertPoint(
+        passes,
+        point,
+        args,
+        hitFrames?.every((rect) => rect !== undefined) ? hitFrames : undefined,
+      );
     // A globally inverted point can land inside a flat pane even though the
     // pointer missed it on screen. Preserve the empty-cell fallback only
     // when the inverse is outside every drawn pane's original frame.
@@ -1449,6 +1532,19 @@ export function warp<TState, TMeta = unknown>(
             ...(e.layoutPointer ? { pointer: e.layoutPointer } : {}),
           };
           const flat = invertEvent(passes, event, input, mapped, affordance);
+          const point = e.payload.rawPoint ?? e.payload.point;
+          if (mapped?.shown && point && !(FLOAT_FILL_TARGET in flat.payload)) {
+            let target: { id: string; rank: number } | undefined;
+            for (const item of items) {
+              if (isFloating(item)) continue;
+              const rect = mapped.shown.get(item.id);
+              if (rect && contains(rect, point) && (!target || rect.z >= target.rank)) {
+                target = { id: item.id, rank: rect.z };
+              }
+            }
+            const payload = { ...flat.payload, [FLOAT_FILL_TARGET]: target?.id ?? null };
+            return { ...flat, payload };
+          }
           return correctStripResize(e, flat, input, affordance, mapped);
         },
         affordance: (affordance: WarpedAffordance) =>

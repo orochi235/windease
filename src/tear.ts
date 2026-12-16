@@ -419,6 +419,7 @@ function evaluateFloatPlacement(
   const placed = strategy.float?.place({
     id,
     at: input.at,
+    ...(input.size ? { size: input.size } : {}),
     state,
     options,
     items,

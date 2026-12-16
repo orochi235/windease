@@ -734,6 +734,8 @@ export interface FloatHook<TState = unknown> {
   place(input: {
     id: string;
     at: { x: number; y: number };
+    /** Preferred extent supplied by a sized tear, available to deformation wrappers. */
+    size?: Size;
     state: TState;
     options: Record<string, unknown>;
     container?: Size;
