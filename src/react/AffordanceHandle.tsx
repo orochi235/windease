@@ -15,7 +15,6 @@ import {
   accessibleName,
   captureSeam,
   commitBury,
-  coordinatedSeamWriter,
   destroyBlockedBy,
   elementScale,
   type LayoutEvent,
@@ -27,7 +26,7 @@ import {
   trace,
   trackBury,
 } from '../index.js';
-import { buryOf } from '../layout/seam-bury.js';
+import { buryOf, coordinatedSeamWriter } from '../layout/seam-bury.js';
 import type { Store } from '../store/index.js';
 import { layoutOrigin } from '../view-dom.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
