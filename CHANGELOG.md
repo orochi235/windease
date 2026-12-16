@@ -30,6 +30,18 @@ section below.
 
 ### Fixed
 
+- Store moves honor locks acquired during release, and reordering a pinned
+  grid pane and clearing its cell undo together. Reasserting a pin keeps
+  notifications for the rest of the reorder.
+- Stack tabs retain explicit selections made during registration, wrapping,
+  and move claiming. Automatic fallback handles tabs removed while hiding,
+  a source that becomes a stack during a batch move, and splits that should
+  become the newly selected tab.
+- Zone teardown and pane removal finish when a rehome or automatic group
+  promotion loses its destination during release.
+- Focus handoff handles panes reopened or destroyed by callbacks and panes
+  moved into another hidden group.
+
 - Floating panes can drop into a grid wrapper with strict cell fitting.
   A strategy's `cellAt` can return `null` to fall through to ordinary insertion.
 - Each tilted grid divider has one keyboard tab stop across its visual row segments.
