@@ -12,7 +12,6 @@ import {
   useState,
 } from 'react';
 import { hasReachableRect } from '../../focus/navigable.js';
-import { cycleOrder } from '../../focus/resolve.js';
 import { isFocusable } from '../../focus/successor.js';
 import {
   applyMove,
@@ -114,6 +113,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const [spoken, setSpoken] = useState<{ text: string; seq: number } | null>(null);
   const scopeCounts = useRef(new Map<ShadowRoot, number>());
   const observeShadow = useRef<((root: ShadowRoot, observe: boolean) => void) | null>(null);
+  const refreshVisibilityScopes = useRef<(() => void) | null>(null);
   const onWrapperMount = useRef<(() => void) | null>(null);
   const observeScope = useCallback((element: Element) => {
     const scope = element.getRootNode();
@@ -122,12 +122,16 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const shadow = scope as ShadowRoot;
     const count = scopeCounts.current.get(shadow) ?? 0;
     scopeCounts.current.set(shadow, count + 1);
-    if (count === 0) observeShadow.current?.(shadow, true);
+    if (count === 0) {
+      observeShadow.current?.(shadow, true);
+      refreshVisibilityScopes.current?.();
+    }
     return () => {
       const count = scopeCounts.current.get(shadow) ?? 0;
       if (count <= 1) {
         scopeCounts.current.delete(shadow);
         observeShadow.current?.(shadow, false);
+        refreshVisibilityScopes.current?.();
       } else {
         scopeCounts.current.set(shadow, count - 1);
       }
@@ -227,6 +231,14 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         }
       });
     };
+    const onDocumentFocus = (event: Event) => {
+      const target = event.composedPath()[0] as Element | null;
+      if (!target || target === el.ownerDocument.body || inFocusScope(el, target)) return;
+      caretOurs.current = false;
+      pendingBlur.current = null;
+      presentation.current = null;
+    };
+    el.ownerDocument.addEventListener('focusin', onDocumentFocus, true);
     el.ownerDocument.addEventListener('pointerdown', onPointerDown, true);
     if (inFocusScope(el, activeElementFor(el))) onIn();
     el.addEventListener('focusin', onIn);
@@ -247,6 +259,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     return () => {
       observeShadow.current = null;
       for (const scope of scopeCounts.current.keys()) observe(scope, false);
+      el.ownerDocument.removeEventListener('focusin', onDocumentFocus, true);
       el.ownerDocument.removeEventListener('pointerdown', onPointerDown, true);
       el.removeEventListener('focusin', onIn);
       el.removeEventListener('focusout', onOut);
@@ -361,14 +374,26 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
           adapter.present(id);
         }
       });
-    observer?.observe(root, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['data-node', 'data-workspace-state', 'class', 'style', 'hidden'],
-    });
+    const observeVisibility = () => {
+      if (!observer) return;
+      observer.disconnect();
+      const scoped = root.getRootNode();
+      const options = {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['data-node', 'data-workspace-state', 'class', 'style', 'hidden', 'inert'],
+      };
+      observer.observe(root, options);
+      for (const scope of scopeCounts.current.keys()) {
+        if (scope !== scoped) observer.observe(scope, options);
+      }
+    };
+    refreshVisibilityScopes.current = observeVisibility;
+    observeVisibility();
     return () => {
       onWrapperMount.current = null;
+      refreshVisibilityScopes.current = null;
       offStore();
       offGeometry?.();
       observer?.disconnect();
@@ -382,6 +407,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       return;
     const from = store.focusedIdTruth;
     const wrapperId = target?.getAttribute('data-node');
+    const navigationGeometry = {
+      ...geometry,
+      rectOf: (id: NodeId) => (visibleFocusWrapper(el, id) ? geometry.rectOf(id) : null),
+    };
 
     const arrow: NavDirection | null =
       e.key === 'ArrowLeft'
@@ -413,7 +442,13 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
             }
           : {}),
       };
-      const plan = resolveMove({ store, from, direction: arrow, geometry, ...acceptance });
+      const plan = resolveMove({
+        store,
+        from,
+        direction: arrow,
+        geometry: navigationGeometry,
+        ...acceptance,
+      });
       if (!plan) return;
       if (plan.kind === 'reparent') {
         const destination =
@@ -442,19 +477,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     registry?.refreshFlowGeometry();
 
     const cycling = intent === 'cycleNext' || intent === 'cyclePrev';
-    const navigationGeometry = {
-      ...geometry,
-      rectOf: (id: NodeId) => (visibleFocusWrapper(el, id) ? geometry.rectOf(id) : null),
-    };
-    let to: NodeId | null;
-    if (from !== null) {
-      to = resolveNavigation({ store, from, intent, geometry: navigationGeometry, strategies });
-    } else if (cycling) {
-      const candidates = cycleOrder(store, navigationGeometry);
-      to = (intent === 'cyclePrev' ? candidates.at(-1) : candidates[0]) ?? null;
-    } else {
-      return;
-    }
+    if (from === null && !cycling) return;
+    const to = resolveNavigation({ store, from, intent, geometry: navigationGeometry, strategies });
     if (to === null) return;
     const targetWrapper = visibleFocusWrapper(el, to);
     if (!targetWrapper) return;

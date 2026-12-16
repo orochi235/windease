@@ -2666,8 +2666,9 @@ it wins with must name a focusable, visible node; an id that doesn't, and a
 A consumer wanting a rule no strategy owns replaces the resolution outright with
 `new Store({ navigationPolicy })`, which is asked first — ahead of `navigate?`
 and the geometry — and answers the same three ways. It receives the
-`ResolveInput` bag (`store`, `from`, `intent`, `geometry`, `strategies`), and
-the id it returns must name a focusable, visible node; anything else is traced
+`ResolveInput` bag (`store`, `from`, `intent`, `geometry`, `strategies`).
+`from` is `NodeId | null` because F6 and Shift+F6 also invoke the policy
+before a pane has model focus. The id it returns must name a focusable, visible node; anything else is traced
 and the built-in answers instead. A policy that calls `resolveNavigation` again
 gets the built-in rather than recursing.
 

@@ -21,11 +21,11 @@ export const AFFORDANCE_BASE: CSSProperties = {
  * never sees the press. Safe on pointerdown: the pressed element is the
  * affordance. A desktop host preserves the window's displayed position on raise.
  */
-export function raiseOnPress(store: Store, affordance: Affordance): void {
+export function raiseOnPress(store: Store, affordance: Affordance, owner?: NodeId): void {
   const id = affordance.childId as NodeId | undefined;
   if (id === undefined) return;
   const parentId = store.getNodeTruth(id)?.membership?.parentId;
-  if (parentId === undefined) return;
+  if (parentId === undefined || (owner !== undefined && parentId !== owner)) return;
   const parent = store.getNodeTruth(parentId)?.container;
   const origin = unscopedAffordanceId(affordance.id);
   // Pressing a tiled seam cannot raise one of the tiles and move the seam.

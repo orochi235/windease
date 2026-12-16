@@ -482,7 +482,7 @@ export function AffordanceHandle({
         childRect && childRect.w > 0 && childRect.h > 0
           ? { x: (point.x - childRect.x) / childRect.w, y: (point.y - childRect.y) / childRect.h }
           : null;
-      raiseOnPress(store, affordance);
+      raiseOnPress(store, affordance, parentId);
       gesture.cancel('pressed again');
       gesture.begin();
       capture();
