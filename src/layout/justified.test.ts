@@ -37,6 +37,20 @@ describe('justifiedStrategy', () => {
     expect(result.unplaced).toBeUndefined();
   });
 
+  it('keeps the closest fitting row heights for the longest prefix', () => {
+    const result = runPack(
+      justifiedStrategy,
+      Array.from({ length: 6 }, (_, i) => shaped(String(i), 1)),
+      { w: 600, h: 350 },
+      { rowHeight: 200, minRowHeight: 100, overflowMode: 'unplaced' },
+    );
+    expect(rows(result.placements).map((row) => [row.length, row[0]!.h])).toEqual([
+      [4, 150],
+      [2, 200],
+    ]);
+    expect(result.unplaced).toBeUndefined();
+  });
+
   it('treats the final visible row as the last when the bounded gallery truncates', () => {
     const result = runPack(
       justifiedStrategy,

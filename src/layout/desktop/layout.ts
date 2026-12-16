@@ -1,7 +1,18 @@
 import type { LayoutItem, LayoutResult, LayoutStrategy } from '../../layout-types.js';
 import { trace } from '../../trace.js';
-import { controlAffordances, iconRestore, windowControls } from '../desktop-controls.js';
-import { innerHidden, type LayoutInput, type RunInner, scopedAffordance } from '../forward.js';
+import {
+  controlAffordances,
+  iconRestore,
+  parseControl,
+  windowControls,
+} from '../desktop-controls.js';
+import {
+  innerHidden,
+  type LayoutInput,
+  type RunInner,
+  scopedAffordance,
+  unscopedAffordanceId,
+} from '../forward.js';
 import { innerConfig } from '../inner-config.js';
 import { placementOf, withPlacement } from '../placement-of.js';
 import {
@@ -108,34 +119,35 @@ export function composeDesktop<TInner>(
     input,
     run,
   );
-  // Keep the inner stack's relative order below every window, including
-  // sticky icons that the inner strategy placed at a positive depth.
-  let topIcon = 0;
-  for (const rect of result.placements.values()) topIcon = Math.max(topIcon, rect.z);
-  for (const affordance of result.affordances) topIcon = Math.max(topIcon, affordance.rect.z);
   const placements = new Map(result.placements);
+  const restorations = new Map<string, LayoutResult<string>['affordances'][number]>();
+  for (const icon of icons) {
+    const rect = placements.get(icon.id);
+    if (!projected.has(icon.id) || !rect || !windowControls(icon, cfg).includes('minimize'))
+      continue;
+    const restore = iconRestore(icon, rect);
+    const sticky = result.sticky?.get(icon.id);
+    if (sticky) restore.sticky = sticky;
+    restorations.set(icon.id, restore);
+  }
   const affordances = result.affordances
-    .filter(
-      (a) =>
-        !(a.kind.startsWith('resize-') || a.kind.startsWith('drag-')) ||
-        ![...(a.affects ?? []), ...(a.childId ? [a.childId] : [])].some((id) => projected.has(id)),
-    )
+    .filter((a) => {
+      if (a.kind.startsWith('resize-') || a.kind.startsWith('drag-')) {
+        return ![...(a.affects ?? []), ...(a.childId ? [a.childId] : [])].some((id) =>
+          projected.has(id),
+        );
+      }
+      const control = parseControl(unscopedAffordanceId(a.id));
+      return control?.control !== 'minimize' || !restorations.has(control.id);
+    })
     .map((a) => scopedAffordance(a, isOwnAffordance));
-  // Icon handles can occupy the first hit layer even at rect.z = 0.
-  const windowLayer = Math.max(Math.ceil(topIcon), affordances.length > 0 ? 1 : 0);
+  affordances.push(...restorations.values());
+  // Icon controls can occupy the first hit layer even at rect.z = 0.
+  let windowLayer = affordances.length > 0 ? 1 : 0;
+  for (const rect of placements.values()) windowLayer = Math.max(windowLayer, Math.ceil(rect.z));
+  for (const { rect } of affordances) windowLayer = Math.max(windowLayer, Math.ceil(rect.z));
   const unplaced = (result.unplaced ?? []).filter((id) => !shaded.has(id));
   if (!inner) for (const icon of icons) unplaced.push(icon.id);
-  for (const icon of icons) {
-    const flags = placementOf(icon);
-    if (flags.icon === true || flags.minimized !== true) continue;
-    const rect = placements.get(icon.id);
-    if (rect && windowControls(icon, cfg).includes('minimize')) {
-      const restore = iconRestore(icon, rect);
-      const sticky = result.sticky?.get(icon.id);
-      if (sticky) restore.sticky = sticky;
-      affordances.push(restore);
-    }
-  }
 
   unplaced.push(...placed.unplaced);
   let overW = result.overflow?.w ?? 0;

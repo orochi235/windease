@@ -191,6 +191,14 @@ test.describe('GIMP multi-window', () => {
 });
 
 test.describe('Amiga screens', () => {
+  test('the Properties map clips screens to the display edge', async ({ page }) => {
+    await pick(page, 'amiga-workbench-screens', 'amiga-display');
+    const map = page.getByRole('img', { name: /Layout map/ });
+    const screen = map.locator('rect').filter({ hasText: /^amiga-term$/ });
+    await expect(screen).toHaveAttribute('y', '180');
+    await expect(screen).toHaveAttribute('height', '76');
+  });
+
   test('dragging the front screen down reveals the one behind it', async ({ page }) => {
     await pick(page, 'amiga-workbench-screens', 'amiga-display');
     const term = await settledBox(node(page, 'amiga-term'));

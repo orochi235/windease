@@ -1,6 +1,7 @@
 import type { LayoutItem } from '../../../layout-types.js';
 import { asNodeId } from '../../../node.js';
 import { placementOf, withPlacement } from '../../placement-of.js';
+import { shareLeftover } from '../../resize.js';
 import type { StripConfig } from '../config.js';
 import { collapseOf, requestedAxis, shareAxis, withShare } from '../extent.js';
 import { mainSizes, resolveRow } from '../row.js';
@@ -63,7 +64,7 @@ function toStored(
   for (const [id, v] of pixelWrites) out.set(id, { size: v });
   if (pixelWrites.size === writes.size) return out;
 
-  const { shareSpace } = resolveRow(applyStored(items, out, axis), cfg, axis, usableMain);
+  const { shareSpace, requests } = resolveRow(applyStored(items, out, axis), cfg, axis, usableMain);
   for (const it of items) {
     const v = writes.get(it.id);
     if (v === undefined || byPixels(it)) continue;
@@ -90,15 +91,24 @@ function toStored(
   if (mismatchedShares(first).length > 0) {
     const writtenIds = [...out].flatMap(([id, record]) => ('share' in record ? [id] : []));
     const remainingSpace = shareSpace - writtenIds.reduce((sum, id) => sum + writes.get(id)!, 0);
-    const unwrittenShares = first.reduce(
-      (sum, it) => sum + (out.has(it.id) ? 0 : (shareAxis(it, axis) ?? 0)),
-      0,
-    );
-    // All the written shares face the same normalization factor. Solve them
-    // together against the weights and extent left to the unwritten panes.
-    if (remainingSpace > 0 && unwrittenShares > 0) {
+    const unwritten = requests.filter((item) => item.explicit === undefined && !out.has(item.id));
+    const totalWeight = unwritten.reduce((sum, item) => sum + (item.share ?? 0), 0);
+    let scale = totalWeight > 0 ? remainingSpace / totalWeight : 0;
+    if (remainingSpace > 0 && unwritten.length > 0 && unwritten.every((item) => item.share)) {
+      const limits = unwritten.map((item) => ({
+        lo: Math.min(item.min, item.max ?? Infinity),
+        hi: item.max ?? Infinity,
+        weight: item.share!,
+      }));
+      const extents = shareLeftover(limits, remainingSpace);
+      const elastic = limits.findIndex(({ lo, hi }, i) => lo < extents[i]! && extents[i]! < hi);
+      if (elastic >= 0) scale = extents[elastic]! / limits[elastic]!.weight;
+    }
+    // An unbound peer tells us how many pixels one unit of share takes. A
+    // capped or floored peer keeps its bound without setting that scale.
+    if (scale > 0) {
       for (const id of writtenIds) {
-        const share = (writes.get(id)! / remainingSpace) * unwrittenShares;
+        const share = writes.get(id)! / scale;
         if (Number.isFinite(share) && share > 0) out.set(id, { share });
       }
     }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { desktopStrategy } from './layout/desktop/index.js';
@@ -718,5 +719,144 @@ describe('ContainerHost', () => {
     h.destroy();
     store.setLock(asNodeId('p1'), { resize: true });
     expect(calls).toBe(0);
+  });
+});
+
+describe('shared and filtered layouts', () => {
+  it('runs structural hooks once and transfers them when the first host detaches', () => {
+    const store = build();
+    const outside = asNodeId('outside');
+    const pane = asNodeId('p1');
+    store.registerNode(createNode({ id: outside, container: { strategyId: 'stack', config: {} } }));
+    const strategy: LayoutStrategy<number> = {
+      name: 'counters',
+      initialState: () => 0,
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      depart: (_id, state) => state + 10,
+      land: ({ ids, state }) => state + ids.length,
+    };
+    const registry = new Map([['stack', strategy as never]]);
+    const first = new ContainerHost(store, Z, registry);
+    const second = new ContainerHost(store, Z, registry);
+    store.setContainerState(Z, 0);
+    store.moveNode(pane, outside);
+    store.moveNode(pane, Z);
+    expect(store.getContainerState(Z)).toBe(11);
+    first.destroy();
+    store.moveNode(pane, outside);
+    store.moveNode(pane, Z);
+    expect(store.getContainerState(Z)).toBe(22);
+    second.destroy();
+  });
+
+  it('refreshes a filter when a nested container changes its pin policy or order', () => {
+    const store = build();
+    const nested = asNodeId('nested');
+    const first = asNodeId('first');
+    const second = asNodeId('second');
+    store.registerNode(
+      createNode({ id: nested, parentId: Z, container: { strategyId: 'stack', config: {} } }),
+    );
+    store.showNode(nested);
+    store.setAllowsPinning(nested, true);
+    const out = new ContainerHost(store, Z, REGISTRY, {
+      includeChild: ({ container }) =>
+        container?.allowsPinning === true &&
+        (container.childOrder.length === 0 || container.childOrder[0] === first),
+    });
+    out.setViewport({ w: 200, h: 400 });
+    expect(out.layout().placements.has(nested)).toBe(true);
+    store.setAllowsPinning(nested, false);
+    expect(out.layout().placements.has(nested)).toBe(false);
+    store.setAllowsPinning(nested, true);
+    for (const id of [first, second]) {
+      store.registerNode(createNode({ id, parentId: nested }));
+      store.showNode(id);
+    }
+    expect(out.layout().placements.has(nested)).toBe(true);
+    store.setChildOrder(nested, [second, first]);
+    expect(out.layout().placements.has(nested)).toBe(false);
+    out.destroy();
+  });
+});
+
+describe('live collapse in host strategy hooks', () => {
+  it('uses live descendants in commands and arrival layout items', () => {
+    const store = build(
+      new Store({
+        collapsePolicy: collapse({ to: 24 }),
+        throttle: { notifyMs: 100 },
+        clock: new FakeClock(),
+      }),
+    );
+    const group = asNodeId('group');
+    const content = asNodeId('content');
+    const outside = asNodeId('outside');
+    const arrival = asNodeId('arrival');
+    store.registerNode(
+      createNode({ id: group, parentId: Z, container: { strategyId: 'stack', config: {} } }),
+    );
+    store.registerNode(createNode({ id: content, parentId: group }));
+    store.registerNode(createNode({ id: outside, container: { strategyId: 'stack', config: {} } }));
+    store.registerNode(createNode({ id: arrival, parentId: outside }));
+    store.showNode(group);
+    store.showNode(arrival);
+    store.flushNow();
+    const strategy: LayoutStrategy<number> = {
+      name: 'collapse command',
+      initialState: () => 0,
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      command: (_state, _cmd, { items }) =>
+        items.find((item) => item.id === group)?.collapse?.extent ?? -1,
+      land: ({ items }) => (items.find((item) => item.id === group)?.collapse?.extent ?? 0) + 100,
+    };
+    const out = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    out.setViewport({ w: 200, h: 400 });
+    out.command({ type: 'count' });
+    expect(store.getContainerState(Z)).toBe(24);
+    store.showNode(content);
+    expect(store.getNode(content)?.lifecycle.state).not.toBe('visible');
+    out.command({ type: 'count' });
+    expect(store.getContainerState(Z)).toBe(-1);
+    store.moveNode(arrival, Z);
+    expect(store.getContainerState(Z)).toBe(100);
+    out.destroy();
+  });
+
+  it('resolves incoming cell-drop collapse from live descendants', () => {
+    const store = build(
+      new Store({
+        collapsePolicy: collapse({ to: 24 }),
+        throttle: { notifyMs: 100 },
+        clock: new FakeClock(),
+      }),
+    );
+    const incoming = asNodeId('incoming');
+    const content = asNodeId('content');
+    const outside = asNodeId('outside');
+    store.registerNode(createNode({ id: outside, container: { strategyId: 'stack', config: {} } }));
+    store.registerNode(
+      createNode({
+        id: incoming,
+        parentId: outside,
+        container: { strategyId: 'stack', config: {} },
+      }),
+    );
+    store.registerNode(createNode({ id: content, parentId: incoming }));
+    store.showNode(incoming);
+    store.flushNow();
+    const strategy: LayoutStrategy = {
+      name: 'collapse cell',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      cellAt: ({ insertItem }) => ({ col: insertItem?.collapse === undefined ? 1 : 0, row: 0 }),
+    };
+    const out = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    out.setViewport({ w: 200, h: 400 });
+    const point = { x: 15, y: 15 };
+    expect(out.cellAt(point, incoming)).toMatchObject({ col: 0 });
+    store.showNode(content);
+    expect(store.getNode(content)?.lifecycle.state).not.toBe('visible');
+    expect(out.cellAt(point, incoming)).toMatchObject({ col: 1 });
+    out.destroy();
   });
 });

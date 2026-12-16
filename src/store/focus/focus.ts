@@ -28,7 +28,12 @@ import { applyPlacementPatch } from '../patches.js';
 import { getPinnedIndex } from '../reads.js';
 import { isDepartingFocus, rememberFocus } from './succession.js';
 
-export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture): void {
+export function focusNode(
+  c: StoreCore,
+  id: NodeId,
+  departure?: FocusDeparture,
+  admit?: () => boolean,
+): void {
   const target = requireNode(c, id);
   if (!target.focus) {
     throw new CapabilityMissingError(id, 'focus', 'focusNode');
@@ -47,11 +52,11 @@ export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture):
     raises = pendingRaises(c, id);
   }
   if (raises.length === 0) {
-    focusInner(c, id, departure);
+    focusInner(c, id, departure, admit);
     return;
   }
   c.store.transact(() => {
-    focusInner(c, id, departure);
+    focusInner(c, id, departure, admit);
     for (const [parentId, childId] of pendingRaises(c, id)) {
       if (c.focusedId !== id) break;
       if (c.nodes.get(childId)?.membership?.parentId !== parentId) continue;
@@ -172,7 +177,12 @@ function blurPrevious(c: StoreCore, id: NodeId): boolean {
   return c.focusedId === null;
 }
 
-function focusInner(c: StoreCore, id: NodeId, departure?: FocusDeparture): void {
+function focusInner(
+  c: StoreCore,
+  id: NodeId,
+  departure?: FocusDeparture,
+  admit?: () => boolean,
+): void {
   // Succession starts with no focus. A transaction listener can choose one first.
   if (departure !== undefined && c.focusedId !== null) return;
   if (!c.nodes.get(id)?.focus || isDepartingFocus(c, id) || !blurPrevious(c, id)) return;
@@ -183,6 +193,7 @@ function focusInner(c: StoreCore, id: NodeId, departure?: FocusDeparture): void 
   ) {
     return;
   }
+  if (admit?.() === false) return;
   // The current record may be a replacement registered during blur.
   const focus = c.nodes.get(id)?.focus;
   if (!focus) return;

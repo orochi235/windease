@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.strip_1` (7 files, 999 lines) at the 
 `b2c92f5949`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.29. `skulkr scour report layout.strip_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
+Stopped: D78 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.32. `skulkr scour report layout.strip_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -16,14 +16,20 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
 |----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
 |   1 | codex  |        7 |   4 |        7 |   7 |   0 |          – |      – |        – | $0.42 |    $0.06 |     2.5 |
-|   2 | codex  |        6 |   2 |       10 |   7 |   3 |       14.1 |    4.1 |    29.0% | $0.47 |    $0.09 |     3.1 |
-|   3 | codex  |        8 |   5 |       15 |  10 |   4 |       23.3 |    8.3 |    34.0% | $0.48 |    $0.09 |     3.2 |
-|   4 | codex  |        4 |   3 |       18 |  13 |   3 |       39.1 |   21.1 |    45.1% | $0.43 |    $0.10 |     3.1 |
-|   5 | codex  |        5 |   4 |       23 |  18 |   3 |       66.2 |   43.2 |    55.4% | $0.41 |    $0.10 |     2.7 |
-|   6 | codex  |        5 |   0 |       23 |  13 |   8 |       31.8 |    8.8 |    29.8% | $0.44 |    $0.12 |     3.2 |
-|   7 | codex  |        5 |   3 |       26 |  15 |   8 |       38.1 |   12.1 |    31.8% | $0.43 |    $0.12 |     3.0 |
-|   8 | codex  |        6 |   1 |       27 |  15 |   6 |       43.4 |   16.4 |    29.3% | $0.51 |    $0.13 |     3.7 |
-|   9 | codex  |        6 |   0 |       27 |  13 |   7 |       37.7 |   10.7 |    22.0% | $0.43 |    $0.15 |     3.3 |
+|   2 | codex  |        6 |   2 |       10 |   8 |   2 |       18.0 |    8.0 |    44.4% | $0.47 |    $0.09 |     3.1 |
+|   3 | codex  |        8 |   5 |       15 |  11 |   3 |       28.4 |   13.4 |    43.2% | $0.48 |    $0.09 |     3.2 |
+|   4 | codex  |        4 |   3 |       18 |  14 |   3 |       42.5 |   24.5 |    53.3% | $0.43 |    $0.10 |     3.1 |
+|   5 | codex  |        5 |   4 |       23 |  19 |   3 |       71.1 |   48.1 |    62.9% | $0.41 |    $0.10 |     2.7 |
+|   6 | codex  |        5 |   0 |       23 |  16 |   6 |       40.8 |   17.8 |    44.9% | $0.44 |    $0.12 |     3.2 |
+|   7 | codex  |        5 |   3 |       26 |  19 |   5 |       56.9 |   30.9 |    49.9% | $0.43 |    $0.12 |     3.0 |
+|   8 | codex  |        6 |   1 |       27 |  19 |   4 |       66.5 |   39.5 |    46.0% | $0.51 |    $0.13 |     3.7 |
+|   9 | codex  |        6 |   0 |       27 |  17 |   6 |       48.4 |   21.4 |    36.3% | $0.43 |    $0.15 |     3.3 |
+|  10 | codex  |        5 |   5 |       32 |  22 |   6 |       68.3 |   36.3 |    43.2% | $0.45 |    $0.14 |     2.8 |
+|  11 | codex  |        4 |   2 |       34 |  22 |   8 |       61.5 |   27.5 |    39.4% | $0.52 |    $0.15 |     2.7 |
+|  12 | codex  |        6 |   4 |       38 |  25 |   8 |       73.8 |   35.8 |    40.7% | $0.45 |    $0.14 |     2.9 |
+|  13 | codex  |        3 |   1 |       39 |  26 |   6 |       91.0 |   52.0 |    41.0% | $0.47 |    $0.15 |     2.9 |
+|  14 | codex  |        4 |   2 |       41 |  27 |   7 |       89.4 |   48.4 |    39.9% | $0.42 |    $0.15 |     2.9 |
+|  15 | codex  |        5 |   0 |       41 |  24 |   9 |       70.9 |   29.9 |    32.5% | $0.47 |    $0.17 |     3.4 |
 
 ## Estimates
 
@@ -32,8 +38,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       15 |       16.7 |    1.7 |    10.9% |       – |
-| all sources | Chao2     |        23 |       58 |        9.0 |   15.8 |    16.9% |       – |
+| codex       | Chao2     |         6 |       15 |       31.9 |   16.9 |    30.6% |       – |
+| all sources | Chao2     |        29 |       72 |       15.0 |   26.0 |    21.0% |       – |
 
 ## Defects
 
@@ -75,9 +81,9 @@ Each source's column counts the occasions that found the defect.
 | D32 | Content measurement reserves the unturned extent for a turned pane                                                                             | src/layout/strip.ts:190 (naturalAxis)                                                |     – |     0 | medium   |
 | D33 | A resize can store a new share without moving a capped pane                                                                                    | src/layout/strip.ts:741 (toStored)                                                   |     – |     0 | medium   |
 | D34 | A turned pane jumps to full cross-axis size at the end of an animation to zero                                                                 | src/layout/strip.ts:541 (crossOf)                                                    |     – |     0 | medium   |
-| D35 | With stepping on, a neighbor seam drag changes the size of a third pane that is not beside the seam                                            | src/layout/strip/drag/dispatch.ts:77 (dispatchStrip)                                 |     5 |     2 | medium   |
+| D35 | With stepping on, a neighbor seam drag changes the size of a third pane that is not beside the seam                                            | src/layout/strip/drag/dispatch.ts:77 (dispatchStrip)                                 |     5 |     1 | medium   |
 | D36 | A sibling below its minimum size uses up resize room it does not need, shrinking the seam's ceiling                                            | src/layout/strip/bounds.ts:15 (resizeCeiling)                                        |     – |     0 | medium   |
-| D37 | A neighbor drag stores fixed pixel sizes for panes that were sized by share                                                                    | src/layout/strip/drag/stored.ts:96 (toStored)                                        |     1 |     5 | medium   |
+| D37 | A neighbor drag stores fixed pixel sizes for panes that were sized by share                                                                    | src/layout/strip/drag/stored.ts:96 (toStored)                                        |     1 |     1 | medium   |
 | D38 | Dragging a deliberately undersized pane open makes it jump past the pointer                                                                    | src/layout/strip/drag/dispatch.ts:107 (dispatchStrip)                                |     – |     0 | medium   |
 | D39 | In a full end-aligned row, a seam drag resizes the panes before the seam past the stop the seam advertises                                     | src/layout/strip/drag/dispatch.ts:156 (dispatchStrip)                                |     2 |     1 | medium   |
 | D40 | A pane locked against resizing automatically still shrinks during a redistribute drag                                                          | src/layout/strip/drag/dispatch.ts:150 (dispatchStrip)                                |     – |     0 | medium   |
@@ -101,9 +107,9 @@ Each source's column counts the occasions that found the defect.
 | D58 | Stepped overlap drags can pick the farther of two candidate seam positions instead of the nearer                                               | src/layout/strip/drag/travel.ts:73 (overlapTarget)                                   |     1 |     2 | low      |
 | D59 | The default toolbar size (defaultItemSize) stops applying once a pane gets a stored size                                                       | src/layout/strip/config.ts:12 (StripConfig.defaultItemSize)                          |     2 |     1 | low      |
 | D60 | A centered seam overshoots the pointer when a fill sibling hits its cap during a drag                                                          | src/layout/strip/drag/dispatch.ts:144 (dispatchStrip)                                |     2 |     1 | medium   |
-| D61 | A scroll pane with no maxSize stops growing at a point where a pane with a maxSize can keep growing                                            | src/layout/strip/bounds.ts:29 (resizeCeiling)                                        |     3 |     3 | medium   |
-| D62 | A neighbor drag permanently replaces the preferred sizing of a sibling the drag did not touch                                                  | src/layout/strip/drag/stored.ts:161 (pinRest)                                        |     3 |     1 | medium   |
-| D63 | Dragging a blocked seam resizes panes on its other side while the seam itself stays put                                                        | src/layout/strip/drag/travel.ts:53 (shareOut)                                        |     3 |     3 | medium   |
+| D61 | A scroll pane with no maxSize stops growing at a point where a pane with a maxSize can keep growing                                            | src/layout/strip/bounds.ts:29 (resizeCeiling)                                        |     3 |     1 | medium   |
+| D62 | A neighbor drag permanently replaces the preferred sizing of a sibling the drag did not touch                                                  | src/layout/strip/drag/stored.ts:161 (pinRest)                                        |     3 |     2 | medium   |
+| D63 | Dragging a blocked seam resizes panes on its other side while the seam itself stays put                                                        | src/layout/strip/drag/travel.ts:53 (shareOut)                                        |     3 |     1 | medium   |
 | D64 | A drag in a roomy row freezes measured panes at fixed sizes even though they gave up no width                                                  | src/layout/strip/drag/dispatch.ts:166 (dispatchStrip)                                |     3 |     1 | medium   |
 | D65 | Leaving defaultItemSize unset behaves differently from setting it to its documented default value                                              | src/layout/strip/config.ts:12 (StripConfig.defaultItemSize)                          |     3 |     1 | low      |
 | D66 | An end-aligned overlap seam can collapse a pane to zero in a single pointer move                                                               | src/layout/strip/drag/travel.ts:87 (extentForTravel)                                 |     4 |     3 | medium   |
@@ -117,3 +123,17 @@ Each source's column counts the occasions that found the defect.
 | D74 | A stepped drag snaps to the next seam position before the pointer is closer to it than to the current one                                      | src/layout/strip/drag/dispatch.ts:113 (dispatchStrip)                                |     7 |     1 | low      |
 | D75 | In overlap mode a small stepped drag can skip past a current seam that sits off-step                                                           | src/layout/strip/drag/travel.ts:126 (overlapResizeTarget)                            |     7 |     1 | low      |
 | D76 | A centered seam moves only half as far as the drag when its locked neighbor is pinned                                                          | src/layout/strip/drag/admission.ts:161 (redistributeResize)                          |     8 |     1 | medium   |
+| D77 | In a full end-aligned scrolling strip, leftward seam travel shrinks the wrong pane                                                             | src/layout/strip/drag/admission.ts:165 (redistributeResize)                          |    10 |     3 | medium   |
+| D78 | Resizing a shared row turns share-sized panes into fixed pixel sizes when a share that was never written is capped                             | src/layout/strip/drag/stored.ts:93 (toStored)                                        |    10 |     5 | medium   |
+| D79 | An overlap seam's position bounds let it arm a destructive bury before the following pane reaches its minimum size                             | src/layout/strip/bounds.ts:60 (seamPositionBounds)                                   |    10 |     1 | medium   |
+| D80 | During a single leftward drag, an end-aligned seam stops where the row becomes full instead of following the pointer                           | src/layout/strip/drag/dispatch.ts:91 (dispatchStrip)                                 |    10 |     1 | medium   |
+| D81 | A tiny drag makes an off-step end-aligned seam jump farther than holding it in place would                                                     | src/layout/strip/drag/dispatch.ts:96 (dispatchStrip)                                 |    10 |     3 | low      |
+| D82 | An overflowing end-aligned seam advertises travel past its slack boundary                                                                      | src/layout/strip/drag/admission.ts:232 (reachableSeamBounds)                         |    11 |     1 | medium   |
+| D83 | A large redistribute drag jumps the seam across a range in which a pane would be withheld                                                      | src/layout/strip/drag/admission.ts:48 (admittedTarget)                               |    11 |     1 | medium   |
+| D84 | The neighbor resizeMode docs say a drag makes only two placement writes, but neighbor drags also write other panes' placements                 | src/layout/strip/config.ts:32 (StripConfig.resizeMode)                               |    12 |     1 | low      |
+| D85 | Giving an overlapping pane a maxSize can raise its resize ceiling, so it grows farther than the same pane with no maximum                      | src/layout/strip/bounds.ts:17 (resizeCeiling)                                        |    12 |     1 | medium   |
+| D86 | In ordinary redistribute mode, a stepped pointer drag snaps past a nearer off-step seam position                                               | src/layout/strip/drag/dispatch.ts:129 (dispatchStrip)                                |    12 |     2 | low      |
+| D87 | The fill option's docs promise that mixed rows reserve preferred widths, but they do not                                                       | src/layout/strip/config.ts:6 (StripConfig.fill)                                      |    12 |     1 | low      |
+| D88 | A full end-aligned scroll strip advertises leftward seam travel, but dragging through it leaves the seam fixed                                 | src/layout/strip/drag/admission.ts:165 (redistributeResize)                          |    13 |     3 | medium   |
+| D89 | A centered resize can enlarge an earlier fill pane while the seam stays where it was                                                           | src/layout/strip/drag/admission.ts:212 (redistributeResize)                          |    14 |     2 | medium   |
+| D90 | An end-aligned scrolling seam keeps shrinking its pane after the seam has stopped moving                                                       | src/layout/strip/drag/dispatch.ts:119 (dispatchStrip)                                |    14 |     1 | medium   |

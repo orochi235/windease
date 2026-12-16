@@ -1,8 +1,8 @@
 import { splitDockingFrom } from '../dnd/DragEngine/tree.js';
 import { insertionDissolvesTarget, projectDeparture } from '../drop-departure.js';
-import { placementOf } from '../layout/placement-of.js';
 import {
   getPublishedChildren,
+  previewFilterChild,
   previewIncomingPin,
   projectContainerChildren,
   withPreviewNaturalSize,
@@ -68,14 +68,18 @@ export function compute(s: HostState): ContainerLayout {
   }
   const options = hostOptions(s, strategy, container.config);
 
-  const sourceId = s.preview?.insertId as NodeId | undefined;
+  const request = s.preview;
+  const sourceId = request?.insertId as NodeId | undefined;
   const source = sourceId === undefined ? undefined : s.store.getNodeTruth(sourceId);
   const projected =
-    source &&
-    (source.lifecycle.state !== 'visible' ||
-      (!s.preview?.split && s.includeChild && !s.includeChild(source)))
-      ? undefined
-      : s.preview;
+    request &&
+    (!source ||
+      (source.lifecycle.state === 'visible' &&
+        (request.split ||
+          !s.includeChild ||
+          s.includeChild(previewFilterChild(source, s.parentId, request)))))
+      ? request
+      : undefined;
   const departure =
     projected &&
     sourceId !== undefined &&
@@ -86,16 +90,18 @@ export function compute(s: HostState): ContainerLayout {
   if (departure?.replacement?.group.membership?.parentId === s.parentId) {
     s.promotedPreviewChild = departure.replacement.survivor.id;
   }
+  const promotedFrom = departure?.replacement?.group.membership?.parentId;
   const changesChildren =
     departure &&
-    (departure.replacement?.group.membership?.parentId === s.parentId ||
+    (promotedFrom === s.parentId ||
       container.childOrder.some(
         (id) =>
           departure.removed.has(id) ||
           (s.store.collapsePolicy &&
-            s.store
-              .getNode(id)
-              ?.container?.childOrder.some((child) => departure.removed.has(child))),
+            (promotedFrom === id ||
+              s.store
+                .getNode(id)
+                ?.container?.childOrder.some((child) => departure.removed.has(child)))),
       ));
   let incoming = projected?.insertItem;
   if (projected && sourceId !== undefined) {
@@ -113,7 +119,7 @@ export function compute(s: HostState): ContainerLayout {
       incoming = incomingLayoutItem(s, source.id);
     }
   }
-  const preview =
+  let preview =
     projected &&
     withPreviewNaturalSize(
       s.store,
@@ -121,6 +127,11 @@ export function compute(s: HostState): ContainerLayout {
       incoming ? { ...projected, insertItem: incoming } : projected,
       s.natural,
     );
+  // A cell changes membership placement, never the requested child order.
+  if (preview?.cell && preview.insertOrder) {
+    const { insertOrder: _order, ...cellPreview } = preview;
+    preview = cellPreview;
+  }
   const { items, hidden } = projectContainerChildren(
     s.store,
     s.parentId,
@@ -139,9 +150,7 @@ export function compute(s: HostState): ContainerLayout {
     strategy.getDropPreview &&
     // An insertion around held slots can reorder several incumbents. Fast
     // hooks receive one splice index, so use the complete order projection.
-    (preview.cell ||
-      (!items.some((item) => typeof placementOf(item).pinned === 'number') &&
-        !hidden.some((item) => typeof item.placement?.pinned === 'number'))) &&
+    (preview.cell || !container.childOrder.some((id) => s.store.getPinnedIndex(id) !== null)) &&
     !insertionDissolvesTarget(s.store, s.parentId, preview.insertId as NodeId)
   ) {
     // A cell drop patches an existing child in place and appends an arrival.

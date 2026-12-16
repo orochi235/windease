@@ -653,11 +653,12 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
    * Receives the prospective post-drop items list. Return false to reject.
    * Strategies that don't implement it are treated as accept-all. `context`
    * carries the container's persisted state and the child being dropped.
+   * `reorder` is true when the child already belongs to the destination.
    */
   canAccept?(
     items: LayoutItem[],
     options: Record<string, unknown>,
-    context?: { state?: TState | undefined; sourceId?: TId },
+    context?: { state?: TState | undefined; sourceId?: TId; reorder?: boolean },
   ): boolean;
   /**
    * Optional override for directional keyboard navigation within this

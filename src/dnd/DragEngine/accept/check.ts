@@ -269,6 +269,7 @@ function checkTargetPolicy(
         state:
           projection?.state !== undefined ? projection.state : store.getContainerState(targetId),
         sourceId: draggingId,
+        reorder: withinParent && !structural,
       })
     ) {
       traceReject(

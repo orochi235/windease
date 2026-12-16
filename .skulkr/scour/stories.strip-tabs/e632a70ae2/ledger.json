@@ -83,6 +83,61 @@
    "at": "2026-12-15T06:28:30.687Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.5291612,
+   "minutes": 2.5555666666666665,
+   "at": "2026-12-16T00:28:30.651Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.428586,
+   "minutes": 2.0808333333333335,
+   "at": "2026-12-16T00:30:36.025Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5603032,
+   "minutes": 3.2715833333333335,
+   "at": "2026-12-16T00:33:52.698Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.48413710000000004,
+   "minutes": 3.11885,
+   "at": "2026-12-16T00:37:03.154Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.3896046,
+   "minutes": 2.4473000000000003,
+   "at": "2026-12-16T00:39:38.148Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -648,12 +703,340 @@
      7
     ]
    }
+  },
+  {
+   "id": "D26",
+   "claim": "Side-docked stacks accept enough tab bars that the pane body is squeezed until it can't be read",
+   "where": "src/react/stories/TabStack.stories.tsx:479 (TabsAndSide)",
+   "severity": "medium",
+   "scenario": "Choose stacked tabs on the left or right and keep clicking Add a pane. The story allows 26 bars across the 644px inner width, leaving the selected pane 20px before the stack border. The pane title and body each have 24px of horizontal padding alone, so the clipped chrome cannot display its content. Stop adding bars while the selected pane still has usable width, as the top and bottom configurations do for height.",
+   "size": "function",
+   "cause": "the horizontal capacity calculation reserves no space for the body",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Inactive tabs set aria-controls to panel IDs that are not in the DOM",
+   "where": "src/react/stories/TabStack.stories.tsx:120 (TabStrip), src/react/stories/TabStack.stories.tsx:437 (BandTabs), src/react/stories/Strip.stories.tsx:471 (ZoomStackTabs)",
+   "severity": "low",
+   "scenario": "Open Tabs and Side with Editor selected, or switch Strip Zoom to an unzoomed stack. Focusable tab controls are present for the inactive panes, and their aria-controls points at IDs on the pane chrome. Container omits unplaced pane chrome when there are no sizing hints, so the targets are absent until the tabs are selected. Keep stable hidden tabpanel targets for the inactive tabs so their control relationships resolve as selection changes.",
+   "size": "design",
+   "cause": "panel IDs are owned by chrome that only mounts for the placed pane",
+   "confidence": "sure",
+   "recurs": "D9",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "The Windows Start map places tiles in space that group chrome already occupies",
+   "where": "src/react/stories/StrategyMap.tsx:66 (mapTree)",
+   "severity": "medium",
+   "scenario": "Open the Windows 10 Start six-column grid story and select Properties. The map starts the Productivity and Explore tiles at each group's outer corner and computes the grid at the full outer width. The live grid starts below the group heading inside a bordered frame, so its inner viewport is narrower and its tiles start lower. The map should use the inner layout viewport and its offset to show the live tile positions.",
+   "fix": [
+    "src/react/stories/StrategyMap.tsx",
+    "src/react/stories/ExoticGrid.stories.tsx",
+    "src/react/stories/presetCode.tsx",
+    "src/react/stories/ExoticTrees.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "recursion uses the parent-assigned box as the nested content viewport",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "The sample successor policy nominates Home after Home has been hidden",
+   "where": "src/react/stories/SuccessorPolicy.stories.tsx:64 (homeOnDestroy)",
+   "severity": "low",
+   "scenario": "On the custom board, hide Home with its minus button and then close Bravo. Home still has a focus capability, so the example returns Home. The store rejects that unusable answer and falls back to Charlie. The policy should return undefined when its destination is hidden so it explicitly defers in that case.",
+   "size": "line",
+   "cause": "a focus capability check accepts hidden panes",
+   "confidence": "sure",
+   "recurs": "D10",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Hiding or closing the last tab loses keyboard focus",
+   "where": "src/react/stories/TabStack.stories.tsx:268 (ActiveActions)",
+   "severity": "low",
+   "scenario": "In Show and Fallback, activate Close or Hide from the keyboard until the last visible tab is gone. The readout changes to none and ActiveActions removes the button that held focus, so the browser returns focus to the page body. Move focus to a surviving control or the empty stack when the final action removes its own button.",
+   "size": "function",
+   "cause": "the focused action unmounts without a focus handoff",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "The unstacking instructions can lead the user to drop the tab back onto the same stack",
+   "where": "src/react/stories/TabStack.stories.tsx:193 (StackOnDrop)",
+   "severity": "low",
+   "scenario": "Follow the first instruction by dragging Editor onto Console's middle. It forms a stack containing Console and Editor. The next instruction says to drag the active pane near Console's right edge, but Console is now a tab in the same stack and its body may be unplaced. Preview is the standalone pane that can receive the edge drop. Name the initial pair or direct the user to the remaining standalone pane.",
+   "size": "line",
+   "cause": "the instructions assume Console was excluded from the first drop",
+   "confidence": "sure",
+   "recurs": "D24",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Dropping a tab into the Docs stack previews a different body from the tab that ends up selected",
+   "where": "src/react/stories/TabStack.stories.tsx:313 (ShowAndFallback)",
+   "severity": "low",
+   "scenario": "Drag Notes over the Docs stack and pause before dropping → the layout preview selects the incoming pane and replaces the LICENSE body with an incoming placeholder. TabStrip is a sibling of the stack Container, so its useStack call cannot see that preview and still marks LICENSE selected. Put the tab strip in the stack layout scope so it can reflect the preview selection.",
+   "size": "line",
+   "cause": "tab strip rendered outside its layout scope",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "In the Firefox map, the pinned-strip label spills over the neighboring tabs",
+   "where": "src/react/stories/StrategyMap.tsx:127 (StrategyMap)",
+   "severity": "low",
+   "scenario": "Open Properties for the Firefox 100-tab preset. The 97 ordinary tabs at their 76px floor give a map scale of about 0.075. The 120px pinned strip is about 9px wide in the miniature, but its “strip · axis x” label is forced to at least 9px type, about 76px wide at that scale. The label crosses the strip's edges and covers neighboring tabs even though the fit calculation calls for smaller type.",
+   "size": "function",
+   "cause": "minimum font size overrides the available width without relocating or abbreviating the label",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "The focus-successor pane controls show symbols as their accessible names instead of action names",
+   "where": "src/react/stories/SuccessorPolicy.stories.tsx:88 (Pane)",
+   "severity": "low",
+   "scenario": "Tab to Bravo's hide and destroy buttons with a screen reader. Their accessible names come from the button text “–” and “✕”. The title attributes are supplementary descriptions, so the names do not identify either the action or which pane it affects. The control names should distinguish “Hide Bravo” and “Close Bravo”, including when surfaced in a screen reader's controls list.",
+   "size": "line",
+   "cause": "symbol-only button content with action text supplied only through title",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "The map draws Amiga screens below the display, where they are clipped",
+   "where": "src/react/stories/StrategyMap.tsx:72 (mapTree)",
+   "severity": "low",
+   "scenario": "Open Properties for Amiga Workbench screens. Its 256px-tall NComm screen starts at y=180. The live 256px-tall frame clips the screen at the bottom, leaving 76px visible. The map draws all 256px of NComm and enlarges its diagram to at least y=436. The miniature should honor the clip boundary for that preset and still include the reachable overflow of scroll presets.",
+   "size": "function",
+   "cause": "every placement contributes its full rectangle regardless of overflow mode",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "The scroll demos' scrollers are not explicitly focusable and rely on implicit browser keyboard focus",
+   "where": "src/react/stories/Strip.stories.tsx:624 (StickyTabs), src/react/stories/Strip.stories.tsx:704 (OversizedFirstPane)",
+   "severity": "low",
+   "scenario": "In a browser that does not automatically put scroll containers in the tab order, use only the keyboard to follow “Scroll the tab bar sideways”, or select overflow and try to scroll the oversized log. Neither scroll wrapper has a tab stop and none of their pane contents is tabbable. Tab skips the scroll surface, so arrow keys cannot operate the demo.",
+   "size": "line",
+   "cause": "no explicit keyboard entry point on either scroll wrapper",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "The second successor board takes keyboard focus when the story loads",
+   "where": "src/react/stories/SuccessorPolicy.stories.tsx:141 (SendingFocusHome)",
+   "severity": "low",
+   "scenario": "Load the story with the keyboard. Both stores are pre-focused on Bravo and both FocusProviders present that selection on mount. The second provider focuses the right-hand Bravo wrapper after the left-hand provider has focused its own. The next Tab starts among the right-hand controls, skipping the built-in board and the earlier custom panes. The two initial store selections can be shown without jumping the user's keyboard position into the second board.",
+   "size": "function",
+   "cause": "both independently seeded selections request the document's single DOM focus",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "The Properties map initializes its layout strategies with an empty child list",
+   "where": "src/react/stories/StrategyMap.tsx:63 (mapTree)",
+   "severity": "low",
+   "scenario": "A strategy without persisted state derives its initial state from its visible children. For example, the strategy in src/container-host.test.ts initializes to items.length and gets 2 from the live host with two panes. The map would seed that strategy with 0 even though it then lays out both items. A layout driven by that state can disagree with its live preview on first render.",
+   "size": "function",
+   "cause": "initializer called before projecting the strategy inputs",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "The Steps story shows no cell counts for the initial layout",
+   "where": "src/react/stories/Strip.stories.tsx:354 (stepChrome)",
+   "severity": "low",
+   "scenario": "Open Strip > Steps. The rendered widths are 240px, 240px, and 245px, as asserted by e2e/strip-step.spec.ts. All three readouts say \"fill\" because no placement sizes have been written. The story's cell readout should report 20 cols, 20 cols, and 20 cols + 5px immediately, including the remainder it demonstrates.",
+   "size": "function",
+   "cause": "readout uses placement requests instead of rendered widths",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "The tab stack demos' tablists have no accessible name",
+   "where": "src/react/stories/TabStack.stories.tsx:111 (TabStrip), src/react/stories/TabStack.stories.tsx:450 (BandTabs), src/react/stories/TabStack.stories.tsx:457 (BandTabs)",
+   "severity": "low",
+   "scenario": "Use a screen reader to navigate by tablist after making stacks in Stack on Drop or choosing a tab band in Tabs and Side. The individual tabs have names, but their tablist has no name identifying the group. The story should give each tablist an accessible name, including when bars are drawn separately.",
+   "size": "line",
+   "cause": "tablist labels omitted from consumer markup",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1506,
- "reviewAt": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+ "reviewAt": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
  "fixMoves": [
   {
    "run": 32,
@@ -668,6 +1051,13 @@
    "from": "b7dec289ed3d5955e7bdbd012ed35df9d94976d4",
    "to": "941fbfd3a82dc733c36fb6f1946decef12708764",
    "changed": true
+  },
+  {
+   "run": 196,
+   "after": 7,
+   "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+   "to": "f9a2490e9708089feec384d9b3d8e748567c7648",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -679,6 +1069,14 @@
    "from": "941fbfd3a82dc733c36fb6f1946decef12708764",
    "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 7,
+   "from": "f9a2490e9708089feec384d9b3d8e748567c7648",
+   "to": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
+   "kept": 1
   }
  ]
 }

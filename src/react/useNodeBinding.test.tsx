@@ -131,6 +131,27 @@ describe('useNodeBinding', () => {
     expect(store.getNodeTruth(panel)?.meta?.__windease_jsxOwner).not.toBe(original);
   });
 
+  it('hands off a zone and its nested JSX child between branches in one commit', () => {
+    const store = setupStore();
+    const parent = asNodeId('moving-zone');
+    const child = asNodeId('nested-pane');
+    const zone = (title: string) => (
+      <Zone id={parent} parentId={asNodeId('root')} strategyId="strip">
+        <Panel id={child} meta={{ title }} />
+      </Zone>
+    );
+    const tree = (first: boolean) => (
+      <Provider store={store}>
+        <div>{first && zone('first')}</div>
+        <div>{!first && zone('second')}</div>
+      </Provider>
+    );
+    const { rerender } = render(tree(false));
+    rerender(tree(true));
+    expect(store.getContainerView(parent)?.childOrder).toEqual([child]);
+    expect(store.getNodeTruth(child)?.meta?.title).toBe('first');
+  });
+
   it('reattaches a mounted explicit child after its separately rendered zone is replaced', () => {
     const store = new Store();
     const root = asNodeId('parent-zone');
@@ -487,6 +508,60 @@ it('rehomes only the inner binding’s surviving panes when an outer preset unmo
   expect(store.getNodeTruth(side)).toBeUndefined();
   expect(store.getContainerView(destination)?.childOrder).toEqual([window]);
   expect(ends).toHaveBeenCalledTimes(1);
+});
+
+it('rehomes a separately mounted JSX pane when its nested store parent leaves', async () => {
+  const store = setupStore();
+  const outer = asNodeId('outer');
+  const inner = asNodeId('inner');
+  const editor = asNodeId('editor');
+  const destination = asNodeId('destination');
+  store.registerNode(
+    createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+  );
+  const tree = (show: boolean) => (
+    <Provider store={store}>
+      {show && (
+        <Zone id={outer} parentId={asNodeId('root')} strategyId="strip">
+          <Zone id={inner} strategyId="strip" rehome={destination} />
+        </Zone>
+      )}
+      <Panel id={editor} parentId={inner} />
+    </Provider>
+  );
+  const { rerender } = render(tree(true));
+  const owner = store.getNodeTruth(editor)?.meta?.__windease_jsxOwner;
+  await act(async () => rerender(tree(false)));
+  expect(store.getNodeTruth(editor)?.membership?.parentId).toBe(destination);
+  expect(store.getNodeTruth(editor)?.meta?.__windease_jsxOwner).toBe(owner);
+});
+
+it('rehomes nested panes into a tray that moves out with the outer rehome', async () => {
+  const store = setupStore();
+  const outer = asNodeId('outer');
+  const inner = asNodeId('inner');
+  const tray = asNodeId('tray');
+  const archive = asNodeId('archive');
+  const pane = asNodeId('pane');
+  store.registerNode(createNode({ id: archive, container: { strategyId: 'strip', config: {} } }));
+  const tree = (show: boolean) => (
+    <Provider store={store}>
+      {show && (
+        <Zone id={outer} parentId={asNodeId('root')} strategyId="strip" rehome={archive}>
+          <Zone id={inner} strategyId="strip" rehome={tray} />
+        </Zone>
+      )}
+    </Provider>
+  );
+  const { rerender } = render(tree(true));
+  store.registerNode(
+    createNode({ id: tray, parentId: outer, container: { strategyId: 'strip', config: {} } }),
+  );
+  store.registerNode(createNode({ id: pane, parentId: inner }));
+  await act(async () => rerender(tree(false)));
+  expect(store.getNodeTruth(inner)).toBeUndefined();
+  expect(store.getNodeTruth(tray)?.membership?.parentId).toBe(archive);
+  expect(store.getNodeTruth(pane)?.membership?.parentId).toBe(tray);
 });
 
 it.each([true, false])(
