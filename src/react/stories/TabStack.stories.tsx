@@ -3,6 +3,7 @@ export default { title: 'Tab stack' };
 import type { Story } from '@ladle/react';
 import { type CSSProperties, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
+  accessibleName,
   asNodeId,
   createNode,
   type Node,
@@ -25,6 +26,7 @@ import {
   useStack,
   useStore,
 } from '../index.js';
+import { useLayoutContext } from '../LayoutContext.js';
 import '../styles.css';
 import './tab-stack.css';
 
@@ -107,8 +109,23 @@ function tabKeys(
 /** The tab strip is the consumer's to draw; `useStack` says what to draw. */
 function TabStrip({ id }: { id: NodeId }) {
   const { tabs, activeId, activate } = useStack(id);
+  const layout = useLayoutContext();
+  const store = useStore();
+  const source = layout.previewSourceId;
+  const incoming =
+    source !== undefined &&
+    layout.containerId === id &&
+    layout.placements?.has(source) &&
+    !tabs.some((tab) => tab.id === source)
+      ? source
+      : undefined;
   return (
-    <div className="ts-tabs" role="tablist" onKeyDown={(e) => tabKeys(e, tabs, activeId, activate)}>
+    <div
+      className="ts-tabs"
+      role="tablist"
+      aria-label={id === DOCS ? 'Docs tabs' : 'Pane tabs'}
+      onKeyDown={(e) => tabKeys(e, tabs, activeId, activate)}
+    >
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -117,7 +134,7 @@ function TabStrip({ id }: { id: NodeId }) {
           data-tab={tab.id}
           data-testid={`tab-${tab.id}`}
           id={`ts-tab-${tab.id}`}
-          aria-controls={`ts-panel-${tab.id}`}
+          aria-controls={tab.id === activeId ? `ts-panel-${tab.id}` : undefined}
           aria-selected={tab.id === activeId}
           tabIndex={tab.id === activeId ? 0 : -1}
           className="ts-tab"
@@ -126,6 +143,18 @@ function TabStrip({ id }: { id: NodeId }) {
           {tab.title}
         </button>
       ))}
+      {incoming !== undefined && (
+        <button
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-disabled="true"
+          tabIndex={-1}
+          className="ts-tab"
+        >
+          {accessibleName(store, incoming)}
+        </button>
+      )}
     </div>
   );
 }
@@ -185,13 +214,12 @@ export const StackOnDrop: Story = () => {
           <Readout />
           <div className="ts-prose">
             <p>
-              Drag a pane by its header onto the <b>middle</b> of another and the two become one
-              tabbed stack. Drop near a pane's left or right <b>edge</b> instead and it inserts
-              beside it, as it always did.
+              Drag Editor by its header onto the <b>middle</b> of Console to make a tabbed stack. A
+              drop near a pane's left or right <b>edge</b> inserts beside it.
             </p>
             <p>
               Click a tab to switch, or focus one and use <kbd>←</kbd> <kbd>→</kbd>. Drag the active
-              pane by its header out of the stack and drop near Console's right edge. The two-pane
+              pane by its header out of the stack and drop near Preview's right edge. The two-pane
               stack dissolves and the surviving pane returns to the row.
             </p>
           </div>
@@ -271,20 +299,37 @@ function ActiveReadout({ id }: { id: NodeId }) {
 /** Acts on the stack's active tab, the way a tab's own close button would. */
 function ActiveActions({ id }: { id: NodeId }) {
   const store = useStore();
-  const { activeId } = useStack(id);
-  if (!activeId) return null;
+  const { tabs, activeId } = useStack(id);
+  const actions = useRef<HTMLParagraphElement>(null);
+  const apply = (button: HTMLButtonElement, close: boolean) => {
+    if (!activeId) return;
+    if (tabs.length === 1 && button.ownerDocument.activeElement === button)
+      actions.current?.focus();
+    if (close) store.unregisterNode(activeId);
+    else store.hideNode(activeId);
+  };
   return (
-    <p className="ts-actions">
-      <button
-        type="button"
-        data-testid="close-active"
-        onClick={() => store.unregisterNode(activeId)}
-      >
-        Close {activeId}
-      </button>
-      <button type="button" data-testid="hide-active" onClick={() => store.hideNode(activeId)}>
-        Hide {activeId}
-      </button>
+    <p className="ts-actions" ref={actions} tabIndex={-1}>
+      {activeId ? (
+        <>
+          <button
+            type="button"
+            data-testid="close-active"
+            onClick={(event) => apply(event.currentTarget, true)}
+          >
+            Close {activeId}
+          </button>
+          <button
+            type="button"
+            data-testid="hide-active"
+            onClick={(event) => apply(event.currentTarget, false)}
+          >
+            Hide {activeId}
+          </button>
+        </>
+      ) : (
+        'No visible tabs'
+      )}
     </p>
   );
 }
@@ -310,8 +355,7 @@ export const ShowAndFallback: Story<{ fallback: Fallback }> = ({ fallback }) => 
       ),
       group: ({ node }) => (
         <div className="ts-stack" data-testid={`stack-${node.id}`}>
-          <TabStrip id={node.id} />
-          <Container parentId={node.id} chrome={chrome} />
+          <Container parentId={node.id} chrome={chrome} overlay={<TabStrip id={node.id} />} />
         </div>
       ),
     }),
@@ -359,6 +403,7 @@ ShowAndFallback.argTypes = {
 const SIDED = asNodeId('sided');
 const TAB_SIZE = 24;
 const PANEL_MIN_HEIGHT = 72;
+const PANEL_MIN_WIDTH = 120;
 const SIDED_PADDING = 8;
 const SIDE_BAND = 110;
 
@@ -423,6 +468,7 @@ function BandTabs({ id }: { id: NodeId }) {
   const sideEdge = config?.side === 'left' || config?.side === 'right';
   const vertical = stacked !== sideEdge;
   const keyboard = {
+    'aria-label': 'Stack panes',
     'aria-orientation': vertical ? ('vertical' as const) : ('horizontal' as const),
     onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) =>
       tabKeys(e, tabs, activeId, activate, vertical),
@@ -434,7 +480,7 @@ function BandTabs({ id }: { id: NodeId }) {
       role="tab"
       data-testid={`tab-${tab.id}`}
       id={`ts-tab-${tab.id}`}
-      aria-controls={`ts-panel-${tab.id}`}
+      aria-controls={tab.id === activeId ? `ts-panel-${tab.id}` : undefined}
       aria-selected={tab.id === activeId}
       tabIndex={tab.id === activeId ? 0 : -1}
       className={stacked ? 'ts-tab ts-bar' : 'ts-tab'}
@@ -477,7 +523,9 @@ export const TabsAndSide: Story<{ tabs: Tabs; side: Side }> = ({ tabs, side }) =
   const count = () => store.getNode(SIDED)?.container?.childOrder.length ?? 0;
   const paneCount = useSyncExternalStore((notify) => store.subscribe(notify), count, count);
   const bandSpace =
-    (side === 'left' || side === 'right' ? VIEWPORT.w : VIEWPORT.h - PANEL_MIN_HEIGHT) -
+    (side === 'left' || side === 'right'
+      ? VIEWPORT.w - PANEL_MIN_WIDTH
+      : VIEWPORT.h - PANEL_MIN_HEIGHT) -
     2 * SIDED_PADDING;
   const full = tabs === 'stacked' && (paneCount + 1) * TAB_SIZE > bandSpace;
   const addPane = () => {

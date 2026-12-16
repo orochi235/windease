@@ -320,6 +320,23 @@ test.describe('macOS Launchpad (7×5 pages)', () => {
 });
 
 test.describe('Windows 10 Start tiles', () => {
+  test('the Properties map uses the space inside the group frame and title', async ({ page }) => {
+    await pick(page, 'win10-start-6', 'news');
+    const map = page.getByRole('img', { name: /Layout map/ });
+    const tile = map.locator('rect').filter({ hasText: /^news$/ });
+    const group = map.locator('rect').filter({ hasText: /^productivity:/ });
+    await expect(tile).toHaveCount(1);
+    const [domTile, domGroup] = await Promise.all([
+      settledBox(node(page, 'news')),
+      settledBox(frame(page, 'productivity')),
+    ]);
+    const svg = async (element: typeof tile, key: string) =>
+      Number(await element.getAttribute(key));
+    expect((await svg(tile, 'x')) - (await svg(group, 'x'))).toBeCloseTo(domTile.x - domGroup.x);
+    expect((await svg(tile, 'y')) - (await svg(group, 'y'))).toBeCloseTo(domTile.y - domGroup.y);
+    expect(await svg(tile, 'width')).toBeCloseTo(domTile.w, 1);
+  });
+
   test('dragging a small tile’s right seam widens it by a cell', async ({ page }) => {
     await pick(page, 'win10-start-6', 'calc');
     const before = await settledBox(node(page, 'calc'));

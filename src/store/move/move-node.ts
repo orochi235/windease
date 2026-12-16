@@ -25,7 +25,7 @@ import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patch
 import { stageChildOrder } from './order.js';
 import { reorderInParent } from './reorder.js';
 import { fallback, settle, showArrival, stageClampedPins } from './settle.js';
-import { advanceTransit, releaseForMove } from './transit.js';
+import { advanceTransit, assertMoveSource, releaseForMove } from './transit.js';
 
 export function moveNode(
   c: StoreCore,
@@ -34,10 +34,11 @@ export function moveNode(
   at?: number,
   opts?: WrapperMoveOptions,
 ): void {
-  const from = c.nodes.get(id)?.membership?.parentId;
+  const membership = c.nodes.get(id)?.membership;
+  const from = membership?.parentId;
   // A move listener can enable coalescing before settle, so bracket every
   // transfer. The resulting cleanup belongs to the same history step.
-  if (from !== undefined && from !== newParentId) {
+  if (membership && (from !== newParentId || (opts?.clearCell && 'cell' in membership.placement))) {
     c.store.transact(() => moveOne(c, id, newParentId, at, opts), 'moveNode');
     return;
   }
@@ -58,6 +59,7 @@ function moveOne(
       id,
     });
   }
+  assertMoveSource(c, node);
   assertMoveUnlocked(c, id, node.membership.parentId, newParentId, 'moveNode', opts);
   const newParent = requireNode(c, newParentId);
   if (id === newParentId || isDescendantOf(c, newParentId, id)) {
@@ -93,7 +95,10 @@ function moveOne(
   releaseForMove(c, [transit], () => {
     assertMoveTarget(requireNode(c, newParentId), id);
     opts?.[ASSERT_MOVE_DESTINATION]?.();
+    assertMoveSource(c, node);
+    assertMoveUnlocked(c, id, fromParentId, newParentId, 'moveNode', opts);
   });
+  const keepsSelection = captureArrivalSelection(c, newParentId);
 
   const sourceOrder = c.nodes.get(fromParentId)?.container?.childOrder ?? fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
@@ -134,7 +139,6 @@ function moveOne(
   if (arrival) applyPlacementPatch(c, id, arrival);
   opts?.[APPLY_DOCK_METADATA]?.(id);
 
-  const keepsSelection = captureArrivalSelection(c, newParentId);
   const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
   events.emit('node.moved', { id, fromParentId, toParentId: newParentId, fromIndex, toIndex });
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);

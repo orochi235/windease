@@ -9,6 +9,7 @@
   "src/layout/pack.ts",
   "src/layout/page.ts",
   "src/layout/placement-of.ts",
+  "src/layout/placement-proposal.ts",
   "src/layout/preview-items.ts",
   "src/layout/repel.ts",
   "src/layout/resize.ts"
@@ -188,6 +189,61 @@
    "at": "2026-12-15T05:05:30.880Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.6590636000000001,
+   "minutes": 4.401183333333333,
+   "at": "2026-12-16T01:03:52.572Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.44972900000000005,
+   "minutes": 2.481666666666667,
+   "at": "2026-12-16T01:06:22.069Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.8291071,
+   "minutes": 4.71625,
+   "at": "2026-12-16T01:11:06.014Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.5995224,
+   "minutes": 3.5547166666666663,
+   "at": "2026-12-16T01:14:41.066Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.5316493,
+   "minutes": 3.4789333333333334,
+   "at": "2026-12-16T01:18:13.184Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -229,7 +285,20 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    2,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   },
+   "fix": [
+    "src/layout-types.ts",
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/layout/page.ts"
+   ],
+   "late": [
     7,
     8,
     9,
@@ -238,25 +307,6 @@
     13,
     14,
     15
-   ],
-   "sources": {
-    "codex": [
-     1,
-     2,
-     7,
-     8,
-     9,
-     11,
-     12,
-     13,
-     14,
-     15
-    ]
-   },
-   "fix": [
-    "src/layout-types.ts",
-    "src/dnd/DragEngine/accept/check.ts",
-    "src/layout/page.ts"
    ]
   },
   {
@@ -390,19 +440,20 @@
    "sightings": [
     1,
     2,
-    3,
-    7
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     7
+     3
     ]
    },
    "fix": [
     "src/layout/page.ts"
+   ],
+   "late": [
+    7
    ]
   },
   {
@@ -493,18 +544,19 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    2,
-    5
+    2
    ],
    "sources": {
     "codex": [
      1,
-     2,
-     5
+     2
     ]
    },
    "fix": [
     "src/layout/repel.ts"
+   ],
+   "late": [
+    5
    ]
   },
   {
@@ -637,15 +689,16 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2,
-    5
+    2
    ],
    "sources": {
     "codex": [
-     2,
-     5
+     2
     ]
-   }
+   },
+   "late": [
+    5
+   ]
   },
   {
    "id": "D19",
@@ -677,17 +730,18 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2,
-    14
+    2
    ],
    "sources": {
     "codex": [
-     2,
-     14
+     2
     ]
    },
    "fix": [
     "src/layout/page.ts"
+   ],
+   "late": [
+    14
    ]
   },
   {
@@ -891,19 +945,20 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    5,
-    9
+    5
    ],
    "sources": {
     "codex": [
      4,
-     5,
-     9
+     5
     ]
    },
    "fix": [
     "src/layout/config-check.ts",
     "src/layout/inner-config.ts"
+   ],
+   "late": [
+    9
    ]
   },
   {
@@ -944,16 +999,17 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    6,
-    8
+    6
    ],
    "sources": {
     "codex": [
      4,
-     6,
-     8
+     6
     ]
-   }
+   },
+   "late": [
+    8
+   ]
   },
   {
    "id": "D32",
@@ -968,21 +1024,21 @@
    "sightings": [
     4,
     5,
-    6,
-    15,
-    16
+    6
    ],
    "sources": {
     "codex": [
      4,
      5,
-     6,
-     15,
-     16
+     6
     ]
    },
    "fix": [
     "src/layout/page.ts"
+   ],
+   "late": [
+    15,
+    16
    ]
   },
   {
@@ -1679,18 +1735,19 @@
    "firstOccasion": 13,
    "sightings": [
     13,
-    14,
-    16
+    14
    ],
    "sources": {
     "codex": [
      13,
-     14,
-     16
+     14
     ]
    },
    "fix": [
     "src/layout/justified.ts"
+   ],
+   "late": [
+    16
    ]
   },
   {
@@ -1884,12 +1941,405 @@
      16
     ]
    }
+  },
+  {
+   "id": "D74",
+   "claim": "Assigned-page reorder checks can count the dragged child on a different page than the one it occupies",
+   "where": "src/layout/page.ts:212 (shownWithSource)",
+   "severity": "medium",
+   "scenario": "An assigned pager wraps a grid with maxItems 2. Page 0 has two children and page 1 has one child, with no fixed pages count. Drag the only child on page 1 within the same parent. The insert acceptance check excludes that child when counting pages, clamps the shown page to 0, and asks the grid to accept three children. The same mismatch happens with a fixed page count if the user switches to a full page during a drag. The preview and commit keep an incumbent's assignment, so capacity should be checked on its original page.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/layout-types.ts",
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "design",
+   "cause": "acceptance has no distinction between an arrival and a reorder",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "A flowed pager overrides the desktop strategy's own clip setting",
+   "where": "src/layout/page.ts:76 (boundedOptions)",
+   "severity": "medium",
+   "scenario": "Use pageStrategy(desktopStrategy()) in flowed mode with inner.overflowMode set to 'clip'. Put a window wider than the desktop body on the page. The pager replaces 'clip' with 'unplaced', a value desktop does not support. Desktop still places the window and reports overflow as if scrolling were enabled, so the pager changes clipping without gaining any pagination capacity.",
+   "size": "design",
+   "cause": "unconditional substitution of a strategy-specific overflow mode",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     17,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "Paging marks tiled children as floating when they dock into a stack",
+   "where": "src/layout/page.ts:409 (pageFloat)",
+   "severity": "medium",
+   "scenario": "Wrap floatingStrategy(gridStrategy) in an assigned pager, then drag a tiled child with placement.page set into a tear-enabled stack. The pager drops the wrapped hook's floats predicate, so the drag engine treats the tile as a floating source and uses float docking, which clears the child's page key. With the wrapped predicate the tile takes the ordinary move path, which carries that key.",
+   "size": "function",
+   "cause": "omitted float predicate",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18,
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18,
+     19,
+     20,
+     21
+    ]
+   },
+   "fix": [
+    "src/layout/page.ts"
+   ]
+  },
+  {
+   "id": "D77",
+   "claim": "An assigned pager reports children withheld on other pages as visible to focus projection",
+   "where": "src/layout/page.ts:667 (pageStrategy.shownChildren)",
+   "severity": "medium",
+   "scenario": "Use an assigned pager around columnStrategy with overflowMode 'unplaced' on a measured 200×100 body. Give one child a 200×100 preferred size and put a second equally sized child on the same page. Layout withholds the second child, but shownChildren reports both because column has no visibility hook. When the focused child in a different root is hidden, focus successor can choose this withheld child as the first focusable leaf of the pager if its placed child is non-focusable.",
+   "size": "function",
+   "cause": "fallback visibility uses page membership rather than measured placements",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    20
+   ],
+   "sources": {
+    "codex": [
+     17,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "Flowed pagination can stall on a large justified gallery",
+   "where": "src/layout/page.ts:268 (paginate)",
+   "severity": "medium",
+   "scenario": "Open a flowed pager over justifiedStrategy with 3,000 square photos, a 1,000×600 body and the default zero gap. Once the preferred rows exceed 600px, each prefix still passes the probe because the bounded fallback can squeeze every photo into a single row below the soft minimum. The pager reruns that fallback on every growing prefix. With zero gap the fallback scans nearly every start/end pair for each prefix, amounting to billions of iterations before the page renders.",
+   "fix": [
+    "src/layout/justified.ts"
+   ],
+   "size": "design",
+   "cause": "linear prefix probing repeatedly runs a quadratic bounded layout",
+   "confidence": "sure",
+   "recurs": "D42",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "Bounded justified layout shrinks rows more than it needs to for them to fit",
+   "where": "src/layout/justified.ts:57 (fittingRows)",
+   "severity": "medium",
+   "scenario": "Lay out six square photos in a 600×350 bin with rowHeight 200, minRowHeight 100, zero gap and overflowMode 'unplaced'. The preferred two rows of three need 400px, so the bounded fallback runs. Four photos at 150px followed by two at 200px fit inside the band and are closer to the target heights. The fallback chooses one row of six at 100px because it minimizes used height even when all items fit.",
+   "size": "design",
+   "cause": "bounded fallback ranks equally long prefixes by total occupied height",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    19,
+    21
+   ],
+   "sources": {
+    "codex": [
+     17,
+     19,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "A second flat wrapper hides config errors from the innermost strategy",
+   "where": "src/layout/inner-config.ts:112 (compositeSpec)",
+   "severity": "low",
+   "scenario": "Configure floatingStrategy(desktopStrategy(columnStrategy)) with a flat overflowMode of 'clip' and no inner bag. All three receive that flat bag and column does not accept 'clip'. The desktop-plus-column strategy alone diagnoses this exact config, but placing it under floating drops the shared-field registration that checks the column's spec, so the invalid value reaches column without a diagnostic.",
+   "fix": [
+    "src/layout/config-check.ts"
+   ],
+   "size": "function",
+   "cause": "flattening a composite spec carries field definitions without their shared-field registrations",
+   "confidence": "sure",
+   "recurs": "D23",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "Flowed pagination puts items on pages of their own even when an ordered prefix of them would fit on one page",
+   "where": "src/layout/page.ts:267 (paginate)",
+   "severity": "medium",
+   "scenario": "Put four square photos in pageStrategy(justifiedStrategy) with its default 200px target and a 600×160px body. A singleton's ragged 200px row cannot fit, so the pager puts the first photo on a page alone and repeats for the rest, leaving four blank pages. The four photos together fit the inner strategy in a 150px row. The pager should find that fitting ordered prefix before declaring the first photo unable to fit.",
+   "fix": [
+    "src/layout/page.ts"
+   ],
+   "size": "design",
+   "cause": "assumes adding items cannot make a prefix fit",
+   "confidence": "sure",
+   "recurs": "D32",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    21
+   ],
+   "sources": {
+    "codex": [
+     18,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "An assigned pager nested directly inside a flowed pager can hide every child",
+   "where": "src/layout/page.ts:103 (innerOptions)",
+   "severity": "medium",
+   "scenario": "Wrap an assigned pageStrategy(gridStrategy) with a flowed pageStrategy and give its children placement.page = 1. The outer wrapper forces bounded options but leaves the inner pager assigned. The inner pager starts on page 0 and reports every child unplaced, so the outer pager creates singleton pages that each show a blank body. The documented nested-pager behavior is for the inner pager to flow the children.",
+   "fix": [
+    "src/layout/page.ts"
+   ],
+   "size": "function",
+   "cause": "bounded options bypass nested pager normalization",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Flat config conflicts are reported for options that only the outer wrapper reads",
+   "where": "src/layout/inner-config.ts:98 (compositeSpec)",
+   "severity": "low",
+   "scenario": "Wrap a custom strategy that declares inset and handleSize mutually exclusive with floatingStrategy. Supply both keys for the floating wrapper and provide inner: {} so the wrapped strategy receives neither. Config checking still warns that the two outer options clash, although the wrapper uses both. The inner conflict should be checked only against the bag forwarded to the inner strategy.",
+   "fix": [
+    "src/layout/inner-config.ts",
+    "src/layout/config-check.ts"
+   ],
+   "size": "design",
+   "cause": "inner conflict rules remain active in the outer option scope",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "The justified strategy accepts misspelled pocket dimension keys without any diagnostic",
+   "where": "src/layout/justified.ts:119 (justifiedStrategy)",
+   "severity": "low",
+   "scenario": "Configure pocket: { w: 40, height: 40 } on a justified photo layout. The config checker accepts the object and the packing pass disables pocketing because h is absent. The same typo is diagnosed by the other pocket packers, whose config schemas check both dimension keys.",
+   "fix": [
+    "src/layout/justified.ts"
+   ],
+   "size": "line",
+   "cause": "pocket schema does not describe its dimension keys",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "A flowed strip places the reveal handle of a hidden pane that leads a page on the preceding page",
+   "where": "src/layout/page.ts:285 (paginate)",
+   "severity": "medium",
+   "scenario": "A flowed pager wraps a neighbor-resizing strip with maxItems: 2 and overshoot: 'hide'. Four panes A, B, C, D show as A/B and C/D. On page 2, drag the C/D seam to hide C. D still occupies page 2, but C's reveal handle disappears from it and appears on the full A/B page. Revealing C there restores it on page 2 while the user is still looking at page 1. C's opener belongs with the slot it restores.",
+   "size": "function",
+   "cause": "hidden slots are assigned solely by the preceding visible child",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "The nested config check reports an active desktop setting as ignored",
+   "where": "src/layout/inner-config.ts:100 (compositeSpec)",
+   "severity": "low",
+   "scenario": "Configure desktopStrategy(floatingStrategy(stripStrategy)) with outer overflowMode: 'clip' and inner: {}. The desktop reads 'clip' and suppresses window overflow, but floating's inherited flat conflict says overflowMode is ignored when inner is set. The composite copies that conflict to the outer level even though desktop owns and uses the key there.",
+   "size": "function",
+   "cause": "flat inner conflict copied across an owning wrapper",
+   "confidence": "sure",
+   "recurs": "D15",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "Assigned-pager visibility queries report as shown the children that the inner layout withholds on the current page",
+   "where": "src/layout/page.ts:674 (shownChildren)",
+   "severity": "medium",
+   "scenario": "On an assigned page backed by shelfStrategy, give one card a preferred width greater than the viewport. Shelf reports it unplaced and has no shownChildren hook. The pager answers with all assigned IDs including that card, so focus succession can select the invisible card without running the available layout fallback.",
+   "size": "function",
+   "cause": "missing inner visibility query is treated as placement of every page member",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    21
+   ],
+   "sources": {
+    "codex": [
+     19,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "With a page bar, cell drops are rejected for scrolled grid rows that extend below the page body",
+   "where": "src/layout/page.ts:749 (cellAt)",
+   "severity": "medium",
+   "scenario": "Use an assigned pager with a 20px top bar, an inner scrolling grid with fixed-height rows and cell drops enabled. Scroll until a lower row is visible, then drag a card onto its own cell. The React binding supplies a content-space point, including scroll. The pager rejects every y at or below the body's original bottom, so that visible cell cannot be hit. The grid's own cell lookup can address the row.",
+   "size": "function",
+   "cause": "body viewport height is used to bound content-space hit testing",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "Assigned-page drop acceptance rejects a same-parent reorder even though page capacity is unchanged",
+   "where": "src/layout/page.ts:730 (pageStrategy.canAccept)",
+   "severity": "medium",
+   "scenario": "Put one child on page 0 and a second on page 1 in an assigned pager wrapping a grid with maxItems 1. Let the first page be full and the pager infer its page count from the children. Reorder the only child on page 1. The reorder preserves its page and the preview leaves it there, but canAccept removes it from the inferred page count, clamps the shown page to 0, and tests both children against the single slot there.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "acceptance treats incumbents as arrivals",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "Flowed pagination reruns the inner layout for every prefix of a page, wasting work",
+   "where": "src/layout/page.ts:269 (paginate)",
+   "severity": "medium",
+   "scenario": "A 1000×1000 icon board with 32×32 fixed cells can show 900 icons on one page. Its pager runs the full grid layout on 1, then 2, through all 900 icons before drawing the page, processing at least 405,450 item visits per update. A drop preview repeats the prefix scans, even when every child still fits. The calls compute full layouts when pagination only needs the page break.",
+   "size": "design",
+   "cause": "linear scan of full-layout prefixes",
+   "confidence": "sure",
+   "recurs": "D42",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1408,
- "reviewAt": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
+ "reviewAt": "f49d049cc01874e1d95059edd81d09b554c37bab",
  "fixMoves": [
   {
    "run": 5,
@@ -1932,6 +2382,13 @@
    "from": "6aca0dc4bc46d70072e2e7df3f15fe29f334ed67",
    "to": "1c8424a9ea3cc184c59b3b06d5420556424b5684",
    "changed": true
+  },
+  {
+   "run": 179,
+   "after": 16,
+   "from": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
+   "to": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1970,6 +2427,15 @@
    "from": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
    "to": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 16,
+   "from": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
+   "to": "f49d049cc01874e1d95059edd81d09b554c37bab",
+   "kept": 0.962,
+   "gained": 1
   }
  ]
 }

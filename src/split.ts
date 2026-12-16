@@ -762,7 +762,7 @@ function applyFlatten(store: Store, id: NodeId, input: SplitInput): void {
       { id },
     );
   }
-  const order = store.getContainerView(parentId)?.childOrder ?? [];
+  const order = store.getContainerViewTruth(parentId)?.childOrder ?? [];
   const at = order.indexOf(id);
   const hints = strictHints(input.strict);
   for (const newId of input.newIds) {
@@ -776,7 +776,7 @@ function applyFlatten(store: Store, id: NodeId, input: SplitInput): void {
       }),
     );
   }
-  const withNew = store.getContainerView(parentId)?.childOrder ?? [];
+  const withNew = store.getContainerViewTruth(parentId)?.childOrder ?? [];
   const placed = placeRunRespectingPins(withNew, input.newIds, at + 1, (id) =>
     store.getPinnedIndex(id),
   );
@@ -800,7 +800,7 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
     );
   }
 
-  const order = store.getContainerView(parentId)?.childOrder ?? [];
+  const order = store.getContainerViewTruth(parentId)?.childOrder ?? [];
   const at = order.indexOf(id);
   const placement = { ...(node?.membership?.placement ?? {}) };
   const pinned = store.getPinnedIndex(id);
@@ -985,7 +985,7 @@ function planUnsplit(store: Store, groupId: NodeId, opts?: MutateOptions) {
   assertUnsplitUnlocked(store, groupId, parentId, opts?.force === true);
 
   const children = [...group.container.childOrder];
-  const order = store.getContainerView(parentId)?.childOrder ?? [];
+  const order = store.getContainerViewTruth(parentId)?.childOrder ?? [];
   const at = order.indexOf(groupId);
   const groupPlacement = { ...group.membership.placement };
   const groupPinnedIndex = store.getPinnedIndex(groupId);

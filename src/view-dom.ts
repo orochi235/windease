@@ -1,6 +1,15 @@
 import type { PlacedRect } from './layout-types.js';
 import { type AxisScale, type FitMode, fitView, toLocalPoint, type View } from './view.js';
 
+/** A measured element or a ref to it. A state-backed callback ref can report
+ * attachments that occur in a descendant's own render. */
+export type ElementInput = { readonly current: Element | null } | Element | null;
+
+export function bindingElement(input: ElementInput | undefined): Element | null {
+  if (!input) return null;
+  return 'current' in input ? input.current : input;
+}
+
 function pixels(value: string): number {
   return value.endsWith('px') ? Number.parseFloat(value) : Number.NaN;
 }

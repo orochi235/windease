@@ -34,6 +34,7 @@ test.describe('tab stacking', () => {
 
     await expect(readout(page)).toHaveText(/\[preview editor\] console/);
     await expect(page.locator('[data-testid^="stack-"]')).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Pane tabs' })).toBeVisible();
     await expect(page.locator('[data-testid="tab-preview"]')).toBeVisible();
     await expect(page.locator('[data-testid="tab-editor"]')).toBeVisible();
   });
@@ -119,6 +120,33 @@ test.describe('stack config show and fallback', () => {
     await expect(pane(page, 'license')).toHaveCount(0);
   });
 
+  test('selects the incoming Notes tab during preview', async ({ page }) => {
+    await openStory(page, SHOW);
+    const from = centerOf(await settledBox(handle(page, 'notes')));
+    const to = centerOf(await settledBox(page.getByTestId('stack-docs')));
+    const tabs = page.getByRole('tablist', { name: 'Docs tabs' });
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    await expect(tabs.getByRole('tab', { name: 'Notes', selected: true })).toBeVisible();
+    await expect(tabs.getByRole('tab', { name: 'LICENSE' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+    await page.mouse.up();
+    await expect(tabs.getByRole('tab', { name: 'Notes', selected: true })).toBeVisible();
+  });
+
+  test('moves keyboard focus to the empty status when the final tab is hidden', async ({
+    page,
+  }) => {
+    await openStory(page, SHOW);
+    const hide = page.getByTestId('hide-active');
+    for (let i = 0; i < 3; i++) await hide.press('Enter');
+    await expect(page.getByText('No visible tabs')).toBeFocused();
+    await expect(active(page)).toHaveText('none');
+  });
+
   // license is active, between readme and changelog.
   for (const [fallback, next] of [
     ['next', 'changelog'],
@@ -176,11 +204,14 @@ test.describe('tabs and side', () => {
       await openStory(page, `${SIDED}&arg-tabs=strip&arg-side=${side}`);
       const editor = page.getByTestId('tab-editor');
       const preview = page.getByTestId('tab-preview');
+      await expect(page.getByRole('tablist', { name: 'Stack panes' })).toBeVisible();
+      await expect(preview).not.toHaveAttribute('aria-controls');
       await expect(preview).toHaveAttribute('tabindex', '-1');
       await editor.press(key);
       await expect(preview).toBeFocused();
       await expect(preview).toHaveAttribute('tabindex', '0');
       await expect(page.getByRole('tabpanel', { name: 'Preview' })).toBeVisible();
+      await expect(preview).toHaveAttribute('aria-controls', 'ts-panel-preview');
     });
   }
 
@@ -200,4 +231,12 @@ test.describe('tabs and side', () => {
       expect(text.y + text.h).toBeLessThanOrEqual(panel.y + panel.h);
     });
   }
+  test('reserves title and body width in a full side-docked stack', async ({ page }) => {
+    await openStory(page, `${SIDED}&arg-side=left`);
+    const add = page.getByTestId('add-pane');
+    for (let i = 0; i < 18; i++) await add.click();
+    await expect(add).toBeDisabled();
+    const panel = await settledBox(page.getByRole('tabpanel'));
+    expect(panel.w).toBeGreaterThan(110);
+  });
 });

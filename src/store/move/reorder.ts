@@ -12,8 +12,8 @@ import {
 } from '../core.js';
 import { emitReordered } from '../events.js';
 import type { MoveOptions, MutateOptions } from '../options.js';
-import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
-import { changePin } from '../pins.js';
+import { assertPlacementPatch, stagePlacementPatch } from '../patches.js';
+import { stagePins } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
 import { emitOrderChanges, stageChildOrder } from './order.js';
 import { clampPins } from './settle.js';
@@ -65,47 +65,44 @@ function applyReorder(
   }
   const arrival = opts?.arrivalPlacement && { ...opts.arrivalPlacement };
   if (arrival) assertPlacementPatch(c, id, arrival, opts);
-  const stillHere = () => {
-    const live = c.nodes.get(id);
-    return live?.lifecycle === node.lifecycle && live.membership?.parentId === parentId;
-  };
-  const keepCell = preserveCell || (arrival !== undefined && 'cell' in arrival);
-  const oldCell = node.membership.placement.cell;
-  const targetIndex = clampIndex(at, parent.container.childOrder.length - 1);
-  if (targetIndex === fromIndex && !opts?.pinOnReorder && getPinnedIndex(c, id) === null) {
-    if (!keepCell && opts?.clearCell && 'cell' in node.membership.placement) {
-      releaseCell(c, id);
-      scheduleNotify(c);
-    }
-    if (arrival && stillHere()) applyPlacementPatch(c, id, arrival);
-    return;
-  }
-  const order = placeRespectingPins(parent.container.childOrder, id, targetIndex, c.pinnedIndexOf);
-  const reportPending = stageChildOrder(c, parentId, order);
+  const previous = parent.container.childOrder;
+  const targetIndex = clampIndex(at, previous.length - 1);
+  const pinned = getPinnedIndex(c, id) !== null;
+  const next =
+    targetIndex === fromIndex && !opts?.pinOnReorder && !pinned
+      ? previous
+      : placeRespectingPins(previous, id, targetIndex, c.pinnedIndexOf);
+  const changedOrder = next.some((child, index) => child !== previous[index]);
+  const order = changedOrder ? next : previous;
   const finalIndex = order.indexOf(id);
-  if (finalIndex < 0 || !stillHere()) return;
-  const sameOrder = () => stillHere() && c.nodes.get(parentId)?.container?.childOrder === order;
-  if (opts?.pinOnReorder || getPinnedIndex(c, id) !== null) changePin(c, id, finalIndex);
-  reportPending();
-  if (
-    sameOrder() &&
-    !keepCell &&
+  const reportOrder = changedOrder ? stageChildOrder(c, parentId, next) : undefined;
+  const reportPin =
+    opts?.pinOnReorder || pinned ? stagePins(c, parentId, [{ id, to: finalIndex }]) : undefined;
+  const clearCell =
+    !preserveCell &&
     (opts?.clearCell || finalIndex !== fromIndex) &&
-    c.nodes.get(id)?.membership?.placement.cell === oldCell
-  )
-    releaseCell(c, id);
-  if (arrival && sameOrder()) applyPlacementPatch(c, id, arrival);
-  if (sameOrder() && c.nodes.get(id)?.membership?.placement !== node.membership.placement)
+    !(arrival && 'cell' in arrival);
+  const placement = clearCell ? { ...arrival, cell: undefined } : arrival;
+  const reportPlacement = placement && stagePlacementPatch(c, id, placement);
+  if (reportPlacement && (reportPin || reportOrder)) {
     c.publisher.joinStructuralChanges([id, parentId]);
-  if (finalIndex !== fromIndex && sameOrder()) {
-    emitReordered(
-      c.store.events,
-      { parentId, id, fromIndex, toIndex: finalIndex },
-      parent.container.childOrder,
-      { previousPlacements: new Map([[id, node.membership.placement]]) },
-    );
   }
-  scheduleNotify(c);
+  reportPin?.();
+  reportOrder?.();
+  reportPlacement?.();
+
+  const current = c.nodes.get(id);
+  if (
+    finalIndex !== fromIndex &&
+    current?.lifecycle === node.lifecycle &&
+    current.membership?.parentId === parentId &&
+    c.nodes.get(parentId)?.container?.childOrder === order
+  ) {
+    emitReordered(c.store.events, { parentId, id, fromIndex, toIndex: finalIndex }, previous, {
+      previousPlacements: new Map([[id, node.membership.placement]]),
+    });
+  }
+  if (reportPin || reportOrder) scheduleNotify(c);
 }
 
 export function setChildOrder(

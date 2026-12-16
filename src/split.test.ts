@@ -1412,9 +1412,11 @@ describe('Store.unsplit', () => {
     });
     store.unsplit(group);
     expect(refused).toMatchObject({ code: 'structural-reentrancy' });
-    expect(store.getContainerView(root)?.childOrder[0]).toBe(survivor);
+    expect(store.getContainerViewTruth(root)?.childOrder[0]).toBe(survivor);
     expect(store.getNodeTruth(survivor)?.membership?.placement.cell).toEqual(cell);
     expect(store.getPinnedIndex(survivor)).toBe(0);
+    store.flushNow();
+    expect(store.getContainerView(root)?.childOrder[0]).toBe(survivor);
   });
 
   it('clears the survivor’s inner pin when its inherited slot is unpinned', () => {

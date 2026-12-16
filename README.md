@@ -2715,11 +2715,11 @@ const store = new Store({
 
 Throttling gates **observation, never truth**. `getNode()` returns the
 published view that subscribers and the React layer see. The tree lookups
-`getRoot`, `getAncestors`, `getParent`, and `getChildren` use that same view.
-Use `getNodeTruth`, `getRootTruth`, `getAncestorsTruth`, `getParentTruth`,
-`getChildrenTruth`, `nodesTruth`, `rootIdsTruth`, and `focusedIdTruth` to read
-the exact current state. Snapshot and history always read truth, so persistence and undo are
-unaffected. `store.flushNow()` publishes everything pending immediately,
+`getRoot`, `getAncestors`, `getParent`, `getChildren`, and `getContainerView` use
+that same view. Use `getNodeTruth`, `getRootTruth`, `getAncestorsTruth`,
+`getParentTruth`, `getChildrenTruth`, `getContainerViewTruth`, `nodesTruth`,
+`rootIdsTruth`, and `focusedIdTruth` to read the exact current state.
+Snapshot and history always read truth, so persistence and undo are unaffected. `store.flushNow()` publishes everything pending immediately,
 bypassing `notifyMs`, `dwell`, and `stagger` alike.
 
 `notifyMs` coalesces bursts into one flush per window. `dwell` is a

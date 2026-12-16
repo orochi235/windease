@@ -89,7 +89,7 @@ export function useStack(containerId: NodeId): StackModel {
 
   const activate = useCallback(
     (id: NodeId) => {
-      const view = store.getContainerView(containerId);
+      const view = store.getContainerViewTruth(containerId);
       if (!view?.childOrder.includes(id)) return;
       store.setActiveChild(containerId, id);
     },

@@ -19,13 +19,18 @@ const focused = (page: Page, which: 'builtin' | 'custom') =>
   board(page, which).locator('.pol-readout code');
 
 test.describe('successorPolicy', () => {
+  test('keyboard focus enters the built-in board first', async ({ page }) => {
+    await openStory(page, `${SUCCESSOR}&mode=preview`);
+    await expect(focused(page, 'builtin')).toHaveText('(nobody)');
+    await expect(focused(page, 'custom')).toHaveText('(nobody)');
+    await page.keyboard.press('Tab');
+    await expect(board(page, 'builtin').getByRole('group', { name: 'Home' })).toBeFocused();
+  });
+
   test('a policy claims the destroy the built-in would answer differently', async ({ page }) => {
     await openStory(page, SUCCESSOR);
-    await expect(focused(page, 'builtin')).toHaveText('Bravo');
-    await expect(focused(page, 'custom')).toHaveText('Bravo');
-
-    await board(page, 'builtin').getByTestId('close-bravo').click();
-    await board(page, 'custom').getByTestId('close-bravo').click();
+    await board(page, 'builtin').getByRole('button', { name: 'Close Bravo' }).click();
+    await board(page, 'custom').getByRole('button', { name: 'Close Bravo' }).click();
 
     // Built-in walks to the next visible sibling; the policy returns Home.
     await expect(focused(page, 'builtin')).toHaveText('Charlie');
@@ -44,7 +49,7 @@ test.describe('successorPolicy', () => {
     await expect(focused(page, 'custom')).toHaveText('Charlie');
   });
 
-  test('closing Home demonstrates fallback even when Bravo held focus', async ({ page }) => {
+  test('closing Home hands focus to Alpha', async ({ page }) => {
     await openStory(page, SUCCESSOR);
     await board(page, 'custom').getByTestId('close-home').click();
     await expect(focused(page, 'custom')).toHaveText('Alpha');

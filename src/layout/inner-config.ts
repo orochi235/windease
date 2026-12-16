@@ -2,6 +2,8 @@ import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
 import {
   type ConfigConflict,
   type ConfigSpec,
+  flatConfigConflict,
+  inheritFlatConflictScope,
   isOptionBag,
   optionBagSpec,
   registerSharedFlatFields,
@@ -34,9 +36,12 @@ export function wrappedStrategy(wrapper: object) {
 export function nestedConfigConflicts(conflicts: readonly ConfigConflict[] = []): ConfigConflict[] {
   const nested = (key: string) => `inner.${key}`;
   return conflicts.map((conflict) =>
-    conflict.kind === 'exclusive'
-      ? { kind: 'exclusive', keys: conflict.keys.map(nested) }
-      : { kind: 'ignored', key: nested(conflict.key), when: conflict.when.map(nested) },
+    inheritFlatConflictScope(
+      conflict,
+      conflict.kind === 'exclusive'
+        ? { kind: 'exclusive', keys: conflict.keys.map(nested) }
+        : { kind: 'ignored', key: nested(conflict.key), when: conflict.when.map(nested) },
+    ),
   );
 }
 
@@ -97,8 +102,8 @@ export function compositeSpec(
   );
   const conflicts = [
     ...flatOnly.map((key) => ({ kind: 'ignored' as const, key, when: ['inner'] })),
-    ...(inner.configConflicts ?? []),
     ...nestedConfigConflicts(inner.configConflicts),
+    ...(inner.configConflicts ?? []).map(flatConfigConflict),
   ];
   const unique = new Map<string, ConfigConflict>();
   for (const conflict of conflicts) {

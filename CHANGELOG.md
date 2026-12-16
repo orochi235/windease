@@ -19,6 +19,8 @@ section below.
 - Store tree lookups (`getRoot`, `getAncestors`, `getParent`, and `getChildren`)
   read the published tree. Use the corresponding `*Truth` methods when a
   mutation needs topology that may still be pending publication.
+- `Store.getContainerView` uses the published tree. Use
+  `Store.getContainerViewTruth` for current settings and order inside mutations.
 
 - CSS-flow Zones keep a placement wrapper around every declarative pane so
   switching to a strategy preserves mounted content. Replace direct-child
@@ -46,6 +48,16 @@ section below.
   restores. Replacement slots inherit tab selection and zoom through
   aliased or wrapped strategies.
 - Nested animation ticks advance the turn whose easing callback invoked them.
+- Store reorders publish order, pin, and cell together. Reapplying an unchanged
+  order avoids redundant publications, and observers keep newer placement
+  and pin edits.
+- Stack fallback and drop selection use the options and children forwarded by
+  the host, including stacks nested inside floating layouts.
+- Pane moves hold their release phase until the Store validates the sources
+  and destination. Deferred group cleanup only promotes the survivor it
+  identified during removal.
+- Canceling an in-progress turn reports the restored angle even when the same
+  edit changes another hint.
 
 - Responsive reorder grips recalculate their touch-action box when their
   display changes on resize.
@@ -64,6 +76,8 @@ section below.
   paint-containment clips, and release a standalone drag on window blur.
   Hidden targets stop edge scrolling.
 - Moves, stacks, and splits recheck drop admission after transaction observers.
+- Assigned pagers check capacity on the current child's own page during a
+  reorder. The strategy `canAccept` context includes an optional `reorder` flag.
   Wrap previews account for floating size and placement, resize locks, and
   controlled outer orders. Collapse policies evaluate tear admission at the
   current pointer.
@@ -76,6 +90,17 @@ section below.
   projections distinguish temporary slots from similarly named departing panes.
 - Layout hosts use default strategy options when a container holds a scalar
   config and report the mismatch once per config change.
+- Store moves honor locks acquired during release, and reordering a pinned
+  grid pane and clearing its cell undo together. Reasserting a pin keeps
+  notifications for the rest of the reorder.
+- Stack tabs retain explicit selections made during registration, wrapping,
+  and move claiming. Automatic fallback handles tabs removed while hiding,
+  a source that becomes a stack during a batch move, and splits that should
+  become the newly selected tab.
+- Zone teardown and pane removal finish when a rehome or automatic group
+  promotion loses its destination during release.
+- Focus handoff handles panes reopened or destroyed by callbacks and panes
+  moved into another hidden group.
 
 - In a flow container whose config sets `raise`, a raise no longer moves the
   pane to the end of `childOrder`; it writes the pane's placement `rank`, and

@@ -2,16 +2,13 @@
  "area": "store_2",
  "commit": "77edb81fc61138432414a376b43f93d82123aabf",
  "files": [
+  "src/store/focus/succession.ts",
+  "src/store/index.ts",
+  "src/store/lifecycle.ts",
   "src/store/move/arrival-config.ts",
   "src/store/move/move-node.ts",
   "src/store/move/move-nodes.ts",
-  "src/store/move/order.ts",
-  "src/store/move/reorder.ts",
-  "src/store/move/settle.ts",
-  "src/store/move/transit.ts",
-  "src/store/options.ts",
-  "src/store/patches.ts",
-  "src/store/pins.ts"
+  "src/store/move/order.ts"
  ],
  "occasions": [
   {
@@ -222,6 +219,61 @@
    "at": "2026-12-15T15:49:36.176Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.5724952,
+   "minutes": 3.0753166666666667,
+   "at": "2026-12-16T02:58:01.084Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.5599433,
+   "minutes": 3.15755,
+   "at": "2026-12-16T03:01:11.242Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.5085820999999999,
+   "minutes": 2.7914833333333333,
+   "at": "2026-12-16T03:03:59.845Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.5102637000000001,
+   "minutes": 2.4808333333333334,
+   "at": "2026-12-16T03:06:29.465Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.5083232,
+   "minutes": 2.717683333333333,
+   "at": "2026-12-16T03:09:14.879Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -428,6 +480,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D87"
    }
   },
   {
@@ -612,6 +668,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D88"
    }
   },
   {
@@ -1248,6 +1308,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D89"
    }
   },
   {
@@ -1315,6 +1379,10 @@
     "sightings": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D90"
    }
   },
   {
@@ -1390,6 +1458,10 @@
      3,
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D91"
    }
   },
   {
@@ -1488,6 +1560,10 @@
      6,
      7
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D92"
    }
   },
   {
@@ -1606,6 +1682,10 @@
     "sightings": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D93"
    }
   },
   {
@@ -1650,6 +1730,10 @@
     "sightings": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D94"
    }
   },
   {
@@ -1674,6 +1758,10 @@
      9,
      10
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D95"
    }
   },
   {
@@ -1697,6 +1785,10 @@
     "sightings": [
      10
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D96"
    }
   },
   {
@@ -1720,6 +1812,10 @@
     "sightings": [
      10
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D97"
    }
   },
   {
@@ -2186,6 +2282,10 @@
     "sightings": [
      14
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D98"
    }
   },
   {
@@ -2233,6 +2333,10 @@
      19,
      20
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D99"
    }
   },
   {
@@ -2276,6 +2380,10 @@
     "sightings": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D100"
    }
   },
   {
@@ -2531,6 +2639,10 @@
     "sightings": [
      21
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D101"
    }
   },
   {
@@ -3277,6 +3389,602 @@
      19
     ]
    }
+  },
+  {
+   "id": "D126",
+   "claim": "Unregistering a node never transitions its lifecycle to destroyed",
+   "where": "src/store.ts:479 (detachAndRemove)",
+   "severity": "medium",
+   "scenario": "Keep the Node returned by createNode or subscribe to its lifecycle, show it, then unregister it or cascade-destroy its parent. The record disappears from the store, but its lifecycle stays visible and observers never receive destroy. The lifecycle guide promises the terminal state on unregister.",
+   "size": "function",
+   "cause": "removal deletes the record without sending the lifecycle transition",
+   "confidence": "sure",
+   "fix": [
+    "src/store.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D1",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D8",
+     "sightings": [
+      1,
+      2
+     ]
+    }
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "Repeating a lifecycle request throws despite the documented no-op behavior",
+   "where": "src/store.ts:1594 (showNode), src/store.ts:1616 (hideNode)",
+   "severity": "medium",
+   "scenario": "Two host controls both request that an already-visible pane be shown, or that an already-hidden pane be hidden. The second call throws illegal-transition. The showing and hiding guide explicitly tells host code these calls are safe without checking current state.",
+   "fix": [
+    "src/guide/03-01-showing-and-hiding.stories.mdx",
+    "src/guide/08-01-lifecycle.stories.mdx"
+   ],
+   "size": "line",
+   "cause": "the store converts a refused machine send into an exception",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D2",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D9",
+     "sightings": [
+      1
+     ]
+    }
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "Focus transition listeners can leave two nodes focused",
+   "where": "src/store.ts:1810 (#focusInner)",
+   "severity": "high",
+   "scenario": "A host listens for focus entering a group and forwards it to its first editor with focusNode. When the group's focused event fires, focusedIdTruth still names the previous node or is null. The nested call focuses the editor without blurring the group, and the outer call then writes the group's id as the global focus. Both machines stay focused and a serialized snapshot can fail multi-focus validation.",
+   "size": "function",
+   "cause": "emits the focus event before committing the global focus holder",
+   "confidence": "sure",
+   "fix": [
+    "src/store.test.ts",
+    "src/throttle/publisher/mark.ts",
+    "src/store/focus/succession.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "late": [
+    7,
+    8,
+    9
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D3",
+    "sightings": [
+     6
+    ],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D10",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D99"
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "Registration can introduce a pin in a container that disallows pinning",
+   "where": "src/store.ts:356 (registerNode)",
+   "severity": "medium",
+   "scenario": "Register a child created with placement { pinned: 0 } under a container created with allowsPinning: false. getPinnedIndex returns 0 and raise treats the pane as immovable, although setPinned refuses that container and moveNode would clear the same carried pin at entry. Even in a pin-enabled container, registering after another child can record a pin whose index differs from the appended position.",
+   "size": "function",
+   "cause": "registration appends raw placement pins without applying the container policy",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D8",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D15",
+     "sightings": [
+      1,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "Focus transition listeners can leave two nodes focused",
+   "where": "src/store.ts:1810 (#focusInner)",
+   "severity": "high",
+   "scenario": "A host listens for focus entering a group and forwards it to its first editor with focusNode. When the group's focused event fires, focusedIdTruth still names the previous node or is null. The nested call focuses the editor without blurring the group, and the outer call then writes the group's id as the global focus. Both machines stay focused and a serialized snapshot can fail multi-focus validation.",
+   "size": "function",
+   "cause": "emits the focus event before committing the global focus holder",
+   "confidence": "sure",
+   "fix": [
+    "src/store.test.ts",
+    "src/throttle/publisher/mark.ts",
+    "src/store/focus/succession.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "late": [
+    7,
+    8,
+    9
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_4",
+    "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+    "id": "D99",
+    "sightings": [],
+    "from": {
+     "area": "store_2",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D128",
+     "sightings": [],
+     "from": {
+      "area": "store_1",
+      "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+      "id": "D3",
+      "sightings": [
+       6
+      ],
+      "from": {
+       "area": "core.store",
+       "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+       "id": "D10",
+       "sightings": [
+        1,
+        2,
+        3
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "Destroying a pane from its hide successor policy can leave it focused",
+   "where": "src/store/lifecycle.ts:115 (registerSnapshotNode)",
+   "severity": "medium",
+   "scenario": "Focus a visible pane, then hide it with a successor policy that calls the pane's public lifecycle machine's `send('destroy')` to make the close permanent and returns another visible pane. The nested destroy transition skips succession because the same ID is already departing. The outer succession sees that the pane is now destroyed instead of hidden and returns before blurring it. The destroyed pane remains focused and the returned successor is ignored.",
+   "fix": [
+    "src/store/focus/succession.ts"
+   ],
+   "size": "function",
+   "cause": "nested destruction is suppressed while the enclosing hide rejects the new state",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "Reopening the departing pane during blur can suppress an actual focus handoff event",
+   "where": "src/store/focus/succession.ts:98 (succeedFocus)",
+   "severity": "low",
+   "scenario": "Hide focused pane A. Its blur listener shows A again and explicitly focuses visible pane B. The early restore branch returns because A is shown, the caller declines restoration because B already holds focus, and `focus.successor` is never emitted. If the blur listener focuses B without also reopening A, the same handoff is reported with `to: B`.",
+   "size": "line",
+   "cause": "restoration shortcut ignores the focus already chosen by a blur observer",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "Wrapping a background tab can override a selection reasserted during wrapper registration",
+   "where": "src/store/lifecycle.ts:280 (registerVisibleWrapper)",
+   "severity": "medium",
+   "scenario": "In an established stack configured with `show: 'dropped'` and active tab A, split background tab B into a new wrapper. A `node.registered` listener for the wrapper calls `setActiveChild(stack, A)` to keep A on screen. Since the captured and current `activeId` values are both A, the delayed activation treats the selection as untouched and selects the wrapper. Normal registration and move arrival account for explicit writes that reassert the same selection.",
+   "fix": [
+    "src/store/container.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "delayed activation compares the selected ID instead of tracking selection writes",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    24
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "Dropped-tab activation overrides a selection made during the claiming transition",
+   "where": "src/store/move/move-node.ts:133 (moveOne)",
+   "severity": "medium",
+   "scenario": "Move visible A into a stack with `show: 'dropped'` and two existing tabs B and C. A destination observer uses the transit `claiming` event, at which point A already belongs to the stack, to choose C with `setActiveChild`. Afterward the move captures that write as its baseline and activates A. The same explicit selection survives when made in `node.moved`. The batch path also captures the baseline after claiming.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/move/move-node.ts"
+   ],
+   "size": "function",
+   "cause": "arrival selection guard is captured after observers have seen the completed parent links",
+   "confidence": "sure",
+   "recurs": "D119",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22,
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22,
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "Moving one pane through the batch API can skip the source stack's fallback",
+   "where": "src/store/move/move-nodes.ts:240 (moveNodes)",
+   "severity": "low",
+   "scenario": "Move visible A out of a strip holding A, B and C in that order, with `fallback: 'next'` already in its config and no explicit active ID. A `node.moved` listener changes the source strategy to stack. `moveNode` resolves the resulting stack's fallback against the pre-removal slots and writes B as its active ID. `moveNodes([A], target)` never calls fallback because it cached the source's strip selection as undefined. Reordering C before B then changes the visible tab only in the batch case.",
+   "size": "function",
+   "cause": "batch fallback uses the strategy from before move observers ran",
+   "confidence": "sure",
+   "recurs": "D118",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "A refused nested rehome can leave an unmount half applied",
+   "where": "src/store/lifecycle.ts:198 (unregisterNode)",
+   "severity": "medium",
+   "scenario": "Unmount a declarative zone with two nested zones that each rehome an imperatively added pane to a different destination. Let the first transfer succeed. When the second pane enters transit `releasing`, its listener destroys the second destination through its lifecycle machine. The second `moveNodes` throws on destination revalidation. The first transfer stays committed and the enclosing zone is never removed, although React has already removed its binding.",
+   "size": "design",
+   "cause": "independent nested transfers can throw inside one non-rollback teardown",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21
+    ]
+   },
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/store/move/move-nodes.ts"
+   ]
+  },
+  {
+   "id": "D137",
+   "claim": "Reordering a pinned grid pane can record two undo steps for one drop",
+   "where": "src/store/move/move-node.ts:36 (moveNode)",
+   "severity": "medium",
+   "scenario": "In a grid with an index-based drop path, reorder a pane that holds a pin and a fixed cell. The drag commit passes `clearCell: true`. A host using the documented history pattern pushes truth snapshots on pin and placement changes. The reorder reports the new pin and order with the old cell still present, then reports the cell removal outside a transaction. Undo first restores an intermediate layout instead of restoring the pane's original order and cell together. The batch move brackets the equivalent reorder.",
+   "size": "function",
+   "cause": "same-parent move skips the history transaction even when it changes both order and placement",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "Automatic unsplit can fail a move after its membership has committed",
+   "where": "src/store/move/move-node.ts:141 (moveOne), src/store/move/move-nodes.ts:246 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Move one of two panes from an `autoUnsplit` group to a different root. During the ensuing promotion of the survivor, a transit `releasing` listener destroys the original group's parent via its lifecycle machine. The release check refuses the promotion, and the exception escapes the original move even though the first pane has already arrived at its destination. The committed move should finish with the optional promotion skipped, or fail before committing.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "callback-sensitive automatic promotion propagates a refusal after the initiating mutation",
+   "confidence": "sure",
+   "recurs": "D116",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "A release listener can lock a move before it lands, but the move still commits",
+   "where": "src/store/move/move-node.ts:92 (moveOne), src/store/move/move-nodes.ts:93 (moveNodes)",
+   "severity": "medium",
+   "scenario": "A host listens for the transit transition to releasing and sets the destination's accept lock, for example when an editor starts a modal operation. Both move APIs had checked the lock before notifying that listener. They validate the destination's capability and lifecycle after release, then insert into the now-locked container. The move should be refused and the transit machines settled without changing either parent.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "post-release validation omits lock checks",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "Canceling a stack tab during its registration loses the stack's previous selection",
+   "where": "src/store/lifecycle.ts:152 (announceRegistration), src/store/lifecycle.ts:362 (unregisterSubtree)",
+   "severity": "medium",
+   "scenario": "A populated stack has visible tabs A and B, activeId B, show: 'dropped', and fallback: 'prev'. Register a mounted tab C in a later task. A node.registered listener rejects C and immediately unregisters it before showNode runs. Registration already installed C as activeId, but unregister's fallback skips a departure that was never visible. The stack keeps the nonexistent C as activeId and displays A, even though B was selected and C never became visible.",
+   "fix": [
+    "src/store/container.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "pre-show activation discards the previous selection before the registration can be canceled",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "A failed automatic unsplit can make unregister throw after the requested pane has already been removed",
+   "where": "src/store/lifecycle.ts:232 (unregisterNode)",
+   "severity": "medium",
+   "scenario": "An autoUnsplit group has two panes. Unregister one pane, causing its survivor to be promoted. A listener for the survivor's releasing transit directly destroys the grandparent through its lifecycle machine. The promotion rejects the destroyed destination and coalescing propagates that error. The outer unregister reports a failure even though the requested pane has already been destroyed and removed. Automatic coalescing needs to handle the refused promotion as part of completing the original removal.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "automatic coalescence propagates a stale destination rejection after removal",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    24
+   ],
+   "sources": {
+    "codex": [
+     22,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "Destroying a rehome destination during binding teardown can destroy the panes it was supposed to receive",
+   "where": "src/store/lifecycle.ts:219 (unregisterNode)",
+   "severity": "medium",
+   "scenario": "A JSX container with rehome has a JSX-owned child and a dynamically added pane. A listener on the owned child's unregistration destroys the rehome destination through its lifecycle machine. The destination passed preflight, but the post-removal check skips the transfer and falls through to cascade destruction of the dynamic pane. The rehome operation should preserve that pane when the destination becomes unusable after teardown has started.",
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "irreversible removal precedes the last destination check",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "A successor's raise can steal focus from the pane that just reopened",
+   "where": "src/store/focus/succession.ts:116 (succeedFocus)",
+   "severity": "low",
+   "scenario": "In a visible strip with raise set to focus, focus A, then set child order to A, B, C. On the successor's raise transaction.begin, show A again. Hiding A still focuses B and emits focus.successor for a hidden departure, even though A is visible and eligible again. Reopening A in the preceding blur notification already restores its focus and suppresses the handoff.",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "function",
+   "cause": "departure is rechecked after blur but never at the successor's focus commit",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D144",
+   "claim": "Removing a tab synchronously as it hides loses the stack's configured fallback",
+   "where": "src/store/lifecycle.ts:115 (registerSnapshotNode), src/store/lifecycle.ts:362 (unregisterSubtree)",
+   "severity": "medium",
+   "scenario": "A stack has visible tabs A, B, C in that order, activeId B, and fallback next. A lifecycle transition listener unregisters B when B becomes hidden. The unregister path sees an already-hidden B and skips fallback. The original hide observer then sees B gone and also skips fallback. The stack displays A through its default instead of selecting C as configured.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "the previous visible state is unavailable to nested removal",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "Splitting an active tab with an inactive tab can leave the resulting split offscreen",
+   "where": "src/store/lifecycle.ts:285 (registerVisibleWrapper)",
+   "severity": "medium",
+   "scenario": "In a stack with tabs ordered B, A, C, activeId A, fallback next, and show dropped, call splitInto to split A onto B with edge end. B and then A leave for the new wrapper at B's slot. The old stack's fallback selects C when A leaves, and the wrapper's deferred arrival interprets that internal selection as a reason to skip activation. The resulting split stays behind C despite the stack's arrival policy.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "the deferred arrival conflates internal fallback with an observer's selection",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "Reasserting a pinned pane's slot drops later reorder events",
+   "where": "src/store/move/order.ts:22 (emitOrderChanges)",
+   "severity": "low",
+   "scenario": "With order `[A, B, C, D]` and A pinned at 0, call `setChildOrder(parent, [A, D, C, B])`. In the reorder event for D, call `reorderInParent(A, 0)` to reassert the pin. That call installs a fresh array with the same order and emits no reorder of its own. The outer loop stops on the array identity check, so B's move from 1 to 3 is never reported even though it holds.",
+   "fix": [
+    "src/store/move/reorder.ts"
+   ],
+   "size": "function",
+   "cause": "a no-op pinned reorder replaces the order array",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D147",
+   "claim": "Rehome teardown can destroy an owned pane and then fail to evacuate its siblings",
+   "where": "src/store/lifecycle.ts:217 (unregisterNode)",
+   "severity": "medium",
+   "scenario": "Unmount a React zone with `rehome`, a JSX-owned child, and a pane dragged in from elsewhere. The binding supplies the owned child through `DESTROY_BEFORE_REHOME`. If the dragged-in pane's releasing listener destroys the rehome target through its lifecycle machine, `moveNodes` throws after the owned child has already been destroyed. The source zone and dragged-in pane survive the failed unmount, and the removed child cannot be restored by the transaction.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/move/transit.ts"
+   ],
+   "size": "design",
+   "cause": "irreversible removal precedes release callbacks that can invalidate rehome",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D148",
+   "claim": "A successor policy can leave focus on a pane it moves into a hidden container",
+   "where": "src/store/focus/succession.ts:81 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "Hide a group whose child holds focus. The successor policy moves that child into a different, already hidden group and returns the ID of an available visible pane. The early return sees that the focused child left the original group and skips succession, leaving focus in the hidden destination. The corresponding path after a blur callback checks whether the moved pane can actually be shown before restoring it.",
+   "size": "function",
+   "cause": "leaving the original scope is treated as proof of visibility",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3322,7 +4030,7 @@
   "lines": 2244
  },
  "lines": 1509,
- "reviewAt": "6dd12eba4b7ffdbb4523bee70a92f6b0b57e200d",
+ "reviewAt": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
  "fixMoves": [
   {
    "run": 40,
@@ -3393,6 +4101,13 @@
    "from": "a133cdaaa9ca19a86970cf551761344e15de2250",
    "to": "6dd12eba4b7ffdbb4523bee70a92f6b0b57e200d",
    "changed": true
+  },
+  {
+   "run": 227,
+   "after": 19,
+   "from": "6dd12eba4b7ffdbb4523bee70a92f6b0b57e200d",
+   "to": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -3441,6 +4156,12 @@
    "kept": 0.974,
    "gained": 6,
    "lost": 3
+  },
+  {
+   "after": 19,
+   "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "to": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
+   "kept": 0.998
   }
  ]
 }

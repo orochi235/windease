@@ -13,6 +13,7 @@ import { desktopStrategy } from './desktop/index.js';
 import { flipAffordance, flipEvent, mirrorOf } from './desktop/mirror.js';
 import { layers } from './desktop/place.js';
 import { gridStrategy } from './grid/index.js';
+import { GRID_SEAM_BANDS, type GridSeam } from './grid/seams.js';
 import { pageStrategy } from './page.js';
 import { shelfStrategy } from './shelf.js';
 import { stackStrategy } from './stack.js';
@@ -133,6 +134,30 @@ describe('desktop window depth', () => {
     });
     expect(s.getNode(Z)?.container?.childOrder).toEqual(['back', 'icon', 'shade']);
     expect(trace.matching(/shade depth refused/)).not.toEqual([]);
+    const { click } = harness(gridStrategy as Inner);
+    click(s, 'desktop:depth:back');
+    expect(layoutOf(s).placements).toEqual(layout.placements);
+  });
+
+  it.each([0, 2])('uses the next free depth slot when endpoint %i is pinned', (pin) => {
+    const { click, layoutOf } = harness();
+    const ids = ['back', 'middle', 'front'];
+    const s = desktop(
+      { controls: ['depth'] },
+      ids.map((id) => ({ id })),
+    );
+    s.setAllowsPinning(Z, true);
+    const held = asNodeId(ids[pin]!);
+    s.setPinned(held, pin);
+    const before = layoutOf(s).placements;
+    click(s, pin === 0 ? 'desktop:depth:front' : 'desktop:depth:back');
+    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(
+      pin === 0 ? ['back', 'front', 'middle'] : ['middle', 'back', 'front'],
+    );
+    const after = layoutOf(s).placements;
+    for (const id of ids) {
+      expect(after.get(id)).toMatchObject({ x: before.get(id)?.x, y: before.get(id)?.y });
+    }
   });
 
   it('keeps depth available for a window intentionally minimized to a shade', () => {
@@ -244,7 +269,7 @@ describe('desktop window depth', () => {
     expect(s.getNode(Z)?.container?.childOrder).toEqual(['front', 'back', 'utility']);
     expect(after.get(front)).toMatchObject({ x: 24, y: 24, z: 1 });
     expect(after.get(utility)).toEqual(before.get(utility));
-    expect(placementOf(s, 'back')).not.toHaveProperty('x');
+    expect(placementOf(s, 'back')).toMatchObject({ x: 0, y: 0 });
     host.destroy();
   });
 
@@ -1725,5 +1750,123 @@ describe('desktop resize and icon frame regressions', () => {
     expect(band).toMatchObject({ bandX: body.x, bandW: body.w });
     expect(band?.bandH).toBeGreaterThan(0);
     expect(Number(band?.bandY) + Number(band?.bandH)).toBeCloseTo(body.y);
+  });
+});
+
+describe('desktop icon and resize projections', () => {
+  it.each([false, true])(
+    'preserves a locked window when the leading icon starts minimized: %s',
+    (minimized) => {
+      const { click, layoutOf } = harness(shelfStrategy as Inner);
+      const s = desktop({ minimize: 'icon', controls: ['minimize'] }, [
+        { id: 'toggle', placement: { minimized } },
+        { id: 'held' },
+        { id: 'following' },
+      ]);
+      s.setLock(asNodeId('held'), { move: true });
+      const before = layoutOf(s).placements.get('held')!;
+      click(s, 'desktop:minimize:toggle');
+      expect(layoutOf(s).placements.get('held')).toMatchObject({ x: before.x, y: before.y });
+    },
+  );
+
+  it('emits only one projected restore affordance from nested desktops', () => {
+    const { layoutOf } = harness(desktopStrategy() as Inner);
+    const s = desktop(
+      { minimize: 'icon', controls: ['minimize'], inner: { controls: ['minimize'] } },
+      [{ id: 'icon', placement: { minimized: true } }],
+    );
+    expect(
+      layoutOf(s)
+        .affordances.filter((a) => a.label === 'restore')
+        .map(({ id }) => id),
+    ).toEqual(['desktop:minimize:icon']);
+  });
+
+  it('puts foreground windows above the restore affordance hit layer', () => {
+    const { layoutOf } = harness(shelfStrategy as Inner);
+    const s = desktop({ minimize: 'icon', controls: ['minimize'] }, [
+      { id: 'icon', placement: { minimized: true } },
+      { id: 'front' },
+    ]);
+    const layout = layoutOf(s);
+    const restore = layout.affordances.find(({ id }) => id === 'desktop:minimize:icon')!;
+    expect(layout.placements.get('front')!.z).toBeGreaterThan(Math.max(1, restore.rect.z));
+  });
+
+  it('keeps the other edge fixed against reclamping when move is locked', () => {
+    const { affordance, drag, layoutOf } = harness();
+    const s = desktop({ clamp: 'all', resizable: true }, [
+      { id: 'bound', placement: { x: 400, y: 300 } },
+    ]);
+    s.setLock(asNodeId('bound'), { move: true });
+    const before = layoutOf(s).placements.get('bound');
+    const east = affordance(s, 'desktop:resize:e:bound');
+    const south = affordance(s, 'desktop:resize:s:bound');
+    expect(east.bounds).toMatchObject({ valueMin: 400, valueMax: 400 });
+    expect(south.bounds).toMatchObject({ valueMin: 300, valueMax: 300 });
+    drag(s, east.id, -50, 0);
+    drag(s, south.id, 0, -50);
+    expect(layoutOf(s).placements.get('bound')).toEqual(before);
+  });
+
+  it('keeps all straight edges on small windows and lets a default floor yield to a cap', () => {
+    const { affordance, drag, layoutOf } = harness();
+    const s = desktop({ resizable: true }, [
+      { id: 'tiny', w: 24, h: 24, maxSize: { w: 10, h: 24 } },
+    ]);
+    for (const side of ['n', 's', 'w', 'e']) {
+      const { rect } = affordance(s, `desktop:resize:${side}:tiny`);
+      expect(rect.w).toBeGreaterThan(0);
+      expect(rect.h).toBeGreaterThan(0);
+    }
+    drag(s, 'desktop:resize:e:tiny', -22, 0);
+    expect(layoutOf(s).placements.get('tiny')?.w).toBe(10);
+  });
+
+  it('mirrors slice ordering, overshoot travel and grid row bands', () => {
+    const seam: GridSeam = {
+      id: 'seam',
+      kind: 'resize-x',
+      rect: { x: 30, y: 10, z: 2, w: 5, h: 80 },
+      seamSlice: { index: 0, count: 2 },
+      buryTravel: { min: 10, max: 30 },
+      [GRID_SEAM_BANDS]: [
+        { x: 30, y: 10, z: 2, w: 5, h: 35 },
+        { x: 32, y: 55, z: 2, w: 5, h: 20 },
+      ],
+    };
+    const mirror = mirrorOf({ iconFrom: 'bottom-right' });
+    const shown: GridSeam = flipAffordance(seam, mirror, CONTAINER);
+    expect(shown.seamSlice).toEqual({ index: 1, count: 2 });
+    expect(shown.buryTravel).toEqual({ min: 30, max: 10 });
+    expect(shown[GRID_SEAM_BANDS]).toEqual([
+      { x: 365, y: 255, z: 2, w: 5, h: 35 },
+      { x: 363, y: 225, z: 2, w: 5, h: 20 },
+    ]);
+    expect(flipAffordance(shown, mirror, CONTAINER)).toEqual(seam);
+  });
+
+  it('mirrors a scoped corner hit edge without changing the dispatch id', () => {
+    const edge: Affordance = {
+      id: 'inner:desktop:resize:nw:icon',
+      kind: 'resize-xy',
+      rect: { x: 0, y: 0, z: 1, w: 8, h: 8 },
+    };
+    const mirror = mirrorOf({ iconFrom: 'top-right' });
+    const shown = flipAffordance(edge, mirror, CONTAINER);
+    expect(shown).toMatchObject({ id: edge.id, hitEdge: 'ne' });
+    expect(flipAffordance(shown, mirror, CONTAINER)).toEqual(edge);
+  });
+
+  it('carries an empty container collapse extent into the icon layer', () => {
+    const item = { id: 'empty', placement: { minimized: true }, collapse: { extent: 24 } };
+    const strategy = desktopStrategy(stripStrategy);
+    const items = [item];
+    const options = { minimize: 'icon' };
+    const state = strategy.initialState(items, options);
+    expect(
+      strategy.layout({ items, options, state, container: CONTAINER }).placements.get(item.id),
+    ).toMatchObject({ w: 24, collapsed: true });
   });
 });
