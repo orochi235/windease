@@ -81,3 +81,23 @@ test('a full Playground sidebar disables adding a widget until space opens', asy
   await expect(page.locator('[data-node="widget-3"]')).toBeVisible();
   await expect(add).toBeDisabled();
 });
+
+test('Mixed Provenance names its declared panes and removes imperative panes by creation order', async ({
+  page,
+}) => {
+  await openStory(page, 'declarative--mixed-provenance');
+  for (const id of ['jsx-a', 'jsx-b', 'jsx-c']) {
+    await expect(page.locator(`[data-node="${id}"] header`)).toHaveText(id);
+  }
+
+  const remove = page.getByRole('button', { name: '− last imperative' });
+  await expect(page.locator('[data-node="imp-2"]')).toBeVisible();
+  await remove.click();
+  await expect(page.locator('[data-node="imp-2"]')).toHaveCount(0);
+  await expect(page.locator('[data-node="imp-1"]')).toBeVisible();
+  await page.getByRole('button', { name: '+ imperative panel' }).click();
+  await expect(page.locator('[data-node="imp-3"]')).toBeVisible();
+  await remove.click();
+  await expect(page.locator('[data-node="imp-3"]')).toHaveCount(0);
+  await expect(page.locator('[data-node="imp-1"]')).toBeVisible();
+});

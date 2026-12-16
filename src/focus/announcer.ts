@@ -6,6 +6,7 @@ import {
 } from '../store/events.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
+import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
 import { announcementName } from './name.js';
 import { hasReachableRect } from './navigable.js';
 import { shownChildren, type VisibilityProjection } from './strategy-visibility.js';
@@ -51,9 +52,14 @@ function shownBranch(store: Store, id: NodeId, geometry?: GeometrySource): boole
   return (
     isShownInAncestors(store, id) &&
     (!geometry ||
-      [id, ...store.getAncestors(id).map((node) => node.id)].every(
-        (node) => geometry.isPlaced?.(node) !== false && geometry.isCollapsed?.(node) !== true,
-      ))
+      [id, ...store.getAncestorsTruth(id).map((node) => node.id)].every((node) => {
+        const rect = geometry.rectOf(node);
+        return (
+          geometry.isPlaced?.(node) !== false &&
+          (geometry.isCollapsed?.(node) ?? rect?.collapsed) !== true &&
+          (rect === null || (rect.w >= MIN_NAVIGABLE_PX && rect.h >= MIN_NAVIGABLE_PX))
+        );
+      }))
   );
 }
 
@@ -86,9 +92,16 @@ export function bindAnnouncer(
 
   const blurredNames = new Map<NodeId, string>();
   const newlyShown = new Set<NodeId>();
+  const moved = new Map<
+    NodeId,
+    { parent: NodeId | null; index: number; lifecycle: Node['lifecycle'] }
+  >();
   const offTransition = store.events.on('node.transitioned', ({ id, machine, from, to }) => {
     if (machine === 'lifecycle' && to === 'visible' && geometry) {
-      if (!newlyShown.size) queueMicrotask(() => newlyShown.clear());
+      if (!newlyShown.size)
+        queueMicrotask(() => {
+          if (moved.size === 0) newlyShown.clear();
+        });
       newlyShown.add(id);
     }
     if (machine !== 'focus') return;
@@ -96,10 +109,6 @@ export function bindAnnouncer(
     if (from === 'focused' && to === 'blurred') blurredNames.set(id, announcementName(store, id));
     else if (to === 'focused') blurredNames.delete(id);
   });
-  const moved = new Map<
-    NodeId,
-    { parent: NodeId | null; index: number; lifecycle: Node['lifecycle']; shown: Set<NodeId> }
-  >();
   const offUnregistered = store.events.on('node.unregistered', ({ id }) => {
     blurredNames.delete(id);
     moved.delete(id);
@@ -118,7 +127,9 @@ export function bindAnnouncer(
     if (moved.size === 0) {
       queueMicrotask(() => {
         const ready = [...moved];
+        const shown = new Set(newlyShown);
         moved.clear();
+        newlyShown.clear();
         for (const [child, origin] of ready) {
           if (!bound) break;
           if (
@@ -137,9 +148,10 @@ export function bindAnnouncer(
               geometry && hasGeometry(geometry, projected)
                 ? projected.filter(
                     (id) =>
-                      (id === child && parent.id !== origin.parent) ||
-                      (origin.shown.has(id) && geometry.rectOf(id) === null) ||
-                      hasReachableRect(store, geometry, id),
+                      geometry.isPlaced?.(id) !== false &&
+                      ((id === child && parent.id !== origin.parent) ||
+                        (shown.has(id) && geometry.rectOf(id) === null) ||
+                        hasReachableRect(store, geometry, id, true)),
                   )
                 : projected;
             const position = order.includes(child) ? `, ${describePosition(order, child)}` : '';
@@ -152,15 +164,7 @@ export function bindAnnouncer(
         }
       });
     }
-    const existing = moved.get(id);
-    if (existing) for (const shown of newlyShown) existing.shown.add(shown);
-    else
-      moved.set(id, {
-        parent: fromParentId,
-        index: fromIndex,
-        lifecycle,
-        shown: new Set(newlyShown),
-      });
+    if (!moved.has(id)) moved.set(id, { parent: fromParentId, index: fromIndex, lifecycle });
   });
 
   // A bulk reorder describes the same previous order in several sibling events.
@@ -188,15 +192,14 @@ export function bindAnnouncer(
     const measured = (ids: NodeId[], other?: NodeId[]) => {
       if (!geometry || !hasGeometry(geometry, ids)) return ids;
       const known = other && new Set(other);
-      return ids.filter((id) => (known && !known.has(id)) || hasReachableRect(store, geometry, id));
+      return ids.filter(
+        (id) => (known && !known.has(id)) || hasReachableRect(store, geometry, id, true),
+      );
     };
     const order = measured(projected, before);
     const oldOrder = before && measured(before, projected);
     const index = order.indexOf(id);
-    const reachable = new Set(order);
-    const changed =
-      oldOrder && (oldOrder.length !== order.length || oldOrder.some((id) => !reachable.has(id)));
-    if (index < 0 || (oldOrder && !changed && oldOrder.indexOf(id) === index)) return;
+    if (index < 0 || (oldOrder?.length === order.length && oldOrder.indexOf(id) === index)) return;
     if (previous) announcedOrders.add(previous);
     say(`${announcementName(store, id)} moved to ${describePosition(order, id)}`);
   });
@@ -204,6 +207,7 @@ export function bindAnnouncer(
   return () => {
     bound = false;
     moved.clear();
+    newlyShown.clear();
     blurredNames.clear();
     offTransition();
     offUnregistered();

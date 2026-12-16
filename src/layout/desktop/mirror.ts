@@ -157,5 +157,14 @@ export function flipEvent(e: LayoutEvent, m: Mirror | null, c: Size): LayoutEven
     ...e,
     payload,
     ...(e.layoutPointer ? { layoutPointer: flipPoint(e.layoutPointer, m, c) } : {}),
+    ...(e.layoutViewport
+      ? {
+          layoutViewport: {
+            ...e.layoutViewport,
+            x: m.x ? c.w - e.layoutViewport.x - e.layoutViewport.w : e.layoutViewport.x,
+            y: m.y ? c.h - e.layoutViewport.y - e.layoutViewport.h : e.layoutViewport.y,
+          },
+        }
+      : {}),
   };
 }

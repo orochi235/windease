@@ -44,8 +44,9 @@ export interface AffordanceRenderArgs {
    *  container marks it `data-bury-armed`, as the built-in handle does. Fits
    *  `useGesture`'s `onArm` as it is. */
   onArm: (victimId: NodeId | null) => void;
-  /** Report whether a resize drag is held so the host can suspend settle animations. */
-  onActive: (active: boolean) => void;
+  /** Report whether a resize drag is held so the host can suspend settle animations.
+   * Pass `finalResize` when releasing after the final pointer sample resized a pane. */
+  onActive: (active: boolean, finalResize?: boolean) => void;
 }
 
 /**
@@ -188,8 +189,8 @@ function CustomAffordance({
     onArm: (id) => {
       if (mounted.current) onArm(id);
     },
-    onActive: (active) => {
-      if (mounted.current) onActive(active);
+    onActive: (active, finalResize) => {
+      if (mounted.current) onActive(active, finalResize);
     },
   });
 }
@@ -405,7 +406,7 @@ export function AffordanceLayer({
                 : undefined
             }
             onArm={onBuryArmChange}
-            onActive={(active) => reportActive(key, aff.id, active)}
+            onActive={(active, finalResize) => reportActive(key, aff.id, active, finalResize)}
           />
         ) : aff.kind === 'click' ? (
           <ClickAffordance

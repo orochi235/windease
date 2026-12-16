@@ -272,6 +272,11 @@ export interface Affordance<TMeta = unknown> {
    */
   affects?: (NodeId | string)[];
   /**
+   * Panes that identify an ongoing resize when its current effects can change.
+   * If omitted, the pointer adapter uses the affected panes.
+   */
+  resizeParticipants?: (NodeId | string)[];
+  /**
    * The extent this affordance adjusts, and the range it can actually reach.
    *
    * Emitted by the strategy because only the strategy knows the *effective*
@@ -480,6 +485,8 @@ export interface LayoutEvent {
   };
   /** Pointer supplied to the last layout, when pointer-driven layout is enabled. */
   layoutPointer?: { x: number; y: number };
+  /** Visible viewport in layout coordinates at the time of a drag. */
+  layoutViewport?: Omit<Rect, 'z'>;
 }
 
 /**
@@ -669,6 +676,7 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
    * `drop.cell` placement. The dragged child (`sourceId`) does not occupy
    * any cells during the check. Returns undefined at an invalid drop point.
    */
+  /** Return null when this source uses ordinary insertion, or undefined when it has no valid cell. */
   cellAt?(input: {
     items: LayoutItem[];
     container: Size;
@@ -681,7 +689,7 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     insertItem?: LayoutItem;
     /** The container's persisted state, or its strategy's initial state. */
     state?: TState | undefined;
-  }): LayoutCell | undefined;
+  }): LayoutCell | null | undefined;
   /**
    * Optional fast-path preview. When defined and returns non-null, the host
    * uses this instead of calling `.layout({ preview })`. Useful when preview

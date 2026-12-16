@@ -55,11 +55,42 @@ test.describe('a custom strategy reading its own placement key', () => {
     await openStory(page, STORY);
     await expect.poll(() => lanes(page)).toBe('audit:now, payroll:later, taxes:later');
     const before = await settledBox(page.getByTestId('card-audit'));
-    await page.getByTestId('flip-audit').click();
+    await page.getByRole('button', { name: 'Move audit to Later' }).click();
     await expect.poll(() => lanes(page)).toBe('audit:later, payroll:later, taxes:later');
     await expect
       .poll(async () => (await settledBox(page.getByTestId('card-audit'))).x)
       .toBeGreaterThan(before.x + 100);
+  });
+
+  test('a held reorder shows only the drag overlay for the moving card', async ({ page }) => {
+    await openStory(page, STORY);
+    const from = centerOf(await settledBox(page.getByTestId('card-taxes')));
+    const payroll = await settledBox(page.getByTestId('card-payroll'));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(payroll.x + payroll.w / 2, payroll.y + 5, { steps: 12 });
+
+    await expect(page.getByTestId('windease-drag-overlay')).toHaveText('taxes');
+    const source = page.getByTestId('board').locator('[data-node="taxes"]');
+    await expect(source).toHaveAttribute('aria-hidden', 'true');
+    await expect(source).toHaveCSS('opacity', '0');
+    await expect(page.getByRole('button', { name: 'Move taxes to Now' })).toHaveCount(0);
+    await page.mouse.up();
+    await expect.poll(() => lanes(page)).toBe('audit:now, taxes:later, payroll:later');
+    await expect(page.getByRole('button', { name: 'Move taxes to Now' })).toBeVisible();
+  });
+
+  test('dropping a card alone in its lane preserves the stored order', async ({ page }) => {
+    await openStory(page, STORY);
+    const card = await settledBox(page.getByTestId('card-audit'));
+    const from = centerOf(card);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, card.y + card.h + 15, { steps: 8 });
+    await expect(page.getByTestId('windease-drag-overlay')).toHaveText('audit');
+    await page.mouse.move(from.x, from.y, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(() => lanes(page)).toBe('audit:now, payroll:later, taxes:later');
   });
 
   test('a card dragged onto the board lands in now, and the sixth is refused', async ({ page }) => {

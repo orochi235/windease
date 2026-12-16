@@ -5,7 +5,7 @@ Repeated blind reviews of the area `focus` (9 files, 470 lines) at the frozen co
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.35, or 40 occasions have run.
-Stopped: D119 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.17. `skulkr scour report focus` rewrites this file from the ledger.
+Stopped: D144 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.16. `skulkr scour report focus` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -49,6 +49,13 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  32 | codex  |        8 |   4 |      131 |  78 |  24 |      253.8 |  122.8 |    34.0% | $0.59 |    $0.11 |     3.2 |
 |  33 | codex  |        8 |   3 |      134 |  78 |  27 |      243.3 |  109.3 |    32.8% | $0.52 |    $0.11 |     2.6 |
 |  34 | codex  |        8 |   3 |      137 |  80 |  26 |      256.5 |  119.5 |    32.6% | $0.60 |    $0.12 |     2.9 |
+|  35 | codex  |        5 |   5 |      142 |  85 |  26 |      277.0 |  135.0 |    33.9% | $0.63 |    $0.12 |     3.1 |
+|  36 | codex  |        6 |   4 |      146 |  87 |  28 |      277.4 |  131.4 |    33.9% | $0.63 |    $0.12 |     3.0 |
+|  37 | codex  |        5 |   4 |      150 |  90 |  29 |      285.9 |  135.9 |    34.4% | $0.54 |    $0.12 |     2.9 |
+|  38 | codex  |        5 |   3 |      153 |  92 |  29 |      295.1 |  142.1 |    34.5% | $0.50 |    $0.12 |     2.4 |
+|  39 | codex  |        4 |   2 |      155 |  93 |  29 |      300.3 |  145.3 |    34.4% | $0.50 |    $0.12 |     2.7 |
+|  40 | codex  |        7 |   2 |      157 |  93 |  30 |      297.5 |  140.5 |    33.6% | $0.58 |    $0.12 |     2.7 |
+|  41 | codex  |        8 |   4 |      161 |  97 |  29 |      319.3 |  158.3 |    34.1% | $0.68 |    $0.12 |     3.4 |
 
 ## Estimates
 
@@ -57,8 +64,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       21 |       35.4 |   14.4 |    26.4% |       – |
-| all sources | Chao2     |        34 |      137 |       34.0 |  119.5 |    32.6% |       – |
+| codex       | Chao2     |         7 |       25 |       59.7 |   34.7 |    43.0% |       – |
+| all sources | Chao2     |        41 |      161 |       41.0 |  158.3 |    34.1% |       – |
 
 ## Defects
 
@@ -200,6 +207,30 @@ Each source's column counts the occasions that found the defect.
 | D132 | Grid visibility in the focus projection admits zero-size cells as focus successors                                                                              | src/focus/strategy-visibility.ts:195 (shownChildren)                                                              |    33 |     1 | medium   |
 | D133 | Moving focus into a newly expanded destination undercounts its peers in the announced position and total                                                        | src/focus/announcer.ts:116 (bindAnnouncer)                                                                        |    33 |     1 | low      |
 | D134 | The auto-unsplit projection drops the surviving pane's content measurement                                                                                      | src/focus/strategy-visibility.ts:164 (shownChildren)                                                              |    33 |     1 | medium   |
-| D135 | When a sibling moves to another parent, the focused pane's announced position changes but no announcement is made                                               | src/focus/announcer.ts:90 (bindAnnouncer)                                                                         |    34 |     1 | medium   |
+| D135 | When a sibling moves to another parent, the focused pane's announced position changes but no announcement is made                                               | src/focus/announcer.ts:90 (bindAnnouncer)                                                                         |    34 |     3 | medium   |
 | D136 | In an assigned page, the focus projection can hand focus to an item that the page's inner strategy never places                                                 | src/focus/strategy-visibility.ts:202 (shownChildren)                                                              |    34 |     1 | medium   |
 | D137 | Reorder announcements ignore an ancestor that the host withholds, so they announce a position for a pane that is not shown                                      | src/focus/announcer.ts:149 (bindAnnouncer)                                                                        |    34 |     1 | low      |
+| D138 | A focused pane moved into an unplaced slot is announced with a visible ordinal                                                                                  | src/focus/announcer.ts:140 (bindAnnouncer)                                                                        |    35 |     1 | medium   |
+| D139 | Focused move and reorder announcements treat branches narrower than one pixel as shown                                                                          | src/focus/announcer.ts:47 (shownBranch)                                                                           |    35 |     4 | low      |
+| D140 | Rect-only navigation can enter a page that its host has already withheld                                                                                        | src/focus/navigable.ts:52 (isOpenPane)                                                                            |    35 |     4 | medium   |
+| D141 | Auto-unsplit succession misses a sibling that the lifted survivor frees room for, leaving focus empty                                                           | src/focus/successor.ts:96 (firstLeafDepthFirst)                                                                   |    35 |     1 | medium   |
+| D142 | Reorder visibility projections pass collapse policies the current order for both before and after, so the comparison is wrong                                   | src/focus/strategy-visibility.ts:177 (shownChildren)                                                              |    35 |     2 | medium   |
+| D143 | Once measurements are available, focus succession ignores the strategy's explicit eligibility query                                                             | src/focus/strategy-visibility.ts:229 (shownChildren)                                                              |    36 |     2 | medium   |
+| D144 | The spoken total for a move leaves out a sibling that becomes shown later in the same batch                                                                     | src/focus/announcer.ts:140 (bindAnnouncer)                                                                        |    36 |     5 | medium   |
+| D145 | Before measurement, the focus succession projection loses the host's child filter                                                                               | src/focus/strategy-visibility.ts:130 (shownChildren)                                                              |    36 |     2 | medium   |
+| D146 | The raise that follows succession can collapse the pane that just gained focus                                                                                  | src/focus/strategy-visibility.ts:177 (shownChildren)                                                              |    36 |     1 | medium   |
+| D147 | A cross-parent move's announced position/total counts a sibling the destination strategy never places                                                           | src/focus/announcer.ts:140 (bindAnnouncer)                                                                        |    37 |     1 | medium   |
+| D148 | Siblings revealed by a move are counted in the announced order even when measurement reports them withheld                                                      | src/focus/announcer.ts:141 (bindAnnouncer)                                                                        |    37 |     1 | medium   |
+| D149 | With a rect-only geometry source, a collapsed grid rail is admitted as a keyboard navigation destination                                                        | src/focus/navigable.ts:56 (isOpenPane)                                                                            |    37 |     1 | medium   |
+| D150 | Successor projection skips strategy state initialization when the departure clears persisted state, evaluating with stale/missing state                         | src/focus/strategy-visibility.ts:214 (shownChildren)                                                              |    37 |     1 | medium   |
+| D151 | Replacing one visible peer of the focused pane leads to a false announcement that the focused pane moved                                                        | src/focus/announcer.ts:197 (bindAnnouncer)                                                                        |    38 |     1 | low      |
+| D152 | Keyboard navigation can select a grid pane that the current layout withholds                                                                                    | src/focus/navigable.ts:52 (isOpenPane)                                                                            |    38 |     1 | medium   |
+| D153 | The focus succession projection does not run the departure hook for a group that is being replaced                                                              | src/focus/strategy-visibility.ts:214 (shownChildren)                                                              |    38 |     1 | medium   |
+| D154 | When a split pane closes, succession can hand focus to a sibling that the promoted survivor will displace                                                       | src/focus/successor.ts:63 (isShownInAncestors)                                                                    |    39 |     1 | medium   |
+| D155 | A cached placement flag makes isOpenPane admit an inactive stack tab, so navigation can select it                                                               | src/focus/navigable.ts:37 (isOpenPane)                                                                            |    39 |     1 | medium   |
+| D156 | Ordinary focus changes leave stale accessible names in the announcer's cache                                                                                    | src/focus/announcer.ts:96 (bindAnnouncer)                                                                         |    40 |     1 | low      |
+| D157 | Succession and keyboard navigation measure the one-pixel size cutoff in different units, so they disagree on which panes are targets                            | src/focus/strategy-visibility.ts:244 (shownChildren)                                                              |    40 |     1 | low      |
+| D158 | During a drag, succession rejects a strip pane that navigation treats as open                                                                                   | src/focus/strategy-visibility.ts:244 (shownChildren)                                                              |    41 |     1 | medium   |
+| D159 | Direct successor queries ignore a visible stack tab's hide fallback                                                                                             | src/focus/strategy-visibility.ts:195 (shownChildren)                                                              |    41 |     1 | medium   |
+| D160 | A headless assigned pager's fallback lets succession give focus to a pane on another page                                                                       | src/focus/strategy-visibility.ts:97 (fallbackStrategies)                                                          |    41 |     1 | medium   |
+| D161 | Direct successor queries leave the hidden slot out of the projected layout                                                                                      | src/focus/strategy-visibility.ts:165 (shownChildren)                                                              |    41 |     1 | medium   |

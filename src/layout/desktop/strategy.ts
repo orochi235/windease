@@ -13,7 +13,13 @@ import {
   parseControl,
   withControlConflicts,
 } from '../desktop-controls.js';
-import { forwardInner, forwardPreview, type LayoutInput, type RunInner } from '../forward.js';
+import {
+  forwardInner,
+  forwardPreview,
+  innerHidden,
+  type LayoutInput,
+  type RunInner,
+} from '../forward.js';
 import {
   compositeSpec,
   innerConfig,
@@ -56,6 +62,8 @@ export function desktopStrategy<TInner>(
     layers(items, options, hasInner).icons;
   const fwd = forwardInner<DesktopState<TInner | undefined>, TInner>(inner, {
     items: ({ items, options }) => iconsOf(items, options),
+    hidden: (hidden, { items, options }, shown) =>
+      innerHidden(hidden, items, shown, (item) => isIcon(item.placement, options)),
     options: (o) => innerConfig(o, true),
     writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
     owns: isOwnAffordance,

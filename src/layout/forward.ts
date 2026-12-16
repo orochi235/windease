@@ -9,14 +9,34 @@ import type {
   LayoutStrategy,
   Size,
 } from '../layout-types.js';
-import { isRecord } from '../same-config.js';
+import type { NodeId } from '../node.js';
+import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
-import { mergeConfigRecord } from './inner-config.js';
+import { placementOf } from './placement-of.js';
 import { withPreviewItem } from './preview-items.js';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
 type Point = { x: number; y: number };
+
+type LayoutViewport = NonNullable<LayoutEvent['layoutViewport']>;
+
+export function mapLayoutViewport(
+  { x, y, w, h }: LayoutViewport,
+  point: (p: Point) => Point,
+): LayoutViewport {
+  const corners = [
+    point({ x, y }),
+    point({ x: x + w, y }),
+    point({ x, y: y + h }),
+    point({ x: x + w, y: y + h }),
+  ];
+  const xs = corners.map((p) => p.x);
+  const ys = corners.map((p) => p.y);
+  const left = Math.min(...xs);
+  const top = Math.min(...ys);
+  return { x: left, y: top, w: Math.max(...xs) - left, h: Math.max(...ys) - top };
+}
 
 /**
  * The wrapper's side of a forwarded call, before `InnerView` turns it into the
@@ -42,6 +62,9 @@ export interface ViewContext<TState> {
 export interface InnerView<TState, TInner> {
   /** The children the inner strategy sees. */
   items?(ctx: ViewContext<TState>): LayoutItem[];
+  /** Remap hidden slots using the same visible subset as the inner layout. */
+  hidden?(hidden: HiddenItem[], ctx: ViewContext<TState>, shown: LayoutItem[]): HiddenItem[];
+
   /** The inner strategy's config. */
   options?(options: Record<string, unknown>): Record<string, unknown>;
   /** Rewrites an inner config patch into the wrapper's config. */
@@ -50,6 +73,10 @@ export interface InnerView<TState, TInner> {
   container?(container: Size, options: Record<string, unknown>): Size;
   /** A point in the wrapper's frame, in the inner strategy's. */
   point?(point: Point, ctx: ViewContext<TState> & { container: Size }): Point;
+  viewport?(
+    viewport: LayoutViewport,
+    ctx: ViewContext<TState> & { container: Size },
+  ): LayoutViewport;
   /** Convert a hover point independently when hit-testing uses drawn geometry. */
   pointer?(point: Point, ctx: ViewContext<TState> & { container: Size }): Point;
   /** Defaults to carrying absolute event points through `point`, deltas unchanged. */
@@ -81,6 +108,42 @@ export type ForwardedHook = (typeof FORWARDED_HOOKS)[number];
 type Hooks<TState> = Partial<Pick<LayoutStrategy<TState, string, unknown>, ForwardedHook>>;
 
 const INNER_PREFIX = 'inner:';
+
+type ConfigStore = Pick<Store, 'getNodeTruth' | 'updateContainerConfig'>;
+const scopedOptions = new WeakMap<ConfigStore, (id: NodeId) => Record<string, unknown>>();
+
+function liveOptions(store: ConfigStore, id: NodeId): Record<string, unknown> {
+  const read = scopedOptions.get(store);
+  return read ? read(id) : strategyOptions(store.getNodeTruth(id)?.container?.config);
+}
+
+/** Read each write's config through every enclosing wrapper, including observer edits. */
+function forwardConfig<S extends ConfigStore, TState, TInner>(
+  store: S,
+  parentId: NodeId,
+  view: InnerView<TState, TInner>,
+): S {
+  const write = view.writeOptions;
+  if (!write) return store;
+  const update: Store['updateContainerConfig'] = (id, patch, opts) =>
+    store.updateContainerConfig(
+      id,
+      id === parentId ? write(patch, liveOptions(store, id)) : patch,
+      opts,
+    );
+  const scoped = new Proxy(store, {
+    get(target, key) {
+      if (key === 'updateContainerConfig') return update;
+      const value = Reflect.get(target, key, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  scopedOptions.set(scoped, (id) => {
+    const current = liveOptions(store, id);
+    return id === parentId ? (view.options?.(current) ?? current) : current;
+  });
+  return scoped;
+}
 
 /** The originating affordance id, for behavior that follows it across wrappers. */
 export function unscopedAffordanceId(id: string): string {
@@ -133,7 +196,8 @@ export function forwardInner<TState, TInner>(
     if (view.event) return view.event(e, ctx);
     const { point: at, rawPoint } = e.payload;
     const pointer = e.layoutPointer;
-    if (!view.point || (!at && !rawPoint && !pointer)) return e;
+    const viewport = e.layoutViewport;
+    if ((!view.point && !view.viewport) || (!at && !rawPoint && !pointer && !viewport)) return e;
     return {
       ...e,
       payload: {
@@ -142,6 +206,12 @@ export function forwardInner<TState, TInner>(
         ...(rawPoint ? { rawPoint: point(rawPoint, ctx) } : {}),
       },
       ...(pointer ? { layoutPointer: point(pointer, ctx) } : {}),
+      ...(viewport
+        ? {
+            layoutViewport:
+              view.viewport?.(viewport, ctx) ?? mapLayoutViewport(viewport, (p) => point(p, ctx)),
+          }
+        : {}),
     };
   };
   const unwrap = (s: TState) => (view.state ? view.state.inner(s) : (s as unknown as TInner));
@@ -200,37 +270,18 @@ export function forwardInner<TState, TInner>(
         affordance: dctx.affordance,
       };
       const affordance = inwardAffordance(dctx.affordance, ctx);
-      const write = view.writeOptions;
-      let currentOptions = ctx.options;
-      const store = !write
-        ? dctx.store
-        : new Proxy(dctx.store, {
-            get(target, key) {
-              if (key === 'updateContainerConfig') {
-                const update: Store['updateContainerConfig'] = (id, patch, opts) => {
-                  if (id !== dctx.parentId) return target.updateContainerConfig(id, patch, opts);
-                  const outerPatch = write(patch, currentOptions);
-                  target.updateContainerConfig(id, outerPatch, opts);
-                  // Each wrapper keeps its own bag, so this also composes
-                  // when another forwarded writer is wrapping this one.
-                  currentOptions = isRecord(outerPatch)
-                    ? mergeConfigRecord(currentOptions, outerPatch)
-                    : {};
-                };
-                return update;
-              }
-              const value = Reflect.get(target, key, target);
-              return typeof value === 'function' ? value.bind(target) : value;
-            },
-          });
+      const shown = items(ctx);
+      const { hidden, ...input } = dctx;
+      const localHidden = hidden && (view.hidden?.(hidden, ctx, shown) ?? hidden);
       return dispatchAffordance.call(inner, {
-        ...dctx,
-        store,
+        ...input,
+        ...(localHidden?.length ? { hidden: localHidden } : {}),
+        store: forwardConfig(dctx.store, dctx.parentId, view),
         event: event(originalEvent(dctx.event), ctx),
         affordance,
         container: container(dctx.container, dctx.options),
         options: options(dctx.options),
-        items: items(ctx),
+        items: shown,
         state: state === undefined ? undefined : unwrap(state),
       });
     };
@@ -259,6 +310,7 @@ export function forwardInner<TState, TInner>(
         lctx.state,
         land.call(inner, {
           ...lctx,
+          store: forwardConfig(lctx.store, lctx.parentId, view),
           state: unwrap(lctx.state),
           container: size,
           options: options(lctx.options),
@@ -292,10 +344,15 @@ export function forwardInner<TState, TInner>(
     out.cellAt = (input) => {
       const pointer =
         input.pointer && (view.pointer?.(input.pointer, input) ?? point(input.pointer, input));
+      const innerOptions = options(input.options);
+      const drop = input.options.drop;
       return cellAt.call(inner, {
         ...input,
         items: items(input),
-        options: options(input.options),
+        options:
+          drop === undefined || innerOptions === input.options
+            ? innerOptions
+            : { ...innerOptions, drop },
         container: container(input.container, input.options),
         point: point(input.point, input),
         ...(pointer ? { pointer } : {}),
@@ -321,6 +378,24 @@ export interface LayoutInput<TState> {
 /** How a wrapper's layout runs its inner strategy: `inner.layout`, or the
  *  inner preview's fast path when the wrapper is answering `getDropPreview`. */
 export type RunInner<TInner> = (input: LayoutInput<TInner>) => LayoutResult<string>;
+
+/** Project the hidden slots along the same splice as the visible children. */
+function hiddenAfterSplice(
+  hidden: HiddenItem[],
+  from: number,
+  to: number,
+  visibleCount: number,
+  indexed: boolean,
+): HiddenItem[] {
+  const remaining = visibleCount - Number(from >= 0);
+  return hidden.map((item) => {
+    let before = item.before - Number(from >= 0 && from < item.before);
+    // An interior seam inserts just before its visible anchor. The final
+    // indexed seam inserts just after the final visible child.
+    if (to < before || (indexed && to === before && to === remaining)) before++;
+    return before === item.before ? item : { ...item, before };
+  });
+}
 
 /**
  * `getDropPreview` for a wrapper whose `layout` is `compose` over `inner`, when
@@ -350,48 +425,77 @@ export function forwardPreview<TState, TInner>(
         items: input.items,
         ...(input.hidden ? { hidden: input.hidden } : {}),
         container: input.container,
-        state: input.state ?? seed(input.items, input.options),
+        state: input.state === undefined ? seed(input.items, input.options) : input.state,
         options: input.options,
         ...(input.pointer ? { pointer: input.pointer } : {}),
       };
       const order = new Map(current.items.map((item, index) => [item.id, index]));
-      const run: RunInner<TInner> = (input) => {
-        const { preview } = input;
-        const at = preview ? input.items.findIndex((i) => i.id === preview.insertId) : -1;
-        // A wrapper has already spliced an incoming child into its draft.
-        // The inner fast path expects the incumbent children and the candidate
-        // separately, so a rejection can lay out the incumbent grid. An
-        // incumbent keeps its current order even though its preview slot moved.
-        const incoming = at >= 0 && preview?.reorder === false ? input.items[at] : undefined;
-        const answer =
-          preview && at >= 0
-            ? fast.call(inner, {
-                items: incoming
-                  ? input.items.filter((_, index) => index !== at)
-                  : [...input.items].sort(
-                      (a, b) => (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size),
-                    ),
-                ...(input.hidden ? { hidden: input.hidden } : {}),
-                container: input.container,
-                options: input.options,
-                state: input.state,
-                insertId: preview.insertId,
-                insertIndex: at,
-                cursor: preview.cursor,
-                ...(incoming ? { insertItem: incoming } : {}),
-                ...(preview.cell ? { cell: preview.cell } : {}),
-                ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
-                ...(input.pointer ? { pointer: input.pointer } : {}),
-              })
-            : null;
-        if (!answer) return inner.layout(input);
+      const incumbentIndex = order.get(preview.insertId);
+      const incumbent = incumbentIndex === undefined ? undefined : input.items[incumbentIndex];
+      const originalCell = incumbent && placementOf(incumbent).cell;
+      const hiddenSlots = new Map(input.hidden?.map((item) => [item.id, item.before]));
+      const indexed = input.insertIndex !== undefined;
+      const run: RunInner<TInner> = (local) => {
+        const { preview } = local;
+        const at = preview ? local.items.findIndex((item) => item.id === preview.insertId) : -1;
+        if (!preview || at < 0) return inner.layout(local);
+        const incoming = preview.reorder === false ? local.items[at] : undefined;
+        const items = incoming
+          ? local.items.filter((_, index) => index !== at)
+          : [...local.items].sort(
+              (a, b) => (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size),
+            );
+        if (!incoming && originalCell && !preview.cell) {
+          // The draft cleared the old cell. A fast hook receives the current
+          // incumbent, including the cell it occupied before this reorder.
+          const source = items.findIndex((item) => item.id === preview.insertId);
+          const item = items[source];
+          if (item)
+            items[source] = {
+              ...item,
+              placement: { ...placementOf(item), cell: originalCell },
+              ...(item.meta ? { meta: { ...item.meta, cell: originalCell } } : {}),
+            };
+        }
+        // The fast hook has incumbent items, while the fallback layout uses
+        // the projected items and their corresponding hidden slots.
+        const shown = new Set(items.map((item) => item.id));
+        const preceding = [0];
+        for (const item of current.items) {
+          preceding.push(preceding.at(-1)! + Number(shown.has(item.id)));
+        }
+        const hidden = local.hidden?.map((item) => ({
+          ...item,
+          before: preceding[hiddenSlots.get(item.id) ?? -1] ?? item.before,
+        }));
+        const answer = fast.call(inner, {
+          items,
+          ...(hidden ? { hidden } : {}),
+          container: local.container,
+          options: local.options,
+          state: local.state,
+          insertId: preview.insertId,
+          insertIndex: indexed ? at : undefined,
+          cursor: preview.cursor,
+          ...(incoming ? { insertItem: incoming } : {}),
+          ...(preview.cell ? { cell: preview.cell } : {}),
+          ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
+          ...(local.pointer ? { pointer: local.pointer } : {}),
+        });
+        if (!answer) return inner.layout(local);
         const { accepted, affordances = [], ...rest } = answer;
         return { ...rest, affordances, isPreview: accepted };
       };
-      const draft = compose(
-        { ...current, items: withPreviewItem(current.items, preview), preview },
-        run,
-      );
+      const items = withPreviewItem(current.items, preview);
+      const at = items.findIndex((item) => item.id === preview.insertId);
+      const hidden =
+        input.hidden && !preview.cell
+          ? hiddenAfterSplice(input.hidden, incumbentIndex ?? -1, at, current.items.length, indexed)
+          : input.hidden;
+      const draft = compose({ ...current, items, ...(hidden ? { hidden } : {}), preview }, run);
+      // When a reordered draft leaves the verdict up to the host, use the
+      // canonical projection and its baseline comparison.
+      if (draft.isPreview === undefined && preview.reorder) return null;
       const accepted =
         draft.isPreview ?? (preview.reorder === false && draft.placements.has(preview.insertId));
       const result =

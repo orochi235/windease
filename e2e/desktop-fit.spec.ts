@@ -66,6 +66,39 @@ test.describe('a desktop fitted into a smaller frame', () => {
       .toBeCloseTo(60, 0);
   });
 
+  test('pan zoom keeps a scrolled anchor, stays usable, and waits for held resizes', async ({
+    page,
+  }) => {
+    await openStory(page, `${FIT}&arg-fit=pan&arg-frameWidth=256`);
+    const frame = page.getByTestId('fit-frame');
+    const notes = node(page, 'fit-notes');
+    const seam = page.locator('[data-affordance-hit="resize-x-pane-1"]');
+    await seam.focus();
+    const before = await settledBox(notes);
+    const cursor = centerOf(await settledBox(seam));
+    const scroll = await frame.evaluate((el) => el.scrollLeft);
+    expect(scroll).toBeGreaterThan(0);
+
+    const zoom = (deltaY: number) =>
+      frame.dispatchEvent('wheel', {
+        ctrlKey: true,
+        deltaY,
+        clientX: cursor.x,
+        clientY: cursor.y,
+      });
+    await page.mouse.move(cursor.x, cursor.y);
+    await page.mouse.down();
+    await zoom(-200);
+    await expectStill(page, () => boxOf(notes), before);
+    await page.mouse.up();
+
+    await zoom(1400);
+    await expect.poll(async () => (await boxOf(notes)).w).toBeCloseTo(80, 0);
+    const after = await settledBox(notes);
+    const afterScroll = await frame.evaluate((el) => el.scrollLeft);
+    expect(after.x + afterScroll).toBeCloseTo(cursor.x + scroll + (before.x - cursor.x) / 2, 0);
+  });
+
   test('a strip seam follows the pointer inside a reflected desktop', async ({ page }) => {
     await openStory(page, FIT);
     await page.getByTestId('fit-frame').evaluate((frame) => {
