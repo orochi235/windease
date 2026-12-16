@@ -30,9 +30,6 @@ section below.
 
 ### Fixed
 
-- Assigned pagers check capacity on the current child's own page during a
-  reorder. The strategy `canAccept` context includes an optional `reorder` flag.
-
 - Floating panes can drop into a grid wrapper with strict cell fitting.
   A strategy's `cellAt` can return `null` to fall through to ordinary insertion.
 
@@ -44,6 +41,8 @@ section below.
   paint-containment clips, and release a standalone drag on window blur.
   Hidden targets stop edge scrolling.
 - Moves, stacks, and splits recheck drop admission after transaction observers.
+- Assigned pagers check capacity on the current child's own page during a
+  reorder. The strategy `canAccept` context includes an optional `reorder` flag.
   Wrap previews account for floating size and placement, resize locks, and
   controlled outer orders. Collapse policies evaluate tear admission at the
   current pointer.
