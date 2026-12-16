@@ -295,6 +295,18 @@ test.describe('desktop behavior keys', () => {
     await expect(hint).toContainText('Minimize sends the window to the icon shelf.');
   });
 
+  test('focus cannot scroll to an out-of-frame cascade window in clip mode', async ({ page }) => {
+    await openStory(page, `${BEHAVIOR}&arg-overflowMode=clip&arg-wrap=false`);
+    for (let i = 0; i < 12; i++) await page.getByTestId('add-window').click();
+    const scroller = page.getByTestId('desktop-scroller');
+    await expect(node(page, 'new-12')).toBeAttached();
+    await expect(page.locator('[data-affordance-hit$=":new-12"]')).toHaveCount(0);
+    await scroller.evaluate((el) => {
+      el.scrollTop = 500;
+    });
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  });
+
   test('the minimize box rolls a window up and back down', async ({ page }) => {
     await openStory(page, BEHAVIOR);
     const before = await settledBox(node(page, 'win-1'));

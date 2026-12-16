@@ -1,5 +1,5 @@
 import type { Story } from '@ladle/react';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   asNodeId,
   createNode,
@@ -27,7 +27,8 @@ export default { title: 'Declarative' };
 
 export const MixedProvenance: Story = () => {
   const store = useMemo(() => new Store(), []);
-  const [impCount, setImpCount] = useState(2);
+  const impCount = useRef(2);
+  const createdImperative = useRef([asNodeId('imp-1'), asNodeId('imp-2')]);
   const [, refreshDeclaredPanels] = useState(0);
   const canEditImperative = useSyncExternalStore(
     store.subscribe,
@@ -97,14 +98,19 @@ export const MixedProvenance: Story = () => {
               </div>
             )}
           >
-            <Panel id={asNodeId('jsx-a')} meta={{ title: 'jsx-a' }} draggable />
-            <Panel id={asNodeId('jsx-b')} meta={{ title: 'jsx-b' }} order={10} draggable />
-            <Panel id={asNodeId('jsx-c')} meta={{ title: 'jsx-c' }} draggable />
+            <Panel id={asNodeId('jsx-a')} title="jsx-a" meta={{ title: 'jsx-a' }} draggable />
+            <Panel
+              id={asNodeId('jsx-b')}
+              title="jsx-b"
+              meta={{ title: 'jsx-b' }}
+              order={10}
+              draggable
+            />
+            <Panel id={asNodeId('jsx-c')} title="jsx-c" meta={{ title: 'jsx-c' }} draggable />
           </Zone>
           <ImperativeControls
             onAdd={() => {
-              const next = impCount + 1;
-              setImpCount(next);
+              const next = ++impCount.current;
               const id = asNodeId(`imp-${next}`);
               store.registerNode(
                 createNode({
@@ -115,15 +121,17 @@ export const MixedProvenance: Story = () => {
                   meta: { title: `imp-${next}` },
                 }),
               );
+              createdImperative.current.push(id);
               store.showNode(id);
             }}
             onRemove={() => {
-              const view = store.getContainerView(asNodeId('root'));
-              const last = view?.childOrder
-                .slice()
-                .reverse()
-                .find((id) => String(id).startsWith('imp-'));
-              if (last) store.unregisterNode(last);
+              const created = createdImperative.current;
+              while (created.length > 0) {
+                const last = created.pop()!;
+                if (!store.getNodeTruth(last)) continue;
+                store.unregisterNode(last);
+                break;
+              }
             }}
             onAttemptCollision={() => {
               try {

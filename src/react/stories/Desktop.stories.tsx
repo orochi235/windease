@@ -378,7 +378,7 @@ function BehaviorZone(args: BehaviorArgs) {
             chrome={chrome}
             viewport={{ w: 480, h: 360 }}
             className="desktop-surface"
-            scrollRef={scrollRef}
+            {...(args.overflowMode === 'scroll' ? { scrollRef } : {})}
             affordances
           />
         </div>
