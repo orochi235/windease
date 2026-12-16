@@ -494,48 +494,52 @@ describe('FocusProvider', () => {
     });
   });
 
-  it.each(['withheld', 'missing'])(
-    'cycles past a %s DOM target with a retained rect',
-    async (state) => {
-      const store = makeStore();
-      const c = asNodeId('c');
-      store.registerNode(createNode({ id: c, parentId: asNodeId('z'), focus: true }));
-      store.showNode(c);
-      store.focusNode(asNodeId('a'));
-      function Rects() {
-        const registry = useGeometryRegistry();
-        useLayoutEffect(() => {
-          for (const [i, id] of ['a', 'b', 'c'].entries()) {
-            registry?.rects.set(id, { x: i * 50, y: 0, w: 40, h: 40, z: 0 });
-          }
-          registry?.commit();
-        }, [registry]);
-        return null;
-      }
-      const { container } = render(
-        <Provider store={store}>
-          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-            <GeometryProvider>
-              <FocusProvider>
-                <Rects />
-                <div data-node="a" tabIndex={-1} />
-                {state === 'withheld' && (
-                  <div data-workspace-state="withheld">
-                    <div data-node="b" tabIndex={-1} />
-                  </div>
-                )}
-                <div data-node="c" tabIndex={-1} />
-              </FocusProvider>
-            </GeometryProvider>
-          </StrategyRegistryProvider>
-        </Provider>,
-      );
-      const a = container.querySelector<HTMLElement>('[data-node="a"]')!;
-      fireEvent.keyDown(a, { key: 'F6' });
-      await waitFor(() => expect(store.focusedId).toBe(c));
-      expect(document.activeElement).toBe(container.querySelector('[data-node="c"]'));
-    },
-  );
+  it.each([
+    ['withheld', 'F6'],
+    ['missing', 'F6'],
+    ['withheld', 'ArrowRight'],
+    ['missing', 'ArrowRight'],
+  ])('skips a %s DOM target with a retained rect when using %s', async (state, key) => {
+    const store = makeStore();
+    const c = asNodeId('c');
+    store.registerNode(createNode({ id: c, parentId: asNodeId('z'), focus: true }));
+    store.showNode(c);
+    store.focusNode(asNodeId('a'));
+    function Rects() {
+      const registry = useGeometryRegistry();
+      useLayoutEffect(() => {
+        for (const [i, id] of ['a', 'b', 'c'].entries()) {
+          registry?.rects.set(id, { x: i * 50, y: 0, w: 40, h: 40, z: 0 });
+        }
+        registry?.commit();
+      }, [registry]);
+      return null;
+    }
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <FocusProvider>
+              <Rects />
+              <div data-node="a" tabIndex={-1} />
+              {state === 'withheld' && (
+                <div data-workspace-state="withheld">
+                  <div data-node="b" tabIndex={-1} />
+                </div>
+              )}
+              <div data-node="c" tabIndex={-1} />
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const a = container.querySelector<HTMLElement>('[data-node="a"]')!;
+    expect(fireEvent.keyDown(a, { key: 'ArrowRight', altKey: true })).toBe(true);
+    expect(store.focusedIdTruth).toBe(asNodeId('a'));
+    fireEvent.keyDown(a, { key });
+    await waitFor(() => expect(store.focusedId).toBe(c));
+    expect(document.activeElement).toBe(container.querySelector('[data-node="c"]'));
+  });
   it('retries focus when an explicitly selected pane mounts later', async () => {
     const store = twoZoneStore();
     const id = asNodeId('b');

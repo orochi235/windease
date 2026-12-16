@@ -2591,7 +2591,9 @@ widgets that need it.
 
 Arrows only act when the wrapper itself is the event target, so pressing Left
 in a text input moves the caret rather than navigating away mid-word. F6 is
-the escape hatch out of content that swallows the arrows.
+the escape hatch out of content that swallows the arrows. Attach only open
+shadow roots to pane wrappers. Place a component with a closed shadow root
+inside the pane so its editing keys stay with the component.
 
 A custom `GeometrySource` can report `isCollapsed(id)` from the actual
 placement. Return `true` for a held pane, `false` for an open pane, or

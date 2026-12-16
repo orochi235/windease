@@ -77,6 +77,8 @@ export interface FocusProviderProps {
  * Reflects store focus onto the DOM and handles keyboard navigation for its
  * subtree. Enclose every rendered root of a store in one FocusProvider so
  * it can present the focus selection shared by those roots.
+ * A shadow root attached to a pane wrapper must be open. Place components
+ * with closed shadow roots inside the pane to keep editing keys in the widget.
  */
 export function FocusProvider({ children, announce = true }: FocusProviderProps) {
   const store = useStore();
@@ -313,7 +315,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const target = (e.nativeEvent.composedPath()[0] ?? e.target) as Element | null;
-    if (e.defaultPrevented || !inFocusScope(el, target)) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !inFocusScope(el, target))
+      return;
     const from = store.focusedIdTruth;
     const wrapperId = target?.getAttribute('data-node');
 
@@ -376,14 +379,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     registry?.refreshFlowGeometry();
 
     const cycling = intent === 'cycleNext' || intent === 'cyclePrev';
-    // Keep the store's cycle policy and order, excluding unavailable DOM
-    // targets before it chooses the next pane.
-    const navigationGeometry = cycling
-      ? {
-          ...geometry,
-          rectOf: (id: NodeId) => (visibleFocusWrapper(el, id) ? geometry.rectOf(id) : null),
-        }
-      : geometry;
+    const navigationGeometry = {
+      ...geometry,
+      rectOf: (id: NodeId) => (visibleFocusWrapper(el, id) ? geometry.rectOf(id) : null),
+    };
     let to: NodeId | null;
     if (from !== null) {
       to = resolveNavigation({ store, from, intent, geometry: navigationGeometry, strategies });
