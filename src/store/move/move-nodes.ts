@@ -226,7 +226,7 @@ export function moveNodes(
           toIndex,
         };
         emitAround(events, () => departFrom(c, from, id), 'node.moved', move);
-        if (!(promote && id === first)) arrivals.push(id);
+        arrivals.push(id);
       }
     }
 

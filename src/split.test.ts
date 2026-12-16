@@ -1,17 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   configureTrace,
   createNode,
   deserialize,
   gridStrategy,
   HistoryController,
+  type LayoutStrategy,
   type NodeId,
   nodeToLayoutItem,
   pageStrategy,
   type SerializedStore,
   Store,
   serialize,
+  stackStrategy,
   stripStrategy,
 } from './index.js';
 
@@ -186,6 +189,105 @@ describe('split slot handoff', () => {
     expect(config).toMatchObject({ activeId: first });
     expect(config).not.toHaveProperty('zoom');
   });
+
+  it('leaves the selected tab alone when the strict wrap is refused after registration', () => {
+    const s = seeded();
+    s.setStrategy(root, 'stack');
+    s.showNode(pane);
+    s.updateContainerConfig(root, { activeId: pane, show: 'dropped' });
+    s.events.on('node.registered', ({ id }) => {
+      if (id === wrapper) s.setHints(pane, { minSize: { w: 999, h: 0 } });
+    });
+    expect(() =>
+      s.split(pane, {
+        direction: 'x',
+        groupId: wrapper,
+        newIds: [first],
+        strict: { size: { w: 200, h: 100 } },
+      }),
+    ).toThrow();
+    expect(s.getContainerView(root)?.config).toMatchObject({ activeId: pane });
+    expect(s.getNodeTruth(wrapper)).toBeUndefined();
+  });
+
+  it('checks the wrapper capacity written by a registration observer', () => {
+    const s = seeded();
+    s.showNode(pane);
+    s.events.on('node.registered', ({ id }) => {
+      if (id === wrapper) s.updateContainerConfig(wrapper, { maxItems: 1 });
+    });
+    expect(() =>
+      s.split(pane, {
+        direction: 'y',
+        groupId: wrapper,
+        newIds: [first],
+        strict: { size: { w: 300, h: 300 } },
+      }),
+    ).toThrow(/need.*2/i);
+    expect(s.getNodeTruth(first)).toBeUndefined();
+    expect(s.getNodeTruth(wrapper)).toBeUndefined();
+  });
+
+  it('cleans up when a show observer destroys the provisional wrapper', () => {
+    const s = seeded();
+    s.showNode(pane);
+    s.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === wrapper && machine === 'lifecycle' && to === 'visible') {
+        s.getNodeTruth(wrapper)?.lifecycle.send('destroy');
+      }
+    });
+    expect(() =>
+      s.split(pane, {
+        direction: 'y',
+        groupId: wrapper,
+        newIds: [first],
+        strict: { size: { w: 300, h: 300 }, minSize: { w: 80, h: 0 } },
+      }),
+    ).toThrow(/did not survive show/);
+    expect(s.getNodeTruth(wrapper)).toBeUndefined();
+    expect(s.getNodeTruth(pane)?.hints?.minSize).toBeUndefined();
+    expect(s.getNodeTruth(pane)?.membership?.parentId).toBe(root);
+  });
+
+  it('carries a zoom chosen by an observer during the wrapper registration', () => {
+    const s = seeded();
+    s.showNode(pane);
+    s.registerNode(createNode({ id: first, parentId: root }));
+    s.showNode(first);
+    s.updateContainerConfig(root, { zoom: pane });
+    s.events.on('node.registered', ({ id }) => {
+      if (id === wrapper) s.updateContainerConfig(root, { zoom: first });
+    });
+    s.split(first, { direction: 'y', groupId: wrapper, newIds: [second] });
+    expect(s.getContainerView(root)?.config).toMatchObject({ zoom: wrapper });
+  });
+
+  it.each(['stack', 'tabs'])(
+    'keeps effective selection when replacing and promoting a %s child',
+    (strategyId) => {
+      const s = seeded();
+      s.setStrategy(root, strategyId);
+      s.registerNode(createNode({ id: first, parentId: root }));
+      s.showNode(pane);
+      s.showNode(first);
+      s.updateContainerConfig(
+        root,
+        strategyId === 'tabs' ? { activeId: first, fallback: 'next' } : { fallback: 'next' },
+      );
+      const host = new ContainerHost(s, root, new Map([[strategyId, stackStrategy as never]]));
+      try {
+        host.setViewport({ w: 300, h: 300 });
+        const selected = strategyId === 'tabs' ? first : pane;
+        s.split(selected, { direction: 'y', groupId: wrapper, newIds: [second] });
+        expect(s.getContainerView(root)?.config).toMatchObject({ activeId: wrapper });
+        s.unregisterNode(second);
+        s.unsplit(wrapper);
+        expect(s.getContainerView(root)?.config).toMatchObject({ activeId: selected });
+      } finally {
+        host.destroy();
+      }
+    },
+  );
 
   it('keeps a locked parent intact and carries sticky placement and zoom to the wrapper', () => {
     const s = seeded();
@@ -1597,6 +1699,28 @@ describe('Store.unsplit', () => {
       expect(s.getContainerView(root)?.config).not.toHaveProperty('zoom');
     },
   );
+
+  it.each([1, 2])('reports all %s promoted arrivals to the destination strategy', (count) => {
+    const s = seeded();
+    s.showNode(pane);
+    s.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
+    if (count === 1) s.unregisterNode(first);
+    const land = vi.fn<NonNullable<LayoutStrategy<undefined>['land']>>();
+    const strategy = {
+      ...stripStrategy,
+      initialState: () => undefined,
+      land,
+    };
+    const host = new ContainerHost(s, root, new Map([['strip', strategy as never]]));
+    try {
+      host.setViewport({ w: 300, h: 200 });
+      s.unsplit(wrapper);
+      expect(land).toHaveBeenCalledOnce();
+      expect(land.mock.calls[0]?.[0].ids).toEqual(count === 1 ? [pane] : [pane, first]);
+    } finally {
+      host.destroy();
+    }
+  });
 
   it('places promoted children in the dissolved group’s free pinned slot', () => {
     const s = seeded();

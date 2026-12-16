@@ -633,7 +633,7 @@ export class Store {
    * `transaction.begin` / `transaction.end` records one undo step.
    */
   split(id: NodeId, input: SplitInput): void {
-    runStructuralChange(this.#c, 'split', () => splitNode(this, id, input));
+    runStructuralChange(this.#c, 'split', () => splitNode(this.#c, id, input));
   }
 
   /**
