@@ -21,7 +21,9 @@ function maxContentWidth(el: Element): number | undefined {
   const box = el as HTMLElement;
   const view = el.ownerDocument?.defaultView;
   if (!box.style || !view) return undefined;
-  const properties = ['width', 'max-width'];
+  const writing = view.getComputedStyle(box).writingMode;
+  const logical = /^(vertical|sideways)-/.test(writing) ? 'block-size' : 'inline-size';
+  const properties = ['width', 'max-width', logical, `max-${logical}`];
   const prior = properties.map((key) => ({
     key,
     value: box.style.getPropertyValue(key),
@@ -30,9 +32,22 @@ function maxContentWidth(el: Element): number | undefined {
   try {
     box.style.setProperty('width', 'max-content', 'important');
     box.style.setProperty('max-width', 'none', 'important');
-    const w = Number.parseFloat(view.getComputedStyle(box).width);
+    box.style.setProperty(logical, 'max-content', 'important');
+    box.style.setProperty(`max-${logical}`, 'none', 'important');
+    const style = view.getComputedStyle(box);
+    const w = Number.parseFloat(style.width);
     // An environment that does no layout (jsdom) answers with the keyword.
-    return Number.isFinite(w) ? w : undefined;
+    if (!Number.isFinite(w)) return undefined;
+    const decorations =
+      style.boxSizing === 'border-box'
+        ? extent(
+            style.borderLeftWidth,
+            style.borderRightWidth,
+            style.paddingLeft,
+            style.paddingRight,
+          )
+        : 0;
+    return Math.max(0, w - decorations);
   } finally {
     for (const { key, value, priority } of prior) {
       box.style.setProperty(key, value, priority);
@@ -67,24 +82,26 @@ export function observe(s: HostState, dom: DomBindings, el: Element): () => void
   if (typeof ResizeObserver === 'undefined') return () => {};
   dom.observer?.disconnect();
   const ro = new ResizeObserver((entries) => {
+    if (dom.observer !== ro) return;
     const r = entries[0]?.contentRect;
     dom.readPointer?.();
-    if (r) setViewport(s, { w: r.width, h: r.height });
+    if (r && dom.observer === ro) setViewport(s, { w: r.width, h: r.height });
   });
-  ro.observe(el);
   dom.observer = ro;
+  ro.observe(el);
   return () => {
     ro.disconnect();
     if (dom.observer === ro) dom.observer = null;
   };
 }
 
+const extent = (...sides: (string | undefined)[]) =>
+  sides.reduce<number>((sum, side) => sum + (Number.parseFloat(side ?? '') || 0), 0);
+
 function reportNatural(s: HostState, owner: NaturalTarget): void {
   if (!owner.content) return;
   const shell = owner.chrome;
   const style = shell?.ownerDocument.defaultView?.getComputedStyle(shell);
-  const extent = (...sides: (string | undefined)[]) =>
-    sides.reduce<number>((sum, side) => sum + (Number.parseFloat(side ?? '') || 0), 0);
   writeNatural(s, owner.key, {
     w:
       owner.content.w +
@@ -128,41 +145,58 @@ export function observeNatural(
     }
   });
   const previous = dom.naturalTargets.get(el)?.key;
-  if (previous !== undefined && previous !== key) forgetNatural(s, previous);
-  if (s.naturalReleases.has(key)) forgetNatural(s, key);
+  if (previous !== undefined && previous !== key) {
+    const unobserve = s.naturalReleases.get(previous);
+    s.naturalReleases.delete(previous);
+    unobserve?.();
+  }
+  const previousRelease = s.naturalReleases.get(key);
+  previousRelease?.();
   const owner: NaturalTarget = { key, chrome };
+  let observed = false;
   const release = () => {
     owner.disconnectChrome?.();
     owner.disconnectContent?.();
-    dom.naturalTargets.delete(el);
-    dom.naturalObserver?.unobserve(el);
+    if (dom.naturalTargets.get(el) === owner) {
+      dom.naturalTargets.delete(el);
+      if (observed) dom.naturalObserver?.unobserve(el);
+    }
   };
+  const owns = () => dom.naturalTargets.get(el) === owner && s.naturalReleases.get(key) === release;
   dom.naturalTargets.set(el, owner);
+  s.naturalReleases.set(key, release);
+  // Clearing an old measurement can synchronously notify a host subscriber.
+  // Reserve both registrations first so a newer bind or destruction wins.
+  if (previous !== undefined && previous !== key) writeNatural(s, previous, null);
+  if (owns() && previousRelease) writeNatural(s, key, null);
+  if (!owns()) return () => {};
   if (chrome && chrome !== el) {
     const reportChrome = () => {
-      if (dom.naturalTargets.get(el) === owner) reportNatural(s, owner);
+      if (owns()) reportNatural(s, owner);
     };
-    const resize = new ResizeObserver(reportChrome);
-    resize.observe(chrome, { box: 'border-box' });
+    const borderResize = new ResizeObserver(reportChrome);
+    const contentResize = new ResizeObserver(reportChrome);
+    borderResize.observe(chrome, { box: 'border-box' });
+    contentResize.observe(chrome, { box: 'content-box' });
     const win = chrome.ownerDocument.defaultView;
     const mutation = win?.MutationObserver ? new win.MutationObserver(reportChrome) : undefined;
     mutation?.observe(chrome, { attributes: true, attributeFilter: ['class', 'style'] });
     owner.disconnectChrome = () => {
-      resize.disconnect();
+      borderResize.disconnect();
+      contentResize.disconnect();
       mutation?.disconnect();
     };
   }
   if (options?.width === 'max-content') {
+    const remeasure = () => {
+      if (!owns() || !owner.content) return;
+      const w = owner.measureWidth?.();
+      if (w === undefined) return;
+      owner.content = { ...owner.content, w };
+      reportNatural(s, owner);
+    };
     const ContentObserver = el.ownerDocument?.defaultView?.MutationObserver;
-    const content = ContentObserver
-      ? new ContentObserver(() => {
-          if (dom.naturalTargets.get(el) !== owner || !owner.content) return;
-          const w = owner.measureWidth?.();
-          if (w === undefined) return;
-          owner.content = { ...owner.content, w };
-          reportNatural(s, owner);
-        })
-      : undefined;
+    const content = ContentObserver ? new ContentObserver(remeasure) : undefined;
     owner.measureWidth = () => {
       try {
         return maxContentWidth(el);
@@ -173,10 +207,19 @@ export function observeNatural(
       }
     };
     content?.observe(el, { childList: true, characterData: true, attributes: true, subtree: true });
-    owner.disconnectContent = () => content?.disconnect();
+    const fonts = el.ownerDocument?.fonts;
+    fonts?.addEventListener('loadingdone', remeasure);
+    fonts?.addEventListener('loadingerror', remeasure);
+    el.addEventListener?.('load', remeasure, true);
+    owner.disconnectContent = () => {
+      content?.disconnect();
+      fonts?.removeEventListener('loadingdone', remeasure);
+      fonts?.removeEventListener('loadingerror', remeasure);
+      el.removeEventListener?.('load', remeasure, true);
+    };
   }
-  s.naturalReleases.set(key, release);
-  dom.naturalObserver.observe(el);
+  observed = true;
+  dom.naturalObserver?.observe(el);
   return () => {
     if (s.naturalReleases.get(key) === release) forgetNatural(s, key);
   };
@@ -203,32 +246,30 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   return off;
 }
 
+const pointInBounds = (point: number, start: number, end: number) => point >= start && point < end;
+
 export function observePointer(s: HostState, dom: DomBindings, el: Element): () => void {
   const previous = dom.pointerTeardown;
   dom.pointerTeardown = null;
   dom.readPointer = null;
   previous?.();
   let pointer: { x: number; y: number } | null = null;
-  const read = () => pointer !== null && setPointer(s, layoutContentPointIn(pointer, el));
+  const read = () => {
+    if (pointer === null) return false;
+    const bounds = el.getBoundingClientRect();
+    const inside =
+      pointInBounds(pointer.x, bounds.left, bounds.left + bounds.width) &&
+      pointInBounds(pointer.y, bounds.top, bounds.top + bounds.height);
+    return setPointer(s, inside ? layoutContentPointIn(pointer, el) : null);
+  };
   const doc = el.ownerDocument;
   const win = doc?.defaultView;
   let frame: number | undefined;
-  let bounds: DOMRect | undefined;
   const trackPosition = () => {
     frame = undefined;
     if (pointer === null) return;
-    // Reflow can move a box without resizing it or mutating its ancestors.
-    const next = el.getBoundingClientRect();
-    if (
-      !bounds ||
-      next.left !== bounds.left ||
-      next.top !== bounds.top ||
-      next.width !== bounds.width ||
-      next.height !== bounds.height
-    ) {
-      bounds = next;
-      read();
-    }
+    // A transform can change orientation without changing the bounding box.
+    read();
     if (pointer !== null) frame = win?.requestAnimationFrame?.(trackPosition);
   };
   const scrollRoots = new Set<Document | ShadowRoot>();
@@ -263,7 +304,6 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
     pointer = null;
     if (frame !== undefined) win?.cancelAnimationFrame(frame);
     frame = undefined;
-    bounds = undefined;
     win?.removeEventListener('resize', read);
     for (const root of scrollRoots) root.removeEventListener('scroll', scroll, true);
     scrollRoots.clear();
@@ -277,12 +317,14 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   // A detached element's own scroll events do not reach its owner document.
   el.addEventListener('scroll', read, { passive: true });
   el.addEventListener('pointermove', move);
+  el.addEventListener('pointerenter', move);
   el.addEventListener('pointerleave', leave);
   el.addEventListener('pointercancel', leave);
   const off = () => {
     stopWatching();
     el.removeEventListener('scroll', read);
     el.removeEventListener('pointermove', move);
+    el.removeEventListener('pointerenter', move);
     el.removeEventListener('pointerleave', leave);
     el.removeEventListener('pointercancel', leave);
     if (dom.pointerTeardown !== off) return;

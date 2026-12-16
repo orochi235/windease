@@ -89,7 +89,7 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
     ...p,
     cursor: { ...p.cursor },
     ...(p.insertOrder ? { insertOrder: [...p.insertOrder] } : {}),
-    ...(p.insertItem ? { insertItem: { ...p.insertItem } } : {}),
+    ...(p.insertItem ? { insertItem: structuredClone(p.insertItem) } : {}),
     ...(p.cell ? { cell: { ...p.cell } } : {}),
     ...(p.split
       ? { split: { ...p.split, ...(p.split.config ? { config: { ...p.split.config } } : {}) } }
