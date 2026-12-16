@@ -15,6 +15,7 @@ import {
   accessibleName,
   captureSeam,
   commitBury,
+  coordinatedSeamWriter,
   destroyBlockedBy,
   elementScale,
   type LayoutEvent,
@@ -204,7 +205,7 @@ export function AffordanceHandle({
           return;
       }
       const write: Parameters<typeof commitBury>[4] = writePlacement
-        ? (id, patch, opts) => writePlacement(id, patch, affordance.id, opts)
+        ? coordinatedSeamWriter((id, patch, opts) => writePlacement(id, patch, affordance.id, opts))
         : undefined;
       const capture = captured.current;
       commitBury(

@@ -37,6 +37,13 @@ section below.
 
 ### Fixed
 
+- Collapse policies receive the evaluated parent's strategy and config as
+  `CollapseInput.parent`, including prospective splits. Split previews also
+  pass the other pane's ID as `splitWith`.
+
+- Headless hosts can use `frozenPaneRects` with `clipUnderBands` to keep
+  exposed seam segments between individually frozen panes.
+
 - Responsive reorder grips recalculate their touch-action box when their
   display changes on resize.
 - Placed panes preserve fractional depth order. Split shades keep the paint

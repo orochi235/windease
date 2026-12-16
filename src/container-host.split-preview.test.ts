@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { CollapseInput } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { floatingStrategy } from './layout/floating.js';
 import { splitPreviewPlacements } from './layout/split-preview.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutPreview, StrategyRegistry } from './layout-types.js';
@@ -11,8 +13,7 @@ const Z = asNodeId('z');
 const A = asNodeId('a');
 const B = asNodeId('b');
 
-function build(strategyId = 'strip'): Store {
-  const s = new Store();
+function build(strategyId = 'strip', s = new Store()): Store {
   s.registerNode(
     createNode({
       kind: 'zone',
@@ -221,4 +222,57 @@ describe('ContainerHost split preview', () => {
       h: 100,
     });
   });
+});
+
+it('tiles a formerly floating target in the prospective inner group', () => {
+  const store = build('floating');
+  store.setHints(B, { preferredSize: { w: 160, h: 96 } });
+  store.patchPlacement(B, { floating: true });
+  const floating = floatingStrategy(stripStrategy);
+  const registry: StrategyRegistry = new Map([
+    ['floating', floating as never],
+    ['strip', floating as never],
+  ]);
+  const h = host(store, registry);
+  h.setPreview(splitOntoB);
+  const predicted = h.layout();
+  expect(predicted.isPreview).toBe(true);
+  expect(predicted.placements.get(A)?.h).toBe(48);
+  expect(predicted.placements.get(B)?.h).toBe(48);
+  h.destroy();
+});
+
+it('asks collapse about the prospective inner split and matches the committed children', () => {
+  const seen: CollapseInput[] = [];
+  const store = build(
+    'strip',
+    new Store({
+      collapsePolicy: (input) => {
+        if (input.id !== B) return null;
+        seen.push(input);
+        return input.parent?.config.axis === 'x' ? { extent: 40 } : null;
+      },
+    }),
+  );
+  store.ensureContainer(B, 'strip', {});
+  const h = host(store);
+  expect(h.layout().placements.get(B)?.w).toBe(40);
+  h.setPreview(splitOntoB);
+  const projected = h.layout().placements;
+  expect(seen).toContainEqual(
+    expect.objectContaining({
+      parentId: Z,
+      parent: { strategyId: 'strip', config: { fill: true, axis: 'y' } },
+      splitWith: A,
+    }),
+  );
+  const group = asNodeId('group');
+  store.splitInto(A, B, { id: group, axis: 'y', edge: 'start' });
+  h.setPreview(null);
+  const slot = h.layout().placements.get(group)!;
+  const inside = new ContainerHost(store, group, new Map([['strip', stripStrategy as never]]));
+  inside.setViewport({ w: slot.w, h: slot.h });
+  for (const id of [A, B]) expect(projected.get(id)).toEqual(inside.layout().placements.get(id));
+  inside.destroy();
+  h.destroy();
 });

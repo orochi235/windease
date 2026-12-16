@@ -2,6 +2,7 @@ import type { Affordance, AffordanceBury, AffordanceReveal } from '../layout-typ
 import type { NodeHints, NodeId } from '../node.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { trace } from '../trace.js';
+import { DEFER_PLACEMENT_OWNERS } from './placement-proposal.js';
 
 /** Main-axis pixels past the clamp before a seam arms, when a strategy names
  *  no threshold of its own. */
@@ -167,11 +168,21 @@ export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
   return out;
 }
 
+type SeamWriter = (id: NodeId, patch: Record<string, unknown>, opts?: MutateOptions) => void;
+
+const coordinatedWriters = new WeakSet<SeamWriter>();
+
+/** Identify a host writer that defers placement owners when restoring seam sizes. */
+export function coordinatedSeamWriter(write: SeamWriter): SeamWriter {
+  coordinatedWriters.add(write);
+  return write;
+}
+
 /**
  * Carry out an armed bury on `victimId`, in one transaction. A bury whose
- * `action` is `'hide'` hides the victim, then puts the sizes `before` recorded
- * back; `showNode` later returns it at the size it had when the gesture
- * began. Otherwise the victim is unregistered, as `destroyBlockedBy` allowed.
+ * `action` is `'hide'` restores the sizes `before` recorded and hides the
+ * victim. Placement owners receive restoration requests after the hide.
+ * `showNode` later returns the pane at the size it had when the gesture began. Otherwise the victim is unregistered, as `destroyBlockedBy` allowed.
  *
  * With `written`, restore exactly the panes the host resized or handed to a
  * controller. Older callers without a write set compare against store truth.
@@ -187,11 +198,7 @@ export function commitBury(
   affordance: Affordance,
   victimId: NodeId,
   before?: SeamCapture,
-  write: (id: NodeId, patch: Record<string, unknown>, opts?: MutateOptions) => void = (
-    id,
-    patch,
-    opts,
-  ) => store.patchPlacement(id, patch, opts),
+  write?: SeamWriter,
   written?: ReadonlySet<NodeId>,
   held?: ReadonlySet<NodeId>,
 ): void {
@@ -230,41 +237,70 @@ export function commitBury(
   }
   const parent = victim.membership?.parentId;
   const restoreIds = [...hints.keys(), ...placements.keys()];
-  const locked = () => restoreIds.some((id) => store.isLocked(id, 'resize'));
-  if (locked()) return;
+  const identities = new Map(
+    [...restoreIds, ...holds.keys()].map((id) => [id, store.getNodeTruth(id)?.lifecycle]),
+  );
+  const stillHere = (id: NodeId) => {
+    const node = store.getNodeTruth(id);
+    return (
+      node !== undefined &&
+      node.lifecycle === identities.get(id) &&
+      node.lifecycle.state !== 'destroyed' &&
+      node.membership?.parentId === parent
+    );
+  };
+  const stillVisible = () => {
+    const node = store.getNodeTruth(victimId);
+    return (
+      node?.lifecycle === victim.lifecycle &&
+      node.lifecycle.state === 'visible' &&
+      node.membership?.parentId === parent
+    );
+  };
+  const locked = () => restoreIds.some((id) => stillHere(id) && store.isLocked(id, 'resize'));
+  if (locked() || (parent !== undefined && store.isLocked(parent, 'arrange'))) return;
+  const deferred: (() => void)[] = [];
+  const restore: SeamWriter = write ?? ((id, patch, opts) => store.patchPlacement(id, patch, opts));
+  const beforeHide = !write || coordinatedWriters.has(write);
   store.transact(() => {
-    const live = store.getNodeTruth(victimId);
     if (
-      live?.lifecycle !== victim.lifecycle ||
-      live.lifecycle.state !== 'visible' ||
-      live.membership?.parentId !== parent ||
+      !stillVisible() ||
+      (parent !== undefined && store.isLocked(parent, 'arrange')) ||
       store.isLocked(victimId, 'hide') ||
       locked()
     ) {
       return;
     }
-    const identities = new Map(
-      [...restoreIds, ...holds.keys()].map((id) => [id, store.getNodeTruth(id)?.lifecycle]),
-    );
-    const stillHere = (id: NodeId) => {
-      const node = store.getNodeTruth(id);
-      return (
-        node?.lifecycle === identities.get(id) &&
-        node !== undefined &&
-        node.lifecycle.state !== 'destroyed' &&
-        node.membership?.parentId === parent
-      );
-    };
-    trace('store', `bury: ${affordance.id} hides ${victimId}`);
-    store.hideNode(victimId);
-    // The hide is committed before any placement owner is notified. Its
-    // observers cannot change the permissions of a restoration we've accepted.
     for (const [id, size] of hints) {
       if (stillHere(id)) store.setHints(id, { size });
     }
-    for (const [id, patch] of [...placements, ...holds]) {
-      if (stillHere(id)) write(id, patch, { force: true });
+    const options = { force: true, [DEFER_PLACEMENT_OWNERS]: deferred };
+    if (beforeHide) {
+      for (const [id, patch] of [...placements, ...holds]) {
+        if (stillHere(id)) restore(id, patch, options);
+      }
     }
+    if (stillVisible()) {
+      trace('store', `bury: ${affordance.id} hides ${victimId}`);
+      store.hideNode(victimId, { force: true });
+    }
+    if (!beforeHide) {
+      // A legacy writer can be an owner itself and must run after the hide.
+      for (const [id, patch] of [...placements, ...holds]) {
+        deferred.push(() => {
+          if (stillHere(id)) restore(id, patch, { force: true });
+        });
+      }
+    }
+    let failure: { error: unknown } | undefined;
+    for (const notify of deferred) {
+      try {
+        notify();
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+    if (failure) throw failure.error;
   }, 'seam-hide');
 }
 
@@ -277,8 +313,18 @@ export function commitBury(
  */
 export function commitReveal(store: Store, affordance: Affordance): void {
   const id = affordance.reveal?.id as NodeId | undefined;
-  if (id === undefined || store.getNodeTruth(id)?.lifecycle.state !== 'hidden') return;
+  const hidden = id === undefined ? undefined : store.getNodeTruth(id);
+  if (id === undefined || hidden?.lifecycle.state !== 'hidden') return;
+  const parent = hidden.membership?.parentId;
   store.transact(() => {
+    const live = store.getNodeTruth(id);
+    if (
+      live?.lifecycle !== hidden.lifecycle ||
+      live.lifecycle.state !== 'hidden' ||
+      live.membership?.parentId !== parent ||
+      (parent !== undefined && store.isLocked(parent, 'arrange'))
+    )
+      return;
     trace('store', `reveal: ${affordance.id} shows ${id}`);
     store.showNode(id);
   }, 'seam-show');

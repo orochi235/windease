@@ -22,17 +22,6 @@ interface Segment {
   top: number;
 }
 
-/** Highest top across `[sky[i].x, to)`. Past the outline's end nothing is filled. */
-function topOver(sky: Segment[], i: number, to: number): number {
-  let top = 0;
-  for (let j = i; j < sky.length; j++) {
-    const segment = sky[j]!;
-    if (segment.x >= to) break;
-    top = Math.max(top, segment.top);
-  }
-  return top;
-}
-
 /** The outline with `[from, to)` raised to `top`, neighbors of equal height merged. */
 function raise(sky: Segment[], from: number, to: number, top: number): Segment[] {
   const left = sky.filter((s) => s.x < from).map((s) => ({ ...s, end: Math.min(s.end, from) }));
@@ -57,17 +46,30 @@ function lowestSpot(
 ): { x: number; y: number } | null {
   let x = 0;
   let y = Number.POSITIVE_INFINITY;
+  let right = 0;
+  let head = 0;
+  const highest: number[] = [];
   for (let i = 0; i < sky.length; i++) {
     const candidate = sky[i]!.x;
     if ((bounded || candidate > 0) && !fitsWithin(candidate + turn.w, container.w)) break;
-    const top = topOver(sky, i, candidate + turn.w + gap);
+    const to = candidate + turn.w + gap;
+    // A decreasing queue of heights maintains the maximum across the
+    // sliding span. A practically flush neighbor is outside that span.
+    while (head < highest.length && highest[head]! < i) head++;
+    while (right < sky.length && (right === i || !fitsWithin(to, sky[right]!.x))) {
+      const top = sky[right]!.top;
+      while (highest.length > head && sky[highest.at(-1)!]!.top <= top) highest.pop();
+      highest.push(right++);
+    }
+    const top = sky[highest[head]!]!.top;
+    if (bounded && !fitsWithin(top + turn.h, container.h)) continue;
     if (top < y) {
       x = candidate;
       y = top;
+      if (y === 0) break;
     }
   }
-  if (y === Number.POSITIVE_INFINITY) return null;
-  if (bounded && !fitsWithin(y + turn.h, container.h)) return null;
+  if (!Number.isFinite(y)) return null;
   return { x, y };
 }
 

@@ -6,6 +6,47 @@ import { skylineStrategy } from './skyline.js';
 describePackContract(skylineStrategy);
 
 describe('skylineStrategy', () => {
+  it('fits a box flush beside a fractional skyline edge', () => {
+    const items = [
+      sized('a', 100.1, 20),
+      sized('b', 20.1, 20),
+      sized('tower', 79.8, 100),
+      sized('flush', 120.2, 20),
+    ];
+    const result = runPack(
+      skylineStrategy,
+      items,
+      { w: 200, h: 100 },
+      { overflowMode: 'unplaced' },
+    );
+    expect(result.placements.get('flush')).toMatchObject({ x: 0, y: 20 });
+    expect(result.unplaced).toBeUndefined();
+  });
+
+  it('withholds a run of wide sprites that cannot fit over the outline', () => {
+    const towers = Array.from({ length: 1000 }, (_, i) => sized(String(i), 1, 1000 - i));
+    const wide = Array.from({ length: 1000 }, (_, i) => sized(`wide-${i}`, 500, 1000));
+    const result = runPack(
+      skylineStrategy,
+      [...towers, ...wide],
+      { w: 1000, h: 1000 },
+      { overflowMode: 'unplaced' },
+    );
+    expect(result.placements.size).toBe(towers.length);
+    expect(result.unplaced).toEqual(wide.map(({ id }) => id));
+  });
+
+  it('omits subpixel shelf sprites from focus visibility', () => {
+    expect(
+      shelfStrategy.shownChildren?.({
+        items: [sized('tiny', 0.5, 20), sized('large', 30, 30)],
+        options: {},
+        container: { w: 100, h: 100 },
+        state: undefined,
+      }),
+    ).toEqual(['large']);
+  });
+
   it('puts the first item at the origin and the next beside it', () => {
     const r = runPack(skylineStrategy, [sized('a', 50, 50), sized('b', 50, 50)], {
       w: 100,

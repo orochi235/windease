@@ -1,5 +1,6 @@
 import type { DepartureReplacement } from './drop-departure.js';
 import type { Node, NodeId } from './node.js';
+import { strategyOptions } from './same-config.js';
 import type { Store } from './store/index.js';
 import { trace } from './trace.js';
 
@@ -26,6 +27,10 @@ export interface CollapseInput {
   id: NodeId;
   /** The parent whose layout is being evaluated, including a prospective parent. */
   parentId?: NodeId;
+  /** Strategy and options of the layout being evaluated, including an unregistered split. */
+  parent?: { strategyId: string; config: Record<string, unknown> };
+  /** In a split preview, the pane the candidate will be grouped beside. */
+  splitWith?: NodeId;
   /** Read a node from the same record view used to decide whether the container is empty. */
   getNode(id: NodeId): Node | undefined;
   drag?: CollapseDrag;
@@ -184,7 +189,14 @@ function resolveCollapseFor(
   active.add(id);
   let chosen: CollapseAnswer | null | undefined;
   try {
-    chosen = policy({ ...input, parentId, getNode: read });
+    const actual = read(parentId)?.container;
+    const parent =
+      input.parent ??
+      (actual && {
+        strategyId: actual.strategyId,
+        config: strategyOptions(actual.config),
+      });
+    chosen = policy({ ...input, parentId, ...(parent ? { parent } : {}), getNode: read });
   } catch (err) {
     trace('layout', `collapse policy threw for ${id}, leaving it open`, err);
     chosen = undefined;

@@ -1,4 +1,4 @@
-import { resolveLiveCollapse } from './collapse.js';
+import { type CollapseInput, resolveLiveCollapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { projectDeparture } from './drop-departure.js';
 import {
@@ -394,10 +394,16 @@ function proposedPane(
   naturalSizes: SplitStrict['naturalSizes'],
   departing?: ReadonlySet<NodeId>,
   parentId = node.membership?.parentId,
+  parent?: CollapseInput['parent'],
 ): StrictPane {
   const { placement, meta: _meta, ...item } = nodeToLayoutItem(node);
   const collapse = resolveLiveCollapse(
-    { store, id: node.id, ...(parentId !== undefined ? { parentId } : {}) },
+    {
+      store,
+      id: node.id,
+      ...(parentId !== undefined ? { parentId } : {}),
+      ...(parent === undefined ? {} : { parent }),
+    },
     departing,
   );
   const natural = node.hints?.sizing ? naturalSizes?.get(node.id) : undefined;
@@ -604,6 +610,20 @@ function assertSplitFits(
       : node?.lifecycle.state === 'visible'
         ? [node]
         : [];
+  const wrapper =
+    mode === 'wrap'
+      ? input.direction === 'grid'
+        ? {
+            id: input.groupId,
+            strategyId: 'grid',
+            config: gridConfig(input.cols, input.config),
+          }
+        : {
+            id: input.direction === 'both' ? input.groupIds[1] : input.groupId,
+            strategyId: 'strip',
+            config: stripConfig(input.direction === 'both' ? 'y' : input.direction, input.config),
+          }
+      : undefined;
   const existingItems = existing.map((child) =>
     proposedPane(
       store,
@@ -617,6 +637,9 @@ function assertSplitFits(
       ),
       mode !== 'wrap',
       strict.naturalSizes,
+      undefined,
+      wrapper?.id,
+      wrapper && { strategyId: wrapper.strategyId, config: wrapper.config },
     ),
   );
   const newItems = input.newIds.map((id) => ({ id, hints: { minSize: newFloor } }));
@@ -700,6 +723,7 @@ export function assertSplitIntoFits(
 ): void {
   const ids = edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
   const { removed } = projectDeparture(store, sourceId, ontoId);
+  const options = stripConfig(axis, config);
   const panes = ids.flatMap((id) => {
     const node = store.getNodeTruth(id)!;
     if (node.lifecycle.state !== 'visible') {
@@ -715,11 +739,12 @@ export function assertSplitIntoFits(
         strict.naturalSizes,
         removed,
         wrapperId,
+        { strategyId: 'strip', config: options },
       ),
     ];
   });
   assertStripCapacity(ontoId, 'splitInto', config, panes.length, axis);
-  const short = strictStripShortfall(panes, strict.size, stripConfig(axis, config));
+  const short = strictStripShortfall(panes, strict.size, options);
   if (short) refuse(ontoId, 'splitInto', short);
 }
 

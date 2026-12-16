@@ -1,4 +1,4 @@
-import { type CollapseDrag, resolveCollapse } from './collapse.js';
+import { type CollapseDrag, resolveCollapse, resolveLiveCollapse } from './collapse.js';
 import { settleInsertOrder } from './dnd/controlledOrder.js';
 import { orderIndexOfVisibleSeam } from './dnd/seamIndex.js';
 import { splitDropWrap, splitWrapperHints } from './dnd/structuralDrop.js';
@@ -8,7 +8,7 @@ import {
   projectDeparture,
 } from './drop-departure.js';
 import { noteHeadlessStrategy } from './focus/strategy-visibility.js';
-import { placementOf } from './layout/placement-of.js';
+import { placementOf, withPlacement } from './layout/placement-of.js';
 import { withPreviewItem } from './layout/preview-items.js';
 import { splitPreviewPlacements } from './layout/split-preview.js';
 import type {
@@ -25,8 +25,8 @@ import { placeRespectingPins, projectWrappedOrder } from './pinning.js';
 import { sameConfig, strategyOptions } from './same-config.js';
 import { replacementSizingHints } from './split-fit.js';
 import { stackFallback } from './store/fallback.js';
-import type { Store } from './store/index.js';
-import { dockedWrapperHints, naturalSizeFromHosts } from './tear.js';
+import { SPLIT_STRATEGY_ID, type Store } from './store/index.js';
+import { dockedWrapperHints, dockPlacementFor, naturalSizeFromHosts } from './tear.js';
 
 /**
  * Convert a Node into the LayoutItem shape strategies consume. The node's
@@ -620,29 +620,45 @@ export function runStrategyWithOptions<TState>(
     store.getNodeTruth(parentId)?.container?.config,
     source?.container?.strategyId,
   );
+  const prospectiveParent = {
+    strategyId: SPLIT_STRATEGY_ID,
+    config: { fill: true, ...preview.split.config, axis: preview.split.axis },
+  };
+  const outerStrategy = strategy as LayoutStrategy<unknown, string, unknown>;
+  const projectIntoSplit = (item: LayoutItem, peer: string) => {
+    const { collapse: _prior, ...projected } = item;
+    const collapse = resolveLiveCollapse(
+      {
+        store,
+        id: item.id as NodeId,
+        parentId,
+        parent: prospectiveParent,
+        splitWith: peer as NodeId,
+      },
+      drop?.removed,
+    );
+    return collapse ? { ...projected, collapse } : projected;
+  };
   const children = [preview.insertId, ontoId].flatMap((id) => {
+    const peer = id === ontoId ? preview.insertId : ontoId;
     if (id === preview.insertId) {
       if (source && wrap)
         return [
           { id, hints: splitWrapperHints(resolvedPreview.insertItem?.hints ?? source.hints) },
         ];
-      if (resolvedPreview.insertItem) return [{ ...resolvedPreview.insertItem, id }];
+      if (resolvedPreview.insertItem)
+        return [projectIntoSplit({ ...resolvedPreview.insertItem, id }, peer)];
     }
     const node = store.getNodeTruth(id as NodeId);
     if (!node) return [];
-    const child =
-      id === ontoId
-        ? {
-            ...node,
-            hints:
-              dockedWrapperHints(
-                store,
-                node.id,
-                strategy as LayoutStrategy<unknown, string, unknown>,
-              ) ?? {},
-          }
-        : node;
-    return [childToLayoutItem(store, child, undefined, natural, drop?.removed, parentId)];
+    const onto = id === ontoId;
+    const child = onto
+      ? { ...node, hints: dockedWrapperHints(store, node.id, outerStrategy) ?? {} }
+      : node;
+    const item = childToLayoutItem(store, child, undefined, natural, drop?.removed, parentId);
+    const from = onto || node.membership?.parentId === parentId ? outerStrategy : undefined;
+    const patch = dockPlacementFor(store, node.id, from).patch;
+    return [projectIntoSplit(withPlacement(item, patch), peer)];
   });
   const halves =
     slot &&
