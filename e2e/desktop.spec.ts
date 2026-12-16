@@ -288,6 +288,7 @@ test.describe('desktop behavior keys', () => {
   }) => {
     await openStory(page, `${BEHAVIOR}&arg-overflowMode=clip&arg-drag=false&arg-minimize=icon`);
     await expect(page.locator('[data-affordance-hit$=":win-3"]')).toHaveCount(0);
+    await expect(page.locator('[data-affordance-hit^="desktop:drag:"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'minimize win-1' })).toBeVisible();
     const hint = page.locator('.desktop-hint');
     await expect(hint).toContainText('Moving windows is disabled.');

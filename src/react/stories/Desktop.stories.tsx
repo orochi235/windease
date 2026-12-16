@@ -355,6 +355,7 @@ function behaviorChrome(minimize: BehaviorArgs['minimize']): ChromeMap {
 
 function BehaviorZone(args: BehaviorArgs) {
   const store = useBehaviorStore(args);
+  const drag = String(args.drag);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const chrome = useMemo(() => behaviorChrome(args.minimize), [args.minimize]);
   const added = useRef(0);
@@ -386,11 +387,11 @@ function BehaviorZone(args: BehaviorArgs) {
         </button>
         <p className="desktop-hint">
           Click a window to raise it.{' '}
-          {args.drag === 'false'
+          {drag === 'false'
             ? 'Moving windows is disabled. '
-            : args.drag === 'x'
+            : drag === 'x'
               ? 'Drag the title bar to move a window horizontally. '
-              : args.drag === 'y'
+              : drag === 'y'
                 ? 'Drag the title bar to move a window vertically. '
                 : 'Drag the title bar to move a window. '}
           {args.minimizable &&
