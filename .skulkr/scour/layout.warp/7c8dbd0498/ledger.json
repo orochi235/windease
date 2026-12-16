@@ -1,5 +1,5 @@
 {
- "area": "layout.strip-zoom",
+ "area": "layout.warp",
  "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
  "files": [
   "src/layout/turn.ts",
@@ -3289,5 +3289,6 @@
    "to": "ae316f88796de864d9b48035b2b7a43eaeaea56a",
    "kept": 1
   }
- ]
+ ],
+ "firstArea": "layout.strip-zoom"
 }

@@ -11,7 +11,7 @@
  "layout_3": "layout.grid",
  "layout_4": "layout.pack-page",
  "layout_5": "layout.shelf-stack",
- "layout_6": "layout.strip-zoom",
+ "layout_6": "layout.warp",
  "nuts_1": "nuts.grid-invariants",
  "nuts_2": "nuts.overlap-pack",
  "nuts_3": "nuts.preset-strip",
