@@ -204,6 +204,30 @@ describe('DragController', () => {
     controller.cancel();
   });
 
+  it('resamples a slotted target when its composed scroll viewport moves', async () => {
+    const controller = new DragController(buildStore());
+    const dest = asNodeId('z2');
+    const host = makeFakeElement(0, 0, 100, 100);
+    const root = Object.assign(new EventTarget(), { host });
+    const slot = Object.assign(makeFakeElement(0, 0, 100, 100), { getRootNode: () => root });
+    let bounds = makeFakeElement(0, 0, 100, 100);
+    const element = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      assignedSlot: slot,
+      getRootNode: () => new EventTarget(),
+      getBoundingClientRect: () => bounds.getBoundingClientRect(),
+    });
+    controller.registerDropTarget(dest, element);
+    controller.tryBegin(asNodeId('p'));
+    controller.updateHoverByPoint(50, 50);
+    await vi.waitFor(() => expect(controller.state()?.hover?.targetId).toBe(dest));
+
+    bounds = makeFakeElement(200, 0, 100, 100);
+    root.dispatchEvent(new Event('scroll'));
+
+    await vi.waitFor(() => expect(controller.state()?.hover).toBeNull());
+    controller.cancel();
+  });
+
   it('does not auto-scroll an older element after another surface takes over the target', async () => {
     const controller = new DragController(buildStore());
     const destination = asNodeId('z2');
@@ -321,6 +345,119 @@ describe('DragController', () => {
     controller.tryBegin(asNodeId('p'));
     controller.drop({ x: 90, y: 150 });
     expect(store.getParent(asNodeId('p'))?.id).toBe('z2');
+  });
+
+  it.each(['inline', 'contents'])(
+    'does not clip a visible target through a %s ancestor',
+    (display) => {
+      const store = buildStore();
+      const controller = new DragController(store);
+      const parent = Object.assign(makeFakeElement(0, 0, 0, 0), {
+        clientWidth: 0,
+        clientHeight: 0,
+        clientTop: 0,
+        clientLeft: 0,
+      });
+      const target = Object.assign(makeFakeElement(0, 0, 100, 100), {
+        parentElement: parent,
+        ownerDocument: {
+          defaultView: {
+            getComputedStyle: (element: Element) =>
+              element === parent ? { display, overflow: 'hidden' } : {},
+          },
+        },
+      });
+      controller.registerDropTarget(asNodeId('z2'), target);
+      controller.tryBegin(asNodeId('p'));
+      controller.drop({ x: 50, y: 50 });
+
+      expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z2');
+    },
+  );
+
+  it('clips a bounded body scroller when html retains its viewport overflow', () => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    const documentElement = makeFakeElement(0, 0, 400, 400);
+    const body = Object.assign(makeFakeElement(0, 0, 400, 300), {
+      parentElement: documentElement,
+      clientWidth: 400,
+      clientHeight: 300,
+      clientTop: 0,
+      clientLeft: 0,
+    });
+    const document = {
+      documentElement,
+      body,
+      defaultView: {
+        getComputedStyle: (element: Element) => ({
+          overflow: element === documentElement ? 'hidden' : element === body ? 'auto' : 'visible',
+        }),
+      },
+    };
+    Object.assign(body, { ownerDocument: document });
+    const target = Object.assign(makeFakeElement(100, 250, 100, 100), {
+      parentElement: body,
+      ownerDocument: document,
+    });
+    controller.registerDropTarget(asNodeId('z2'), target);
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 125, y: 325 });
+
+    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 125, y: 275 });
+    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z2');
+  });
+
+  it('keeps the painted overflow clip margin available for drops', () => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    const parent = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      clientWidth: 100,
+      clientHeight: 100,
+      clientTop: 0,
+      clientLeft: 0,
+    });
+    const target = Object.assign(makeFakeElement(0, 0, 125, 100), {
+      parentElement: parent,
+      ownerDocument: {
+        defaultView: {
+          getComputedStyle: (element: Element) =>
+            element === parent
+              ? {
+                  overflow: 'clip',
+                  getPropertyValue: (key: string) => (key === 'overflow-clip-margin' ? '12px' : ''),
+                }
+              : {},
+        },
+      },
+    });
+    controller.registerDropTarget(asNodeId('z2'), target);
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 114, y: 50 });
+    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 108, y: 50 });
+    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z2');
+  });
+
+  it('ignores a target with inherited hidden visibility', () => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    let visibility = 'hidden';
+    const target = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      ownerDocument: { defaultView: { getComputedStyle: () => ({ visibility }) } },
+    });
+    controller.registerDropTarget(asNodeId('z2'), target);
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 50, y: 50 });
+    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+
+    visibility = 'visible';
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 50, y: 50 });
+    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z2');
   });
 
   it.each([false, true])(
@@ -490,6 +627,35 @@ describe('DragController', () => {
       controller.cancel();
     },
   );
+
+  it('stops edge scrolling on the right of a vertical-rl scroller at zero', () => {
+    const frames: Array<() => void> = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const controller = new DragController(buildStore());
+    const scroller = Object.assign(makeFakeElement(0, 0, 150, 150), {
+      clientLeft: 0,
+      clientTop: 0,
+      clientWidth: 150,
+      clientHeight: 150,
+      scrollWidth: 500,
+      scrollHeight: 150,
+      scrollLeft: 0,
+      scrollTop: 0,
+      scrollTo: vi.fn(),
+      ownerDocument: {
+        defaultView: { getComputedStyle: () => ({ writingMode: 'vertical-rl', direction: 'ltr' }) },
+      },
+    });
+    controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
+    expect(controller.tryBegin(asNodeId('p'))).toBe(true);
+    controller.updateHoverByPoint(145, 75);
+    frames.shift()?.();
+    expect(scroller.scrollLeft).toBe(0);
+    expect(scroller.scrollTo).toHaveBeenCalledOnce();
+    expect(frames).toEqual([]);
+    controller.cancel();
+  });
 
   it('moves the edge-scroll offset immediately despite smooth scrolling', () => {
     const frames: (() => void)[] = [];

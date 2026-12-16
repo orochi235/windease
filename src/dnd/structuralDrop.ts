@@ -46,7 +46,7 @@ export function dropStack(
   ontoId: NodeId,
   id: NodeId,
   stackConfig: Record<string, unknown> | undefined,
-  from?: Strategy,
+  from?: Strategy | (() => Strategy | undefined),
   admit?: () => boolean,
 ): void {
   try {
@@ -56,11 +56,27 @@ export function dropStack(
     const parent = assertDestination();
     const destination = parent.strategyId === STACK_STRATEGY_ID ? parentId : id;
     const options = { id, ...(stackConfig ? { config: stackConfig } : {}) };
-    const dock = from && prepareDock(store, draggingId, destination, from);
+    const source = store.getNodeTruth(draggingId);
+    const sourceParent = source?.membership?.parentId;
+    const readFrom = () => (typeof from === 'function' ? from() : from);
+    const initialFrom = readFrom();
+    const prepared = initialFrom && prepareDock(store, draggingId, destination, initialFrom);
     store.transact(
       () => {
         if (!admitted(admit)) return;
         assertDestination();
+        const live = store.getNodeTruth(draggingId);
+        if (
+          !live ||
+          live.lifecycle !== source?.lifecycle ||
+          live.membership?.parentId !== sourceParent
+        )
+          return;
+        const currentFrom = readFrom();
+        const dock =
+          currentFrom === initialFrom
+            ? prepared
+            : currentFrom && prepareDock(store, draggingId, destination, currentFrom);
         dock?.recheck();
         store.stackNodes(draggingId, ontoId, {
           ...options,
@@ -69,7 +85,7 @@ export function dropStack(
         dock?.release();
         trace('dnd', `drop: stack ${draggingId} onto ${ontoId} as ${id}`);
       },
-      dock ? 'dockStack' : 'stackDrop',
+      prepared ? 'dockStack' : 'stackDrop',
     );
   } catch (err) {
     trace('dnd', `drop failed: ${(err as Error).message}`);
