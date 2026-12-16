@@ -376,6 +376,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D43"
    }
   },
   {
@@ -502,6 +506,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D44"
    }
   },
   {
@@ -540,6 +548,10 @@
     "codex": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D45"
    }
   },
   {
@@ -628,7 +640,11 @@
    },
    "fix": [
     "src/react/stories/NavigationPolicy.stories.tsx"
-   ]
+   ],
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D46"
+   }
   },
   {
    "id": "D25",
@@ -698,12 +714,166 @@
      9
     ]
    }
+  },
+  {
+   "id": "D28",
+   "claim": "The custom wrapAround navigation policy still follows the original order after a keyboard reorder",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:64 (wrapAround)",
+   "severity": "medium",
+   "scenario": "Focus Alpha on the custom board and press Shift+Right to swap it with Bravo. The same FocusProvider enables keyboard moves, so the visible order becomes Bravo, Alpha, Charlie, Delta. Press Right from Alpha again. The custom policy focuses Bravo, now to Alpha's left, because it still reads the seed order. It should use the current sibling order and select Charlie.",
+   "size": "function",
+   "cause": "the policy reads a fixed seed order after child order changes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.pack-split",
+    "commit": "e632a70ae260096e6282c994765c784805fd115e",
+    "id": "D43",
+    "sightings": [],
+    "from": {
+     "area": "stories.grid-nav",
+     "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+     "id": "D12",
+     "sightings": [
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "The navigation comparison story starts with keyboard focus on the second board instead of the first",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:50 (makeStore)",
+   "severity": "low",
+   "scenario": "Open the story and press Tab to enter a board as the instructions say. Each FocusProvider presents its store's preselected Alpha on mount, so the second board takes DOM focus and Tab moves past the comparison. Keyboard users have to reverse direction to reach the built-in board instead of entering it in forward tab order.",
+   "size": "function",
+   "cause": "both stores seed a selection that their providers present on mount",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.pack-split",
+    "commit": "e632a70ae260096e6282c994765c784805fd115e",
+    "id": "D44",
+    "sightings": [],
+    "from": {
+     "area": "stories.grid-nav",
+     "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+     "id": "D18",
+     "sightings": [
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "The navigation comparison story takes keyboard focus as soon as it mounts",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:50 (makeStore)",
+   "severity": "low",
+   "scenario": "Open the story by keyboard. Both stores already have Alpha focused when their FocusProviders mount, so each provider calls the DOM focus adapter. The custom board mounts second and its Alpha takes the caret. The next Tab advances beyond the boards instead of letting the user enter the comparison at the built-in board as instructed.",
+   "size": "line",
+   "cause": "both boards seed focus before their DOM adapters mount",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.pack-split",
+    "commit": "e632a70ae260096e6282c994765c784805fd115e",
+    "id": "D45",
+    "sightings": [],
+    "from": {
+     "area": "stories.grid-nav",
+     "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+     "id": "D20",
+     "sightings": [
+      6
+     ]
+    }
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "The navigation policy instructions leave out that the policy needs usable geometry to work",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:145 (WrappingAtTheEnds)",
+   "severity": "low",
+   "scenario": "Follow the story's policy instructions in a strip with a visible focusable pane collapsed to zero width, and return that pane's ID. The resolver rejects it and falls back because its rectangle is too small, even though it meets the conditions stated in the story.",
+   "size": "line",
+   "cause": "incomplete description of policy result validation",
+   "confidence": "sure",
+   "fix": [
+    "src/react/stories/NavigationPolicy.stories.tsx"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.pack-split",
+    "commit": "e632a70ae260096e6282c994765c784805fd115e",
+    "id": "D46",
+    "sightings": [],
+    "from": {
+     "area": "stories.grid-nav",
+     "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+     "id": "D24",
+     "sightings": [
+      7,
+      9
+     ]
+    }
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "At ordinary viewport widths the navigation comparison story pushes the custom board offscreen",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:101 (Board)",
+   "severity": "low",
+   "scenario": "Open the story with 768px available to Ladle's story canvas. Both boards render a fixed 460px box, with frame padding and a 24px gap, in a flex row that never wraps. Part of the custom board, including Delta, starts beyond the canvas edge. The reader should be able to see where Left wraps without horizontally scrolling the comparison.",
+   "fix": [
+    "src/react/stories/policies.css"
+   ],
+   "size": "function",
+   "cause": "fixed viewport in a nonwrapping comparison",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.pack-split",
+    "commit": "e632a70ae260096e6282c994765c784805fd115e",
+    "id": "D47",
+    "sightings": [
+     8,
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Arrow keys that the navigation policy refuses are not default-prevented, so they still scroll the page",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:137 (WrappingAtTheEnds)",
+   "severity": "low",
+   "scenario": "Tab into the custom board on a scrollable Ladle or guide page and press Up with room to scroll. The policy returns null and FocusProvider exits before preventing the default action, so the page scrolls even though the story says nothing happens. The explanation should distinguish refusing focus navigation from consuming the key.",
+   "size": "line",
+   "cause": "focus refusal described as keyboard event suppression",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.pack-split",
+    "commit": "e632a70ae260096e6282c994765c784805fd115e",
+    "id": "D53",
+    "sightings": [
+     9,
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1567,
- "reviewAt": "941fbfd3a82dc733c36fb6f1946decef12708764",
+ "reviewAt": "320a5f0d276aeb779babfd0bf2292aac796342ed",
  "fixMoves": [
   {
    "run": 30,
@@ -717,6 +887,13 @@
    "after": 6,
    "from": "b49d0da5272df0b512269972fe4427aee817162b",
    "to": "941fbfd3a82dc733c36fb6f1946decef12708764",
+   "changed": true
+  },
+  {
+   "run": 193,
+   "after": 9,
+   "from": "941fbfd3a82dc733c36fb6f1946decef12708764",
+   "to": "320a5f0d276aeb779babfd0bf2292aac796342ed",
    "changed": true
   }
  ]

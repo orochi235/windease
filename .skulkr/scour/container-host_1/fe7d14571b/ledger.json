@@ -2885,7 +2885,7 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "5cfc7bec31a15ef37badd0d6f7e11eb3249dd6ac",
+ "reviewAt": "fc48b73ee783fde45ce94bd35c430f1d7bbbe650",
  "drifts": [
   {
    "after": 0,
@@ -2894,5 +2894,14 @@
    "kept": 0.999
   }
  ],
- "lines": 997
+ "lines": 997,
+ "fixMoves": [
+  {
+   "run": 247,
+   "after": 5,
+   "from": "5cfc7bec31a15ef37badd0d6f7e11eb3249dd6ac",
+   "to": "fc48b73ee783fde45ce94bd35c430f1d7bbbe650",
+   "changed": true
+  }
+ ]
 }

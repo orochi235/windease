@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.grid-nav` (5 files, 1567 lines) at t
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (13.3%); the next defect would cost about $0.39, over the limit of $0.33 (4× the $0.08 going rate). The next defect should cost about $0.39. `skulkr scour report stories.grid-nav` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.39. `skulkr scour report stories.grid-nav` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -32,7 +32,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |        7 |        7.3 |    0.3 |     4.8% |       – |
 | all sources | Chao2     |         9 |       27 |        9.0 |    3.3 |    13.3% |       – |
 
 ## Defects
@@ -68,3 +67,9 @@ Each source's column counts the occasions that found the defect.
 | D25 | The justified gallery's minimum row height control cannot reach zero, so a zero minimum cannot be demonstrated                | src/react/stories/Justified.stories.tsx:129 (Photos)                   |     8 |     2 | low      |
 | D26 | A periodic-table placement that the form rejects still permanently changes the other element's placement                      | src/react/stories/Grid.stories.tsx:362 (PeriodicTable form submission) |     8 |     1 | low      |
 | D27 | When a cell drop lands on an occupied cell, the periodic table silently falls back to flow placement                          | src/react/stories/Grid.stories.tsx:316 (CellDropToggle)                |     8 |     2 | medium   |
+| D28 | The custom wrapAround navigation policy still follows the original order after a keyboard reorder                             | src/react/stories/NavigationPolicy.stories.tsx:64 (wrapAround)         |     – |     0 | medium   |
+| D29 | The navigation comparison story starts with keyboard focus on the second board instead of the first                           | src/react/stories/NavigationPolicy.stories.tsx:50 (makeStore)          |     – |     0 | low      |
+| D30 | The navigation comparison story takes keyboard focus as soon as it mounts                                                     | src/react/stories/NavigationPolicy.stories.tsx:50 (makeStore)          |     – |     0 | low      |
+| D31 | The navigation policy instructions leave out that the policy needs usable geometry to work                                    | src/react/stories/NavigationPolicy.stories.tsx:145 (WrappingAtTheEnds) |     – |     0 | low      |
+| D32 | At ordinary viewport widths the navigation comparison story pushes the custom board offscreen                                 | src/react/stories/NavigationPolicy.stories.tsx:101 (Board)             |     – |     0 | low      |
+| D33 | Arrow keys that the navigation policy refuses are not default-prevented, so they still scroll the page                        | src/react/stories/NavigationPolicy.stories.tsx:137 (WrappingAtTheEnds) |     – |     0 | low      |
