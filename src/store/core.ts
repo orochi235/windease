@@ -13,6 +13,7 @@ import { trace } from '../trace.js';
 import type { MutateOptions } from './options.js';
 import type { Store } from './store.js';
 import type { PendingTurn } from './turn.js';
+import { type Journal, type NodeRanks, writeNode } from './write.js';
 
 /**
  * The state a `Store` keeps private, handed to the modules that implement its
@@ -22,9 +23,13 @@ import type { PendingTurn } from './turn.js';
 export interface StoreCore {
   /** The facade, for calls that must go through public methods (and any spy on them). */
   readonly store: Store;
-  readonly nodes: Map<NodeId, Node>;
-  rootIds: readonly NodeId[];
-  focusedId: NodeId | null;
+  // Truth is written only through `write.ts`, which keeps how to undo it.
+  readonly nodes: ReadonlyMap<NodeId, Node>;
+  readonly ranks: NodeRanks;
+  /** How to undo every write since the last commit. */
+  readonly journal: Journal;
+  readonly rootIds: readonly NodeId[];
+  readonly focusedId: NodeId | null;
   /** Keep reentrant focus notifications in transition order across machines. */
   focusNotifications: (() => void)[] | null;
   drainingFocusNotifications: (() => void)[] | null;
@@ -43,17 +48,30 @@ export interface StoreCore {
   pendingStructuralFlush: boolean;
   /** Turns `turnTo` registered and `tick` has not finished. Transient: never
    *  snapshotted, because a half-finished turn is not state worth restoring. */
-  readonly turning: Map<NodeId, PendingTurn>;
+  readonly turning: ReadonlyMap<NodeId, PendingTurn>;
   /** A nested tick supersedes the timestamp of its enclosing tick. */
   turnTickGeneration: number;
   /** Containers still in their initial microtask build window whose `activeId`
    *  nothing has written since. Registration in that window leaves the declared tab. */
-  readonly populating: Set<NodeId>;
+  readonly populating: ReadonlySet<NodeId>;
   /** The lifecycle listeners attached to the store's registered nodes. */
-  readonly lifecycleSubscriptions: Map<NodeId, () => void>;
+  readonly lifecycleSubscriptions: ReadonlyMap<NodeId, () => void>;
   readonly successorPolicy: SuccessorPolicy | undefined;
   /** `getPinnedIndex` bound once, for the pin-routing helpers in `pinning.ts`. */
   readonly pinnedIndexOf: (id: NodeId) => number | null;
+}
+
+const cores = new WeakMap<Store, StoreCore>();
+
+export function keepCore(store: Store, c: StoreCore): void {
+  cores.set(store, c);
+}
+
+/** A store's private state, for the library's own tests. */
+export function coreOf(store: Store): StoreCore {
+  const c = cores.get(store);
+  if (!c) throw new TypeError('Expected a Store');
+  return c;
 }
 
 /** Track observer calls so internal structural work can still settle a move or cascade. */
@@ -127,7 +145,7 @@ export function stageNodeReplacement(c: StoreCore, id: NodeId, fn?: (n: Node) =>
   const prev = c.nodes.get(id);
   if (!prev) return () => {};
   const next = fn ? fn(prev) : { ...prev };
-  c.nodes.set(id, next);
+  writeNode(c, id, next);
   return c.publisher.stageDirty(id);
 }
 
@@ -148,7 +166,7 @@ export function stageContainerReplacement(
   const prev = c.nodes.get(id);
   if (!prev?.container) return () => {};
   const nextContainer = fn(prev.container);
-  c.nodes.set(id, { ...prev, container: nextContainer });
+  writeNode(c, id, { ...prev, container: nextContainer });
   return c.publisher.stageDirty(id, opts);
 }
 
@@ -169,7 +187,7 @@ export function stageMembershipReplacement(
   const prev = c.nodes.get(id);
   if (!prev?.membership) return () => {};
   const nextMembership = fn(prev.membership);
-  c.nodes.set(id, { ...prev, membership: nextMembership });
+  writeNode(c, id, { ...prev, membership: nextMembership });
   return c.publisher.stageDirty(id, opts);
 }
 

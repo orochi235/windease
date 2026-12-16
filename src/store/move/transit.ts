@@ -3,6 +3,7 @@ import { guardTransitions, observeTransitions } from '../../fsm.js';
 import type { TransitEvent } from '../../machines/transit.js';
 import type { Node, NodeId, TransitCap } from '../../node.js';
 import { runStoreCallback, type StoreCore } from '../core.js';
+import { noteMachine, writeNode } from '../write.js';
 
 export function advanceTransit(c: StoreCore, transit: TransitCap, event: TransitEvent): void {
   runStoreCallback(c, () => transit.send(event));
@@ -78,9 +79,10 @@ export function isUnavailableMoveTarget(
 
 export function observeTransit(c: StoreCore, id: NodeId, transit: TransitCap): () => void {
   return observeTransitions(transit, (to, from, event) => {
+    noteMachine(c, transit, from);
     const live = c.nodes.get(id);
     if (live?.membership?.transit !== transit) return;
-    c.nodes.set(id, { ...live });
+    writeNode(c, id, { ...live });
     const reportPending = c.publisher.stageDirty(id, {
       machine: 'transit',
       bypass: event === 'settle',

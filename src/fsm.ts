@@ -24,6 +24,15 @@ export type MachineSubscriber<S extends string, E extends string> = (
 
 const OBSERVE_TRANSITIONS = Symbol('observeTransitions');
 const GUARD_TRANSITIONS = Symbol('guardTransitions');
+const RESTORE_STATE = Symbol('restoreState');
+
+/** Put a machine back in a state it was in, telling nobody. */
+export function restoreState<S extends string, E extends string>(
+  machine: Machine<S, E>,
+  state: S,
+): void {
+  machine[RESTORE_STATE](state);
+}
 
 /** Temporarily restrict events while the caller owns a machine's transition. */
 export function guardTransitions<S extends string, E extends string>(
@@ -113,6 +122,10 @@ export class Machine<S extends string, E extends string = string> {
     return true;
   }
 
+  [RESTORE_STATE](state: S): void {
+    this.#state = state;
+  }
+
   private deliver(): void {
     try {
       for (const { next, prev, event, subscribers } of this.pending) {
@@ -179,6 +192,10 @@ class MachineView<S extends string, E extends string> extends Machine<S, E> {
 
   override send(event: E): boolean {
     return this.#live.send(event);
+  }
+
+  override [RESTORE_STATE](state: S): void {
+    this.#live[RESTORE_STATE](state);
   }
 
   override [GUARD_TRANSITIONS](guard: (event: E) => boolean): () => void {

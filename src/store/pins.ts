@@ -12,6 +12,7 @@ import type { StoreEvents } from './events.js';
 import { reorderInParent } from './move/reorder.js';
 import type { MutateOptions } from './options.js';
 import { getPinnedIndex } from './reads.js';
+import { writeIdentity, writeNode } from './write.js';
 
 const pinWrites = new WeakMap<LifecycleCap, object>();
 
@@ -135,10 +136,10 @@ function writePin(c: StoreCore, id: NodeId, at: number | null): object | undefin
   const node = c.nodes.get(id);
   if (!node?.membership) return undefined;
   const write = {};
-  pinWrites.set(node.lifecycle, write);
+  writeIdentity(c, pinWrites, node.lifecycle, write);
   const placement = { ...node.membership.placement };
   if (at === null) delete placement.pinned;
   else placement.pinned = at;
-  c.nodes.set(id, { ...node, membership: { ...node.membership, placement } });
+  writeNode(c, id, { ...node, membership: { ...node.membership, placement } });
   return write;
 }

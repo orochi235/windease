@@ -11,6 +11,7 @@ import {
   stageNodeReplacement,
 } from './core.js';
 import type { MutateOptions } from './options.js';
+import { writeNode, writeTurn } from './write.js';
 
 /** Validate a placement patch without writing it; returns the membership it would patch. */
 export function assertPlacementPatch(
@@ -132,7 +133,7 @@ export function setHints(c: StoreCore, id: NodeId, patch: NodeHintsPatch): void 
   const node = requireNode(c, id);
   const prev = (node.hints ?? {}) as Record<string, unknown>;
   const turn = Object.hasOwn(patch, 'turn') ? c.turning.get(id) : undefined;
-  if (turn) c.turning.delete(id);
+  if (turn) writeTurn(c, id, undefined);
   const { next, changes } = mergeFields(prev, patch, (a, b) => stableHint(a) === stableHint(b));
   const changedFrame = Object.keys(changes).length > 0;
   const changedTurnFrame = Object.hasOwn(changes, 'turn');
@@ -142,7 +143,7 @@ export function setHints(c: StoreCore, id: NodeId, patch: NodeHintsPatch): void 
   }
   const changedHints = Object.keys(changes).length > 0;
   if (!changedFrame && !changedHints) return;
-  c.nodes.set(id, { ...node, hints: next as NodeHints });
+  writeNode(c, id, { ...node, hints: next as NodeHints });
   const reportPending = c.publisher.stageDirty(id);
   if (changedHints) c.store.events.emit('node.hintsChanged', { id, changes });
   if (turn && changedTurnFrame && !Object.hasOwn(changes, 'turn')) {

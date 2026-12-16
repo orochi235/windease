@@ -28,6 +28,7 @@ import type { MutateOptions } from '../options.js';
 import { raisedIn } from '../participants.js';
 import { applyPlacementPatch } from '../patches.js';
 import { getPinnedIndex } from '../reads.js';
+import { noteMachine, writeFocusedId, writeNode } from '../write.js';
 import { isDepartingFocus, rememberFocus } from './succession.js';
 
 export function focusNode(
@@ -224,7 +225,7 @@ function focusInner(
 
 function setFocusedId(c: StoreCore, id: NodeId | null): void {
   if (c.focusedId === id) return;
-  c.focusedId = id;
+  writeFocusedId(c, id);
   c.publisher.markGlobalsDirty();
   if (id !== null) rememberFocus(c, id);
 }
@@ -249,7 +250,7 @@ export function adoptFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['fo
     return;
   }
   const previous = c.focusedId === null ? undefined : c.nodes.get(c.focusedId)?.focus;
-  c.focusedId = id;
+  writeFocusedId(c, id);
   c.publisher.markGlobalsDirty();
   if (previous && previous !== focus) transitionFocus(c, previous, 'blur');
   if (c.focusedId === id) rememberFocus(c, id);
@@ -258,9 +259,10 @@ export function adoptFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['fo
 /** Keep the store's focus index synchronized with both its facade and raw machine sends. */
 export function observeFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>) {
   return observeTransitions(focus, (to, from) => {
+    noteMachine(c, focus, from);
     const live = c.nodes.get(id);
     if (live?.focus !== focus) return;
-    c.nodes.set(id, { ...live });
+    writeNode(c, id, { ...live });
 
     const reportPending = c.publisher.stageDirty(id, { machine: 'focus' });
     withFocusNotifications(c, () => {

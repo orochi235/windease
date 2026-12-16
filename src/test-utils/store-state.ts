@@ -1,7 +1,7 @@
 import type { Node } from '../node.js';
 import { serialize } from '../snapshot/index.js';
+import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
-import { PENDING_TURN } from '../store-structure.js';
 
 /** A node with each machine replaced by the state it is in, which a machine keeps private. */
 function plainNode(node: Node): Record<string, unknown> {
@@ -22,15 +22,12 @@ function plainNode(node: Node): Record<string, unknown> {
  */
 export function captureStoreState(store: Store): unknown {
   const ids = [...store.nodesTruth.keys()];
-  const turnOf = (id: Node['id']) => {
-    const turn = store[PENDING_TURN](id);
-    return turn && { ...turn };
-  };
+  const { turning } = coreOf(store);
   return {
     snapshot: serialize(store),
     order: ids,
     nodes: [...store.nodesTruth.values()].map(plainNode),
-    turns: ids.map(turnOf),
+    turns: ids.map((id) => turning.get(id)),
     rootIds: [...store.rootIdsTruth],
     focusedId: store.focusedIdTruth,
     published: {

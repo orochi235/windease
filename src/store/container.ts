@@ -20,6 +20,7 @@ import type { MutateOptions } from './options.js';
 import { clearChildPins } from './pins.js';
 import { getPinnedIndex } from './reads.js';
 import type { Store } from './store.js';
+import { clearPopulating, writeIdentity, writeNode, writePopulating } from './write.js';
 
 const pendingStrategyResets = new WeakMap<StoreCore, Map<NodeId, () => void>>();
 const containerInstallations = new WeakMap<LifecycleCap, object>();
@@ -133,14 +134,14 @@ function stageContainerConfig(
   const previous = configKey(activeFrom, 'activeId');
   const activeChanged = previous !== configKey(activeNext, 'activeId');
   if (activeChanged || (isRecord(activePatch) && Object.hasOwn(activePatch, 'activeId'))) {
-    c.populating.delete(id);
-    if (supersedesArrival) activeSelectionWrites.set(node.lifecycle, {});
+    writePopulating(c, id, false);
+    if (supersedesArrival) writeIdentity(c, activeSelectionWrites, node.lifecycle, {});
   }
   // Hosts may recompute config without changing its value.
   if (sameConfig(next, from)) return undefined;
   const installation = containerInstallations.get(node.lifecycle);
   const selection = activeChanged ? {} : undefined;
-  if (selection) selections.set(node.lifecycle, selection);
+  if (selection) writeIdentity(c, selections, node.lifecycle, selection);
   const reportPending = stageContainerReplacement(c, id, (cap) => ({ ...cap, config: next }));
   return () => {
     const live = c.nodes.get(id);
@@ -168,8 +169,8 @@ function stageContainerConfig(
 
 export function markPopulating(c: StoreCore, id: NodeId): void {
   // Earlier-queued microtasks can still register children before this build window clears.
-  if (c.populating.size === 0) queueMicrotask(() => c.populating.clear());
-  c.populating.add(id);
+  if (c.populating.size === 0) queueMicrotask(() => clearPopulating(c));
+  writePopulating(c, id, true);
 }
 
 /** Whether observers left the arrival's stack installation and selection alone. */
@@ -322,8 +323,8 @@ export function setStrategy(
   if (from === strategyId) return;
   const priorState = node.container.state;
   const installation = containerInstallations.get(node.lifecycle);
-  strategyInstallations.set(node.lifecycle, {});
-  c.nodes.set(id, {
+  writeIdentity(c, strategyInstallations, node.lifecycle, {});
+  writeNode(c, id, {
     ...node,
     container: { ...node.container, strategyId, state: undefined },
   });
@@ -359,7 +360,7 @@ export function ensureContainer(
   if (node.container) return;
   assertStructuralChange(c, 'ensureContainer');
   assertUnlocked(c, id, 'arrange', 'ensureContainer', opts);
-  c.nodes.set(id, {
+  writeNode(c, id, {
     ...node,
     container: { strategyId, config, childOrder: [], allowsPinning: true },
   });
@@ -390,9 +391,9 @@ export function removeContainer(c: StoreCore, id: NodeId, opts?: MutateOptions):
   const to = resolveLock(next, from);
   if (Object.keys(to).length > 0) next.lock = to;
   else delete next.lock;
-  c.nodes.set(id, next);
-  containerInstallations.set(node.lifecycle, {});
-  c.populating.delete(id);
+  writeNode(c, id, next);
+  writeIdentity(c, containerInstallations, node.lifecycle, {});
+  writePopulating(c, id, false);
   const reportPending = c.publisher.stageDirty(id, { bypass: true });
   c.store.events.emit('container.removed', { id, strategyId });
   const live = c.nodes.get(id);
@@ -466,7 +467,7 @@ export function setAllowsPinning(
     event,
     lifecycle: c.nodes.get(event.id)?.lifecycle,
   }));
-  c.nodes.set(id, { ...node, container: { ...node.container, allowsPinning: allows } });
+  writeNode(c, id, { ...node, container: { ...node.container, allowsPinning: allows } });
   const affected = [id, ...cleared.map((event) => event.id)];
   const reportPending = affected.map((childId) => c.publisher.stageDirty(childId));
   if (cleared.length > 0) c.publisher.joinStructuralChanges(affected);

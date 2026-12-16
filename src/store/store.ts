@@ -10,7 +10,6 @@ import type { SplitInput } from '../split-types.js';
 import {
   ASSERT_STRUCTURAL_CHANGE,
   ORDER_GRAFT_ROOT,
-  PENDING_TURN,
   RESTORE_REPLACEMENT_SLOT,
 } from '../store-structure.js';
 import {
@@ -22,6 +21,7 @@ import {
 import * as container from './container.js';
 import {
   assertStructuralChange,
+  keepCore,
   runStoreCallback,
   runStructuralChange,
   type StoreCore,
@@ -40,6 +40,7 @@ import * as pins from './pins.js';
 import * as reads from './reads.js';
 import * as turn from './turn.js';
 import { restoreWrappedSlot, type SplitWrapOptions, splitInto, stackNodes } from './wrap.js';
+import { Journal, NodeRanks } from './write.js';
 
 /**
  * Store — the unified-node-model store.
@@ -74,10 +75,13 @@ export class Store {
     this.navigationPolicy = options.navigationPolicy ?? options.resolveNavigation;
     this.collapsePolicy = options.collapsePolicy;
     const nodes = new Map<NodeId, Node>();
+    const ranks = new NodeRanks();
     const subscribers = new Set<() => void>();
     const c: StoreCore = {
       store: this,
       nodes,
+      ranks,
+      journal: new Journal(() => ranks.settle(nodes)),
       rootIds: [],
       focusedId: null,
       focusNotifications: null,
@@ -122,6 +126,7 @@ export class Store {
       pinnedIndexOf: (id) => this.getPinnedIndex(id),
     };
     this.#c = c;
+    keepCore(this, c);
     this.events = new StoreEmitter(c);
   }
 
@@ -266,10 +271,6 @@ export class Store {
 
   [ASSERT_STRUCTURAL_CHANGE](operation: string): void {
     assertStructuralChange(this.#c, operation);
-  }
-
-  [PENDING_TURN](id: NodeId): Readonly<turn.PendingTurn> | undefined {
-    return this.#c.turning.get(id);
   }
 
   moveNode(id: NodeId, newParentId: NodeId, at?: number, opts?: MoveOptions): void {

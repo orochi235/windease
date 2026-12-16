@@ -43,6 +43,15 @@ import {
 } from './options.js';
 import { departFrom } from './participants.js';
 import { rehomeKeepsTarget } from './reads.js';
+import {
+  noteMachine,
+  removeNode,
+  writeFocusedId,
+  writeNode,
+  writeRoots,
+  writeSubscription,
+  writeTurn,
+} from './write.js';
 
 const visibleLifecycleDepartures = new WeakMap<LifecycleCap, NodeId | undefined>();
 
@@ -98,23 +107,24 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
           : rest;
       node = { ...node, membership: { ...node.membership, placement } };
     }
-    c.nodes.set(node.id, node);
-    c.nodes.set(parent.id, {
+    writeNode(c, node.id, node);
+    writeNode(c, parent.id, {
       ...parent,
       container: { ...parent.container, childOrder: [...parent.container.childOrder, node.id] },
     });
   } else {
-    c.nodes.set(node.id, node);
-    c.rootIds = [...c.rootIds, node.id];
+    writeNode(c, node.id, node);
+    writeRoots(c, [...c.rootIds, node.id]);
   }
   if (node.container) markPopulating(c, node.id);
   const { id, lifecycle, focus } = node;
   const offLifecycle = observeTransitions(lifecycle, (to, from) => {
+    noteMachine(c, lifecycle, from);
     const live = c.nodes.get(id);
     if (live?.lifecycle !== lifecycle) return;
-    c.nodes.set(id, { ...live });
+    writeNode(c, id, { ...live });
     const reportPending = c.publisher.stageDirty(id, { machine: 'lifecycle' });
-    if (to === 'destroyed') c.turning.delete(id);
+    if (to === 'destroyed') writeTurn(c, id, undefined);
     const parentId = live.membership?.parentId;
     const oldParent =
       (to === 'hidden' || to === 'destroyed') && parentId !== undefined
@@ -162,7 +172,7 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
   const offFocus = focus && observeFocus(c, id, focus);
   const transit = node.membership?.transit;
   const offTransit = transit && observeTransit(c, id, transit);
-  c.lifecycleSubscriptions.set(id, () => {
+  writeSubscription(c, id, () => {
     offLifecycle();
     offFocus?.();
     offTransit?.();
@@ -474,21 +484,25 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
     }
   } else {
     const idx = c.rootIds.indexOf(id);
-    if (idx >= 0) c.rootIds = [...c.rootIds.slice(0, idx), ...c.rootIds.slice(idx + 1)];
+    if (idx >= 0) writeRoots(c, [...c.rootIds.slice(0, idx), ...c.rootIds.slice(idx + 1)]);
   }
-  if (c.turning.delete(id)) trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
-  if (c.focusedId === id) c.focusedId = null;
+  if (c.turning.has(id)) {
+    writeTurn(c, id, undefined);
+    trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
+  }
+  if (c.focusedId === id) writeFocusedId(c, null);
   // Release observers still read the departing node and its former membership.
   runStoreCallback(c, () => node.lifecycle.send('destroy'));
   c.lifecycleSubscriptions.get(id)?.();
-  c.lifecycleSubscriptions.delete(id);
-  c.nodes.delete(id);
+  writeSubscription(c, id, undefined);
+  removeNode(c, id);
   const reportRemoval = c.publisher.stageDirty(id, { bypass: true });
   if (membership) c.publisher.joinStructuralChanges([id, membership.parentId]);
   c.publisher.markGlobalsDirty();
   forgetFocus(c, membership?.parentId, id);
   if (node.focus?.state === 'focused') {
     const focus = node.focus;
+    noteMachine(c, focus);
     if (runStoreCallback(c, () => focus.send('blur'))) {
       c.store.events.emit('node.transitioned', {
         id,

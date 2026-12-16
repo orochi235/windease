@@ -1,12 +1,13 @@
 import type { NodeId } from '../../node.js';
 import type { StoreCore } from '../core.js';
 import { emitReordered } from '../events.js';
+import { writeNode } from '../write.js';
 
 /** Write order before publishing it, so dependent memberships and pins can follow. */
 export function stageChildOrder(c: StoreCore, parentId: NodeId, childOrder: NodeId[]): () => void {
   const node = c.nodes.get(parentId);
   if (!node?.container) return () => {};
-  c.nodes.set(parentId, { ...node, container: { ...node.container, childOrder } });
+  writeNode(c, parentId, { ...node, container: { ...node.container, childOrder } });
   return c.publisher.stageDirty(parentId, { bypass: true });
 }
 
