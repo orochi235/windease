@@ -171,7 +171,7 @@ export function dispatchGrid({
       const edge = limits.settled(item, axis, span);
       if (edge === undefined) continue;
       const near = Math.abs(target - edge);
-      if (near < distance || (near === distance && span > next)) {
+      if (near < distance || (near === distance && span < next)) {
         next = span;
         distance = near;
       }

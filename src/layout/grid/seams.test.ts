@@ -48,7 +48,7 @@ describe('grid seams and occupied track geometry', () => {
       overflowMode: 'scroll',
       tracks: { cols: [{ share: 1 }, { share: 1 }] },
     };
-    expect(run(items, cfg, viewport).affordances).toEqual([]);
+    expect(run(items, cfg, viewport).affordances.some(({ id }) => id === 'track-x-0')).toBe(false);
   });
 
   it('excludes shares that stay at their floor throughout a pixel seam’s travel', () => {

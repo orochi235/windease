@@ -71,7 +71,10 @@ function seamAt(
     }
     const width = along.size(changing);
     const min = Math.min(MIN_TRACK, width);
-    const budget = changing < used ? tracks.slice(0, used) : tracks;
+    // An occupied share still depends on the whole track list. For a
+    // pixel-only occupied run the trailing tracks do not set its edge.
+    const occupied = tracks.slice(0, used);
+    const budget = changing < used && !occupied.some(isShare) ? occupied : tracks;
     const pxTotal = budget.reduce(
       (sum, track, index) => sum + (held?.[index] ?? ('px' in track ? track.px : 0)),
       0,
@@ -287,6 +290,8 @@ function extentAt(
 
   const travel = Math.min(reach, Math.abs(target - seam.center));
   const limit = grow >= shrink ? seam.max : seam.min;
+  const projected = seam.now + (limit - seam.now) * (travel / reach);
+  if (!wholePixels && Math.abs(moveAt(projected) - travel) <= 1e-9) return projected;
   let near = seam.now;
   let far = limit;
   while (Math.abs(far - near) > (wholePixels ? 0.25 : 1e-7)) {

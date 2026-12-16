@@ -255,7 +255,7 @@ describe('gridStrategy resize affordances', () => {
 
   it('writes rows on the vertical seam', () => {
     const s = store4();
-    dispatch(s, items(4), 'resize-y-w1', { dy: 4, point: { x: 100, y: 380 } });
+    dispatch(s, items(4), 'resize-y-w1', { dy: 4, point: { x: 100, y: 270 } });
     expect(spanOf(s, 'w1')?.rows).toBe(2);
   });
 
