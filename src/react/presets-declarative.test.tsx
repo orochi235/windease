@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
 import { memo, Suspense, startTransition, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
@@ -603,21 +604,31 @@ describe('declarative presets', () => {
     await waitFor(() => expect(pane?.style.order).toBe('0'));
   });
 
-  it('lays out a keyed list in its new order after the list commits local state', async () => {
+  it('lays out memoized panes in its new order after the list commits local state', async () => {
     const store = new Store();
     const root = asNodeId('locally-reordered');
+    const MemoPane = memo(function MemoPane({ id }: { id: string }) {
+      return (
+        <Panel id={asNodeId(id)}>
+          <input aria-label={id} />
+        </Panel>
+      );
+    });
     function LocalPanels() {
       const [reversed, setReversed] = useState(false);
-      const ids = reversed ? ['b', 'a'] : ['a', 'b'];
+      const [prepended, setPrepended] = useState(false);
+      const middle = reversed ? ['b', 'a'] : ['a', 'b'];
+      const ids = prepended ? ['new', ...middle] : middle;
       return (
         <>
           <button type="button" onClick={() => setReversed((value) => !value)}>
             Reverse panels
           </button>
+          <button type="button" onClick={() => setPrepended(true)}>
+            Prepend panel
+          </button>
           {ids.map((id) => (
-            <Panel key={id} id={asNodeId(id)}>
-              <input aria-label={id} />
-            </Panel>
+            <MemoPane key={id} id={id} />
           ))}
         </>
       );
@@ -653,6 +664,46 @@ describe('declarative presets', () => {
     expect([leftOf('left'), leftOf('b'), leftOf('a'), leftOf('right')]).toEqual(before);
     expect(view.getByRole('textbox', { name: 'a' })).toBe(a);
     expect(a.value).toBe('draft');
+
+    fireEvent.click(view.getByRole('button', { name: 'Prepend panel' }));
+    await waitFor(() => expect(order()).toEqual(['left', 'new', 'b', 'a', 'right']));
+    expect(view.getByRole('textbox', { name: 'a' })).toBe(a);
+  });
+
+  it('leaves sibling order intact across independent updates in the opposite order', async () => {
+    const store = new Store();
+    const root = asNodeId('independent-commits');
+    const update = new Map<string, () => void>();
+    function Pane({ id }: { id: string }) {
+      const [label, setLabel] = useState(id);
+      update.set(id, () => setLabel(id.toUpperCase()));
+      return <Panel id={asNodeId(id)}>{label}</Panel>;
+    }
+    const view = render(
+      <Provider store={store}>
+        <Zone id={root} hints={{ render: 'flow' }}>
+          <Pane id="a" />
+          <Pane id="b" />
+          <button
+            type="button"
+            onClick={() => {
+              flushSync(update.get('b')!);
+              flushSync(update.get('a')!);
+            }}
+          >
+            Update both
+          </button>
+        </Zone>
+      </Provider>,
+    );
+    const reorder = vi.fn();
+    const off = store.events.on('node.reordered', reorder);
+    await act(async () => fireEvent.click(view.getByRole('button', { name: 'Update both' })));
+    expect(view.getByText('A')).toBeDefined();
+    expect(view.getByText('B')).toBeDefined();
+    expect(store.getNodeTruth(root)?.container?.childOrder).toEqual(['a', 'b']);
+    expect(reorder).not.toHaveBeenCalled();
+    off();
   });
 
   it('keeps a flow-only Zone’s pane mounted when it gains a strategy', () => {

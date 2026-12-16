@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, Store } from '../index.js';
 import { type ChromeMap, NodeRenderer, Root } from './NodeRenderer.js';
-import { Provider } from './Provider.js';
+import { Context, Provider } from './Provider.js';
 
 const chrome: ChromeMap = {
   zone: ({ node, children }) => (
@@ -23,6 +23,33 @@ const chrome: ChromeMap = {
     </div>
   ),
 };
+
+it('remounts uncontrolled chrome when a raw provider swaps stores with the same node id', () => {
+  const id = asNodeId('editor');
+  function document(title: string) {
+    const store = new Store();
+    store.registerNode(createNode({ id, meta: { title } }));
+    store.showNode(id);
+    return store;
+  }
+  const first = document('First');
+  const second = document('Second');
+  const tree = (store: Store) => (
+    <Context.Provider value={store}>
+      <NodeRenderer
+        id={id}
+        chrome={({ node }) => <input aria-label="Editor" defaultValue={String(node.meta?.title)} />}
+      />
+    </Context.Provider>
+  );
+  const { getByRole, rerender } = render(tree(first));
+  const before = getByRole<HTMLInputElement>('textbox');
+  before.value = 'old draft';
+  rerender(tree(second));
+  const next = getByRole<HTMLInputElement>('textbox');
+  expect(next).not.toBe(before);
+  expect(next.value).toBe('Second');
+});
 
 describe('Root', () => {
   it('mounts hook-using chrome only while its node is visible', () => {

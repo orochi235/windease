@@ -492,6 +492,34 @@ describe('seam bury — from the keyboard', () => {
     expect(store.getNode(asNodeId('c'))).toBeDefined();
   });
 
+  it('does not confirm a keyboard bury for a replacement with the same id', () => {
+    const { container, seam } = mount(store);
+    const root = asNodeId('root');
+    const victim = asNodeId('b');
+    press(seam, 'ArrowRight', KEYS_TO_ARM);
+    expect(armedPane(container)).toBe(victim);
+
+    act(() => {
+      store.unregisterNode(victim);
+      store.registerNode(
+        createNode({
+          id: victim,
+          kind: 'panel',
+          parentId: root,
+          placement: { size: { w: 80 } },
+          hints: { minSize: { w: 80, h: 0 } },
+        }),
+      );
+      store.showNode(victim);
+      store.reorderInParent(victim, 1);
+      store.flushNow();
+    });
+    expect(Number(seam.getAttribute('aria-valuenow'))).toBe(320);
+    press(seam, 'Enter');
+    expect(store.getNodeTruth(victim)?.lifecycle.state).toBe('visible');
+    expect(armedPane(container)).toBeNull();
+  });
+
   it('disarms when a lower floor gives the armed gutter room to move', () => {
     const { container, seam } = mount(store);
     seam.focus();

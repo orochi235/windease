@@ -1,6 +1,6 @@
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, gridStrategy, Store } from '../index.js';
+import { asNodeId, createNode, gridStrategy, Store, stripStrategy } from '../index.js';
 import { AffordanceLayer } from './affordances.js';
 import { Container } from './Container.js';
 import { Provider } from './Provider.js';
@@ -79,6 +79,56 @@ describe('grid gutters in the React layer', () => {
     fireEvent.pointerMove(hit, { pointerId: 1, clientX: 100, clientY: 30 });
     fireEvent.pointerUp(hit, { pointerId: 1, clientX: 100, clientY: 30 });
     expect(config()).toMatchObject({ tracks: { cols: [80, 80] } });
+  });
+
+  it('does not continue a held strip seam as a grid span resize', () => {
+    const store = makeStore();
+    store.setStrategy(Z, 'strip');
+    store.updateContainerConfig(Z, { axis: 'x', cols: 2, fill: true });
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider
+          strategies={{ grid: gridStrategy, strip: stripStrategy } as never}
+        >
+          <Container parentId={Z} chrome={{}} viewport={{ w: 400, h: 400 }} affordances />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const handle = gutterX(container);
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 100, clientY: 10 });
+    act(() => {
+      store.setStrategy(Z, 'grid');
+      store.flushNow();
+    });
+    expect(gutterX(container)).toBe(handle);
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 350, clientY: 10 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 350, clientY: 10 });
+    expect(spanOf(store, 'w1')).toBeUndefined();
+  });
+
+  it('holds the grid track settle transition off through a final release write', () => {
+    const store = makeStore();
+    store.updateContainerConfig(Z, { cols: 2, tracks: { cols: [100, 100] }, justify: 'end' });
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ grid: gridStrategy as never }}>
+          <Container
+            parentId={Z}
+            chrome={() => <span>Pane</span>}
+            viewport={{ w: 400, h: 400 }}
+            affordances
+          />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const handle = container.querySelector<HTMLElement>('[data-affordance-hit="track-x-0"]')!;
+    const pane = container.querySelector<HTMLElement>('[data-node="w1"]')!;
+    handle.getBoundingClientRect = () => DOMRect.fromRect({ x: 294, width: 12, height: 400 });
+    expect(pane.style.transition).toContain('left');
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 300, clientY: 30 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 320, clientY: 30 });
+    expect(store.getContainerView(Z)?.config).toMatchObject({ tracks: { cols: [100, 80] } });
+    expect(pane.style.transition).toBe('');
   });
 
   it('exposes one keyboard stop for the visual pieces of a tracked divider', () => {
