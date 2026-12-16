@@ -4,6 +4,7 @@ import { ContainerHost } from '../container-host/index.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import type { StoreOptions } from '../throttle/index.js';
 import { watchStoreChanges } from './changes.js';
 import { tapStoreEmissions } from './events.js';
@@ -121,6 +122,19 @@ describe('committing', () => {
     expect(store.getPending(A)?.dwellMs).toBe(0);
     store.hideNode(B);
     expect(store.getPending(B)?.dwellMs).toBe(100);
+  });
+
+  it('publishes a new root with the first child it was given', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10, stagger: { batch: 1, ms: 5 } }, clock });
+    store.registerNode(
+      createNode({ kind: 'zone', id: Z, container: { strategyId: 'strip', config: {} } }),
+    );
+    for (const id of [A, B]) store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+    clock.advance(10);
+    expect([...store.nodes.keys()]).toEqual([Z, A]);
+    clock.advance(5);
+    expect([...store.nodes.keys()]).toEqual([Z, A, B]);
   });
 
   it('counts a transaction once for each node it changed', () => {

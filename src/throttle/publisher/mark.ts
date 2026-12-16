@@ -151,9 +151,9 @@ export function commitChanges(
   }
   for (const { ids, registers } of links) {
     if (registers !== undefined) s.registrationOrder?.set(registers, s.nextRegistration++);
+    if (ids.length < 2) continue;
     // Later children in a burst can stagger once this parent order publishes.
-    const parent = registers === undefined ? undefined : ids[1];
-    if (parent === undefined || !s.dirty?.get(parent)?.group) joinStructuralChanges(s, ids);
+    if (registers === undefined || !s.dirty?.get(ids[1]!)?.group) joinStructuralChanges(s, ids);
   }
   if (globals) markGlobalsDirty(s);
   else schedule(s);
