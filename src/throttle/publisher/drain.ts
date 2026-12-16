@@ -62,9 +62,19 @@ export function reset(s: PublisherState): void {
   const dirty = s.dirty;
   const published = s.publishedNodes;
   if (dirty && published) {
-    for (const [id, entry] of [...dirty]) {
+    const snapshot = new Map(dirty);
+    // Keep registrations made by observers on their ordinary notify window.
+    // Existing records changed by those observers can be linked to the drain.
+    for (const [id, entry] of snapshot) {
       while (dirty.get(id) === entry) {
-        const group = linkedEntries(s, id, entry, dirty, true);
+        const group = linkedEntries(
+          s,
+          id,
+          entry,
+          dirty,
+          true,
+          (key, member) => snapshot.get(key) === member || published.has(key),
+        );
         const unannounced = group.find(([, member]) => !member.pendingAnnounced);
         if (unannounced) emitPending(s, unannounced[1]);
         else {

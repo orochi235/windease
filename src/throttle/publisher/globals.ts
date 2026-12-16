@@ -13,12 +13,19 @@ export function linkedEntries(
   entry: DirtyEntry,
   dirty: ReadonlyMap<NodeId, DirtyEntry>,
   includeParents = false,
+  include?: (id: NodeId, entry: DirtyEntry) => boolean,
 ): [NodeId, DirtyEntry][] {
   const linked: [NodeId, DirtyEntry][] = [[id, entry]];
   const seen = new Set([id]);
   const expanded = new Set<Set<DirtyEntry>>();
   const add = (key: NodeId | undefined, member: DirtyEntry | undefined) => {
-    if (key === undefined || member === undefined || seen.has(key)) return;
+    if (
+      key === undefined ||
+      member === undefined ||
+      seen.has(key) ||
+      include?.(key, member) === false
+    )
+      return;
     seen.add(key);
     linked.push([key, member]);
   };
