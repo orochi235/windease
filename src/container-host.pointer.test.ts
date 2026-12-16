@@ -74,8 +74,8 @@ describe('ContainerHost pointer input', () => {
     const win = Object.assign(new EventTarget(), {
       HTMLElement: EventTarget,
       getComputedStyle: () => ({
-        width: '200px',
-        height: '100px',
+        width: '',
+        height: '',
         scale: `${scale} 1`,
       }),
       requestAnimationFrame: (cb: FrameRequestCallback) => {

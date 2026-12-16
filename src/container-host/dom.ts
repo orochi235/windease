@@ -153,12 +153,13 @@ export function observeNatural(
   const previousRelease = s.naturalReleases.get(key);
   previousRelease?.();
   const owner: NaturalTarget = { key, chrome };
+  let observed = false;
   const release = () => {
     owner.disconnectChrome?.();
     owner.disconnectContent?.();
     if (dom.naturalTargets.get(el) === owner) {
       dom.naturalTargets.delete(el);
-      dom.naturalObserver?.unobserve(el);
+      if (observed) dom.naturalObserver?.unobserve(el);
     }
   };
   const owns = () => dom.naturalTargets.get(el) === owner && s.naturalReleases.get(key) === release;
@@ -217,6 +218,7 @@ export function observeNatural(
       el.removeEventListener?.('load', remeasure, true);
     };
   }
+  observed = true;
   dom.naturalObserver?.observe(el);
   return () => {
     if (s.naturalReleases.get(key) === release) forgetNatural(s, key);
