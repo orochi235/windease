@@ -2,6 +2,8 @@ import {
   createContext,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  type RefObject,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -24,6 +26,7 @@ import {
 import { DragContext } from '../dnd/DragProvider.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
+import { useElementBinding } from '../useContainerLayout.js';
 import {
   activeElementFor,
   closestInComposedTree,
@@ -39,6 +42,7 @@ interface FocusBinding {
   /** True while the adapter is writing DOM focus from model focus; the
    *  `focusin` this causes must be ignored or the two directions oscillate. */
   applying: { current: boolean };
+  observeScope: (element: Element) => () => void;
   /**
    * Who carries `tabIndex 0` when model focus is absent or outside the
    * visible subtree.
@@ -65,6 +69,14 @@ export function useFocusBinding(): FocusBinding | null {
   return useContext(FocusBindingContext);
 }
 
+/** Observe focus transitions local to the open shadow root containing a pane. */
+export function usePaneFocusScope(
+  wrapper: RefObject<Element | null>,
+  binding: FocusBinding | null,
+): void {
+  useElementBinding(wrapper, binding?.observeScope ?? null);
+}
+
 export interface FocusProviderProps {
   children: ReactNode;
   /**
@@ -89,7 +101,31 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [entryId, setEntryId] = useState<NodeId | null | undefined>(undefined);
   const [spoken, setSpoken] = useState<{ text: string; seq: number } | null>(null);
-  const binding = useMemo<FocusBinding>(() => ({ applying, entryId }), [entryId]);
+  const scopeCounts = useRef(new Map<ShadowRoot, number>());
+  const observeShadow = useRef<((root: ShadowRoot, observe: boolean) => void) | null>(null);
+  const onWrapperMount = useRef<(() => void) | null>(null);
+  const observeScope = useCallback((element: Element) => {
+    const scope = element.getRootNode();
+    queueMicrotask(() => onWrapperMount.current?.());
+    if (!('host' in scope) || (scope as ShadowRoot).mode !== 'open') return () => {};
+    const shadow = scope as ShadowRoot;
+    const count = scopeCounts.current.get(shadow) ?? 0;
+    scopeCounts.current.set(shadow, count + 1);
+    if (count === 0) observeShadow.current?.(shadow, true);
+    return () => {
+      const count = scopeCounts.current.get(shadow) ?? 0;
+      if (count <= 1) {
+        scopeCounts.current.delete(shadow);
+        observeShadow.current?.(shadow, false);
+      } else {
+        scopeCounts.current.set(shadow, count - 1);
+      }
+    };
+  }, []);
+  const binding = useMemo<FocusBinding>(
+    () => ({ applying, entryId, observeScope }),
+    [entryId, observeScope],
+  );
 
   const adapter = useMemo(
     () =>
@@ -102,21 +138,6 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       }),
     [store],
   );
-
-  useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    const focusFrom = (initial: Element | null) => {
-      if (applying.current) return;
-      if (closestInComposedTree(initial, WITHHELD_ROOT)) return;
-      const id = focusOwner(el, initial, (candidate) => store.canFocus(candidate));
-      if (id !== null && store.focusedIdTruth !== id && isFocusable(store, id)) store.focusNode(id);
-    };
-    const onFocusIn = (event: FocusEvent) => focusFrom(event.composedPath()[0] as Element | null);
-    if (store.focusedIdTruth === null) focusFrom(activeElementFor(el));
-    el.addEventListener('focusin', onFocusIn);
-    return () => el.removeEventListener('focusin', onFocusIn);
-  }, [store]);
 
   const lastFocused = useRef<NodeId | null>(null);
   const caretOurs = useRef(false);
@@ -152,9 +173,15 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         presentation.current = null;
       }
     };
+    const focusFrom = (initial: Element | null) => {
+      if (applying.current || closestInComposedTree(initial, WITHHELD_ROOT)) return;
+      const id = focusOwner(el, initial, (candidate) => store.canFocus(candidate));
+      if (id !== null && store.focusedIdTruth !== id && isFocusable(store, id)) store.focusNode(id);
+    };
     const onIn = (event?: FocusEvent) => {
       const target = (event?.composedPath()[0] as Element | null) ?? activeElementFor(el);
       if (!inFocusScope(el, target)) return;
+      if (event || store.focusedIdTruth === null) focusFrom(target);
       caretOurs.current = focusOwner(el, target, (id) => store.canFocus(id)) !== null;
       pendingBlur.current = null;
       aimedOutside.current = false;
@@ -193,7 +220,22 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (inFocusScope(el, activeElementFor(el))) onIn();
     el.addEventListener('focusin', onIn);
     el.addEventListener('focusout', onOut);
+    const providerScope = el.getRootNode();
+    const observe = (scope: ShadowRoot, enable: boolean) => {
+      if (scope === providerScope) return;
+      if (enable) {
+        scope.addEventListener('focusin', onIn);
+        scope.addEventListener('focusout', onOut);
+      } else {
+        scope.removeEventListener('focusin', onIn);
+        scope.removeEventListener('focusout', onOut);
+      }
+    };
+    observeShadow.current = observe;
+    for (const scope of scopeCounts.current.keys()) observe(scope, true);
     return () => {
+      observeShadow.current = null;
+      for (const scope of scopeCounts.current.keys()) observe(scope, false);
       el.ownerDocument.removeEventListener('pointerdown', onPointerDown, true);
       el.removeEventListener('focusin', onIn);
       el.removeEventListener('focusout', onOut);
@@ -232,20 +274,21 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     });
   }, [store, adapter]);
 
-  // A moved or replaced node remounts after React commits, not when the store
-  // notifies, so the present above can run against a wrapper that is not there
-  // yet. Presenting again post-commit is what restores the caret; `present`
-  // no-ops when it is already in the right place.
-  useEffect(() => {
-    if (presentSeq === 0) return;
+  // A moved or replaced node can mount after the store publishes. Keep the
+  // request until its wrapper is available or focus has moved somewhere else.
+  const presentPending = useCallback(() => {
     const request = presentation.current;
-    presentation.current = null;
-    if (request?.store !== store || store.focusedId !== request.id) return;
-    if (rootRef.current && inFocusScope(rootRef.current, pendingBlur.current)) {
-      return;
-    }
+    const root = rootRef.current;
+    if (request?.store !== store || store.focusedId !== request.id || !root) return;
+    if (inFocusScope(root, pendingBlur.current) || !visibleFocusWrapper(root, request.id)) return;
     adapter.present(request.id);
-  }, [presentSeq, store, adapter]);
+    if (focusOwner(root, activeElementFor(root), (id) => store.canFocus(id)) === request.id) {
+      presentation.current = null;
+    }
+  }, [store, adapter]);
+  useEffect(() => {
+    if (presentSeq !== 0) presentPending();
+  }, [presentSeq, presentPending]);
 
   const rects = useGeometrySource();
   const geometry = useMemo(
@@ -284,12 +327,17 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     };
     recompute();
     const offStore = store.subscribe(recompute);
-    const offGeometry = registry?.subscribe(recompute);
+    const onMount = () => {
+      recompute();
+      presentPending();
+    };
+    onWrapperMount.current = onMount;
+    const offGeometry = registry?.subscribe(onMount);
     const Observer = root.ownerDocument.defaultView?.MutationObserver;
     const observer =
       Observer &&
       new Observer(() => {
-        recompute();
+        onMount();
         const id = store.focusedId;
         const active = activeElementFor(root);
         if (
@@ -309,11 +357,12 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       attributeFilter: ['data-node', 'data-workspace-state', 'class', 'style', 'hidden'],
     });
     return () => {
+      onWrapperMount.current = null;
       offStore();
       offGeometry?.();
       observer?.disconnect();
     };
-  }, [store, geometry, registry, adapter]);
+  }, [store, geometry, registry, adapter, presentPending]);
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
