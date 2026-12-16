@@ -281,6 +281,10 @@ function extentAt(
   wholePixels: boolean,
 ): number {
   if (Math.abs(target - seam.center) <= 1e-6) return seam.now;
+  if (!wholePixels) {
+    const direct = clampTrack(seam, seam.now + target - seam.center);
+    if (Math.abs(centerAt(direct) - target) <= 1e-9) return direct;
+  }
   const direction = Math.sign(target - seam.center);
   const moveAt = (size: number) => (centerAt(size) - seam.center) * direction;
   const shrink = moveAt(seam.min);

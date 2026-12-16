@@ -78,7 +78,7 @@ describe('gridStrategy resize affordances', () => {
         items: panes,
       });
     expect(request(26)).toBeUndefined();
-    expect(request(30)).toEqual([{ id: 'w2', patch: { span: { cols: 2 } } }]);
+    expect(request(31)).toEqual([{ id: 'w2', patch: { span: { cols: 2 } } }]);
   });
 
   it('lets a span add a column while preserving every pane in one row', () => {
