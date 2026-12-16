@@ -310,6 +310,49 @@ describe('<Workspace>', () => {
     expect(second.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 210 });
   });
 
+  it('lets a custom renderer veto a live workspace drag sample', () => {
+    const store = build();
+    const permits = vi.fn(() => false);
+    stubRects();
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace
+          seams={SEAMS}
+          affordances={({ affordance, dispatch }) => (
+            <button
+              type="button"
+              onClick={() => {
+                dispatch(
+                  { affordanceId: affordance.id, kind: 'drag', payload: { dx: 10 } },
+                  undefined,
+                  undefined,
+                  permits,
+                );
+              }}
+            >
+              Move seam
+            </button>
+          )}
+        >
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    const button = getByRole('button', { name: 'Move seam' });
+    fireEvent.click(button);
+    expect(permits).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'resize-x',
+        bounds: expect.objectContaining({ valueNow: 200 }),
+      }),
+    );
+    expect(store.getNodeTruth(SIDE)?.hints?.size).toBeUndefined();
+    permits.mockReturnValue(true);
+    fireEvent.click(button);
+    expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 210 });
+  });
+
   it('keeps the seam beside a viewport-fixed root that escapes an overflow frame', () => {
     const store = build();
     stubRects({ ...FRAME, w: 100 });
@@ -888,6 +931,46 @@ describe('<Workspace>', () => {
     expect(replacement.getAttribute('data-reveal-armed')).toBeNull();
     fireEvent.pointerUp(document.body, { pointerId: 1, clientX: 50 });
     expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
+  });
+
+  it('focuses a revealed pane nested in a workspace without a FocusProvider', () => {
+    const store = build();
+    const child = asNodeId('nested-pane');
+    const sibling = asNodeId('nested-sibling');
+    store.updateContainerConfig(MAIN, {
+      axis: 'x',
+      fill: true,
+      resizeMode: 'neighbor',
+      overshoot: 'hide',
+    });
+    for (const id of [child, sibling]) {
+      store.registerNode(createNode({ id, parentId: MAIN, focus: true }));
+      store.showNode(id);
+    }
+    store.hideNode(child);
+    stubRects();
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Workspace>
+            <WorkspaceRoot id={MAIN}>
+              <Container
+                parentId={MAIN}
+                viewport={{ w: 400, h: 100 }}
+                chrome={() => null}
+                affordances
+              />
+            </WorkspaceRoot>
+          </Workspace>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const handle = container.querySelector<HTMLElement>(
+      '[data-affordance-hit="reveal-x-nested-pane"]',
+    )!;
+    fireEvent.keyDown(handle, { key: 'Enter' });
+    expect(store.getNodeTruth(child)?.lifecycle.state).toBe('visible');
+    expect(store.focusedIdTruth).toBe(child);
   });
 
   it('focuses the root revealed into an open shadow tree without a FocusProvider', async () => {

@@ -93,7 +93,7 @@ export function closestInComposedTree(element: Element | null, selector: string)
 
 export const WITHHELD_ROOT = '[data-workspace-state="hidden"], [data-workspace-state="withheld"]';
 
-export function isVisibleFocusTarget(wrapper: HTMLElement | null): wrapper is HTMLElement {
+export function isVisibleFocusTarget<T extends Element>(wrapper: T | null): wrapper is T {
   if (!wrapper || closestInComposedTree(wrapper, WITHHELD_ROOT)) return false;
   const view = wrapper.ownerDocument.defaultView;
   const visibility = view?.getComputedStyle(wrapper).visibility;

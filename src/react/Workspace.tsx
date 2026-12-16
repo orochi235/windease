@@ -14,7 +14,6 @@ import {
 import {
   arrangeWorkspace,
   dispatchWorkspaceSeam,
-  type LayoutEvent,
   type NodeId,
   type Rect,
   type Size,
@@ -40,6 +39,7 @@ import { GeometryConcealed } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
 import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
+import type { ContainerLayout } from './useContainerLayout.js';
 
 type Register = (id: NodeId, el: HTMLElement | null) => void;
 type ZoomFrame = { id: NodeId; x: number; y: number; w: number; h: number };
@@ -591,10 +591,11 @@ export function Workspace({
     return () => ro.disconnect();
   }, [els, remeasure, zoomId]);
 
-  const dispatch = useCallback(
-    (event: LayoutEvent, written?: Set<NodeId>) => {
-      if (latest.current.store === owner.store)
-        dispatchWorkspaceSeam(latest.current, event, written);
+  const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
+    (event, written, _held, permits) => {
+      if (latest.current.store === owner.store) {
+        dispatchWorkspaceSeam(latest.current, event, written, permits);
+      }
     },
     [owner],
   );

@@ -69,8 +69,9 @@ function revealAndFocus(
   const view = doc.defaultView;
   // Showing the pane can synchronously remove its reveal control.
   const binding = closestInComposedTree(button, '.windease-focus-root') as HTMLElement | null;
-  const workspace = closestInComposedTree(button, '.windease-workspace') as HTMLElement | null;
-  const scope = binding ?? workspace;
+  const workspaceScope = closestInComposedTree(button, '.windease-workspace') as HTMLElement | null;
+  const workspace = store.getNodeTruth(id)?.membership === undefined ? workspaceScope : null;
+  const scope = binding ?? workspaceScope;
   show();
   if (
     store.getNodeTruth(id)?.lifecycle.state !== 'visible' ||
@@ -375,7 +376,7 @@ export function RevealHandle({
     (e: ReactKeyboardEvent<HTMLButtonElement>) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      revealWithKeyboard(e.currentTarget);
+      if (!press.current) revealWithKeyboard(e.currentTarget);
     },
     [revealWithKeyboard],
   );

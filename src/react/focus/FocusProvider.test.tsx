@@ -287,6 +287,65 @@ it('observes a flow pane mounted later without changing Store membership', async
   }
 });
 
+it('keeps visible flow geometry when a second rendering of the same panes is hidden', async () => {
+  const store = makeStore();
+  let registry!: ReturnType<typeof useGeometryRegistry>;
+  function Capture() {
+    registry = useGeometryRegistry();
+    return null;
+  }
+  vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this.closest('[data-hidden-view]')) return new DOMRect();
+    return new DOMRect(60, 25, 40, 20);
+  });
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <Capture />
+        <FlowGeometryFixture>
+          <div data-node="b" />
+        </FlowGeometryFixture>
+        <div data-hidden-view="" style={{ display: 'none' }}>
+          <FlowGeometryFixture>
+            <div data-node="b" />
+          </FlowGeometryFixture>
+        </div>
+      </GeometryProvider>
+    </Provider>,
+  );
+  await act(async () => registry?.refreshFlowGeometry());
+  expect(registry?.rects.get('b')).toMatchObject({ x: 60, w: 40, h: 20 });
+});
+
+it('publishes positions changed by a viewport resize without any Store or React update', () => {
+  const store = makeStore();
+  let registry!: ReturnType<typeof useGeometryRegistry>;
+  let position = 60;
+  function Capture() {
+    registry = useGeometryRegistry();
+    return null;
+  }
+  vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(
+    () => new DOMRect(position, 20, 40, 20),
+  );
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <Capture />
+        <FlowGeometryFixture>
+          <div data-node="b" />
+        </FlowGeometryFixture>
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(registry?.rects.get('b')?.x).toBe(60);
+  position = 110;
+  act(() => window.dispatchEvent(new Event('resize')));
+  expect(registry?.rects.get('b')?.x).toBe(110);
+});
+
 /** Moving a node reparents its wrapper, which unmounts and remounts it. The
  *  adapter presents from a store subscription, and that runs before React
  *  commits — so the element it looks for may not be there yet. */
