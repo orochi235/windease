@@ -124,6 +124,61 @@
    "at": "2026-12-15T11:36:33.807Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.4747619,
+   "minutes": 2.5716833333333335,
+   "at": "2026-12-16T00:48:25.168Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5804046,
+   "minutes": 3.4913166666666666,
+   "at": "2026-12-16T00:51:55.692Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.5373878999999999,
+   "minutes": 3.0670333333333333,
+   "at": "2026-12-16T00:55:01.293Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.45294370000000006,
+   "minutes": 2.5795000000000003,
+   "at": "2026-12-16T00:57:37.207Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.44241889999999995,
+   "minutes": 2.598183333333333,
+   "at": "2026-12-16T01:00:14.019Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -1099,6 +1154,324 @@
      10
     ]
    }
+  },
+  {
+   "id": "D41",
+   "claim": "A registration listener can cause a duplicate-ID throw partway through graft or hydrate, leaving it half-applied",
+   "where": "src/snapshot/graft.ts:109 (visit)",
+   "severity": "medium",
+   "scenario": "A node.registered listener creates a default child under the arriving root using the ID of a child still queued in the snapshot. Initial validation passes and the root is attached. The later saved child registration throws DuplicateNodeError and leaves the graft partially applied. In-place hydrate has the same sequence after discarding the old tree. The loader needs to account for incoming IDs throughout registration so an ordinary initialization listener cannot cause this partial failure.",
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/store/lifecycle.ts",
+    "src/snapshot/build-node.ts",
+    "src/snapshot/graft.ts"
+   ],
+   "size": "design",
+   "cause": "ID validation ends before synchronous registration callbacks",
+   "confidence": "sure",
+   "recurs": "D35",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "In-place hydrate restores focus onto a replacement node that rejected the saved node",
+   "where": "src/snapshot/deserialize.ts:84 (hydrate)",
+   "severity": "medium",
+   "scenario": "The saved focused node arrives and a node.registered listener unregisters it and installs a different, focus-capable node with the same ID. Hydrate applies the rejected node's saved focus to the replacement and can blur the listener's chosen focus. It should restore focus only to the surviving saved node.",
+   "size": "function",
+   "cause": "focus restoration checks the ID without checking the restored lifecycle",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Migrated nested split groups bypass the saved split's drop and drag-out locks",
+   "where": "src/snapshot/migrate/v5.ts:246 (convert)",
+   "severity": "medium",
+   "scenario": "Save a legacy split with a nested branch containing B and C, and lock dragOut and accept on the split container. Before migration, B and C were direct members of the locked container. After migration, moving B to an outside container succeeds because its immediate parent is the new unlocked strip group. A move into the new group also bypasses the original accept lock.",
+   "size": "function",
+   "cause": "synthetic containers inherit arrange but omit membership permissions",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A container removed and reinstalled during registration still has the rejected container's children loaded",
+   "where": "src/snapshot/build-node.ts:64 (isLiveSnapshotContainer)",
+   "severity": "medium",
+   "scenario": "A node.registered listener replaces an arriving parent's empty saved strip with a grid by calling removeContainer and ensureContainer on the same node. Hydrate and graft load the strip's saved children into the listener's grid because the node's lifecycle object survives both calls. A replacement container should receive the same treatment as a removed container.",
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/snapshot/graft.ts",
+    "src/store/container.ts"
+   ],
+   "size": "function",
+   "cause": "lifecycle identity does not identify a container installation",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Migrated split groups leave out their own gutter when computing the pane's size limits",
+   "where": "src/snapshot/migrate/v5.ts:111 (splitGroupHints)",
+   "severity": "medium",
+   "scenario": "Load a horizontal split with a nested horizontal pair, gutterSize 8, and both nested panes at a 100px minimum. The new group tells its outer strip that 200px is sufficient, although its own strip needs 208px to fit both panes. The outer seam can shrink it to 200px and leave its contents overflowing. The same missing gutter in the upper bound can cap the group before both children reach their saved maximum sizes.",
+   "size": "function",
+   "cause": "parallel group bounds sum pane extents without the inner gap",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "src/snapshot.test.ts"
+   ]
+  },
+  {
+   "id": "D46",
+   "claim": "A mounted pane can inflate a migrated strict split's capacity, so it accepts extra panes",
+   "where": "src/snapshot/migrate/v5.ts:176 (flatten)",
+   "severity": "low",
+   "scenario": "Save a strict split with two visible panes and a third pane registered but still mounted, before its next showNode call. When the split has no initialized state, migration sets maxItems to three even though the old strategy only admitted a pair and the mounted child did not participate in layout. A third visible pane can now be dropped into the row.",
+   "size": "line",
+   "cause": "mounted children are counted as shown when deriving the cap",
+   "confidence": "sure",
+   "recurs": "D17",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A deep tree serializes without error but overflows the stack when it is validated or loaded",
+   "where": "src/snapshot/validate.ts:98 (walk)",
+   "severity": "low",
+   "scenario": "A host represents deeply nested imported groups by registering one container per level, then saves the tree. The serializer walks an explicit stack, and each saved node contains only its immediate links, so neither serialization nor JSON encoding requires deep recursion. Loading the resulting valid file eventually throws RangeError in recursive validation or registration, depending on the runtime stack limit.",
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/snapshot/graft.ts"
+   ],
+   "size": "function",
+   "cause": "recursive walks over an unbounded snapshot hierarchy",
+   "confidence": "likely",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Split migration can turn pinning back on for panes inside a converted branch",
+   "where": "src/snapshot/migrate/v5.ts:254 (migrateToV5)",
+   "severity": "low",
+   "scenario": "A v4 recursive split opts out of pinning with allowsPinning: false. After migration setPinned still refuses panes directly under the strip but accepts panes reparented into a synthetic group. Those panes were subject to the same no-pinning policy before migration.",
+   "size": "line",
+   "cause": "generated groups hardcode allowsPinning",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Loading later snapshot children during hydrate can overwrite the tab that a registration observer selected",
+   "where": "src/snapshot/deserialize.ts:54 (hydrate)",
+   "severity": "medium",
+   "scenario": "Restore a stack with show: 'dropped' and visible saved tabs A and B. An in-place registration listener selects A when A registers, using setActiveChild. That write clears the stack's populating flag. Registering saved tab B then runs the drop-arrival behavior and selects B, overriding the listener's selection even though B is part of the same restore.",
+   "fix": [
+    "src/store/store.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "restoring saved children invokes the same stack activation as ordinary arrivals",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Parsing a legacy snapshot keeps links to destroyed nodes that the old serializer left out, so the restored tree references nodes that do not exist",
+   "where": "src/snapshot/parse.ts:23 (parseSnapshot)",
+   "severity": "low",
+   "scenario": "In v4, destroy a leaf through its public lifecycle machine and save the store. The v4 serializer at 38902093 skips the destroyed node but copies its parent's childOrder verbatim. The current parser passes that old order through, so validateSnapshot rejects the saved workspace with missing-child instead of restoring its surviving panes. The same old serializer can write a missing-root reference when the destroyed node is a root.",
+   "size": "design",
+   "cause": "legacy parsing does not account for the old serializer's stale destroyed-node links",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Validation rejects legacy snapshots for dangling links that the old serializer itself wrote",
+   "where": "src/snapshot/validate.ts:56 (validateSnapshot)",
+   "severity": "medium",
+   "scenario": "A v4 app destroys a child with lifecycle.send('destroy') and saves the store. The old serializer omitted the destroyed record but kept its ID in the parent's childOrder, and the old hydrate walk skipped that missing record. Current hydrate throws missing-child. The same regression applies to a directly destroyed root left in rootIds. The documented legacy read path needs to handle these previously loadable saves.",
+   "fix": [
+    "src/snapshot/parse.ts"
+   ],
+   "size": "function",
+   "cause": "strict link validation applied without legacy link normalization",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Validating a container with many children rescans the same child order over and over, so the cost grows quadratically",
+   "where": "src/snapshot/validate.ts:42 (validateSnapshot)",
+   "severity": "low",
+   "scenario": "Hydrating or grafting a saved gallery with thousands of items under one grid searches the full child order separately for every child. This performs quadratic work on the calling thread. The second validation pass already builds per-container child sets and can support linear validation in both directions.",
+   "size": "function",
+   "cause": "linear child-order search per membership",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Snapshot metadata values that are not JSON-safe change type when the snapshot is saved as documented JSON and read back",
+   "where": "src/snapshot/serialize.ts:49 (serializeNode)",
+   "severity": "low",
+   "scenario": "A caller stores a Date in a panel's free-form meta to track when its document opened. The snapshot keeps a Date when passed directly to deserialize, but the snapshot guide's JSON.stringify and JSON.parse path silently restores a string. Make the JSON-safe restriction explicit and enforce it at the serialization boundary, or give the value a consistent persisted representation.",
+   "fix": [
+    "src/snapshot/types.ts",
+    "src/guide/09-02-snapshot.stories.mdx"
+   ],
+   "size": "design",
+   "cause": "structured cloning accepts values outside the JSON data model",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1190,7 +1563,7 @@
    "changed": false
   }
  ],
- "reviewAt": "4268240484e811dd1b3b17ad52e93eecbb96d41e",
+ "reviewAt": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
  "fixMoves": [
   {
    "run": 176,
@@ -1212,6 +1585,21 @@
    "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "to": "5f76fb389d0dbf61f9d79b3983a3b3414a47d3c0",
    "changed": true
+  },
+  {
+   "run": 205,
+   "after": 10,
+   "from": "4268240484e811dd1b3b17ad52e93eecbb96d41e",
+   "to": "13aa00dc29b51623b19449b4c83694dfaf01e768",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 10,
+   "from": "13aa00dc29b51623b19449b4c83694dfaf01e768",
+   "to": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+   "kept": 1
   }
  ]
 }

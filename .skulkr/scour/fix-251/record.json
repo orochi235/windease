@@ -1,0 +1,452 @@
+{
+ "run": 251,
+ "areas": [
+  {
+   "area": "react.container",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 14,
+   "batches": [
+    {
+     "n": 1,
+     "on": "e6ad616f3bbf40f9088389a48a65f69d789b1dbd",
+     "defects": [
+      {
+       "id": "D102",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D89",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/SplitPreview.tsx",
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D100",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts",
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts",
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts",
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D90",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts",
+        "src/layout/grid/resize.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropTarget.ts"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": false,
+       "files": [
+        "src/react/NodeRenderer.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] (scour): fixed 98c9a844b5 (guided)",
+       "sha": "98c9a844b5"
+      },
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "[D93] (scour): fixed 98c9a844b5 (guided)",
+       "sha": "98c9a844b5"
+      },
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "[D92] (scour): fixed 98c9a844b5 (guided)",
+       "sha": "98c9a844b5"
+      },
+      {
+       "id": "D99",
+       "verdict": "fixed",
+       "line": "[D99] (scour): fixed 98c9a844b5 (guided)",
+       "sha": "98c9a844b5"
+      },
+      {
+       "id": "D89",
+       "verdict": "fixed",
+       "line": "[D89] (scour): fixed 98c9a844b5 (guided)",
+       "sha": "98c9a844b5"
+      },
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "[D94] (scour): fixed 98c9a844b5 (guided)",
+       "sha": "98c9a844b5"
+      },
+      {
+       "id": "D100",
+       "verdict": "fixed",
+       "line": "[D100] (scour): fixed 570584a49e (guided)",
+       "sha": "570584a49e"
+      },
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "[D91] (scour): fixed 570584a49e (guided)",
+       "sha": "570584a49e"
+      },
+      {
+       "id": "D88",
+       "verdict": "fixed",
+       "line": "[D88] (scour): fixed 570584a49e (guided)",
+       "sha": "570584a49e"
+      },
+      {
+       "id": "D97",
+       "verdict": "fixed",
+       "line": "[D97] (scour): fixed 303a95f39c (guided)",
+       "sha": "303a95f39c"
+      },
+      {
+       "id": "D90",
+       "verdict": "fixed",
+       "line": "[D90] (scour): fixed 303a95f39c (guided)",
+       "sha": "303a95f39c"
+      },
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "[D98] (scour): fixed 303a95f39c (guided)",
+       "sha": "303a95f39c"
+      },
+      {
+       "id": "D95",
+       "verdict": "fixed",
+       "line": "[D95] (scour): fixed 98c9a844b5 (guided)",
+       "sha": "98c9a844b5"
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] (scour): fixed 98c9a844b5 (guided)",
+       "sha": "98c9a844b5"
+      }
+     ],
+     "commits": 197,
+     "branch": "scour251-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 190,
+      "testFiles": {
+       "failed": 0,
+       "passed": 239,
+       "total": 239
+      },
+      "tip": "92a9a6395c5c9f926abfe8b48baaf65bcb1c98ea"
+     },
+     "repairs": 0,
+     "costUsd": 0.5368962500000001,
+     "minutes": 56.181733333333334,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "snapshot",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 14,
+   "batches": [
+    {
+     "n": 1,
+     "on": "e6ad616f3bbf40f9088389a48a65f69d789b1dbd",
+     "defects": [
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/deserialize.ts",
+        "src/snapshot/graft.ts",
+        "src/store/container.ts"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/store/store.ts",
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": true,
+       "files": [
+        "src/snapshot/deserialize.ts"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": true,
+       "files": [
+        "src/snapshot/deserialize.ts",
+        "src/store/lifecycle.ts",
+        "src/snapshot/build-node.ts",
+        "src/snapshot/graft.ts"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/deserialize.ts",
+        "src/snapshot/graft.ts"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/migrate/v5.ts"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/migrate/v5.ts"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": true,
+       "files": [
+        "src/snapshot/migrate/v5.ts"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/migrate/v5.ts"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/parse.ts"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/parse.ts"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": true,
+       "files": [
+        "src/snapshot.test.ts"
+       ]
+      },
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/types.ts",
+        "src/guide/09-02-snapshot.stories.mdx"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/validate.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] (scour): fixed 69549bc212 (guided)",
+       "sha": "69549bc212"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] (scour): fixed 69549bc212 (guided)",
+       "sha": "69549bc212"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] (scour): fixed 69549bc212 (guided)",
+       "sha": "69549bc212"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] (scour): fixed 69549bc212 (guided)",
+       "sha": "69549bc212"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] (scour): fixed 69549bc212 (guided)",
+       "sha": "69549bc212"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] (scour): fixed 69549bc212 (guided)",
+       "sha": "69549bc212"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] (scour): fixed 69549bc212 (guided)",
+       "sha": "69549bc212"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] (scour): fixed 69549bc212 (guided)",
+       "sha": "69549bc212"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] (scour): fixed 69549bc212 (guided)",
+       "sha": "69549bc212"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] (scour): fixed 69549bc212 (guided)",
+       "sha": "69549bc212"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] (scour): fixed 69549bc212 (guided)",
+       "sha": "69549bc212"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] (scour): fixed 69549bc212 (guided)",
+       "sha": "69549bc212"
+      },
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "[D53] (scour): fixed 69549bc212 (guided)",
+       "sha": "69549bc212"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] (scour): fixed 69549bc212 (guided)",
+       "sha": "69549bc212"
+      }
+     ],
+     "commits": 197,
+     "branch": "scour251-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 190,
+      "testFiles": {
+       "failed": 0,
+       "passed": 239,
+       "total": 239
+      },
+      "tip": "92a9a6395c5c9f926abfe8b48baaf65bcb1c98ea"
+     },
+     "repairs": 0,
+     "costUsd": 0.5368962500000001,
+     "minutes": 56.187466666666666,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "e6ad616f3bbf40f9088389a48a65f69d789b1dbd",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-16T03:15:41.219Z",
+ "relanded": "2026-12-16T04:11:52.814Z"
+}
