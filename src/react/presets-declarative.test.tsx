@@ -434,6 +434,79 @@ describe('declarative presets', () => {
     expect(store.isLocked(tray, 'arrange')).toBe(false);
   });
 
+  it('adopts a new JSX strategy for a Panel promoted in the store', () => {
+    const store = new Store();
+    const pane = asNodeId('promoted-panel');
+    const tree = (declare: boolean) => (
+      <Provider store={store}>
+        <Zone hints={{ render: 'flow' }}>
+          <Panel
+            id={pane}
+            {...(declare ? { container: { strategyId: 'grid', config: { cols: 2 } } } : {})}
+          />
+        </Zone>
+      </Provider>
+    );
+    const { rerender } = render(tree(false));
+    act(() => {
+      store.ensureContainer(pane, 'strip', { axis: 'x' });
+      store.flushNow();
+    });
+    expect(store.getNodeTruth(pane)?.container?.strategyId).toBe('strip');
+    rerender(tree(true));
+    expect(store.getNodeTruth(pane)?.container).toMatchObject({
+      strategyId: 'grid',
+      config: { cols: 2 },
+    });
+  });
+
+  it('stops the hidden mount transition after a visibility listener removes the pane', () => {
+    const store = new Store();
+    const pane = asNodeId('duplicate');
+    store.events.on('node.transitioned', ({ id, to }) => {
+      if (id === pane && to === 'visible') store.unregisterNode(id);
+    });
+    expect(() =>
+      render(
+        <Provider store={store}>
+          <Zone hints={{ render: 'flow' }}>
+            <Panel id={pane} hidden />
+          </Zone>
+        </Provider>,
+      ),
+    ).not.toThrow();
+    expect(store.getNodeTruth(pane)).toBeUndefined();
+  });
+
+  it('marks an undrawn imperative child of a CSS-flow Panel unavailable to focus', async () => {
+    const store = new Store();
+    const pane = asNodeId('flow-tray');
+    const imperative = asNodeId('missing-chrome');
+    let geometry!: GeometrySource;
+    function Capture() {
+      geometry = useGeometrySource();
+      return null;
+    }
+    render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <Capture />
+          <Zone hints={{ render: 'flow' }}>
+            <Panel id={pane} container={{ strategyId: 'flow' }}>
+              <Panel id={asNodeId('jsx-pane')} />
+            </Panel>
+          </Zone>
+        </GeometryProvider>
+      </Provider>,
+    );
+    act(() => {
+      store.registerNode(createNode({ id: imperative, parentId: pane, focus: true }));
+      store.showNode(imperative);
+      store.flushNow();
+    });
+    await waitFor(() => expect(geometry.isPlaced?.(imperative)).toBe(false));
+  });
+
   it.each(['jsx', 'store'] as const)(
     'waits for grandchildren until a deferred promotion through %s',
     async (through) => {
