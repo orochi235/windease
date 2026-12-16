@@ -20,7 +20,20 @@
   background: #334155;
 }
 
-@media (max-width: 760px) {
+.pages-cell-drop {
+  container-type: inline-size;
+}
+
+.pages-row--cell-drop {
+  max-width: 100%;
+}
+
+.pages-row--cell-drop .pages-inbox {
+  min-height: 0;
+  overflow: auto;
+}
+
+@container (width < 760px) {
   .pages-row--cell-drop {
     flex-direction: column;
     width: 100%;

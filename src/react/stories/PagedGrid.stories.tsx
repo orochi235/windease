@@ -1,7 +1,7 @@
 export default { title: 'Paged grid' };
 
 import type { Story } from '@ladle/react';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import {
   asNodeId,
   createNode,
@@ -54,7 +54,10 @@ function makeBoard(): Store {
     createNode({
       kind: 'zone',
       id: INBOX,
-      container: { strategyId: 'inbox', config: { axis: 'y', gap: 8, padding: 8 } },
+      container: {
+        strategyId: 'inbox',
+        config: { axis: 'y', gap: 8, padding: 8, overflowMode: 'scroll' },
+      },
     }),
   );
   s.showNode(INBOX);
@@ -82,6 +85,7 @@ function makeBoard(): Store {
  *  second, a card lands in the empty cell it is dropped on. */
 export const CellDrop: Story = () => {
   const store = useMemo(() => makeBoard(), []);
+  const inbox = useRef<HTMLElement>(null);
   const chrome: ChromeMap = useMemo(
     () => ({
       card: ({ node }) => (
@@ -99,19 +103,27 @@ export const CellDrop: Story = () => {
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
           <GeometryProvider>
-            <div className="pages-row pages-row--cell-drop">
-              <section className="pages-inbox">
-                <Container parentId={INBOX} chrome={chrome} className="pages-fill" />
-              </section>
-              <section className="pages-desk">
-                <Container
-                  parentId={BOARD}
-                  chrome={chrome}
-                  className="pages-fill"
-                  affordances
-                  overlay={(layout) => <PageDots layout={layout} />}
-                />
-              </section>
+            <div className="pages-cell-drop">
+              <div className="pages-row pages-row--cell-drop">
+                <section
+                  ref={inbox}
+                  className="pages-inbox"
+                  aria-label="Card inbox"
+                  // biome-ignore lint/a11y/noNoninteractiveTabindex: The scrollable inbox supports keyboard scrolling.
+                  tabIndex={0}
+                >
+                  <Container parentId={INBOX} chrome={chrome} scrollRef={inbox} />
+                </section>
+                <section className="pages-desk">
+                  <Container
+                    parentId={BOARD}
+                    chrome={chrome}
+                    className="pages-fill"
+                    affordances
+                    overlay={(layout) => <PageDots layout={layout} />}
+                  />
+                </section>
+              </div>
             </div>
             <p className="pages-hint">
               Page 1 is full, so a card dragged onto it is refused. Switch to page 2 and drop a card
