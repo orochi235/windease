@@ -95,8 +95,8 @@ export const gridStrategy: LayoutStrategy<void, string> = {
           const { cells, cols, rows } = resolveTiling(items, cfg);
           return {
             cells,
-            heldCols: heldTracks(items, cells, 'cols', cols, cfg.gap ?? 0),
-            heldRows: heldTracks(items, cells, 'rows', rows, cfg.gap ?? 0),
+            heldCols: heldTracks(items, cells, 'cols', cols, cfg.gap ?? 0)?.sizes,
+            heldRows: heldTracks(items, cells, 'rows', rows, cfg.gap ?? 0)?.sizes,
           };
         })();
     if (!heldCols && !heldRows) return [...cells.keys()];
@@ -169,6 +169,38 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     if (displace) {
       const priority = items.reduce((highest, item) => Math.max(highest, cellPriority(item)), 0);
       cell.priority = priority + 1;
+      const occupant = items.find((item) => {
+        if (item.id === sourceId) return false;
+        const placed = geom.cells.get(item.id);
+        return (
+          placed &&
+          col >= placed.col &&
+          col < placed.col + placed.cols &&
+          row >= placed.row &&
+          row < placed.row + placed.rows
+        );
+      });
+      const placed = occupant && geom.cells.get(occupant.id);
+      if (occupant && placed) {
+        const stated = explicitCell(occupant);
+        cell.row = stated?.row ?? placed.row;
+        const candidate = source ?? (sourceId === undefined ? undefined : { id: sourceId });
+        if (!candidate) return cell;
+        const landsAtTarget = () => {
+          const projected = projectGridDrop(items, {
+            insertId: candidate.id,
+            insertItem: candidate,
+            cell,
+          });
+          const landed = gridGeometry(projected, container, cfg).cells.get(candidate.id);
+          // Clicking inside a spanning block takes that block's leading row.
+          return landed?.row === placed.row && landed.col === col;
+        };
+        if (landsAtTarget()) return cell;
+        if (!stated) return undefined;
+        cell.before = occupant.id;
+        return landsAtTarget() ? cell : undefined;
+      }
     } else {
       for (const [id, c] of geom.cells) {
         if (id !== sourceId && overlaps(c)) return undefined;

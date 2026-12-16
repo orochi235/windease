@@ -364,6 +364,21 @@ describe('floatingStrategy layer', () => {
     expect(zs(items, ['palette', 'legend', 'main'])).toEqual([2, 1, 0]);
   });
 
+  it('places the first floating pane above the inner resize handles', () => {
+    const strategy = floatingStrategy(stripStrategy);
+    const items = [pane, { id: 'other' }, float('window')];
+    const options = { inner: { axis: 'x', fill: true } };
+    const result = strategy.layout({
+      items,
+      container,
+      state: strategy.initialState(items, options),
+      options,
+    });
+    const seam = result.affordances.find(({ kind }) => kind === 'resize-x');
+    expect(seam?.rect.z).toBe(0);
+    expect(result.placements.get('window')?.z).toBe(2);
+  });
+
   it('keeps child order within the top layer', () => {
     const items = [float('b', { layer: 'top' }), float('a', { layer: 'top' })];
     expect(zs(items, ['b', 'a'])).toEqual([2, 3]);

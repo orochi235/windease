@@ -54,6 +54,8 @@ export interface LayoutCell {
   col: number;
   row: number;
   priority?: number;
+  /** In a compact grid, place this drop immediately before the named child in the same row. */
+  before?: string;
 }
 
 /** A child's placement in one parent, as {@link LayoutItem.placement} carries it. */
@@ -238,6 +240,8 @@ export interface Affordance<TMeta = unknown> {
   rect: Rect;
   /** @internal Position within a band partitioned among coincident resize handles. */
   seamSlice?: { index: number; count: number };
+  /** @internal Displayed edge when different from the edge encoded in a resize id. */
+  hitEdge?: string;
   cursor?: string;
   /**
    * What the gesture does, as a verb: `'move'`, `'minimize'`. A host composes it
@@ -339,8 +343,10 @@ export interface Affordance<TMeta = unknown> {
  * out as if `insertId` were inserted at the cursor (or at `insertIndex` when
  * the host knows the prospective slot). Cursor is in container-relative coords.
  *
- * Strategies that ignore this field still work — the preview just falls back
- * to the real layout.
+ * For a reorder preview, the host passes `layout()` the children already in
+ * the prospective order. Direct callers of `layout()` must also splice the
+ * reorder into `items` before passing the preview. `getDropPreview()`
+ * takes the current children and computes the prospective order.
  */
 export interface LayoutPreview {
   insertId: string;

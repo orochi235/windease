@@ -436,6 +436,8 @@ function pageFloat<TInner>(
         : { placement, state: { ...state, inner: r.state } };
     },
   };
+  const floats = hook.floats?.bind(hook);
+  if (floats) out.floats = (item, options) => floats(item, innerOptions(options, inner));
   const hasImplicitPosition = hook.hasImplicitPosition?.bind(hook);
   if (hasImplicitPosition)
     out.hasImplicitPosition = (item, options) =>

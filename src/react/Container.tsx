@@ -38,7 +38,7 @@ import { DragContext } from './dnd/DragProvider.js';
 import { type DropIntentContext, useDropIntentTarget } from './dnd/useDropIntentTarget.js';
 import { type DropPreviewState, splitPreviewStyle, useDropPreview } from './dnd/useDropPreview.js';
 import { useReorderSources } from './dnd/useReorderSources.js';
-import { useFocusBinding } from './focus/FocusProvider.js';
+import { useFocusBinding, usePaneFocusScope } from './focus/FocusProvider.js';
 import { useFlowGeometry } from './focus/useFlowGeometry.js';
 import { usePublishGeometry } from './focus/usePublishGeometry.js';
 import { useChildren, useFocusedNode, useNode } from './hooks.js';
@@ -414,6 +414,7 @@ function StoreContainer({
     [children, chrome],
   );
   const focusBinding = useFocusBinding();
+  usePaneFocusScope(ref, focusBinding);
   const focusedId = useFocusedNode()?.id ?? null;
   const rovingId = focusBinding?.entryId === undefined ? focusedId : focusBinding.entryId;
   const dragController = useContext(DragContext);

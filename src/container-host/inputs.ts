@@ -79,12 +79,22 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
       a.cell?.col === p.cell?.col &&
       a.cell?.row === p.cell?.row &&
       a.cell?.priority === p.cell?.priority &&
+      a.cell?.before === p.cell?.before &&
       a.split?.ontoId === p.split?.ontoId &&
       a.split?.edge === p.split?.edge &&
       a.split?.axis === p.split?.axis &&
       placementEqual(a.split?.config ?? {}, p.split?.config ?? {}));
   if (same) return;
-  s.preview = p;
+  s.preview = p && {
+    ...p,
+    cursor: { ...p.cursor },
+    ...(p.insertOrder ? { insertOrder: [...p.insertOrder] } : {}),
+    ...(p.insertItem ? { insertItem: { ...p.insertItem } } : {}),
+    ...(p.cell ? { cell: { ...p.cell } } : {}),
+    ...(p.split
+      ? { split: { ...p.split, ...(p.split.config ? { config: { ...p.split.config } } : {}) } }
+      : {}),
+  };
   invalidate(s);
 }
 

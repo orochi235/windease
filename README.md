@@ -2506,9 +2506,16 @@ puts it back. It is stored on the root, so a snapshot carries it. The others
 stay mounted and keep their sizes, they are only out of view, and arrow-key
 navigation does not reach into them. The `zoom` prop names the root instead,
 for a host that keeps that state itself; it wins over the hint, and `null`
-zooms none. The zoomed root fills the workspace even inside a positioned
-wrapper. Workspace measures its padding box and writes the root's position and
-size inline.
+zooms none. Workspace measures its padding box and writes the zoomed root's
+position and size inline. An ancestor with clipped overflow, paint containment,
+or a clip path can still clip the root. To open an overflow frame for its
+direct child while zoomed, apply:
+
+```css
+.frame:has(> [data-workspace-state="zoomed"]) {
+  overflow: visible;
+}
+```
 
 Roots in a workspace are still ordinary roots. Panels drag between them, and
 under a `GeometryProvider` the arrow keys cross from one to the next, as in
@@ -2593,7 +2600,9 @@ widgets that need it.
 
 Arrows only act when the wrapper itself is the event target, so pressing Left
 in a text input moves the caret rather than navigating away mid-word. F6 is
-the escape hatch out of content that swallows the arrows.
+the escape hatch out of content that swallows the arrows. Attach only open
+shadow roots to pane wrappers. Place a component with a closed shadow root
+inside the pane so its editing keys stay with the component.
 
 A custom `GeometrySource` can report `isCollapsed(id)` from the actual
 placement. Return `true` for a held pane, `false` for an open pane, or

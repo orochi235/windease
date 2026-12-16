@@ -20,6 +20,16 @@ const xs = (items: LayoutItem[], options: Record<string, unknown>, w = 400) => {
 /** Four 64px cells and three 8px gaps take 280 of 400px, leaving 120. */
 const DOCK = { cell: { w: 64, h: 48 }, gap: 8, cols: 4 };
 
+it('fills the available width when distributing space between overlapping columns', () => {
+  const result = gridStrategy.layout({
+    items: [{ id: 'one' }, { id: 'two' }],
+    options: { tracks: { cols: [100, 30] }, gap: -60, justify: 'between' },
+    container: { w: 130, h: 100 },
+    state: undefined,
+  });
+  expect(result.placements.get('two')).toMatchObject({ x: 100, w: 30 });
+});
+
 describe('gridStrategy — justify', () => {
   it('start (the default) keeps the columns at the left', () => {
     expect(xs(ids(4), DOCK)).toEqual([0, 72, 144, 216]);

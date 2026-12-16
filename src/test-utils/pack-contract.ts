@@ -102,7 +102,7 @@ export function describePackContract(
     const boxes = assortedBoxes(40);
     // A candidate can mutate its inputs without changing another case's fixture.
     const pack = (items: LayoutItem[], bin: Size, options?: Record<string, unknown>) =>
-      runPack(strategy, structuredClone(items), bin, options);
+      runPack(strategy, structuredClone(items), { ...bin }, options);
 
     for (const gap of [0, 8]) {
       it(`keeps every pair of placements at least gap ${gap} apart`, () => {
@@ -141,7 +141,9 @@ export function describePackContract(
       it('places an item wider than the container at the left edge and reports width overflow', () => {
         const items = [sized('a', 100, 50), sized('wide', 500, 40), sized('b', 100, 50)];
         const result = pack(items, { w: 400, h: 1000 }, { gap: 8 });
+        expect(result.unplaced ?? []).toEqual([]);
         expect(result.placements.get('wide')).toMatchObject({ x: 0, w: 500 });
+        expect(result.unplaced ?? []).toEqual([]);
         expect(result.overflow).toEqual({ w: 100, h: 0 });
         expect(crowded(result.placements, 8)).toEqual([]);
         for (const id of ['a', 'b']) {
@@ -266,9 +268,9 @@ export function describePackContract(
         () => {
           const items = [sized('tall', 50, 120), sized('wide', 120, 50), sized('ok', 50, 50)];
           const result = pack(items, { w: 100, h: 100 }, bounded);
-          expect([...result.placements.keys()]).toEqual(['ok']);
-          expect(result.placements.get('ok')).toMatchObject({ x: 0, y: 0 });
-          expect(result.unplaced).toEqual(['tall', 'wide']);
+          expect([...result.placements.keys()]).toEqual(rearranges ? ['ok'] : []);
+          if (rearranges) expect(result.placements.get('ok')).toMatchObject({ x: 0, y: 0 });
+          expect(result.unplaced).toEqual(rearranges ? ['tall', 'wide'] : ['tall', 'wide', 'ok']);
         },
       );
 
@@ -299,11 +301,9 @@ export function describePackContract(
           const { w, h } = box.hints!.preferredSize!;
           const rect = result.placements.get(box.id)!;
           const rotation = result.channels?.get(box.id)?.rotation;
+          expect([0, 90]).toContain(rotation);
           if (rotation === 90) expectOwnShape(rect, { w: h, h: w }, scales);
-          else {
-            expect(rotation).toBe(0);
-            expectOwnShape(rect, { w, h }, scales);
-          }
+          else expectOwnShape(rect, { w, h }, scales);
         }
         expect(result.channels?.size).toBe(boxes.length);
       });
@@ -369,10 +369,9 @@ export function describePackContract(
       );
 
       it('emits no channels without rotate', () => {
-        expect(pack(boxes, container, { gap: 8 }).channels).toBeUndefined();
-        expect(pack(boxes, container, { gap: 8, rotate: false })).toEqual(
-          pack(boxes, container, { gap: 8 }),
-        );
+        const omitted = structuredClone(pack(boxes, container, { gap: 8 }));
+        expect(omitted.channels).toBeUndefined();
+        expectSameLayout(pack(boxes, container, { gap: 8, rotate: false }), omitted);
       });
 
       it('returns the same layout on every call', () => {
@@ -389,7 +388,7 @@ export function describePackContract(
         it('never changes the set of placed ids, and keys the result in input order', () => {
           const fixture = structuredClone(items);
           const inputOrder = fixture.map(({ id }) => id);
-          const result = runPack(strategy, fixture, container, { gap: 8, sort });
+          const result = runPack(strategy, fixture, { ...container }, { gap: 8, sort });
           expect(fixture.map(({ id }) => id)).toEqual(inputOrder);
           expect([...result.placements.keys()]).toEqual(boxes.map((b) => b.id));
           expect(result.unplaced).toEqual(['bare']);

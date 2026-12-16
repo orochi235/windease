@@ -1,8 +1,9 @@
-import { type CSSProperties, type ReactNode, useLayoutEffect, useRef } from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useLayoutEffect, useRef } from 'react';
 import type { NodeId, PlacedRect } from '../../../index.js';
 import { stuckRect } from '../../../index.js';
 import { buryArmed } from '../../affordance-hit.js';
 import { useReorderSources } from '../../dnd/useReorderSources.js';
+import { useFocusBinding, usePaneFocusScope } from '../../focus/FocusProvider.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { placedPaneStyle, settleTransition } from '../../useContainerLayout.js';
 
@@ -52,6 +53,8 @@ export function AbsoluteWrapper({
   children: ReactNode;
 }) {
   const { settleMs, sticky, scroll, viewport, placedDepth, splitShade } = useLayoutContext();
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  usePaneFocusScope(wrapperRef, useFocusBinding());
   const lastWidth = useRef<{ parent: NodeId | undefined; width: number } | undefined>(undefined);
   const placedWidth = placed?.turn?.w ?? placed?.w;
   useLayoutEffect(() => {
@@ -59,6 +62,20 @@ export function AbsoluteWrapper({
   }, [parentId, placedWidth]);
   // Only an imperative child's box is its chrome; a preset's shell is its own source.
   const reorderSource = useReorderSources(nodeId !== undefined ? parentId : undefined)(selfId);
+  const reorderRef = reorderSource.ref;
+  const bindWrapper = useCallback(
+    (element: HTMLDivElement | null) => {
+      wrapperRef.current = element;
+      const unbind = reorderRef?.(element);
+      if (unbind) {
+        return () => {
+          unbind();
+          wrapperRef.current = null;
+        };
+      }
+    },
+    [reorderRef],
+  );
   const stick = sticky?.get(selfId);
   const rect = placed && stick && scroll ? stuckRect(placed, stick, scroll, viewport) : placed;
   // Inline `display` rather than a class: the box exists only to hold the tree
@@ -104,6 +121,7 @@ export function AbsoluteWrapper({
       // biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label accompanies role="group".
       <div
         {...reorderSource}
+        ref={bindWrapper}
         onClick={clickRaise}
         style={{ ...style, ...reorderSource.style }}
         data-node={nodeId}

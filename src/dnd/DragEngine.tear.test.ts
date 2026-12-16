@@ -102,6 +102,46 @@ function transactions(s: Store): () => number {
 }
 
 describe('DragEngine — tear: float', () => {
+  it('projects the active collapse extent for both tear admission and placement', () => {
+    const resident = id('resident');
+    const source = id('a');
+    const store = new Store({
+      collapsePolicy: ({ id, drag }) =>
+        id === resident ? { extent: drag?.ids.includes(source) ? 150 : 20 } : null,
+    });
+    const base = desktopStrategy();
+    const strategy: LayoutStrategy<unknown, string, unknown> = {
+      ...base,
+      canAccept: (items) => items.find((item) => item.id === source)?.placement?.x === 150,
+      float: {
+        keys: ['x'],
+        place({ items }) {
+          return {
+            placement: { x: items?.find((item) => item.id === resident)?.collapse?.extent },
+          };
+        },
+      },
+    };
+    const { s, e } = setup({ store, root: 'desktop', floatStrategy: strategy });
+    s.registerNode(
+      createNode({
+        id: resident,
+        kind: 'group',
+        parentId: ROOT,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    s.showNode(resident);
+
+    e.tryBegin(source);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover).toMatchObject({ accepted: true, tear: true });
+    e.drop();
+
+    expect(s.getParentTruth(source)?.id).toBe(ROOT);
+    expect(s.getPlacement(source).x).toBe(150);
+  });
+
   it.each(['floatNode', 'dockStack', 'dockNode'] as const)(
     'does not move the source if the gesture is canceled at the start of %s',
     (action) => {

@@ -167,7 +167,10 @@ export function gridTiling(
   options: Record<string, unknown> = {},
   container?: Size,
 ): { cols: number; rows: number } {
-  if (items.length === 0) return { cols: 0, rows: 0 };
+  if (items.length === 0) {
+    readDims(options as GridConfig);
+    return { cols: 0, rows: 0 };
+  }
   const { cols, rows } = resolveTiling(items, options as GridConfig, container);
   return { cols, rows };
 }

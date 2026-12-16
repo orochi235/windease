@@ -50,6 +50,17 @@ describe('ContainerHost — scroll', () => {
     expect(host.layout().scroll).toEqual({ x: 0, y: 0 });
   });
 
+  it('clears a headless scroll offset when the host is reattached', () => {
+    const { host } = seeded();
+    host.setScroll({ x: 120, y: 0 });
+
+    host.destroy();
+    host.attach();
+
+    expect(host.layout().scroll).toEqual({ x: 0, y: 0 });
+    host.destroy();
+  });
+
   it('reports what setScroll was given', () => {
     const { host } = seeded();
     host.setScroll({ x: 0, y: 40 });

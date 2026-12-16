@@ -3,7 +3,7 @@ import {
   type AtomicPlacementProposals,
 } from '../layout/placement-proposal.js';
 import type { Affordance, PlacedRect, PlacementProposal } from '../layout-types.js';
-import type { NodeId } from '../node.js';
+import type { Node, NodeId } from '../node.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import type { HostState } from './state.js';
@@ -24,7 +24,7 @@ export function placementEqual(
   const ka = Object.keys(a);
   if (ka.length !== Object.keys(b).length) return false;
   for (const k of ka) {
-    if (!(k in b)) return false;
+    if (!Object.hasOwn(b, k)) return false;
     const va = a[k];
     const vb = b[k];
     if (va === vb) continue;
@@ -42,7 +42,13 @@ function patchedPlacement(
   const next: Record<string, unknown> = { ...placement };
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) delete next[key];
-    else next[key] = value;
+    else
+      Object.defineProperty(next, key, {
+        value,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
   }
   return next;
 }
@@ -67,7 +73,7 @@ export function writePlacement(
   affordanceId: string,
   opts?: MutateOptions,
 ): void {
-  if (s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId) return;
+  if (s.destroyed || s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId) return;
   const commit = s.placementControls.get(id)?.commit;
   if (!commit) {
     s.store.patchPlacement(id, patch, opts);
@@ -111,16 +117,24 @@ export function applyPlacements(
   prepareState?: () => (() => void) | undefined,
   held?: Set<NodeId>,
 ): void {
+  if (s.destroyed || !isCurrent()) return;
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
-  const atomicWrites = atomic && new Set<NodeId>();
+  const atomicWrites = atomic && new Map<NodeId, Node['lifecycle']>();
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
-  const uncontrolled: (PlacementProposal & { hold: boolean })[] = [];
-  const notices: (PlacementProposal & { control: { commit: PlacementCommit }; hold: boolean })[] =
-    [];
+  type PlannedPlacement = PlacementProposal & { lifecycle: Node['lifecycle']; hold: boolean };
+  const uncontrolled: PlannedPlacement[] = [];
+  const notices: (PlannedPlacement & { control: { commit: PlacementCommit } })[] = [];
+  const currentMembership = (id: NodeId, lifecycle: Node['lifecycle']) => {
+    const node = s.store.getNodeTruth(id);
+    return node?.lifecycle === lifecycle && node.membership?.parentId === s.parentId
+      ? node.membership
+      : undefined;
+  };
   for (const [id, patch] of patches) {
-    const membership = s.store.getNodeTruth(id)?.membership;
-    if (membership?.parentId !== s.parentId) continue;
+    const node = s.store.getNodeTruth(id);
+    if (!node || node.membership?.parentId !== s.parentId) continue;
+    const { membership } = node;
     const resizing = 'size' in patch || 'share' in patch;
     const locked = (resizing || 'span' in patch) && s.store.isLocked(id, 'resize');
     if (locked && !holdsRenderedSize(membership.placement, patch, rendered.get(id))) {
@@ -130,40 +144,39 @@ export function applyPlacements(
     s.store.assertPlacementPatch(id, patch, locked ? { force: true } : undefined);
     const next = patchedPlacement(membership.placement, patch);
     if (placementEqual(membership.placement, next)) continue;
+    const planned = { id, patch, lifecycle: node.lifecycle, hold: locked };
     const control = s.placementControls.get(id);
-    if (control) notices.push({ id, control, patch, hold: locked });
-    else uncontrolled.push({ id, patch, hold: locked });
+    if (control) notices.push({ ...planned, control });
+    else uncontrolled.push(planned);
   }
   const commitState = prepareState?.();
   const mayArrange = () => !s.destroyed && isCurrent() && !s.store.isLocked(s.parentId, 'arrange');
   const resizeLocked = (id: NodeId, patch: Record<string, unknown>) =>
     ('size' in patch || 'share' in patch || 'span' in patch) && s.store.isLocked(id, 'resize');
-  const validResize = ({ id, patch }: PlacementProposal) => {
+  const validResize = ({ id, patch, lifecycle }: PlannedPlacement) => {
     if (!resizeLocked(id, patch)) return true;
-    const membership = s.store.getNodeTruth(id)?.membership;
-    return (
-      membership?.parentId !== s.parentId ||
-      holdsRenderedSize(membership.placement, patch, rendered.get(id))
-    );
+    const membership = currentMembership(id, lifecycle);
+    return !membership || holdsRenderedSize(membership.placement, patch, rendered.get(id));
   };
   const canStart = () =>
     mayArrange() && uncontrolled.every(validResize) && notices.every(validResize);
   const write = () => {
     // Freeze the validated resize decisions before placement observers run.
-    const writes = uncontrolled.map(({ id, patch }) => ({
-      id,
-      patch,
-      hold: resizeLocked(id, patch),
+    const writes = uncontrolled.map((planned) => ({
+      ...planned,
+      hold: resizeLocked(planned.id, planned.patch),
     }));
-    for (const { id, patch, hold } of writes) {
-      if (s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId) continue;
+    for (const planned of writes) {
+      const { id, patch, hold, lifecycle } = planned;
+      if (s.destroyed || !isCurrent()) return;
+      if (!currentMembership(id, lifecycle)) continue;
       const control = atomic ? undefined : s.placementControls.get(id);
       if (control) {
-        notices.push({ id, patch, control, hold });
+        notices.push({ ...planned, control });
         continue;
       }
       s.store.patchPlacement(id, patch, { force: true });
-      atomicWrites?.add(id);
+      atomicWrites?.set(id, lifecycle);
       if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
       if (hold) held?.add(id);
     }
@@ -175,14 +188,21 @@ export function applyPlacements(
     // The order change requires every holding write to land in this transaction.
     if (notices.length > 0) return;
     s.store.transact(() => {
-      if (!canStart() || uncontrolled.some(({ id }) => s.placementControls.has(id))) return;
+      if (
+        !canStart() ||
+        uncontrolled.some(
+          ({ id, lifecycle }) => s.placementControls.has(id) || !currentMembership(id, lifecycle),
+        )
+      )
+        return;
       started = true;
       atomic(write);
     }, affordanceId);
     if (!started || s.destroyed || !isCurrent()) return;
-    for (const id of atomicWrites ?? []) {
-      const membership = s.store.getNodeTruth(id)?.membership;
-      if (membership?.parentId === s.parentId) {
+    for (const [id, lifecycle] of atomicWrites ?? []) {
+      if (s.destroyed || !isCurrent()) return;
+      const membership = currentMembership(id, lifecycle);
+      if (membership) {
         s.placementControls.get(id)?.commit(membership.placement, {
           affordanceId,
           parentId: s.parentId,
@@ -201,11 +221,11 @@ export function applyPlacements(
     } else commit();
   }
   if (!started) return;
-  for (const { id, control, patch, hold } of notices) {
+  for (const { id, control, patch, hold, lifecycle } of notices) {
     if (!mayArrange()) return;
     if (s.placementControls.get(id) !== control) continue;
-    const membership = s.store.getNodeTruth(id)?.membership;
-    if (membership?.parentId !== s.parentId) continue;
+    const membership = currentMembership(id, lifecycle);
+    if (!membership) continue;
     const resizing = 'size' in patch || 'share' in patch;
     const locked = (resizing || 'span' in patch) && s.store.isLocked(id, 'resize');
     if (locked && !(hold && holdsRenderedSize(membership.placement, patch, rendered.get(id)))) {

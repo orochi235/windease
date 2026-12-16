@@ -6,15 +6,16 @@ export interface GridConfig {
   /**
    * Caps for the auto-balance pass. Ignored when the corresponding explicit
    * dimension (cols/rows) is set. When both maxCols and maxRows are set,
-   * items beyond maxCols * maxRows go to `unplaced`. Mutually exclusive with
-   * `maxItems` — setting both throws.
+   * items beyond maxCols * maxRows go to `unplaced`. An active cap in either
+   * dimension conflicts with `maxItems`. A cap ignored by an explicit
+   * dimension may appear alongside `maxItems`.
    */
   maxCols?: number;
   maxRows?: number;
   /**
-   * Absolute cap on the number of items the zone accepts. Mutually exclusive
-   * with `maxCols`/`maxRows`. Items beyond this count go to `unplaced` and
-   * the default `canAccept` rejects drops that would overflow it.
+   * Absolute cap on the number of items the zone accepts. Conflicts with
+   * active `maxCols` or `maxRows` caps. Items beyond this count go to
+   * `unplaced` and the default `canAccept` rejects drops that would overflow it.
    */
   maxItems?: number;
   /**
