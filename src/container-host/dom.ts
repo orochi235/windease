@@ -21,7 +21,7 @@ function maxContentWidth(el: Element): number | undefined {
   const box = el as HTMLElement;
   const view = el.ownerDocument?.defaultView;
   if (!box.style || !view) return undefined;
-  const properties = ['width', 'max-width'];
+  const properties = ['width', 'max-width', 'flex-shrink'];
   const prior = properties.map((key) => ({
     key,
     value: box.style.getPropertyValue(key),
@@ -30,6 +30,7 @@ function maxContentWidth(el: Element): number | undefined {
   try {
     box.style.setProperty('width', 'max-content', 'important');
     box.style.setProperty('max-width', 'none', 'important');
+    box.style.setProperty('flex-shrink', '0', 'important');
     const w = Number.parseFloat(view.getComputedStyle(box).width);
     // An environment that does no layout (jsdom) answers with the keyword.
     return Number.isFinite(w) ? w : undefined;

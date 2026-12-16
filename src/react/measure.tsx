@@ -15,10 +15,13 @@ const inheritedLayout: CSSProperties = {
   justifyItems: 'inherit',
   gridTemplateColumns: 'inherit',
   gridTemplateRows: 'inherit',
+  gridTemplateAreas: 'inherit',
+  gridArea: '1 / 1 / -1 / -1',
   gridAutoFlow: 'inherit',
   gridAutoColumns: 'inherit',
   gridAutoRows: 'inherit',
-  flex: '1 1 auto',
+  flex: '0 1 auto',
+  width: '100%',
 };
 
 /**

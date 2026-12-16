@@ -19,6 +19,7 @@ import {
 } from '../../index.js';
 import {
   clientInsets,
+  composedContains,
   composedParent,
   elementTransform,
   transformedPlacementBounds,
@@ -31,6 +32,9 @@ import { closestInComposedTree } from './domFocusAdapter.js';
 import { placementScroll } from './placement-scroll.js';
 import {
   GeometryConcealed,
+  type GeometryOwner,
+  GeometryOwnership,
+  type GeometryRegistry,
   registerElementMeasurement,
   useGeometryRegistry,
 } from './useGeometrySource.js';
@@ -42,15 +46,47 @@ function sameRect(a: PlacedRect, b: PlacedRect): boolean {
   return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.collapsed === b.collapsed;
 }
 
+function isDisplayNone(element: Element): boolean {
+  const win = element.ownerDocument.defaultView;
+  for (let current: Element | null = element; current; current = composedParent(current)) {
+    if (win?.getComputedStyle(current).display === 'none') return true;
+  }
+  return false;
+}
+
+const refreshFrames = new WeakMap<GeometryRegistry, WeakSet<Window>>();
+
+function refreshOnFrame(registry: GeometryRegistry, win: Window): void {
+  if (!win.requestAnimationFrame) {
+    registry.refreshFlowGeometry();
+    return;
+  }
+  const pending = refreshFrames.get(registry) ?? new WeakSet<Window>();
+  if (pending.has(win)) return;
+  pending.add(win);
+  refreshFrames.set(registry, pending);
+  win.requestAnimationFrame(() => {
+    pending.delete(win);
+    registry.refreshFlowGeometry();
+  });
+}
+
 /** An intervening scroller can move a slot without changing its strategy rect. */
 function scrolledSlots(
   shell: Element,
   childIds: ReadonlySet<string>,
   layoutScroller: Element | null | undefined,
+  shadowRoots: Set<Node>,
 ): ReadonlyMap<string, { x: number; y: number }> {
   const offsets = new Map<string, { x: number; y: number }>();
   const visit = (parent: Element) => {
-    for (const el of parent.children) {
+    const shadow = parent.shadowRoot;
+    if (shadow) shadowRoots.add(shadow);
+    const assigned =
+      parent.localName === 'slot'
+        ? (parent as HTMLSlotElement).assignedElements({ flatten: true })
+        : [];
+    for (const el of assigned.length > 0 ? assigned : (shadow?.children ?? parent.children)) {
       const id = el.getAttribute('data-placement-box') ?? el.getAttribute('data-node');
       if (id === null || !childIds.has(id)) {
         visit(el);
@@ -92,12 +128,13 @@ export function usePublishGeometry(
   layout: PublishableLayout,
   scrollRef?: RefObject<Element | null>,
   enabled = true,
-): void {
+): GeometryOwner | null {
   const registry = useGeometryRegistry();
   const node = useNode(nodeId);
   const store = useStore();
   const parentLayout = useLayoutContext();
   const concealed = useContext(GeometryConcealed);
+  const inheritedOwner = useContext(GeometryOwnership);
   const publishes =
     enabled &&
     !concealed &&
@@ -119,68 +156,63 @@ export function usePublishGeometry(
   const written = useRef<PlacedRect | null>(null);
   const publish = useRef(NO_PUBLICATION);
 
-  // Capture phase so a scroll in any ancestor scroller re-measures, not just
-  // the page. Coalesced to one measurement per frame: a scroll burst would
-  // otherwise pay a full-registry commit per event.
+  const owner = useMemo<GeometryOwner>(
+    () => ({
+      owns: () => written.current !== null && registry?.rects.get(nodeId) === written.current,
+    }),
+    [nodeId, registry],
+  );
+  const observeShadowRoots = useRef<(shadows: ReadonlySet<Node>) => void>(NO_PUBLICATION);
   const observeGeometry = useMemo(() => {
     if (!publishes || !registry) return null;
     return (el: Element) => {
       const unregister = registerElementMeasurement(registry, el, () => publish.current());
       const win = el.ownerDocument.defaultView;
-      if (!isRoot || !win) return unregister;
-      const ancestors = new Set<EventTarget>();
-      const boundaries = new Set<Node>();
+      if (!win) return unregister;
+      const ancestors = new Set<Node>();
       for (let current: Element | null = el; current; current = composedParent(current)) {
-        ancestors.add(current);
         const boundary = current.getRootNode();
-        if (boundary !== el.ownerDocument) boundaries.add(boundary);
+        if (boundary !== el.ownerDocument) ancestors.add(boundary);
       }
-      let frame: number | null = null;
-      let refreshDescendants = false;
-      const refresh = () => {
-        const nested = refreshDescendants;
-        refreshDescendants = false;
-        if (nested) registry.refreshFlowGeometry();
-        else publish.current();
-      };
-      const onViewportChange = () => {
-        if (!win.requestAnimationFrame) {
-          refresh();
-          return;
-        }
-        if (frame !== null) return;
-        frame = win.requestAnimationFrame(() => {
-          frame = null;
-          refresh();
-        });
-      };
+      const boundaries = new Set<Node>();
       const onScroll = (event: Event) => {
-        const target = event.target;
-        if (target instanceof win.Node && (el.contains(target) || ancestors.has(target))) {
-          refreshDescendants = true;
+        const target = event.composedPath()[0] ?? event.target;
+        if (
+          target === win ||
+          target === el.ownerDocument ||
+          (target instanceof win.Element &&
+            (composedContains(el, target) || composedContains(target, el)))
+        ) {
+          refreshOnFrame(registry, win);
         }
-        onViewportChange();
       };
-      const onResize = () => {
-        refreshDescendants = true;
-        onViewportChange();
+      const update = (shadows: ReadonlySet<Node>) => {
+        const active = new Set([...ancestors, ...shadows]);
+        for (const boundary of boundaries) {
+          if (active.has(boundary)) continue;
+          boundary.removeEventListener('scroll', onScroll, true);
+          boundaries.delete(boundary);
+        }
+        for (const boundary of active) {
+          if (boundaries.has(boundary)) continue;
+          boundaries.add(boundary);
+          boundary.addEventListener('scroll', onScroll, { passive: true, capture: true });
+        }
       };
-      win.addEventListener('resize', onResize, { passive: true });
+      observeShadowRoots.current = update;
+      update(new Set());
+      const onResize = () => refreshOnFrame(registry, win);
       win.addEventListener('scroll', onScroll, { passive: true, capture: true });
-      for (const boundary of boundaries) {
-        boundary.addEventListener('scroll', onScroll, { passive: true, capture: true });
-      }
-      const observer = win.ResizeObserver && new win.ResizeObserver(onViewportChange);
+      if (isRoot) win.addEventListener('resize', onResize, { passive: true });
+      const observer = isRoot && win.ResizeObserver ? new win.ResizeObserver(onResize) : undefined;
       observer?.observe(el);
       return () => {
         unregister();
         observer?.disconnect();
+        if (observeShadowRoots.current === update) observeShadowRoots.current = NO_PUBLICATION;
         win.removeEventListener('resize', onResize);
-        win.removeEventListener('scroll', onScroll, { capture: true });
-        for (const boundary of boundaries) {
-          boundary.removeEventListener('scroll', onScroll, { capture: true });
-        }
-        if (frame !== null) win.cancelAnimationFrame(frame);
+        win.removeEventListener('scroll', onScroll, true);
+        for (const boundary of boundaries) boundary.removeEventListener('scroll', onScroll, true);
       };
     };
   }, [publishes, isRoot, registry]);
@@ -231,7 +263,10 @@ export function usePublishGeometry(
       const view = layout.view ?? IDENTITY_VIEW;
       const measured = el?.getBoundingClientRect();
       let changed = false;
-      if (isRoot && measured) {
+      const previouslyOwned = owner.owns();
+      const rendered =
+        el && measured && (measured.width > 0 || measured.height > 0 || !isDisplayNone(el));
+      if (isRoot && rendered) {
         const next = {
           x: measured.x + (win?.scrollX ?? 0),
           y: measured.y + (win?.scrollY ?? 0),
@@ -251,8 +286,14 @@ export function usePublishGeometry(
           trace('zone', `root origin: ${key} at ${next.x},${next.y} ${next.w}x${next.h}`);
           changed = true;
         }
+      } else if (isRoot && written.current) {
+        if (previouslyOwned) {
+          registry.rects.delete(nodeId);
+          changed = true;
+        }
+        written.current = null;
       }
-      const ownsRoot = !isRoot || registry.rects.get(String(nodeId)) === written.current;
+      const ownsRoot = isRoot ? owner.owns() : inheritedOwner?.owns() !== false;
       const unplaced = ownsRoot ? layout.unplaced : undefined;
       if (ownsRoot) {
         const previous = registry.unplaced.get(nodeId);
@@ -268,7 +309,7 @@ export function usePublishGeometry(
       const selfRect = getOrigin();
       const project = el ? elementTransform(el, measured) : { a: 1, b: 0, c: 0, d: 1, x: 0, y: 0 };
       const scroller = scrollRef?.current;
-      const measuredScroll = el && scroller && scroller !== el && scroller.contains(el);
+      const measuredScroll = el && scroller && scroller !== el && composedContains(scroller, el);
       const addScroll = measuredScroll ? 0 : 1 / view.scale;
       const { x: left, y: top } = el ? clientInsets(el) : { x: 0, y: 0 };
       const slot =
@@ -293,9 +334,16 @@ export function usePublishGeometry(
       const localY = top - layout.scroll.y * addScroll;
       const held = toLayoutScroll(layout.scroll, view);
       const owned = new Map<string, PlacedRect>();
+      const shadowRoots = new Set<Node>();
       if (ownsRoot && (!placedByParent || selfRect)) {
         const offsets =
-          el && scrolledSlots(el, new Set(placedChildren.map(([id]) => String(id))), scroller);
+          el &&
+          scrolledSlots(
+            el,
+            new Set(placedChildren.map(([id]) => String(id))),
+            scroller,
+            shadowRoots,
+          );
         for (const [cid, placed] of placedChildren) {
           const r = stuckRect(placed, layout.sticky?.get(cid), held, layout.viewport);
           const p = transformedPlacementBounds(project, { ...r, x: r.x + localX, y: r.y + localY });
@@ -310,7 +358,7 @@ export function usePublishGeometry(
           if (placed.collapsed) next.collapsed = true;
           const previous = childrenWritten.current.get(key);
           const live = registry.rects.get(key);
-          if (previous && live && (!isRoot || live === previous) && sameRect(previous, next)) {
+          if (previous && live === previous && sameRect(previous, next)) {
             owned.set(key, previous);
           } else {
             owned.set(key, next);
@@ -319,6 +367,7 @@ export function usePublishGeometry(
           }
         }
       }
+      observeShadowRoots.current(shadowRoots);
       let removed = false;
       for (const [key, old] of childrenWritten.current) {
         if (!owned.has(key) && registry.rects.get(key) === old) {
@@ -329,10 +378,13 @@ export function usePublishGeometry(
       childrenWritten.current = owned;
       if (changed || removed) registry.commit();
       // A second mounted renderer can still supply a rect after this one drops a child.
-      if (removed) queueMicrotask(() => registry.refreshFlowGeometry());
+      if (removed || (isRoot && previouslyOwned !== ownsRoot)) {
+        queueMicrotask(() => registry.refreshFlowGeometry());
+      }
     };
     // Recompute the child projection even when the root border box is
     // unchanged. CSS can change its border inset without moving the box.
     publish.current();
   });
+  return isRoot ? owner : inheritedOwner;
 }
