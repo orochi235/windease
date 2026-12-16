@@ -23,7 +23,9 @@ import {
   type WorkspaceLayout,
   type WorkspaceSeam,
 } from '../index.js';
+import { isTraceEnabled, trace } from '../trace.js';
 import {
+  borderBoxSize,
   contentRectMapper,
   elementScale,
   layoutContentPointIn,
@@ -113,12 +115,44 @@ function workspaceGestureIdentity(affordance: WorkspaceLayout['affordances'][num
   ]);
 }
 
+function containsPaint(style: CSSStyleDeclaration | undefined): boolean {
+  return (
+    /\b(?:paint|strict|content)\b/.test(style?.contain ?? '') ||
+    style?.contentVisibility === 'auto' ||
+    style?.contentVisibility === 'hidden'
+  );
+}
+
+function clippedOverflow(value: string | undefined): boolean {
+  return Boolean(value && value !== 'visible');
+}
+
 /** Resolve the workspace's padding box in the zoomed root's containing block. */
 function measureZoomFrame(
   wrapper: HTMLElement,
   root: HTMLElement,
   id: NodeId,
 ): ZoomFrame | undefined {
+  if (isTraceEnabled('workspace')) {
+    const view = root.ownerDocument.defaultView;
+    for (
+      let frame = root.parentElement;
+      view && frame && frame !== wrapper;
+      frame = frame.parentElement
+    ) {
+      const style = view.getComputedStyle(frame);
+      if (
+        style.display !== 'contents' &&
+        (containsPaint(style) ||
+          clippedOverflow(style.overflowX || style.overflow) ||
+          clippedOverflow(style.overflowY || style.overflow) ||
+          (style.clipPath && style.clipPath !== 'none'))
+      ) {
+        trace('workspace', 'Ancestor can clip the zoomed root', { id, frame });
+        break;
+      }
+    }
+  }
   const containing = root.offsetParent;
   if (!containing) return undefined;
   const scale = elementScale(wrapper);
@@ -140,9 +174,11 @@ function measureZoomFrame(
 export interface WorkspaceProps {
   /** The seams between roots. Each names two `<WorkspaceRoot>`s below. */
   seams?: readonly WorkspaceSeam[];
-  /** A root that fills the workspace while the others are kept out of view,
-   *  still mounted. Leave it out to zoom the root whose `hints.zoom` is set,
-   *  which a snapshot carries; `null` zooms none. */
+  /** A root sized to the workspace while the others stay mounted, out of view.
+   *  An ancestor between it and the workspace can still clip it. For example,
+   *  use `.frame:has(> [data-workspace-state="zoomed"]) { overflow: visible }`
+   *  to open an overflow frame while its root is zoomed. Leave the prop out
+   *  to use the root's `hints.zoom` from the store; `null` zooms none. */
   zoom?: NodeId | null;
   /** `false` draws no seams; a function replaces the built-in handle, as on
    *  `<Container>`. Default `true`. */
@@ -189,7 +225,7 @@ function measure(
   };
   const parents = new Map<
     HTMLElement,
-    { content: Box; padding: Box; clipX: boolean; clipY: boolean }
+    { content: Box; padding: Box; paint: boolean; clipX: boolean; clipY: boolean }
   >();
   const contentOf = (parent: HTMLElement) => {
     const cached = parents.get(parent);
@@ -217,7 +253,8 @@ function measure(
       parent.clientHeight > 0
         ? parent.clientHeight * sy
         : Math.max(0, frame.h - insetY - borderBottom * sy);
-    const overflow = style?.overflow || 'visible';
+    const hasBox = style?.display !== 'contents';
+    const paint = hasBox && containsPaint(style);
     const padding = {
       x: frame.x + (reflectedX ? frame.w - insetX - w : insetX),
       y: frame.y + (reflectedY ? frame.h - insetY - h : insetY),
@@ -232,19 +269,30 @@ function measure(
         h: Math.max(0, h - (top + bottom) * sy),
       },
       padding,
-      clipX: style?.display !== 'contents' && (style?.overflowX || overflow) !== 'visible',
-      clipY: style?.display !== 'contents' && (style?.overflowY || overflow) !== 'visible',
+      paint,
+      clipX: hasBox && clippedOverflow(style?.overflowX || style?.overflow),
+      clipY: hasBox && clippedOverflow(style?.overflowY || style?.overflow),
     };
     parents.set(parent, bounds);
     return bounds;
   };
-  const budget = contentOf(wrapper).content;
+  const workspace = contentOf(wrapper);
+  const budget = workspace.content;
+  const wrapperStyle = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper);
+  const scrollable = (overflow: string | undefined) =>
+    overflow === 'auto' || overflow === 'scroll' || overflow === 'hidden' || overflow === 'overlay';
+  const scrollsX =
+    scrollable(wrapperStyle?.overflowX || wrapperStyle?.overflow) &&
+    (wrapper.scrollLeft !== 0 || wrapper.scrollWidth > wrapper.clientWidth);
+  const scrollsY =
+    scrollable(wrapperStyle?.overflowY || wrapperStyle?.overflow) &&
+    (wrapper.scrollTop !== 0 || wrapper.scrollHeight > wrapper.clientHeight);
   const out = new Map<NodeId, MeasuredRoot>();
   for (const [id, el] of els) {
     const bounds = mapElement(el);
     // A root out of view has no box; a seam must not be drawn against one.
     if (bounds.w === 0 && bounds.h === 0) continue;
-    const rect = clipBox(bounds, budget);
+    const rect = clipBox(bounds, budget, !scrollsX, !scrollsY);
     // Compare the uncut border boxes at CSS precision. Rounded offsets make
     // the same unscaled pane report different scales during a subpixel drag.
     const scale = elementScale(el);
@@ -253,13 +301,22 @@ function measure(
     // Overflow frames constrain the handle, while the full pane extent within
     // the workspace still determines the resize budget and starting size.
     let clip = budget;
+    const position = el.ownerDocument.defaultView?.getComputedStyle(el).position;
+    let containing = position === 'absolute' ? el.offsetParent : null;
     for (
       let parent = el.parentElement;
       parent && parent !== wrapper;
       parent = parent.parentElement
     ) {
+      if (parent === containing) containing = null;
       const bounds = contentOf(parent);
-      clip = clipBox(clip, bounds.padding, bounds.clipX, bounds.clipY);
+      // An absolute root can escape overflow below its containing block.
+      clip = clipBox(
+        clip,
+        bounds.padding,
+        bounds.paint || (!containing && bounds.clipX),
+        bounds.paint || (!containing && bounds.clipY),
+      );
     }
     out.set(id, { ...rect, z: 0, scaleX, scaleY, clip });
   }
@@ -301,12 +358,23 @@ function affordanceClip(
     const anchor = affordance.reveal.id === seam.before ? seam.after : seam.before;
     return rects.get(anchor)?.clip;
   }
-  let clip: Box | undefined;
-  for (const id of affordance.affects ?? []) {
-    const bounds = rects.get(id as NodeId)?.clip;
-    if (bounds) clip = clip ? clipBox(clip, bounds) : bounds;
-  }
-  return clip;
+  const [first, second] = (affordance.affects ?? []).map((id) => rects.get(id as NodeId)?.clip);
+  if (!first || !second) return first ?? second;
+  const clip = clipBox(first, second);
+  // Separate clips may meet exactly at the seam. Keep the resize band on
+  // both sides of that shared edge while constraining its cross-axis extent.
+  const horizontal = affordance.kind === 'resize-x';
+  const start = horizontal ? 'x' : 'y';
+  const length = horizontal ? 'w' : 'h';
+  const firstEnd = first[start] + first[length];
+  const secondEnd = second[start] + second[length];
+  if (first[length] === 0 || second[length] === 0 || clip[length] > 0) return clip;
+  const shared = Math.max(first[start], second[start]);
+  if (shared !== Math.min(firstEnd, secondEnd)) return clip;
+  const center = affordance.rect[start] + affordance.rect[length] / 2;
+  if (Math.abs(shared - center) > 0.5) return clip;
+  const min = Math.min(first[start], second[start]);
+  return { ...clip, [start]: min, [length]: Math.max(firstEnd, secondEnd) - min };
 }
 
 /** Everything `arrangeWorkspace` reads off the store for `ids`, as a string a
@@ -431,12 +499,13 @@ export function Workspace({
     if (!wrapper) return;
     if (!zoomed) {
       const sizing = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper);
+      const { w, h } = borderBoxSize(wrapper);
       const pixels = (value: string | undefined) => Number.parseFloat(value ?? '') || 0;
       unzoomedSize.current = {
         contain: sizing?.contain,
         w: Math.max(
           0,
-          wrapper.offsetWidth -
+          w -
             [
               sizing?.paddingLeft,
               sizing?.paddingRight,
@@ -448,7 +517,7 @@ export function Workspace({
         ),
         h: Math.max(
           0,
-          wrapper.offsetHeight -
+          h -
             [
               sizing?.paddingTop,
               sizing?.paddingBottom,

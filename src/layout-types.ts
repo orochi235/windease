@@ -238,6 +238,8 @@ export interface Affordance<TMeta = unknown> {
   rect: Rect;
   /** @internal Position within a band partitioned among coincident resize handles. */
   seamSlice?: { index: number; count: number };
+  /** @internal Displayed edge when different from the edge encoded in a resize id. */
+  hitEdge?: string;
   cursor?: string;
   /**
    * What the gesture does, as a verb: `'move'`, `'minimize'`. A host composes it

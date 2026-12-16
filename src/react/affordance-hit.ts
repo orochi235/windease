@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { readRaiseConfig } from '../container-config.js';
 import type { Affordance, NodeId, Rect } from '../index.js';
-import { DESKTOP_RESIZE_PREFIX } from '../layout/desktop/config.js';
+import { desktopResizeEdge } from '../layout/desktop/mirror.js';
 import { unscopedAffordanceId } from '../layout/forward.js';
 import type { Store } from '../store/index.js';
 
@@ -77,8 +77,7 @@ export function hitArea(
     affordance.kind === 'resize-xy';
   // With `toward`, the slack goes on that side alone: the other is a row's
   // edge or the seam before the slot.
-  const id = unscopedAffordanceId(affordance.id);
-  const edge = id.startsWith(DESKTOP_RESIZE_PREFIX) ? id.split(':')[2] : undefined;
+  const edge = affordance.hitEdge ?? desktopResizeEdge(affordance.id);
   const slice = affordance.seamSlice;
   const sliceDirection =
     slice?.index === 0 ? -1 : slice && slice.index === slice.count - 1 ? 1 : undefined;
