@@ -28,6 +28,10 @@ export class ChangeChannel {
     };
   }
 
+  get watched(): boolean {
+    return this.#handlers.size > 0;
+  }
+
   changed(change: StoreChange): void {
     this.#each((handler) => handler.changed(change));
   }

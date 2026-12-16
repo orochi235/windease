@@ -29,6 +29,11 @@ export class TypedEmitter<M extends object = EventMap> {
     };
   }
 
+  /** Whether anything listens for `event` now. */
+  protected hears(event: keyof M): boolean {
+    return this.listeners.has(event);
+  }
+
   emit<K extends keyof M>(...[event, payload]: EventEmission<M, K>): void {
     const set = this.listeners.get(event);
     if (!set) return;

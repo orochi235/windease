@@ -13,11 +13,9 @@ export interface TransactionPair {
 interface Delivery {
   readonly name: string;
   readonly run: () => void;
-  /** How many listener responses led to this one. */
-  readonly responses: number;
+  /** How many listener responses led to this one, known once it commits. */
+  responses: number;
 }
-
-type Queued = Omit<Delivery, 'responses'>;
 
 interface DirtyMark {
   readonly bypass: boolean;
@@ -33,9 +31,10 @@ interface MachineMark {
 
 /** What one outermost mutation has done so far, held until it commits. */
 export interface Transaction {
-  readonly queue: Queued[];
-  readonly dirty: Map<NodeId, DirtyMark>;
-  readonly links: StructuralLink[];
+  readonly queue: Delivery[];
+  /** Kept only for a throttled store, like `links`. */
+  dirty: Map<NodeId, DirtyMark> | null;
+  links: StructuralLink[] | null;
   pair: TransactionPair | null;
   /** Something changed that the publisher must hear about. */
   touched: boolean;
@@ -46,7 +45,7 @@ export interface Transaction {
 
 /** Events being delivered, and what still follows them. */
 export interface DeliverySession {
-  readonly queue: Delivery[];
+  queue: Delivery[];
   at: number;
   current: Delivery | null;
   /** A `transaction.begin` was queued and its `transaction.end` is owed. */
@@ -69,8 +68,8 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
   if (c.transaction) return savepoint(c, c.transaction, fn, pair);
   const tx: Transaction = {
     queue: [],
-    dirty: new Map(),
-    links: [],
+    dirty: null,
+    links: null,
     pair: pair ?? null,
     touched: false,
     globals: false,
@@ -99,7 +98,7 @@ function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: Transac
   const mark = c.journal.savepoint();
   const { pair: outerPair, touched, globals, flush, reset } = tx;
   const queued = tx.queue.length;
-  const linked = tx.links.length;
+  const linked = tx.links?.length ?? 0;
   tx.pair ??= pair ?? null;
   let result: T;
   try {
@@ -109,7 +108,7 @@ function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: Transac
     c.journal.release(mark);
     const reported = tx.queue.length > queued;
     tx.queue.length = queued;
-    tx.links.length = linked;
+    if (tx.links) tx.links.length = linked;
     Object.assign(tx, { pair: outerPair, touched, globals, flush, reset });
     if (reported) c.changes.undone();
     throw error;
@@ -127,16 +126,20 @@ export function transact<T>(c: StoreCore, fn: SynchronousCallback<T>, label?: st
 function commit(c: StoreCore, tx: Transaction): void {
   if (!tx.touched && tx.queue.length === 0 && !tx.pair && !tx.flush && !tx.reset) return;
   holdDelivery(c, (session) => {
+    const responses = session.current ? session.current.responses + 1 : 0;
+    for (const queued of tx.queue) queued.responses = responses;
     const { pair } = tx;
     // Within a pair already open, a listener's change shares its undo step.
     if (pair && !session.pair) {
       session.pair = pair;
-      queue(session, {
+      session.queue.push({
         name: 'transaction.begin',
         run: () => c.emitter.deliver('transaction.begin', { ...pair }),
+        responses,
       });
     }
-    for (const queued of tx.queue) queue(session, queued);
+    if (session.queue.length === 0) session.queue = tx.queue;
+    else for (const queued of tx.queue) session.queue.push(queued);
     if (tx.touched) tell(c, tx);
     if (tx.reset) c.publisher.reset();
     else if (tx.flush) c.publisher.flushNow();
@@ -149,25 +152,25 @@ function tell(c: StoreCore, tx: Transaction): void {
     return;
   }
   const changes: PendingChange[] = [];
-  for (const [id, { bypass, machines }] of tx.dirty) {
+  for (const [id, { bypass, machines }] of tx.dirty ?? []) {
     changes.push({
       id,
       bypass,
       machines: machines.filter((m) => m.machine.state !== m.from).map((m) => m.name),
     });
   }
-  c.publisher.commitChanges(changes, tx.links, tx.globals);
+  c.publisher.commitChanges(changes, tx.links ?? [], tx.globals);
 }
 
-function queue(session: DeliverySession, { name, run }: Queued): void {
+function queue(session: DeliverySession, name: string, run: () => void): void {
   const { current } = session;
   session.queue.push({ name, run, responses: current ? current.responses + 1 : 0 });
 }
 
 /** Queue a delivery for commit, or make it now when nothing is open. */
 export function afterCommit(c: StoreCore, name: string, run: () => void): void {
-  if (c.transaction) c.transaction.queue.push({ name, run });
-  else holdDelivery(c, (session) => queue(session, { name, run }));
+  if (c.transaction) c.transaction.queue.push({ name, run, responses: 0 });
+  else holdDelivery(c, (session) => queue(session, name, run));
 }
 
 /** Run `fn` with every event it emits held, then deliver them in order. */
@@ -250,6 +253,11 @@ export interface DirtyOptions {
 /** Mark `id` for publication. Returns the report its throttling episode owes. */
 export function stageDirty(c: StoreCore, id: NodeId, opts?: DirtyOptions): () => void {
   const tx = c.transaction;
+  if (c.publisher.passthrough) {
+    if (tx) tx.touched = true;
+    else c.publisher.schedule();
+    return nothing;
+  }
   if (!tx) {
     const bypass = opts?.bypass ?? false;
     return c.publisher.stageDirty(
@@ -258,26 +266,30 @@ export function stageDirty(c: StoreCore, id: NodeId, opts?: DirtyOptions): () =>
     );
   }
   tx.touched = true;
-  if (c.publisher.passthrough) return nothing;
-  const prior = tx.dirty.get(id);
+  tx.dirty ??= new Map();
+  const { dirty } = tx;
+  const prior = dirty.get(id);
   const added = opts?.machine;
   const machines = prior?.machines ?? [];
   const known = !added || machines.some(({ machine }) => machine === added.machine);
   const bypass = (prior?.bypass ?? false) || (opts?.bypass ?? false);
   if (prior && known && bypass === prior.bypass) return nothing;
   c.journal.note(c.publisher, id, () => {
-    if (prior) tx.dirty.set(id, prior);
-    else tx.dirty.delete(id);
+    if (prior) dirty.set(id, prior);
+    else dirty.delete(id);
   });
-  tx.dirty.set(id, { bypass, machines: known ? machines : [...machines, added] });
+  dirty.set(id, { bypass, machines: known ? machines : [...machines, added] });
   return nothing;
 }
 
 /** Publish these records together. */
 export function linkChanges(c: StoreCore, ids: readonly NodeId[]): void {
   if (c.publisher.passthrough) return;
-  if (c.transaction) c.transaction.links.push({ ids });
-  else c.publisher.joinStructuralChanges(ids);
+  const tx = c.transaction;
+  if (tx) {
+    tx.links ??= [];
+    tx.links.push({ ids });
+  } else c.publisher.joinStructuralChanges(ids);
 }
 
 /** Link a registration with the parent whose order now names it. */
@@ -292,6 +304,7 @@ export function stageRegistration(
   if (parentId === undefined) tx.globals = true;
   else stageDirty(c, parentId, { bypass: true });
   if (!c.publisher.passthrough) {
+    tx.links ??= [];
     tx.links.push({ ids: parentId === undefined ? [id] : [id, parentId], registers: id });
   }
   return nothing;
