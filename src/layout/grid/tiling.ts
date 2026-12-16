@@ -148,10 +148,10 @@ export function resolveTiling(
 }
 
 /**
- * The tiling `options` produces for `items`: how many columns and rows. It
- * needs `container` only for a fixed `cell.w` with no `cols`, whose column
- * count is however many cells fit across; without one that config
- * auto-balances instead. A host that sizes a grid from its content — rows
+ * The tiling `options` produces for `items`: how many columns and rows.
+ * Pass `container` when a fixed `cell.w` determines the column count or
+ * when `orientation: 'fit'` compares candidate cell sizes. Without a
+ * container, those configurations fall back to auto-balancing. A host that sizes a grid from its content — rows
  * times a row height it chooses itself — reads the counts here instead of
  * laying out at a throwaway height and inverting the cell arithmetic to
  * recover them. Grid has no opinion about row height, so it reports counts
