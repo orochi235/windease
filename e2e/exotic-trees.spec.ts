@@ -161,7 +161,7 @@ test.describe('exotic trees', () => {
       .filter({ has: page.getByRole('tab', { name: 'Firefox', exact: true }) });
     const groupTab = strip.getByRole('tab').last();
     await groupTab.click();
-    const panel = page.getByRole('tabpanel').filter({ has: page.getByTestId('xt-pane-DevTools') });
+    const panel = page.getByRole('tabpanel').filter({ has: page.getByTestId('xt-pane-devtools') });
     await expect(panel).toHaveAttribute('id', (await groupTab.getAttribute('aria-controls'))!);
     await expect(panel).toHaveAttribute('aria-labelledby', (await groupTab.getAttribute('id'))!);
   });
