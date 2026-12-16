@@ -352,6 +352,23 @@ describe('navigableLeaves', () => {
       ).toEqual([id('a'), id('side')]);
     });
 
+    it('keeps an active drag target navigable while the attached strip still places it', () => {
+      const store = withSide(collapse({ dragTo: 32 }));
+      const root = id('z');
+      store.updateContainerConfig(root, { fill: true });
+      const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
+      host.setViewport({ w: 200, h: 100 });
+      const geometry = {
+        ...stale,
+        activeDrag: () => ({ ids: [id('a')], accepts: (target: NodeId) => target === id('side') }),
+      };
+
+      expect(navigableLeaves(store, geometry)).toEqual([id('a'), id('side')]);
+      store.updateContainerConfig(root, { maxItems: 1 });
+      expect(navigableLeaves(store, geometry)).toEqual([id('a')]);
+      host.destroy();
+    });
+
     it('keeps measured grid tracks open when both are shared with open panes', () => {
       const store = row(
         [],
