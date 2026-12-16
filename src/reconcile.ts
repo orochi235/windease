@@ -185,10 +185,10 @@ function reconcileOptions(
 ): unknown {
   if ((next !== undefined && !isRecord(next)) || (prev !== undefined && !isRecord(prev)))
     return next;
-  if (!isRecord(current)) return configPatch(next, prev, current);
-  next ??= {};
-  const before = prev ?? {};
-  const nextInner = isRecord(next.inner) ? next.inner : undefined;
+  const declared = isRecord(next) ? next : {};
+  const before = isRecord(prev) ? prev : {};
+  if (!isRecord(current)) return configPatch(declared, before, current);
+  const nextInner = isRecord(declared.inner) ? declared.inner : undefined;
   const beforeInner = isRecord(before.inner) ? before.inner : undefined;
   const currentInner = isRecord(current.inner) ? current.inner : {};
   const flatKey = (key: string) =>
@@ -197,7 +197,7 @@ function reconcileOptions(
     const remaining = unownedOptions(currentInner, beforeInner);
     if (innerOptions?.mode === 'nested' || innerOptions?.mode === 'shared') {
       return {
-        ...configPatch(next, before, current),
+        ...configPatch(declared, before, current),
         inner: Object.keys(remaining).length === 0 ? undefined : remaining,
       };
     }
@@ -207,7 +207,7 @@ function reconcileOptions(
     );
     return {
       ...moved,
-      ...configPatch(next, before, { ...current, ...moved }),
+      ...configPatch(declared, before, { ...current, ...moved }),
       inner: undefined,
     };
   }
@@ -216,17 +216,17 @@ function reconcileOptions(
       Object.entries(unownedOptions(current, before)).filter(([key]) => flatKey(key)),
     );
     const inner = { ...currentInner, ...preserveOptions(moved, currentInner) };
-    const updated = configPatch(next, before, { ...current, inner });
+    const updated = configPatch(declared, before, { ...current, inner });
     return {
       ...updated,
       ...Object.fromEntries(
         Object.keys(moved)
-          .filter((key) => !Object.hasOwn(next, key))
+          .filter((key) => !Object.hasOwn(declared, key))
           .map((key) => [key, undefined]),
       ),
     };
   }
-  return configPatch(next, prev, current);
+  return configPatch(declared, before, current);
 }
 
 /** The patch that takes `prev` to `next`: each key whose declared value
