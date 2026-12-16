@@ -2,7 +2,7 @@
  "area": "stories.pack-split",
  "commit": "e632a70ae260096e6282c994765c784805fd115e",
  "files": [
-  "src/react/stories/board-cards.ts",
+  "src/react/stories/NavigationPolicy.stories.tsx",
   "src/react/stories/presetCode.tsx",
   "src/react/stories/share-label.ts"
  ],
@@ -82,6 +82,50 @@
    "at": "2026-12-15T06:33:18.432Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.5109648999999999,
+   "minutes": 2.5038666666666667,
+   "at": "2026-12-16T00:46:41.612Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.46370870000000003,
+   "minutes": 2.4836500000000004,
+   "at": "2026-12-16T00:49:13.412Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.4728948,
+   "minutes": 2.4782666666666664,
+   "at": "2026-12-16T00:51:43.428Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.4917489,
+   "minutes": 2.5343833333333334,
+   "at": "2026-12-16T00:54:18.056Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
   }
  ],
  "defects": [
@@ -391,7 +435,8 @@
     4,
     5,
     6,
-    7
+    7,
+    11
    ],
    "sources": {
     "codex": [
@@ -399,7 +444,8 @@
      4,
      5,
      6,
-     7
+     7,
+     11
     ]
    },
    "fix": [
@@ -674,14 +720,16 @@
     4,
     5,
     6,
-    7
+    7,
+    11
    ],
    "sources": {
     "codex": [
      4,
      5,
      6,
-     7
+     7,
+     11
     ]
    },
    "carried": {
@@ -780,11 +828,17 @@
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4
+    4,
+    8,
+    9,
+    11
    ],
    "sources": {
     "codex": [
-     4
+     4,
+     8,
+     9,
+     11
     ]
    }
   },
@@ -967,18 +1021,23 @@
    "severity": "medium",
    "scenario": "Add `lock: { arrange: true }` to a paged-grid preset with saved `state: { page: 1 }` to freeze the restored arrangement. `presetToStore` forces the saved state onto the node, so page 1 opens. In the JSX paths, Zone applies the lock before reconciling the state prop, so state initialization is skipped and the grid opens on page 0.",
    "fix": [
-    "src/react/stories/presetCode.test.tsx"
+    "src/react/stories/presetCode.test.tsx",
+    "src/react/presets/zone/Zone.tsx"
    ],
    "size": "design",
    "cause": "runtime arrange guard blocks initial state",
    "confidence": "sure",
    "firstOccasion": 7,
    "sightings": [
-    7
+    7,
+    9,
+    11
    ],
    "sources": {
     "codex": [
-     7
+     7,
+     9,
+     11
     ]
    }
   },
@@ -1055,18 +1114,22 @@
    "severity": "medium",
    "scenario": "Set `lock: { arrange: true }` on a strip whose first pane declares `pinned: 2` to freeze a saved arrangement. The store builder applies the pin with force and moves the pane to slot 2. Generated JSX installs the parent's lock before its children's pin reconciliation, which skips the pin and leaves the pane in slot 0.",
    "fix": [
-    "src/react/stories/presetCode.test.tsx"
+    "src/react/stories/presetCode.test.tsx",
+    "src/react/useNodeBinding.ts",
+    "src/react/presets/reconcile.ts"
    ],
    "size": "design",
    "cause": "runtime arrange guard blocks initial pin",
    "confidence": "sure",
    "firstOccasion": 7,
    "sightings": [
-    7
+    7,
+    11
    ],
    "sources": {
     "codex": [
-     7
+     7,
+     11
     ]
    }
   },
@@ -1091,12 +1154,440 @@
      7
     ]
    }
+  },
+  {
+   "id": "D43",
+   "claim": "The custom wrapAround navigation policy still follows the original order after a keyboard reorder",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:64 (wrapAround)",
+   "severity": "medium",
+   "scenario": "Focus Alpha on the custom board and press Shift+Right to swap it with Bravo. The same FocusProvider enables keyboard moves, so the visible order becomes Bravo, Alpha, Charlie, Delta. Press Right from Alpha again. The custom policy focuses Bravo, now to Alpha's left, because it still reads the seed order. It should use the current sibling order and select Charlie.",
+   "size": "function",
+   "cause": "the policy reads a fixed seed order after child order changes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.grid-nav",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D12",
+    "sightings": [
+     3
+    ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D28"
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "The navigation comparison story starts with keyboard focus on the second board instead of the first",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:50 (makeStore)",
+   "severity": "low",
+   "scenario": "Open the story and press Tab to enter a board as the instructions say. Each FocusProvider presents its store's preselected Alpha on mount, so the second board takes DOM focus and Tab moves past the comparison. Keyboard users have to reverse direction to reach the built-in board instead of entering it in forward tab order.",
+   "size": "function",
+   "cause": "both stores seed a selection that their providers present on mount",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.grid-nav",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D18",
+    "sightings": [
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D29"
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "The navigation comparison story takes keyboard focus as soon as it mounts",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:50 (makeStore)",
+   "severity": "low",
+   "scenario": "Open the story by keyboard. Both stores already have Alpha focused when their FocusProviders mount, so each provider calls the DOM focus adapter. The custom board mounts second and its Alpha takes the caret. The next Tab advances beyond the boards instead of letting the user enter the comparison at the built-in board as instructed.",
+   "size": "line",
+   "cause": "both boards seed focus before their DOM adapters mount",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.grid-nav",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D20",
+    "sightings": [
+     6
+    ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D30"
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "The navigation policy instructions leave out that the policy needs usable geometry to work",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:145 (WrappingAtTheEnds)",
+   "severity": "low",
+   "scenario": "Follow the story's policy instructions in a strip with a visible focusable pane collapsed to zero width, and return that pane's ID. The resolver rejects it and falls back because its rectangle is too small, even though it meets the conditions stated in the story.",
+   "size": "line",
+   "cause": "incomplete description of policy result validation",
+   "confidence": "sure",
+   "fix": [
+    "src/react/stories/NavigationPolicy.stories.tsx"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.grid-nav",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D24",
+    "sightings": [
+     7,
+     9
+    ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D31"
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "At ordinary viewport widths the navigation comparison story pushes the custom board offscreen",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:101 (Board)",
+   "severity": "low",
+   "scenario": "Open the story with 768px available to Ladle's story canvas. Both boards render a fixed 460px box, with frame padding and a 24px gap, in a flex row that never wraps. Part of the custom board, including Delta, starts beyond the canvas edge. The reader should be able to see where Left wraps without horizontally scrolling the comparison.",
+   "fix": [
+    "src/react/stories/policies.css"
+   ],
+   "size": "function",
+   "cause": "fixed viewport in a nonwrapping comparison",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     11
+    ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D32"
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "The abbreviated Chrome JSX drops the tab that the close-fallback demonstration needs",
+   "where": "src/react/stories/presetCode.tsx:131 (presetJsx)",
+   "severity": "medium",
+   "scenario": "Open JSX for Chrome with 150 tabs. The listing keeps tabs 1 through 7 and active tab 150. Rebuilding the shown tree and closing tab 150 with the story's close operation makes the stack's prev fallback choose tab 7, although the preset demonstrates a fallback to tab 149.",
+   "size": "design",
+   "cause": "the selection keeps the active tab but omits its fallback neighbor",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "With declarative preset pins, an implicit pin can take a slot reserved by a numeric pin",
+   "where": "src/react/stories/presetCode.tsx:46 (nodeProps)",
+   "severity": "medium",
+   "scenario": "Render the grid fixture from `src/nuts/preset.test.ts` with toolbar first and `pinned: true`, then editor with `pinned: 0`. The imperative loader reserves slot 0 for the editor first. The generated elements and unabridged JSX apply pins in sibling layout-effect order, so the toolbar claims slot 0 and the editor is routed to slot 1. Subsequent reconciliation respects the toolbar's held slot.",
+   "size": "function",
+   "cause": "raw pin declarations are emitted in child order instead of resolved slot order",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10
+    ]
+   },
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ]
+  },
+  {
+   "id": "D50",
+   "claim": "Declarative initialization hides the active pane before its configured fallback is visible",
+   "where": "src/react/stories/presetCode.tsx:66 (presetElement)",
+   "severity": "medium",
+   "scenario": "Render a stack with children A, B, C, `activeId: 'b'`, `fallback: 'next'`, and B marked hidden, as in the stack fallback fixture in `src/nuts/preset.test.ts`. B's layout effect shows and hides it while C is still mounted but not visible. The store falls back to the preceding visible pane A and keeps it after C becomes visible. The imperative loader shows all three before hiding B, so it selects C.",
+   "size": "design",
+   "cause": "per-child visibility reconciliation observes partially initialized siblings",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     11
+    ]
+   },
+   "fix": [
+    "src/react/presets/reconcile.ts",
+    "src/react/useNodeBinding.ts"
+   ]
+  },
+  {
+   "id": "D51",
+   "claim": "An invalid initial focus is applied after the declarative tree has mounted",
+   "where": "src/react/stories/presetCode.tsx:82 (PresetInitialFocus)",
+   "severity": "low",
+   "scenario": "Rename the focused view in the Dockview preset without updating `data.initialFocus`. The imperative loader identifies the stale ID before registering anything. The declarative builder mounts the tree and then throws from `focusNode` in a passive effect. If the edited target names a hidden leaf instead, the effect selects that hidden leaf even though the loader rejects it.",
+   "fix": [
+    "src/nuts/preset.ts"
+   ],
+   "size": "function",
+   "cause": "initial-focus validation is confined to the imperative loader",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "The JSX tab ignores the viewport supplied for the story",
+   "where": "src/react/stories/presetCode.tsx:316 (PresetCode)",
+   "severity": "low",
+   "scenario": "Resize the Ladle canvas around Golden Layout or Dockview. `TreeProperties` passes the measured frame to `PresetCode`, and the map uses it. The JSX still declares the preset's saved design dimensions on the root. Copying that JSX reproduces a differently sized layout from the one shown beside it.",
+   "size": "line",
+   "cause": "the viewport override reaches the map only",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Arrow keys that the navigation policy refuses are not default-prevented, so they still scroll the page",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:137 (WrappingAtTheEnds)",
+   "severity": "low",
+   "scenario": "Tab into the custom board on a scrollable Ladle or guide page and press Up with room to scroll. The policy returns null and FocusProvider exits before preventing the default action, so the page scrolls even though the story says nothing happens. The explanation should distinguish refusing focus navigation from consuming the key.",
+   "size": "line",
+   "cause": "focus refusal described as keyboard event suppression",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11
+    ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D33"
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Generated JSX leaves out the interactive controls of grid and desktop presets, so the declarative versions cannot be operated",
+   "where": "src/react/stories/presetCode.tsx:31 (nodeProps)",
+   "severity": "medium",
+   "scenario": "Mount the generated JSX for the resizable Grafana grid or the Amiga desktop with its depth control. The strategy config requests those controls, but Zone defaults affordances to false and the generator only enables them for strip. The generated layout should expose the controls configured by the preset.",
+   "size": "function",
+   "cause": "affordance opt-in hard-coded to strip",
+   "confidence": "sure",
+   "recurs": "D32",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11
+    ]
+   },
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ]
+  },
+  {
+   "id": "D55",
+   "claim": "Generated JSX clips scrolling grids because it never mounts a scrollport, so overflowing content cannot be reached",
+   "where": "src/react/stories/presetCode.tsx:37 (nodeProps)",
+   "severity": "medium",
+   "scenario": "Mount the generated Excel frozen-panes JSX with a child limit large enough to retain all rows. It uses the 360 by 125 viewport and the standard clipped Zone without a scroll wrapper or scrollRef. The offscreen rows and columns are unreachable, and the frozen cells cannot respond to scrolling as they do in the story.",
+   "size": "design",
+   "cause": "scroll strategy config emitted without its React scroll binding",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "Adding or removing initial focus remounts every pane in the preset",
+   "where": "src/react/stories/presetCode.tsx:76 (presetElement)",
+   "severity": "medium",
+   "scenario": "Rerender the declarative tree in the same Provider with the same nodes after adding data.initialFocus to select an existing editor. The root changes from Zone to PresetInitialFocus, so React tears down the old subtree and registers it again, losing pane state and live layout edits such as resized gutters. Selecting an initial focus target only needs a focus write. Removing initialFocus causes the same remount.",
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "function",
+   "cause": "conditional wrapper changes root component type",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "Abbreviated JSX can switch a stack to a different visible tab",
+   "where": "src/react/stories/presetCode.tsx:131 (presetJsx)",
+   "severity": "medium",
+   "scenario": "Give a ten-tab stack no activeId and mark tabs 0 through 7 hidden. The full stack selects tab 8 as its first visible child. The default JSX listing keeps tabs 0 through 6 and tab 9, so mounting it selects tab 9. The listing's active-tab exception checks only the configured id and misses the fallback tab.",
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "function",
+   "cause": "fallback tab excluded from child selection",
+   "confidence": "sure",
+   "recurs": "D39",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Abbreviated JSX can leave a zoomed strip with no zoom target",
+   "where": "src/react/stories/presetCode.tsx:132 (presetJsx)",
+   "severity": "medium",
+   "scenario": "Use the three-pane tmux-zoomed preset with presetJsx(preset, 2). The printed strip still declares zoom: 'tz-vim', but only the shell and logs panes are emitted. Mounting the snippet shows the regular strip with gutters instead of the editor filling it. The same failure occurs at the default budget when a longer strip's zoom target is in the omitted range.",
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "function",
+   "cause": "zoom target excluded from child selection",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "The generated Chrome stack gives users no way to switch tabs",
+   "where": "src/react/stories/presetCode.tsx:68 (presetElement), src/react/stories/presetCode.tsx:97 (presetJsx)",
+   "severity": "medium",
+   "scenario": "Mount the generated chrome-150-tabs JSX with the same strategy registry as the story. The stack strategy places the active page and reports the other pages as unplaced. Its header band is only geometry, and the generated Zone supplies no tab strip or activation handler. The band is empty and the user cannot select any of the other tabs included in the listing.",
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "design",
+   "cause": "generic zone omits stack tab chrome",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "After a seam drag, a share that is positive can be shown as zero",
+   "where": "src/react/stories/share-label.ts:7 (shareLabel)",
+   "severity": "low",
+   "scenario": "In the 3840-by-2160 Trading Desk story, shrink Quote board to one layout pixel with its lower seam. That pane has no minimum height, and the strip stores the positive extent as a share of the 2144-pixel budget, about 0.000466. The readout says h 0.000, even though a zero share is ignored by strip and dragging all the way to zero writes a fixed pixel size instead.",
+   "size": "line",
+   "cause": "fixed decimal rounding erases small positive shares",
+   "confidence": "likely",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1246,
- "reviewAt": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
+ "reviewAt": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
  "fixMoves": [
   {
    "run": 12,
@@ -1118,6 +1609,13 @@
    "from": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
    "to": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
    "changed": true
+  },
+  {
+   "run": 197,
+   "after": 7,
+   "from": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
+   "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1129,6 +1627,25 @@
    "from": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
    "to": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
    "changed": false
+  },
+  {
+   "id": "D24",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 11,
+   "from": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+   "to": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+   "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 7,
+   "from": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "to": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+   "kept": 1,
+   "gained": 1,
+   "lost": 1
   }
  ]
 }

@@ -4,8 +4,8 @@ Repeated blind reviews of the area `core.tear-testkit` (5 files, 691 lines) at t
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.35, or 40 occasions have run.
-Stopped: D105 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.13. `skulkr scour report core.tear-testkit` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.12. `skulkr scour report core.tear-testkit` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -39,6 +39,7 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  22 | codex  |       10 |   3 |      125 |  65 |  27 |      199.7 |   74.7 |    24.0% | $0.49 |    $0.07 |     2.8 |
 |  23 | codex  |        7 |   2 |      127 |  65 |  29 |      196.7 |   69.7 |    23.4% | $0.44 |    $0.08 |     2.3 |
 |  24 | codex  |       12 |   3 |      130 |  66 |  29 |      202.0 |   72.0 |    22.8% | $0.59 |    $0.08 |     3.2 |
+|  25 | codex  |       13 |   9 |      139 |  74 |  30 |      226.6 |   87.6 |    24.5% | $0.54 |    $0.08 |     3.1 |
 
 ## Estimates
 
@@ -47,8 +48,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       35 |       58.8 |   23.8 |    27.4% |       – |
-| all sources | Chao2     |        24 |      130 |       24.0 |   72.0 |    22.8% |       – |
+| codex       | Chao2     |         1 |       13 |          – |      – |        – |       – |
+| all sources | Chao2     |        25 |      139 |       25.0 |   87.6 |    24.5% |       – |
 
 ## Defects
 
@@ -80,7 +81,7 @@ Each source's column counts the occasions that found the defect.
 | D22  | Docking replaces a size the user set while the window was floating with the size it had before the tear                                                   | src/tear.ts:216 (dockNode)                                                     |     4 |     2 | medium   |
 | D23  | A second float discards a newer resize and keeps the original fixed size                                                                                  | src/tear.ts:158 (floatNode)                                                    |     4 |     1 | medium   |
 | D24  | The destination's landing hook still sees the old floating placement and size                                                                             | src/tear.ts:224 (dockNode)                                                     |     4 |     1 | medium   |
-| D25  | Tests running at the same time capture each other's trace lines                                                                                           | src/test-utils/capture-trace.ts:25 (captureLog)                                |     4 |    19 | medium   |
+| D25  | Tests running at the same time capture each other's trace lines                                                                                           | src/test-utils/capture-trace.ts:25 (captureLog)                                |     4 |    20 | medium   |
 | D26  | If registering the cleanup is rejected, trace capture stays installed                                                                                     | src/test-utils/capture-trace.ts:62 (captureTrace)                              |     4 |     1 | low      |
 | D27  | A nested advance of zero time gets past the fake clock's runaway guard                                                                                    | src/test-utils/fake-clock.ts:47 (FakeClock.advance)                            |     4 |     2 | low      |
 | D28  | The repeatability check can compare a mutable result against itself and pass vacuously                                                                    | src/test-utils/pack-contract.ts:131 (describePackContract)                     |     4 |     1 | low      |
@@ -95,7 +96,7 @@ Each source's column counts the occasions that found the defect.
 | D37  | When a float is refused for structural reentrancy, it has already written placement and container state                                                   | src/tear.ts:164 (floatNode)                                                    |     6 |     2 | medium   |
 | D38  | A caller placement field named sizeRecord can abort a float or dock                                                                                       | src/tear.ts:212 (floatPlacementFor)                                            |     7 |     2 | medium   |
 | D39  | A move lock added at transaction begin rejects the float after float metadata was written, leaving an unfloated tab with float metadata                   | src/tear.ts:164 (floatNode)                                                    |     7 |     2 | medium   |
-| D40  | An explicit tear size silently discards the size placement a custom float hook wrote                                                                      | src/tear.ts:228 (floatPlacementFor)                                            |     7 |     4 | medium   |
+| D40  | An explicit tear size silently discards the size placement a custom float hook wrote                                                                      | src/tear.ts:228 (floatPlacementFor)                                            |     7 |     5 | medium   |
 | D41  | Fixed-size packing checks reject fractional edge drift that packing permits                                                                               | src/test-utils/pack-contract.ts:28 (apart)                                     |     7 |     1 | low      |
 | D42  | Repeated-layout assertions miss changes in placement iteration order                                                                                      | src/test-utils/pack-contract.ts:133 (describePackContract)                     |     7 |     1 | low      |
 | D43  | Stable-sort assertion uses the unchecked default layout as its oracle                                                                                     | src/test-utils/pack-contract.ts:352 (describePackContract)                     |     7 |     1 | low      |
@@ -129,7 +130,7 @@ Each source's column counts the occasions that found the defect.
 | D71  | Float accepts a stale source strategy after a round-trip strategy change (A→B→A)                                                                          | src/tear.ts:266 (floatNode)                                                    |    14 |     1 | low      |
 | D72  | Dock accepts a stale source strategy after a round-trip strategy change (A→B→A)                                                                           | src/tear.ts:664 (prepareDock)                                                  |    14 |     1 | low      |
 | D73  | Sort-list equivalence checks pass when the result maps come back in a different order                                                                     | src/test-utils/pack-contract.ts:453 (describePackContract)                     |    14 |     2 | low      |
-| D74  | A finite batch queued by one timer trips the same-time runaway guard                                                                                      | src/test-utils/fake-clock.ts:81 (FakeClock.advance)                            |    14 |     5 | low      |
+| D74  | A finite batch queued by one timer trips the same-time runaway guard                                                                                      | src/test-utils/fake-clock.ts:81 (FakeClock.advance)                            |    14 |     6 | low      |
 | D75  | A float release from a source whose state was never persisted loses the source host's measurements                                                        | src/tear.ts:36 (containerStateFor)                                             |    14 |     1 | low      |
 | D76  | A floated pane loses its saved slot when it is wrapped after a snapshot restore                                                                           | src/tear.ts:124 (floatContext)                                                 |    14 |     1 | medium   |
 | D77  | Floating overwrites destination container state that a transit listener updated during the move                                                           | src/tear.ts:322 (floatNode)                                                    |    15 |     2 | medium   |
@@ -176,7 +177,7 @@ Each source's column counts the occasions that found the defect.
 | D118 | The nearest floating ancestor is missed when its registered strategy key is empty                                                                         | src/tear.ts:157 (floatAncestor)                                                |    21 |     2 | low      |
 | D119 | A desktop wrapper can disappear when one of its axes measured zero                                                                                        | src/tear.ts:512 (wrapSize)                                                     |    21 |     1 | medium   |
 | D120 | Fallback slot replacement passes the outgoing pane as one of the remaining occupants                                                                      | src/tear.ts:667 (prepareFloatWrap)                                             |    21 |     1 | low      |
-| D121 | A failed destination replan can leave the tab moved but without its float metadata                                                                        | src/tear.ts:348 (floatNode)                                                    |    21 |     1 | medium   |
+| D121 | A failed destination replan can leave the tab moved but without its float metadata                                                                        | src/tear.ts:348 (floatNode)                                                    |    21 |     2 | medium   |
 | D122 | Float hooks see an idle collapse decision while a drag is active                                                                                          | src/tear.ts:55 (projectFloatItems)                                             |    21 |     1 | medium   |
 | D123 | A same-parent float keeps writing to the pane after a reorder listener has moved it away                                                                  | src/tear.ts:328 (floatNode)                                                    |    22 |     1 | medium   |
 | D124 | Docking clears an explicit arrival position                                                                                                               | src/tear.ts:850 (prepareDock)                                                  |    22 |     1 | low      |
@@ -186,3 +187,12 @@ Each source's column counts the occasions that found the defect.
 | D128 | The direct affordance harness throws on a cascade hold for a window that was removed during a reorder                                                     | src/test-utils/dispatch-strategy-affordance.ts:16 (dispatchStrategyAffordance) |    24 |     1 | medium   |
 | D129 | Float can move a different node that was registered under the same ID in place of the original                                                            | src/tear.ts:294 (floatNode)                                                    |    24 |     1 | medium   |
 | D130 | The no-rotation equivalence check in the packing contract misses a change in placement order                                                              | src/test-utils/pack-contract.ts:373 (describePackContract)                     |    24 |     1 | low      |
+| D131 | The fixture dispatcher throws on a stale proposal that the live host discards                                                                             | src/test-utils/dispatch-strategy-affordance.ts:23 (dispatchStrategyAffordance) |    25 |     1 | low      |
+| D132 | The packing contract can pass a sorter that rewrites the input items                                                                                      | src/test-utils/pack-contract.ts:392 (describePackContract)                     |    25 |     1 | low      |
+| D133 | A float transfer uses stale source measurements changed by transaction.begin                                                                              | src/tear.ts:337 (floatNode)                                                    |    25 |     1 | medium   |
+| D134 | A sized float saves the old preferred size after a releasing listener replaces it                                                                         | src/tear.ts:390 (floatNode)                                                    |    25 |     1 | medium   |
+| D135 | Dock restores a size from a record that a releasing listener removed                                                                                      | src/tear.ts:1004 (prepareDock)                                                 |    25 |     1 | medium   |
+| D136 | Float placement and state can come from two incompatible hook results                                                                                     | src/tear.ts:421 (floatNode)                                                    |    25 |     1 | medium   |
+| D137 | Wrapping a float can select an unmeasured host over one with usable geometry                                                                              | src/tear.ts:131 (floatContext)                                                 |    25 |     1 | low      |
+| D138 | Atomic fixture writes can resize a replacement pane that never supplied geometry                                                                          | src/test-utils/dispatch-strategy-affordance.ts:26 (dispatchStrategyAffordance) |    25 |     1 | low      |
+| D139 | A wrap can resurrect floating state that a registration listener reset                                                                                    | src/tear.ts:843 (prepareFloatWrap)                                             |    25 |     1 | medium   |
