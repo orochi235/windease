@@ -30,6 +30,92 @@ function drawTrack(
 }
 
 describe('grid seams and occupied track geometry', () => {
+  it('uses occupied width to limit a pixel seam with a trailing empty pixel track', () => {
+    const items = [{ id: 'pane' }];
+    const viewport = { w: 300, h: 100 };
+    const cfg: GridConfig = { resizable: true, tracks: { cols: [100, 400] } };
+    const before = run(items, cfg, viewport);
+    expect(before.overflow).toBeUndefined();
+    expect(before.affordances.find((a) => a.id === 'track-x-0')?.bounds?.valueMax).toBe(300);
+    expect(drawTrack(items, cfg, 'cols', { x: 200, y: 0 }, viewport)).toEqual([200, 400]);
+  });
+
+  it('omits a share seam when both tracks are at the floor', () => {
+    const items = ['a', 'b'].map((id) => ({ id, hints: { minSize: { w: 80, h: 0 } } }));
+    const viewport = { w: 160, h: 100 };
+    const cfg: GridConfig = {
+      resizable: true,
+      overflowMode: 'scroll',
+      tracks: { cols: [{ share: 1 }, { share: 1 }] },
+    };
+    expect(run(items, cfg, viewport).affordances).toEqual([]);
+  });
+
+  it('excludes shares that stay at their floor throughout a pixel seam’s travel', () => {
+    const items = [
+      { id: 'pixel' },
+      { id: 'floor', hints: { minSize: { w: 100, h: 0 } }, lock: { resize: true } },
+      { id: 'share' },
+    ];
+    const cfg: GridConfig = {
+      resizable: true,
+      overflowMode: 'scroll',
+      tracks: { cols: [100, { share: 1 }, { share: 3 }] },
+    };
+    expect(
+      run(items, cfg, { w: 300, h: 100 }).affordances.find(({ id }) => id === 'track-x-0')?.affects,
+    ).toEqual(['pixel', 'share']);
+  });
+
+  it('includes a spanning pane when a share seam changes its distributed gap', () => {
+    const items = [
+      { id: 'wide', placement: { span: { cols: 2 } } },
+      { id: 'next' },
+      { id: 'edge' },
+    ];
+    const cfg: GridConfig = {
+      resizable: true,
+      justify: 'between',
+      tracks: { cols: Array.from({ length: 5 }, () => ({ share: 1 })) },
+    };
+    const seam = run(items, cfg, { w: 500, h: 100 }).affordances.find(
+      ({ id }) => id === 'track-x-3',
+    );
+    expect(seam?.affects).toEqual(['wide', 'edge']);
+  });
+
+  it.each([
+    { justify: 'center', initial: 250, target: 270 },
+    { justify: 'between', initial: 350, target: 330 },
+  ] as const)(
+    'follows the pointer at the occupied share edge under $justify',
+    ({ justify, initial, target }) => {
+      const items = [{ id: 'first' }, { id: 'second' }];
+      const viewport = { w: 300, h: 100 };
+      const cfg: GridConfig = {
+        resizable: true,
+        justify,
+        tracks: { cols: [{ share: 1 }, { share: 1 }, { share: 1 }] },
+      };
+      const seam = (config: GridConfig) =>
+        run(items, config, viewport).affordances.find(({ id }) => id === 'track-x-1');
+      expect(seam(cfg)?.rect.x).toBeCloseTo(initial - 2);
+      const drag = (config: GridConfig) =>
+        draggedTracks(
+          gridGeometry(items, viewport, config),
+          'cols',
+          1,
+          { kind: 'drag', affordanceId: 'track-x-1', payload: { point: { x: target, y: 0 } } },
+          config,
+        );
+      const cols = drag(cfg);
+      expect(cols).toBeDefined();
+      const changed = { ...cfg, tracks: { cols: cols! } };
+      expect(seam(changed)?.rect.x).toBeCloseTo(target - 2);
+      expect(drag(changed)).toBeUndefined();
+    },
+  );
+
   it('grows the pixel column before a rail while keeping the rail extent', () => {
     const items = [{ id: 'open' }, { id: 'rail', collapse: { extent: 20 } }];
     const cfg: GridConfig = { resizable: true, tracks: { cols: [100, 100] } };

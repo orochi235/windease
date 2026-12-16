@@ -115,24 +115,61 @@ describe('gridStrategy.cellAt', () => {
     expect(hit([])).toEqual({ col: 0, row: 1 });
   });
 
-  it('checks capacity for an explicit cell preview within the same grid', () => {
+  it('agrees on a cell move when an unrelated overlapping pane is already unplaced', () => {
     const items: LayoutItem[] = [
-      { id: 'celled', placement: { cell: { col: 0, row: 0 } } },
-      { id: 'wide', placement: { span: { cols: 2 } } },
+      { id: 'a', placement: { cell: { col: 0, row: 0 }, span: { cols: 2 } } },
+      { id: 'b', placement: { cell: { col: 1, row: 0 }, span: { cols: 2 } } },
+      { id: 'c', placement: { cell: { col: 2, row: 0 } } },
     ];
-    const input = {
-      items,
-      container: { w: 200, h: 100 },
-      options: { cols: 2, maxRows: 1 },
-      insertId: 'celled',
+    const container = { w: 400, h: 100 };
+    const options = { cols: 4, maxRows: 1 };
+    const preview = {
+      insertId: 'c',
       insertIndex: undefined,
       reorder: true,
-      cursor: { x: 150, y: 40 },
+      cursor: { x: 350, y: 40 },
+      cell: { col: 3, row: 0 },
     };
-    const result = gridStrategy.getDropPreview?.({ ...input, cell: { col: 1, row: 0 } });
-    expect(result?.accepted).toBe(false);
-    expect(result?.placements.get('celled')).toMatchObject({ x: 0 });
-    expect(gridStrategy.getDropPreview?.(input)?.accepted).toBe(true);
+    const fast = gridStrategy.getDropPreview?.({ items, container, options, ...preview });
+    const normal = gridStrategy.layout({ items, container, options, state: undefined, preview });
+    expect(fast?.accepted).toBe(true);
+    expect(normal.isPreview).toBe(true);
+    expect(fast?.placements).toEqual(normal.placements);
+    expect(fast?.placements.get('c')).toMatchObject({ x: 300 });
+    expect(fast?.unplaced).toEqual(['b']);
+  });
+
+  it('refuses a fragmented incoming preview even when its area would fit', () => {
+    const items: LayoutItem[] = [
+      { id: 'held', placement: { cell: { col: 1, row: 0 }, span: { cols: 2 } } },
+    ];
+    const container = { w: 300, h: 200 };
+    const options = { cols: 3, maxRows: 2 };
+    const preview = {
+      insertId: 'incoming',
+      insertIndex: 1,
+      reorder: false,
+      insertItem: { id: 'incoming', placement: { span: { cols: 2, rows: 2 } } },
+      cursor: { x: 50, y: 50 },
+    };
+    const fast = gridStrategy.getDropPreview?.({ items, container, options, ...preview });
+    const normal = gridStrategy.layout({ items, container, options, state: undefined, preview });
+    expect(fast?.accepted).toBe(false);
+    expect(normal.isPreview).toBe(false);
+    expect(fast?.placements).toEqual(normal.placements);
+    expect(fast?.placements.has('incoming')).toBe(false);
+  });
+
+  it('refuses a cell when the incoming pane’s height floor culls its row', () => {
+    const hit = gridStrategy.cellAt?.({
+      items: [{ id: 'bottom', placement: { cell: { col: 0, row: 1 } } }],
+      container: { w: 200, h: 150 },
+      options: { cols: 2, maxRows: 2, fill: false, overflowMode: 'unplaced' },
+      point: { x: 150, y: 100 },
+      sourceId: 'incoming',
+      insertItem: { id: 'incoming', hints: { minSize: { w: 0, h: 100 } } },
+    });
+    expect(hit).toBeUndefined();
   });
 
   it('keeps a same-grid cell preview in the child order used by the commit', () => {
