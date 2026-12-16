@@ -73,9 +73,9 @@ test.describe('navigationPolicy', () => {
   test('keeps the whole comparison visible at a 768 pixel viewport', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 780 });
     await openStory(page, `${NAVIGATION}&mode=preview`);
-    const builtIn = await settledBox(board(page, 'builtin'));
+    const builtIn = await settledBox(board(page, 'builtin').locator('.pol-column'));
     const custom = board(page, 'custom');
-    const customBox = await settledBox(custom);
+    const customBox = await settledBox(custom.locator('.pol-column'));
     expect(customBox.y).toBeGreaterThan(builtIn.y);
     expect(customBox.x + customBox.w).toBeLessThanOrEqual(768);
     await custom.getByLabel('Alpha', { exact: true }).click();

@@ -186,7 +186,11 @@ function previewCollapse(s: HostState, preview: LayoutPreview): [NodeId, number]
         : id === sourceId && arriving
           ? arriving
           : store.getNode(id);
-    if (child?.lifecycle.state !== 'visible' || s.includeChild?.(child) === false) continue;
+    if (
+      child?.lifecycle.state !== 'visible' ||
+      (id !== sourceId && s.includeChild?.(child) === false)
+    )
+      continue;
     const losesChild = child.container?.childOrder.some((id) => removed.has(id));
     const held = resolve({
       store,
