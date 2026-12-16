@@ -87,6 +87,7 @@ section below.
   insertion axis and direction. A new pointer drag samples the drop target as
   soon as it starts, and the default cursor indicates rejected drops.
 - Pending touch holds leave unrelated context menus and editor gestures alone.
+- `windease/react` declares React DOM as an optional peer alongside React.
   A held grip releases the gesture if its pane moves to another parent.
 - React drop targets follow CSS grid and flex tracks, keep custom insertion
   order stable during previews, and route sticky and reflected drops to the

@@ -224,6 +224,9 @@ interface DropElementRegistration {
   clearScroll(owner?: DropElementRegistration): void;
 }
 
+/** @internal Observe the session before consumer listeners can veto it. */
+export const observePointerDragStart = Symbol('observePointerDragStart');
+
 /**
  * The DOM host for `DragEngine`: element rects instead of `bounds()`, window
  * listeners for the gestures the handle can miss, `data-drop-*` attributes for
@@ -252,6 +255,8 @@ export class DragController {
   /** The pointer that began the drag, when the host said which. The safety
    *  net ignores every other pointer's release. */
   private pointerId: number | undefined;
+  private pointerType: string | undefined;
+  private starting: ((session: CollapseDrag) => void) | undefined;
   private targetWindow: Window | null | undefined;
   private readonly naturalReaders = new Map<NodeId, { read: (id: NodeId) => Size | undefined }[]>();
 
@@ -281,6 +286,12 @@ export class DragController {
     // First subscriber, so attributes and window listeners are settled before
     // any consumer listener sees the new state.
     this.engine.subscribe((state) => {
+      if (state && this.starting) {
+        const observe = this.starting;
+        this.starting = undefined;
+        const session = this.engine.collapseDrag();
+        if (session) observe(session);
+      }
       this.reflectHover(state);
       if (state) {
         this.unbindEscape ??= cancelOnEscape(() => this.cancel('escape'), this.targetWindow);
@@ -298,6 +309,7 @@ export class DragController {
         this.unbindScroll = null;
         this.watchShadowScroll = null;
         this.pointerId = undefined;
+        this.pointerType = undefined;
         this.targetWindow = undefined;
       }
     });
@@ -310,6 +322,11 @@ export class DragController {
   /** The document whose coordinates the current pointer drag uses. */
   get dragDocument(): Document | undefined {
     return this.targetWindow?.document;
+  }
+
+  /** @internal The current drag's initiating pointer. */
+  get dragPointerType(): string | undefined {
+    return this.pointerType;
   }
 
   subscribe(fn: (state: DragState | null) => void): () => void {
@@ -485,23 +502,35 @@ export class DragController {
    *  it, so another pointer's release elsewhere does not end it. */
   tryBegin(
     sourceId: NodeId,
-    options?: { pointerId?: number; cursor?: Point; targetWindow?: Window | null },
+    options?: {
+      pointerId?: number;
+      pointerType?: string;
+      cursor?: Point;
+      targetWindow?: Window | null;
+      [observePointerDragStart]?: (session: CollapseDrag) => void;
+    },
   ): boolean {
     if (this.state()) return false;
     // Set first: the engine notifies subscribers, which bind the safety net, inside tryBegin.
     this.pointerId = options?.pointerId;
+    this.pointerType = options?.pointerType;
+    this.starting = options?.[observePointerDragStart];
     this.targetWindow =
       options?.targetWindow === undefined
         ? typeof window === 'undefined'
           ? undefined
           : window
         : options.targetWindow;
-    if (this.engine.tryBegin(sourceId, options?.cursor)) return true;
-    if (!this.state()) {
-      this.pointerId = undefined;
-      this.targetWindow = undefined;
+    try {
+      return this.engine.tryBegin(sourceId, options?.cursor);
+    } finally {
+      this.starting = undefined;
+      if (!this.state()) {
+        this.pointerId = undefined;
+        this.pointerType = undefined;
+        this.targetWindow = undefined;
+      }
     }
-    return false;
   }
 
   /** The drag in flight as a collapse policy is told about it. See

@@ -37,9 +37,11 @@ export function DragHandle({
   enabled = true,
 }: DragHandleProps) {
   const handlers = useDragHandle(nodeId, { touchScroll, enabled });
+  const claimsTouch = handlers.draggable === false && !touchScroll;
   const gripStyle: CSSProperties = {
-    touchAction: handlers.draggable === false && !touchScroll ? 'none' : undefined,
+    touchAction: claimsTouch ? 'none' : undefined,
     ...style,
+    ...(claimsTouch && style?.display === 'inline' ? { display: 'inline-block' } : {}),
   };
   return (
     <div
