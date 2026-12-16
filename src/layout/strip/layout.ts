@@ -96,7 +96,7 @@ export function layoutStrip(
       bounds = seamPositionBounds(widths, (extent) =>
         overlapSeamAt(cfg, sizes, i, usableMain, extent, range !== undefined),
       );
-      if (range) {
+      if (range && (cfg.overshoot || cfg.joinOnOvershoot)) {
         // A flat portion of the seam's path can end before the width floor.
         // Check the width a drag actually selects at each endpoint.
         const widthAt = (target: number) =>

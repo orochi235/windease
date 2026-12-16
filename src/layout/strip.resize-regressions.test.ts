@@ -759,7 +759,8 @@ describe('strip travel and intrinsic sizing', () => {
   it('stops redistribution before the admission gap at a zero share', () => {
     const b = { ...preferred('b', 150), placement: { share: 1 } };
     const c = { id: 'c', lock: { resize: true } };
-    const row = strip([sized('a', 100), b, c], 400, { overflowMode: 'unplaced' });
+    const row = strip([sized('a', 100), b, c], 400, { overflowMode: 'unplaced', fill: true });
+    expect([...row.layout.placements.values()].map(({ w }) => w)).toEqual([100, 150, 150]);
     expect(row.seam?.bounds?.valueMax).toBeCloseTo(100);
     expect(row.drag(150).writes).toEqual([]);
   });
@@ -782,4 +783,13 @@ describe('strip travel and intrinsic sizing', () => {
       expect(result.affordances[0]?.bounds?.valueNow).toBe(position);
     },
   );
+
+  it('stops an overflowing end seam at the anchor when the follower cannot grow', () => {
+    const b = sized('b', 120, { maxSize: { w: 120, h: 0 } });
+    const row = strip([sized('a', 120), b], 200, { justify: 'end', overflowMode: 'scroll' });
+    expect(row.seam?.bounds).toMatchObject({ valueNow: 120, valueMin: 80 });
+    const next = row.drag(-120).layout;
+    expect([...next.placements.values()].map(({ w }) => w)).toEqual([80, 120]);
+    expect(next.affordances[0]?.bounds).toMatchObject({ valueNow: 80, atMin: true });
+  });
 });
