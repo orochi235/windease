@@ -561,7 +561,7 @@ export function presetProperties(preset: Preset): PresetProperty[] {
       const config = n.config ?? {};
       const effective =
         strategy === 'stack' && config.activeId !== undefined
-          ? { ...config, activeId: initialStack(n).active }
+          ? { ...config, activeId: initialPresetStack(n).active }
           : config;
       for (const [k, v] of Object.entries(effective)) {
         if (v === undefined) continue;
