@@ -101,30 +101,41 @@ describe('ContainerHost with a collapse policy', () => {
     host.destroy();
   });
 
-  it('recomputes a promoted preview pane when drag acceptance changes', () => {
-    const { store, host } = scene(collapse({ to: 0, dragTo: 40 }));
-    const survivor = asNodeId('survivor');
-    store.registerNode(
-      createNode({
-        id: survivor,
-        parentId: SIDE,
-        container: { strategyId: 'strip', config: {} },
-      }),
-    );
-    store.showNode(survivor);
-    store.setAutoUnsplit(SIDE, true);
-    host.setPreview({ insertId: TOOL, insertIndex: 1, cursor: { x: 500, y: 1 } });
-    const drag = (accepted: boolean) => ({
-      ids: [TOOL],
-      accepts: (id: typeof survivor) => id === survivor && accepted,
-    });
-    host.setDrag(drag(false));
+  it.each(['built-in', 'parent-aware'])(
+    'recomputes a promoted preview pane when the %s collapse policy would open it',
+    (policy) => {
+      const basePolicy = collapse({ to: 0, dragTo: 40 });
+      const { store, host } = scene(
+        policy === 'built-in'
+          ? basePolicy
+          : (input) =>
+              input.getNode(ROOT)?.container?.childOrder.includes(TOOL)
+                ? { extent: 0 }
+                : basePolicy(input),
+      );
+      const survivor = asNodeId('survivor');
+      store.registerNode(
+        createNode({
+          id: survivor,
+          parentId: SIDE,
+          container: { strategyId: 'strip', config: {} },
+        }),
+      );
+      store.showNode(survivor);
+      store.setAutoUnsplit(SIDE, true);
+      host.setPreview({ insertId: TOOL, insertIndex: 1, cursor: { x: 500, y: 1 } });
+      const drag = (accepted: boolean) => ({
+        ids: [TOOL],
+        accepts: (id: typeof survivor) => id === survivor && accepted,
+      });
+      host.setDrag(drag(false));
 
-    expect(host.layout().placements.get(SIDE)?.w).toBe(0);
-    host.setDrag(drag(true));
-    expect(host.layout().placements.get(SIDE)?.w).toBe(40);
-    host.destroy();
-  });
+      expect(host.layout().placements.get(SIDE)?.w).toBe(0);
+      host.setDrag(drag(true));
+      expect(host.layout().placements.get(SIDE)?.w).toBe(40);
+      host.destroy();
+    },
+  );
 
   it('invalidates a stationary preview when its promoted survivor changes hints', () => {
     const { store, host } = scene();

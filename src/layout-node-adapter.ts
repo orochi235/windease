@@ -330,8 +330,54 @@ function projectDropChildren(
   return { items, hidden, hiddenSlots, removed, children, replacement };
 }
 
-/** @internal The insertion order used by the drawn preview and host invalidation. */
-export function projectedInsertOrder(
+function isAvailablePreview(
+  store: Store,
+  parentId: NodeId,
+  preview: LayoutPreview,
+  hasSplitStrategy: boolean,
+  includeChild?: (node: Node) => boolean,
+): boolean {
+  const sourceId = preview.insertId as NodeId;
+  const source = store.getNodeTruth(sourceId);
+  if (!source && !preview.insertItem) return false;
+  if (source && source.lifecycle.state !== 'visible') return false;
+  const split = preview.split;
+  if (split) {
+    const ontoId = split.ontoId as NodeId;
+    return (
+      hasSplitStrategy &&
+      sourceId !== ontoId &&
+      store.getNode(parentId)?.container?.childOrder.includes(ontoId) === true &&
+      store.getNode(ontoId)?.lifecycle.state === 'visible' &&
+      !splitDissolvesTarget(store, parentId, sourceId, ontoId)
+    );
+  }
+  return (
+    (!source || !includeChild || includeChild(previewFilterChild(source, parentId, preview))) &&
+    !insertionDissolvesTarget(store, parentId, sourceId)
+  );
+}
+
+/** @internal Reuse the preview's collapse inputs when checking drag acceptance. */
+export function previewCollapseItems(
+  store: Store,
+  parentId: NodeId,
+  preview: LayoutPreview,
+  drag: CollapseDrag | undefined,
+  includeChild: ((node: Node) => boolean) | undefined,
+  hasSplitStrategy: boolean,
+  incomingItem: () => LayoutItem | undefined,
+): LayoutItem[] | undefined {
+  if (!isAvailablePreview(store, parentId, preview, hasSplitStrategy, includeChild))
+    return undefined;
+  const { items } = projectDropChildren(store, parentId, preview, undefined, drag, includeChild);
+  // The split's two panes use their prospective wrapper without the drag.
+  if (preview.split) return items;
+  const incoming = preview.insertItem ?? incomingItem();
+  return withPreviewItem(items, incoming ? { ...preview, insertItem: incoming } : preview);
+}
+
+function projectedInsertOrder(
   children: readonly Node[],
   preview: LayoutPreview,
   pinOf: (id: NodeId) => number | null,
@@ -495,24 +541,8 @@ export function runStrategyWithOptions<TState>(
   const sourceId = preview?.insertId as NodeId | undefined;
   const source = sourceId === undefined ? undefined : store.getNodeTruth(sourceId);
   let resolvedPreview = preview;
-  if (
-    preview &&
-    sourceId !== undefined &&
-    ((!source && !preview.insertItem) ||
-      (source && source.lifecycle.state !== 'visible') ||
-      (split
-        ? !splitStrategy ||
-          sourceId === split.ontoId ||
-          !parent?.container?.childOrder.includes(split.ontoId as NodeId) ||
-          store.getNode(split.ontoId as NodeId)?.lifecycle.state !== 'visible' ||
-          splitDissolvesTarget(store, parentId, sourceId, split.ontoId as NodeId)
-        : (source &&
-            includeChild &&
-            !includeChild(previewFilterChild(source, parentId, preview))) ||
-          insertionDissolvesTarget(store, parentId, sourceId)))
-  ) {
+  if (preview && !isAvailablePreview(store, parentId, preview, !!splitStrategy, includeChild))
     resolvedPreview = undefined;
-  }
   if (resolvedPreview)
     resolvedPreview = withPreviewNaturalSize(store, parentId, resolvedPreview, natural);
   const drop =
