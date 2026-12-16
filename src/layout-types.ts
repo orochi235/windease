@@ -272,6 +272,11 @@ export interface Affordance<TMeta = unknown> {
    */
   affects?: (NodeId | string)[];
   /**
+   * Panes that identify an ongoing resize when its current effects can change.
+   * If omitted, the pointer adapter uses the affected panes.
+   */
+  resizeParticipants?: (NodeId | string)[];
+  /**
    * The extent this affordance adjusts, and the range it can actually reach.
    *
    * Emitted by the strategy because only the strategy knows the *effective*
