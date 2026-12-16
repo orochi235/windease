@@ -77,7 +77,7 @@ test.describe('navigationPolicy', () => {
     const custom = board(page, 'custom');
     const customBox = await settledBox(custom);
     expect(customBox.y).toBeGreaterThan(builtIn.y);
-    expect(customBox.x + customBox.width).toBeLessThanOrEqual(768);
+    expect(customBox.x + customBox.w).toBeLessThanOrEqual(768);
     await custom.getByLabel('Alpha', { exact: true }).click();
     await page.keyboard.press('ArrowLeft');
     await expect(focused(page, 'custom')).toHaveText('Delta');
