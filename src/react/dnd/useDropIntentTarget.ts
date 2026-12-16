@@ -20,8 +20,10 @@ import {
 } from '../../index.js';
 import type { LayoutCell } from '../../layout-types.js';
 import {
+  bindingElement,
   clientInsets,
   contentBoxSize,
+  type ElementInput,
   elementScale,
   elementTransform,
   layoutContentPointIn,
@@ -77,10 +79,8 @@ export interface DropIntentTargetOptions {
   cellAt?: ((point: Point, sourceId: NodeId) => LayoutCell | null | undefined) | undefined;
   /** Require a valid cell for arrivals, or for all moves including in-parent reorders. */
   requireCell?: boolean | 'all' | undefined;
-  /** The ref to the element that scrolls this container's content. A ref, not
-   *  an element: `.current` is null on the first render and the effect must
-   *  read it when it runs. */
-  scrollRef?: RefObject<Element | null> | undefined;
+  /** The element that scrolls this container's content, or a ref to it. */
+  scrollRef?: ElementInput | undefined;
   acceptPolicy?: AcceptPolicy | undefined;
   sticky?: ReadonlyMap<NodeId, StickyInset> | undefined;
   /** The placement the host would draw without a drag preview. */
@@ -464,7 +464,7 @@ export function useDropIntentTarget(
           children: { id: string; rect: Rect }[];
         }
       | undefined;
-    const scrollElement = () => latest.current.scrollRef?.current ?? null;
+    const scrollElement = () => bindingElement(latest.current.scrollRef);
     return {
       ...(hasScroll ? { scrollEl: scrollElement } : {}),
       ...(hasPolicy ? { acceptPolicy: (details) => latest.current.acceptPolicy?.(details) } : {}),

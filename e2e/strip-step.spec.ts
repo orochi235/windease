@@ -23,6 +23,9 @@ test.describe('strip step', () => {
   }) => {
     await openStory(page, STORY);
     expect(await widths(page)).toEqual({ shell: 240, editor: 240, logs: 245 });
+    await expect(pane(page, 'shell').locator('[data-cols]')).toHaveText('20 cols');
+    await expect(pane(page, 'editor').locator('[data-cols]')).toHaveText('20 cols');
+    await expect(pane(page, 'logs').locator('[data-cols]')).toHaveText('20 cols + 5px');
   });
 
   test('a seam drag lands on a whole cell near the pointer', async ({ page }) => {

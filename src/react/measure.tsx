@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
-import type { NodeId } from '../index.js';
+import type { Node, NodeId } from '../node.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 
 const inheritedLayout: CSSProperties = {
@@ -35,6 +35,7 @@ const inheritedLayout: CSSProperties = {
  */
 export function MeasuredContent({
   id,
+  lifecycle,
   widthByContent,
   observe,
   markContainer = true,
@@ -43,6 +44,8 @@ export function MeasuredContent({
   inheritLayout = false,
 }: {
   id: NodeId;
+  /** The store instance can be replaced while React retains this keyed pane. */
+  lifecycle?: Node['lifecycle'] | undefined;
   widthByContent: boolean;
   observe: ContainerLayout['observeNatural'] | undefined;
   markContainer?: boolean;
@@ -53,10 +56,10 @@ export function MeasuredContent({
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || !observe) return;
+    if (!el || !observe || lifecycle?.state === 'destroyed') return;
     const chrome = includeChrome ? (el.parentElement ?? undefined) : undefined;
     return observe(id, el, chrome, widthByContent ? { width: 'max-content' } : undefined);
-  }, [observe, id, includeChrome, widthByContent]);
+  }, [observe, id, lifecycle, includeChrome, widthByContent]);
   return (
     <div
       ref={ref}

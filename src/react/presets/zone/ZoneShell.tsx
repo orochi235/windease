@@ -58,7 +58,7 @@ export function ZoneShell(props: ZoneShellProps) {
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');
   const { layout, readBaseLayout, permitsBuryCommit, permitsReveal } = useDropContainerLayout(
     props.id,
-    props.scrollRef ?? ref,
+    props.scrollRef === undefined ? ref : props.scrollRef,
     props.viewport,
     dropPreview.preview,
     undefined,

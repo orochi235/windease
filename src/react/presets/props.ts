@@ -1,8 +1,9 @@
-import type { CSSProperties, ReactNode, RefObject } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import type { DropIntent, NodeHints, NodeId } from '../../index.js';
 import type { LockSet } from '../../lock.js';
+import type { ElementInput } from '../../view-dom.js';
 import type { AffordanceRenderer } from '../affordances.js';
 import type { DropIntentContext } from '../dnd/useDropIntentTarget.js';
 import type { SplitPreviewMode } from '../dnd/useDropPreview.js';
@@ -53,7 +54,7 @@ export interface CommonBindingProps {
    * visible position is what keyboard navigation compares, and gives a drag
    * held near that wrapper's edge something to scroll.
    */
-  scrollRef?: RefObject<Element | null>;
+  scrollRef?: ElementInput;
   /** Ramp shape for that edge scrolling. Inert without `scrollRef`. */
   edgeScroll?: EdgeScrollOptions;
   /** Replace the built-in drop hit-test — the callback `<Container dropIntent>`

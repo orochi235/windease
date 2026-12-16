@@ -1,5 +1,6 @@
 import { act, render, renderHook } from '@testing-library/react';
 import { Suspense, startTransition, useLayoutEffect } from 'react';
+import { flushSync } from 'react-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { GestureOptions } from '../index.js';
 import { useGesture } from './index.js';
@@ -38,6 +39,55 @@ describe('useGesture', () => {
     expect(gesture.state().active).toBe(false);
     expect(commit).not.toHaveBeenCalled();
   });
+  it('refuses an operation when its refusal callback unmounts the owner', () => {
+    const commit = vi.fn();
+    const { result, unmount } = renderHook(() =>
+      useGesture(
+        options({
+          commit,
+          refuse: () => {
+            flushSync(unmount);
+            return null;
+          },
+        }),
+      ),
+    );
+    const [gesture] = result.current;
+    expect(gesture.begin()).toBe(false);
+    gesture.offer('gone');
+    gesture.release();
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('allows a descendant to begin again in its layout effect after a Suspense reveal', () => {
+    const began: boolean[] = [];
+    const pending = new Promise<void>(() => {});
+    type TestGesture = ReturnType<typeof useGesture<string>>[0];
+    function Child({ gesture, suspend }: { gesture: TestGesture; suspend: boolean }) {
+      useLayoutEffect(() => {
+        began.push(gesture.begin());
+      }, [gesture]);
+      if (suspend) throw pending;
+      return <span>ready</span>;
+    }
+    function Host({ suspend }: { suspend: boolean }) {
+      const [gesture] = useGesture(options());
+      return <Child gesture={gesture} suspend={suspend} />;
+    }
+    function Tree({ suspend }: { suspend: boolean }) {
+      return (
+        <Suspense fallback="loading">
+          <Host suspend={suspend} />
+        </Suspense>
+      );
+    }
+    const { rerender, getByText } = render(<Tree suspend={false} />);
+    rerender(<Tree suspend />);
+    expect(getByText('loading')).not.toBeNull();
+    rerender(<Tree suspend={false} />);
+    expect(began).toEqual([true, true]);
+  });
+
   it('keeps one gesture across renders and draws its state', () => {
     const { result, rerender } = renderHook((o: GestureOptions<string>) => useGesture(o), {
       initialProps: options({ describe: (t) => `${t} armed` }),

@@ -4,6 +4,7 @@ import { withPlacement } from '../layout/placement-of.js';
 import { buryOf } from '../layout/seam-bury.js';
 import type { StripConfig } from '../layout/strip/config.js';
 import { placedOf } from '../layout/strip/placed.js';
+import { unwarpedPlacement } from '../layout/warp.js';
 import {
   childToLayoutItem,
   nodeToLayoutItem,
@@ -273,6 +274,14 @@ export function dispatchAffordance(
       : {}),
   };
   const isCurrent = captureHostStrategy(s, container, strategy);
+  const { pointer, drag, view, scroll } = s;
+  const fresh = () =>
+    s.viewport === viewport &&
+    s.pointer === pointer &&
+    s.drag === drag &&
+    s.view === view &&
+    s.scroll === scroll &&
+    s.store.getNodeTruth(s.parentId)?.container?.childOrder === container.childOrder;
   if (s.store.isLocked(s.parentId, 'arrange')) {
     trace('layout', `dispatchAffordance ${s.parentId}: REJECTED (lock.arrange)`);
     return;
@@ -313,25 +322,32 @@ export function dispatchAffordance(
     ...(hidden.length ? { hidden } : {}),
     state: current,
   });
+  const reduce = strategy.reduce?.bind(strategy);
   const prepareState = () => {
-    if (!strategy.reduce || !isCurrent() || s.store.isLocked(s.parentId, 'arrange')) return;
-    const next = strategy.reduce(current as never, event, {
-      container: viewport,
-      options,
-      items,
-      affordance: aff,
-    });
-    if (next === current) return;
+    if (!reduce || !isCurrent() || s.store.isLocked(s.parentId, 'arrange')) return;
+    const read = () => s.store.getContainerState(s.parentId);
+    const reduceWith = (state: unknown) =>
+      reduce(state, event, { container: viewport, options, items, affordance: aff });
+    const start = read();
+    const base = start === undefined ? current : start;
+    const next = reduceWith(base);
+    if (next === base) return;
     return () => {
-      if (isCurrent()) s.store.setContainerState(s.parentId, next, { force: true });
+      if (!isCurrent()) return;
+      const live = read();
+      const before = live === undefined ? current : live;
+      const final = live === start ? next : reduceWith(before);
+      if (final !== before && isCurrent())
+        s.store.setContainerState(s.parentId, final, { force: true });
     };
   };
   applyPlacements(
     s,
     proposed ?? [],
     event.affordanceId,
-    currentLayout.placements,
+    (id) => unwarpedPlacement(currentLayout, id),
     isCurrent,
+    fresh,
     written,
     prepareState,
     held,
@@ -352,7 +368,7 @@ export function command(s: HostState, cmd: StrategyCommand): void {
     trace('layout', `command ${cmd.type} on ${s.parentId}: REJECTED (lock.arrange)`);
     return;
   }
-  const items = visibleItems(s, s.store.getChildrenTruth(s.parentId));
+  const items = visibleItems(s, s.store.getChildrenTruth(s.parentId), resolveLiveCollapse);
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
   const next = strategy.command(current as never, cmd, { container: viewport, options, items });
@@ -370,7 +386,7 @@ export function land(s: HostState, ids: NodeId[]): void {
   const isCurrent = captureHostStrategy(s, container, strategy);
   const arriving = new Set(ids);
   const residents = s.store.getChildrenTruth(s.parentId).filter((child) => !arriving.has(child.id));
-  const items = visibleItems(s, residents);
+  const items = visibleItems(s, residents, resolveLiveCollapse);
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
   const next = strategy.land({

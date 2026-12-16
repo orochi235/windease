@@ -5,6 +5,28 @@ For the next session in this repo. Branch: `main`, nothing in flight. Unpushed w
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
+## Store transactions: design approved, plan next (2026-12-15)
+
+Mike, 2026-12-15 evening: "can we look through the list of windease defects and see if patterns emerge that suggest we
+should change how we architect things in some way?", then "ok, let's start implementing those fixes", "ok, write up the
+design for transactions first", and, to the finished design, "go".
+
+The design is [`2026-12-15-transactions-design.md`](superpowers/specs/2026-12-15-transactions-design.md), approved.
+Nothing is built. Next: write the implementation plan from it (superpowers:writing-plans), then build order step 1,
+which changes nothing public and can land on `main`. Steps 2 on go on a branch and ship as 3.0.0; 2.6.0 goes without them.
+
+- **Policies may not change the store.** Mike asked whether there was a case for it and leaned against ("seems
+  unequivocally messier?"); the ban stays.
+- **Before step 2,** the store, split, tear and dnd scour areas go off (`$S tier <area> off`) and their open rounds
+  land. Ask Mike before turning them off: a Codex session is running guided rounds there.
+- **After transactions,** two more patterns from the same defect read, neither designed: previews, accept checks, focus
+  succession and the commit each project a drop separately (about 18% of library defects by keyword; dry runs on the
+  journal would answer it, if a `moveNode` benchmark allows), and nothing gives one answer to whether a pane is showing
+  (about 9%).
+
+The number this moves: reentrancy defects filed against `src/store` (159 of 312 undismissed on 2026-12-15), from the
+registry in `.skulkr/defects/` and the categories in `~/.local/state/skulkr/windease/categories.json`.
+
 ## 2.6.0 is cut but not published (2026-12-14)
 
 Mike, 2026-12-14 ~12:45: "let's push and release. minor bump at most"; then, after the first release run hit a
@@ -112,18 +134,19 @@ pass `--config .skulkr/config.mjs` literally.
   never starts a round on its own; making it live is Mike's call. The `stories` areas are on the
   **low** tier, kept in skulkr's state directory.
 
-## Open: split warp.ts and the other large files? (2026-12-16)
+## Approved: split warp.ts and five more large files (2026-12-15)
 
-Mike, ~03:10 EST, word for word: "should we split layout/warp? are there other giant files we should clean up?"
-Recommended (not yet approved): split `src/layout/warp.ts` (1,596 lines) into `src/layout/warp/` —
-`options.ts` (finiteOr/clamp01 parsers), `map-result.ts` (mapResult, seam/channel mapping, splitGridSeams,
-mappedSticky), `tilt.ts` (camera, lens, project/unproject, tilt), `swell.ts`, `bow.ts`, `invert.ts`
-(invertPoint, invertEvent, pointersFor), `compose.ts` (overflow, deformedOverflow, warp). Also over 800:
-`split.ts`, `tear.ts`, `react/useContainerLayout.ts`, `react/Container.tsx`, `layout/page.ts`; `store.ts` is
-mostly the Store class and gains little. Recompute sizes with `find src -name '*.ts*' | grep -vE
-'\.test\.|stories' | xargs wc -l | sort -rn | head`. Before moving: the CLAUDE.md scour-area trap (halt
-delves, then `scour rename --apply`, `split`, `carry`), and `layout.strip-zoom` has many fix rulings queued
-against `warp.ts` — land them first or split before a fixer takes them. Ask Mike which.
+Mike approved (2026-12-15): land each file's queued fixes first, then split it. Files and the scour area
+that covers each: `src/layout/warp.ts` 1,596 lines (`layout.strip-zoom`), `split.ts` 1,052
+(`core.split-snapshot`), `tear.ts` 1,026 (`core.tear-testkit`), `react/useContainerLayout.ts` 888
+(`react.workspace-focus`), `react/Container.tsx` 831 (`react.container`), `layout/page.ts` 804
+(`layout.pack-page`). Every one had fixes running or queued; `scour bump ... --fix` put strip-zoom,
+tear-testkit, and split-snapshot at the head of the fix queue. Split a file once its area shows nothing
+open or in flight in `scour fix ls`. warp's plan: `src/layout/warp/` with `options.ts` (finiteOr/clamp01),
+`map-result.ts` (mapResult, seam/channel mapping, splitGridSeams, mappedSticky), `tilt.ts`, `swell.ts`,
+`bow.ts`, `invert.ts` (invertPoint, invertEvent, pointersFor), `compose.ts` (overflow, deformedOverflow,
+warp). Each move follows the CLAUDE.md scour-area trap: `scour halt` running delves first, then
+`scour rename --apply`, `split`, `carry`.
 
 ## Flow rank rulings (2026-12-15)
 

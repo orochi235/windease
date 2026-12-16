@@ -1,0 +1,2898 @@
+{
+ "area": "container-host_1",
+ "commit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+ "files": [
+  "src/container-host/compute.ts",
+  "src/container-host/dom.ts",
+  "src/container-host/host.ts",
+  "src/container-host/index.ts",
+  "src/container-host/inputs.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.4602183999999999,
+   "minutes": 2.1519666666666666,
+   "at": "2026-12-16T02:52:38.950Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.46482060000000003,
+   "minutes": 2.303233333333333,
+   "at": "2026-12-16T02:54:57.984Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.3916343,
+   "minutes": 1.9060666666666666,
+   "at": "2026-12-16T02:56:53.008Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.41218509999999997,
+   "minutes": 1.9879499999999999,
+   "at": "2026-12-16T02:58:52.866Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.5108467,
+   "minutes": 3.0522833333333335,
+   "at": "2026-12-16T03:01:56.541Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "A resize of a pinned controlled pane throws after writing the proposed size",
+   "where": "src/container-host.ts:654 (#divertControlled)",
+   "severity": "high",
+   "scenario": "Pin a strip pane registered with onPlacementChange, then drag its resize seam. The strategy writes the size and the host's undo patch includes the unchanged pinned key. Store.patchPlacement throws on that reserved key, so the proposal remains in the store and the controlled callback never runs.",
+   "fix": [
+    "src/container-host.placement-control.test.ts",
+    "src/container-host.ts"
+   ],
+   "size": "function",
+   "cause": "restoration replays unchanged reserved keys inside a non-rollback transaction",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D1",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D4",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Throttling lets controlled resize writes escape without a callback",
+   "where": "src/container-host.ts:649 (#divertControlled)",
+   "severity": "medium",
+   "scenario": "Configure store notifyMs and drag a controlled strip pane. The strategy writes the new size synchronously to truth, but the comparison uses getNode before publication and sees the same old placement as the snapshot. The host skips diversion and the uncontrolled write publishes later.",
+   "fix": [
+    "src/container-host.placement-control.test.ts"
+   ],
+   "size": "function",
+   "cause": "controlled write capture and comparison use published placement",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D2",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D5",
+     "sightings": [
+      1,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "The controlled placement callback can run before sibling proposals have been restored",
+   "where": "src/container-host.ts:656 (#divertControlled)",
+   "severity": "medium",
+   "scenario": "Resize a neighbor seam between two controlled panes. The first pane's callback can serialize the store and see the second pane's uncommitted size. If that callback throws, the second pane's proposal stays in the store because the transaction does not roll back.",
+   "fix": [
+    "src/container-host.placement-control.test.ts"
+   ],
+   "size": "function",
+   "cause": "callbacks interleaved with restoration",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D3",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D6",
+     "sightings": [
+      1,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "React can leave a discarded host subscribed to the store",
+   "where": "src/container-host.ts:196 (constructor)",
+   "severity": "medium",
+   "scenario": "Mount a bound container under React StrictMode. useContainerLayout creates the host in useMemo, whose calculation can run twice. Both hosts subscribe during construction, but the effect cleanup only receives the retained instance. The discarded host remains subscribed and can run a second land hook for arrivals.",
+   "fix": [
+    "src/react/useContainerLayout.ts",
+    "src/react/Container.strictmode.test.tsx"
+   ],
+   "size": "design",
+   "cause": "render-time construction creates external subscriptions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D4",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D7",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Host destruction leaves pointer listeners installed",
+   "where": "src/container-host.ts:561 (observePointer)",
+   "severity": "medium",
+   "scenario": "Bind a pointer-sensitive host to an element, destroy the host, and keep the element mounted. The element keeps all three handlers and retains the host. If the host is attached again, pointer events on the old element continue to drive layout.",
+   "fix": [
+    "src/container-host.ts"
+   ],
+   "size": "function",
+   "cause": "pointer teardown is owned only by the returned closure",
+   "confidence": "sure",
+   "late": [
+    2,
+    3
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D5",
+    "sightings": [
+     1
+    ],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D8",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Pointer-sensitive layouts use screen pixels at non-identity zoom",
+   "where": "src/container-host.ts:557 (observePointer)",
+   "severity": "medium",
+   "scenario": "Put a pointer-sensitive container inside a parent scaled to 0.5 by a view. A pointer 50 screen pixels from the measured left edge is 100 layout pixels into the container, but the strategy receives x=50 and responds at the wrong position.",
+   "fix": [
+    "src/view-dom.ts",
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "viewport-relative point computed without inverting composed scale",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D6",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D9",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "The core host reads DOM geometry and owns browser observers and listeners",
+   "where": "src/container-host.ts:327 (observe)",
+   "severity": "medium",
+   "scenario": "Use the documented viewport, natural-size, scroll, or pointer observation helpers. The core module instantiates ResizeObserver, reads element scroll and bounding geometry, and registers browser listeners directly. The boundary for this audit puts those reads and writes in DOM adapters.",
+   "fix": [
+    "src/container-host-dom.ts",
+    "src/react/useContainerLayout.ts",
+    "src/index.ts",
+    "src/container-host/host.ts"
+   ],
+   "size": "design",
+   "cause": "browser bindings implemented inside the core host",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D7",
+    "sightings": [
+     9
+    ],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D10",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Layout initializes strategy state with less item data than dispatch does",
+   "where": "src/container-host.ts:920 (#compute)",
+   "severity": "medium",
+   "scenario": "Wrap a stateful tiled strategy with floatingStrategy and mark a pane floating. The first layout seeds the wrapper with id-only items, causing the inner initializer to receive the floating pane as tiled. A command or gesture seeds from fully projected items and excludes that pane. An inner strategy seeding pane ratios or an id-indexed tree therefore sees two different initial arrangements for the same container.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/container-host.ts"
+   ],
+   "size": "function",
+   "cause": "layout strips item fields before calling initialState",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D8",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D11",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "A non-rendered floating handle still accepts reducer events",
+   "where": "src/container-host.ts:709 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "Start dragging a floating panel, then clear its preferred size while the pane has no natural size. The strategy withholds the now-unsized panel and emits no handle. A queued drag event still reaches floatingStrategy.reduce for the visible child and changes its stored coordinates, which becomes apparent when the size is restored.",
+   "fix": [
+    "src/container-host.ts"
+   ],
+   "size": "function",
+   "cause": "a missing affordance skips lock validation but does not stop reduce",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D9",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D12",
+     "sightings": [
+      1,
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "container-host_2",
+    "id": "D69"
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "The dispatch layout omits the pointer that generated its visible affordances",
+   "where": "src/container-host.ts:699 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "Register a strategy that shows a drag handle when its optional pointer input is over a pane and handles it via dispatchAffordance. The handle appears in host.layout, but dispatch recomputes the strategy without the pointer, cannot find the advertised handle, and skips the strategy's dispatch hook.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/container-host.ts"
+   ],
+   "size": "function",
+   "cause": "separate layout input assembly for rendering and dispatch",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D10",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D13",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "container-host_2",
+    "id": "D70"
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Removing and recreating an imperatively measured child reuses its old size",
+   "where": "src/container-host.ts:365 (#writeNatural)",
+   "severity": "medium",
+   "scenario": "A headless host reports setNaturalSize for a content-sized child, unregisters that child, and later registers a different child using the same id. Layout uses the old child's size before the new child is measured. If the host instead uses a fresh id for every child, the same missing eviction retains each removed child's measurement until host destruction.",
+   "fix": [
+    "src/container-host.natural.test.ts"
+   ],
+   "size": "function",
+   "cause": "measurement cache only evicts on explicit clearing or host destruction",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D11",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D14",
+     "sightings": [
+      1,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "An old natural-size teardown can clear a replacement observation",
+   "where": "src/container-host.ts:396 (observeNatural)",
+   "severity": "medium",
+   "scenario": "Rebind a pane's measurement to a replacement element, let that element report its size, then dispose the old binding. The old teardown deletes the measurement keyed by pane id even though the new observation owns it. Layout falls back until the new element resizes again.",
+   "fix": [
+    "src/container-host.natural.test.ts",
+    "src/container-host.ts"
+   ],
+   "size": "function",
+   "cause": "natural observation teardown has no ownership check",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D12",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D15",
+     "sightings": [
+      1,
+      2
+     ]
+    }
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "A synchronous arrival can run the strategy that the destination just replaced",
+   "where": "src/container-host.ts:776 (#land)",
+   "severity": "medium",
+   "scenario": "In a throttled store, switch a destination from strip to an assigned page strategy and move a child into it before the next publish. The transit event runs immediately, but the landing hook looks up the published strip and skips the page assignment. The incoming child retains its old parent's page and can be missing from the page on screen.",
+   "fix": [
+    "src/container-host.pages.test.ts"
+   ],
+   "size": "line",
+   "cause": "synchronous move bookkeeping chooses the strategy from published state",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D13",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D16",
+     "sightings": [
+      1
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "container-host_2",
+    "id": "D71"
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Scroll disappears from a layout snapshot when no strategy is registered",
+   "where": "src/container-host.ts:912 (#compute)",
+   "severity": "low",
+   "scenario": "Set the viewport and report scroll before the first layout read while the container's strategy is unavailable. The returned layout reports zero scroll. Reporting the same offset again is deduplicated, so the snapshot continues to report zero even though the host has the real offset.",
+   "fix": [
+    "src/container-host.scroll.test.ts"
+   ],
+   "size": "function",
+   "cause": "empty-layout branches reuse the constant scroll instead of host state",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D14",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D18",
+     "sightings": [
+      1,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "A split preview ignores updated split options while the pointer stays at the same position",
+   "where": "src/container-host.ts:481 (setPreview)",
+   "severity": "medium",
+   "scenario": "A headless host calls setPreview again with the same cursor, source, target and edge but new split.config gap or padding. The cached preview keeps the old halves even though the new configuration describes different geometry.",
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "equality check omits split config",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D15",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D19",
+     "sightings": [
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "After a strategy switch, the old cached layout can be returned in the same tick",
+   "where": "src/container-host.ts:214 (#wire)",
+   "severity": "medium",
+   "scenario": "Read a measured strip host, call setStrategy to switch to grid while no state has been persisted, then read layout immediately. Only container.strategyChanged fires synchronously, which the host does not subscribe to, so it returns the old strip layout until the store subscription runs.",
+   "fix": [
+    "src/container-host.ts"
+   ],
+   "size": "line",
+   "cause": "synchronous invalidation omits strategy changes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D16",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D21",
+     "sightings": [
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Removing a scroll binding leaves its old offset in the layout",
+   "where": "src/container-host.ts:432 (observeScroll)",
+   "severity": "medium",
+   "scenario": "Give a React Container a scrollRef, scroll down, then remove the scrollRef while keeping the Container mounted. Cleanup removes the listener but the last offset remains in every layout, so sticky and focus geometry still use the previous scroller's position.",
+   "fix": [
+    "src/container-host.ts"
+   ],
+   "size": "function",
+   "cause": "observer teardown retains reported offset",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D17",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D22",
+     "sightings": [
+      2
+     ]
+    }
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Controlled placement lets synchronous store observers see transient edits",
+   "where": "src/container-host.ts:732 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "Register a placement control and a store node.placementChanged listener, then drag the controlled pane. The listener sees a real store write and its reversal even when the host declines the proposal. The transactions only bracket these events, so listeners can read or persist the intermediate size despite the controlled-placement contract.",
+   "fix": [
+    "src/container-host.ts",
+    "src/layout-types.ts",
+    "src/layout/strip.ts",
+    "src/layout/desktop.ts"
+   ],
+   "size": "design",
+   "cause": "controlled writes are applied and reverted instead of diverted before mutation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D18",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D23",
+     "sightings": [
+      2,
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "container-host_2",
+    "id": "D72"
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "A failed split preview can make the dragged child disappear from the layout",
+   "where": "src/container-host.ts:970 (#compute)",
+   "severity": "medium",
+   "scenario": "In a headless registry with strip but no registered split strategy, preview splitting a pane onto its sibling. The layout adapter removes the same-parent source before layout. When the host cannot apply the prospective split, it returns that result as a regular layout with the source missing, rather than restoring the unsplit arrangement.",
+   "fix": [
+    "src/container-host.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "preview removes source before knowing the split can be applied",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D19",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D24",
+     "sightings": [
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Destroying a host keeps its controlled placement callbacks alive",
+   "where": "src/container-host.ts:807 (destroy)",
+   "severity": "medium",
+   "scenario": "Register a placement control, destroy the host, then attach the host again for a new renderer. A gesture is still diverted to the previous renderer's callback unless it separately removed its registration.",
+   "size": "line",
+   "cause": "placement controls survive host teardown",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D20",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D25",
+     "sightings": [
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Switching strategy can skip validating the config the new strategy inherits",
+   "where": "src/container-host.ts:842 (#checkConfig)",
+   "severity": "low",
+   "scenario": "Lay out a grid configured with cols, switch to a strip with setStrategy, then read the layout. setStrategy preserves config identity and the host skips validating cols against the strip, suppressing the trace for the unrecognized key.",
+   "size": "line",
+   "cause": "validation cache keys on config without strategy",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D21",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D26",
+     "sightings": [
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "container-host_2",
+    "id": "D73"
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "In a batch move, the page numbers of arriving nodes change where the batch lands",
+   "where": "src/container-host.ts:784 (#land)",
+   "severity": "medium",
+   "scenario": "An assigned-page destination has only pages 0 and 1 left after removing its page-5 child, with its stored selection still 5 and its visible page clamped to 1. Move two visible children carrying page 5 into it together. The first land call excludes only its own child, so the second arrival makes page 5 appear to exist and both children land on 5. They should land on the page shown before the batch arrived.",
+   "fix": [
+    "src/store.ts",
+    "src/container-host/strategy-calls.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "design",
+   "cause": "settlement forwards singleton arrivals after the entire batch is inserted",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D22",
+    "sightings": [
+     4
+    ],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D28",
+     "sightings": [
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "container-host_2",
+    "id": "D74"
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Updating an incoming preview item keeps the old cached preview geometry",
+   "where": "src/container-host/inputs.ts:60 (setPreview)",
+   "severity": "medium",
+   "scenario": "A headless host calls setPreview with an incoming card, then supplies the same ID, slot and cursor with an updated insertItem containing the card's measured size. The equality check discards the second input, so a strategy using natural sizes keeps drawing the old preview until some other preview field changes.",
+   "size": "function",
+   "cause": "preview equality omits insertItem",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D23",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "The fast preview path drops the caller's reorder flag",
+   "where": "src/container-host/compute.ts:139 (compute)",
+   "severity": "medium",
+   "scenario": "A headless binding previews reordering an existing but currently hidden grid child by passing reorder: true with its insertItem. The visible item list excludes that source, so the fast hook infers an external insertion and rejects the preview when the visible children already fill the configured capacity. The grid hook accepts that same request when given the flag.",
+   "size": "line",
+   "cause": "incomplete fast-preview argument forwarding",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D24",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "A successful split preview can be published as an ordinary layout",
+   "where": "src/container-host/compute.ts:179 (compute)",
+   "severity": "medium",
+   "scenario": "A registered parent strategy places the onto-child but leaves isPreview unset, as the strategy contract permits. The host successfully splits the slot and inserts the source rect, then publishes isPreview: false. React consequently omits the preview markers and source treatment even though the geometry is projected.",
+   "size": "line",
+   "cause": "split success is reported using the parent strategy flag",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D25",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Split previews throw away content measurements from the same container",
+   "where": "src/container-host/compute.ts:83 (applySplitPreview)",
+   "severity": "medium",
+   "scenario": "Split one content-sized pane onto another in the same container. Both measurements are already registered with the host, but the provisional group's strip layout sees items built from node records alone, so it uses fallback extents. Once the group observes the same panes, it lays them out using their actual content sizes.",
+   "size": "function",
+   "cause": "split preview bypasses the measured layout item adapter",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D34",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Hosts share the empty layout's mutable result collections",
+   "where": "src/container-host/compute.ts:27 (EMPTY)",
+   "severity": "low",
+   "scenario": "A headless adapter adds a fallback rect to the mutable placements map of a layout returned before measurement. A separate unmeasured host then reports that foreign rect as its own. The public layout type exposes mutating map and array methods and declares no readonly ownership contract.",
+   "fix": [
+    "src/container-host/types.ts"
+   ],
+   "size": "design",
+   "cause": "shallow copies expose shared mutable defaults",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D36",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Collapse geometry goes stale when drag acceptance changes mid-drag",
+   "where": "src/container-host/inputs.ts:90 (setDrag)",
+   "severity": "medium",
+   "scenario": "Use `collapse({ to: 0, dragTo: 120 })` and a drop target's `acceptPolicy` that initially rejects a drag. During that same drag, let the target start accepting via a UI toggle read by the policy. `drag.accepts` now answers true, but the host receives the same drag object and never checks whether its collapse answer changed. The drop target remains drawn at zero width until unrelated invalidation.",
+   "size": "function",
+   "cause": "stable drag object contains a live acceptance callback",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D40",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A split preview mutates the strategy's placement map in place",
+   "where": "src/container-host/compute.ts:92 (applySplitPreview)",
+   "severity": "medium",
+   "scenario": "A custom strategy reuses its result for unchanged inputs. Hover a split onto one of its children and then cancel → the host overwrites the child's original rect and adds the incoming ID to the strategy's map, so the ordinary layout returned after cancellation still contains the split.",
+   "size": "function",
+   "cause": "preview writes to a borrowed map",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D45",
+    "sightings": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Destroy skips DOM bindings that were installed while the host was detached, so they stay live",
+   "where": "src/container-host/host.ts:269 (destroy)",
+   "severity": "medium",
+   "scenario": "Construct a host with `{ detached: true }`, call `observePointer(el)` or `observe(el)` before attaching, then abandon the host by calling `destroy()` → the observer or listeners remain installed and retain the host state because detachment and completed teardown share the same flag.",
+   "fix": [
+    "src/container-host/state.ts",
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "detached state doubles as the teardown guard",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D46",
+    "sightings": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A split preview throws away the explicit incoming item the caller supplied",
+   "where": "src/container-host/compute.ts:80 (applySplitPreview)",
+   "severity": "low",
+   "scenario": "A headless host previews a split for an incoming ID with `insertItem.hints.minSize.h` set to 150 in a 200 px vertical slot. The source has no store record yet → the split strategy gets only the source ID, so it previews an even split instead of respecting the incoming pane's floor.",
+   "size": "function",
+   "cause": "split item projection reads only the store",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D47",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Destroy clears natural sizes but does not invalidate the cached layout computed from them",
+   "where": "src/container-host/host.ts:273 (destroy)",
+   "severity": "low",
+   "scenario": "Measure a content-sized pane, read its layout, and destroy a headless host with zero scroll and no bound pointer. A later `layout()` read still returns the measured rect from the cache even though the natural input has been cleared. Attaching invalidates the cache, so the two reads across attach can disagree without a new measurement.",
+   "size": "line",
+   "cause": "measurement teardown bypasses invalidation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D48",
+    "sightings": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A throttled strategy swap can lay out the new strategy before the swap is published",
+   "where": "src/container-host/compute.ts:111 (compute)",
+   "severity": "medium",
+   "scenario": "Give the store a publish delay, render a grid, then call setStrategy to switch it to strip. The synchronous strategy-change event invalidates the host. A layout read before publication selects the strip and its state/config from truth while the render-facing store still publishes a grid. The host can likewise compute a new parent configuration against the old published child list during a throttled structural change.",
+   "fix": [
+    "src/container-host/state.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "parent and child inputs come from different store projections",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D57",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Split previews size the outer slot from the old pane's size hints",
+   "where": "src/container-host/compute.ts:173 (compute)",
+   "severity": "medium",
+   "scenario": "In a filled strip, give the target pane a maxSize on the main axis and drag a pane from another container onto its edge. The preview first lays out the target with its cap and divides that capped slot. On drop, splitInto creates a group with the target's placement but without its hints. The group can now grow beyond the previewed slot and shrink siblings. The original cap belongs to the inner pane.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "outer preview lays out the target pane in place of the prospective group",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D59",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A split preview separates the two halves of a scrolled sticky pane",
+   "where": "src/container-host/compute.ts:190 (compute)",
+   "severity": "medium",
+   "scenario": "In a horizontally scrolling strip, scroll until a sticky pane is held at the leading edge, then preview a split onto that pane. The target half retains the old sticky inset while the incoming half has no sticky entry and scrolls away, so the shaded half and target are no longer adjacent. On commit, the group inherits sticky and carries both halves together.",
+   "fix": [
+    "src/react/dnd/useDropPreview.ts"
+   ],
+   "size": "design",
+   "cause": "split overlay keeps the old single-pane sticky geometry",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D60",
+    "sightings": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Reusing the same viewport measurement object can leave placement geometry stale",
+   "where": "src/container-host/inputs.ts:37 (setViewport)",
+   "severity": "low",
+   "scenario": "A headless binding submits a 400px-wide viewport and reads the layout, then updates the same measurement object's width to 600 and submits it again. The host compares the object against itself and skips invalidation. The old snapshot now reports a 600px viewport alongside placements computed at 400px.",
+   "size": "line",
+   "cause": "viewport snapshot aliases the caller's mutable measurement",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D61",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Empty panes can stay collapsed when drop acceptance changes during a drag",
+   "where": "src/container-host.ts:562 (setDrag)",
+   "severity": "medium",
+   "scenario": "Give an empty strip pane collapse({ dragTo: 200 }) and a drop target whose acceptPolicy reads the app's current permission. Start dragging while permission is denied, then enable it without changing the store. The next hover sample uses the new policy but passes the same CollapseDrag object to the host, which keeps the pane at zero width. The pane should open once the drag becomes acceptable.",
+   "size": "function",
+   "cause": "drag identity used as a cache key for a live acceptance callback",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D65",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D30",
+     "sightings": [
+      4,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A reserved placement key that fails later leaves an affordance only partly applied",
+   "where": "src/container-host.ts:692 (#applyPlacements)",
+   "severity": "medium",
+   "scenario": "A custom divider returns two placement proposals, first a new size for one pane and then a new size plus a held pinned index for the other. The proposal type accepts both patches. The first pane resizes and the second patch throws pinned-reserved, leaving the first resize committed. The host should reject the proposal batch before writing either pane.",
+   "fix": [
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "store patch validation runs inside the non-rollback write loop",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D66",
+    "sightings": [
+     7
+    ],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D31",
+     "sightings": [
+      4,
+      5
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "container-host_2",
+    "id": "D75"
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Preview updates throw away changes to the incoming pane's layout data",
+   "where": "src/container-host.ts:535 (setPreview)",
+   "severity": "medium",
+   "scenario": "A headless grid host previews a card from another container, then supplies a replacement preview whose insertItem span changes from one column to two while the cursor, cell, and insertion index stay fixed. The host keeps the old preview and shows a one-column card. The next layout should use the new span.",
+   "size": "function",
+   "cause": "preview equality omits insertItem",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D67",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D32",
+     "sightings": [
+      4,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "The grid fast-preview path loses the explicit reorder flag",
+   "where": "src/container-host.ts:987 (#compute)",
+   "severity": "low",
+   "scenario": "A host building a preview from a filtered view supplies reorder: true with insertItem for a grid child absent from the current visible items, such as a hidden pane being reordered by a separate outline. The grid is already at maxItems. Its fast preview infers an insertion and rejects it, although the grid hook explicitly accepts a reorder even above capacity.",
+   "size": "line",
+   "cause": "incomplete forwarding of preview inputs",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D68",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D33",
+     "sightings": [
+      4,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Moving a mounted pane away and back can permanently lose its content measurement",
+   "where": "src/container-host.ts:317 (#wire)",
+   "severity": "medium",
+   "scenario": "In one synchronous transaction, move a content-sized child to a second container and back to its original slot. React can reconcile just the final tree and retain the original measurement element, but the original host already unobserved it and erased its natural size on the first move. The pane falls back to its unmeasured size and later content resizes go unnoticed.",
+   "size": "function",
+   "cause": "synchronous move cleanup revokes an observation owned by a still-mounted binding",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D69",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D34",
+     "sightings": [
+      4
+     ]
+    }
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A command can write the old strategy's state into the strategy that replaced it",
+   "where": "src/container-host.ts:807 (command)",
+   "severity": "medium",
+   "scenario": "With throttle.notifyMs configured, switch a container from pageStrategy to floatingStrategy, then invoke host.command({ type: 'next' }) before the publication flush. The host selects the still-published page strategy, initializes its state after setStrategy cleared it, and saves page state into the floating container. The command should use the strategy being mutated.",
+   "size": "line",
+   "cause": "command selects a published strategy and writes to truth",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D70",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D35",
+     "sightings": [
+      4,
+      5
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "container-host_2",
+    "id": "D76"
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Strategy state that is null gets replaced with the initial state on every read",
+   "where": "src/container-host.ts:855 (#currentState)",
+   "severity": "medium",
+   "scenario": "A custom strategy uses null to represent a cleared selection and initialState to select the first pane. A clear command saves null successfully, but the next layout reselects the first pane. Null is a JSON-safe persisted state and should reach the strategy unchanged.",
+   "size": "line",
+   "cause": "nullish fallback treats stored null as absent",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D71",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D36",
+     "sightings": [
+      4,
+      5
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "container-host_2",
+    "id": "D77"
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "Split previews that succeed can be reported as ordinary layouts",
+   "where": "src/container-host.ts:1027 (#compute)",
+   "severity": "medium",
+   "scenario": "Use a custom parent strategy that places its supplied items and ignores the optional preview input. With strip registered, preview a cross-parent split onto a placed child. The host installs both half-rects but returns isPreview false because the parent did not set that flag. React omits the incoming pane's placeholder because it uses that flag to decide whether to render it.",
+   "size": "line",
+   "cause": "preview status comes from the parent strategy after the host applies the split itself",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D72",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D37",
+     "sightings": [
+      4,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Destroying a host leaves its cached pointer, scroll and natural measurements visible in the layout",
+   "where": "src/container-host.ts:860 (destroy)",
+   "severity": "low",
+   "scenario": "Read a clean layout after scrolling an observed scroller or measuring a content-sized pane, then call destroy() and read layout() again on the reusable host. Teardown resets the observed inputs and clears measurements, but invalidation is disabled once destroyed and the old clean cache still reports the stale offset or measured pane size.",
+   "size": "line",
+   "cause": "teardown leaves the layout cache valid",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D73",
+    "sightings": [
+     7,
+     12
+    ],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D38",
+     "sightings": [
+      5
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "container-host_2",
+    "id": "D78"
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Split previews ignore the panes' size hints",
+   "where": "src/container-host.ts:933 (#applySplitPreview)",
+   "severity": "medium",
+   "scenario": "Show a laid-out split preview in a 400px-wide slot for a pane with hints.minSize.w of 300px and an unconstrained pane. The preview runs the new strip with two bare IDs and shows 200px per half. The committed strip receives the original hints and honors the 300px floor, so the divider jumps when dropped.",
+   "fix": [
+    "src/layout/split-preview.ts"
+   ],
+   "size": "function",
+   "cause": "projected split children lack layout hints",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D74",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D39",
+     "sightings": [
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "The split preview can use a different axis than the group it commits",
+   "where": "src/container-host.ts:933 (#applySplitPreview)",
+   "severity": "low",
+   "scenario": "Use a DragProvider splitConfig with axis: 'x' and drag onto a split edge that resolves to axis 'y'. The layout preview spreads splitConfig last and draws side-by-side panes. Store.splitInto writes the resolved axis last and commits vertically stacked panes.",
+   "fix": [
+    "src/layout/split-preview.ts"
+   ],
+   "size": "line",
+   "cause": "preview and commit give split configuration different precedence",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D75",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D40",
+     "sightings": [
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "A leaf newly promoted to a container can return the cached layout from its old leaf shape",
+   "where": "src/container-host.ts:281 (#wire)",
+   "severity": "low",
+   "scenario": "Create a headless host for a leaf, set its viewport, and read its empty layout. Promote it with ensureContainer and immediately read layout() again. The host misses the synchronous container.added event and returns its old snapshot until the store's deferred notification. A custom strategy that draws container-wide affordances with zero children cannot expose them on that read.",
+   "size": "line",
+   "cause": "container.added missing from synchronous invalidation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D76",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D41",
+     "sightings": [
+      5
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "container-host_2",
+    "id": "D79"
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "A seam can restore placement into a pane that has since moved to another container",
+   "where": "src/container-host.ts:679 (writePlacement)",
+   "severity": "medium",
+   "scenario": "Start an overshoot-hide seam gesture, which captures the row's original sizes, then move one of the captured siblings to another container while keeping the victim and its seam in place. If the moved sibling's size changed, committing the hide asks writePlacement to restore it. The host patches that sibling in its new parent, even though the capture describes its old row. The regular proposal path already checks current membership before applying patches.",
+   "size": "design",
+   "cause": "direct gesture writes omit the child membership check",
+   "confidence": "sure",
+   "fix": [
+    "src/store/patches.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D77",
+    "sightings": [
+     10
+    ],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D43",
+     "sightings": [
+      5
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "container-host_2",
+    "id": "D80"
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "The fast grid preview path keeps a group in the layout even though the drop will remove it",
+   "where": "src/container-host/compute.ts:90 (compute)",
+   "severity": "medium",
+   "scenario": "Drag the last tab from an auto-pruning stack into its enclosing grid → the fast preview lays out both the stack and the incoming tab, using two cells or rejecting capacity. The drop removes the stack, and the ordinary preview projection already removes it.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "fast preview bypasses structural departure projection",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D78",
+    "sightings": [
+     7,
+     8,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Scrolling a wrapper element leaves pointer-driven layout at the old content-space point",
+   "where": "src/container-host/dom.ts:160 (observePointer)",
+   "severity": "medium",
+   "scenario": "Use Container with pointer enabled and an external scrollRef, move the mouse over its contents, then wheel-scroll the wrapper while holding the mouse still → the layout element moves under the pointer, but the wrapper's scroll event never reaches the listener on the layout element. A pointer-driven pass such as swell keeps using the pre-scroll point until another pointermove.",
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "pointer observation listens only to the layout element's scroll",
+   "confidence": "sure",
+   "late": [
+    10,
+    12
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D81",
+    "sightings": [
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "A chrome padding change made through an ancestor class does not re-measure the pane, leaving its natural size stale",
+   "where": "src/container-host/dom.ts:109 (observeNatural)",
+   "severity": "medium",
+   "scenario": "A content-sized pane has content-box chrome with a fixed content width and padding from a theme class on an ancestor. Toggle that class to increase padding while the content dimensions stay constant. The default chrome ResizeObserver observes the content box, and the mutation observer only watches the chrome element's own attributes. Neither reports the change, so the last natural width excludes the added padding.",
+   "size": "function",
+   "cause": "chrome observation uses the box that excludes chrome decoration",
+   "confidence": "sure",
+   "late": [
+    10,
+    11,
+    12
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D85",
+    "sightings": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Passing the same scroll point object again mutates the published layout in place without notifying subscribers",
+   "where": "src/container-host/inputs.ts:43 (setScroll)",
+   "severity": "medium",
+   "scenario": "A headless canvas host keeps a mutable camera offset, passes it to setScroll, then changes x in place and calls setScroll again on the next frame. The cached layout already aliases the updated object and the next call compares that object to itself. The public snapshot changes under the same identity and subscribers never learn about the second offset.",
+   "size": "line",
+   "cause": "cached snapshot aliases the caller's scroll input",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D86",
+    "sightings": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Destroy keeps the drag preview, so a destroyed host that is reattached shows the old preview again",
+   "where": "src/container-host/host.ts:285 (destroy)",
+   "severity": "medium",
+   "scenario": "A headless binding sets a preview and a drag before unloading, destroys its host, and later reattaches the same host for a new binding with no drag. Its first layout still projects the old insertion and can use the ended drag to open collapsed panes. Teardown leaves both transient inputs behind.",
+   "size": "line",
+   "cause": "transient gesture inputs survive teardown",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D88",
+    "sightings": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "After a view change, pointer-driven layouts keep using the previous view transform",
+   "where": "src/container-host/host.ts:159 (ContainerHost.setView)",
+   "severity": "medium",
+   "scenario": "Keep the pointer over a pointer-driven container while its view changes from scale 1 to scale 2 around the same origin, for example after a fit frame resize. A screen offset of 80px should now reach the strategy as 40 layout pixels. setView republishes only the transform, and the DOM pointer adapter waits for a pointer or scroll event, so the strategy continues using 80 until that event.",
+   "fix": [
+    "src/container-host/dom.ts",
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "pointer projection is not refreshed after a view change",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D90",
+    "sightings": [
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A cell preview can keep a displacement priority that no longer applies after the preview is updated",
+   "where": "src/container-host/inputs.ts:60 (setPreview)",
+   "severity": "medium",
+   "scenario": "Preview a grid drop in a compact-up, displacing grid, then raise a competing child's cell priority while the pointer stays in the same cell. Grid cell hit-testing now returns a higher priority for the incoming drop. Passing that refreshed preview with the same cursor and cell coordinates is deduplicated, leaving the preview able to lose its target cell to the competitor even though the drop displaces it.",
+   "size": "line",
+   "cause": "preview equality omits cell priority",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D91",
+    "sightings": [
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "The typed ContainerHost.cellAt signature does not expose displacement priority to callers",
+   "where": "src/container-host/host.ts:267 (ContainerHost.cellAt)",
+   "severity": "low",
+   "scenario": "A headless grid binding uses cellAt for a compact-up, displacing drop and wants to retain the cell's priority in its own drag state or encode it explicitly on commit. The strategy returns a LayoutCell with priority and the host forwards it at runtime, but reading cell.priority fails to typecheck against the host's declared return type. The public return type should expose the same LayoutCell that the strategy produces.",
+   "fix": [
+    "src/container-host/strategy-calls.ts",
+    "src/react/useContainerLayout.ts",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "design",
+   "cause": "narrowed cell result type discards a declared result field",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D92",
+    "sightings": [
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "The collapse cache can collide when a different empty group becomes the open one",
+   "where": "src/container-host/inputs.ts:100 (collapseKey)",
+   "severity": "low",
+   "scenario": "A strip contains empty groups whose caller-assigned IDs are `a`, `b` and `a:0;b`. With a collapse policy that returns extent 0 for empty groups a drag cannot enter, change the drag so that the first layout holds only a and b closed and the next holds only a:0;b closed. Both results encode as `a:0;b:0;`. The second drag leaves the old closed groups on screen because setDrag sees the same key.",
+   "size": "function",
+   "cause": "delimiter-based cache key includes unescaped node IDs",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D93",
+    "sightings": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Passing the same pointer point object again suppresses layout updates",
+   "where": "src/container-host/inputs.ts:89 (setPointer)",
+   "severity": "medium",
+   "scenario": "A canvas pointer handler keeps one point object, updates its x and y from each event, and calls `setPointer(point)` after every update. After the first rendered event, each call hits the reference equality shortcut because the host retained the caller's object. Pointer-driven placements stay cached at the first position until some other input invalidates them.",
+   "size": "line",
+   "cause": "cached input aliases caller-owned coordinates",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D102",
+    "sightings": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Passing the same natural measurement object again suppresses layout updates",
+   "where": "src/container-host/inputs.ts:21 (writeNatural)",
+   "severity": "medium",
+   "scenario": "A headless binding updates a reusable size object from its content measurement and calls `setNaturalSize` after each change. A pane grows from 100px to 140px, but the previous measurement points to the same mutated object and the subpixel check sees zero difference. The cached placement stays at 100px.",
+   "size": "line",
+   "cause": "cached measurement aliases caller-owned dimensions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D103",
+    "sightings": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Ancestor scrolling leaves pointer-driven layout centered on stale coordinates",
+   "where": "src/container-host/dom.ts:149 (observePointer)",
+   "severity": "medium",
+   "scenario": "Hover a pointer-driven layout inside an independently scrolling ancestor, then wheel-scroll that ancestor with the cursor stationary and still over the layout. Scroll events do not bubble to the layout element, and its class and style are unchanged. The strategy keeps the old content point even though the layout element moved under the pointer. observeScroll only helps for the one element explicitly tracked by this host.",
+   "size": "design",
+   "cause": "scroll subscription excludes ancestor geometry changes",
+   "confidence": "sure",
+   "recurs": "D81",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D106",
+    "sightings": [
+     13,
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "A headless pointer survives host teardown and reattachment",
+   "where": "src/container-host/host.ts:312 (destroy)",
+   "severity": "low",
+   "scenario": "Set a pointer on a headless host using a pointer-responsive Warp strategy, destroy the host, and attach the same host to a new binding. The first layout remains distorted around the previous binding's pointer even though the new binding has not reported one. Only the DOM pointer teardown currently clears this input.",
+   "size": "line",
+   "cause": "pointer cleanup is owned only by the DOM binding",
+   "confidence": "sure",
+   "recurs": "D73",
+   "fix": [
+    "src/container-host/host.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D107",
+    "sightings": [
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Fast preview drops a source measurement when the caller supplies an item without natural size",
+   "where": "src/container-host/compute.ts:141 (compute)",
+   "severity": "medium",
+   "scenario": "Measure an incoming content-sized pane in its source host and pass a preview insertItem with its id and sizing hints, omitting the optional natural field. A destination with a getDropPreview hook receives the item without the available measurement. If the hook delegates by returning null, runStrategyForContainer fills in that same measurement from the source host. The same preview can therefore reserve different space depending on the path.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "natural size enrichment occurs only on the fallback path",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D108",
+    "sightings": [
+     13,
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "Grid's fast insertion preview displaces a pane from its pinned slot",
+   "where": "src/container-host/compute.ts:131 (compute)",
+   "severity": "medium",
+   "scenario": "In a two-column grid with its only pane pinned at index 0, call setPreview for an unpinned arrival with insertIndex 0 and no insertOrder. The fast path passes index 0 directly and grid splices the arrival before the pinned pane. The canonical projection and the committed move route the arrival after the pin. The preview shows the occupied pane jumping to the second cell before it snaps back on drop.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "fast preview forwards the requested seam without settling the held slots",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D110",
+    "sightings": [
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "Drag-dependent collapse changes can leave an incoming preview at the wrong extent",
+   "where": "src/container-host/inputs.ts:102 (collapseKey)",
+   "severity": "medium",
+   "scenario": "Preview an incoming empty group in a strip with collapse({to: 0, dragTo: 40}) and no empty incumbent groups, then update setDrag so accepts changes for the incoming group while the preview request stays fixed. The key checks only current children of the destination, so it is unchanged and the incoming preview retains its old extent. A fresh compute would build the incoming item with the new collapse answer.",
+   "size": "function",
+   "cause": "collapse invalidation omits the incoming layout item",
+   "confidence": "sure",
+   "recurs": "D40",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D112",
+    "sightings": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "An ancestor transform change leaves a stationary pointer in stale layout coordinates",
+   "where": "src/container-host/dom.ts:166 (observePointer)",
+   "severity": "medium",
+   "scenario": "Put a pointer-driven layout inside a container whose view can zoom. Park the pointer over the nested layout and change the ancestor's CSS transform without resizing the nested box. The nested host observes only its own style and class and keeps reporting coordinates from before the zoom until the pointer moves.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "design",
+   "cause": "pointer geometry invalidation is scoped to the measured element",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D115",
+    "sightings": [
+     14,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "A drop preview keeps the source pane's old natural size after it changes",
+   "where": "src/container-host/inputs.ts:21 (writeNatural)",
+   "severity": "medium",
+   "scenario": "Two attached hosts share a store. A headless binding previews a content-sized pane from the first host in the second and reads that preview. Text wraps or loads in the source pane and the first host reports a new natural size. A fresh destination layout would pick up the measurement through the source host, but the cached preview stays at the old size while the pointer is stationary.",
+   "fix": [
+    "src/container-host/inputs.ts",
+    "src/container-host/wire.ts",
+    "src/tear.ts"
+   ],
+   "size": "design",
+   "cause": "cross-host measurement reads have no invalidation path",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D116",
+    "sightings": [
+     14,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "Changing a view makes the core host measure the DOM directly, breaking DOM independence",
+   "where": "src/container-host/host.ts:173 (setView)",
+   "severity": "medium",
+   "scenario": "Bind observePointer, move over the layout box, then call setView as a binding applies a zoom. The core setter immediately calls the adapter's readPointer callback, which calls getBoundingClientRect and transform measurement. This puts a synchronous DOM read on the core input path, including when it still measures the old transform before the binding has applied the new view.",
+   "fix": [
+    "src/container-host/inputs.ts",
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "view input invokes the DOM measurement callback",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D122",
+    "sightings": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "Fast grid preview leaves a group expanded even though the drop will empty it",
+   "where": "src/container-host/compute.ts:92 (compute)",
+   "severity": "medium",
+   "scenario": "Put a group with one visible pane inside a one-column grid with a collapse policy and without auto-pruning. Drag the pane from the group into a sibling slot in the grid. The group keeps its slot, so the fast preview leaves its row expanded. The committed layout collapses the empty group's row. The slow preview already projects the departure when it calculates collapse.",
+   "size": "function",
+   "cause": "fast-path eligibility checks direct child removal but misses changes to child contents",
+   "confidence": "sure",
+   "recurs": "D78",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D123",
+    "sightings": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Max-content measurement can strip an inline width's CSS priority",
+   "where": "src/container-host/dom.ts:24 (maxContentWidth)",
+   "severity": "medium",
+   "scenario": "Observe an element styled with `width: 180px !important` using `{ width: 'max-content' }` → the measurement saves and restores only the value. The element loses its inline priority, so a stylesheet's important width can then change the visible width. Measuring should restore the original declaration and priority.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "CSS priority omitted from restoration",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D125",
+    "sightings": [
+     18,
+     19,
+     20,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "Max-content width stays stale after size-neutral attribute changes",
+   "where": "src/container-host/dom.ts:151 (observeNatural)",
+   "severity": "medium",
+   "scenario": "A content-width pane wraps to a fixed width and a class change increases descendant letter spacing without changing the wrap points or line height → neither the content-box ResizeObserver nor the text/child-list MutationObserver reports it, so layout keeps the old unwrapped width. The attribute change should refresh the intrinsic measurement.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "content attributes excluded from measurement invalidation",
+   "confidence": "sure",
+   "recurs": "D85",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D126",
+    "sightings": [
+     18,
+     19,
+     20,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "Reattaching a headless host carries the previous surface's scroll offset",
+   "where": "src/container-host/host.ts:315 (destroy)",
+   "severity": "low",
+   "scenario": "A canvas binding calls `setScroll({ x: 120, y: 0 })`, destroys the host and later reattaches it to an unscrolled surface → `layout().scroll.x` remains 120 until the caller pushes a new offset. The equivalent DOM path resets scroll through its observer teardown. The two input paths should agree on the initial offset after teardown.",
+   "fix": [
+    "src/container-host/host.ts"
+   ],
+   "size": "line",
+   "cause": "scroll reset tied to DOM listener teardown",
+   "confidence": "sure",
+   "recurs": "D73",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D127",
+    "sightings": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Reusing a preview request object can leave the previous insertion on screen",
+   "where": "src/container-host/inputs.ts:87 (setPreview)",
+   "severity": "medium",
+   "scenario": "A headless pointer handler reuses its typed LayoutPreview, calls setPreview with insertIndex 0, reads layout, then updates insertIndex to 2 and calls setPreview again → the saved request already has index 2 because it aliases the caller's object. The equality check skips invalidation and layout still shows index 0. Each call should compare against the last submitted values.",
+   "fix": [
+    "src/container-host/inputs.ts"
+   ],
+   "size": "function",
+   "cause": "preview snapshot aliases caller-owned inputs",
+   "confidence": "sure",
+   "recurs": "D23",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D128",
+    "sightings": [
+     18,
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Destroying a source host leaves a destination preview using its discarded measurements",
+   "where": "src/container-host/host.ts:324 (destroy)",
+   "severity": "medium",
+   "scenario": "A destination host previews a content-sized child from another container, whose host supplies a 240px natural width. Tear down the source rendering host while its store node stays registered → destroy clears the measurement and unregisters the provider without invalidating the destination. The destination retains 240px until another input invalidates it, whereas explicitly clearing the same measurement refreshes it immediately.",
+   "fix": [
+    "src/container-host/host.ts",
+    "src/container-host/inputs.ts"
+   ],
+   "size": "function",
+   "cause": "teardown bypasses peer measurement invalidation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D131",
+    "sightings": [
+     18,
+     19,
+     20,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "A CSS max-width can make max-content measurement report the wrapped width",
+   "where": "src/container-host/dom.ts:25 (maxContentWidth)",
+   "severity": "medium",
+   "scenario": "A direct observeNatural caller asks for max-content width on a measurement element with max-width: 100% inside a 200px pane. Its text needs 350px unwrapped → temporarily assigning width: max-content leaves the cap in effect, so computed width is still 200px and the pane never receives the unwrapped width promised by the option.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "intrinsic width measurement retains the wrapping constraint",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D135",
+    "sightings": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "Pointer tracking misses ancestor scroll and transform changes across a shadow DOM boundary",
+   "where": "src/container-host/dom.ts:206 (observePointer)",
+   "severity": "medium",
+   "scenario": "Mount a pointer-driven container inside a shadow root with an inner scroll wrapper. Scroll that wrapper using a wheel while the pointer stays still. The wrapper's scroll event stays inside the root, so the document capture listener never sees it and the element's own listener misses it. A class change that transforms the shadow host also goes unnoticed because the observer walks parentElement only. The strategy keeps using the old local pointer.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "pointer subscriptions follow the light DOM only",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D139",
+    "sightings": [
+     19,
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "Fast reorder previews expose the dragged pane's old pinned index",
+   "where": "src/container-host/compute.ts:138 (compute)",
+   "severity": "low",
+   "scenario": "A custom strategy renders a pin marker using the reserved `placement.pinned` index and supplies a fast preview hook. Drag the only pinned pane from index 0 to index 2 in its current parent. The fast branch excludes the dragged pane from its pin guard and supplies the old item with `pinned: 0` and no replacement item. The canonical branch projects `pinned: 2`, which also matches the committed reorder.",
+   "size": "function",
+   "cause": "fast incumbent splice skips landed pin projection",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D140",
+    "sightings": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "An incoming drop preview draws a pane that the destination's child filter excludes",
+   "where": "src/container-host/compute.ts:77 (compute)",
+   "severity": "medium",
+   "scenario": "A destination host uses includeChild to show only panes of a particular kind. Drag a different kind into it, with the drop allowed by the store. The preview lays out the incoming pane and displaces the incumbents. After the move commits, that same host excludes the pane and the incumbents snap back. The preview should represent the panes the host will draw.",
+   "size": "function",
+   "cause": "source filtering applies only to same-parent moves",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D143",
+    "sightings": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "If a resize moves the observed element while the pointer stays still, pointer-driven layout keeps the old coordinates",
+   "where": "src/container-host/dom.ts:203 (observePointer)",
+   "severity": "medium",
+   "scenario": "A pointer-sensitive layout sits in a centered container. The browser window resizes or a sibling expands, shifting the container while the mouse remains over it. Neither a scroll nor a class/style mutation on the observed ancestor chain is required. Even a viewport-driven layout rerun consumes the old local point until the mouse moves.",
+   "size": "function",
+   "cause": "pointer reprojection misses geometry changes from layout",
+   "confidence": "sure",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D144",
+    "sightings": [
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "A destroyed host still writes placement directly and goes around its former controlled placement owner",
+   "where": "src/container-host/host.ts:274 (writePlacement)",
+   "severity": "medium",
+   "scenario": "A binding queues a positioning write for a controlled pane and replaces its ContainerHost before the callback runs. The pane remains in the same store and parent. The callback calls writePlacement on the destroyed host, whose control map is now empty. The obsolete write reaches the store directly instead of being ignored or routed through the live owner.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "line",
+   "cause": "direct placement write omits the destroyed-host guard",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D148",
+    "sightings": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "Content-sized width stays stale when a web font loads without resizing the measurement box",
+   "where": "src/container-host/dom.ts:155 (observeNatural)",
+   "severity": "medium",
+   "scenario": "A horizontal content-sized pane renders a single-line label with an explicit line height. The initial measurement uses a fallback font. When the web font loads, the label's unwrapped width changes, but the measurement wrapper still fills the assigned pane width and has the same height. Font loading does not mutate the subtree, so neither observer measures the new width and layout keeps using the fallback font's width.",
+   "size": "function",
+   "cause": "intrinsic width is measured on box resize and DOM mutation only",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "Pointer coordinates stay stale when an animated transform preserves the bounding box",
+   "where": "src/container-host/dom.ts:217 (observePointer)",
+   "severity": "low",
+   "scenario": "Move the pointer inside a square layout element driven by a pointer-aware strategy, then keep it still while a centered CSS scale animation on an ancestor switches from scaleX(1) to scaleX(-1) with a step timing function. Both states have the same bounding rect and the animation changes computed style without mutating an observed attribute. The pointer stays at its old layout x even though the reflected transform maps it to the opposite side.",
+   "size": "function",
+   "cause": "frame tracking compares only the axis-aligned bounds",
+   "confidence": "sure",
+   "recurs": "D66",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Responsive chrome padding can leave the natural extent stale",
+   "where": "src/container-host/dom.ts:145 (observeNatural)",
+   "severity": "medium",
+   "scenario": "Observe an inner content box inside a fixed-width pane shell. The inner box has an explicit width and height, and a media query changes the shell's horizontal padding while the host retains the same viewport. With border-box sizing the shell keeps its external dimensions, and neither observed box resizes. No class or style attribute changes, so the host retains the old padding contribution.",
+   "size": "function",
+   "cause": "chrome observation misses computed padding changes that preserve its border box",
+   "confidence": "sure",
+   "recurs": "D52",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "An incoming preview applies the destination filter to the source's old membership",
+   "where": "src/container-host/compute.ts:73 (compute)",
+   "severity": "medium",
+   "scenario": "A destination host includes only children without a placement.cell, so it lays out the flow lane. Preview moving a pane with an explicit cell from another grid into that lane by an ordinary insertion seam. The host checks includeChild against the source before the move clears its old cell and suppresses the preview. After the move the pane has no cell and appears in the destination's regular layout.",
+   "size": "function",
+   "cause": "admission predicate sees the source record before landing",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "Reusing an insertion request can leave its geometry cached after an item changes",
+   "where": "src/container-host/inputs.ts:92 (setPreview)",
+   "severity": "medium",
+   "scenario": "A headless host previews an incoming item with hints.preferredSize.w of 80 in a strip, reads layout, edits that same nested width to 120, and passes the request back to setPreview. The saved item shares the hints object with the caller, so the equality check sees two copies of 120 and skips invalidation. Layout continues to report the placement computed with width 80.",
+   "size": "function",
+   "cause": "the retained preview shares its nested item data with the caller",
+   "confidence": "sure",
+   "recurs": "D73",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "Drag acceptance changes leave a promoted pane's preview at its old collapsed extent",
+   "where": "src/container-host/inputs.ts:120 (collapseKey)",
+   "severity": "medium",
+   "scenario": "A strip holds an autoUnsplit group containing the dragged pane and a visible, empty container. An insertion preview into the strip lifts the empty survivor into the group's slot. With collapse({ to: 0, dragTo: 40 }), change only the drag's acceptance of that survivor and call setDrag again. The cached key still checks the occupied group and the incoming pane, so the preview keeps a zero-width survivor instead of opening it to 40 pixels.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "collapse invalidation fingerprints the current children instead of the preview's projected children",
+   "confidence": "sure",
+   "recurs": "D65",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "A pinned sibling excluded by the filter can make a fast drag preview show the wrong order",
+   "where": "src/container-host/compute.ts:143 (compute)",
+   "severity": "medium",
+   "scenario": "A grid host filters out P through includeChild, but the store order is X, A, P, B with P pinned at slot 2. Preview a same-parent move of X to visible seam 2 with setPreview and no explicit insertOrder. The fast path cannot see P and draws A, X, B after translating the seam. Pin settlement puts X at slot 3 and produces A, B, P, X, so the host should draw A, B, X.",
+   "size": "function",
+   "cause": "pin eligibility checked after child filtering",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "Replacing a natural measurement can install observers after the host is destroyed",
+   "where": "src/container-host/dom.ts:131 (observeNatural)",
+   "severity": "low",
+   "scenario": "Measure a child, read the layout, and then replace its observed element on the same host. A headless binding subscribed to layout changes synchronously destroys the host when removing the old measurement invalidates it. destroyDom clears naturalObserver; observeNatural resumes, installs the new target and its optional observers, then throws calling observe on null. The replacement should stop once the binding has been torn down.",
+   "size": "function",
+   "cause": "registration resumes after synchronous invalidation teardown",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "Width-by-content reports the border-box width when the measurement element uses border-box sizing",
+   "where": "src/container-host/dom.ts:33 (maxContentWidth)",
+   "severity": "low",
+   "scenario": "A direct observeNatural caller uses an inner element with box-sizing: border-box and 10 pixels of padding on each side, plus a separate chrome element. For 100 pixels of intrinsic content, max-content reads 120 pixels, while ResizeObserver's ordinary width reads 100 and reportNatural independently adds chrome. Switching on max-content therefore changes which decorations count even for content that never wraps. Both paths should measure the inner content box and add the supplied chrome consistently.",
+   "size": "function",
+   "cause": "computed CSS width and observer width use different boxes",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "An image load can leave the measured max-content width stale",
+   "where": "src/container-host/dom.ts:158 (observeNatural)",
+   "severity": "medium",
+   "scenario": "A horizontally content-sized pane contains an image that finishes loading after the first measurement. If the inner box keeps its assigned width and the image has a fixed CSS height with auto width, loading supplies the image's intrinsic aspect ratio and changes its unwrapped width without resizing the inner box or mutating its DOM. Neither observer remeasures, so the pane keeps its old width until an unrelated change.",
+   "size": "function",
+   "cause": "intrinsic width changes can bypass both box resize and DOM mutation",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "Rebinding natural measurement from a layout subscriber can leave an orphan observer",
+   "where": "src/container-host/dom.ts:130 (observeNatural)",
+   "severity": "low",
+   "scenario": "Measure a pane on element A and read the resulting layout. Rebind the pane to B while a layout subscriber responds to the cleared measurement by binding the same pane to C. Forgetting A calls the subscriber synchronously, so C installs its observer and release before the outer call resumes and overwrites that release with B's. C still reports sizes under the same key, and its returned teardown cannot unobserve it.",
+   "size": "function",
+   "cause": "replacing the keyed release across a synchronous notification",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "Mutating a reported natural size bypasses layout invalidation",
+   "where": "src/container-host/host.ts:120 (ContainerHost.naturalSize)",
+   "severity": "low",
+   "scenario": "A headless binding obtains a pane's reported Size and edits its width before passing it back to setNaturalSize. The getter returns the mutable map entry, so the edit changes the stored measurement immediately and setNaturalSize then sees zero difference. The cached placement remains sized from the old width.",
+   "size": "line",
+   "cause": "public read exposes the measurement cache entry",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "A cell preview can change acceptance when given an irrelevant child order",
+   "where": "src/container-host/compute.ts:136 (compute)",
+   "severity": "medium",
+   "scenario": "A grid has three visible children and its maxItems is reduced to two. Preview moving one existing child to a different cell. With just cell, the fast hook rejects because the grid remains over capacity. Supply the existing child order as insertOrder and the host routes through layout instead, which accepts the same cell move because it is a reorder. The full order has no effect on the placement order for a cell drop, so the two requests should agree.",
+   "fix": [
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "fast and full grid previews apply different capacity checks to local cell moves",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "Pointer-driven layout keeps following a captured pointer outside the container",
+   "where": "src/container-host/dom.ts:243 (observePointer)",
+   "severity": "medium",
+   "scenario": "With pointer tracking enabled, press a descendant that captures the pointer during a drag, then move outside the container while still pressed. Captured pointermove events still bubble through the container, and pointerleave is deferred until capture ends. The strategy keeps receiving out-of-container coordinates, although the documented pointer input should be absent while outside.",
+   "size": "function",
+   "cause": "pointer event targeting used as geometric containment",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "An important logical width can override the max-content measurement",
+   "where": "src/container-host/dom.ts:24 (maxContentWidth)",
+   "severity": "low",
+   "scenario": "A DOM binding observes a horizontal writing-mode element whose inline style contains `width: 100px !important; inline-size: 180px !important` in that order. The adapter updates the existing physical declaration in place, so the later logical declaration still sets its width to 180px during the measurement even when the content needs 250px. The report should give the unwrapped width.",
+   "size": "function",
+   "cause": "measurement only overrides physical width properties",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "Viewport observation can publish a size from a frame whose binding was replaced",
+   "where": "src/container-host/dom.ts:69 (observe)",
+   "severity": "low",
+   "scenario": "A host watches viewport and pointer geometry. A resize reprojects the pointer, and the resulting synchronous layout subscriber switches to a fixed viewport and tears down the observation. The original callback then writes its former frame's content rect over that fixed size. An observation that lost ownership during pointer publication should no longer write.",
+   "size": "line",
+   "cause": "viewport observer ownership is unchecked after a synchronous notification",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Fast preview misses a collapse caused by an unsplit below a direct child",
+   "where": "src/container-host/compute.ts:89 (compute)",
+   "severity": "medium",
+   "scenario": "A one-column grid with the built-in collapse policy has a visible child G whose only child is a visible auto-unsplit group H. Drag H's visible pane into the grid and leave its hidden sibling behind. H unsplits into G, leaving G with only a hidden pane. The fast-preview guard sees neither a removed direct child nor a replacement directly in the grid and previews G at its open size. The full projection sees the replacement in G and collapses G's grid row.",
+   "size": "function",
+   "cause": "the fast-path guard misses replacement of a container child's own child",
+   "confidence": "sure",
+   "recurs": "D69",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "Preview retains a promoted pane's old geometry when its hints change",
+   "where": "src/container-host/compute.ts:86 (compute)",
+   "severity": "medium",
+   "scenario": "An insertion preview promotes the surviving pane of a two-pane auto-unsplit group into the destination. After reading the preview, update that survivor's minimum size or turn while the cursor stays still. The preview consumes the survivor's hints but records only its ID for cross-host measurement notifications. The survivor still belongs to the old group, so normal child and source invalidation misses it and the preview keeps its old geometry.",
+   "fix": [
+    "src/container-host/wire.ts",
+    "src/container-host/state.ts"
+   ],
+   "size": "design",
+   "cause": "preview dependency tracking omits the promoted node record",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "A pointer-enabled container misses a stationary pointer when the container enters under it",
+   "where": "src/container-host/dom.ts:280 (observePointer)",
+   "severity": "low",
+   "scenario": "While the mouse is still, scrolling or reflow brings a pointer-enabled container under it. The browser can dispatch a boundary enter without a pointer move. The observer listens for movement and leave but never handles enter, so the strategy still receives no pointer until the mouse moves.",
+   "size": "line",
+   "cause": "the first pointer sample requires a move event",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "container-host",
+ "carried": {
+  "area": "container-host",
+  "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+  "reviewAt": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.4891276,
+    "minutes": 2.1687666666666665,
+    "at": "2026-12-14T13:36:01.079Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.5932388,
+    "minutes": 3.1893000000000002,
+    "at": "2026-12-14T13:39:12.538Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 18
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.507756,
+    "minutes": 2.37745,
+    "at": "2026-12-14T13:41:35.281Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 16
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.44814030000000005,
+    "minutes": 2.4989,
+    "at": "2026-12-14T21:08:05.975Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 5,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/05-codex.md",
+    "costUsd": 0.47982,
+    "minutes": 3.06115,
+    "at": "2026-12-14T21:11:10.015Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 6,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/06-codex.md",
+    "costUsd": 0.49371400000000004,
+    "minutes": 3.0897666666666663,
+    "at": "2026-12-14T21:14:17.659Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 7,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/07-codex.md",
+    "costUsd": 0.4175928,
+    "minutes": 3.3907166666666666,
+    "at": "2026-12-15T01:35:40.384Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 8,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/08-codex.md",
+    "costUsd": 0.478215,
+    "minutes": 2.6839833333333334,
+    "at": "2026-12-15T01:38:23.786Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 9,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/09-codex.md",
+    "costUsd": 0.4263837,
+    "minutes": 2.5902166666666666,
+    "at": "2026-12-15T01:41:00.031Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 11
+   },
+   {
+    "n": 10,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/10-codex.md",
+    "costUsd": 0.5819109,
+    "minutes": 3.4901666666666666,
+    "at": "2026-12-15T04:05:31.879Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 11,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/11-codex.md",
+    "costUsd": 0.5508892,
+    "minutes": 3.411216666666667,
+    "at": "2026-12-15T04:08:57.486Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 12,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/12-codex.md",
+    "costUsd": 0.5346404,
+    "minutes": 2.7972333333333332,
+    "at": "2026-12-15T05:07:38.216Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 13,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/13-codex.md",
+    "costUsd": 0.6152972999999999,
+    "minutes": 3.0506,
+    "at": "2026-12-15T15:06:06.163Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 14,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/14-codex.md",
+    "costUsd": 0.5586791,
+    "minutes": 2.9386166666666664,
+    "at": "2026-12-15T15:09:03.109Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 15,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/15-codex.md",
+    "costUsd": 0.6386678,
+    "minutes": 3.48415,
+    "at": "2026-12-15T15:12:33.405Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 16,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/16-codex.md",
+    "costUsd": 0.4924974,
+    "minutes": 2.5717,
+    "at": "2026-12-15T15:15:08.608Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 11
+   },
+   {
+    "n": 17,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/17-codex.md",
+    "costUsd": 0.6431271000000001,
+    "minutes": 3.56115,
+    "at": "2026-12-15T15:18:42.995Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 18,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/18-codex.md",
+    "costUsd": 0.5678027999999999,
+    "minutes": 2.9141000000000004,
+    "at": "2026-12-16T00:15:30.345Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 11
+   },
+   {
+    "n": 19,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/19-codex.md",
+    "costUsd": 0.5754798,
+    "minutes": 2.90655,
+    "at": "2026-12-16T00:18:25.589Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 20,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/20-codex.md",
+    "costUsd": 0.5771828999999999,
+    "minutes": 2.9268166666666664,
+    "at": "2026-12-16T00:21:22.143Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 21,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/21-codex.md",
+    "costUsd": 0.6670837000000001,
+    "minutes": 3.8092666666666664,
+    "at": "2026-12-16T00:25:11.593Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   },
+   {
+    "n": 22,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/22-codex.md",
+    "costUsd": 0.6116912000000001,
+    "minutes": 3.16565,
+    "at": "2026-12-16T00:28:23.111Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   }
+  ],
+  "after": 22,
+  "lines": 1300
+ },
+ "reviewAt": "5cfc7bec31a15ef37badd0d6f7e11eb3249dd6ac",
+ "drifts": [
+  {
+   "after": 0,
+   "from": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+   "to": "5cfc7bec31a15ef37badd0d6f7e11eb3249dd6ac",
+   "kept": 0.999
+  }
+ ],
+ "lines": 997
+}

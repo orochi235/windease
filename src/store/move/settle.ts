@@ -1,15 +1,16 @@
 import { LockedError } from '../../errors.js';
-import { usesStackStrategy } from '../../focus/strategy-visibility.js';
+import { effectiveStack } from '../../focus/strategy-visibility.js';
 import type { NodeId } from '../../node.js';
 import { preservePinsAfterRemoval } from '../../pinning.js';
 import { trace } from '../../trace.js';
-import { stageArrival } from '../container.js';
+import { selectStackFallback, stageArrival } from '../container.js';
 import { configKey, isDescendantOf, type StoreCore, scheduleNotify } from '../core.js';
 import { effectiveStackActive, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus } from '../focus/succession.js';
 import { stagePins } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
 import { emitOrderChanges, stageChildOrder } from './order.js';
+import { isUnavailableMoveTarget } from './transit.js';
 
 /**
  * Repair what a structural change disturbed, once, after the last node has
@@ -115,8 +116,11 @@ export function coalesceParent(
   try {
     c.store.unsplit(parentId);
   } catch (e) {
-    if (!(e instanceof LockedError)) throw e;
-    trace('store', `autoUnsplit: ${parentId} refused (${e.axis})`);
+    if (!(e instanceof LockedError) && !isUnavailableMoveTarget(c, grandparent.id, e)) throw e;
+    trace(
+      'store',
+      `autoUnsplit: ${parentId} refused (${e instanceof LockedError ? e.axis : e.code})`,
+    );
   } finally {
     c.coalescing = false;
   }
@@ -211,28 +215,35 @@ export function fallback(
   const parent = c.nodes.get(parentId);
   const container = parent?.container;
   if (!parent || !container) return;
-  const active = configKey(container.config, 'activeId');
-  const stack = usesStackStrategy(c.store, parent);
-  if (stack ? !wasVisible : active !== id) return;
+  const stack = effectiveStack(c.store, parent);
+  const config = stack?.options ?? container.config;
+  const active = configKey(config, 'activeId');
+  const leaving = c.nodes.get(id);
+  if (
+    stack
+      ? !wasVisible || (leaving?.membership?.parentId === parentId && !stack.includes(leaving))
+      : active !== id
+  )
+    return;
   const visible = new Set(
-    container.childOrder.filter(
-      (cid) =>
+    container.childOrder.filter((cid) => {
+      const child = c.nodes.get(cid);
+      return (
         !c.focusDepartures.some(({ departing }) => departing === cid) &&
-        c.nodes.get(cid)?.lifecycle.state === 'visible',
-    ),
+        child?.lifecycle.state === 'visible' &&
+        (!stack || stack.includes(child))
+      );
+    }),
   );
   const beforeActive = stack
-    ? effectiveStackActive(
-        container.config,
-        siblings,
-        (sibling) => sibling === id || visible.has(sibling),
-      )
+    ? effectiveStackActive(config, siblings, (sibling) => sibling === id || visible.has(sibling))
     : undefined;
   if (stack && beforeActive !== id) return;
-  const selection = stackFallback(container.config, id, siblings, visible, beforeActive);
+  const selection = stackFallback(config, id, siblings, visible, beforeActive);
   if (!selection) return;
   const { activeId, mode } = selection;
-  c.store.updateContainerConfig(parentId, { activeId }, { force: true });
+  const patch = { activeId };
+  selectStackFallback(c, parentId, stack?.patch(patch) ?? patch);
   trace('store', `fallback: ${id} → ${activeId ?? '(first)'} in ${parentId} (${mode}, ${reason})`);
 }
 
