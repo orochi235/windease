@@ -267,7 +267,7 @@ describe('config.reorder on <Container>', () => {
     // The browser dispatches the click in the same task as the release.
     act(() => {
       fireEvent.pointerUp(window, { clientX: 290, clientY: 50, pointerId: 1 });
-      fireEvent.click(label);
+      fireEvent.click(label, { detail: 1, clientX: 290, clientY: 50 });
     });
     expect(picked).toEqual([]);
     expect(order(store)).toEqual(['b', 'c', 'a']);

@@ -56,7 +56,10 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     fireEvent.pointerDown(link, press);
     expect(dragStart()).toBe(true);
 
-    act(() => store.showNode(id));
+    act(() => {
+      store.showNode(id);
+      store.flushNow();
+    });
     expect(handle.getAttribute('data-windease-drag-handle')).toBe('p');
     expect(handle.style.display).toBe('inline-block');
     expect(handle.style.touchAction).toBe('none');
@@ -65,7 +68,10 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     expect(dragStart()).toBe(false);
     fireEvent.pointerCancel(link, press);
 
-    act(() => store.hideNode(id));
+    act(() => {
+      store.hideNode(id);
+      store.flushNow();
+    });
     expect(handle.style.display).toBe('inline');
     expect(handle.style.touchAction).not.toBe('none');
     expect(dragStart()).toBe(true);
