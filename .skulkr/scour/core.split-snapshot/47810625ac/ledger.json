@@ -2,10 +2,10 @@
  "area": "core.split-snapshot",
  "commit": "47810625ac05fef20515efa92473d53c0495aa56",
  "files": [
-  "src/snapshot.ts",
   "src/split-fit.ts",
   "src/split-types.ts",
-  "src/split.ts"
+  "src/split.ts",
+  "src/store-structure.ts"
  ],
  "occasions": [
   {
@@ -237,6 +237,50 @@
    "at": "2026-12-15T11:08:35.333Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.5956914,
+   "minutes": 3.4497666666666666,
+   "at": "2026-12-16T03:30:05.961Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.5672402999999999,
+   "minutes": 3.2717,
+   "at": "2026-12-16T03:33:23.168Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.5632562000000001,
+   "minutes": 3.3982166666666664,
+   "at": "2026-12-16T03:36:47.562Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5054761999999999,
+   "minutes": 2.434483333333333,
+   "at": "2026-12-16T03:39:14.368Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -2046,18 +2090,27 @@
    "severity": "medium",
    "scenario": "Use a collapse policy that returns 24px for empty containers under a strip and leaves empty containers under a stack open. Split a visible empty container in a stack into a horizontal strip, passing a 220×100 slot and an 80px width floor. Admission sees the old stack parent and accepts. After the move the new strip consults the policy again and lays the original pane out at 24px, below the accepted floor.",
    "fix": [
-    "src/collapse.ts"
+    "src/collapse.ts",
+    "src/split.ts"
    ],
    "size": "design",
    "cause": "proposed geometry evaluates a parent-dependent policy against the pre-move tree",
    "confidence": "sure",
    "firstOccasion": 17,
    "sightings": [
-    17
+    17,
+    22,
+    23,
+    24,
+    25
    ],
    "sources": {
     "codex": [
-     17
+     17,
+     22,
+     23,
+     24,
+     25
     ]
    }
   },
@@ -2318,12 +2371,429 @@
      21
     ]
    }
+  },
+  {
+   "id": "D89",
+   "claim": "A split wrapper loses the effective aspect ratio of a turned pane",
+   "where": "src/split-fit.ts:34 (replacementSizingHints)",
+   "severity": "medium",
+   "scenario": "In a horizontal strip with crossAlign set to center, a pane with a 200 by 100 preferred box, aspect 2 and a 90-degree turn occupies a 100 by 200 footprint when room permits. Split it vertically and the unrotated wrapper carries a 100 by 200 preferred size but still has aspect 2. The parent derives a 50px cross extent from a 100px main extent, shrinking the slot instead of carrying over its 200px cross extent.",
+   "size": "function",
+   "cause": "rotating the preferred box while copying the original aspect",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25
+    ]
+   },
+   "fix": [
+    "src/split-fit.ts"
+   ]
+  },
+  {
+   "id": "D90",
+   "claim": "Wrapping the implicitly active stack tab activates its neighbor",
+   "where": "src/split.ts:885 (selectedSlot)",
+   "severity": "medium",
+   "scenario": "In a stack with visible tabs A and B in that order, fallback next, and no explicit activeId, A is displayed. Split A. selectedSlot misses it, moving A out triggers fallback to B, and putting the new group back at A's index leaves B active. The group should inherit A's displayed slot.",
+   "size": "function",
+   "cause": "checking the configured tab instead of the effective tab",
+   "confidence": "sure",
+   "recurs": "D21",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24
+    ]
+   },
+   "fix": [
+    "src/split.ts"
+   ]
+  },
+  {
+   "id": "D91",
+   "claim": "A refused wrap can change which tab is selected",
+   "where": "src/split.ts:820 (applyWrap)",
+   "severity": "medium",
+   "scenario": "In an already populated stack with show dropped and activeId A, split A and have a synchronous node.registered listener update A's minSize when the wrapper appears. Choose the new floor so the second strict check refuses. Provisional registration has already selected the wrapper. Cleanup deletes it but with no fallback configured leaves activeId pointing at its deleted ID, so a different first tab can become visible even though the split threw.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "activating the provisional wrapper before admission succeeds",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "The strict wrap recheck ignores config written to the registered wrapper",
+   "where": "src/split.ts:830 (applyWrap)",
+   "severity": "medium",
+   "scenario": "A node.registered listener sets maxItems to 1 on the newly registered strip wrapper via updateContainerConfig. A strict two-pane split with plenty of pixel space succeeds because the recheck reads input.config again. The committed wrapper reads its live maxItems and withholds one pane.",
+   "size": "function",
+   "cause": "rechecking original options after registration observers can change the live options",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "Two-axis strict root splits refuse an existing pane that is intentionally collapsed to zero",
+   "where": "src/split.ts:511 (columnsPlacementShortfall)",
+   "severity": "medium",
+   "scenario": "Reconfigure a root with direction both while it retains a visible, empty group whose minSize.w is 40px and whose collapse policy returns zero. Even in a large viewport the split throws because the retained group draws at zero width. The same retained pane is exempted from the floor check on a one-axis strict split, and the outer strip intentionally gives it no space.",
+   "size": "function",
+   "cause": "bypassing the zero-collapse exemption for the outer column layout",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "Strict admission checks a floating pane at the size that docking will replace",
+   "where": "src/split.ts:389 (proposedPane)",
+   "severity": "medium",
+   "scenario": "Float a pane whose preferred width was 250px at a width of 120px in a desktop with its layout attached. Split that pane horizontally with overflowMode unplaced and strict size 120 by 200, using a new pane with no minimum. Admission uses 120px and places both panes. Moving the original into the wrapper restores its 250px docked preference, making it the oversized first pane and leaving the new pane unplaced.",
+   "fix": [
+    "src/tear.ts",
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "using pre-dock sizing hints in the proposed layout",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "Strict two-axis wrap budgets space for a column that will collapse",
+   "where": "src/split.ts:496 (columnsPlacementShortfall)",
+   "severity": "low",
+   "scenario": "With collapse() enabled, split a hidden pane using direction both and into [2, 1]. In a 200px slot with a 150px minimum for the new pane, the proposal gives each column 100px and refuses. The committed first column would contain only the hidden original, so it would collapse to zero and the second column could use all 200px.",
+   "size": "function",
+   "cause": "projecting new column groups as bare layout items without their child visibility",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "The documented split count disagrees with the count required for a populated root",
+   "where": "src/split-types.ts:28 (SplitInput)",
+   "severity": "low",
+   "scenario": "A host with a root containing two children wants three total children and follows the declared into and newIds descriptions. Passing into 3 with one new ID throws; passing two new IDs succeeds and produces four children. Root reconfiguration preserves the existing children and appends into minus one, so the documented total gives the wrong input for this supported mode.",
+   "size": "line",
+   "cause": "documenting a per-operation pane count as the final child count",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Wrapping loses the measured footprint of a pane that sizes by content on one axis",
+   "where": "src/split-fit.ts:22 (replacementSizingHints)",
+   "severity": "medium",
+   "scenario": "Place a 90°-turned pane with hints.sizing.w set to 'content' and no preferredSize in a horizontal toolbar strip with fill disabled. A measured natural size of 120×60 gives it a 60px width. Split it vertically with that measurement in strict.naturalSizes. The wrapper synthesizes a preferred size of 120×0 before rotating, giving it a 0px preferred width. On its first layout, before the wrapper has a measurement of its own, it renders at 0px with the default toolbar size. It should inherit the measured 60px footprint.",
+   "size": "function",
+   "cause": "discarding the unrequested dimension of a measured turned box",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "A collapsed zoom target blocks a strict split even while the strip is unzoomed",
+   "where": "src/split.ts:642 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "Zoom a visible tool container in a horizontal strip, then remove its last child while a collapse policy keeps it visible at 24px. Strip layout ignores zoom on the collapsed container and still renders its siblings. Split one of those siblings horizontally with enough room for its strict floors. Admission sees the zoom ID among visible children and throws NoSpaceError with a one-pane capacity. It should use the same open-child test as strip layout.",
+   "fix": [
+    "src/layout/zoom.ts"
+   ],
+   "size": "function",
+   "cause": "zoom check ignores collapse projection",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "Unsplit restores a floating flag without restoring the floating position",
+   "where": "src/split.ts:1008 (unsplitNode)",
+   "severity": "medium",
+   "scenario": "Float a pane at a custom position, split it under an attached floatingStrategy host, remove the other split pane, then unsplit the wrapper. Split moves the saved position to the wrapper's ID and clears the original pane's entry. Unsplit hands back the floating placement bag but does not rekey the position, so the original pane jumps to the default anchor. The surviving pane should take over the wrapper's floating slot.",
+   "fix": [
+    "src/tear.ts",
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "sole-survivor handoff omits keyed strategy state",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "Strict fit checks a quarter-turned pane against the wrong dimensions",
+   "where": "src/split-fit.ts:76 (placementShortfall)",
+   "severity": "medium",
+   "scenario": "Wrap a pane with preferred and minimum size 120×60 and turn 90° in a strict vertical split. With a 100×300 slot, the strip can draw the pane at 120×60 inside its 60×120 rotated footprint and leave room for the new pane. The strict check compares 120px of minimum width to the footprint's 60px width and throws.",
+   "fix": [
+    "src/split-fit.ts"
+   ],
+   "size": "line",
+   "cause": "unrotated floors compared to rotated bounds",
+   "confidence": "sure",
+   "recurs": "D87",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "Strict strip split requires a collapsed pane with a nonzero extent to meet its expanded floor",
+   "where": "src/split.ts:434 (stripPlacementShortfall)",
+   "severity": "medium",
+   "scenario": "An empty pane has a 100px width floor and the store uses the documented collapse policy with `to: 24`. Split a neighboring pane in the same strip or wrap the empty pane under a policy that applies in both parents. When the strict simulation includes the 24px pane, it compares that width against 100px and refuses even if all open panes fit. The policy's extent should override the floor on the collapse axis for any valid collapse extent.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "collapse exemption limited to zero",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "Split can apply mutations to a wrapper that its show observer has destroyed",
+   "where": "src/split.ts:830 (applyWrap)",
+   "severity": "medium",
+   "scenario": "In a synchronous lifecycle observer, send destroy to the provisional wrapper when it becomes visible. Split continues past show, applies the strict floor to the original pane and can transfer selection to the destroyed group. The attempted move into that group then throws outside cleanup. The original pane should stay unchanged and the provisional wrapper should be removed, as for the same observer on splitInto.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "wrapper lifecycle is unchecked after show",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "Split drops a zoom selection made during wrapper registration",
+   "where": "src/split.ts:839 (applyWrap)",
+   "severity": "medium",
+   "scenario": "In a horizontal strip zoomed to A, vertically split sibling B. A synchronous node.registered listener selects B by setting zoom when it sees the new wrapper. The early selection capture excludes zoom and the later filter cannot add it. B moves below the strip and zoom refers to a former child, so layout returns to the unzoomed row. The new zoom should transfer to B's wrapper.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "line",
+   "cause": "new selections discarded by intersection with stale selection",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "Replacing the active tab loses the selection when the stack uses a registered strategy alias",
+   "where": "src/split.ts:889 (selectedSlot)",
+   "severity": "medium",
+   "scenario": "Attach a host that registers stackStrategy as `tabs`. Select the second tab explicitly and split it. The Store recognizes the alias for stack departure and layout, but selectedSlot rejects the alias and leaves activeId pointing at the old child or lets fallback select a different tab. The replacement should keep the active tab just as it does under the built-in strategy ID. Promoting a sole survivor from an active group in the same aliased stack has the same problem.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "line",
+   "cause": "literal strategy ID used for stack selection",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "Strict grid split rejects a pane whose collapse policy holds its track under its floor",
+   "where": "src/split.ts:547 (gridPlacementShortfall)",
+   "severity": "medium",
+   "scenario": "Reconfigure a root into a strict two-column grid with an existing empty container and one new pane. The empty container has a 100px width floor and collapses to a 24px rail. Grid gives the new pane the remaining width and marks the rail collapsed, but admission compares the rail's 24px width with 100px and refuses. The held track should follow the collapse policy while open panes still have to meet their floors.",
+   "fix": [
+    "src/split.ts",
+    "src/split-fit.ts"
+   ],
+   "size": "function",
+   "cause": "floor check ignores grid's held tracks",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "Unsplit skips the destination strategy's land hook for a sole survivor",
+   "where": "src/split.ts:1025 (unsplitNode)",
+   "severity": "medium",
+   "scenario": "Mount a destination strategy whose land hook initializes per-child state for newly arrived IDs. Dissolve a group containing two children and both are reported to land. Dissolve the same group after removing one child and the promoted child is omitted from the settled arrivals because a promote callback is present, even if the destination has no active or zoom selection. The destination should receive the surviving arrival in either case.",
+   "fix": [
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "promotion conflates selection preservation with arrival reporting",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1531,
- "reviewAt": "12f920bdbb95430ca0d52907400293719003b3a3",
+ "reviewAt": "db9981f3294d57919f62c35bfcbab8f73e536701",
  "fixMoves": [
   {
    "run": 13,
@@ -2386,6 +2856,13 @@
    "after": 21,
    "from": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
    "to": "4c768e52fc284ce9d5c595ea3d460ba3fff883c3",
+   "changed": true
+  },
+  {
+   "run": 204,
+   "after": 21,
+   "from": "12f920bdbb95430ca0d52907400293719003b3a3",
+   "to": "13aa00dc29b51623b19449b4c83694dfaf01e768",
    "changed": true
   }
  ],
@@ -2461,6 +2938,14 @@
    "from": "4c768e52fc284ce9d5c595ea3d460ba3fff883c3",
    "to": "12f920bdbb95430ca0d52907400293719003b3a3",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 21,
+   "from": "13aa00dc29b51623b19449b4c83694dfaf01e768",
+   "to": "db9981f3294d57919f62c35bfcbab8f73e536701",
+   "kept": 0.991
   }
  ]
 }
