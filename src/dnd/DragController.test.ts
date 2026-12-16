@@ -392,6 +392,8 @@ describe('DragController', () => {
       defaultView: {
         HTMLElement: Object,
         getComputedStyle: (element: Element) => ({
+          width: 'auto',
+          height: 'auto',
           overflow: element === documentElement ? 'hidden' : element === body ? 'auto' : 'visible',
         }),
       },
@@ -645,7 +647,15 @@ describe('DragController', () => {
       scrollTop: 0,
       scrollTo: vi.fn(),
       ownerDocument: {
-        defaultView: { getComputedStyle: () => ({ writingMode: 'vertical-rl', direction: 'ltr' }) },
+        defaultView: {
+          HTMLElement: Object,
+          getComputedStyle: () => ({
+            writingMode: 'vertical-rl',
+            direction: 'ltr',
+            width: 'auto',
+            height: 'auto',
+          }),
+        },
       },
     });
     controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
