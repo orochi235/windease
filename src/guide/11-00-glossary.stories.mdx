@@ -184,13 +184,13 @@ DOM, never measures; measurement arrives as an input. ([2.1](/?story=guide--02-l
 `serialize({ root })` captures and `graft` reattaches, and the unit a destroy
 cascades through. ([9.4](/?story=guide--09-history-and-persistence--9-04-saving-one-subtree))
 
-**`transact`** <span className="gd-tag">persistence</span> — groups mutations
-into one history step. **Does not roll back** — a callback that throws partway
-leaves every mutation it already made. ([9.6](/?story=guide--09-history-and-persistence--9-06-transact-does-not-roll-back))
+**`transact`** <span className="gd-tag">persistence</span> — makes several
+changes one history step that applies whole. If the callback throws, every change
+it made is undone and no listener hears of it. ([9.6](/?story=guide--09-history-and-persistence--9-06-transact-is-all-or-nothing))
 
 **transaction** <span className="gd-tag gd-tag--support">supporting</span> — a group of mutations recorded
 as one history step, opened by `store.transact` and bracketed by
-`transaction.begin` / `transaction.end` events. Not atomic — see `transact`. ([9.6](/?story=guide--09-history-and-persistence--9-06-transact-does-not-roll-back))
+`transaction.begin` / `transaction.end` events. It applies whole or not at all. ([9.6](/?story=guide--09-history-and-persistence--9-06-transact-is-all-or-nothing))
 
 **truth vs published** <span className="gd-tag">state</span> — the real current
 state versus what subscribers have been shown. Identical unless a throttle

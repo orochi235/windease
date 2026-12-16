@@ -46,8 +46,9 @@ export default {
     reviewer: [
       "Read the repo's CLAUDE.md and docs/concepts.md first. The core (everything outside `src/react/` and",
       'the `*-dom.ts` adapters) must run with no DOM; a DOM read or write there is a defect. `canAccept` runs on',
-      'every pointermove and must stay O(items). `store.transact` never rolls back, so a multi-step operation that',
-      'can throw after its first mutation is a defect.',
+      'every pointermove and must stay O(items). Every store operation commits whole or is undone whole, and event',
+      'listeners run only after it commits (docs/concepts.md, "Transactions"), so a listener cannot act midway through',
+      'one; a write to store state that bypasses `src/store/write.ts` is a defect, since an undo would miss it.',
     ].join(' '),
     fixer: [
       'Every fix a user of the published package could notice gets a line under `## Unreleased` in CHANGELOG.md.',

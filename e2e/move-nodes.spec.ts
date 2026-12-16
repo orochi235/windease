@@ -4,8 +4,8 @@ import { openStory } from './fixtures.js';
 /**
  * `moveNodes` differs from a `moveNode` loop in two ways a unit test can assert
  * but a host only meets through a gesture: the run keeps its order against one
- * insertion point, and a lock is found before anything moves rather than
- * halfway through.
+ * insertion point, and a lock is found before anything moves. A loop that meets
+ * the lock halfway is undone by the `transact` around it.
  */
 
 const STORY = 'store--moving-several-nodes--one-batch-versus-a-loop';
@@ -36,7 +36,7 @@ test.describe('moveNodes', () => {
     await expect(order(page, 'batch', 'dock')).toHaveText('alpha bravo charlie echo');
   });
 
-  test('a lock halfway down the set leaves the loop partly applied', async ({ page }) => {
+  test('a lock halfway down the set leaves both boards as they were', async ({ page }) => {
     await openStory(page, STORY);
     for (const which of ['loop', 'batch'] as const) {
       await board(page, which).getByTestId(`move-${which}`).click();
@@ -52,14 +52,12 @@ test.describe('moveNodes', () => {
     await board(page, 'loop').getByTestId('move-loop').click();
     await board(page, 'batch').getByTestId('move-batch').click();
 
-    // Both refuse, but only the batch refuses before mutating anything.
     await expect(board(page, 'loop').getByTestId('error-loop')).toContainText('LockedError');
     await expect(board(page, 'batch').getByTestId('error-batch')).toContainText('LockedError');
 
-    await expect(order(page, 'loop', 'dock')).toHaveText('bravo alpha echo');
-    await expect(order(page, 'loop', 'src')).toHaveText('charlie delta');
-
-    await expect(order(page, 'batch', 'dock')).toHaveText('echo');
-    await expect(order(page, 'batch', 'src')).toHaveText('alpha bravo charlie delta');
+    for (const which of ['loop', 'batch'] as const) {
+      await expect(order(page, which, 'dock')).toHaveText('echo');
+      await expect(order(page, which, 'src')).toHaveText('alpha bravo charlie delta');
+    }
   });
 });

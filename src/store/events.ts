@@ -13,9 +13,11 @@ import { afterCommit, holdDelivery, MACHINE, type Transaction } from './transact
 /**
  * Every event the store emits, as name → payload. Subscribe with `store.events.on`.
  *
- * Mutation events are synchronous truth notifications. A throttled record
- * can still show its earlier state through `getNode` when these events fire.
- * Read `getNodeTruth` for the applied state, or subscribe to publication.
+ * Listeners hear an event once the operation that caused it has committed, and
+ * before the call that made it returns. It describes a change, not the current
+ * state: an earlier listener may have changed the node again. A throttled record
+ * can still show its earlier state through `getNode`; read `getNodeTruth` for the
+ * applied state, or subscribe to publication.
  */
 export interface StoreEvents {
   'node.registered': { id: NodeId };
@@ -93,19 +95,17 @@ export interface StoreEvents {
     reason: 'destroyed' | 'hidden' | 'moved';
   };
   /**
-   * A composite operation started. Bracket history pushes on this pair to get
-   * one undo step for the whole operation: the `node.*` events are synchronous
-   * and per-mutation, so an unbracketed listener sees one `split` as many separate
-   * changes.
+   * A composite operation committed, and its events follow. Bracket history
+   * pushes on this pair to get one undo step for the whole operation: an
+   * unbracketed listener sees one `split` as many separate changes. The state
+   * from before the operation is already gone.
    */
   'transaction.begin': { label?: string };
   /**
-   * Closes a `transaction.begin`. Fires even when the callback threw, with
-   * `threw: true`: the store keeps whatever the callback mutated before the
-   * throw, so a history listener that commits here records that partial
-   * state, and one undo still returns to the state before the transaction.
+   * Closes a `transaction.begin`, after the operation's events and any changes
+   * listeners made in response. Neither is delivered for an operation that threw.
    */
-  'transaction.end': { label?: string; threw?: true };
+  'transaction.end': { label?: string };
   /**
    * A turn was registered and is waiting for `tick`. A driver listens for this
    * to know it has frames to schedule; nothing moves until it ticks.
@@ -205,7 +205,7 @@ export function emitAround<K extends keyof StoreEvents>(
   events[EMIT_AROUND]<K>(inside, ...args);
 }
 
-/** Track synchronous observer activity without changing the emitter's public interface. */
+/** Holds an event until its operation commits, without changing the emitter's public interface. */
 export class StoreEmitter extends TypedEmitter<StoreEvents> {
   readonly #core: StoreCore;
   #taps: Set<StoreEmissionTap> | undefined;

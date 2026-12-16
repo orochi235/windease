@@ -10,6 +10,12 @@ section below.
 
 ### Breaking changes
 
+- Every store operation commits whole or is undone whole, `transact` included, and
+  listeners run only after it commits, in the order the changes were made. A
+  listener can change the store freely but can no longer interrupt an operation.
+  `structural-reentrancy` and `threw` on `transaction.end` are gone; policies may
+  not change the store. See the
+  [migration table](README.md#next-release-30--operations-commit-whole).
 - Store placement records are read-only in TypeScript. Use `patchPlacement`,
   `setPinned`, or `unpin` to change them.
 - Navigation policies receive `from: NodeId | null` so they can accept or refuse

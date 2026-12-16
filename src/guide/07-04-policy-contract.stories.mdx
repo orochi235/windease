@@ -39,6 +39,11 @@ category rather than as a broken drag. Only a returned value is validated — an
 id, or a collapsed extent — while `null` and `false` are deliberate answers and
 are never second-guessed.
 
+**A policy may not change the store.** It answers a question that is asked while
+an operation is running, sometimes on every pointer move. One that tries is
+refused with a `policy-mutation` error on the console, and the built-in answers.
+Make the change from an event listener instead.
+
 A policy that calls back into the thing it replaces gets the built-in rather than
 recursing forever.
 

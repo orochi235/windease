@@ -35,9 +35,8 @@ export interface PendingPublish {
   /** Structural change (register/unregister/move); skips dwell entirely. */
   bypass: boolean;
   /**
-   * Dirty marks added to this episode after the first. A transition can
-   * create one mark and report zero here. Use this as a measure of how
-   * many updates were joined before publication.
+   * Transactions that changed the node during this episode after the first.
+   * One that changed it several times counts once.
    */
   coalesced: number;
   /**
@@ -96,8 +95,8 @@ export interface ThrottlePublishedPayload {
   /** Total time withheld: `now - since`. */
   heldMs: number;
   /**
-   * Internal dirty-marks coalesced into this single publish. Not a count
-   * of store operations — see {@link PendingPublish.coalesced}.
+   * Transactions joined into this publish after the first — see
+   * {@link PendingPublish.coalesced}.
    */
   coalesced: number;
   /**

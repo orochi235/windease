@@ -291,8 +291,8 @@ trees that already carry pins, locks or `autoUnsplit`:
   destination holds a pin.
 - **Nothing moves until everything validates.** Every `move`, `accept` and
   `dragOut` lock is checked before the first mutation. A loop that meets a
-  locked node halfway throws with the earlier nodes already moved —
-  `store.transact` brackets events, it does not roll back.
+  locked node halfway leaves the earlier nodes moved, unless it runs inside
+  `store.transact`, which undoes them.
 - **The source settles once, at the end.** An `autoUnsplit` container is judged
   on the state after the whole batch, so it cannot dissolve out from under the
   rest of the run.
@@ -437,11 +437,12 @@ failing the removal that triggered it.
 It does not cascade, and does not need to: lifting the survivor swaps it for
 the group in the grandparent, so the grandparent's child count is unchanged.
 
-Store events and node transition observers run synchronously. While
-`moveNode`, `moveNodes`, or `unregisterNode` is in flight, an observer that
-registers, moves, or unregisters another node receives a
-`WindeaseError` with code `structural-reentrancy`. Use `queueMicrotask`
-to perform that structural work after the operation settles.
+Every store operation commits whole: one that throws is undone, and nobody is
+told. Event listeners, machine subscribers and entry callbacks run once it has
+committed, before the call returns, in the order the changes were made. A
+listener may change the store, including its structure. That change commits at
+once, and its events follow the ones already waiting. An event therefore
+describes a change, not the current state; read the store for that.
 
 Call `transact` and `withLocksSuspended` with synchronous callbacks. Their
 types reject promises, and the runtime throws `async-store-callback` if a
@@ -2797,9 +2798,10 @@ pass the store as the first argument:
 deserialize(store, snap);
 ```
 
-This clears the target in place before repopulating it, emitting
-`node.unregistered` / `node.cascadeDestroyed` for whatever was there
-before the snapshot lands.
+This clears the target in place and repopulates it in one transaction. Once the
+whole snapshot is in, listeners hear `node.unregistered` /
+`node.cascadeDestroyed` for whatever was there before, then the new nodes'
+events.
 
 ### Saving one subtree
 
@@ -2821,6 +2823,27 @@ placement travels with it. Focus does not move — call `focusNode` yourself if
 the arriving subtree should take it.
 
 ## Breaking changes
+
+### Next release (3.0) — operations commit whole
+
+Every store operation, and every `transact`, now applies completely or not at
+all, and listeners run only after it commits.
+
+| You relied on | Now |
+| --- | --- |
+| A listener running midway through an operation | It runs after the operation commits |
+| Changing the store from a listener to stop or redirect an operation | Lock the node, or use `acceptPolicy` |
+| Partial writes surviving a throw | Nothing survives. Catch inside the transaction to keep the rest |
+| `threw` on `transaction.end` | Removed. Catch the error |
+| Reading the state from before in a `transaction.begin` listener | Take it before calling, or keep the last snapshot |
+| Catching `structural-reentrancy`, or deferring with `queueMicrotask` to avoid it | It is never thrown. Make the change in the listener |
+| A policy, `includeChild` or `ease` that changes the store | Refused with `policy-mutation`. Return an answer, and make the change from a listener |
+| `machine.send` never throwing | It throws, and takes the transition back, if the store's follow-up fails |
+| `coalesced` counting every write | It counts a transaction once for each node it changed |
+| Two listeners answering each other until the stack overflows | They stop after 1,000 responses with `event-loop` |
+
+Calling `undo` or `redo` from a store listener needs `HistoryController`'s
+`equals` option, because the restore's events arrive after it returns.
 
 ### Next release — read-only placement records
 

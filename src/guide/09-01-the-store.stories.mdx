@@ -57,7 +57,7 @@ const roots = useRootNodes();
 so it must be cheap and must return a stable value for unchanged input.
 Returning a fresh object re-renders on every mutation anywhere in the tree.
 
-## `transact` does not roll back
+## `transact` is all or nothing
 
 ```ts
 store.transact(() => {
@@ -66,7 +66,7 @@ store.transact(() => {
 }, 'collapse');
 ```
 
-It groups mutations into one history step. **A callback that throws partway
-leaves every mutation it already made.** So a multi-step operation validates
-fully before opening the transaction rather than relying on an inner call to
-throw — which is exactly what `stackNodes` and `splitInto` do.
+It makes several changes one history step, and one that applies whole. **If the
+callback throws, everything it did is undone** and no listener hears of it.
+Listeners run after the operation commits, never in the middle of one.
+([9.6](/?story=guide--09-history-and-persistence--9-06-transact-is-all-or-nothing))

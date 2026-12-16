@@ -152,9 +152,12 @@ What this means when you design against it:
   pathological-tree test goes in one of those files, never beside the ordinary tests.
 - Strategies are pure functions of `{ items, container, state, options }` and
   return `LayoutResult`. Side effects belong in React glue (Zone, Workspace).
-- **`store.transact` does not roll back.** A callback that throws partway leaves
-  every mutation it already made, so a multi-step operation validates fully
-  before opening the transaction rather than relying on an inner call to throw.
+- **An operation commits whole or not at all,** and listeners hear of it only
+  after. Write truth only through `src/store/write.ts`: a write that goes around it
+  survives a rollback. State a module keeps about a node off its record (a
+  `WeakMap` token) goes through `writeIdentity`. Library code that must act *during*
+  an operation uses the change channel (`changes.ts`, caches only) or a
+  participant (`participants.ts`), never `store.events`.
 - Snapshot/hydrate keeps everything JSON-safe.
 - No breaking changes between minor versions without a README note.
 - Every user-visible change gets a `CHANGELOG.md` entry under `## Unreleased`, which

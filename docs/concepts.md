@@ -303,7 +303,7 @@ methods:
   `transaction.begin` / `transaction.end` around it (re-entrant: only the
   outermost call emits). Bracket history pushes on that pair to get one
   undo step per composite operation. `split` and `unsplit` already run
-  inside one.
+  inside one. It commits whole or not at all; see [Transactions](#transactions).
 - `showNode` / `hideNode` — lifecycle transitions. Hidden children are
   excluded from layout.
 - `focusNode` / `blurAll` — single-focus invariant enforced.
@@ -322,6 +322,34 @@ Selectors: `getNode`, `getChildren`, `getParent`, `getAncestors`, `getRoot`,
 predicates answer *capability* — `canFocus(id)` is "does this node have a
 focus machine", not "is it focused". For that, compare `store.focusedId`.
 (`hasFocus` was the old name for `canFocus`, removed in 2.0.0.)
+
+## Transactions
+
+Every mutation runs in one: the open `transact`, or one of its own. A raw
+`machine.send` on a registered node counts as a mutation.
+
+- **All or nothing.** A throw undoes every write, no event is delivered, and
+  the error propagates. An operation that throws *inside* a transaction, and
+  is caught there, undoes only itself.
+- **Inside,** code reads its own writes in truth. Published reads on a throttled
+  store stay at the last publication, and `flushNow` takes effect at commit.
+- **On commit,** the publisher is told, then listeners hear the events in the
+  order the changes were made, then `transaction.end`, then the subscribers of
+  a deferred `flushNow`. All of that happens before the outermost call returns.
+- **A listener's change** is its own transaction. It commits at once, and its
+  events join the end of the queue, inside a pair that is still open. So an event
+  describes a change, not the current state.
+- **Loops** stop after 1,000 responses with `event-loop`.
+
+Some code runs inside the transaction and its writes belong to it: a strategy's
+`land` and `depart`, the raise step, and controlled placement and order
+callbacks. A strategy hook that throws loses its own writes and the move stands.
+Policies (`successorPolicy`, `navigationPolicy`, `collapsePolicy`,
+`acceptPolicy`), `includeChild`, and a turn's `ease` may not change the store.
+
+Only `src/store/write.ts` writes truth, and it keeps how to undo each write. A
+write that goes around it survives a rollback, so `StoreCore`'s collections are
+read-only everywhere else.
 
 ## Truth vs. published
 
@@ -358,8 +386,8 @@ the live machine in truth.
 but whose published record hasn't caught up yet. `store.getPending(id)`
 returns a `PendingPublish` snapshot of the current episode — `since`,
 `touched`, `dwellMs`, `machine` (the machine that set that `dwellMs`, or
-`null`), `bypass`, `coalesced` (internal dirty-marks folded into this
-episode, not a count of store operations), and `eligibleAt` — or `null`
+`null`), `bypass`, `coalesced` (later transactions that changed the node
+during this episode), and `eligibleAt` — or `null`
 when nothing is withheld, which is always the case on an un-throttled
 store.
 `eligibleAt` is when the gate *opens*, not when the node will publish:
@@ -367,8 +395,7 @@ store.
 past it. Two paired events on `store.events` mark the episode's edges:
 `throttle.pending` (`{ id, since }`, fired when the entry is created,
 before the dwell gate has settled — no `dwellMs`/`eligibleAt` yet) and
-`throttle.published` (`{ id, heldMs, coalesced, forced }`, where `coalesced`
-is again dirty-marks, not store operations). Exactly one
+`throttle.published` (`{ id, heldMs, coalesced, forced }`). Exactly one
 `throttle.published` follows each `throttle.pending` for the same id,
 including a node unregistered while pending or dropped by `deserialize`.
 When a listener calls `flushNow()` again, a queued edge can describe an
@@ -788,7 +815,8 @@ Catch on `instanceof` or `.code`, not message text.
 A policy is a decision the library makes that a consumer can replace: return a
 value to choose it, `null` or `false` to refuse, `undefined` to defer to the
 built-in. One that throws or answers unusably is traced and read as
-`undefined`.
+`undefined`. One that tries to change the store is refused with
+`policy-mutation`, logged, and read as `undefined` too.
 
 | Policy | Set on | Read by |
 | --- | --- | --- |

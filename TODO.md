@@ -248,18 +248,6 @@ for `inner.layout` (2026-11-12). Still open:
   only way out is a direct `store.setHints`. Diff the declared hints against the
   previous render's, as `reconcileContainerConfig` does, and clear the keys it
   drops. Found writing the `CappedContentWidth` story (2026-12-15).
-- **A listener that mutates the store makes later listeners see events out of order.**
-  `TypedEmitter.emit` (`src/events.ts`) delivers depth-first: when an early
-  listener mutates the store, the event that mutation emits reaches every later
-  listener before the outer event does. A listener redirecting a strategy switch
-  makes a later one see `grid → strip` before `stack → grid` (scour store_1
-  D157); a `transaction.end` listener that starts a transaction makes history
-  see `begin(first) begin(second) end(second) end(first)`, folding the second
-  change into the first undo step (scour store_1 D160). The choice: FIFO
-  delivery of nested emissions in `StoreEmitter`, which breaks the synchronous
-  context helpers (`emitReordered`, `emitPromotedMove`) and any listener that
-  expects nested events before `emit` returns, or documenting depth-first
-  delivery and telling event mirrors to read truth rather than replay.
 - **A zoomed scroll frame resolves a container's percentage width and height against itself.**
   Under `view.scale < 1` with a `scrollRef`, `useZoomedScrollFrame`
   (`src/react/useContainerLayout.ts`) wraps the container in a clipping frame and
@@ -292,12 +280,6 @@ for `inner.layout` (2026-11-12). Still open:
   (`src/layout-node-adapter.ts`); in 3.0 `meta` carries `node.meta`, as
   `LayoutNode.meta` does, and `placementOf` (`src/layout/placement-of.ts`)
   drops its `meta` fallback (2026-11-19).
-- **`transact` is a notification batch, not an atomic command.**
-  `Store.transact` in `src/store.ts` never rolls back, and `transaction.end`
-  now says `threw: true` when the callback threw, but there is still no
-  surface for an operation that must apply wholly or not at all. Renaming the
-  primitive `batch` and adding a validated command surface for atomic
-  operations is a design call. (filed 2026-11-15 from automated review)
 - [ ] At 3.0, make `LayoutStrategy<TState>` require `initialState` when `undefined` does not extend `TState` (or type `layout`'s `state` as `TState | undefined` without one), so a stateful strategy that omits the seed no longer typechecks and then crashes on its first layout; fold `StatefulLayoutStrategy` into it (scour core.node-machines D71). (scour core.node-machines D71)
 - [ ] Wrap pane transfer isn't atomic: a node.moved observer that destroys the new wrapper between splitInto/stackNodes's two moves (src/store/wrap.ts moveIntoWrapper) leaves the first pane under a destroyed wrapper; fold into the atomic-command work (scour store_4 D87). (scour store_4 D87)
 
