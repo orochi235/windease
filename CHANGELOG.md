@@ -35,6 +35,10 @@ section below.
 
 ### Fixed
 
+- Placed panes preserve fractional depth order. Split shades keep the paint
+  position of their pane and fall back to the destination when layout preview
+  cannot draw the split.
+
 - Where two drop targets at the same depth overlap, such as two container
   windows on a desktop, a drop goes to the one drawn on top instead of the one
   registered first. `DragEngineOptions` gains an optional `topmost(ids, point)`

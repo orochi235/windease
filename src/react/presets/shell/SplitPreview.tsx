@@ -1,5 +1,9 @@
 import type { Node, NodeId } from '../../../index.js';
-import { type DropPreviewState, splitPreviewStyle } from '../../dnd/useDropPreview.js';
+import {
+  type DropPreviewState,
+  splitPreviewPane,
+  splitPreviewStyle,
+} from '../../dnd/useDropPreview.js';
 import type { LayoutInfo, Rect } from '../../LayoutContext.js';
 
 /** The shade follows its pane's paint layer while using the prospective rect. */
@@ -7,12 +11,11 @@ export function presetSplitShade(
   drawn: ReadonlyMap<NodeId, Rect>,
   state: DropPreviewState,
   layout: LayoutInfo,
+  hasLayoutPreview: boolean,
 ): LayoutInfo['splitShade'] {
-  if (!state.drawSplit) return undefined;
-  const onto = state.drawSplit.ontoId as NodeId;
-  const id = state.laidOut && state.sourceId && drawn.has(state.sourceId) ? state.sourceId : onto;
-  const style = splitPreviewStyle(layout.placements, state, layout);
-  return style && drawn.has(id) ? { id, style } : undefined;
+  const id = splitPreviewPane(drawn, state, hasLayoutPreview);
+  const style = splitPreviewStyle(layout.placements, state, layout, hasLayoutPreview);
+  return id && style && drawn.has(id) ? { id, style } : undefined;
 }
 
 /** Allocate distinct CSS layers for rounded-depth ties in the current Store
@@ -36,6 +39,7 @@ export function presetPlacedPaint(
   let offset = 0;
   for (const z of [...layers.keys()].sort((a, b) => a - b)) {
     const layer = layers.get(z)!;
+    layer.sort((a, b) => placements.get(a)!.z - placements.get(b)!.z);
     for (const [i, id] of layer.entries()) depths.set(id, z + offset + i);
     offset += layer.length - 1;
     if (layer.length > 1) offsets.set(z, offset);
