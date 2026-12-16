@@ -3,6 +3,7 @@ export default { title: 'Flow mode' };
 import type { Story } from '@ladle/react';
 import { useMemo, useState } from 'react';
 import { asNodeId, createNode, type NodeId, Store, stripStrategy } from '../../index.js';
+import { paintRankOf } from '../../paint-rank.js';
 import {
   type ChromeMap,
   Container,
@@ -14,6 +15,7 @@ import {
   Panel,
   Provider,
   StrategyRegistryProvider,
+  useChildren,
   Zone,
 } from '../index.js';
 import '../styles.css';
@@ -191,6 +193,25 @@ export const PresetFlowColumn: Story = () => {
   );
 };
 
+const FLOW_REORDER_ZONE = asNodeId('flow-reorder-zone');
+
+function FrontPane() {
+  const panes = useChildren(FLOW_REORDER_ZONE);
+  let front: NodeId | undefined;
+  let rank = 0;
+  for (const pane of panes) {
+    const next = paintRankOf(pane);
+    if (next <= rank) continue;
+    front = pane.id;
+    rank = next;
+  }
+  return (
+    <p className="cap-hint">
+      Last raised pane: <output>{front ?? 'none'}</output>
+    </p>
+  );
+}
+
 export const ReorderFlowZone: Story = () => {
   const [store] = useState(() => new Store());
   const [raise, setRaise] = useState(false);
@@ -209,7 +230,7 @@ export const ReorderFlowZone: Story = () => {
             </label>
             <DragProvider dragOverlay={defaultDragOverlay}>
               <Zone
-                id={asNodeId('flow-reorder-zone')}
+                id={FLOW_REORDER_ZONE}
                 hints={{ render: 'flow' }}
                 acceptsDrops
                 config={{ axis: 'x', reorder: true, ...(raise ? { raise: 'focus' } : {}) }}
@@ -224,6 +245,7 @@ export const ReorderFlowZone: Story = () => {
                   <Panel key={id} id={asNodeId(id)} title={id} className="cap-pane" />
                 ))}
               </Zone>
+              {raise ? <FrontPane /> : null}
             </DragProvider>
           </FocusProvider>
         </GeometryProvider>

@@ -1,7 +1,15 @@
 export default { title: 'Exotic / Strip' };
 
 import type { Story } from '@ladle/react';
-import { createContext, useContext, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  createContext,
+  type KeyboardEvent,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { asNodeId, type Node, stripStrategy } from '../../index.js';
 import { type Preset, presetNodes, presetToStore } from '../../nuts/preset.js';
 import { PRESETS } from '../../nuts/strip-scenarios/index.js';
@@ -28,6 +36,7 @@ const titleOf = (node: Node) => String(node.meta?.title ?? node.id);
 const FirefoxTabSelection = createContext<{
   selected: string | undefined;
   select: (id: string) => void;
+  navigate: (id: string, event: KeyboardEvent<HTMLButtonElement>) => void;
 } | null>(null);
 
 function Pane({ node }: { node: Node }) {
@@ -41,8 +50,12 @@ function Pane({ node }: { node: Node }) {
         className={className}
         data-testid={testId}
         aria-label={titleOf(node)}
-        aria-pressed={tabs.selected === node.id}
+        data-firefox-tab={node.id}
+        role="tab"
+        tabIndex={tabs.selected === node.id ? 0 : -1}
+        aria-selected={tabs.selected === node.id}
         onClick={() => tabs.select(node.id)}
+        onKeyDown={(event) => tabs.navigate(node.id, event)}
       >
         <span className="xs-pane__title">{titleOf(node)}</span>
       </button>
@@ -123,17 +136,43 @@ function PresetView({ preset }: { preset: Preset }) {
         ([, node]) => node.className === 'ff-initial',
       )?.[0],
   );
+  const navigate = (id: string, event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const tabs = [
+      ...(frameRef.current?.querySelectorAll<HTMLButtonElement>('[data-firefox-tab]') ?? []),
+    ];
+    const index = tabs.findIndex((tab) => tab.dataset.firefoxTab === id);
+    const count = tabs.length;
+    const next =
+      event.key === 'ArrowRight'
+        ? (index + 1) % count
+        : event.key === 'ArrowLeft'
+          ? (index + count - 1) % count
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? count - 1
+              : -1;
+    const button = tabs[next];
+    const nextId = button?.dataset.firefoxTab;
+    if (!button || !nextId) return;
+    event.preventDefault();
+    select(nextId);
+    button.focus();
+  };
+  const tabs = selected === undefined ? null : { selected: zoomed || selected, select, navigate };
   return (
     <Provider store={store}>
       <PresetStyle preset={preset} />
       {/* Inert unless the preset's config declares `reorder`. */}
       <DragProvider>
-        <FirefoxTabSelection.Provider value={selected === undefined ? null : { selected, select }}>
+        <FirefoxTabSelection.Provider value={tabs}>
           <div
             ref={frameRef}
             className={`xs-frame ${presetClass(preset)}`}
             data-testid="xs-frame"
             data-xs-zoomed={zoomed ? '' : undefined}
+            {...(tabs ? { role: 'tablist', 'aria-label': 'Firefox tabs' } : {})}
           >
             <Container
               parentId={rootId}
@@ -160,7 +199,7 @@ interface Args {
 /** Each pick is one real-software layout from `strip-scenarios/`, built into
  *  a store and rendered with draggable seams. */
 export const Presets: Story<Args> = ({ preset: presetId }) => {
-  const [preset, pick, run] = usePresetPick(PRESETS, presetId);
+  const [preset, pick, run] = usePresetPick(PRESETS, presetId, 'preset');
   return (
     <StrategyRegistryProvider strategies={STRATEGIES}>
       <PresetPicker presets={PRESETS} value={preset} onChange={pick} onReset={run.reset} />

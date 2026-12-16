@@ -14,6 +14,12 @@ const at = (id: string, col: number, row: number, extra: Partial<LayoutItem> = {
 const shut = (extent = 0) => ({ collapse: { extent } });
 
 describe('gridStrategy and a collapsed child', () => {
+  it('excludes a collapsed rail from headless focus order', () => {
+    const items = [{ id: 'open' }, { id: 'rail', collapse: { extent: 0 } }];
+    const options = { cols: 1 };
+    expect(gridStrategy.shownChildren?.({ items, options, state: undefined })).toEqual(['open']);
+  });
+
   it('gives back a column whose only child is collapsed to nothing', () => {
     const r = run([at('a', 0, 0), at('b', 1, 0, shut()), at('c', 2, 0)], { cols: 3, gap: 10 });
     expect(r.placements.get('a')).toMatchObject({ x: 0, w: 295 });

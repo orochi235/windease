@@ -32,6 +32,7 @@ import {
   forwardInner,
   forwardPreview,
   type LayoutInput,
+  mapLayoutViewport,
   type RunInner,
   unscopedAffordanceId,
 } from './forward.js';
@@ -939,7 +940,18 @@ function invertEvent(
   const { point, rawPoint, dx, dy, grabOffset, grabRatio } = event.payload;
   const at: PassArgs = { ...args, pointer: args.pointer ?? event.layoutPointer };
   const innerPointer = pointersFor(passes, at.pointer, at)[0];
-  const forwarded = innerPointer ? { ...event, layoutPointer: innerPointer } : event;
+  if (!point && !innerPointer && !event.layoutViewport) return event;
+  const forwarded = {
+    ...event,
+    ...(innerPointer ? { layoutPointer: innerPointer } : {}),
+    ...(event.layoutViewport
+      ? {
+          layoutViewport: mapLayoutViewport(event.layoutViewport, (p) =>
+            invertPoint(passes, p, at),
+          ),
+        }
+      : {}),
+  };
   if (!point) return forwarded;
   const frames = mapped?.frames;
   const previous =

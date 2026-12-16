@@ -21,6 +21,7 @@ import {
 } from '../index.js';
 import '../styles.css';
 import './exotic-grid.css';
+import { nearestDropRect } from './nearestDropRect.js';
 import { PageDots } from './PageDots.js';
 import { PresetInfo } from './PresetInfo.js';
 import { PresetPicker, usePresetPick } from './PresetPicker.js';
@@ -50,6 +51,13 @@ function dockDropIntent({ rects, point, visibleIndex }: DropIntentContext) {
   return { kind: 'insert' as const, index: visibleIndex(seam === -1 ? rects.length : seam) };
 }
 
+function homeScreenDropIntent({ rects, point, visibleIndex }: DropIntentContext) {
+  const index = nearestDropRect(rects, point);
+  const target = rects[index]?.rect;
+  const seam = target ? index + Number(point.x >= target.x + target.w / 2) : 0;
+  return { kind: 'insert' as const, index: visibleIndex(seam) };
+}
+
 function columnDropIntent({ rects, point, visibleIndex }: DropIntentContext) {
   let seam = 0;
   let across = Infinity;
@@ -73,6 +81,12 @@ function GroupFrame({ node }: { node: Node }) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const options = node.container?.config as { overflowMode?: string } | undefined;
   const scrolls = options?.overflowMode === 'scroll';
+  const dropIntent =
+    node.id === 'ios-page'
+      ? homeScreenDropIntent
+      : node.id === 'ios-dock' || node.id === 'mac-dock'
+        ? dockDropIntent
+        : undefined;
   return (
     <section className={className} data-testid={`frame-${node.id}`}>
       <header className="xg-group__title">{titleOf(node)}</header>
@@ -86,9 +100,7 @@ function GroupFrame({ node }: { node: Node }) {
           affordances
           {...(scrolls ? { scrollRef } : {})}
           {...(node.meta?.fixedPixelIconSlots === true ? { onChildOrderChange } : {})}
-          {...(node.id === 'ios-dock' || node.id === 'mac-dock'
-            ? { dropIntent: dockDropIntent }
-            : {})}
+          {...(dropIntent ? { dropIntent } : {})}
           {...(paged(node)
             ? { overlay: (layout: OverlayContext) => <PageDots layout={layout} /> }
             : {})}

@@ -58,6 +58,29 @@ describe('grid gutters in the React layer', () => {
     expect(position()).toBe(Number(hit.getAttribute('aria-valuemax')));
   });
 
+  it('keeps the pointer press when the end-aligned seam switches tracks', () => {
+    const store = makeStore();
+    store.updateContainerConfig(Z, { cols: 2, tracks: { cols: [100, 100] }, justify: 'end' });
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ grid: gridStrategy as never }}>
+          <Container parentId={Z} chrome={{}} viewport={{ w: 180, h: 180 }} affordances />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const hit = container.querySelector<HTMLElement>('[data-affordance-hit="track-x-0"]')!;
+    const config = () => store.getContainerView(Z)?.config;
+    hit.getBoundingClientRect = () => DOMRect.fromRect({ x: 94, width: 12, height: 180 });
+    fireEvent.pointerDown(hit, { pointerId: 1, clientX: 100, clientY: 30 });
+    fireEvent.pointerMove(hit, { pointerId: 1, clientX: 80, clientY: 30 });
+    expect(config()).toMatchObject({ tracks: { cols: [80, 100] } });
+
+    hit.getBoundingClientRect = () => DOMRect.fromRect({ x: 74, width: 12, height: 180 });
+    fireEvent.pointerMove(hit, { pointerId: 1, clientX: 100, clientY: 30 });
+    fireEvent.pointerUp(hit, { pointerId: 1, clientX: 100, clientY: 30 });
+    expect(config()).toMatchObject({ tracks: { cols: [80, 80] } });
+  });
+
   it('reports a frozen gutter pointer relative to the unscrolled track', () => {
     const dispatch = vi.fn();
     const { getByRole } = render(

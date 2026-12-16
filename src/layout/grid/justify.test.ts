@@ -128,7 +128,7 @@ describe('gridStrategy — justify', () => {
     const affordance = run(items, opts).affordances.find((a) => a.id === 'resize-x-i0');
     if (!affordance) throw new Error('no seam');
     dispatchStrategyAffordance(gridStrategy, {
-      event: { affordanceId: affordance.id, kind: 'drag', payload: { point: { x: 300, y: 10 } } },
+      event: { affordanceId: affordance.id, kind: 'drag', payload: { point: { x: 230, y: 10 } } },
       affordance,
       store: s,
       parentId: z,
@@ -136,7 +136,7 @@ describe('gridStrategy — justify', () => {
       options: opts,
       items,
     });
-    // Stride 64 + 8 + 264 = 336, so 300px reaches the second column.
+    // The two-column pane ends at 232px after distributing the new gaps.
     expect(s.getPlacement(asNodeId('i0')).span).toEqual({ cols: 2 });
   });
 

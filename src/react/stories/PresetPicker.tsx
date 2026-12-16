@@ -1,3 +1,4 @@
+import { ActionType, useLadleContext } from '@ladle/react';
 import { useCallback, useEffect, useState } from 'react';
 import type { Preset } from '../../nuts/preset.js';
 
@@ -8,15 +9,29 @@ import type { Preset } from '../../nuts/preset.js';
  * `run.key` changes with the pick and with every `run.reset()`. A story keys
  * the view that builds the preset's store on it, so Reset rebuilds the store.
  */
-export function usePresetPick(presets: readonly Preset[], initialId?: string) {
+export function usePresetPick(
+  presets: readonly Preset[],
+  initialId?: string,
+  controlName?: string,
+) {
+  const { dispatch, globalState } = useLadleContext();
   const [id, setId] = useState(initialId ?? presets[0]!.id);
   const [runs, setRuns] = useState(0);
   useEffect(() => {
     if (initialId !== undefined) setId(initialId);
   }, [initialId]);
+  const pick = (next: string) => {
+    setId(next);
+    const control = controlName === undefined ? undefined : globalState.control[controlName];
+    if (controlName === undefined || !control || control.value === next) return;
+    dispatch({
+      type: ActionType.UpdateControl,
+      value: { ...globalState.control, [controlName]: { ...control, value: next } },
+    });
+  };
   const reset = useCallback(() => setRuns((n) => n + 1), []);
   const preset = presets.find((p) => p.id === id) ?? presets[0]!;
-  return [preset, setId, { key: `${preset.id}:${runs}`, reset }] as const;
+  return [preset, pick, { key: `${preset.id}:${runs}`, reset }] as const;
 }
 
 /** The on-page preset dropdown every Exotic story shares, labeled by product. */

@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.custom-desktop` (5 files, 1611 lines
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Stopped: D37 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.17. `skulkr scour report stories.custom-desktop` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.35, or 40 occasions have run.
+Stopped: D53 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.20. `skulkr scour report stories.custom-desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -26,6 +26,14 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   9 | codex  |        8 |   3 |       48 |  21 |  16 |       60.3 |   12.2 |    20.5% | $0.56 |    $0.09 |     4.4 |
 |  10 | codex  |        6 |   2 |       50 |  22 |  16 |       63.6 |   13.6 |    20.6% | $0.50 |    $0.10 |     4.7 |
 |  11 | codex  |        6 |   2 |       52 |  24 |  14 |       70.7 |   18.7 |    21.9% | $0.55 |    $0.11 |     3.0 |
+|  12 | codex  |        5 |   5 |       57 |  29 |  14 |       84.5 |   27.5 |    25.9% | $0.60 |    $0.11 |     3.3 |
+|  13 | codex  |        6 |   6 |       63 |  35 |  14 |      103.4 |   40.4 |    30.1% | $0.57 |    $0.11 |     3.2 |
+|  14 | codex  |        6 |   5 |       68 |  39 |  15 |      115.1 |   47.1 |    32.0% | $0.64 |    $0.11 |     3.1 |
+|  15 | codex  |        7 |   2 |       70 |  36 |  20 |      100.2 |   30.2 |    27.3% | $0.64 |    $0.11 |     4.1 |
+|  16 | codex  |        5 |   3 |       73 |  39 |  18 |      112.6 |   39.6 |    28.9% | $0.62 |    $0.12 |     3.1 |
+|  17 | codex  |        5 |   1 |       74 |  40 |  16 |      121.1 |   47.1 |    28.9% | $0.50 |    $0.12 |     2.3 |
+|  18 | codex  |        4 |   2 |       76 |  41 |  17 |      122.7 |   46.7 |    28.7% | $0.64 |    $0.13 |     3.1 |
+|  19 | codex  |        6 |   2 |       78 |  41 |  19 |      119.9 |   41.9 |    27.5% | $0.64 |    $0.13 |     3.2 |
 
 ## Estimates
 
@@ -34,7 +42,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        11 |       52 |       11.0 |   18.7 |    21.9% |       – |
+| codex       | Chao2     |         8 |       26 |       51.3 |   25.3 |    35.6% |       – |
+| all sources | Chao2     |        19 |       78 |       19.0 |   41.9 |    27.5% |       – |
 
 ## Defects
 
@@ -94,3 +103,29 @@ Each source's column counts the occasions that found the defect.
 | D50 | The metadata button for the JSX-owned panel changes the store, but the panel keeps showing the old value until another action makes it render again | src/react/stories/DeclarativePlayground.stories.tsx:142 (MixedProvenance) |    10 |     1 | low      |
 | D51 | After the raise policy is switched, a window that is already selected does not raise when it is focused again                                       | src/react/stories/Desktop.stories.tsx:489 (RaiseDesktop)                  |    11 |     1 | medium   |
 | D52 | The custom seam ignores pointer movement that arrives with the pointer release, so the final position of the drag is lost                           | src/react/stories/CustomSeam.stories.tsx:133 (GripSeam)                   |    11 |     1 | low      |
+| D53 | Closing the pane on the left can remove the seam that has the keyboard user's focus                                                                 | src/react/stories/CustomSeam.stories.tsx:195 (GripSeam)                   |    12 |     5 | medium   |
+| D54 | The custom separator cannot jump to either advertised endpoint from the keyboard                                                                    | src/react/stories/CustomSeam.stories.tsx:188 (GripSeam)                   |    12 |     1 | low      |
+| D55 | The remove button first removes the earliest-created imperative panel                                                                               | src/react/stories/DeclarativePlayground.stories.tsx:120 (MixedProvenance) |    12 |     1 | low      |
+| D56 | The Behavior story describes icon minimize as rolling the window up in place                                                                        | src/react/stories/Desktop.stories.tsx:369 (BehaviorZone)                  |    12 |     2 | low      |
+| D57 | The Raise Policy counter buttons are named only by their current numbers                                                                            | src/react/stories/Desktop.stories.tsx:453 (RaiseWindow)                   |    12 |     5 | low      |
+| D58 | While one custom seam has a pane armed for destruction, a second seam can still grow that pane                                                      | src/react/stories/CustomSeam.stories.tsx:148 (GripSeam)                   |    13 |     4 | medium   |
+| D59 | Dropping a lane's only card back where it was changes its stored order                                                                              | src/react/stories/CustomStrategy.stories.tsx:76 (boardDropIntent)         |    13 |     3 | low      |
+| D60 | The stack's tab strip has no accessible name                                                                                                        | src/react/stories/DeclarativeDrop.stories.tsx:101 (Tabs)                  |    13 |     2 | low      |
+| D61 | Raising a cascaded window resets the cascade, so the next added window starts the cascade over                                                      | src/react/stories/Desktop.stories.tsx:343 (BehaviorZone)                  |    13 |     2 | medium   |
+| D62 | The Behavior story tells users to drag even when dragging is disabled                                                                               | src/react/stories/Desktop.stories.tsx:367 (BehaviorZone)                  |    13 |     1 | low      |
+| D63 | Nothing on screen tells the three draggable JSX panes in Mixed Provenance apart                                                                     | src/react/stories/DeclarativePlayground.stories.tsx:100 (MixedProvenance) |    13 |     1 | low      |
+| D64 | A second touch can move an armed custom seam off its floor, and releasing then closes the pane                                                      | src/react/stories/CustomSeam.stories.tsx:112 (GripSeam)                   |    14 |     2 | medium   |
+| D65 | The lane-switch buttons' names do not say which card they move                                                                                      | src/react/stories/CustomStrategy.stories.tsx:165 (PlacementKeys)          |    14 |     1 | low      |
+| D66 | The split preview description says 'none' leaves drawing to the story, even for insert previews                                                     | src/react/stories/DeclarativeDrop.stories.tsx:302 (DropIntent)            |    14 |     1 | low      |
+| D67 | Moving keyboard focus scrolls the Behavior desktop even in clip mode                                                                                | src/react/stories/Desktop.stories.tsx:348 (BehaviorZone)                  |    14 |     1 | medium   |
+| D68 | The desktop minimize and restore buttons' names do not say which window they act on                                                                 | src/react/stories/Desktop.stories.tsx:139 (DesktopWindow)                 |    14 |     1 | low      |
+| D69 | The final pointer sample, applied when the drag is released, can still animate the panes after the custom grip has stopped                          | src/react/stories/CustomSeam.stories.tsx:112 (GripSeam)                   |    15 |     1 | low      |
+| D70 | After keyboard focus scrolls the fitted desktop frame, zoom can jump away from the cursor because the anchor ignores the frame's scroll offset      | src/react/stories/Desktop.stories.tsx:626 (FitDesktop)                    |    15 |     1 | low      |
+| D71 | Reordering a board card renders both its full chrome and its drag ghost at once                                                                     | src/react/stories/CustomStrategy.stories.tsx:55 (lanesStrategy.layout)    |    16 |     1 | low      |
+| D72 | A quick release can miss the custom seam's destroy threshold, so the pane is not closed                                                             | src/react/stories/CustomSeam.stories.tsx:132 (GripSeam)                   |    16 |     1 | medium   |
+| D73 | Clipped desktop windows keep their invisible controls in the Tab order                                                                              | src/react/stories/Desktop.stories.tsx:354 (BehaviorZone)                  |    16 |     2 | medium   |
+| D74 | Ctrl-wheel zoom has no lower bound, so the whole fitted desktop can shrink to under one pixel                                                       | src/react/stories/Desktop.stories.tsx:630 (FitDesktop)                    |    17 |     1 | low      |
+| D75 | The drop instructions name the wrong split edges for panes inside a vertical group                                                                  | src/react/stories/DeclarativeDrop.stories.tsx:294 (DropIntent)            |    18 |     1 | low      |
+| D76 | Wheel zoom during a held resize breaks the mapping from pointer position to layout, so the resize goes wrong                                        | src/react/stories/Desktop.stories.tsx:630 (FitDesktop)                    |    18 |     1 | medium   |
+| D77 | The custom seam keeps sampling pointer motion after the primary button is released, so it can still arm and close a pane                            | src/react/stories/CustomSeam.stories.tsx:148 (GripSeam.samplePointer)     |    19 |     1 | low      |
+| D78 | The first Minimize button can take keyboard focus while another window covers it, and focusing it does not raise its window                         | src/react/stories/Desktop.stories.tsx:168 (DesktopZone)                   |    19 |     1 | medium   |

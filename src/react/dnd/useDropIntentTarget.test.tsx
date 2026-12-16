@@ -83,7 +83,7 @@ function Fixture({
   capture: (controller: DragController) => void;
   flow?: boolean | 'inferred';
   resolve?: (ctx: DropIntentContext) => DropIntent;
-  cellAt?: (point: { x: number; y: number }) => { col: number; row: number } | undefined;
+  cellAt?: (point: { x: number; y: number }) => { col: number; row: number } | null | undefined;
   requireCell?: boolean;
   readBaseLayout?: () => ContainerLayout;
   strategyId?: string;
@@ -1140,42 +1140,49 @@ it('uses the same turned and scrolled content point for grid cells and previews'
   }
 });
 
-it('refuses a release that moved from a fitting cell to a refused cell', async () => {
-  const store = storeWithNodes();
-  const from = asNodeId('from');
-  store.registerNode(
-    createNode({ kind: 'zone', id: from, container: { strategyId: 'strip', config: {} } }),
-  );
-  store.moveNode(SOURCE, from);
-  let c!: DragController;
-  const { getByTestId } = render(
-    <Provider store={store}>
-      <DragProvider dragOverlay={null}>
-        <Fixture
-          capture={(ctl) => {
-            c = ctl;
-          }}
-          preview={false}
-          observe={() => {}}
-          retarget={false}
-          cellAt={(point) => (point.y < 50 ? { col: 0, row: 0 } : undefined)}
-          requireCell
-        />
-      </DragProvider>
-    </Provider>,
-  );
-  bounds(getByTestId('inner'), 0, 100, 100);
-  bounds(getByTestId('target'), 0, 100, 100);
-  act(() => {
-    expect(c.tryBegin(SOURCE)).toBe(true);
-  });
-  await sample(c, 20, 25);
-  expect(c.state()?.hover).toMatchObject({ accepted: true, intent: { kind: 'cell' } });
-  await sample(c, 20, 75);
-  expect(c.state()?.hover).toMatchObject({ accepted: false, intent: { kind: 'reject' } });
-  act(() => c.drop());
-  expect(store.getNodeTruth(SOURCE)?.membership?.parentId).toBe(from);
-});
+it.each([undefined, null])(
+  'routes strict-fit drops when the cell probe returns %s',
+  async (noCell) => {
+    const store = storeWithNodes();
+    const from = asNodeId('from');
+    store.registerNode(
+      createNode({ kind: 'zone', id: from, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.moveNode(SOURCE, from);
+    let c!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(ctl) => {
+              c = ctl;
+            }}
+            preview={false}
+            observe={() => {}}
+            retarget={false}
+            cellAt={(point) => (point.y < 50 ? { col: 0, row: 0 } : noCell)}
+            requireCell
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    bounds(getByTestId('inner'), 0, 100, 100);
+    bounds(getByTestId('target'), 0, 100, 100);
+    act(() => {
+      expect(c.tryBegin(SOURCE)).toBe(true);
+    });
+    await sample(c, 20, 25);
+    expect(c.state()?.hover).toMatchObject({ accepted: true, intent: { kind: 'cell' } });
+    await sample(c, 20, 75);
+    const accepted = noCell === null;
+    expect(c.state()?.hover).toMatchObject({
+      accepted,
+      intent: { kind: accepted ? 'insert' : 'reject' },
+    });
+    act(() => c.drop());
+    expect(store.getNodeTruth(SOURCE)?.membership?.parentId).toBe(accepted ? Z : from);
+  },
+);
 
 it('gives depth to a custom splitter and lets it take a nested stack handoff', async () => {
   const store = storeWithNodes();

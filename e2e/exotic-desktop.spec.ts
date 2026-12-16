@@ -183,7 +183,8 @@ test.describe('GIMP multi-window', () => {
 
     // Its body, clear of every window above it: a press on the title bar does not raise.
     await page.mouse.click(photo.x + 10, photo.y + 60);
-    await expect(page.getByTestId('xd-top')).toHaveText('gimp-layers');
+    await expect(page.getByTestId('xd-top')).toHaveText('gimp-img-2');
+    await expect(page.getByTestId('xd-top-layer')).toHaveText('gimp-layers');
     await expect.poll(() => hitAt(page, underImage)).toBe('gimp-img-2');
     expect(await hitAt(page, underDock)).toBe('gimp-layers');
   });
@@ -310,7 +311,13 @@ test.describe('Chrome with 150 tabs', () => {
     await expect(page.getByTestId('page-chrome-tab-150')).toBeVisible();
     await expect(page.getByTestId('close-chrome-tab-150')).toBeInViewport();
 
-    await page.getByTestId('close-chrome-tab-150').click();
+    const label = page.getByTestId('tab-chrome-tab-150');
+    await expect.poll(() => label.evaluate((el) => el.clientWidth - el.scrollWidth)).toBe(0);
+    await label.focus();
+    // A browser that leaves pointer-clicked buttons unfocused still has the
+    // label focused as the adjacent close button handles its click.
+    await page.getByTestId('close-chrome-tab-150').dispatchEvent('click');
+    await expect(page.getByTestId('tab-chrome-tab-149')).toBeFocused();
 
     await expect(page.getByTestId('tab-chrome-tab-150')).toHaveCount(0);
     await expect(page.getByTestId('tab-chrome-tab-149')).toHaveAttribute('aria-selected', 'true');
@@ -336,6 +343,10 @@ test.describe('Chrome with 150 tabs', () => {
     await expect(strip.locator('button:not([tabindex="-1"])')).toHaveCount(1);
     await active.press('Tab');
     await expect(strip.locator(':focus')).toHaveCount(0);
+    const panel = page.getByRole('tabpanel', { name: 'Tab 150', exact: true });
+    await expect(panel).toBeFocused();
+    await expect(active).toHaveAttribute('aria-controls', (await panel.getAttribute('id'))!);
+    await expect(page.getByTestId('xd-top')).toHaveText('chrome-tab-150');
     await active.press('Delete');
     const previous = page.getByTestId('tab-chrome-tab-149');
     await expect(active).toHaveCount(0);

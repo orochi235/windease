@@ -4,6 +4,7 @@ import type { Story } from '@ladle/react';
 import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   asNodeId,
+  cancelOnEscape,
   createNode,
   desktopStrategy,
   type Node,
@@ -12,6 +13,7 @@ import {
   shelfStrategy,
   stripStrategy,
   type View,
+  watchRelease,
   zoomView,
 } from '../../index.js';
 import {
@@ -95,6 +97,7 @@ function DesktopWindow({ node, minimize }: { node: Node; minimize: Args['minimiz
   const store = useStore();
   const minimized = node.membership?.placement.minimized === true;
   const iconified = minimized && minimize === 'icon';
+  const title = String(node.meta?.title ?? node.id);
   const control = useRef<HTMLButtonElement>(null);
   const focusAfterIconChange = useRef<boolean | null>(null);
 
@@ -120,9 +123,10 @@ function DesktopWindow({ node, minimize }: { node: Node; minimize: Args['minimiz
         type="button"
         className="desktop-icon desktop-icon--window"
         data-testid={`restore-${node.id}`}
+        aria-label={`Restore ${title}`}
         onClick={toggle}
       >
-        {String(node.meta?.title ?? node.id)}
+        {title}
       </button>
     );
   }
@@ -130,13 +134,14 @@ function DesktopWindow({ node, minimize }: { node: Node; minimize: Args['minimiz
   return (
     <div className="desktop-window">
       <header className="desktop-window__bar">
-        <span>{String(node.meta?.title ?? node.id)}</span>
+        <span>{title}</span>
         <button
           ref={control}
           type="button"
           className="desktop-window__button"
           data-testid={`minimize-${node.id}`}
-          aria-label={minimized ? 'Restore' : 'Minimize'}
+          aria-label={`${minimized ? 'Restore' : 'Minimize'} ${title}`}
+          onFocus={() => store.raise(node.id)}
           onClick={toggle}
         >
           {minimized ? '▢' : '–'}
@@ -218,7 +223,23 @@ const PALETTE = asNodeId('palette');
 
 const BEHAVIOR_ICONS = ['disk', 'trash'];
 
-const BEHAVIOR_STRATEGIES = { desktop: desktopStrategy(shelfStrategy) as never };
+const behaviorDesktop = desktopStrategy(shelfStrategy);
+const BEHAVIOR_STRATEGIES = {
+  desktop: {
+    ...behaviorDesktop,
+    layout(input: Parameters<typeof behaviorDesktop.layout>[0]) {
+      const result = behaviorDesktop.layout(input);
+      if (input.options?.overflowMode !== 'clip') return result;
+      const { w, h } = input.container;
+      return {
+        ...result,
+        affordances: result.affordances.filter(
+          ({ rect }) => rect.x < w && rect.y < h && rect.x + rect.w > 0 && rect.y + rect.h > 0,
+        ),
+      };
+    },
+  } as never,
+};
 
 function behaviorConfig(args: BehaviorArgs): Record<string, unknown> {
   const drag = args.drag === 'true' ? true : args.drag === 'false' ? false : args.drag;
@@ -334,6 +355,7 @@ function behaviorChrome(minimize: BehaviorArgs['minimize']): ChromeMap {
 
 function BehaviorZone(args: BehaviorArgs) {
   const store = useBehaviorStore(args);
+  const drag = String(args.drag);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const chrome = useMemo(() => behaviorChrome(args.minimize), [args.minimize]);
   const added = useRef(0);
@@ -356,7 +378,7 @@ function BehaviorZone(args: BehaviorArgs) {
             chrome={chrome}
             viewport={{ w: 480, h: 360 }}
             className="desktop-surface"
-            scrollRef={scrollRef}
+            {...(args.overflowMode === 'scroll' ? { scrollRef } : {})}
             affordances
           />
         </div>
@@ -364,11 +386,20 @@ function BehaviorZone(args: BehaviorArgs) {
           Add window
         </button>
         <p className="desktop-hint">
-          Drag a window by its title bar, and click it to raise it. <code>drag: 'y'</code> moves it
-          up and down only; <code>clamp</code> keeps its title bar, or all of it, on the desktop;{' '}
-          <code>minimizable</code> makes the box at its right roll it up; <code>resize</code> lets
-          its edges and corners resize it. With <code>layer</code> on, the palette's placement
-          carries <code>layer: 'top'</code>, so raising a window never covers it.{' '}
+          Click a window to raise it.{' '}
+          {drag === 'false'
+            ? 'Moving windows is disabled. '
+            : drag === 'x'
+              ? 'Drag the title bar to move a window horizontally. '
+              : drag === 'y'
+                ? 'Drag the title bar to move a window vertically. '
+                : 'Drag the title bar to move a window. '}
+          {args.minimizable &&
+            (args.minimize === 'icon'
+              ? 'Minimize sends the window to the icon shelf. '
+              : 'Minimize rolls the window up in place. ')}
+          {args.resizable && 'Drag an edge or corner to resize. '}
+          {args.layer && 'The palette stays above other windows. '}
           <code>iconFrom</code> picks the corner the icons, and windows minimized to icons, line up
           from. Added windows cascade from the top-left, and with <code>wrap</code> start again
           there once the next would leave the desktop.{' '}
@@ -454,10 +485,15 @@ function RaiseWindow({ id, title }: { id: NodeId; title: string }) {
           type="button"
           className="desktop-window__button"
           data-testid={`press-${id}`}
+          aria-label={`Increment counter for ${title}`}
+          aria-describedby={`press-count-${id}`}
           onClick={() => setPresses((n) => n + 1)}
         >
           {presses}
         </button>
+        <span id={`press-count-${id}`} className="windease-live-region">
+          {presses} {presses === 1 ? 'press' : 'presses'}
+        </span>
       </header>
       <div className="desktop-window__body">{String(id)}</div>
     </div>
@@ -510,6 +546,8 @@ RaisePolicy.argTypes = { raise: { options: ['click', 'focus'], control: { type: 
 
 const FIT_ZONE = asNodeId('fit-desktop');
 const FIT_VIEWPORT = { w: 1024, h: 768 };
+const FIT_MIN_SCALE = 0.25;
+const FIT_MAX_SCALE = 4;
 const FIT_STRIP = asNodeId('fit-strip');
 const FIT_PANES = ['pane-1', 'pane-2', 'pane-3'];
 
@@ -611,9 +649,35 @@ function FitDesktop({ fit, frameWidth }: FitArgs) {
   useEffect(() => {
     const frame = frameRef.current;
     if (fit !== 'pan' || !frame) return;
+    const viewWindow = frame.ownerDocument.defaultView;
+    const heldHandles = new Map<number, () => void>();
+    const releaseAll = () => {
+      for (const finish of heldHandles.values()) finish();
+    };
+    const press = (event: PointerEvent) => {
+      if (
+        event.button !== 0 ||
+        heldHandles.has(event.pointerId) ||
+        !(event.target instanceof Element) ||
+        !event.target.closest('div[data-affordance-hit]')
+      )
+        return;
+      const finish = () => {
+        unwatch();
+        heldHandles.delete(event.pointerId);
+      };
+      const unwatch = watchRelease(
+        event.pointerId,
+        { up: finish, cancel: finish },
+        { targetWindow: viewWindow },
+      );
+      heldHandles.set(event.pointerId, finish);
+    };
+    const offEscape = cancelOnEscape(releaseAll, viewWindow);
     // The frame handles its wheel gestures without scrolling or scaling the page.
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
+      if (heldHandles.size > 0) return;
       const mode = event.deltaMode;
       const line =
         mode === WheelEvent.DOM_DELTA_LINE
@@ -624,16 +688,32 @@ function FitDesktop({ fit, frameWidth }: FitArgs) {
       if (event.ctrlKey || event.metaKey) {
         const rect = frame.getBoundingClientRect();
         const anchor = {
-          x: event.clientX - rect.left - frame.clientLeft,
-          y: event.clientY - rect.top - frame.clientTop,
+          x: event.clientX - rect.left - frame.clientLeft + frame.scrollLeft,
+          y: event.clientY - rect.top - frame.clientTop + frame.scrollTop,
         };
-        setView((current) => zoomView(current, anchor, Math.exp(-dy / 200)));
+        setView((current) => {
+          const scale = Math.min(
+            FIT_MAX_SCALE,
+            Math.max(FIT_MIN_SCALE, current.scale * Math.exp(-dy / 200)),
+          );
+          return scale === current.scale
+            ? current
+            : zoomView(current, anchor, scale / current.scale);
+        });
       } else {
         setView((current) => ({ ...current, x: current.x - dx, y: current.y - dy }));
       }
     };
+    frame.addEventListener('pointerdown', press, true);
     frame.addEventListener('wheel', wheel, { passive: false });
-    return () => frame.removeEventListener('wheel', wheel);
+    viewWindow?.addEventListener('blur', releaseAll);
+    return () => {
+      frame.removeEventListener('pointerdown', press, true);
+      frame.removeEventListener('wheel', wheel);
+      viewWindow?.removeEventListener('blur', releaseAll);
+      offEscape();
+      releaseAll();
+    };
   }, [fit]);
   return (
     <Provider store={store}>

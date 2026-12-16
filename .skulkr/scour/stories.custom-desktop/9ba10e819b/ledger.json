@@ -128,6 +128,94 @@
    "at": "2026-12-15T06:14:56.959Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5960006,
+   "minutes": 3.3336833333333336,
+   "at": "2026-12-16T01:55:09.375Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.5716612999999999,
+   "minutes": 3.192066666666667,
+   "at": "2026-12-16T01:58:21.754Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.6358361,
+   "minutes": 3.1353500000000003,
+   "at": "2026-12-16T02:01:30.377Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.6401074,
+   "minutes": 4.0637,
+   "at": "2026-12-16T02:05:34.836Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.6163317,
+   "minutes": 3.0747166666666663,
+   "at": "2026-12-16T02:08:39.892Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.49551789999999996,
+   "minutes": 2.2618666666666667,
+   "at": "2026-12-16T02:10:56.144Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.6434243,
+   "minutes": 3.0928666666666667,
+   "at": "2026-12-16T02:14:02.189Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.6373808000000001,
+   "minutes": 3.1798,
+   "at": "2026-12-16T02:17:14.186Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -1273,12 +1361,594 @@
      11
     ]
    }
+  },
+  {
+   "id": "D53",
+   "claim": "Closing the pane on the left can remove the seam that has the keyboard user's focus",
+   "where": "src/react/stories/CustomSeam.stories.tsx:195 (GripSeam)",
+   "severity": "medium",
+   "scenario": "Focus the seam after Files, press Left until Files is armed, then press Enter. The strip keys that seam by Files, so destroying Files unmounts the focused separator and leaves focus on the document. The Editor–Terminal seam is still available and should receive focus so the keyboard user can continue.",
+   "size": "function",
+   "cause": "destroy commit has no focus handoff when the separator key disappears",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15,
+    17,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15,
+     17,
+     18,
+     19
+    ]
+   },
+   "fix": [
+    "src/react/stories/CustomSeam.stories.tsx"
+   ]
+  },
+  {
+   "id": "D54",
+   "claim": "The custom separator cannot jump to either advertised endpoint from the keyboard",
+   "where": "src/react/stories/CustomSeam.stories.tsx:188 (GripSeam)",
+   "severity": "low",
+   "scenario": "Tab to the Files–Editor separator and press Home or End. It exposes a minimum and maximum as a focusable separator, but only Left and Right change its value, so the endpoint keys can scroll the page instead of moving the seam as they do on the built-in separator.",
+   "size": "function",
+   "cause": "custom key handler omits endpoint commands",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "The remove button first removes the earliest-created imperative panel",
+   "where": "src/react/stories/DeclarativePlayground.stories.tsx:120 (MixedProvenance)",
+   "severity": "low",
+   "scenario": "Open the story and click “− last imperative” once. Initial sorting puts imp-2, which declares order 15, ahead of imp-1, which has no order. The handler walks layout order backwards and deletes imp-1, disabling the mutation demo for it, although imp-2 was the last panel added.",
+   "size": "function",
+   "cause": "deletion uses layout order as creation order",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "The Behavior story describes icon minimize as rolling the window up in place",
+   "where": "src/react/stories/Desktop.stories.tsx:369 (BehaviorZone)",
+   "severity": "low",
+   "scenario": "Set the Behavior story's minimize mode to icon and press win-1's minimize button. Its window disappears from its original position and becomes an icon in the configured corner, while the instructions still say the control rolls it up. The instructions should describe the selected minimize mode.",
+   "size": "line",
+   "cause": "static help text assumes shade mode",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "The Raise Policy counter buttons are named only by their current numbers",
+   "where": "src/react/stories/Desktop.stories.tsx:453 (RaiseWindow)",
+   "severity": "low",
+   "scenario": "Navigate by button with a screen reader in Raise Policy. All three controls start with the accessible name “0”, and pressing one changes its name to “1”. The control should have a stable action name identifying its window, with the count exposed as its value or description.",
+   "size": "line",
+   "cause": "count doubles as the button's accessible name",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15,
+    16,
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15,
+     16,
+     17,
+     19
+    ]
+   },
+   "fix": [
+    "src/react/stories/Desktop.stories.tsx"
+   ]
+  },
+  {
+   "id": "D58",
+   "claim": "While one custom seam has a pane armed for destruction, a second seam can still grow that pane",
+   "where": "src/react/stories/CustomSeam.stories.tsx:148 (GripSeam)",
+   "severity": "medium",
+   "scenario": "On a multitouch display, hold the Files–Editor seam past Editor's floor until Editor is armed. With a second finger, move the Editor–Terminal seam right to grow Editor again. Release the first finger at its last sampled position. The first grip skips its zero-delta release sample and commits the old candidate even though Editor is no longer at its floor. The grips should exclude simultaneous gestures on the row or invalidate the armed candidate when the other grip changes its geometry.",
+   "fix": [
+    "src/react/stories/CustomSeam.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "independently armed grips sharing pane geometry",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Dropping a lane's only card back where it was changes its stored order",
+   "where": "src/react/stories/CustomStrategy.stories.tsx:76 (boardDropIntent)",
+   "severity": "low",
+   "scenario": "In the initial board, drag Audit a few pixels and drop it back in its Now slot. The target excludes Audit from its rects, and the loop finds no other Now card, so it moves Audit behind Payroll and Taxes. The readout changes and flipping Audit to Later now puts it last, even though the earlier drag did not move it relative to any card in its lane. Keep the original seam when reordering a card with no lane peers.",
+   "fix": [
+    "src/react/stories/CustomStrategy.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "empty lane fallback also handles same-board reorders",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "The stack's tab strip has no accessible name",
+   "where": "src/react/stories/DeclarativeDrop.stories.tsx:101 (Tabs)",
+   "severity": "low",
+   "scenario": "Stack Alpha and Bravo and navigate to their tab list with a screen reader. The tabs and panel have names, while the tab list itself has no accessible name identifying the group. Give the tab list its own accessible name.",
+   "fix": [
+    "src/react/stories/DeclarativeDrop.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "missing tablist label",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    19
+   ],
+   "sources": {
+    "codex": [
+     13,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Raising a cascaded window resets the cascade, so the next added window starts the cascade over",
+   "where": "src/react/stories/Desktop.stories.tsx:343 (BehaviorZone)",
+   "severity": "medium",
+   "scenario": "Add two windows in Behavior. They appear at (0, 0) and (40, 40). Click an exposed part of the first window to raise it, then add a third. The host saves the original coordinates of both earlier windows to hold them in place through the raise. The next layout excludes these now-positioned windows from its cascade count, so the third appears at (0, 0) and covers the first instead of continuing to (80, 80). Turning wrap off still produces the overlap.",
+   "fix": [
+    "src/react/stories/Desktop.stories.tsx",
+    "src/layout/desktop/place.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "new-window cascade depends on siblings retaining implicit positions",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "The Behavior story tells users to drag even when dragging is disabled",
+   "where": "src/react/stories/Desktop.stories.tsx:367 (BehaviorZone)",
+   "severity": "low",
+   "scenario": "Set the story's drag control to false. The title-band drag affordance disappears, while the help still tells the visitor to drag a window by its title bar. The same paragraph describes the minimize control as rolling up the window even when the icon mode sends it to the shelf. The instructions should follow the active settings.",
+   "fix": [
+    "src/react/stories/Desktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "static help for live behavior options",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Nothing on screen tells the three draggable JSX panes in Mixed Provenance apart",
+   "where": "src/react/stories/DeclarativePlayground.stories.tsx:100 (MixedProvenance)",
+   "severity": "low",
+   "scenario": "Open the story and try to locate jsx-b after using the reorder controls or dragging panes. All three JSX panels render empty because their names are supplied only through meta, which the preset uses for the accessible name. The preset renders a visible header from its title prop. A sighted visitor has no visible way to identify the pane named by the jsx-b mutation control or to track it through reordering.",
+   "fix": [
+    "src/react/stories/DeclarativePlayground.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "pane names supplied only as metadata",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "A second touch can move an armed custom seam off its floor, and releasing then closes the pane",
+   "where": "src/react/stories/CustomSeam.stories.tsx:112 (GripSeam)",
+   "severity": "medium",
+   "scenario": "With two fingers, push the Files–Editor grip right until Editor arms. Keep that finger still and drag the Editor–Terminal grip right to give Editor width again. Lift the first finger at the same position. The zero-delta release sample skips the arming calculation, so the saved target is committed even though Editor is now above its floor. Release should leave Editor open.",
+   "size": "function",
+   "cause": "armed target survives changes to its live seam geometry",
+   "confidence": "sure",
+   "recurs": "D1",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     18
+    ]
+   },
+   "fix": [
+    "src/react/stories/CustomSeam.stories.tsx"
+   ]
+  },
+  {
+   "id": "D65",
+   "claim": "The lane-switch buttons' names do not say which card they move",
+   "where": "src/react/stories/CustomStrategy.stories.tsx:165 (PlacementKeys)",
+   "severity": "low",
+   "scenario": "Navigate the initial board by buttons or open a screen reader's buttons list. Payroll and Taxes both offer a button named “← now”, with no card name associated with either button. Each switch should identify the card it moves.",
+   "size": "line",
+   "cause": "accessible name contains only the destination lane",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "The split preview description says 'none' leaves drawing to the story, even for insert previews",
+   "where": "src/react/stories/DeclarativeDrop.stories.tsx:302 (DropIntent)",
+   "severity": "low",
+   "scenario": "Select “none”, then drag Charlie over the left seam of Alpha and hold. The shelf still moves Alpha to open an insertion gap because the mode suppresses only split previews. The instructions should qualify which preview the controls change.",
+   "size": "line",
+   "cause": "prose describes split-only control as a general preview setting",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "Moving keyboard focus scrolls the Behavior desktop even in clip mode",
+   "where": "src/react/stories/Desktop.stories.tsx:348 (BehaviorZone)",
+   "severity": "medium",
+   "scenario": "Set overflow to clip, leave clamp at none, turn wrap off, and add enough windows for a title bar to cascade below the desktop. Tab to that window's minimize control. The control is still a tab stop, and the clip scroller uses overflow:hidden, which permits focus-driven scrolling. The viewport moves into the region the story promises to clip. Clipped controls should stay out of the tab sequence until reachable.",
+   "fix": [
+    "src/react/stories/desktop.css"
+   ],
+   "size": "function",
+   "cause": "focusable offscreen affordances inside a programmatically scrollable clip",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "The desktop minimize and restore buttons' names do not say which window they act on",
+   "where": "src/react/stories/Desktop.stories.tsx:139 (DesktopWindow)",
+   "severity": "low",
+   "scenario": "Open Shade and list the buttons with a screen reader. The three window buttons all announce “Minimize”. After shading two windows their buttons both announce “Restore”. The button names should identify the affected window, as the icon restore controls already do.",
+   "size": "line",
+   "cause": "action label omits window title",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "The final pointer sample, applied when the drag is released, can still animate the panes after the custom grip has stopped",
+   "where": "src/react/stories/CustomSeam.stories.tsx:112 (GripSeam)",
+   "severity": "low",
+   "scenario": "Release the pointer a few pixels beyond the last move event while resizing within the allowed range. The release handler samples the extra displacement and immediately reports the gesture inactive. The grip paints at the final position, but the pane wrappers can animate that last change using the Container's 150 ms settle transition. The final sample should paint as part of the direct resize.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "custom active callback drops the final-resize signal used by the default handle",
+   "confidence": "likely",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "After keyboard focus scrolls the fitted desktop frame, zoom can jump away from the cursor because the anchor ignores the frame's scroll offset",
+   "where": "src/react/stories/Desktop.stories.tsx:626 (FitDesktop)",
+   "severity": "low",
+   "scenario": "Set Fit to pan at a 256 px frame width, then Tab to a title or seam handle on the right that extends past the clipped frame. The browser can scroll the overflow-hidden frame to expose the focused handle. Ctrl-wheel over it then computes the zoom anchor from the border box without adding the frame's scroll offset, so the desktop point under the mouse shifts as the zoom changes. The cursor should stay over the same desktop point.",
+   "size": "function",
+   "cause": "zoom anchor ignores the frame's browser-managed scroll offset",
+   "confidence": "likely",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "Reordering a board card renders both its full chrome and its drag ghost at once",
+   "where": "src/react/stories/CustomStrategy.stories.tsx:55 (lanesStrategy.layout)",
+   "severity": "low",
+   "scenario": "Drag Taxes above Payroll and hold. The custom layout honors the proposed reorder, but it leaves its result unmarked. Container keeps rendering Taxes' real card and button in the new slot while DragProvider also renders Taxes under the cursor. A layout that honored the preview should mark isPreview so Container suppresses the source chrome until the drag ends.",
+   "size": "line",
+   "cause": "missing preview result flag",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "A quick release can miss the custom seam's destroy threshold, so the pane is not closed",
+   "where": "src/react/stories/CustomSeam.stories.tsx:132 (GripSeam)",
+   "severity": "medium",
+   "scenario": "Move the Files–Editor seam 156px right, then release at 186px right before the first move's bounds commit in React. The strip consumes 156px immediately and needs only 4px more to reach Editor's floor. The release sample still uses the original 160px remaining travel for its 30px delta and records no overshoot. The resulting 26px past the floor should exceed the 24px threshold and close Editor.",
+   "size": "function",
+   "cause": "release sampling reuses prior render geometry",
+   "confidence": "likely",
+   "recurs": "D52",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Clipped desktop windows keep their invisible controls in the Tab order",
+   "where": "src/react/stories/Desktop.stories.tsx:354 (BehaviorZone)",
+   "severity": "medium",
+   "scenario": "Switch Behavior to clip with clamp set to none, then Tab through the desktop. The initial win-3 is entirely left of the frame at x=-300 with width 200. The strategy still emits its move, resize, and minimize affordances, and the story renders them with the default tab stops. The scroller clips the window visually, but Tab still lands on its invisible handles and button. Fully clipped windows should contribute no sequential focus stops until brought back into view.",
+   "size": "function",
+   "cause": "clipping affects painting but leaves controls focusable",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    19
+   ],
+   "sources": {
+    "codex": [
+     16,
+     19
+    ]
+   },
+   "fix": [
+    "src/react/stories/Desktop.stories.tsx"
+   ]
+  },
+  {
+   "id": "D74",
+   "claim": "Ctrl-wheel zoom has no lower bound, so the whole fitted desktop can shrink to under one pixel",
+   "where": "src/react/stories/Desktop.stories.tsx:630 (FitDesktop)",
+   "severity": "low",
+   "scenario": "In pan mode, Ctrl-scroll down by 1,400 CSS pixels, which a sustained wheel or trackpad gesture can produce. The initial 0.5 scale becomes about 0.00046, so the full 1024px desktop is less than half a pixel wide and its windows and grips become unusable. Bound the zoom to a usable minimum.",
+   "size": "function",
+   "cause": "unbounded multiplicative wheel zoom",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "The drop instructions name the wrong split edges for panes inside a vertical group",
+   "where": "src/react/stories/DeclarativeDrop.stories.tsx:294 (DropIntent)",
+   "severity": "low",
+   "scenario": "Split Bravo by dropping Alpha onto its top edge. Then drag Charlie onto the top or bottom edge of a pane inside the resulting vertical group, following the same on-screen instructions. This offers an insert. Inside that group, splitting uses the left and right edges because the group's main axis is vertical.",
+   "fix": [
+    "src/react/stories/DeclarativeDrop.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "The instructions describe the horizontal shelf's edge mapping as if it applied to nested panes.",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "Wheel zoom during a held resize breaks the mapping from pointer position to layout, so the resize goes wrong",
+   "where": "src/react/stories/Desktop.stories.tsx:630 (FitDesktop)",
+   "severity": "medium",
+   "scenario": "In pan mode, hold a seam in the Panes window, use Ctrl-wheel to zoom in, then move the held pointer horizontally. The wheel listener changes the desktop scale during the gesture, but the resize handle still converts movement using the scale captured on pointerdown. For example, after doubling the scale, a 10px pointer movement can move the seam about 20px on screen when it is away from a clamp.",
+   "fix": [
+    "src/react/stories/Desktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "The wheel handler changes the view while an affordance gesture is using its press-time scale.",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "The custom seam keeps sampling pointer motion after the primary button is released, so it can still arm and close a pane",
+   "where": "src/react/stories/CustomSeam.stories.tsx:148 (GripSeam.samplePointer)",
+   "severity": "low",
+   "scenario": "Start dragging with the left mouse button, press the right button while still holding the left, then release the left. Pointer Events keeps the same pointer active until the last button goes up. Moving with only the right button held still resizes and can arm Editor, and releasing the right button then destroys it. The gesture should stop sampling when the initiating primary button is released.",
+   "fix": [
+    "src/react/stories/CustomSeam.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "pointer identity checked without checking the initiating button",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "The first Minimize button can take keyboard focus while another window covers it, and focusing it does not raise its window",
+   "where": "src/react/stories/Desktop.stories.tsx:168 (DesktopZone)",
+   "severity": "medium",
+   "scenario": "Tab into Shade or Icon Minimize on a fresh load. The first window's Minimize button sits in the overlap with win-3, which paints above it. The hidden button remains a tab stop, and focusing it leaves the window underneath win-3, so the user gets an invisible focus target until activation.",
+   "fix": [
+    "src/react/stories/Desktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "overlapping windows raise on click without presenting the keyboard-focused control",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1611,
- "reviewAt": "6e224128c7f00fd3637987ba75044389b4e1ea30",
+ "reviewAt": "383f94f39678933929e2691019dedce61472e220",
  "fixMoves": [
   {
    "run": 23,
@@ -1293,6 +1963,13 @@
    "from": "72f907a9ef88dbb8bef70d4345bb868a638125aa",
    "to": "2b5c14456593d694e812f63f2ba366ba73a02e95",
    "changed": true
+  },
+  {
+   "run": 185,
+   "after": 11,
+   "from": "6e224128c7f00fd3637987ba75044389b4e1ea30",
+   "to": "35c0487190b8c249882da3b9495b7806c152e8ca",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1304,6 +1981,23 @@
    "from": "2b5c14456593d694e812f63f2ba366ba73a02e95",
    "to": "6e224128c7f00fd3637987ba75044389b4e1ea30",
    "changed": true
+  },
+  {
+   "id": "D37",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "35c0487190b8c249882da3b9495b7806c152e8ca",
+   "to": "da06523078aedba170861538f97051027c1c9183",
+   "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 11,
+   "from": "da06523078aedba170861538f97051027c1c9183",
+   "to": "383f94f39678933929e2691019dedce61472e220",
+   "kept": 0.976
   }
  ]
 }
