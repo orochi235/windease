@@ -9,6 +9,7 @@ import type {
 } from '../../layout-types.js';
 import { mapChannelRects } from '../channel-rects.js';
 import { unscopedAffordanceId } from '../forward.js';
+import { GRID_SEAM_BANDS, type GridSeam } from '../grid/seams.js';
 import { DESKTOP_RESIZE_PREFIX, type DesktopConfig } from './config.js';
 import type { Point } from './place.js';
 
@@ -64,7 +65,11 @@ export function desktopResizeEdge(id: string): string | undefined {
  *  Home / End reach the ends they name. Its own inverse, like the rect's flip. */
 export function flipAffordance(a: Affordance, m: Mirror | null, c: Size): Affordance {
   if (!m) return a;
-  const out = { ...a, rect: flipRect(a.rect, m, c) };
+  const out: GridSeam = { ...a, rect: flipRect(a.rect, m, c) };
+  const bands = out[GRID_SEAM_BANDS];
+  if (m.y && bands) {
+    out[GRID_SEAM_BANDS] = bands.map(({ y, h }) => ({ y: c.h - y - h, h }));
+  }
   const originalEdge = desktopResizeEdge(a.id);
   const edge = a.hitEdge ?? originalEdge;
   if (edge) {
@@ -84,6 +89,12 @@ export function flipAffordance(a: Affordance, m: Mirror | null, c: Size): Afford
   if (a.reveal && (a.kind === 'resize-x' || a.kind === 'drag-x' ? m.x : m.y)) {
     out.reveal = { ...a.reveal, direction: a.reveal.direction === 1 ? -1 : 1 };
   }
+  const flipsAxis = a.kind === 'resize-x' || a.kind === 'drag-x' ? m.x : m.y;
+  if (a.seamSlice && flipsAxis) {
+    const { index, count } = a.seamSlice;
+    out.seamSlice = { index: count - 1 - index, count };
+  }
+  if (a.buryTravel && flipsAxis) out.buryTravel = { min: a.buryTravel.max, max: a.buryTravel.min };
   const b = a.bounds;
   if (b && (b.orientation === 'horizontal' ? m.x : m.y)) {
     out.bounds = {

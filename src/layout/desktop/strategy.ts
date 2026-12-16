@@ -26,7 +26,7 @@ import {
   innerConfigPatch,
   withInnerStrategy,
 } from '../inner-config.js';
-import { placementOf } from '../placement-of.js';
+import { placementOf, withPlacement } from '../placement-of.js';
 import {
   DESKTOP_CLAMP,
   DESKTOP_DRAG,
@@ -133,24 +133,33 @@ export function desktopStrategy<TInner>(
       if (!isOwnAffordance(ctx.event.affordanceId)) {
         return fwd.dispatchAffordance?.(ctx);
       }
-      return dispatchDesktop(ctx, () => {
+      return dispatchDesktop(ctx, (change, held) => {
         const { options, container, hidden } = ctx;
-        const depth = parseControl(ctx.event.affordanceId)?.control === 'depth';
-        const truthOrder = depth
+        const control = parseControl(ctx.event.affordanceId)?.control;
+        const needsTruth =
+          control === 'depth' || control === 'minimize' || ctx.event.kind === 'drag';
+        const truthOrder = needsTruth
           ? ctx.store.getNodeTruth(ctx.parentId)?.container?.childOrder
           : undefined;
         const byId = truthOrder ? new Map(ctx.items.map((item) => [item.id, item])) : undefined;
         const ordered =
           truthOrder && byId ? truthOrder.flatMap((id) => byId.get(id) ?? []) : ctx.items;
-        const items =
-          ctx.event.kind === 'drag' || depth
-            ? ordered.map((item) => {
-                const membership = ctx.store.getNodeTruth(asNodeId(item.id))?.membership;
-                if (membership?.parentId !== ctx.parentId) return item;
-                const placement = membership.placement;
-                return { ...item, placement, meta: placement };
-              })
-            : ordered;
+        const items = needsTruth
+          ? ordered.map((item) => {
+              const id = asNodeId(item.id);
+              const membership = ctx.store.getNodeTruth(id)?.membership;
+              if (membership?.parentId !== ctx.parentId) return item;
+              const placement = membership.placement;
+              const current = { ...item, placement, meta: placement };
+              const position = held?.get(id);
+              return change?.id === id || position
+                ? withPlacement(current, {
+                    ...(change?.id === id ? change.patch : {}),
+                    ...position,
+                  })
+                : current;
+            })
+          : ordered;
         const state = ctx.state ?? initialState(items, options);
         const pointer = ctx.event.layoutPointer;
         return desktopGeometry(
