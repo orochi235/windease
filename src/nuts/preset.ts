@@ -281,13 +281,16 @@ export function presetTree(preset: Preset): PresetNode {
 }
 
 /** Every node in `preset`'s merged tree, parents before children. */
-export function presetNodes(preset: Preset): { node: PresetNode; parentId?: string }[] {
+export function presetNodes(
+  preset: Preset,
+  tree = presetTree(preset),
+): { node: PresetNode; parentId?: string }[] {
   const out: { node: PresetNode; parentId?: string }[] = [];
   const walk = (node: PresetNode, parentId?: string) => {
     out.push(parentId === undefined ? { node } : { node, parentId });
     for (const child of node.children ?? []) walk(child, node.id);
   };
-  walk(presetTree(preset));
+  walk(tree);
   return out;
 }
 
@@ -319,7 +322,8 @@ function createPresetNode(
   });
 }
 
-function initialStack(node: PresetNode) {
+/** Child order after explicit pins reserve their slots. @internal */
+export function presetPinnedOrder(node: PresetNode): NodeId[] {
   const children = node.children ?? [];
   let order = children.map(({ id }) => asNodeId(id));
   const pins = new Map<NodeId, number>();
@@ -334,6 +338,13 @@ function initialStack(node: PresetNode) {
       pins.set(id, order.indexOf(id));
     }
   }
+  return order;
+}
+
+/** The tab or zoomed pane the preset initially displays. @internal */
+export function initialPresetStack(node: PresetNode) {
+  const children = node.children ?? [];
+  const order = presetPinnedOrder(node);
   const visible = new Set(order);
   let config = node.config ?? {};
   for (const child of children) {
@@ -350,17 +361,18 @@ function initialStack(node: PresetNode) {
   return { active, shown: zoom !== undefined && visible.has(zoom) ? zoom : active };
 }
 
-/** Registers `preset` into `store` (a new one by default). Throws on a duplicate id. */
-export function presetToStore(preset: Preset, store: Store = new Store()): Store {
-  const entries = presetNodes(preset);
-  const declared = new Map(entries.map((entry) => [entry.node.id, entry]));
+/** Validate initial focus before either a declarative or imperative preset registers nodes. */
+export function assertPresetInitialFocus(
+  preset: Preset,
+  declared: ReadonlyMap<string, ReturnType<typeof presetNodes>[number]>,
+): void {
   const focus = preset.data?.initialFocus;
   if (focus !== undefined) {
     const target = declared.get(focus);
     if (!target || target.node.strategy) {
       throw new Error(`preset ${preset.id}: initialFocus ${focus} must name a leaf in the preset`);
     }
-    let current: (typeof entries)[number] | undefined = target;
+    let current: ReturnType<typeof presetNodes>[number] | undefined = target;
     while (current) {
       if (current.node.hidden) {
         throw new Error(`preset ${preset.id}: initialFocus ${focus} is hidden`);
@@ -369,9 +381,9 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
     }
     current = target;
     while (current?.parentId !== undefined) {
-      const parent: (typeof entries)[number] = declared.get(current.parentId)!;
+      const parent: ReturnType<typeof presetNodes>[number] = declared.get(current.parentId)!;
       if (parent.node.strategy === 'stack') {
-        const { shown } = initialStack(parent.node);
+        const { shown } = initialPresetStack(parent.node);
         if (shown !== undefined && shown !== current.node.id) {
           throw new Error(
             `preset ${preset.id}: initialFocus ${focus} is behind ${parent.node.id}'s active tab ${shown}`,
@@ -381,6 +393,14 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
       current = parent;
     }
   }
+}
+
+/** Registers `preset` into `store` (a new one by default). Throws on a duplicate id. */
+export function presetToStore(preset: Preset, store: Store = new Store()): Store {
+  const entries = presetNodes(preset);
+  const declared = new Map(entries.map((entry) => [entry.node.id, entry]));
+  assertPresetInitialFocus(preset, declared);
+  const focus = preset.data?.initialFocus;
   const explicitPins: { id: NodeId; at: number }[] = [];
   const implicitPins: NodeId[] = [];
   const reservedSlots = new Map<string, Map<number, NodeId>>();

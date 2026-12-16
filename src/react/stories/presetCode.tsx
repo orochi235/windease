@@ -2,11 +2,14 @@ import { createElement, type ReactElement, useEffect, useId, useState } from 're
 import type { Size } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import {
+  assertPresetInitialFocus,
+  initialPresetStack,
   type Preset,
   type PresetData,
   type PresetNode,
+  presetNodes,
+  presetPinnedOrder,
   presetProperties,
-  presetToStore,
   presetTree,
 } from '../../nuts/preset.js';
 import { Panel, useStore, Zone } from '../index.js';
@@ -19,8 +22,8 @@ const SHOWN_CHILDREN = 8;
 function nodeProps(
   node: PresetNode,
   parentId: string | undefined,
-  preset: Preset,
-  shownSlot?: number,
+  viewport: Size,
+  pinSlot?: number,
 ) {
   const props: Record<string, unknown> = {};
   if (node.strategy) {
@@ -28,13 +31,13 @@ function nodeProps(
     props.id = node.id;
     props.kind = node.kind ?? 'group';
     props.strategyId = node.strategy;
-    if (node.strategy === 'strip') props.affordances = true;
+    if (presetAffordances(node)) props.affordances = true;
     if (node.allowsPinning !== undefined) props.allowsPinning = node.allowsPinning;
     if (node.autoPrune !== undefined) props.autoPrune = node.autoPrune;
     if (node.autoUnsplit !== undefined) props.autoUnsplit = node.autoUnsplit;
     if (node.config && Object.keys(node.config).length > 0) props.config = node.config;
     if (node.state !== undefined) props.state = node.state;
-    if (parentId === undefined) props.viewport = preset.viewport;
+    if (parentId === undefined) props.viewport = viewport;
   } else {
     props.id = node.id;
     if (node.kind !== undefined && node.kind !== 'panel') props.kind = node.kind;
@@ -42,13 +45,32 @@ function nodeProps(
   if (node.hints) props.hints = node.hints;
   const { pinned, ...placement } = node.placement ?? {};
   if (Object.keys(placement).length > 0) props.placement = placement;
-  if (pinned !== undefined) {
-    props.pinned = typeof pinned === 'number' ? (shownSlot ?? pinned) : pinned;
-  }
+  if (pinned !== undefined) props.pinned = pinned === false ? false : (pinSlot ?? pinned);
   if (node.meta) props.meta = node.meta;
   if (node.lock !== undefined) props.lock = node.lock;
   if (node.hidden !== undefined) props.hidden = node.hidden;
   return props;
+}
+
+function presetAffordances(node: PresetNode): boolean {
+  if (node.strategy === 'strip') return true;
+  if (node.strategy === 'grid') return node.config?.resizable === true;
+  if (node.strategy !== 'desktop') return false;
+  const config = node.config ?? {};
+  const enabled = ({ drag, resizable, resize, controls }: Record<string, unknown>) =>
+    Boolean(drag || resizable || resize || (Array.isArray(controls) && controls.length));
+  return (
+    enabled(config) || (node.children?.some((child) => enabled(child.placement ?? {})) ?? false)
+  );
+}
+
+function pinnedSlots(node: PresetNode): Map<string, number> | undefined {
+  if (
+    node.allowsPinning === false ||
+    !node.children?.some((child) => typeof child.placement?.pinned === 'number')
+  )
+    return undefined;
+  return new Map(presetPinnedOrder(node).map((id, index) => [id, index]));
 }
 
 /**
@@ -56,8 +78,14 @@ function nodeProps(
  * same tree {@link presetJsx} prints, so the listing is exactly what renders.
  */
 export function presetElement(preset: Preset): ReactElement {
-  const build = (node: PresetNode, parentId?: string): ReactElement => {
-    const props = nodeProps(node, parentId, preset);
+  const root = presetTree(preset);
+  const focus = preset.data?.initialFocus;
+  if (focus !== undefined) {
+    const declared = new Map(presetNodes(preset, root).map((entry) => [entry.node.id, entry]));
+    assertPresetInitialFocus(preset, declared);
+  }
+  const build = (node: PresetNode, parentId?: string, pinSlot?: number): ReactElement => {
+    const props = nodeProps(node, parentId, preset.viewport, pinSlot);
     const typed = {
       ...props,
       key: node.id,
@@ -65,37 +93,41 @@ export function presetElement(preset: Preset): ReactElement {
       ...(props.parentId !== undefined ? { parentId: asNodeId(String(props.parentId)) } : {}),
     };
     if (!node.strategy) return createElement(Panel, typed as never);
+    const slots = pinnedSlots(node);
     return createElement(
       Zone,
       typed as never,
-      ...(node.children ?? []).map((c) => build(c, node.id)),
+      ...(node.children ?? []).map((child) => build(child, node.id, slots?.get(child.id))),
     );
   };
-  const tree = build(presetTree(preset));
-  const focus = preset.data?.initialFocus;
-  return focus === undefined ? tree : <PresetInitialFocus id={focus}>{tree}</PresetInitialFocus>;
+  return <PresetInitialFocus id={focus}>{build(root)}</PresetInitialFocus>;
 }
 
-function PresetInitialFocus({ id, children }: { id: string; children: ReactElement }) {
+function PresetInitialFocus({ id, children }: { id: string | undefined; children: ReactElement }) {
   const store = useStore();
   useEffect(() => {
-    store.focusNode(asNodeId(id));
+    if (id !== undefined && store.getNodeTruth(asNodeId(id))?.lifecycle.state === 'visible') {
+      store.focusNode(asNodeId(id));
+    }
   }, [store, id]);
   return children;
 }
 
 /** Source text for {@link presetElement}, eliding long child lists. */
-export function presetJsx(preset: Preset, shown = SHOWN_CHILDREN): string {
+export function presetJsx(
+  preset: Preset,
+  shown = SHOWN_CHILDREN,
+  viewport = preset.viewport,
+): string {
   const lines: string[] = [];
   const limit = Math.max(1, Math.trunc(shown));
   const focus = preset.data?.initialFocus;
   const containsFocus = (node: PresetNode): boolean =>
     node.id === focus || (node.children?.some(containsFocus) ?? false);
-  let resolved: ReturnType<typeof presetToStore> | undefined;
   const emit = (node: PresetNode, depth: number, parentId?: string, shownSlot?: number) => {
     const pad = '  '.repeat(depth);
     const tag = node.strategy ? 'Zone' : 'Panel';
-    const attrs = Object.entries(nodeProps(node, parentId, preset, shownSlot)).map(
+    const attrs = Object.entries(nodeProps(node, parentId, viewport, shownSlot)).map(
       ([key, value]) => {
         if (key === 'id' || key === 'parentId')
           return `${key}={asNodeId(${literal(value, 0, Infinity)})}`;
@@ -114,30 +146,35 @@ export function presetJsx(preset: Preset, shown = SHOWN_CHILDREN): string {
       lines.push(`${pad}${close.trim()}`);
     }
     if (selfClosing) return;
+    const slots = pinnedSlots(node);
     if (children.length <= limit) {
-      for (const child of children) emit(child, depth + 1, node.id);
+      for (const child of children) emit(child, depth + 1, node.id, slots?.get(child.id));
     } else {
-      let ordered = children;
-      if (
-        node.allowsPinning !== false &&
-        children.some((child) => typeof child.placement?.pinned === 'number')
-      ) {
-        resolved ??= presetToStore(preset);
-        const byId = new Map(children.map((child) => [child.id, child]));
-        const order = resolved.getContainerView(asNodeId(node.id))?.childOrder ?? [];
-        ordered = order.map((id) => byId.get(id)!);
-      }
+      const ordered = slots
+        ? [...children].sort((a, b) => slots.get(a.id)! - slots.get(b.id)!)
+        : children;
       const last = ordered.length - 1;
       const included = new Set([...ordered.slice(0, limit - 1).keys(), last]);
-      const active = node.strategy === 'stack' ? node.config?.activeId : undefined;
-      const activeIndex = ordered.findIndex((child) => child.id === active);
-      if (activeIndex >= 0 && !included.has(activeIndex)) {
-        included.delete(limit === 1 ? last : limit - 2);
-        included.add(activeIndex);
-      }
-      if (focus !== undefined) {
-        const focusedBranch = ordered.findIndex(containsFocus);
-        if (focusedBranch >= 0) included.add(focusedBranch);
+      const selection = node.strategy === 'stack' ? initialPresetStack(node) : undefined;
+      const zoom =
+        node.strategy === 'strip' || node.strategy === 'stack' ? node.config?.zoom : undefined;
+      const required = new Set(
+        ordered.flatMap((child, index) =>
+          child.id === selection?.active ||
+          child.id === selection?.shown ||
+          (selection && child.id === node.config?.activeId) ||
+          child.id === zoom ||
+          containsFocus(child)
+            ? [index]
+            : [],
+        ),
+      );
+      for (const index of required) {
+        if (included.has(index)) continue;
+        const replaceable = [...included].filter((slot) => !required.has(slot));
+        const remove = replaceable.filter((slot) => slot !== last).at(-1) ?? replaceable.at(-1);
+        if (remove !== undefined) included.delete(remove);
+        included.add(index);
       }
       const omitted = (count: number) => {
         if (count > 0) lines.push(`${pad}  {/* …${count} more like these */}`);
@@ -325,7 +362,7 @@ export function PresetCode({
           <pre className="preset-code__listing">
             <code>
               {tab === 'jsx'
-                ? presetJsx(preset)
+                ? presetJsx(preset, SHOWN_CHILDREN, viewport ?? preset.viewport)
                 : literal(preset.mechanics, 0, SHOWN_CHILDREN, 'node')}
             </code>
           </pre>

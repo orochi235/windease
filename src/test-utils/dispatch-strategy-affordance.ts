@@ -18,13 +18,26 @@ export function dispatchStrategyAffordance<TState, TMeta>(
   const { parentId } = context;
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
+  const writes = [...patches].flatMap(([id, patch]) => {
+    const node = store.getNodeTruth?.(id);
+    if (store.getNodeTruth && node?.membership?.parentId !== parentId) return [];
+    return [{ id, patch, lifecycle: node?.lifecycle }];
+  });
+  const isCurrent = ({ id, lifecycle }: (typeof writes)[number]) => {
+    const live = store.getNodeTruth?.(id);
+    return (
+      !store.getNodeTruth ||
+      (live?.lifecycle === lifecycle && live?.membership?.parentId === parentId)
+    );
+  };
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
   const commit = () => {
-    for (const [id, patch] of patches) store.assertPlacementPatch?.(id, patch);
+    const current = writes.filter(isCurrent);
+    for (const { id, patch } of current) store.assertPlacementPatch?.(id, patch);
     const write = () => {
-      for (const [id, patch] of patches) {
-        if (store.getNodeTruth && store.getNodeTruth(id)?.membership?.parentId !== parentId)
-          continue;
+      for (const proposal of current) {
+        if (!isCurrent(proposal)) continue;
+        const { id, patch } = proposal;
         if (store.assertPlacementPatch) store.patchPlacement(id, patch, { force: true });
         else store.patchPlacement(id, patch);
       }

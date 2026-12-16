@@ -37,6 +37,13 @@ section below.
 
 ### Fixed
 
+- A newly mounted hidden tab applies fallback after its siblings become
+  visible. Generated preset JSX preserves pin slots, shown and zoomed panes,
+  configured controls, and the displayed viewport. Initial focus is
+  validated before mounting and can change without remounting the layout.
+- Float transfers use current host measurements and sizes. Wrapping respects
+  reset floating state, and docking only restores a size it still owns.
+
 - Responsive reorder grips recalculate their touch-action box when their
   display changes on resize.
 - Placed panes preserve fractional depth order. Split shades keep the paint

@@ -8,7 +8,7 @@ import {
 } from '../store/options.js';
 import { rehomeKeepsTarget } from '../store/reads.js';
 import { useNodeSelector } from './hooks.js';
-import { useChildRegistryFromContext, useParentId } from './ParentContext.js';
+import { useChildRegistryFromContext, useDeferInitialHide, useParentId } from './ParentContext.js';
 import { useStore } from './Provider.js';
 import { releaseHeld, writeDuringRender } from './renderWrites.js';
 
@@ -143,7 +143,7 @@ export interface NodeBindingOptions {
   /** Apply prop-derived state to the registered node after each commit. */
   reconcile?: (store: Store, id: NodeId) => void;
   /** Show or hide the node to match props. Runs after `reconcile`. */
-  lifecycle?: (store: Store, id: NodeId) => void;
+  lifecycle?: (store: Store, id: NodeId, deferInitialHide?: (hide: () => void) => void) => void;
   /** Hint used by the auto-id minter ("panel-:r1:", "zone-:r2:"). */
   kindHintForAutoId?: string;
   /** Where the node's children go when it unmounts, instead of with it. */
@@ -170,6 +170,7 @@ export function hasJSXOwner(store: Store, node: Node): boolean {
 export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const store = useStore();
   const parentIdFromCtx = useParentId();
+  const deferInitialHide = useDeferInitialHide();
   const parentId = opts.parentId ?? parentIdFromCtx ?? null;
   const reactId = useId();
 
@@ -195,11 +196,11 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   lastIdRef.current = id;
 
   const ownerToken = `jsx:${reactId}`;
-  const latest = useRef({ opts, parentId, jsxParent: parentIdFromCtx });
+  const latest = useRef({ opts, parentId, jsxParent: parentIdFromCtx, deferInitialHide });
   const retryParent = useRef<Register | null>(null);
   useInsertionEffect(() => {
     const changedParent = latest.current.parentId !== parentId;
-    latest.current = { opts, parentId, jsxParent: parentIdFromCtx };
+    latest.current = { opts, parentId, jsxParent: parentIdFromCtx, deferInitialHide };
     if (changedParent) retryParent.current?.();
   });
   const [, rerender] = useReducer((n: number) => n + 1, 0);
@@ -305,7 +306,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
           if (!live || node?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
           try {
             if (current.pinned !== undefined) reconcilePinned(store, id, current.pinned);
-            current.lifecycle?.(store, id);
+            current.lifecycle?.(store, id, latest.current.deferInitialHide);
           } catch (error) {
             registrationError.current = { error };
           }
@@ -440,7 +441,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     if (before?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
     opts.reconcile?.(store, id);
     if (opts.pinned !== undefined) reconcilePinned(store, id, opts.pinned);
-    opts.lifecycle?.(store, id);
+    opts.lifecycle?.(store, id, deferInitialHide);
     // The initial render had no store record for this preset even if its
     // lifecycle and options left the factory record untouched.
     if (!didLayout.current || store.getNodeTruth(id) !== before) rerender();
