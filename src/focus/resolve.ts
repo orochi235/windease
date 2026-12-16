@@ -1,6 +1,7 @@
 import { getPublishedChildren, projectContainerChildren } from '../layout-node-adapter.js';
 import type { LayoutStrategy, Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { canNavigateTo, isNavigationFocusable, navigableLeaves } from './navigable.js';
@@ -125,7 +126,7 @@ function builtinResolve({
             items,
             from,
             direction: intent,
-            options: (parent?.container?.config ?? {}) as Record<string, unknown>,
+            options: strategyOptions(parent?.container?.config),
           });
         } catch (err) {
           trace('workspace', `${strategy.name}.navigate threw, using geometry: ${err}`);
@@ -134,7 +135,14 @@ function builtinResolve({
         if (chosen === null) return null;
         if (chosen !== undefined) {
           const id = chosen as NodeId;
-          if (items.some((item) => item.id === id) && canNavigateTo(store, geometry, id)) return id;
+          const branch = store
+            .getAncestors(id)
+            .find((node) => node.membership?.parentId === parentId);
+          if (
+            items.some((item) => item.id === (branch?.id ?? id)) &&
+            canNavigateTo(store, geometry, id)
+          )
+            return id;
           trace(
             'workspace',
             `${strategy.name}.navigate returned unusable ${chosen}, using geometry`,
@@ -153,6 +161,7 @@ function builtinResolve({
     }
     case 'first':
     case 'last': {
+      if (!isNavigationFocusable(store, from)) return null;
       const row = siblingsOf(store, from).filter((id) => canNavigateTo(store, geometry, id));
       const to = intent === 'first' ? row[0] : row[row.length - 1];
       return to !== undefined && to !== from ? to : null;

@@ -5,7 +5,7 @@ import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID } from '../store/options.js';
 import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
-import { focusHost, shownChildren } from './strategy-visibility.js';
+import { focusHost, shownChildren, usesStackStrategy } from './strategy-visibility.js';
 import { isFocusable, rendersSubtree } from './successor.js';
 import type { GeometrySource } from './types.js';
 
@@ -33,8 +33,12 @@ function isOpenPane(
   const placed = geometry.isPlaced?.(id);
   if (placed === false) return false;
   const collapsed = geometry.isCollapsed?.(id);
-  if (collapsed === false) return true;
   const parent = store.getParent(id);
+  if (placed === undefined && parent && usesStackStrategy(store, parent)) {
+    const shown = shownChildren(store, parent, { published: true });
+    if (shown && !shown.has(id)) return false;
+  }
+  if (collapsed === false) return true;
   if (parent?.hints?.render === 'flow') return collapsed !== true;
   const drag = geometry.activeDrag
     ? geometry.activeDrag()
