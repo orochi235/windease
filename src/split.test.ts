@@ -1716,7 +1716,9 @@ describe('Store.unsplit', () => {
       host.setViewport({ w: 300, h: 200 });
       s.unsplit(wrapper);
       expect(land).toHaveBeenCalledOnce();
-      expect(land.mock.calls[0]?.[0].ids).toEqual(count === 1 ? [pane] : [pane, first]);
+      const arrival = land.mock.calls[0]?.[0];
+      expect(arrival?.ids).toEqual(count === 1 ? [pane] : [pane, first]);
+      expect(arrival?.promotedId).toBe(count === 1 ? pane : undefined);
     } finally {
       host.destroy();
     }

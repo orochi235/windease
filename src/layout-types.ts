@@ -641,6 +641,8 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
    */
   land?(ctx: {
     ids: NodeId[];
+    /** An unsplit survivor that inherits its former group’s placement slot. */
+    promotedId?: NodeId;
     state: TState;
     store: Store;
     parentId: NodeId;
