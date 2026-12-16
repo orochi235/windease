@@ -807,26 +807,34 @@ describe('float and dock planning across synchronous edits', () => {
     },
   };
 
-  it.each(['measurement', 'begin listener'] as const)('seeds a fresh release from %s', (source) => {
-    const s = makeStore('custom');
-    s.moveNode(a, ROOT);
-    s.moveNode(b, ROOT);
-    s.setHints(b, { sizing: { w: 'content' }, preferredSize: { w: 60, h: 40 } });
-    const host = new ContainerHost(s, ROOT, new Map([['custom', custom]]));
-    if (source === 'measurement') host.setNaturalSize(b, { w: 200, h: 40 });
-    else {
-      s.patchPlacement(b, { x: 100 });
-      s.events.on('transaction.begin', ({ label }) => {
-        if (label === 'dockNode') s.patchPlacement(b, { x: 200 });
-      });
-    }
-    expect(s.getContainerState(ROOT)).toBeUndefined();
-    dockNode(s, a, STACK, { from: custom });
+  it.each(['measurement', 'begin placement', 'begin measurement'] as const)(
+    'seeds a fresh release from %s',
+    (source) => {
+      const s = makeStore('custom');
+      s.moveNode(a, ROOT);
+      s.moveNode(b, ROOT);
+      s.setHints(b, { sizing: { w: 'content' }, preferredSize: { w: 60, h: 40 } });
+      const host = new ContainerHost(s, ROOT, new Map([['custom', custom]]));
+      if (source === 'measurement') host.setNaturalSize(b, { w: 200, h: 40 });
+      else if (source === 'begin placement') {
+        s.patchPlacement(b, { x: 100 });
+        s.events.on('transaction.begin', ({ label }) => {
+          if (label === 'dockNode') s.patchPlacement(b, { x: 200 });
+        });
+      } else {
+        host.setNaturalSize(b, { w: 60, h: 40 });
+        s.events.on('transaction.begin', ({ label }) => {
+          if (label === 'dockNode') host.setNaturalSize(b, { w: 200, h: 40 });
+        });
+      }
+      expect(s.getContainerState(ROOT)).toBeUndefined();
+      dockNode(s, a, STACK, { from: custom });
 
-    expect(s.getContainerState(ROOT)).toEqual({ [STACK]: 0, [b]: 200 });
-    expect(s.getParentTruth(a)?.id).toBe(STACK);
-    host.destroy();
-  });
+      expect(s.getContainerState(ROOT)).toEqual({ [STACK]: 0, [b]: 200 });
+      expect(s.getParentTruth(a)?.id).toBe(STACK);
+      host.destroy();
+    },
+  );
 
   it('uses the destination host’s measured natural size during imperative float', () => {
     const s = makeStore('custom');
@@ -1013,6 +1021,81 @@ describe('float and dock planning across synchronous edits', () => {
       });
     },
   );
+
+  it('reads the live top bar offset when floating into a pager', () => {
+    const s = makeStore('page(desktop)');
+    const strategy = pageStrategy(desktop);
+    s.updateContainerConfig(ROOT, { pages: 3, bar: 20, barSide: 'top' });
+    s.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === a && machine === 'transit' && to === 'releasing') {
+        s.updateContainerConfig(ROOT, { bar: 40 });
+      }
+    });
+
+    floatNode(s, strategy, a, ROOT, { at: { x: 100, y: 75 }, container: { w: 500, h: 400 } });
+
+    expect(s.getPlacement(a)).toMatchObject({ x: 100, y: 35 });
+  });
+
+  it('keeps a destination state edit triggered by writing the floated pane’s hints', () => {
+    const s = makeStore();
+    floatNode(s, floating as never, b, ROOT, { at: { x: 10, y: 20 } });
+    s.events.on('node.hintsChanged', ({ id }) => {
+      if (id !== a) return;
+      const state = s.getContainerState(ROOT) as FloatingState;
+      s.setContainerState(ROOT, {
+        ...state,
+        at: { ...state.at, [b]: { x: 400, y: 25, anchor: null } },
+      });
+    });
+
+    floatNode(s, floating as never, a, ROOT, {
+      at: { x: 100, y: 20 },
+      size: { w: 300, h: 200 },
+    });
+
+    expect(s.getContainerState(ROOT)).toMatchObject({
+      at: { [a]: { x: 100, y: 20 }, [b]: { x: 400, y: 25 } },
+    });
+  });
+
+  it('normalizes non-record options for float placement and its initial state', () => {
+    const s = makeStore('custom');
+    const seen: unknown[] = [];
+    s.updateContainerConfig(ROOT, [12]);
+    const strategy: LayoutStrategy<unknown> = {
+      ...custom,
+      initialState(_items, options) {
+        seen.push(options);
+        return {};
+      },
+      float: {
+        keys: ['x'],
+        place({ options }) {
+          seen.push(options);
+          return { placement: { x: 12 } };
+        },
+      },
+    };
+
+    floatNode(s, strategy, a, ROOT, { at: { x: 0, y: 0 } });
+
+    expect(seen).toEqual([{}, {}]);
+  });
+
+  it('keeps a position set by a claiming observer during docking', () => {
+    const s = makeStore('desktop');
+    floatNode(s, desktop as never, a, ROOT, { at: { x: 5, y: 10 } });
+    s.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === a && machine === 'transit' && to === 'claiming') {
+        s.patchPlacement(a, { x: 30, y: 45 });
+      }
+    });
+
+    dockNode(s, a, STACK, { from: desktop as never });
+
+    expect(s.getPlacement(a)).toEqual({ x: 30, y: 45 });
+  });
 
   it('makes the supplied size visible to the destination land hook', () => {
     const s = makeStore('custom');

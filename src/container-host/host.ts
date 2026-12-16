@@ -10,6 +10,7 @@ import type {
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { MutateOptions, Store } from '../store/index.js';
+import { notifyNaturalSizeChange } from '../tear.js';
 import type { View } from '../view.js';
 import { compute } from './compute.js';
 import {
@@ -321,11 +322,13 @@ export class ContainerHost {
     s.pointer = null;
     destroyDom(this.#dom);
     s.naturalReleases.clear();
+    const oldMeasurements = [...s.natural.keys()];
     s.natural.clear();
     invalidate(s);
     s.placementControls.clear();
     for (const un of s.unsubs) un();
     s.unsubs.length = 0;
     s.listeners.clear();
+    for (const key of oldMeasurements) notifyNaturalSizeChange(s.store, s.parentId, key);
   }
 }

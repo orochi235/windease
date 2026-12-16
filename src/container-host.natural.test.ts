@@ -272,8 +272,13 @@ describe('ContainerHost content sizing in a drop preview', () => {
         insertItem: expect.objectContaining({ natural: { w: 162, h: 180 } }),
       }),
     );
-    targetHost.destroy();
+    fast.mockClear();
     sourceHost.destroy();
+    targetHost.layout();
+    const projected = fast.mock.lastCall?.[0].insertItem;
+    expect(projected).toMatchObject({ id: P1 });
+    expect(projected?.natural).toBeUndefined();
+    targetHost.destroy();
   });
 
   it('hands the fast preview path the same measurements as the committed layout', () => {
