@@ -123,14 +123,13 @@ export function Panel(props: PanelProps) {
         store.setKind(id, kind);
         declaredKind.current = kind;
       }
-      if (container && store.getNodeTruth(id)?.container) {
+      const liveContainer = store.getNodeTruth(id)?.container;
+      if (container && liveContainer) {
         declaredStrategy.current = reconcileStrategy(
           store,
           id,
           container.strategyId,
-          declaredStrategy.current ??
-            store.getNodeTruth(id)?.container?.strategyId ??
-            container.strategyId,
+          declaredStrategy.current ?? liveContainer.strategyId,
         );
         declaredConfig.current = reconcileContainerConfig(
           store,

@@ -45,9 +45,9 @@ export function usePresetReconciler(props: CommonBindingProps, controlledPlaceme
     { lifecycle: Node['lifecycle']; lock: LockSet | undefined } | undefined
   >(undefined);
   const declaredRender = useRef(props.hints?.render);
-  const declaredPlacement = useRef<{ store: Store; id: NodeId; keys: string[] } | undefined>(
-    undefined,
-  );
+  const declaredPlacement = useRef<
+    { store: Store; id: NodeId; lifecycle: Node['lifecycle']; keys: string[] } | undefined
+  >(undefined);
   const placementProposals = useRef(new WeakMap<object, PlacementProposal>());
   const latestProposal = useRef<{ next: object; proposal: PlacementProposal } | undefined>(
     undefined,
@@ -96,27 +96,33 @@ export function usePresetReconciler(props: CommonBindingProps, controlledPlaceme
     }
     declaredRender.current = props.hints?.render;
     const node = store.getNodeTruth(id);
-    if (props.placement !== undefined && node?.membership) {
-      const before = declaredPlacement.current;
-      let patch = props.placement;
+    const before = declaredPlacement.current;
+    const declared = props.placement;
+    const wasControlledHere =
+      before?.store === store && before.id === id && before.lifecycle === node?.lifecycle;
+    if (
+      node?.membership &&
+      (declared !== undefined || (controlledPlacement && wasControlledHere))
+    ) {
+      let patch = declared ?? {};
       let accepted: PlacementProposal | undefined;
       if (controlledPlacement) {
         // Only remove prior declarations and deletions from a proposal the
         // host fed back. Unrelated placement state, including its pin, remains.
         patch = Object.assign(Object.create(null), patch);
-        if (before?.store === store && before.id === id) {
+        if (wasControlledHere) {
           for (const key of before.keys) {
             if (!Object.hasOwn(patch, key)) patch[key] = undefined;
           }
         }
         const latest = latestProposal.current;
         const proposal =
-          placementProposals.current.get(props.placement) ??
-          (latest &&
-          props.placement !== latest.proposal.declared &&
-          sameConfig(props.placement, latest.next)
-            ? latest.proposal
-            : undefined);
+          declared === undefined
+            ? undefined
+            : (placementProposals.current.get(declared) ??
+              (latest && declared !== latest.proposal.declared && sameConfig(declared, latest.next)
+                ? latest.proposal
+                : undefined));
         if (
           proposal?.store === store &&
           proposal.id === id &&
@@ -132,8 +138,8 @@ export function usePresetReconciler(props: CommonBindingProps, controlledPlaceme
         }
       }
       reconcilePlacement(store, id, patch);
-      if (accepted) {
-        placementProposals.current.delete(props.placement);
+      if (accepted && declared) {
+        placementProposals.current.delete(declared);
         const latest = latestProposal.current;
         if (latest?.proposal === accepted) {
           placementProposals.current.delete(latest.next);
@@ -141,7 +147,7 @@ export function usePresetReconciler(props: CommonBindingProps, controlledPlaceme
         }
       }
       declaredPlacement.current = controlledPlacement
-        ? { store, id, keys: Object.keys(props.placement) }
+        ? { store, id, lifecycle: node.lifecycle, keys: Object.keys(declared ?? {}) }
         : undefined;
     } else {
       declaredPlacement.current = undefined;
@@ -161,12 +167,16 @@ export function lifecycleFor(hidden: boolean | undefined) {
   return (store: Store, id: NodeId) => {
     // Truth, not the published record: a throttled store can still be
     // publishing the last transition, and resending it is illegal.
-    const state = store.getNodeTruth(id)?.lifecycle.state;
-    if (state === undefined || state === 'destroyed') return;
+    const node = store.getNodeTruth(id);
+    const state = node?.lifecycle.state;
+    if (!node || state === 'destroyed') return;
     if (hidden) {
       // The lifecycle reaches `hidden` only through `visible`.
       if (state === 'mounted') store.showNode(id);
-      if (state !== 'hidden') store.hideNode(id, { force: true });
+      const live = store.getNodeTruth(id);
+      if (live?.lifecycle === node.lifecycle && live.lifecycle.state === 'visible') {
+        store.hideNode(id, { force: true });
+      }
     } else if (hidden === false || state === 'mounted') {
       // Unset, it shows the node once and leaves later hides to whoever made them.
       if (state !== 'visible') store.showNode(id);
