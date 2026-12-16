@@ -1,17 +1,12 @@
 import { InvariantViolationError, PinIndexError } from '../errors.js';
 import type { LifecycleCap, NodeId } from '../node.js';
 import { trace } from '../trace.js';
-import {
-  assertUnlocked,
-  holdPublication,
-  requireNode,
-  type StoreCore,
-  scheduleNotify,
-} from './core.js';
+import { assertUnlocked, holdPublication, requireNode, type StoreCore } from './core.js';
 import type { StoreEvents } from './events.js';
 import { reorderInParent } from './move/reorder.js';
 import type { MutateOptions } from './options.js';
 import { getPinnedIndex } from './reads.js';
+import { linkChanges, scheduleNotify, stageDirty } from './transaction.js';
 import { writeIdentity, writeNode } from './write.js';
 
 const pinWrites = new WeakMap<LifecycleCap, object>();
@@ -94,12 +89,10 @@ export function stagePins(
     const from = getPinnedIndex(c, id);
     if (from === to) return [];
     const write = writePin(c, id, to);
-    return [
-      { id, from, to, write, lifecycle: node.lifecycle, reportPending: c.publisher.stageDirty(id) },
-    ];
+    return [{ id, from, to, write, lifecycle: node.lifecycle, reportPending: stageDirty(c, id) }];
   });
   if (changes.length === 0) return undefined;
-  c.publisher.joinStructuralChanges([parentId, ...changes.map(({ id }) => id)]);
+  linkChanges(c, [parentId, ...changes.map(({ id }) => id)]);
   return () => {
     for (const { id, from, to, lifecycle, write } of changes) {
       const live = c.nodes.get(id);

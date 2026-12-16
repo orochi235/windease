@@ -1,6 +1,7 @@
 import type { NodeId } from '../../node.js';
 import type { StoreCore } from '../core.js';
 import { emitReordered } from '../events.js';
+import { stageDirty } from '../transaction.js';
 import { writeNode } from '../write.js';
 
 /** Write order before publishing it, so dependent memberships and pins can follow. */
@@ -8,7 +9,7 @@ export function stageChildOrder(c: StoreCore, parentId: NodeId, childOrder: Node
   const node = c.nodes.get(parentId);
   if (!node?.container) return () => {};
   writeNode(c, parentId, { ...node, container: { ...node.container, childOrder } });
-  return c.publisher.stageDirty(parentId, { bypass: true });
+  return stageDirty(c, parentId, { bypass: true });
 }
 
 /** Report an order only while that version is still the live order. */

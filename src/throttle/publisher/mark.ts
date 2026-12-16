@@ -121,6 +121,56 @@ export function joinStructuralChanges(s: PublisherState, ids: readonly NodeId[])
   }
 }
 
+/** What one committed mutation changed about a node. */
+export interface PendingChange {
+  readonly id: NodeId;
+  readonly bypass: boolean;
+  /** The machines whose state differs from when the mutation began. */
+  readonly machines: readonly MachineName[];
+}
+
+/** Records that publish together. */
+export interface StructuralLink {
+  readonly ids: readonly NodeId[];
+  /** The node this link registers, which joins a parent only if nothing else has. */
+  readonly registers?: NodeId;
+}
+
+/** Take in everything one mutation changed, then announce the nodes it left withheld. */
+export function commitChanges(
+  s: PublisherState,
+  changes: readonly PendingChange[],
+  links: readonly StructuralLink[],
+  globals: boolean,
+): void {
+  const episodes: DirtyEntry[] = [];
+  for (const { id, bypass, machines } of changes) {
+    const machine = slowest(s, machines);
+    const episode = markDirty(s, id, machine ? { bypass, machine } : { bypass }, true);
+    if (episode) episodes.push(episode);
+  }
+  for (const { ids, registers } of links) {
+    if (registers !== undefined) s.registrationOrder?.set(registers, s.nextRegistration++);
+    // Later children in a burst can stagger once this parent order publishes.
+    const parent = registers === undefined ? undefined : ids[1];
+    if (parent === undefined || !s.dirty?.get(parent)?.group) joinStructuralChanges(s, ids);
+  }
+  if (globals) markGlobalsDirty(s);
+  else schedule(s);
+  s.batchEpisodeEvents(() => {
+    for (const episode of episodes) emitPending(s, episode);
+  });
+}
+
+/** The machine that holds a node back longest. */
+function slowest(s: PublisherState, machines: readonly MachineName[]): MachineName | undefined {
+  const dwell = (name: MachineName) => s.policy?.dwell?.[name] ?? 0;
+  return machines.reduce<MachineName | undefined>(
+    (worst, name) => (worst === undefined || dwell(name) > dwell(worst) ? name : worst),
+    undefined,
+  );
+}
+
 export function markGlobalsDirty(s: PublisherState): void {
   if (!s.passthrough) s.globalsDirty = true;
   schedule(s);

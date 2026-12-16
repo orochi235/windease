@@ -4,11 +4,12 @@ import type { NodeId } from '../../node.js';
 import { preservePinsAfterRemoval } from '../../pinning.js';
 import { trace } from '../../trace.js';
 import { selectStackFallback, stageArrival } from '../container.js';
-import { configKey, isDescendantOf, type StoreCore, scheduleNotify } from '../core.js';
+import { configKey, isDescendantOf, type StoreCore } from '../core.js';
 import { effectiveStackActive, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus } from '../focus/succession.js';
 import { stagePins } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
+import { scheduleNotify } from '../transaction.js';
 import { emitOrderChanges, stageChildOrder } from './order.js';
 import { isUnavailableMoveTarget } from './transit.js';
 

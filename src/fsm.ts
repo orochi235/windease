@@ -22,9 +22,33 @@ export type MachineSubscriber<S extends string, E extends string> = (
   event: E,
 ) => void;
 
+interface Transition<S extends string, E extends string> {
+  next: S;
+  prev: S;
+  event: E;
+  subscribers: MachineSubscriber<S, E>[];
+}
+
 const OBSERVE_TRANSITIONS = Symbol('observeTransitions');
 const GUARD_TRANSITIONS = Symbol('guardTransitions');
 const RESTORE_STATE = Symbol('restoreState');
+const OWN = Symbol('ownMachine');
+
+/** The store a registered machine belongs to, which runs its transitions. */
+export interface MachineOwner {
+  /** Run a transition as a mutation, undone if it throws. */
+  around(advance: () => void): void;
+  /** Tell the machine's entry callback and subscribers once the mutation commits. */
+  defer(deliver: () => void): void;
+}
+
+/** Make a store the one that runs a machine's transitions, so a raw `send` is a mutation of it. */
+export function ownMachine<S extends string, E extends string>(
+  machine: Machine<S, E>,
+  owner: MachineOwner,
+): () => void {
+  return machine[OWN](owner);
+}
 
 /** Put a machine back in a state it was in, telling nobody. */
 export function restoreState<S extends string, E extends string>(
@@ -63,13 +87,9 @@ export class Machine<S extends string, E extends string = string> {
   private readonly subs = new Set<MachineSubscriber<S, E>>();
   private readonly observers = new Set<MachineSubscriber<S, E>>();
   private readonly guards = new Set<(event: E) => boolean>();
-  private readonly pending: {
-    next: S;
-    prev: S;
-    event: E;
-    subscribers: MachineSubscriber<S, E>[];
-  }[] = [];
+  private readonly pending: Transition<S, E>[] = [];
   private delivering = false;
+  private owner: MachineOwner | undefined;
 
   constructor(def: MachineDef<S, E>) {
     this.def = def;
@@ -87,6 +107,11 @@ export class Machine<S extends string, E extends string = string> {
   send(event: E): boolean {
     const next = this.next(event);
     if (next === undefined) return false;
+    const { owner } = this;
+    if (owner) {
+      owner.around(() => this.advance(owner, next, event));
+      return true;
+    }
     const prev = this.state;
     this.#state = next;
     const transition = { next, prev, event, subscribers: [...this.subs] };
@@ -108,18 +133,71 @@ export class Machine<S extends string, E extends string = string> {
           trace('store', `machine skipped stale entry callback after ${prev} → ${next}`);
           return true;
         }
-        try {
-          catchRejection(this.def.onEnter[next]?.(this), (error) =>
-            trace('store', `machine entry callback rejected after ${prev} → ${next}`, error),
-          );
-        } catch (error) {
-          trace('store', `machine entry callback threw after ${prev} → ${next}`, error);
-        }
+        this.enter(next, prev);
       }
     } finally {
       if (outermost) this.deliver();
     }
     return true;
+  }
+
+  /** A transition its store owns: an observer's throw is the store's to undo. */
+  private advance(owner: MachineOwner, next: S, event: E): void {
+    const prev = this.state;
+    const outermost = this.pending.length === 0;
+    this.#state = next;
+    this.pending.push({ next, prev, event, subscribers: [...this.subs] });
+    try {
+      for (const observer of [...this.observers]) observer(next, prev, event);
+      if (!outermost) return;
+      const transitions = [...this.pending];
+      if (this.def.onEnter || transitions.some(({ subscribers }) => subscribers.length > 0)) {
+        owner.defer(() => this.announce(transitions));
+      }
+    } finally {
+      if (outermost) this.pending.length = 0;
+    }
+  }
+
+  private announce(transitions: readonly Transition<S, E>[]): void {
+    for (const transition of transitions) {
+      const { next, prev } = transition;
+      if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
+        if (this.state === next && transition === transitions.at(-1)) this.enter(next, prev);
+        else trace('store', `machine skipped stale entry callback after ${prev} → ${next}`);
+      }
+      this.tell(transition);
+    }
+  }
+
+  private enter(next: S, prev: S): void {
+    try {
+      catchRejection(this.def.onEnter?.[next]?.(this), (error) =>
+        trace('store', `machine entry callback rejected after ${prev} → ${next}`, error),
+      );
+    } catch (error) {
+      trace('store', `machine entry callback threw after ${prev} → ${next}`, error);
+    }
+  }
+
+  private tell({ next, prev, event, subscribers }: Transition<S, E>): void {
+    const report = (error: unknown) =>
+      trace('store', `machine subscriber threw after ${prev} → ${next}`, error);
+    for (const fn of subscribers) {
+      if (!this.subs.has(fn)) continue;
+      try {
+        catchRejection(fn(next, prev, event), report);
+      } catch (error) {
+        report(error);
+      }
+    }
+  }
+
+  [OWN](owner: MachineOwner): () => void {
+    this.owner = owner;
+    return () => {
+      if (this.owner === owner) this.owner = undefined;
+    };
   }
 
   [RESTORE_STATE](state: S): void {
@@ -128,18 +206,7 @@ export class Machine<S extends string, E extends string = string> {
 
   private deliver(): void {
     try {
-      for (const { next, prev, event, subscribers } of this.pending) {
-        const report = (error: unknown) =>
-          trace('store', `machine subscriber threw after ${prev} → ${next}`, error);
-        for (const fn of subscribers) {
-          if (!this.subs.has(fn)) continue;
-          try {
-            catchRejection(fn(next, prev, event), report);
-          } catch (error) {
-            report(error);
-          }
-        }
-      }
+      for (const transition of this.pending) this.tell(transition);
     } finally {
       this.pending.length = 0;
       this.delivering = false;
@@ -192,6 +259,10 @@ class MachineView<S extends string, E extends string> extends Machine<S, E> {
 
   override send(event: E): boolean {
     return this.#live.send(event);
+  }
+
+  override [OWN](owner: MachineOwner): () => void {
+    return this.#live[OWN](owner);
   }
 
   override [RESTORE_STATE](state: S): void {

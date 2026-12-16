@@ -6,8 +6,9 @@ import type {
   ThrottlePendingPayload,
   ThrottlePublishedPayload,
 } from '../throttle/index.js';
-import { type ChangeChannel, openChannel, type StoreChange } from './changes.js';
+import { openChannel, type StoreChange } from './changes.js';
 import { runStoreCallback, type StoreCore } from './core.js';
+import { afterCommit, holdDelivery } from './transaction.js';
 
 /**
  * Every event the store emits, as name → payload. Subscribe with `store.events.on`.
@@ -207,13 +208,12 @@ export function emitAround<K extends keyof StoreEvents>(
 /** Track synchronous observer activity without changing the emitter's public interface. */
 export class StoreEmitter extends TypedEmitter<StoreEvents> {
   readonly #core: StoreCore;
-  readonly #channel: ChangeChannel;
   #taps: Set<StoreEmissionTap> | undefined;
 
   constructor(core: StoreCore) {
     super();
     this.#core = core;
-    this.#channel = openChannel(this);
+    openChannel(this, core.changes);
   }
 
   [TAP_STORE_EMISSIONS](tap: StoreEmissionTap): () => void {
@@ -235,10 +235,25 @@ export class StoreEmitter extends TypedEmitter<StoreEvents> {
     ...args: EventEmission<StoreEvents, K>
   ): void {
     const [name, payload] = args;
+    const c = this.#core;
+    c.changes.changed({ name, payload } as StoreChange);
+    const send = () => this.deliver<K>(...args);
+    if (c.transaction || !inside) {
+      afterCommit(c, name as string, send);
+      inside?.();
+      return;
+    }
+    holdDelivery(c, () => {
+      afterCommit(c, name as string, send);
+      inside();
+    });
+  }
+
+  /** Tell listeners of an event that has committed. */
+  deliver<K extends keyof StoreEvents>(...args: EventEmission<StoreEvents, K>): void {
+    const [name, payload] = args;
     if (this.#taps) for (const tap of this.#taps) tap(name, payload);
-    this.#channel.changed({ name, payload } as StoreChange);
-    inside?.();
     runStoreCallback(this.#core, () => super.emit<K>(...args));
-    this.#channel.settled();
+    this.#core.changes.settled({ name, payload } as StoreChange);
   }
 }

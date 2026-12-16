@@ -6,11 +6,11 @@ import {
   assertUnlocked,
   requireNode,
   type StoreCore,
-  scheduleNotify,
   stageMembershipReplacement,
   stageNodeReplacement,
 } from './core.js';
 import type { MutateOptions } from './options.js';
+import { scheduleNotify, stageDirty } from './transaction.js';
 import { writeNode, writeTurn } from './write.js';
 
 /** Validate a placement patch without writing it; returns the membership it would patch. */
@@ -144,7 +144,7 @@ export function setHints(c: StoreCore, id: NodeId, patch: NodeHintsPatch): void 
   const changedHints = Object.keys(changes).length > 0;
   if (!changedFrame && !changedHints) return;
   writeNode(c, id, { ...node, hints: next as NodeHints });
-  const reportPending = c.publisher.stageDirty(id);
+  const reportPending = stageDirty(c, id);
   if (changedHints) c.store.events.emit('node.hintsChanged', { id, changes });
   if (turn && changedTurnFrame && !Object.hasOwn(changes, 'turn')) {
     c.store.events.emit('turn.frame', { id });

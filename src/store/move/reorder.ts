@@ -8,13 +8,13 @@ import {
   holdPublication,
   requireNode,
   type StoreCore,
-  scheduleNotify,
 } from '../core.js';
 import { emitReordered } from '../events.js';
 import type { MoveOptions, MutateOptions } from '../options.js';
 import { assertPlacementPatch, stagePlacementPatch } from '../patches.js';
 import { stagePins } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
+import { linkChanges, scheduleNotify } from '../transaction.js';
 import { emitOrderChanges, stageChildOrder } from './order.js';
 import { clampPins } from './settle.js';
 
@@ -85,7 +85,7 @@ function applyReorder(
   const placement = clearCell ? { ...arrival, cell: undefined } : arrival;
   const reportPlacement = placement && stagePlacementPatch(c, id, placement);
   if (reportPlacement && (reportPin || reportOrder)) {
-    c.publisher.joinStructuralChanges([id, parentId]);
+    linkChanges(c, [id, parentId]);
   }
   reportPin?.();
   reportOrder?.();

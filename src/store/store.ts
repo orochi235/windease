@@ -18,6 +18,7 @@ import {
   type StoreOptions,
   systemClock,
 } from '../throttle/index.js';
+import { ChangeChannel } from './changes.js';
 import * as container from './container.js';
 import {
   assertStructuralChange,
@@ -26,7 +27,6 @@ import {
   runStructuralChange,
   type StoreCore,
   type SynchronousCallback,
-  transact,
 } from './core.js';
 import { StoreEmitter, type StoreEvents } from './events.js';
 import * as focus from './focus/focus.js';
@@ -38,6 +38,15 @@ import type { MoveOptions, MutateOptions, TurnOptions, UnregisterOptions } from 
 import * as patches from './patches.js';
 import * as pins from './pins.js';
 import * as reads from './reads.js';
+import {
+  afterCommit,
+  flushNow,
+  holdDelivery,
+  mutate,
+  notifyAfterDelivery,
+  resetPublished,
+  transact,
+} from './transaction.js';
 import * as turn from './turn.js';
 import { restoreWrappedSlot, type SplitWrapOptions, splitInto, stackNodes } from './wrap.js';
 import { Journal, NodeRanks } from './write.js';
@@ -84,9 +93,17 @@ export class Store {
       journal: new Journal(() => ranks.settle(nodes)),
       rootIds: [],
       focusedId: null,
+      transaction: null,
+      delivery: null,
+      changes: new ChangeChannel(),
+      get emitter() {
+        return emitter;
+      },
+      machineOwner: {
+        around: (advance) => mutate(c, advance),
+        defer: (deliver) => afterCommit(c, 'machine', () => runStoreCallback(c, deliver)),
+      },
       focusNotifications: null,
-      drainingFocusNotifications: null,
-      focusAdoptionDepth: 0,
       focusDepartures: [],
       coalescing: false,
       subscribers,
@@ -111,9 +128,10 @@ export class Store {
         },
         onPending: (payload) => this.events.emit('throttle.pending', payload),
         onPublished: (payload) => this.events.emit('throttle.published', payload),
+        batchEvents: (enqueue) => holdDelivery(c, enqueue),
+        afterEvents: (notify) => notifyAfterDelivery(c, notify),
       }),
       locksSuspended: 0,
-      txnDepth: 0,
       callbackDepth: 0,
       structuralCallbackDepth: null,
       publicationHoldDepth: 0,
@@ -127,7 +145,8 @@ export class Store {
     };
     this.#c = c;
     keepCore(this, c);
-    this.events = new StoreEmitter(c);
+    const emitter = new StoreEmitter(c);
+    this.events = emitter;
   }
 
   // ===== Read =====
@@ -254,16 +273,18 @@ export class Store {
   // ===== Register / unregister =====
 
   registerNode(node: Node): void {
-    lifecycle.registerNode(this.#c, node);
+    mutate(this.#c, () => lifecycle.registerNode(this.#c, node));
   }
 
   [REGISTER_SNAPSHOT_NODE](node: Node, activate: boolean): void {
-    lifecycle.registerSnapshotNode(this.#c, node, activate);
+    mutate(this.#c, () => lifecycle.registerSnapshotNode(this.#c, node, activate));
   }
 
   unregisterNode(id: NodeId, opts?: UnregisterOptions): void {
-    runStructuralChange(this.#c, 'unregisterNode', () =>
-      lifecycle.unregisterNode(this.#c, id, opts),
+    mutate(this.#c, () =>
+      runStructuralChange(this.#c, 'unregisterNode', () =>
+        lifecycle.unregisterNode(this.#c, id, opts),
+      ),
     );
   }
 
@@ -274,7 +295,9 @@ export class Store {
   }
 
   moveNode(id: NodeId, newParentId: NodeId, at?: number, opts?: MoveOptions): void {
-    runStructuralChange(this.#c, 'moveNode', () => moveNode(this.#c, id, newParentId, at, opts));
+    mutate(this.#c, () =>
+      runStructuralChange(this.#c, 'moveNode', () => moveNode(this.#c, id, newParentId, at, opts)),
+    );
   }
 
   /**
@@ -298,17 +321,21 @@ export class Store {
    * applies to every node in the run. A cell value puts them all on that cell.
    */
   moveNodes(ids: readonly NodeId[], toParentId: NodeId, at?: number, opts?: MoveOptions): void {
-    runStructuralChange(this.#c, 'moveNodes', () => moveNodes(this.#c, ids, toParentId, at, opts));
+    mutate(this.#c, () =>
+      runStructuralChange(this.#c, 'moveNodes', () =>
+        moveNodes(this.#c, ids, toParentId, at, opts),
+      ),
+    );
   }
 
   reorderInParent(id: NodeId, at: number, opts?: MoveOptions): void {
-    reorderInParent(this.#c, id, at, opts);
+    mutate(this.#c, () => reorderInParent(this.#c, id, at, opts));
   }
 
   [ORDER_GRAFT_ROOT](id: NodeId, at: number): void {
     // Graft has already checked the target parent; the restored move lock
     // governs moves after the root has reached its initial slot.
-    reorderInParent(this.#c, id, at, { force: true }, true);
+    mutate(this.#c, () => reorderInParent(this.#c, id, at, { force: true }, true));
   }
 
   /** Insert a replacement after its predecessor has left the slot, keeping
@@ -320,11 +347,13 @@ export class Store {
     at: number,
     inheritedPin: number | null,
   ): void {
-    restoreWrappedSlot(this.#c, parentId, replacementId, originalOrder, at, inheritedPin);
+    mutate(this.#c, () =>
+      restoreWrappedSlot(this.#c, parentId, replacementId, originalOrder, at, inheritedPin),
+    );
   }
 
   setChildOrder(parentId: NodeId, orderedIds: readonly NodeId[], opts?: MutateOptions): void {
-    setChildOrder(this.#c, parentId, orderedIds, opts);
+    mutate(this.#c, () => setChildOrder(this.#c, parentId, orderedIds, opts));
   }
 
   // ===== Placement / meta =====
@@ -343,7 +372,7 @@ export class Store {
   }
 
   patchPlacement(id: NodeId, patch: Record<string, unknown>, opts?: MutateOptions): void {
-    patches.patchPlacement(this.#c, id, patch, opts);
+    mutate(this.#c, () => patches.patchPlacement(this.#c, id, patch, opts));
   }
 
   getPlacement(id: NodeId): Readonly<Record<string, unknown>> {
@@ -352,7 +381,7 @@ export class Store {
 
   /** Replace a node's kind label. Emits `node.kindChanged` when it changes. */
   setKind(id: NodeId, kind: NodeKind): void {
-    patches.setKind(this.#c, id, kind);
+    mutate(this.#c, () => patches.setKind(this.#c, id, kind));
   }
 
   /**
@@ -364,7 +393,7 @@ export class Store {
    * render, and identity would report a change on each one.
    */
   setHints(id: NodeId, patch: NodeHintsPatch): void {
-    patches.setHints(this.#c, id, patch);
+    mutate(this.#c, () => patches.setHints(this.#c, id, patch));
   }
 
   /**
@@ -380,7 +409,7 @@ export class Store {
    * a card tapped and untapped mid-turn does not jump.
    */
   turnTo(id: NodeId, deg: number, opts: TurnOptions = {}): void {
-    turn.turnTo(this.#c, id, deg, opts);
+    mutate(this.#c, () => turn.turnTo(this.#c, id, deg, opts));
   }
 
   /**
@@ -406,7 +435,7 @@ export class Store {
   }
 
   setMeta(id: NodeId, patch: Record<string, unknown>): void {
-    patches.setMeta(this.#c, id, patch);
+    mutate(this.#c, () => patches.setMeta(this.#c, id, patch));
   }
 
   getMeta(id: NodeId): Record<string, unknown> {
@@ -416,11 +445,11 @@ export class Store {
   // ===== Activity =====
 
   setActivity(id: NodeId, value: Record<string, unknown>): void {
-    patches.setActivity(this.#c, id, value);
+    mutate(this.#c, () => patches.setActivity(this.#c, id, value));
   }
 
   patchActivity(id: NodeId, patch: Record<string, unknown>): void {
-    patches.patchActivity(this.#c, id, patch);
+    mutate(this.#c, () => patches.patchActivity(this.#c, id, patch));
   }
 
   getActivity(id: NodeId): Record<string, unknown> {
@@ -430,7 +459,7 @@ export class Store {
   // ===== Container config =====
 
   updateContainerConfig(id: NodeId, patch: unknown, opts?: MutateOptions): void {
-    container.updateContainerConfig(this.#c, id, patch, opts);
+    mutate(this.#c, () => container.updateContainerConfig(this.#c, id, patch, opts));
   }
 
   /**
@@ -440,7 +469,7 @@ export class Store {
    * rearrangement still switches tabs.
    */
   setActiveChild(id: NodeId, childId: NodeId, opts?: MutateOptions): void {
-    container.setActiveChild(this.#c, id, childId, opts);
+    mutate(this.#c, () => container.setActiveChild(this.#c, id, childId, opts));
   }
 
   /**
@@ -459,7 +488,7 @@ export class Store {
   /** Write strategy state for `id`'s container. Emits `container.stateChanged`
    * and schedules a notify. Throws if `id` has no container capability. */
   setContainerState(id: NodeId, state: unknown, opts?: MutateOptions): void {
-    container.setContainerState(this.#c, id, state, opts);
+    mutate(this.#c, () => container.setContainerState(this.#c, id, state, opts));
   }
 
   /**
@@ -468,7 +497,7 @@ export class Store {
    * migrated — pass a matching one through `updateContainerConfig`.
    */
   setStrategy(id: NodeId, strategyId: string, opts?: MutateOptions): void {
-    container.setStrategy(this.#c, id, strategyId, opts);
+    mutate(this.#c, () => container.setStrategy(this.#c, id, strategyId, opts));
   }
 
   /**
@@ -476,16 +505,16 @@ export class Store {
    * has one — the existing `childOrder` and config are left alone.
    */
   ensureContainer(id: NodeId, strategyId: string, config: unknown, opts?: MutateOptions): void {
-    container.ensureContainer(this.#c, id, strategyId, config, opts);
+    mutate(this.#c, () => container.ensureContainer(this.#c, id, strategyId, config, opts));
   }
 
   /** Remove an empty node's container capability. Throws if it has children. */
   removeContainer(id: NodeId, opts?: MutateOptions): void {
-    container.removeContainer(this.#c, id, opts);
+    mutate(this.#c, () => container.removeContainer(this.#c, id, opts));
   }
 
   setLock(id: NodeId, input: boolean | LockSet): void {
-    patches.setLock(this.#c, id, input);
+    mutate(this.#c, () => patches.setLock(this.#c, id, input));
   }
 
   getLock(id: NodeId): Readonly<LockSet> {
@@ -514,7 +543,7 @@ export class Store {
    * this container's children.
    */
   setAutoUnsplit(id: NodeId, enabled: boolean, opts?: MutateOptions): void {
-    container.setAutoUnsplit(this.#c, id, enabled, opts);
+    mutate(this.#c, () => container.setAutoUnsplit(this.#c, id, enabled, opts));
   }
 
   /**
@@ -522,19 +551,19 @@ export class Store {
    * Gated by `arrange`, as `setAutoUnsplit` is.
    */
   setAutoPrune(id: NodeId, enabled: boolean, opts?: MutateOptions): void {
-    container.setAutoPrune(this.#c, id, enabled, opts);
+    mutate(this.#c, () => container.setAutoPrune(this.#c, id, enabled, opts));
   }
 
   setAllowsPinning(id: NodeId, allows: boolean, opts?: MutateOptions): void {
-    container.setAllowsPinning(this.#c, id, allows, opts);
+    mutate(this.#c, () => container.setAllowsPinning(this.#c, id, allows, opts));
   }
 
   setPinned(id: NodeId, at?: number, opts?: pins.PinOptions): void {
-    pins.setPinned(this.#c, id, at, opts);
+    mutate(this.#c, () => pins.setPinned(this.#c, id, at, opts));
   }
 
   unpin(id: NodeId, opts?: MutateOptions): void {
-    pins.unpin(this.#c, id, opts);
+    mutate(this.#c, () => pins.unpin(this.#c, id, opts));
   }
 
   getPinnedIndex(id: NodeId): number | null {
@@ -544,17 +573,17 @@ export class Store {
   // ===== Lifecycle: show / hide =====
 
   showNode(id: NodeId): void {
-    lifecycle.showNode(this.#c, id);
+    mutate(this.#c, () => lifecycle.showNode(this.#c, id));
   }
 
   hideNode(id: NodeId, opts?: MutateOptions): void {
-    lifecycle.hideNode(this.#c, id, opts);
+    mutate(this.#c, () => lifecycle.hideNode(this.#c, id, opts));
   }
 
   // ===== Focus =====
 
   focusNode(id: NodeId): void {
-    focus.focusNode(this.#c, id);
+    mutate(this.#c, () => focus.focusNode(this.#c, id));
   }
 
   /**
@@ -564,7 +593,7 @@ export class Store {
    * @internal
    */
   restoreFocus(id: NodeId): void {
-    focus.restoreFocus(this.#c, id);
+    mutate(this.#c, () => focus.restoreFocus(this.#c, id));
   }
 
   /**
@@ -575,11 +604,11 @@ export class Store {
    * focusing.
    */
   raise(id: NodeId, opts?: MutateOptions): void {
-    focus.raise(this.#c, id, opts);
+    mutate(this.#c, () => focus.raise(this.#c, id, opts));
   }
 
   blurAll(): void {
-    focus.blurAll(this.#c);
+    mutate(this.#c, () => focus.blurAll(this.#c));
   }
 
   // ===== Subscribe =====
@@ -596,27 +625,24 @@ export class Store {
 
   /**
    * Publish every pending change synchronously, bypassing `notifyMs`,
-   * dwell, and stagger alike. During a structural change, a flush requested
-   * by a synchronous observer waits until the enclosing structural change
-   * finishes. Otherwise subscribers are notified before this returns.
+   * dwell, and stagger alike. Inside a transaction it takes effect at commit,
+   * and from a listener its subscribers hear once the events being delivered
+   * are out. Otherwise subscribers are notified before this returns.
    *
    * Use at a synchronization point where pending latency is unwanted — an
    * explicit user gesture that must feel immediate, or a test assertion.
    */
   flushNow(): void {
-    if (this.#c.structuralCallbackDepth !== null || this.#c.publicationHoldDepth > 0) {
-      this.#c.pendingStructuralFlush = true;
-      return;
-    }
-    this.#c.publisher.flushNow();
+    flushNow(this.#c);
   }
 
   /**
    * Run `fn` as one logical change, emitting `transaction.begin` /
    * `transaction.end` around it. Re-entrant: only the outermost call emits.
    *
-   * Does NOT roll back. If `fn` throws, the pair still closes and the throw
-   * propagates, but whatever was already mutated stays mutated.
+   * All or nothing. If `fn` throws, everything it wrote is undone, no listener
+   * hears of it, and the error propagates. A nested call that throws, and whose
+   * caller catches it, takes back only its own changes.
    */
   transact<T>(fn: SynchronousCallback<T>, label?: string): void {
     transact(this.#c, fn, label);
@@ -639,7 +665,9 @@ export class Store {
    * `transaction.begin` / `transaction.end` records one undo step.
    */
   split(id: NodeId, input: SplitInput): void {
-    runStructuralChange(this.#c, 'split', () => splitNode(this.#c, id, input));
+    mutate(this.#c, () =>
+      runStructuralChange(this.#c, 'split', () => splitNode(this.#c, id, input)),
+    );
   }
 
   /**
@@ -654,7 +682,7 @@ export class Store {
    * several children the group's placement is simply dropped.
    */
   unsplit(groupId: NodeId, opts?: MutateOptions): void {
-    unsplitNode(this.#c, groupId, opts);
+    mutate(this.#c, () => unsplitNode(this.#c, groupId, opts));
   }
 
   /**
@@ -672,7 +700,7 @@ export class Store {
     ontoId: NodeId,
     opts: { id: NodeId; config?: Record<string, unknown> } & MutateOptions,
   ): void {
-    stackNodes(this.#c, sourceId, ontoId, opts);
+    mutate(this.#c, () => stackNodes(this.#c, sourceId, ontoId, opts));
   }
 
   /**
@@ -686,7 +714,7 @@ export class Store {
    * The group gets `autoUnsplit`, so dragging either child out dissolves it.
    */
   splitInto(sourceId: NodeId, ontoId: NodeId, opts: SplitWrapOptions): void {
-    splitInto(this.#c, sourceId, ontoId, opts);
+    mutate(this.#c, () => splitInto(this.#c, sourceId, ontoId, opts));
   }
 
   /**
@@ -699,6 +727,6 @@ export class Store {
    * @internal
    */
   resetPublished(): void {
-    this.#c.publisher.reset();
+    resetPublished(this.#c);
   }
 }

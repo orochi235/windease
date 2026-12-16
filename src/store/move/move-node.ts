@@ -23,6 +23,7 @@ import {
 } from '../options.js';
 import { departFrom, landOn } from '../participants.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
+import { linkChanges } from '../transaction.js';
 import { stageChildOrder } from './order.js';
 import { reorderInParent } from './reorder.js';
 import { fallback, settle, showArrival, stageClampedPins } from './settle.js';
@@ -120,7 +121,7 @@ function moveOne(
   spliced.splice(insertIndex, 0, id);
   const order = placeRespectingPins(spliced, id, insertIndex, c.pinnedIndexOf);
   const reportTarget = stageChildOrder(c, newParentId, order);
-  c.publisher.joinStructuralChanges([id, fromParentId, newParentId]);
+  linkChanges(c, [id, fromParentId, newParentId]);
   const reportTargetPins = stageClampedPins(c, newParentId);
   const reportSourcePins = stageClampedPins(c, fromParentId, true);
   reportTargetPins?.();

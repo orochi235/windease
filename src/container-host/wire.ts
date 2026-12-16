@@ -154,8 +154,6 @@ export function wire(s: HostState): void {
       case 'node.unregistered': {
         const { id } = change.payload;
         occupancyChanged();
-        forgetNatural(s, id);
-        s.placementControls.delete(id);
         if (self(id) || formerChild(id) || previewParticipant(id)) invalidate(s);
         return;
       }
@@ -246,7 +244,15 @@ export function wire(s: HostState): void {
   s.unsubs.push(
     watchStoreChanges(store, {
       changed: (change) => holdNotices(s, () => changed(change)),
-      settled: () => payNotice(s),
+      settled: (change) => {
+        // A removal can be undone until it is delivered, and a measurement cannot be taken again.
+        if (change.name === 'node.unregistered') {
+          holdNotices(s, () => forgetNatural(s, change.payload.id));
+          s.placementControls.delete(change.payload.id);
+        }
+        payNotice(s);
+      },
+      undone: () => holdNotices(s, () => invalidate(s)),
     }),
   );
 }

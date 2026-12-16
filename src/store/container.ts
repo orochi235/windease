@@ -12,7 +12,6 @@ import {
   replaceContainer,
   requireNode,
   type StoreCore,
-  scheduleNotify,
   stageContainerReplacement,
 } from './core.js';
 import { arrivalConfig } from './move/arrival-config.js';
@@ -20,6 +19,7 @@ import type { MutateOptions } from './options.js';
 import { clearChildPins } from './pins.js';
 import { getPinnedIndex } from './reads.js';
 import type { Store } from './store.js';
+import { linkChanges, scheduleNotify, stageDirty } from './transaction.js';
 import { clearPopulating, writeIdentity, writeNode, writePopulating } from './write.js';
 
 const pendingStrategyResets = new WeakMap<StoreCore, Map<NodeId, () => void>>();
@@ -328,7 +328,7 @@ export function setStrategy(
     ...node,
     container: { ...node.container, strategyId, state: undefined },
   });
-  const reportPending = c.publisher.stageDirty(id);
+  const reportPending = stageDirty(c, id);
   const reportReset =
     priorState === undefined
       ? undefined
@@ -365,7 +365,7 @@ export function ensureContainer(
     container: { strategyId, config, childOrder: [], allowsPinning: true },
   });
   markPopulating(c, id);
-  const reportPending = c.publisher.stageDirty(id, { bypass: true });
+  const reportPending = stageDirty(c, id, { bypass: true });
   c.store.events.emit('container.added', { id, strategyId });
   reportPending();
   trace('store', `ensureContainer: ${id} (${strategyId})`);
@@ -394,7 +394,7 @@ export function removeContainer(c: StoreCore, id: NodeId, opts?: MutateOptions):
   writeNode(c, id, next);
   writeIdentity(c, containerInstallations, node.lifecycle, {});
   writePopulating(c, id, false);
-  const reportPending = c.publisher.stageDirty(id, { bypass: true });
+  const reportPending = stageDirty(c, id, { bypass: true });
   c.store.events.emit('container.removed', { id, strategyId });
   const live = c.nodes.get(id);
   if (live?.lifecycle === next.lifecycle) {
@@ -469,8 +469,8 @@ export function setAllowsPinning(
   }));
   writeNode(c, id, { ...node, container: { ...node.container, allowsPinning: allows } });
   const affected = [id, ...cleared.map((event) => event.id)];
-  const reportPending = affected.map((childId) => c.publisher.stageDirty(childId));
-  if (cleared.length > 0) c.publisher.joinStructuralChanges(affected);
+  const reportPending = affected.map((childId) => stageDirty(c, childId));
+  if (cleared.length > 0) linkChanges(c, affected);
   c.store.events.emit('container.allowsPinningChanged', { id, from, to: allows });
   for (const { event, lifecycle } of clearances) {
     const child = c.nodes.get(event.id);

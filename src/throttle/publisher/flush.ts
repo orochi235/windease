@@ -112,13 +112,15 @@ export function cancelScheduled(s: PublisherState): void {
 }
 
 export function notify(s: PublisherState): void {
-  const wasNotifying = s.notifying;
-  s.notifying = true;
-  try {
-    s.notify();
-  } finally {
-    s.notifying = wasNotifying;
-  }
+  s.afterEvents(() => {
+    const wasNotifying = s.notifying;
+    s.notifying = true;
+    try {
+      s.notify();
+    } finally {
+      s.notifying = wasNotifying;
+    }
+  });
 }
 
 /** Publish the eligible wave (every gate open when `full`), notify, and re-arm for what's left. */

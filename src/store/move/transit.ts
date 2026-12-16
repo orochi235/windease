@@ -3,6 +3,7 @@ import { guardTransitions, observeTransitions } from '../../fsm.js';
 import type { TransitEvent } from '../../machines/transit.js';
 import type { Node, NodeId, TransitCap } from '../../node.js';
 import { runStoreCallback, type StoreCore } from '../core.js';
+import { stageDirty } from '../transaction.js';
 import { noteMachine, writeNode } from '../write.js';
 
 export function advanceTransit(c: StoreCore, transit: TransitCap, event: TransitEvent): void {
@@ -83,8 +84,8 @@ export function observeTransit(c: StoreCore, id: NodeId, transit: TransitCap): (
     const live = c.nodes.get(id);
     if (live?.membership?.transit !== transit) return;
     writeNode(c, id, { ...live });
-    const reportPending = c.publisher.stageDirty(id, {
-      machine: 'transit',
+    const reportPending = stageDirty(c, id, {
+      machine: { name: 'transit', machine: transit, from },
       bypass: event === 'settle',
     });
     c.store.events.emit('node.transitioned', { id, machine: 'transit', from, to });

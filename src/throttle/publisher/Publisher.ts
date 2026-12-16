@@ -5,10 +5,13 @@ import { reset as drainAll, flushNow as drainNow } from './drain.js';
 import { schedule as scheduleFlush } from './flush.js';
 import { emitPending } from './gate.js';
 import {
+  commitChanges as commitAll,
   joinStructuralChanges as joinChanges,
   markGlobalsDirty as markGlobals,
   markDirty as markNode,
+  type PendingChange,
   pendingOf,
+  type StructuralLink,
 } from './mark.js';
 import { createPublisherState, nodesOf, type PublisherDeps, type PublisherState } from './state.js';
 
@@ -88,6 +91,15 @@ export class Publisher {
   /** Publish the already-marked records of one structural mutation together. */
   joinStructuralChanges(ids: readonly NodeId[]): void {
     joinChanges(this.state, ids);
+  }
+
+  /** Take in what a committed mutation changed, each node once. */
+  commitChanges(
+    changes: readonly PendingChange[],
+    links: readonly StructuralLink[],
+    globals: boolean,
+  ): void {
+    commitAll(this.state, changes, links, globals);
   }
 
   markGlobalsDirty(): void {

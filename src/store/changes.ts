@@ -12,7 +12,9 @@ export interface ChangeHandler {
   /** Called before any event listener hears the change. May only mark caches stale. */
   changed(change: StoreChange): void;
   /** Called once the event's listeners have heard it. */
-  settled?(): void;
+  settled?(change: StoreChange): void;
+  /** Changes already heard were taken back, or will never settle: drop whatever was read since. */
+  undone?(): void;
 }
 
 /** Calls each handler still watching, logging a throw so the change stands. */
@@ -30,8 +32,12 @@ export class ChangeChannel {
     this.#each((handler) => handler.changed(change));
   }
 
-  settled(): void {
-    this.#each((handler) => handler.settled?.());
+  settled(change: StoreChange): void {
+    this.#each((handler) => handler.settled?.(change));
+  }
+
+  undone(): void {
+    this.#each((handler) => handler.undone?.());
   }
 
   #each(call: (handler: ChangeHandler) => void): void {
@@ -49,11 +55,9 @@ export class ChangeChannel {
 
 const channels = new WeakMap<TypedEmitter<StoreEvents>, ChangeChannel>();
 
-/** Give a store's emitter its channel. */
-export function openChannel(events: TypedEmitter<StoreEvents>): ChangeChannel {
-  const channel = new ChangeChannel();
+/** Let a store's emitter be watched through its channel. */
+export function openChannel(events: TypedEmitter<StoreEvents>, channel: ChangeChannel): void {
   channels.set(events, channel);
-  return channel;
 }
 
 /**

@@ -23,6 +23,7 @@ import {
 } from '../options.js';
 import { departFrom, landOn } from '../participants.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
+import { linkChanges } from '../transaction.js';
 import { assertMoveTarget } from './move-node.js';
 import { stageChildOrder } from './order.js';
 import { fallback, settle, showArrival, stageClampedPins } from './settle.js';
@@ -159,7 +160,7 @@ export function moveNodes(
     if (vacating !== undefined) order.push(vacating);
     reports.push(stageChildOrder(c, toParentId, order));
 
-    c.publisher.joinStructuralChanges([...ordered, ...sources, toParentId]);
+    linkChanges(c, [...ordered, ...sources, toParentId]);
     const targetPins = stageClampedPins(
       c,
       toParentId,
@@ -197,7 +198,7 @@ export function moveNodes(
         placementDependents.push(id);
     }
     if (placementDependents.length > 0) {
-      c.publisher.joinStructuralChanges([toParentId, ...placementDependents]);
+      linkChanges(c, [toParentId, ...placementDependents]);
     }
     const first = crossing[0];
     const promote = replacement?.promote;

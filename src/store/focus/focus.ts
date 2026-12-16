@@ -14,13 +14,11 @@ import { trace } from '../../trace.js';
 import {
   assertUnlocked,
   configKey,
-  drainFocusNotifications,
   holdPublication,
   isDescendantOf,
   requireNode,
   runStoreCallback,
   type StoreCore,
-  scheduleNotify,
   stageContainerReplacement,
 } from '../core.js';
 import { emitReordered } from '../events.js';
@@ -28,6 +26,7 @@ import type { MutateOptions } from '../options.js';
 import { raisedIn } from '../participants.js';
 import { applyPlacementPatch } from '../patches.js';
 import { getPinnedIndex } from '../reads.js';
+import { markGlobalsDirty, scheduleNotify, stageDirty } from '../transaction.js';
 import { noteMachine, writeFocusedId, writeNode } from '../write.js';
 import { isDepartingFocus, rememberFocus } from './succession.js';
 
@@ -226,7 +225,7 @@ function focusInner(
 function setFocusedId(c: StoreCore, id: NodeId | null): void {
   if (c.focusedId === id) return;
   writeFocusedId(c, id);
-  c.publisher.markGlobalsDirty();
+  markGlobalsDirty(c);
   if (id !== null) rememberFocus(c, id);
 }
 
@@ -251,7 +250,7 @@ export function adoptFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['fo
   }
   const previous = c.focusedId === null ? undefined : c.nodes.get(c.focusedId)?.focus;
   writeFocusedId(c, id);
-  c.publisher.markGlobalsDirty();
+  markGlobalsDirty(c);
   if (previous && previous !== focus) transitionFocus(c, previous, 'blur');
   if (c.focusedId === id) rememberFocus(c, id);
 }
@@ -264,7 +263,7 @@ export function observeFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['
     if (live?.focus !== focus) return;
     writeNode(c, id, { ...live });
 
-    const reportPending = c.publisher.stageDirty(id, { machine: 'focus' });
+    const reportPending = stageDirty(c, id, { machine: { name: 'focus', machine: focus, from } });
     withFocusNotifications(c, () => {
       c.focusNotifications?.push(() => {
         if (c.nodes.get(id)?.focus !== focus) return;
@@ -272,12 +271,7 @@ export function observeFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['
         reportPending();
       });
       if (to === 'focused') {
-        c.focusAdoptionDepth++;
-        try {
-          adoptFocus(c, id, focus);
-        } finally {
-          c.focusAdoptionDepth--;
-        }
+        adoptFocus(c, id, focus);
       } else if (c.focusedId === id) {
         setFocusedId(c, null);
       }
@@ -297,7 +291,7 @@ export function withFocusNotifications(c: StoreCore, update: () => void): void {
     update();
   } finally {
     try {
-      drainFocusNotifications(c, notifications);
+      for (const notify of notifications) notify();
     } finally {
       c.focusNotifications = null;
       scheduleNotify(c);

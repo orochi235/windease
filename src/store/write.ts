@@ -10,7 +10,7 @@ interface Truth {
   focusedId: NodeId | null;
   readonly turning: Map<NodeId, PendingTurn>;
   readonly populating: Set<NodeId>;
-  readonly lifecycleSubscriptions: Map<NodeId, () => void>;
+  readonly lifecycleSubscriptions: Map<NodeId, Subscription>;
 }
 
 const truthOf = (c: StoreCore): Truth => c as unknown as Truth;
@@ -21,6 +21,17 @@ interface Entry {
   key: unknown;
   /** Where this key was noted before, for when this entry is undone. */
   earlier: number | undefined;
+}
+
+interface Savepoint {
+  readonly at: number;
+  readonly outer: number;
+}
+
+/** How a node's machines are attached to the store, kept so an undone removal can do it again. */
+export interface Subscription {
+  readonly attach: () => () => void;
+  readonly off: () => void;
 }
 
 /**
@@ -55,6 +66,32 @@ export class Journal {
     return at;
   }
 
+  /** A mark inside the latest one, to be ended with {@link release}. */
+  savepoint(): Savepoint {
+    const outer = this.#mark ?? 0;
+    return { at: this.mark(), outer };
+  }
+
+  /** End a savepoint, dropping the notes the mark around it already has older ones for. */
+  release({ at, outer }: Savepoint): void {
+    let kept = at;
+    for (let i = at; i < this.#entries.length; i++) {
+      const entry = this.#entries[i]!;
+      const keys = this.#noted.get(entry.group)!;
+      if (entry.earlier !== undefined && entry.earlier >= outer) {
+        keys.set(entry.key, entry.earlier);
+        continue;
+      }
+      if (kept !== i) {
+        this.#entries[kept] = entry;
+        keys.set(entry.key, kept);
+      }
+      kept += 1;
+    }
+    this.#entries.length = kept;
+    this.#mark = outer;
+  }
+
   /** Keep how to put `key` of `group` back, unless this mark already has it. */
   note(group: object, key: unknown, undo: () => void): void {
     if (this.#mark === null) return;
@@ -83,8 +120,9 @@ export class Journal {
 
   /** Make every write so far final, and keep none until the next mark. */
   clear(): void {
+    // Emptied rather than dropped: the groups are the store's own, and every mutation notes into them.
+    for (const { group, key } of this.#entries) this.#noted.get(group)!.delete(key);
     this.#entries.length = 0;
-    this.#noted.clear();
     this.#mark = null;
   }
 }
@@ -170,8 +208,22 @@ export function writeTurn(c: StoreCore, id: NodeId, turn: PendingTurn | undefine
   writeEntry(c, truthOf(c).turning, id, turn);
 }
 
-export function writeSubscription(c: StoreCore, id: NodeId, off: (() => void) | undefined): void {
-  writeEntry(c, truthOf(c).lifecycleSubscriptions, id, off);
+/** Attach a node's machines to the store, or with no `attach` let them go. */
+export function writeSubscription(
+  c: StoreCore,
+  id: NodeId,
+  attach: Subscription['attach'] | undefined,
+): void {
+  const map = truthOf(c).lifecycleSubscriptions;
+  const put = (next: Subscription['attach'] | undefined) => {
+    map.get(id)?.off();
+    putEntry(map, id, next && { attach: next, off: next() });
+  };
+  if (c.journal.keeping) {
+    const prior = map.get(id)?.attach;
+    c.journal.note(map, id, () => put(prior));
+  }
+  put(attach);
 }
 
 export function writePopulating(c: StoreCore, id: NodeId, on: boolean): void {
@@ -205,13 +257,15 @@ export function clearPopulating(c: StoreCore): void {
   truthOf(c).populating.clear();
 }
 
+const MACHINES = {};
+
 /** Keep the state a machine is in, or was in before the transition being observed. */
 export function noteMachine<S extends string, E extends string>(
   c: StoreCore,
   machine: Machine<S, E>,
   state: S = machine.state,
 ): void {
-  c.journal.note(machine, 'state', () => restoreState(machine, state));
+  c.journal.note(MACHINES, machine, () => restoreState(machine, state));
 }
 
 function writeEntry<V>(c: StoreCore, map: Map<NodeId, V>, id: NodeId, value: V | undefined): void {

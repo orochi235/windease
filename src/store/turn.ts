@@ -1,7 +1,8 @@
 import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
-import { requireNode, type StoreCore, scheduleNotify } from './core.js';
+import { requireNode, type StoreCore } from './core.js';
 import type { Ease, TurnOptions } from './options.js';
+import { mutate, scheduleNotify, stageDirty } from './transaction.js';
 import { writeNode, writeTurn } from './write.js';
 
 /** A running turn. Ticks replace it, keeping `run`. */
@@ -156,7 +157,7 @@ function setTurnAngle(c: StoreCore, id: NodeId, angle: number): boolean {
 }
 
 function publishTurnFrame(c: StoreCore, id: NodeId): void {
-  const reportPending = c.publisher.stageDirty(id);
+  const reportPending = stageDirty(c, id);
   c.store.events.emit('turn.frame', { id });
   reportPending();
   scheduleNotify(c);
@@ -177,7 +178,7 @@ function commitTurn(
       return;
     writeTurn(c, id, undefined);
     const changed = angle !== undefined && setTurnAngle(c, id, angle);
-    const reportPending = changed ? c.publisher.stageDirty(id) : undefined;
+    const reportPending = changed ? stageDirty(c, id) : undefined;
     if (turn.committed !== angle) {
       c.store.events.emit('node.hintsChanged', {
         id,
@@ -189,7 +190,7 @@ function commitTurn(
     reportPending?.();
     if (changed) scheduleNotify(c);
   };
-  if (turn.committed === angle) commit();
+  if (turn.committed === angle) mutate(c, commit);
   else c.store.transact(commit, 'turn');
 }
 

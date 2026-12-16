@@ -1,0 +1,323 @@
+import { InvariantViolationError, runSynchronous } from '../errors.js';
+import type { NodeId } from '../node.js';
+import type { MachineName } from '../throttle/index.js';
+import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.js';
+import { trace } from '../trace.js';
+import type { StoreCore, SynchronousCallback } from './core.js';
+
+/** The `transaction.begin` / `transaction.end` pair a composite operation emits. */
+export interface TransactionPair {
+  readonly label?: string;
+}
+
+interface Delivery {
+  readonly name: string;
+  readonly run: () => void;
+  /** How many listener responses led to this one. */
+  readonly responses: number;
+}
+
+type Queued = Omit<Delivery, 'responses'>;
+
+interface DirtyMark {
+  readonly bypass: boolean;
+  readonly machines: readonly MachineMark[];
+}
+
+/** A machine that changed, and the state it was in when the transaction began. */
+interface MachineMark {
+  readonly name: MachineName;
+  readonly machine: { readonly state: string };
+  readonly from: string;
+}
+
+/** What one outermost mutation has done so far, held until it commits. */
+export interface Transaction {
+  readonly queue: Queued[];
+  readonly dirty: Map<NodeId, DirtyMark>;
+  readonly links: StructuralLink[];
+  pair: TransactionPair | null;
+  /** Something changed that the publisher must hear about. */
+  touched: boolean;
+  globals: boolean;
+  flush: boolean;
+  reset: boolean;
+}
+
+/** Events being delivered, and what still follows them. */
+export interface DeliverySession {
+  readonly queue: Delivery[];
+  at: number;
+  current: Delivery | null;
+  /** A `transaction.begin` was queued and its `transaction.end` is owed. */
+  pair: TransactionPair | null;
+  /** Tell subscribers, once every event is out. */
+  notify: (() => void) | null;
+}
+
+/** Listener responses that may follow from one change before it counts as a loop. */
+const RESPONSE_LIMIT = 1000;
+const NAMED_IN_LOOP_ERROR = 6;
+const nothing = () => {};
+
+/**
+ * Run `fn` as part of the open transaction, or in one of its own. Either way a
+ * throw takes back everything `fn` wrote and every event it queued. Events
+ * reach listeners once the outermost call commits, before it returns.
+ */
+export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T {
+  if (c.transaction) return savepoint(c, c.transaction, fn, pair);
+  const tx: Transaction = {
+    queue: [],
+    dirty: new Map(),
+    links: [],
+    pair: pair ?? null,
+    touched: false,
+    globals: false,
+    flush: false,
+    reset: false,
+  };
+  c.transaction = tx;
+  c.journal.mark();
+  let result: T;
+  try {
+    result = fn();
+  } catch (error) {
+    c.journal.undoTo(0);
+    c.journal.clear();
+    c.transaction = null;
+    if (tx.queue.length > 0) c.changes.undone();
+    throw error;
+  }
+  c.journal.clear();
+  c.transaction = null;
+  commit(c, tx);
+  return result;
+}
+
+function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: TransactionPair): T {
+  const mark = c.journal.savepoint();
+  const { pair: outerPair, touched, globals, flush, reset } = tx;
+  const queued = tx.queue.length;
+  const linked = tx.links.length;
+  tx.pair ??= pair ?? null;
+  let result: T;
+  try {
+    result = fn();
+  } catch (error) {
+    c.journal.undoTo(mark.at);
+    c.journal.release(mark);
+    const reported = tx.queue.length > queued;
+    tx.queue.length = queued;
+    tx.links.length = linked;
+    Object.assign(tx, { pair: outerPair, touched, globals, flush, reset });
+    if (reported) c.changes.undone();
+    throw error;
+  }
+  c.journal.release(mark);
+  return result;
+}
+
+/** See `Store.transact`. */
+export function transact<T>(c: StoreCore, fn: SynchronousCallback<T>, label?: string): void {
+  mutate(c, () => runSynchronous('transact', fn), label === undefined ? {} : { label });
+  trace('store', `transact: ${label ?? '(unlabeled)'}`);
+}
+
+function commit(c: StoreCore, tx: Transaction): void {
+  if (!tx.touched && tx.queue.length === 0 && !tx.pair && !tx.flush && !tx.reset) return;
+  holdDelivery(c, (session) => {
+    const { pair } = tx;
+    // Within a pair already open, a listener's change shares its undo step.
+    if (pair && !session.pair) {
+      session.pair = pair;
+      queue(session, {
+        name: 'transaction.begin',
+        run: () => c.emitter.deliver('transaction.begin', { ...pair }),
+      });
+    }
+    for (const queued of tx.queue) queue(session, queued);
+    if (tx.touched) tell(c, tx);
+    if (tx.reset) c.publisher.reset();
+    else if (tx.flush) c.publisher.flushNow();
+  });
+}
+
+function tell(c: StoreCore, tx: Transaction): void {
+  if (c.publisher.passthrough) {
+    c.publisher.schedule();
+    return;
+  }
+  const changes: PendingChange[] = [];
+  for (const [id, { bypass, machines }] of tx.dirty) {
+    changes.push({
+      id,
+      bypass,
+      machines: machines.filter((m) => m.machine.state !== m.from).map((m) => m.name),
+    });
+  }
+  c.publisher.commitChanges(changes, tx.links, tx.globals);
+}
+
+function queue(session: DeliverySession, { name, run }: Queued): void {
+  const { current } = session;
+  session.queue.push({ name, run, responses: current ? current.responses + 1 : 0 });
+}
+
+/** Queue a delivery for commit, or make it now when nothing is open. */
+export function afterCommit(c: StoreCore, name: string, run: () => void): void {
+  if (c.transaction) c.transaction.queue.push({ name, run });
+  else holdDelivery(c, (session) => queue(session, { name, run }));
+}
+
+/** Run `fn` with every event it emits held, then deliver them in order. */
+export function holdDelivery(c: StoreCore, fn: (session: DeliverySession) => void): void {
+  if (c.delivery) {
+    fn(c.delivery);
+    return;
+  }
+  const session: DeliverySession = { queue: [], at: 0, current: null, pair: null, notify: null };
+  c.delivery = session;
+  let error: InvariantViolationError | undefined;
+  // A listener is not inside the callback whose locks were suspended.
+  const { locksSuspended } = c;
+  try {
+    fn(session);
+    c.locksSuspended = 0;
+    error = deliver(c, session);
+  } finally {
+    c.locksSuspended = locksSuspended;
+    c.delivery = null;
+  }
+  session.notify?.();
+  if (error) throw error;
+}
+
+/** Deliver until nothing is left, closing the open pair each time the queue runs dry. */
+function deliver(c: StoreCore, session: DeliverySession): InvariantViolationError | undefined {
+  for (;;) {
+    const next = session.queue[session.at];
+    if (next) {
+      if (next.responses > RESPONSE_LIMIT) return abandon(c, session, next);
+      session.at += 1;
+      session.current = next;
+      next.run();
+    } else if (session.pair) closePair(c, session);
+    else return undefined;
+  }
+}
+
+function closePair(c: StoreCore, session: DeliverySession): void {
+  const { pair } = session;
+  session.pair = null;
+  // It answers whatever came last, so a listener that keeps reopening the pair is a loop too.
+  const name = 'transaction.end';
+  session.current = { name, run: nothing, responses: session.current?.responses ?? 0 };
+  c.emitter.deliver(name, { ...pair });
+}
+
+/** Stop a loop of listeners: what committed stands, and what is queued goes unheard. */
+function abandon(c: StoreCore, session: DeliverySession, next: Delivery): InvariantViolationError {
+  const events = [...session.queue.slice(Math.max(0, session.at - NAMED_IN_LOOP_ERROR), session.at)]
+    .map(({ name }) => name)
+    .concat(next.name);
+  session.queue.length = session.at;
+  // A history listener still needs its pair closed, or it would never record again.
+  if (session.pair) closePair(c, session);
+  session.queue.length = 0;
+  session.pair = null;
+  c.changes.undone();
+  trace('store', `event loop: stopped after ${RESPONSE_LIMIT} responses`, events);
+  return new InvariantViolationError(
+    'event-loop',
+    `listeners kept answering each other past ${RESPONSE_LIMIT} changes: … → ${events.join(' → ')}`,
+    { events },
+  );
+}
+
+/** Tell subscribers, after any events still being delivered. */
+export function notifyAfterDelivery(c: StoreCore, notify: () => void): void {
+  if (c.delivery) c.delivery.notify = notify;
+  else notify();
+}
+
+export interface DirtyOptions {
+  readonly bypass?: boolean;
+  /** The machine that changed, with the state it left. */
+  readonly machine?: MachineMark;
+}
+
+/** Mark `id` for publication. Returns the report its throttling episode owes. */
+export function stageDirty(c: StoreCore, id: NodeId, opts?: DirtyOptions): () => void {
+  const tx = c.transaction;
+  if (!tx) {
+    const bypass = opts?.bypass ?? false;
+    return c.publisher.stageDirty(
+      id,
+      opts?.machine ? { bypass, machine: opts.machine.name } : { bypass },
+    );
+  }
+  tx.touched = true;
+  if (c.publisher.passthrough) return nothing;
+  const prior = tx.dirty.get(id);
+  const added = opts?.machine;
+  const machines = prior?.machines ?? [];
+  const known = !added || machines.some(({ machine }) => machine === added.machine);
+  const bypass = (prior?.bypass ?? false) || (opts?.bypass ?? false);
+  if (prior && known && bypass === prior.bypass) return nothing;
+  c.journal.note(c.publisher, id, () => {
+    if (prior) tx.dirty.set(id, prior);
+    else tx.dirty.delete(id);
+  });
+  tx.dirty.set(id, { bypass, machines: known ? machines : [...machines, added] });
+  return nothing;
+}
+
+/** Publish these records together. */
+export function linkChanges(c: StoreCore, ids: readonly NodeId[]): void {
+  if (c.publisher.passthrough) return;
+  if (c.transaction) c.transaction.links.push({ ids });
+  else c.publisher.joinStructuralChanges(ids);
+}
+
+/** Link a registration with the parent whose order now names it. */
+export function stageRegistration(
+  c: StoreCore,
+  id: NodeId,
+  parentId: NodeId | undefined,
+): () => void {
+  const tx = c.transaction;
+  if (!tx) return c.publisher.stageRegistration(id, parentId);
+  stageDirty(c, id, { bypass: true });
+  if (parentId === undefined) tx.globals = true;
+  else stageDirty(c, parentId, { bypass: true });
+  if (!c.publisher.passthrough) {
+    tx.links.push({ ids: parentId === undefined ? [id] : [id, parentId], registers: id });
+  }
+  return nothing;
+}
+
+export function markGlobalsDirty(c: StoreCore): void {
+  const tx = c.transaction;
+  if (!tx) {
+    c.publisher.markGlobalsDirty();
+    return;
+  }
+  tx.touched = true;
+  tx.globals = true;
+}
+
+export function scheduleNotify(c: StoreCore): void {
+  if (c.transaction) c.transaction.touched = true;
+  else c.publisher.schedule();
+}
+
+export function flushNow(c: StoreCore): void {
+  if (c.transaction) c.transaction.flush = true;
+  else c.publisher.flushNow();
+}
+
+export function resetPublished(c: StoreCore): void {
+  if (c.transaction) c.transaction.reset = true;
+  else c.publisher.reset();
+}

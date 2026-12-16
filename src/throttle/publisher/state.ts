@@ -56,6 +56,11 @@ export interface PublisherDeps {
    * supplies it.
    */
   onPublished?: (payload: ThrottlePublishedPayload) => void;
+  /** Hold the events `enqueue` reports until all of them are in, then deliver them.
+   *  A publisher with no store keeps a queue of its own. */
+  batchEvents?: (enqueue: () => void) => void;
+  /** Run `notify` now, or after the events still being delivered. */
+  afterEvents?: (notify: () => void) => void;
 }
 
 /**
@@ -74,6 +79,7 @@ export interface PublisherState {
   readonly clock: Clock;
   readonly readGlobals: PublisherDeps['readGlobals'];
   readonly notify: () => void;
+  readonly afterEvents: (notify: () => void) => void;
   readonly onPending: PublisherDeps['onPending'];
   readonly onPublished: PublisherDeps['onPublished'];
   readonly batchEpisodeEvents: (enqueue: () => void) => void;
@@ -112,7 +118,7 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
   const largestDwell = dwells.length > 0 ? Math.max(...dwells) : 0;
   const episodeEvents: (() => void)[] = [];
   let deliveringEpisodes = false;
-  const batchEpisodeEvents = (enqueue: () => void): void => {
+  const ownBatch = (enqueue: () => void): void => {
     if (deliveringEpisodes) {
       enqueue();
       return;
@@ -128,11 +134,15 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
       deliveringEpisodes = false;
     }
   };
-  const emitEpisode = (emit: () => void): void =>
-    batchEpisodeEvents(() => {
-      episodeEvents.push(emit);
-    });
-  const { onPending, onPublished } = deps;
+  const { onPending, onPublished, batchEvents } = deps;
+  const batchEpisodeEvents = batchEvents ?? ownBatch;
+  const emitEpisode = (emit: () => void): void => {
+    if (batchEvents) emit();
+    else
+      ownBatch(() => {
+        episodeEvents.push(emit);
+      });
+  };
 
   return {
     passthrough,
@@ -141,6 +151,7 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     clock: deps.clock,
     readGlobals: deps.readGlobals,
     notify: deps.notify,
+    afterEvents: deps.afterEvents ?? ((notify) => notify()),
     onPending: onPending && ((payload) => emitEpisode(() => onPending(payload))),
     onPublished: onPublished && ((payload) => emitEpisode(() => onPublished(payload))),
     batchEpisodeEvents,
