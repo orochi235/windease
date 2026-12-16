@@ -12,7 +12,7 @@ import { zoomedOf, zoomLayout } from '../zoom.js';
 import { boundsFor, fullEndFloor, seamPositionBounds, trailingBounds } from './bounds.js';
 import type { StripConfig } from './config.js';
 import { neighborResize, reachableSeamBounds } from './drag/admission.js';
-import { overlapSeamAt } from './drag/travel.js';
+import { overlapResizeTarget, overlapSeamAt } from './drag/travel.js';
 import { buryFor, revealHandles, stickTo } from './handles.js';
 import { placedOf, seamed } from './placed.js';
 import { justified, mainSizes, overlapSpacing, resizesTrailing } from './row.js';
@@ -89,10 +89,30 @@ export function layoutStrip(
     let bounds = trailing
       ? trailingBounds(axis, at - padding, next, nextSize, free, step)
       : boundsFor(item, size, placedItems, sizes, axis, usableMain, cfg, range, step);
+    let reachesFloorA = range?.reachesFloorA;
+    let reachesFloorB = range?.reachesFloorB;
     if (!trailing && cfg.overflowMode === 'overlap') {
-      bounds = seamPositionBounds(bounds, (extent) =>
+      const widths = bounds;
+      bounds = seamPositionBounds(widths, (extent) =>
         overlapSeamAt(cfg, sizes, i, usableMain, extent, range !== undefined),
       );
+      if (range) {
+        // A flat portion of the seam's path can end before the width floor.
+        // Check the width a drag actually selects at each endpoint.
+        const widthAt = (target: number) =>
+          overlapResizeTarget(
+            cfg,
+            sizes,
+            i,
+            usableMain,
+            target - bounds.valueNow,
+            widths.valueMin,
+            widths.valueMax,
+            true,
+          );
+        reachesFloorA &&= widthAt(bounds.valueMin) <= widths.valueMin + PACK_EPSILON;
+        reachesFloorB &&= widthAt(bounds.valueMax) >= widths.valueMax - PACK_EPSILON;
+      }
     }
     let affects = range ? [item.id, next.id] : [item.id];
     if (trailing) affects = [next.id];
@@ -114,7 +134,7 @@ export function layoutStrip(
     }
     // The binding floor stays the cause of an endpoint after step rounding.
     const bury = range
-      ? buryFor(cfg, range.reachesFloorA ? item : undefined, range.reachesFloorB ? next : undefined)
+      ? buryFor(cfg, reachesFloorA ? item : undefined, reachesFloorB ? next : undefined)
       : undefined;
     return {
       childId: item.id,

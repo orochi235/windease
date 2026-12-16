@@ -94,19 +94,16 @@ export function dispatchStrip({
   if (after && trailing && (roomy || travel > 0)) {
     if (after.lock?.resize) return;
     const { base: from, floor, cap, proposalsAt } = trailingResize(row, index, free);
-    const to = admittedTarget(
-      row,
-      from,
-      resizeTarget(from - travel, from, floor, cap, step),
-      proposalsAt,
-    );
+    const target = resizeTarget(from - travel, from, floor, cap, step);
+    if (step !== undefined && Math.abs(target - (from - travel)) > Math.abs(travel)) return;
+    const to = admittedTarget(row, from, target, proposalsAt);
     if ((to - from) * travel >= 0) return;
     trace('layout', `strip: seam after ${childId} moved ${from - to} by resizing ${after.id}`);
     return proposalsAt(to);
   }
 
   if (item.lock?.resize) return;
-  const { floor, cap, share, spreadsAt, seamAfterShrink, proposalsAt, positionAt } =
+  const { floor, cap, share, spreadsAt, seamAfterShrink, proposalsAt, positionAt, admit } =
     redistributeResize(row, index, free, trailing);
   if (cfg.overflowMode === 'overlap' && !trailing) {
     const next = overlapResizeTarget(cfg, sizes, index, usableMain, travel, floor, cap);
@@ -143,7 +140,8 @@ export function dispatchStrip({
       if (distance(clamped) < distance(extent)) extent = clamped;
     }
   }
-  const next = admittedTarget(row, base, extent, propose);
+  if (!spreads && step !== undefined && Math.abs(extent - want) > Math.abs(travel)) return;
+  const next = admit(extent, spreads);
   if ((next - base) * travel <= 0) return;
   return propose(next);
 }

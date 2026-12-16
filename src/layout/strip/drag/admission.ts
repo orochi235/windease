@@ -160,11 +160,11 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
   const seamAt = (extents: number[]) =>
     paneStart(cfg, extents, index, usableMain) + extents[index]!;
   const share = leadShare(cfg, index, placed.length);
-  const proposalsAt = (extent: number, spreads: boolean) => {
+  const proposalsAt = (extent: number, spreads: boolean, options = cfg) => {
     const writes = new Map([[pane.id, extent]]);
     if (cfg.overflowMode === 'scroll') {
-      pinRest(placed, sizes, writes, cfg, axis, usableMain);
-      return placementWrites(placed, writes, cfg, axis, usableMain);
+      pinRest(placed, sizes, writes, options, axis, usableMain);
+      return placementWrites(placed, writes, options, axis, usableMain);
     }
     const landed = nominalAt(extent);
     const delta = extent - base;
@@ -176,16 +176,12 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
           (item, i) => item.lock?.resize === true && Math.abs((landed[i] ?? 0) - sizes[i]!) > 1e-6,
         ) ||
         Math.abs((landed[index] ?? 0) - extent) > 1e-6 ||
-        (!spreads && Math.abs(seamAt(landed) - seamAt(sizes) - delta) > 1e-6);
+        (!spreads && Math.abs(seamAt(landed) - seamAt(sizes) - delta) > 1e-6) ||
+        (delta < 0 &&
+          share > 0 &&
+          sizes.slice(0, index).some((size, i) => landed[i]! > size + 1e-6));
     if (distribute) {
-      const out = shareOut(
-        placed,
-        sizes,
-        index,
-        roomy ? delta - free : delta,
-        axis,
-        delta > 0 || share > 0,
-      );
+      const out = shareOut(placed, sizes, index, roomy ? delta - free : delta, axis, delta > 0);
       placed.forEach((item, i) => {
         const size = out.get(item.id);
         if (size !== undefined && Math.abs(size - sizes[i]!) > PACK_EPSILON) {
@@ -193,8 +189,8 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
         }
       });
     }
-    if (roomy || distribute) pinRest(placed, sizes, writes, cfg, axis, usableMain);
-    return placementWrites(placed, writes, cfg, axis, usableMain);
+    if (roomy || distribute) pinRest(placed, sizes, writes, options, axis, usableMain);
+    return placementWrites(placed, writes, options, axis, usableMain);
   };
   const sizesAt = (extent: number, spreads: boolean) => {
     if (extent === base) return sizes;
@@ -215,7 +211,16 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
     (roomy ||
       (extent < base &&
         usableMain - sizesAt(extent, true).reduce((sum, size) => sum + size, 0) > PACK_EPSILON));
-  return { base, floor, cap, share, spreadsAt, seamAfterShrink, proposalsAt, positionAt };
+  const { step: _step, ...continuous } = cfg;
+  const admit = (extent: number, spreads: boolean) =>
+    admittedTarget(
+      row,
+      base,
+      extent,
+      (size) => proposalsAt(size, spreads),
+      (size) => proposalsAt(size, spreads, continuous),
+    );
+  return { base, floor, cap, share, spreadsAt, seamAfterShrink, proposalsAt, positionAt, admit };
 }
 
 /** Bound each seam by its rendered travel, keeping withheld panes out of its row. */
@@ -243,9 +248,7 @@ export function reachableSeamBounds(
     if (row.placed[index]!.lock?.resize) return valueNow;
     const extent = resize.base + travel;
     const spreads = resize.spreadsAt(extent);
-    const admitted = admittedTarget(row, resize.base, extent, (size) =>
-      resize.proposalsAt(size, spreads),
-    );
+    const admitted = resize.admit(extent, spreads);
     const movement = spreading
       ? resize.positionAt(admitted, spreads) - resize.positionAt(resize.base, spreads)
       : admitted - resize.base;

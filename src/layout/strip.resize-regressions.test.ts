@@ -705,4 +705,62 @@ describe('strip travel and intrinsic sizing', () => {
       turn: { w: 50, h: 100 },
     });
   });
+
+  it('caps the overlap extent at the viewport even with a larger authored maximum', () => {
+    const a = sized('a', 100, { maxSize: { w: 500, h: 0 } });
+    const row = strip([a, sized('b', 100)], 300, { overflowMode: 'overlap' });
+    expect(row.seam?.bounds?.valueMax).toBe(300);
+    expect(row.drag(350).layout.placements.get('a')?.w).toBe(300);
+  });
+
+  it('does not bury a neighbor whose floor the overlap seam cannot reach', () => {
+    const c = sized('c', 30, { minSize: { w: 25, h: 0 } });
+    const row = strip([sized('a', 100), sized('b', 200), c], 230, {
+      overflowMode: 'overlap',
+      resizeMode: 'neighbor',
+      overshoot: 'destroy',
+    });
+    const seam = row.layout.affordances.find(({ childId }) => childId === 'b');
+    expect(seam?.bounds).toMatchObject({ valueNow: 230, valueMax: 230 });
+    expect(seam?.bury?.atMax).toBeUndefined();
+    expect(row.drag(80, 'b').layout.placements.get('c')?.w).toBe(30);
+  });
+
+  it('keeps resized share panes proportional beside an untouched capped share', () => {
+    const shared = ['a', 'b', 'c', 'd'].map((id) => ({ id, placement: { share: 1 } }));
+    const row = strip(
+      shared.map((item) =>
+        item.id === 'd' ? { ...item, hints: { maxSize: { w: 30, h: 0 } } } : item,
+      ),
+      330,
+      { resizeMode: 'neighbor' },
+    );
+    expect(row.drag(10).writes).toEqual([
+      { id: 'a', patch: { share: { w: 1.1, h: 1 } } },
+      { id: 'b', patch: { share: { w: 0.9, h: 1 } } },
+    ]);
+  });
+
+  it('holds nearer off-step seams in ordinary and trailing redistribution', () => {
+    const start = strip([sized('a', 105), sized('b', 100)], 205, { step: 10 });
+    const end = strip([sized('a', 100), sized('b', 104)], 300, { step: 10, justify: 'end' });
+    expect(start.drag(1).writes).toEqual([]);
+    expect(end.drag(1).writes).toEqual([]);
+  });
+
+  it('leaves an earlier fill pane in place when centered shrink makes new slack', () => {
+    const cap = sized('c', 100, { maxSize: { w: 100, h: 0 } });
+    const row = strip([{ id: 'a' }, sized('b', 100), cap], 300, { justify: 'center' });
+    const next = row.drag(-20, 'b').layout;
+    expect([...next.placements.values()].map(({ w }) => w)).toEqual([100, 60, 100]);
+    expect(next.placements.get('b')).toMatchObject({ x: 120, w: 60 });
+  });
+
+  it('stops redistribution before the admission gap at a zero share', () => {
+    const b = { ...preferred('b', 150), placement: { share: 1 } };
+    const c = { id: 'c', lock: { resize: true } };
+    const row = strip([sized('a', 100), b, c], 400, { overflowMode: 'unplaced' });
+    expect(row.seam?.bounds?.valueMax).toBeCloseTo(100);
+    expect(row.drag(150).writes).toEqual([]);
+  });
 });
