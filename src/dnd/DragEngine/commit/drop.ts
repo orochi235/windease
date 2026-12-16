@@ -115,6 +115,7 @@ export function commitDrop(
     });
     return;
   }
+  const lookupControl = (id: NodeId) => world.orderControls.get(id);
   if (hover.intent?.kind === 'cell') {
     const { cell } = hover.intent;
     const targetId = hover.targetId;
@@ -122,6 +123,10 @@ export function commitDrop(
       if (store.getNodeTruth(draggingId)?.membership?.parentId === targetId) {
         store.patchPlacement(draggingId, { cell });
       } else {
+        if (lookupControl(targetId)) {
+          if (admit()) commitControlled(store, lookupControl, draggingId, targetId, undefined, cell);
+          return;
+        }
         const move: WrapperMoveOptions = { arrivalPlacement: { cell }, [ADMIT_MOVE]: admit };
         store.moveNode(draggingId, targetId, undefined, move);
       }
@@ -132,7 +137,6 @@ export function commitDrop(
     return;
   }
   const target = hover.targetId;
-  const lookupControl = (id: NodeId) => world.orderControls.get(id);
   const initialSource = store.getNodeTruth(draggingId)?.membership?.parentId;
   const initialDock = dockingFromFor(world, draggingId, target);
   const controlled = (source: NodeId | undefined) =>

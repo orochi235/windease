@@ -17,12 +17,15 @@ function placed(nodes: PresetNode[], cols: number): PresetNode[] {
 
 /** Apply an occupied-cell reorder to the current slots without packing the page. */
 export function pixelPageOrder(store: Store): ChildOrderCommit {
-  return (order, { movedId, fromParentId, toParentId }) => {
+  return (order, { movedId, fromParentId, toParentId, cell }) => {
     const destination = order.indexOf(movedId);
     if (fromParentId !== toParentId) {
-      store.moveNode(movedId, toParentId, destination < 0 ? undefined : destination, {
-        clearCell: true,
-      });
+      store.moveNode(
+        movedId,
+        toParentId,
+        destination < 0 ? undefined : destination,
+        cell ? { arrivalPlacement: { cell } } : { clearCell: true },
+      );
       return;
     }
     const before = store.getChildrenTruth(fromParentId);
