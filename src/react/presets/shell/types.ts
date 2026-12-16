@@ -3,6 +3,7 @@ import type { ChildSort } from '../../../child-sort.js';
 import type { AcceptPolicy } from '../../../dnd/DragEngine/index.js';
 import type { EdgeScrollOptions } from '../../../dnd/edgeScroll.js';
 import type { DropIntent, NodeId, View } from '../../../index.js';
+import type { ElementInput } from '../../../view-dom.js';
 import type { DragHandleHandlers } from '../../dnd/useDragHandle.js';
 import type { DropIntentContext, DropIntentTargetOptions } from '../../dnd/useDropIntentTarget.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
@@ -37,7 +38,7 @@ export interface PresetShellProps {
         splitOnDrop?: boolean | undefined;
         dropIntent?: ((ctx: DropIntentContext) => DropIntent | undefined) | undefined;
         acceptPolicy?: AcceptPolicy | undefined;
-        scrollRef?: RefObject<Element | null> | undefined;
+        scrollRef?: ElementInput | undefined;
         edgeScroll?: EdgeScrollOptions | undefined;
         /** A strategy places these children. Without one, CSS does, and the
          *  arrangement is measured from the DOM. */

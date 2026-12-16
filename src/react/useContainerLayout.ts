@@ -36,7 +36,7 @@ import {
   trace,
   viewTransform,
 } from '../index.js';
-import { borderBoxSize, clientInsets } from '../view-dom.js';
+import { bindingElement, borderBoxSize, clientInsets, type ElementInput } from '../view-dom.js';
 import { DragContext } from './dnd/DragProvider.js';
 import { previewInLayout, type ScreenDropPreview } from './dnd/useDropPreview.js';
 import { useStore } from './Provider.js';
@@ -56,12 +56,6 @@ const INACTIVE_LAYOUT: HostLayout = {
 };
 const noBinding = () => () => {};
 const readInactiveLayout = () => INACTIVE_LAYOUT;
-type ElementInput = RefObject<Element | null> | Element | null;
-
-function bindingElement(input: ElementInput): Element | null {
-  return input && 'current' in input ? input.current : input;
-}
-
 /** The core's `ContainerLayout` plus the React-side dispatchers a host needs
  *  to drive affordances. */
 export interface ContainerLayout extends HostLayout {
@@ -263,12 +257,6 @@ export function useDropContainerLayout(
   const fixedW = fixedViewport?.w;
   const fixedH = fixedViewport?.h;
   const fixed = fixedW !== undefined && fixedH !== undefined;
-  useEffect(() => {
-    if (fixedW !== undefined && fixedH !== undefined) host?.setViewport({ w: fixedW, h: fixedH });
-  }, [host, fixedW, fixedH]);
-  useEffect(() => {
-    if (!fixed && !bindingElement(viewportRef)) host?.setViewport(null);
-  });
   const observeViewport = useMemo(() => {
     if (fixed || !host) return null;
     return (el: Element) => {
@@ -280,6 +268,11 @@ export function useDropContainerLayout(
     };
   }, [host, fixed]);
   useElementBinding(viewportRef, observeViewport);
+  useLayoutEffect(() => {
+    if (fixedW !== undefined && fixedH !== undefined) {
+      host?.setViewport({ w: fixedW, h: fixedH });
+    } else if (!bindingElement(viewportRef)) host?.setViewport(null);
+  });
 
   // A collapse policy may open an empty child for a drag, which only the drag
   // controller knows about. The host compares by identity and the controller
@@ -481,11 +474,10 @@ export const FITTED_BOX: CSSProperties = { position: 'absolute', left: 0, top: 0
 
 /**
  * Report `scrollRef`'s offset to the container that laid these children out,
- * so a pane's visible position is what keyboard navigation compares. A ref
- * rather than an element: `.current` is null on the first render.
+ * so a pane's visible position is what keyboard navigation compares.
  */
 export function useScrollOffset(
-  scrollRef: RefObject<Element | null> | undefined,
+  scrollRef: ElementInput | undefined,
   observeScroll: (el: Element) => () => void,
 ): void {
   useElementBinding(scrollRef ?? null, observeScroll);
@@ -759,7 +751,7 @@ export function useZoomedScrollFrame(
  * margin supersedes it and stays visible.
  */
 export function useOverflowOrigin(
-  scrollRef: RefObject<Element | null> | undefined,
+  scrollRef: ElementInput | undefined,
   extent: Pick<CSSProperties, 'marginLeft' | 'marginTop'> | undefined,
   style?: Pick<CSSProperties, 'margin' | 'marginLeft' | 'marginTop'>,
 ): void {
@@ -812,7 +804,7 @@ export function useOverflowOrigin(
   useElementBinding(scrollRef ?? null, trackScroll);
 
   useLayoutEffect(() => {
-    const el = scrollRef?.current;
+    const el = bindingElement(scrollRef);
     if (!el) {
       applied.current = null;
       return;
