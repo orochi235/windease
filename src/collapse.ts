@@ -112,11 +112,20 @@ export function liveCollapseProjection(
   replacement?: DepartureReplacement,
   reordered?: Node,
 ): (input: CollapseQuery) => CollapseAnswer | null {
-  const projected = projectCollapseNodes(
+  return collapseProjection(
     (id) => (id === reordered?.id ? reordered : store.getNodeTruth(id)),
     departing,
     replacement,
   );
+}
+
+/** @internal Consult the collapse policy against a caller's projected records. */
+export function collapseProjection(
+  read: (id: NodeId) => Node | undefined,
+  departing?: ReadonlySet<NodeId>,
+  replacement?: DepartureReplacement,
+): (input: CollapseQuery) => CollapseAnswer | null {
+  const projected = projectCollapseNodes(read, departing, replacement);
   return (input) => resolveCollapseFor(input, projected);
 }
 
