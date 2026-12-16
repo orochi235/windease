@@ -763,4 +763,23 @@ describe('strip travel and intrinsic sizing', () => {
     expect(row.seam?.bounds?.valueMax).toBeCloseTo(100);
     expect(row.drag(150).writes).toEqual([]);
   });
+
+  it.each([
+    [200, 100, -20, 80, 120, 80],
+    [300, 100, -150, 50, 250, 50],
+    [300, 200, -150, 50, 250, 50],
+    [200, 120, -120, 0, 200, 0],
+  ])(
+    'tracks end-aligned scroll travel across the full row (viewport %s, panes %s)',
+    (viewport, size, delta, first, second, position) => {
+      const row = strip([sized('a', size), sized('b', size)], viewport, {
+        justify: 'end',
+        overflowMode: 'scroll',
+      });
+      expect(row.seam?.bounds?.valueMin).toBe(0);
+      const result = row.drag(delta).layout;
+      expect([...result.placements.values()].map(({ w }) => w)).toEqual([first, second]);
+      expect(result.affordances[0]?.bounds?.valueNow).toBe(position);
+    },
+  );
 });

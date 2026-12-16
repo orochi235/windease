@@ -139,6 +139,72 @@ export function trailingResize(row: StripRow, index: number, free: number) {
   return { base, floor, cap, proposalsAt };
 }
 
+/** Leftward travel first consumes slack or overflow, then trades widths at the
+ * trailing anchor. A single drag can cross the full-row boundary. */
+export function endLeftResize(row: StripRow, index: number, free: number) {
+  const { placed, sizes, cfg, axis, usableMain } = row;
+  const a = placed[index]!;
+  const b = placed[index + 1]!;
+  const aSize = sizes[index]!;
+  const bSize = sizes[index + 1]!;
+  const roomy = free > PACK_EPSILON;
+  const aRoom = a.lock?.resize ? 0 : Math.max(0, aSize - effectiveMinAxis(a, axis));
+  const bRoom = b.lock?.resize ? 0 : Math.max(0, (effectiveMaxAxis(b, axis) ?? Infinity) - bSize);
+  const first = roomy ? Math.min(free, bRoom) : Math.min(Math.max(0, -free), aRoom);
+  const full = [...sizes];
+  if (roomy) full[index + 1] = bSize + first;
+  else full[index] = aSize - first;
+  const trade =
+    first + PACK_EPSILON >= Math.abs(free) && !a.lock?.resize
+      ? full[index]! - fullEndFloor(placed, full, index, axis)
+      : 0;
+  const limit = first + trade;
+  const { step: _step, ...continuous } = cfg;
+  const proposalsAt = (distance: number, options = cfg) => {
+    const initial = Math.min(first, distance);
+    const exchanged = Math.max(0, distance - first);
+    const writes = new Map<string, number>();
+    if (roomy && initial > 0) writes.set(b.id, bSize + initial);
+    const aNext = aSize - (roomy ? 0 : initial) - exchanged;
+    if (aNext !== aSize) writes.set(a.id, aNext);
+    if (exchanged > 0) {
+      const recipients = shareOut(placed, full, index, -exchanged, axis, false);
+      for (let i = index + 1; i < placed.length; i++) {
+        const item = placed[i]!;
+        const next = recipients.get(item.id)!;
+        if (Math.abs(next - sizes[i]!) > PACK_EPSILON) writes.set(item.id, next);
+      }
+    }
+    pinRest(placed, sizes, writes, options, axis, usableMain);
+    return placementWrites(placed, writes, options, axis, usableMain);
+  };
+  const step = stepOf(cfg);
+  const snap = (distance: number) => {
+    if (step === undefined) return Math.min(distance, limit);
+    const next =
+      roomy && first > 0
+        ? resizeTarget(bSize + distance, bSize, bSize, bSize + first, step) - bSize
+        : 0;
+    const offset = roomy ? first : 0;
+    const leading =
+      limit > offset
+        ? offset +
+          aSize -
+          resizeTarget(aSize - (distance - offset), aSize, aSize - (limit - offset), aSize, step)
+        : 0;
+    let target = 0;
+    for (const candidate of [next, leading]) {
+      if (Math.abs(candidate - distance) <= Math.abs(target - distance)) target = candidate;
+    }
+    return Math.min(target, limit);
+  };
+  const admit = (distance: number) =>
+    admittedTarget(row, 0, snap(distance), proposalsAt, (travel) =>
+      proposalsAt(travel, continuous),
+    );
+  return { limit, admit, proposalsAt };
+}
+
 /** The leading pane's limits and writes when others can absorb its size change. */
 export function redistributeResize(row: StripRow, index: number, free: number, trailing: boolean) {
   const { placed, sizes, cfg, axis, usableMain } = row;
@@ -234,7 +300,8 @@ export function reachableSeamBounds(
   const { cfg } = row;
   const share = leadShare(cfg, index, row.placed.length);
   const spreading = !trailing && share > 0 && share < 1;
-  if (cfg.overflowMode !== 'unplaced' && !spreading) return bounds;
+  const end = cfg.justify === 'end' ? endLeftResize(row, index, free) : undefined;
+  if (cfg.overflowMode !== 'unplaced' && !spreading && !end) return bounds;
   const { valueNow } = bounds;
   const resize = redistributeResize(row, index, free, trailing);
   const limit = (value: number) => {
@@ -254,8 +321,9 @@ export function reachableSeamBounds(
       : admitted - resize.base;
     return valueNow + movement;
   };
-  const valueMin = limit(bounds.valueMin);
-  const valueMax = limit(bounds.valueMax);
+  const valueMin = end ? valueNow - end.admit(end.limit) : limit(bounds.valueMin);
+  const valueMax =
+    cfg.overflowMode === 'unplaced' || spreading ? limit(bounds.valueMax) : bounds.valueMax;
   return {
     ...bounds,
     valueMin,

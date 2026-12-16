@@ -176,10 +176,10 @@ describe('stripStrategy seam drag in a row with room to spare', () => {
     expect(r.travel).toBeCloseTo(20, 9);
   });
 
-  it('end: the following pane grows no further than the free space', () => {
+  it('end: trades pane widths after taking up the free space', () => {
     const r = dragSeam([sized('a', 250), sized('b', 250)], 'a', -160, { justify: 'end' });
-    expect(r.widths).toEqual({ a: 250, b: 350 });
-    expect(r.travel).toBeCloseTo(-100, 9);
+    expect(r.widths).toEqual({ a: 190, b: 410 });
+    expect(r.travel).toBeCloseTo(-160, 9);
   });
 
   it("end: the seam's bounds are its offset along the row, so a delta of one moves it one", () => {
