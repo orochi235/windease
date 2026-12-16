@@ -302,6 +302,61 @@
    "at": "2026-12-16T01:17:02.794Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.6342381,
+   "minutes": 3.5949666666666666,
+   "at": "2026-12-16T03:14:14.479Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.6471858,
+   "minutes": 3.415966666666667,
+   "at": "2026-12-16T03:17:40.434Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.455191,
+   "minutes": 2.0916,
+   "at": "2026-12-16T03:19:46.795Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.5250792,
+   "minutes": 2.6123333333333334,
+   "at": "2026-12-16T03:22:24.359Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.4878454,
+   "minutes": 2.3409666666666666,
+   "at": "2026-12-16T03:24:45.519Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -2658,12 +2713,406 @@
      26
     ]
    }
+  },
+  {
+   "id": "D98",
+   "claim": "Warped fill snapping ignores the displayed positions of other sticky panes",
+   "where": "src/layout/warp.ts:1555 (warp event forwarding)",
+   "severity": "medium",
+   "scenario": "Wrap floating with snap: 'fill' over a sticky grid in tilt, scroll until a frozen pane has moved away from its stored rectangle, and drag a free floating window over it. The scan tests the frozen pane's unscrolled rectangle. Only a pane sharing the currently filled window's frame gets an adjusted pointer. The scan sends an explicit null or a different pane ID, overriding floating's viewport-aware hit test, so the window fails to fill the pane under the pointer.",
+   "size": "function",
+   "cause": "fill target override ignores mapped sticky insets and viewport",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30,
+     31,
+     32
+    ]
+   },
+   "fix": [
+    "src/layout/warp.ts"
+   ]
+  },
+  {
+   "id": "D99",
+   "claim": "Composed tilts use the wrong pane height when placing a torn-out tab",
+   "where": "src/layout/warp.ts:1449 (warp float.place)",
+   "severity": "medium",
+   "scenario": "Tear a tab with a 100px tear height into a desktop wrapped in two active tilts. The first tilt shrinks that 100px height, so the second tilt projects the pane using its shorter intermediate height. The float inverse uses 100px to undo both tilts. For a drop above the near edge, the resulting top-left misses the drop point.",
+   "size": "design",
+   "cause": "every inverse uses the original size",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    30,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     30,
+     31,
+     32
+    ]
+   },
+   "fix": [
+    "src/layout/warp.ts"
+   ]
+  },
+  {
+   "id": "D100",
+   "claim": "A tilted seam drifts when resizing a turned pane",
+   "where": "src/layout/warp.ts:1331 (correctStripResize)",
+   "severity": "medium",
+   "scenario": "In a 400px square tilted horizontal strip, use crossAlign: 'start' and a pane with turn: 90, preferredSize 200 by 200, and a stored width of 100. The pane starts at 100px tall and grows taller as its seam moves right. The seam's projection changes depth, but the correction checks only hints.aspect. At tilt 1, a 20px drag from the first seam at x≈143 grows the pane to 135px and puts the seam at x≈161, short of the requested x≈163.",
+   "size": "function",
+   "cause": "depth-change detection ignores turned shapes",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30,
+     31,
+     32
+    ]
+   },
+   "fix": [
+    "src/layout/warp.ts"
+   ]
+  },
+  {
+   "id": "D101",
+   "claim": "Grid row seams under horizontal swell move less than the pointer",
+   "where": "src/layout/warp.ts:891 (swell invertAffordance)",
+   "severity": "medium",
+   "scenario": "Use a grid with two resizable pixel rows and horizontal swell with gain: 2. Put the pointer at the horizontal midpoint of a row seam and drag straight down. Swell doubles the seam's thickness at peak focus while leaving its center y unchanged. The inverse falls back to scaling y by the thickness ratio because the grid seam has no childId. The grid receives half the vertical travel and the seam falls behind the pointer.",
+   "size": "function",
+   "cause": "grid cross-axis seam travel inherits visual thickness scaling",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     32
+    ]
+   },
+   "fix": [
+    "src/layout/warp.ts"
+   ]
+  },
+  {
+   "id": "D102",
+   "claim": "A swelled seam can arm a hide or destroy before the pointer clears the threshold",
+   "where": "src/layout/warp.ts:224 (mapResult)",
+   "severity": "medium",
+   "scenario": "Hold the horizontal swell cursor at x=200 with reach 200 and gain 3. In a neighbor-resized strip with a first pane at x=0, width 200 and floor 100, moving its trailing seam to the floor takes 250 displayed pixels. The bury travel instead scales the 100px flat travel by the pane's average scale of 2 and reports 200px. A 255px drag reaches the floor and is counted as 55px of overshoot, arming the default 24px action when the pointer has moved only 5px past the floor.",
+   "size": "function",
+   "cause": "bury travel uses a pane's fixed affine frame for a nonlinear seam path",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    30
+   ],
+   "sources": {
+    "codex": [
+     28,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "Frozen grid columns overlap on nearer rows under tilt",
+   "where": "src/layout/warp.ts:419 (mappedSticky)",
+   "severity": "medium",
+   "scenario": "Use two 100px sticky columns over two 100px rows in a 400px-tall tilted grid, with more columns to scroll through. Under tilt 1, the first frozen cell in the far row is about 57px wide and the first frozen cell in the near row is about 67px wide. Once both columns stick, every second-column cell uses one shared inset computed from the first row, leaving about 10px of overlap in the near row.",
+   "size": "design",
+   "cause": "one transformed sticky inset is shared across rows with different perspective scales",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     31,
+     32
+    ]
+   },
+   "fix": [
+    "src/layout/warp.ts"
+   ]
+  },
+  {
+   "id": "D104",
+   "claim": "Wrapping an already warped strip skips the outer resize correction",
+   "where": "src/layout/warp.ts:1317 (correctStripResize)",
+   "severity": "medium",
+   "scenario": "Resize an aspect-shaped pane in warp(warp(stripStrategy, [bow(0.4)]), [tilt({ tilt: 1 })]) with a horizontal strip and crossAlign: 'start'. Resizing the pane changes the depth at which tilt draws its seam. The outer wrapper skips its correction because the immediate dispatch hook belongs to the inner warp, and the inner warp has no tilt to correct. The seam drifts where the equivalent single warp with both passes follows the pointer.",
+   "size": "function",
+   "cause": "resize correction requires direct strip dispatcher identity",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "Leaving a tilted fill tile moves the free window away from the grab point",
+   "where": "src/layout/warp.ts:1061 (invertEvent)",
+   "severity": "medium",
+   "scenario": "Grab the middle of a floating window that fills a 200px-tall tile and drag into an empty part of the tilted floating layout. The free window is only 40px tall. The tilt inverse uses the grabbed point's distance from the filled frame's near edge, while floating uses the same grab ratio in the smaller free frame. Those frames project at different depths, so the newly freed window's grabbed point jumps away from the pointer.",
+   "fix": [
+    "src/layout/floating.ts"
+   ],
+   "size": "design",
+   "cause": "the inverse uses the current fill size for a transition to the free size",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "A desktop corner under swell moves vertically during a horizontal resize",
+   "where": "src/layout/warp.ts:881 (swell.invertAffordance)",
+   "severity": "medium",
+   "scenario": "Use a desktop with the southeast resize handle enabled, a 100×100 window at (0, 100), and horizontal swell with gain 2, reach 100, and a stationary hover at x=50. Drag the southeast handle right while holding screen y fixed. The inverse treats the vertical delta as zero in the old pane frame, so the desktop keeps the old height. The new width moves the pane center away from x=50 and reduces the swell on its height, moving the drawn southeast handle upward away from the pointer.",
+   "size": "function",
+   "cause": "corner inverse uses the old cross-axis scale when the resize changes that scale",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "Floating an already-sized tab into a tilted desktop places it below the requested point",
+   "where": "src/layout/warp.ts:1447 (warp float.place)",
+   "severity": "medium",
+   "scenario": "Move a tab with a preferred size of 100×100 into a 400×400 tilted desktop with tilt 1 and clamp false using floatNode, passing the container size and at=(200, 150), and omitting the optional size override. The incoming tab is absent from the destination incumbents, so warp inverts its top-left as a freestanding point. The desktop then draws that corner at the depth of the 100px-tall window's bottom edge and displays it around (200, 159.6) instead of (200, 150).",
+   "fix": [
+    "src/tear.ts",
+    "src/layout-types.ts"
+   ],
+   "size": "function",
+   "cause": "the float hook lacks the incoming child's existing size on an unsized transfer",
+   "confidence": "sure",
+   "recurs": "D85",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Floating fill can select the obscured tile where tilted rows overlap",
+   "where": "src/layout/warp.ts:1568 (warp event forwarding)",
+   "severity": "medium",
+   "scenario": "Tilt the inner grid of floatingStrategy with tilt 1 and horizon 0.5 in a 400×600 viewport. Use snap 'fill', one 100px-wide column and 100px rows, and wrap the floating strategy in swell with reach 100 and lift 1. With two tiles in row order, the drawn rows overlap at (120, 185). Their depths are 0.833 and 0.667, which the React bindings both round to z-index 1, so the second tile paints over the first there. Drag a floating window through that point with hover tracking active. The outer warp's fill picker compares the fractional depths and fills the first tile under the visible second tile.",
+   "size": "line",
+   "cause": "floating fill ranks fractional depths while the renderer ranks rounded depths",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "A tilted divider can miss a hide gesture after reaching the pane floor",
+   "where": "src/layout/warp.ts:224 (mapResult)",
+   "severity": "medium",
+   "scenario": "In a 400×400 horizontal neighbor-resize strip with crossAlign 'start', overshoot 'hide', and a 20px bury threshold, give the left pane width 100 and aspect 1, and the right pane width 250 and min width 50. Under tilt 1 with vanishX=400, the seam begins at x≈228.6 and reaches the right pane's floor at x=320. Drag it right in one pointer move to x=345 and release. That is 25px past the rendered endpoint, but the reported bury travel is about 114.3px because the endpoint uses the original pane's scale. The gesture counts only about 2.1px of overshoot and fails to hide the pane.",
+   "size": "function",
+   "cause": "bury travel projects the endpoint using a fixed frame while resizing changes the frame's depth",
+   "confidence": "sure",
+   "recurs": "D72",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "A resize under swell followed by tilt inverts through a different swell field than the one drawn",
+   "where": "src/layout/warp.ts:1002 (invertPoint)",
+   "severity": "medium",
+   "scenario": "Compose a horizontal strip with x-axis swell followed by tilt. Hover over a seam above the near edge and away from the vanishing line, then drag it. Layout centers the swell field at the pointer with tilt already inverted. The resize inverse centers it at the pointer before tilt is inverted, giving a different flat delta and moving the seam by the wrong amount.",
+   "size": "line",
+   "cause": "inverse receives the pass's output-space pointer",
+   "confidence": "sure",
+   "recurs": "D35",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "Wrapping a tilted grid in another warp disables its empty-cell hit testing",
+   "where": "src/layout/warp.ts:1462 (gridRowPoint)",
+   "severity": "medium",
+   "scenario": "Use a 400×400 grid with four 100px columns and one pane in the first cell. At screen point (175, 45), warp(gridStrategy, [tilt({ tilt: 1 })]) finds column 1 of row 0. Add an inner identity wrapper with warp(warp(gridStrategy, [bow(0)]), [tilt({ tilt: 1 })]) and the same displayed grid refuses that cell. The row-frame fallback is disabled by the function identity check, and the global perspective inverse sends y=45 to roughly −12, outside the grid.",
+   "size": "function",
+   "cause": "grid detection relies on immediate cellAt function identity",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     31,
+     32
+    ]
+   },
+   "fix": [
+    "src/layout/warp.ts"
+   ]
+  },
+  {
+   "id": "D112",
+   "claim": "Swell separates a grid's row resize handle from both visible row edges",
+   "where": "src/layout/warp.ts:285 (mapResult)",
+   "severity": "medium",
+   "scenario": "Use a resizable grid with two 100px columns and two 100px tracked rows, and swell({ lift: 40, reach: 80 }) with the pointer at x=50. The row boundary is drawn at y=60 in the left column and y=100 in the right column. The row handle remains one rectangle centered at y=85 because its lift is computed at x=100. Dragging either visible boundary misses the handle.",
+   "size": "design",
+   "cause": "a row-wide handle gets one cross-axis displacement for differently displaced cells",
+   "confidence": "sure",
+   "recurs": "D65",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "Swell can move a tilted grid divider even when the pointer stays on its center",
+   "where": "src/layout/warp.ts:256 (mapResult bandAt)",
+   "severity": "medium",
+   "scenario": "Apply a horizontal swell after tilt to a tracked grid with a 20px gap. Pick up a column divider near the swell cursor and move vertically along its center. The divider is drawn by extrapolating the bordering pane's affine resize into the gap, but the drag inverts its x coordinate using the nonlinear swell map. The grid receives a point off the original divider center and can resize the column on a purely vertical move.",
+   "fix": [
+    "src/layout/warp.ts"
+   ],
+   "size": "function",
+   "cause": "split band mapping and resize inversion use different transforms",
+   "confidence": "likely",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "A lifted grid cell can make Warp reject a floating drop that requires no cell",
+   "where": "src/layout/warp.ts:1588 (composed.cellAt)",
+   "severity": "medium",
+   "scenario": "Wrap floatingStrategy(gridStrategy) with a swell that lifts grid tiles, and bring a floating source with a usable preferred size over a point that misses the drawn tile but inverts inside its old flat rect. The Warp miss guard returns undefined before calling floating's cellAt, which would return null for this source. The React drop target with required cells treats undefined as rejection and null as permission to proceed without a cell.",
+   "fix": [
+    "src/layout/warp.ts"
+   ],
+   "size": "function",
+   "cause": "geometric filtering masks the wrapped strategy's cell opt-out",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 2167,
- "reviewAt": "f49d049cc01874e1d95059edd81d09b554c37bab",
+ "reviewAt": "ae316f88796de864d9b48035b2b7a43eaeaea56a",
  "fixMoves": [
   {
    "run": 9,
@@ -2733,6 +3182,13 @@
    "after": 22,
    "from": "e36d0879375587fdb952d467adc980cd223dbcaa",
    "to": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
+   "changed": true
+  },
+  {
+   "run": 238,
+   "after": 27,
+   "from": "f49d049cc01874e1d95059edd81d09b554c37bab",
+   "to": "d7ced141b1a8a1e732c96f9a846a32e9971967ab",
    "changed": true
   }
  ],
@@ -2808,6 +3264,15 @@
    "from": "ce970170cc69d10ff499e9dd4aff738304b41268",
    "to": "e36d0879375587fdb952d467adc980cd223dbcaa",
    "changed": false
+  },
+  {
+   "id": "D85",
+   "run": null,
+   "verdict": "fixed",
+   "after": 27,
+   "from": "d7ced141b1a8a1e732c96f9a846a32e9971967ab",
+   "to": "f1db02158d80b31efab3213ac1e104e1194b4dd0",
+   "changed": false
   }
  ],
  "drifts": [
@@ -2817,6 +3282,12 @@
    "to": "f49d049cc01874e1d95059edd81d09b554c37bab",
    "kept": 0.996,
    "lost": 1
+  },
+  {
+   "after": 27,
+   "from": "f1db02158d80b31efab3213ac1e104e1194b4dd0",
+   "to": "ae316f88796de864d9b48035b2b7a43eaeaea56a",
+   "kept": 1
   }
  ]
 }
