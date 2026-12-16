@@ -80,6 +80,44 @@ test.describe('paged grid — drops', () => {
     }
   });
 
+  test('a phone inbox keeps returned cards full-sized and scrolls them inside its frame', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 760 });
+    await openStory(page, `${STORY}&mode=preview`);
+    await page.getByRole('button', { name: 'Page 2 of 2' }).click();
+    const inbox = page.getByRole('region', { name: 'Card inbox' });
+    const bounds = await settledBox(inbox);
+    const grip = card(page, 'room-2').locator('.pages-window__bar');
+    await dragMouse(page, centerOf(await settledBox(grip)), {
+      x: bounds.x + bounds.w / 2,
+      y: bounds.y + bounds.h - 12,
+    });
+    await expect.poll(() => shown(page, 'inbox')).toContain('room-2');
+    await expect.poll(() => inbox.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await grip.scrollIntoViewIfNeeded();
+    const returned = await settledBox(grip);
+    expect(returned.w).toBeGreaterThan(100);
+    expect(returned.h).toBe(24);
+    const visible = await settledBox(inbox);
+    expect(returned.y + returned.h).toBeLessThanOrEqual(visible.y + visible.h);
+    expect(returned.y + returned.h).toBeLessThan((await settledBox(board(page))).y);
+  });
+
+  test('a narrow Ladle pane stacks the zones even on a wide browser', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await openStory(page, STORY);
+    const host = page.locator('.pages-cell-drop');
+    await host.evaluate((el) => {
+      el.style.maxWidth = '540px';
+    });
+    const inbox = await settledBox(page.getByRole('region', { name: 'Card inbox' }));
+    const surface = await settledBox(board(page));
+    const bounds = await settledBox(host);
+    expect(surface.y).toBeGreaterThanOrEqual(inbox.y + inbox.h);
+    expect(surface.x + surface.w).toBeLessThanOrEqual(bounds.x + bounds.w + 1);
+  });
+
   test('a full page refuses a drop', async ({ page }) => {
     await openStory(page, STORY);
     await expect.poll(() => shown(page, 'board')).toHaveLength(6);

@@ -82,6 +82,49 @@ test('a full Playground sidebar disables adding a widget until space opens', asy
   await expect(add).toBeDisabled();
 });
 
+test('the Playground gutters leave room for the controls and Dock tools at their limits', async ({
+  page,
+}) => {
+  await openStory(page, STORY);
+  const horizontal = page.locator('[data-affordance-hit="resize-x-main-dock"]');
+  const main = page.locator('[data-node="main"]');
+  const sidebar = page.locator('[data-node="sidebar"]');
+  await horizontal.press('Home');
+  expect((await boxOf(main)).w).toBeGreaterThanOrEqual(229);
+  await expect(main.getByLabel('maxItems')).toBeVisible();
+  await horizontal.press('End');
+  expect((await boxOf(sidebar)).w).toBeGreaterThanOrEqual(169);
+  await expect(sidebar.getByLabel('maxItems')).toBeVisible();
+
+  await page.locator('[data-affordance-hit="resize-y-main"]').press('End');
+  const tools = page.locator('[data-node-container="dock"].pg-zone-inner');
+  expect((await boxOf(tools)).h).toBeGreaterThan(35);
+  await expect(tools.getByText('Tool 1', { exact: true })).toBeVisible();
+});
+
+test('a full Playground Main disables additions and leaves no unplaced panel in the snapshot', async ({
+  page,
+}) => {
+  await openStory(page, STORY);
+  const capacity = page
+    .locator('.pg-zone-controls')
+    .filter({ hasText: 'Main' })
+    .getByLabel('maxItems');
+  const add = page.getByRole('button', { name: '+ Panel → Main' });
+  await capacity.fill('2');
+  await expect(add).toBeDisabled();
+  await page.getByRole('button', { name: 'Snapshot' }).click();
+  let restored = deserialize(JSON.parse(await page.locator('.pg-snap').inputValue()));
+  expect(restored.getNode(asNodeId('panel-3'))).toBeUndefined();
+  await capacity.fill('3');
+  await add.click();
+  await expect(page.locator('[data-node="panel-3"]')).toBeVisible();
+  await expect(add).toBeDisabled();
+  await page.getByRole('button', { name: 'Snapshot' }).click();
+  restored = deserialize(JSON.parse(await page.locator('.pg-snap').inputValue()));
+  expect(restored.getNode(asNodeId('panel-4'))).toBeUndefined();
+});
+
 test('Mixed Provenance names its declared panes and removes imperative panes by creation order', async ({
   page,
 }) => {
