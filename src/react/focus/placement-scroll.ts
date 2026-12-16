@@ -13,6 +13,7 @@ export function placementScroll(slot: Element, shell: Element, layoutScroller?: 
           'offsetParent' in slot && (position === 'absolute' || position === 'fixed')
             ? (slot as HTMLElement).offsetParent
             : null;
+        if (position === 'fixed' && containingBlock === null) return scroll;
       }
       // An out-of-flow slot skips scrollers below its containing block.
       if (!containingBlock || ancestor.contains(containingBlock)) {
