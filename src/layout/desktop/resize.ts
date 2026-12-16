@@ -70,10 +70,13 @@ export function edgeRange(
     const max = Math.min(start + hi, Math.max(limit, end));
     const wanted = moveLocked && cfg.clamp ? itemWant(item) : undefined;
     const requested = horizontal ? wanted?.x : wanted?.y;
-    const band = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
-    const canReclamp = horizontal || cfg.clamp === 'all' || extent <= band;
-    const floor = requested !== undefined && requested > start && canReclamp ? extent : lo;
-    return { now: end, min: Math.min(start + floor, end), max: Math.max(max, end) };
+    // Shrinking a clamped window can otherwise move its locked leading edge.
+    const anchored = requested !== undefined && requested > start ? limit - start : 0;
+    return {
+      now: end,
+      min: Math.min(start + Math.max(lo, anchored), end),
+      max: Math.max(max, end),
+    };
   }
   const min = Math.max(end - hi, Math.min(0, start));
   let max = end - lo;

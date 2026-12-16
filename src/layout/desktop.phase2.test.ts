@@ -1807,8 +1807,8 @@ describe('desktop icon and resize projections', () => {
     ]);
     s.setLock(asNodeId('bound'), { move: true });
     const before = layoutOf(s).placements.get('bound');
-    const east = affordance(s, 'desktop-resize:e:bound');
-    const south = affordance(s, 'desktop-resize:s:bound');
+    const east = affordance(s, 'desktop:resize:e:bound');
+    const south = affordance(s, 'desktop:resize:s:bound');
     expect(east.bounds).toMatchObject({ valueMin: 400, valueMax: 400 });
     expect(south.bounds).toMatchObject({ valueMin: 300, valueMax: 300 });
     drag(s, east.id, -50, 0);
@@ -1822,11 +1822,11 @@ describe('desktop icon and resize projections', () => {
       { id: 'tiny', w: 24, h: 24, maxSize: { w: 10, h: 24 } },
     ]);
     for (const side of ['n', 's', 'w', 'e']) {
-      const { rect } = affordance(s, `desktop-resize:${side}:tiny`);
+      const { rect } = affordance(s, `desktop:resize:${side}:tiny`);
       expect(rect.w).toBeGreaterThan(0);
       expect(rect.h).toBeGreaterThan(0);
     }
-    drag(s, 'desktop-resize:e:tiny', -22, 0);
+    drag(s, 'desktop:resize:e:tiny', -22, 0);
     expect(layoutOf(s).placements.get('tiny')?.w).toBe(10);
   });
 
@@ -1855,7 +1855,7 @@ describe('desktop icon and resize projections', () => {
 
   it('mirrors a scoped corner hit edge without changing the dispatch id', () => {
     const edge: Affordance = {
-      id: 'inner:desktop-resize:nw:icon',
+      id: 'inner:desktop:resize:nw:icon',
       kind: 'resize-xy',
       rect: { x: 0, y: 0, z: 1, w: 8, h: 8 },
     };

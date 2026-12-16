@@ -5,6 +5,7 @@ import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
+import { columnStrategy } from './column.js';
 import { desktopStrategy } from './desktop/index.js';
 import { floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid/index.js';
@@ -735,16 +736,19 @@ describe('page projections', () => {
     ).toBe(true);
   });
 
-  it('queries actual shelf placements for measured assigned-page visibility', () => {
-    const strategy = pageStrategy(shelfStrategy);
-    const options = {};
-    const items = [
-      { id: 'wide', hints: { preferredSize: { w: 140, h: 40 } } },
-      { id: 'fits', hints: { preferredSize: { w: 80, h: 40 } } },
-    ];
-    const state = strategy.initialState(items, options);
-    expect(strategy.shownChildren?.({ items, options, state, container })).toEqual(['fits']);
-  });
+  it.each([columnStrategy, shelfStrategy])(
+    'queries actual $name placements for measured assigned-page visibility',
+    (inner) => {
+      const strategy = pageStrategy(inner);
+      const options = { inner: { overflowMode: 'unplaced', cols: 1 } };
+      const items = [
+        { id: 'fits', hints: { preferredSize: { w: 100, h: 100 } } },
+        { id: 'withheld', hints: { preferredSize: { w: 140, h: 100 } } },
+      ];
+      const state = strategy.initialState(items, options);
+      expect(strategy.shownChildren?.({ items, options, state, container })).toEqual(['fits']);
+    },
+  );
 
   it('counts a reorder on its origin page even when another page is active', () => {
     const strategy = pageStrategy(gridStrategy);

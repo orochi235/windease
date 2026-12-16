@@ -102,8 +102,8 @@ export function compositeSpec(
   );
   const conflicts = [
     ...flatOnly.map((key) => ({ kind: 'ignored' as const, key, when: ['inner'] })),
-    ...(inner.configConflicts ?? []).map(flatConfigConflict),
     ...nestedConfigConflicts(inner.configConflicts),
+    ...(inner.configConflicts ?? []).map(flatConfigConflict),
   ];
   const unique = new Map<string, ConfigConflict>();
   for (const conflict of conflicts) {
