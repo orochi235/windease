@@ -19,10 +19,13 @@ function projectPublishedOrder(published: Map<NodeId, Node>, id: NodeId): void {
     if (child && membership) {
       const { pinned } = membership.placement;
       if (typeof pinned === 'number' && pinned !== index) {
-        published.set(childId, {
+        const pinnedChild = {
           ...child,
           membership: { ...membership, placement: { ...membership.placement, pinned: index } },
-        });
+        };
+        const pendingOrder = withheldOrders.get(child);
+        if (pendingOrder) withheldOrders.set(pinnedChild, pendingOrder);
+        published.set(childId, pinnedChild);
       }
     }
   }
@@ -69,43 +72,43 @@ function waitsForParent(s: PublisherState, group: [NodeId, DirtyEntry][]): boole
 }
 
 /**
- * Arm one flush: on a microtask, or after `notifyMs` when the policy sets one.
- * A pending dwell wake that lands later than this window is replaced, so an
- * unrelated update keeps its own notify window.
+ * Marks in one notify window share its deadline, including writes made
+ * while a stagger wave is already scheduled.
  */
-export function schedule(s: PublisherState): void {
-  if (s.flushing > 0 && s.policy?.stagger) return;
+export function notifyDeadline(s: PublisherState, now: number): number {
   const delay = s.policy?.notifyMs;
-  if (s.scheduled) {
-    if (s.scheduled.kind !== 'dwell') return;
-    if (s.clock.now() + (delay ?? 0) >= s.scheduled.at) return;
-    cancelScheduled(s);
-  }
-  arm(s, 'notify', delay);
+  if (delay === undefined) return now;
+  if (s.notifyAt === undefined || s.notifyAt <= now) s.notifyAt = now + delay;
+  return s.notifyAt;
 }
 
-function arm(s: PublisherState, kind: ScheduledFlush['kind'], delay: number | undefined): void {
-  const scheduled: ScheduledFlush = {
-    kind,
-    at: kind === 'dwell' ? s.clock.now() + (delay ?? 0) : 0,
-    timer: null,
-  };
+export function schedule(s: PublisherState): void {
+  if (s.flushing > 0 || (s.dirty?.size === 0 && !s.globalsDirty)) return;
+  const now = s.clock.now();
+  const deadline = notifyDeadline(s, now);
+  if (s.scheduled && (s.scheduled.kind === 'stagger' || s.scheduled.at <= deadline)) return;
+  cancelScheduled(s);
+  arm(s, 'notify', deadline, s.policy?.notifyMs === undefined);
+}
+
+function arm(s: PublisherState, kind: ScheduledFlush['kind'], at: number, microtask = false): void {
+  const scheduled: ScheduledFlush = { kind, at };
   s.scheduled = scheduled;
-  // A queued microtask can't be cancelled; the identity check makes a
-  // superseded one a no-op when it lands.
   const run = () => {
     if (s.scheduled !== scheduled) return;
     s.scheduled = undefined;
     flush(s, false);
   };
-  if (kind !== 'notify') trace('throttle', `${kind}: next wave in ${delay ?? 0}ms`);
-  if (delay === undefined) queueMicrotask(run);
-  else scheduled.timer = s.clock.setTimeout(run, delay);
+  const delay = Math.max(0, at - s.clock.now());
+  if (kind !== 'notify') trace('throttle', `${kind}: next wave in ${delay}ms`);
+  if (microtask) queueMicrotask(run);
+  else scheduled.timer = { handle: s.clock.setTimeout(run, delay) };
 }
 
 export function cancelScheduled(s: PublisherState): void {
-  if (s.scheduled?.timer != null) s.clock.clearTimeout(s.scheduled.timer);
+  const scheduled = s.scheduled;
   s.scheduled = undefined;
+  if (scheduled?.timer) s.clock.clearTimeout(scheduled.timer.handle);
 }
 
 export function notify(s: PublisherState): void {
@@ -156,11 +159,14 @@ function publishWave(
     let group: [NodeId, DirtyEntry][];
     for (;;) {
       if (dirty.get(id) !== entry) continue entriesLoop;
-      group = linkedEntries(s, id, entry, dirty, full);
+      group = full ? linkedEntries(s, id, entry, dirty, true) : readyGroup(s, id, entry, dirty);
       if (
         !full &&
         (group.some(
-          ([memberId, member]) => snapshot.get(memberId) !== member || !isEligible(s, member, now),
+          ([memberId, member]) =>
+            snapshot.get(memberId) !== member ||
+            now < member.notifyAt ||
+            !isEligible(s, member, now),
         ) ||
           waitsForParent(s, group))
       ) {
@@ -173,27 +179,8 @@ function publishWave(
       emitPending(s, unannounced[1]);
     }
 
-    // Commit every member before emitting synchronous events, so a reader
-    // sees a matching parent and child order or a complete focus handoff.
-    const publishedAt = s.clock.now();
-    const affectedOrders = new Set<NodeId>();
-    const notices = group.map(([memberId, member]) => {
-      const node = s.truth.get(memberId);
-      syncPublishedRecord(published, memberId, node, affectedOrders);
-      if (!node) s.registrationOrder?.delete(memberId);
-      dirty.delete(memberId);
-      return { memberId, member, removed: node === undefined };
-    });
-    projectPublishedOrders(published, affectedOrders);
-    publishGlobals(s);
-    publishedCount += notices.length;
-    // All members published together. Announce the entire group before an
-    // observer can start a fresh episode for one of those members.
-    s.batchEpisodeEvents(() => {
-      for (const { memberId, member, removed } of notices) {
-        emitPublished(s, memberId, member, publishedAt, removed);
-      }
-    });
+    publishGroup(s, published, dirty, group);
+    publishedCount += group.length;
   }
 
   publishGlobals(s);
@@ -203,35 +190,110 @@ function publishWave(
     trace('throttle', `flush: published ${publishedCount}, still held ${dirty.size}`);
     notify(s);
   }
-  if (dirty.size > 0) scheduleNextWave(s, publishedCount >= batch);
+  if (dirty.size > 0) scheduleNextWave(s, publishedCount >= batch ? snapshot : undefined, now);
+}
+
+/** Install the whole structural or focus group before announcing any member. */
+export function publishGroup(
+  s: PublisherState,
+  published: Map<NodeId, Node>,
+  dirty: Map<NodeId, DirtyEntry>,
+  group: [NodeId, DirtyEntry][],
+): void {
+  const publishedAt = s.clock.now();
+  const affectedOrders = new Set<NodeId>();
+  const notices = group.map(([id, entry]) => {
+    const node = s.truth.get(id);
+    syncPublishedRecord(published, id, node, affectedOrders);
+    if (!node) s.registrationOrder?.delete(id);
+    dirty.delete(id);
+    return { id, entry, removed: node === undefined };
+  });
+  projectPublishedOrders(published, affectedOrders);
+  publishGlobals(s);
+  s.batchEpisodeEvents(() => {
+    for (const { id, entry, removed } of notices) emitPublished(s, id, entry, publishedAt, removed);
+  });
 }
 
 /**
- * Wake for the next stagger wave or the first group whose dwell settles.
- *
- * Never re-arm via `schedule()` here: that would wake at the notify window —
- * or on a microtask — and re-check a dwelling node over and over without
- * publishing, busy-spinning for the whole dwell.
+ * A registration's parent may belong to a group waiting in turn on this
+ * group. Publish mutually dependent groups together, preserving other
+ * parent dependencies and ordinary stagger order.
  */
-function scheduleNextWave(s: PublisherState, staggered: boolean): void {
-  if (s.scheduled || !s.dirty) return;
-  const waveMs = s.policy?.stagger?.ms;
-  if (staggered && waveMs !== undefined) {
-    arm(s, 'stagger', waveMs);
-    return;
+function readyGroup(
+  s: PublisherState,
+  id: NodeId,
+  entry: DirtyEntry,
+  dirty: ReadonlyMap<NodeId, DirtyEntry>,
+): [NodeId, DirtyEntry][] {
+  const initial = linkedEntries(s, id, entry, dirty);
+  if (!waitsForParent(s, initial)) return initial;
+  const closure = linkedEntries(s, id, entry, dirty, true);
+  const components = new Map<NodeId, NodeId>();
+  for (const [key, member] of closure) {
+    if (components.has(key)) continue;
+    for (const [related] of linkedEntries(s, key, member, dirty)) components.set(related, key);
   }
+  const dependents = new Map<NodeId, NodeId[]>();
+  for (const [key] of closure) {
+    const parent = pendingParent(s, key);
+    const parentGroup = parent === undefined ? undefined : components.get(parent);
+    const childGroup = components.get(key);
+    if (parentGroup === undefined || childGroup === undefined || parentGroup === childGroup)
+      continue;
+    const children = dependents.get(parentGroup) ?? [];
+    if (children.length === 0) dependents.set(parentGroup, children);
+    children.push(childGroup);
+  }
+  // Every group in the closure is reachable from the initial group.
+  // Walking back from it singles out the ones that also depend on it.
+  const cyclic = new Set([id]);
+  for (const component of cyclic) {
+    for (const dependent of dependents.get(component) ?? []) cyclic.add(dependent);
+  }
+  return closure.filter(([key]) => cyclic.has(components.get(key)!));
+}
+
+function scheduleNextWave(
+  s: PublisherState,
+  overflow: ReadonlyMap<NodeId, DirtyEntry> | undefined,
+  waveStarted: number,
+): void {
+  const dirty = s.dirty;
+  if (!dirty) return;
   let earliest = Infinity;
+  let hasOverflow = false;
   const checked = new Set<NodeId>();
-  for (const [id, entry] of s.dirty) {
+  for (const [id, entry] of dirty) {
     if (checked.has(id)) continue;
-    const group = linkedEntries(s, id, entry, s.dirty);
-    let due = 0;
+    const group = readyGroup(s, id, entry, dirty);
+    let due = -Infinity;
     for (const [memberId, member] of group) {
       checked.add(memberId);
-      due = Math.max(due, eligibleAt(s, member), member.since + (s.policy?.notifyMs ?? 0));
+      due = Math.max(due, eligibleAt(s, member), member.notifyAt);
     }
-    // The parent's own wake will revisit this group after its order publishes.
-    if (!waitsForParent(s, group)) earliest = Math.min(earliest, due);
+    if (waitsForParent(s, group)) continue;
+    earliest = Math.min(earliest, due);
+    if (
+      overflow &&
+      due <= waveStarted &&
+      group.every(([key, member]) => overflow.get(key) === member)
+    ) {
+      hasOverflow = true;
+    }
   }
-  if (Number.isFinite(earliest)) arm(s, 'dwell', Math.max(0, earliest - s.clock.now()));
+  if (!Number.isFinite(earliest)) return;
+  const now = s.clock.now();
+  const waveMs = s.policy?.stagger?.ms;
+  const staggered = hasOverflow && waveMs !== undefined;
+  const deadline = staggered ? Math.max(earliest, now + waveMs) : earliest;
+  if (s.scheduled && (s.scheduled.kind === 'stagger' || s.scheduled.at <= deadline)) return;
+  cancelScheduled(s);
+  arm(
+    s,
+    staggered ? 'stagger' : 'dwell',
+    deadline,
+    deadline <= now && s.policy?.notifyMs === undefined,
+  );
 }

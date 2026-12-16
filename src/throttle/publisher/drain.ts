@@ -1,20 +1,14 @@
-import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import {
-  cancelScheduled,
-  flush,
-  notify,
-  projectPublishedOrders,
-  syncPublishedRecord,
-} from './flush.js';
-import { emitPending, emitPublished, publishedRecord } from './gate.js';
-import { publishGlobals } from './globals.js';
+import { cancelScheduled, flush, notify, publishGroup } from './flush.js';
+import { emitPending, publishedRecord } from './gate.js';
+import { linkedEntries } from './globals.js';
 import { nodesOf, type PublisherState } from './state.js';
 
 /** Publish everything pending right now, bypassing every gate. */
 export function flushNow(s: PublisherState): void {
   if (s.notifying && !s.dirty?.size && !s.globalsDirty) return;
   cancelScheduled(s);
+  s.notifyAt = undefined;
   trace('throttle', `flushNow: bypassing gates for ${s.dirty?.size ?? 0} dirty node(s)`);
   flush(s, true);
 }
@@ -35,13 +29,14 @@ export function flushNow(s: PublisherState): void {
  */
 export function reset(s: PublisherState): void {
   cancelScheduled(s);
+  s.notifyAt = undefined;
 
   // Drain rather than clear: every `throttle.pending` must be balanced
   // by exactly one `throttle.published`, or a consumer tracking
   // withheld nodes leaks across a hydrate.
   //
-  // Snapshot the entries, then sync-delete-emit one at a time — the same
-  // order `flush()`'s wave loop uses, and for the same reason. A
+  // Snapshot the entries, then sync-delete-emit each linked group in turn,
+  // using the same publication rules as a normal wave. A
   // listener that re-dirties an id must either coalesce into an entry
   // still queued to drain, or start a genuinely new episode; clearing
   // the whole map upfront instead makes a re-dirtied id emit `pending`
@@ -65,29 +60,18 @@ export function reset(s: PublisherState): void {
   }
 
   const dirty = s.dirty;
-  if (dirty !== null && dirty.size > 0) {
+  const published = s.publishedNodes;
+  if (dirty && published) {
     for (const [id, entry] of [...dirty]) {
-      // A nested reset or flush may have drained the original episode.
-      if (dirty.get(id) !== entry) continue;
-      emitPending(s, entry);
-      if (dirty.get(id) !== entry) continue;
-      // The wholesale resync above already ran, so it can't see a truth
-      // mutation a listener makes for an id still queued at this point —
-      // e.g. an onPublished handler for an earlier id in this same drain
-      // that writes `truth` and re-dirties a later one. Sync this id's
-      // slot individually, the same way flush()'s wave loop does, so the
-      // published view can't go stale with nothing left pending to heal it.
-      const drainedAt = s.clock.now();
-      const node = s.truth.get(id);
-      if (s.publishedNodes) {
-        const affectedOrders = new Set<NodeId>();
-        syncPublishedRecord(s.publishedNodes, id, node, affectedOrders);
-        projectPublishedOrders(s.publishedNodes, affectedOrders);
+      while (dirty.get(id) === entry) {
+        const group = linkedEntries(s, id, entry, dirty, true);
+        const unannounced = group.find(([, member]) => !member.pendingAnnounced);
+        if (unannounced) emitPending(s, unannounced[1]);
+        else {
+          publishGroup(s, published, dirty, group);
+          break;
+        }
       }
-      dirty.delete(id);
-      if (!node) s.registrationOrder?.delete(id);
-      publishGlobals(s);
-      emitPublished(s, id, entry, drainedAt, node === undefined);
     }
   }
 

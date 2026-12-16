@@ -103,7 +103,7 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
 }
 
 function contains(r: Rect, x: number, y: number): boolean {
-  return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  return r.w > 0 && r.h > 0 && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 }
 
 /** The target claiming a hover, and the split intent it took over from an
@@ -193,9 +193,10 @@ export function candidateFor(
   target: DropTarget | undefined,
   point: Point,
 ): DropCandidate {
-  if (tearStrategyFor(world, draggingId, hit.id))
-    return { targetId: hit.id, tear: true, cursor: point };
   const resolved = hit.resolution ? hit.resolution.intent : target?.getDropIntent?.(point);
+  if (resolved?.kind !== 'reject' && tearStrategyFor(world, draggingId, hit.id)) {
+    return { targetId: hit.id, tear: true, cursor: point };
+  }
   // Resolvers can reuse their own mutable data. The candidate owns this sample.
   const intent =
     resolved?.kind === 'cell'

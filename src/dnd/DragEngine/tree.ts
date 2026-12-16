@@ -154,7 +154,14 @@ export function landingPreviewFor(
     store.getNodeTruth(dragging)?.membership?.parentId === targetId
       ? undefined
       : projectDeparture(store, dragging, targetId);
-  if (!hasPins && !order.some((id) => id !== dragging && departure?.removed.has(id)))
+  const replacement = departure?.replacement;
+  const promotesHere =
+    replacement?.group.membership?.parentId === targetId ? replacement : undefined;
+  if (
+    !hasPins &&
+    !promotesHere &&
+    !order.some((id) => id !== dragging && departure?.removed.has(id))
+  )
     return ordinary;
   const incumbents = order.filter((id) => id !== dragging);
   const asked =
@@ -163,15 +170,25 @@ export function landingPreviewFor(
   const spliced = [...incumbents];
   spliced.splice(at, 0, dragging);
   const routed = hasPins ? placeRespectingPins(spliced, dragging, at, pinnedIndexOf) : spliced;
-  const insertOrder = departure
+  const settled = departure
     ? settleInsertOrder(routed, dragging, departure.removed, pinnedIndexOf)
     : routed;
+  const insertOrder = promotesHere
+    ? settled.map((id) => (id === promotesHere.group.id ? promotesHere.survivor.id : id))
+    : settled;
   const landed = insertOrder.indexOf(dragging);
   const removed = insertOrder.length !== routed.length;
   const insertIndex =
-    landed === at && !removed
+    landed === at && !removed && !promotesHere
       ? seam
-      : seamOfOrderIndex(store, targetId, dragging, landed, removed ? insertOrder : order);
+      : seamOfOrderIndex(
+          store,
+          targetId,
+          dragging,
+          landed,
+          removed || promotesHere ? insertOrder : order,
+          promotesHere,
+        );
   if (insertIndex !== seam)
     trace('dnd', `hover ${targetId}: ${seam ?? 'append'} → ${insertIndex} (settled)`);
   const reordered =

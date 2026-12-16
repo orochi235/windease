@@ -20,8 +20,10 @@ export function dropTear(
 ): void {
   try {
     world.store.transact(() => {
-      if (!live() || !checkAccept(world, draggingId, { targetId, tear: true, cursor }) || !live())
+      if (!live() || world.dropTargets.get(targetId)?.getDropIntent?.(cursor)?.kind === 'reject') {
         return;
+      }
+      if (!checkAccept(world, draggingId, { targetId, tear: true, cursor }) || !live()) return;
       const strategy = tearStrategyFor(world, draggingId, targetId);
       const input = tearInputAt(world, draggingId, targetId, cursor);
       if (!strategy || !input) {
