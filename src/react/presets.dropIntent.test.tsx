@@ -17,6 +17,21 @@ const STRATEGIES = { strip: stripStrategy as never };
 afterEach(cleanup);
 
 describe('preset DOM contract', () => {
+  it('does not harvest panes from another store using the same parent ID', () => {
+    const makeTree = (store: Store, name: string, children?: React.ReactNode) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Zone id={asNodeId('workspace')} strategyId="strip" viewport={{ w: 200, h: 100 }}>
+            <Panel id={asNodeId(name)}>{children}</Panel>
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { container } = render(makeTree(new Store(), 'outer', makeTree(new Store(), 'nested')));
+    const outer = container.querySelector('[data-node="workspace"]')!;
+    expect(childRectsForContainer(outer).map((row) => row.id)).toEqual(['outer']);
+  });
+
   it('harvests a zone’s own panes, not its grandchildren', () => {
     const store = new Store();
     const { container } = render(
