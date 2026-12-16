@@ -13,7 +13,7 @@ interface Truth {
   readonly lifecycleSubscriptions: Map<NodeId, () => void>;
 }
 
-const truthOf = (c: StoreCore): Truth => c as Truth;
+const truthOf = (c: StoreCore): Truth => c as unknown as Truth;
 
 interface Entry {
   undo: () => void;
