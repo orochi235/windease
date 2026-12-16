@@ -207,6 +207,18 @@ test.describe('iPhone dock (fixed icon cells, spaced evenly)', () => {
     return { boxes, between, left, right };
   }
 
+  test('reorders the home screen by the icon under the pointer in the same row', async ({
+    page,
+  }) => {
+    await pick(page, 'ios-dock', 'ios-app-1');
+    const photos = await settledBox(node(page, 'ios-app-4'));
+    const mail = centerOf(await settledBox(node(page, 'ios-app-1')));
+    await dragMouse(page, mail, { x: photos.x + 4, y: photos.y + photos.h / 2 });
+    await expect
+      .poll(async () => (await order(page, 'ios-page')).slice(0, 4))
+      .toEqual(['ios-app-2', 'ios-app-3', 'ios-app-1', 'ios-app-4']);
+  });
+
   test('shows all three docked apps', async ({ page }) => {
     await pick(page, 'ios-dock', 'ios-app-1');
     await expect(unplaced(page, 'ios-dock')).toHaveText('(none)');
@@ -234,6 +246,8 @@ test.describe('iPhone dock (fixed icon cells, spaced evenly)', () => {
     await dragOnto(page, 'ios-app-1', { frame: 'ios-dock' }, 'ios-dock', 'accept');
 
     await expect.poll(() => order(page, 'ios-dock')).toContain('ios-app-1');
+    await expect(node(page, 'ios-app-1').getByText('Mail', { exact: true })).toBeVisible();
+    await expect(node(page, 'ios-dock-app-1').getByText('Phone', { exact: true })).toBeVisible();
     const ids = ['ios-dock-app-1', 'ios-dock-app-2', 'ios-dock-app-3', 'ios-app-1'];
     await expect
       .poll(async () => {

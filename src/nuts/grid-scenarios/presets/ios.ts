@@ -27,7 +27,16 @@ const IOS_CSS = `
 .xg-tile.ios-green::before { background: linear-gradient(#5fe07a, #1fb141); }
 .xg-tile.ios-blue::before { background: linear-gradient(#5ac8fa, #0a7aff); }
 .ios-dockbar { border-radius: 30px; background: rgb(255 255 255 / 30%); backdrop-filter: blur(20px); }
-.ios-dockbar .xg-tile__title { display: none; }
+.ios-dockbar .xg-tile { position: relative; }
+.ios-dockbar .xg-tile__title {
+  position: absolute;
+  inset: auto 3px 4px;
+  padding: 2px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 75%);
+  color: white;
+  text-align: center;
+}
 `;
 
 export const IOS_PRESETS: Preset[] = [

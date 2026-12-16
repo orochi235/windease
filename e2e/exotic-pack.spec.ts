@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { centerOf, openStory, settledBox } from './fixtures.js';
+import { centerOf, dragMouse, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'exotic--pack--scenarios';
 /** `preset` runs the strategy the preset names. */
@@ -242,6 +242,24 @@ test('picking another preset from the dropdown packs it', async ({ page }) => {
   await expect(
     page.locator('[data-node-container="google-keep-notes:root"] > [data-node]'),
   ).not.toHaveCount(0);
+});
+
+test('Keep targets the note in the pointed column and Reset restores the original order', async ({
+  page,
+}) => {
+  const scenario = 'google-keep-notes';
+  await open(page, scenario, 'preset');
+  const before = (await placed(page, scenario)).map((item) => item.id);
+  const third = centerOf(await settledBox(page.getByText('note 3', { exact: true })));
+  const second = await settledBox(page.getByText('note 2', { exact: true }));
+  await dragMouse(page, third, { x: second.x + second.w / 2, y: second.y + 2 });
+  await expect
+    .poll(async () => (await placed(page, scenario)).slice(0, 3).map((item) => item.id))
+    .toEqual([before[0], before[2], before[1]]);
+  await page.getByTestId('preset-reset').click();
+  await expect
+    .poll(async () => (await placed(page, scenario)).map((item) => item.id))
+    .toEqual(before);
 });
 
 test('a dragged Keep note scrolls to the later notes at the bottom edge', async ({ page }) => {

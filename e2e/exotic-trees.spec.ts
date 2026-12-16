@@ -74,6 +74,11 @@ test.describe('exotic trees', () => {
     await expect(preview).toBeFocused();
     await expect(preview).toHaveAttribute('aria-selected', 'true');
     await expect(chat).toHaveAttribute('tabindex', '-1');
+    await page.keyboard.press('Tab');
+    const panel = page.getByRole('tabpanel', { name: 'Preview' });
+    await expect(panel).toBeFocused();
+    await expect(preview).toHaveAttribute('aria-controls', (await panel.getAttribute('id'))!);
+    await preview.focus();
     await page.keyboard.press('Home');
     await expect(chat).toBeFocused();
     await expect(chat).toHaveAttribute('aria-selected', 'true');

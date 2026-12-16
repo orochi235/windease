@@ -2,7 +2,7 @@ export default { title: 'Exotic / Trees' };
 
 import type { Story } from '@ladle/react';
 import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { asNodeId, type NodeId } from '../../index.js';
+import { asNodeId, type Node, type NodeId } from '../../index.js';
 import { type Preset, presetToStore } from '../../nuts/preset.js';
 import {
   GOLDEN_PRESET,
@@ -18,6 +18,7 @@ import {
   StrategyRegistryProvider,
   useDragHandle,
   useStack,
+  useStore,
 } from '../index.js';
 import '../styles.css';
 import './exotic-trees.css';
@@ -51,6 +52,8 @@ function TreeTab({
       className="xt-tab"
       style={{ height, touchAction: 'none' }}
       data-testid={`xt-tab-${id}`}
+      id={`xt-tab-${id}`}
+      aria-controls={`xt-panel-${id}`}
       aria-selected={active}
       tabIndex={active ? 0 : -1}
       title={title}
@@ -73,7 +76,7 @@ function TabStrip({
   headerSize: number;
   tabSize: number;
 }) {
-  const { tabs, activeId, activate } = useStack(id);
+  const { tabs, activeId, activate, band } = useStack(id);
   const height = stacked ? tabSize : headerSize;
   const navigate = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -98,7 +101,7 @@ function TabStrip({
   return (
     <div
       className={stacked ? 'xt-tabs xt-tabs--stacked' : 'xt-tabs'}
-      style={{ height: stacked ? undefined : height }}
+      style={{ height: band?.h ?? (stacked ? undefined : height) }}
       role="tablist"
       aria-orientation={stacked ? 'vertical' : 'horizontal'}
     >
@@ -108,11 +111,38 @@ function TabStrip({
           id={tab.id}
           title={tab.title}
           active={tab.id === activeId}
-          height={height}
+          height={tab.bar?.h ?? (stacked ? height : (band?.h ?? height))}
           onPick={() => activate(tab.id)}
           onNavigate={(event) => navigate(index, event)}
         />
       ))}
+    </div>
+  );
+}
+
+function TreePane({ node }: { node: Node }) {
+  const store = useStore();
+  const parent = node.membership ? store.getNode(node.membership.parentId) : undefined;
+  const inStack = parent?.container?.strategyId === 'stack';
+  const share = shareLabel(node.membership?.placement?.share);
+  return (
+    <div
+      className={withMetaClass('xt-pane', node)}
+      {...(inStack
+        ? {
+            role: 'tabpanel',
+            id: `xt-panel-${node.id}`,
+            'aria-labelledby': `xt-tab-${node.id}`,
+            tabIndex: 0,
+          }
+        : {})}
+    >
+      <header className="xt-pane__title" data-testid={`xt-pane-${node.id}`} data-windease-handle>
+        {String(node.meta?.title ?? node.id)}
+      </header>
+      <p className="xt-pane__size">
+        {share === undefined ? 'no placement.share' : `placement.share ${share}`}
+      </p>
     </div>
   );
 }
@@ -126,13 +156,19 @@ const chrome: ChromeMap = {
     if (stack) {
       return (
         <div className={withMetaClass('xt-stack', node)} data-testid={`xt-group-${node.id}`}>
-          <TabStrip
-            id={node.id}
-            stacked={cfg?.tabs === 'stacked'}
-            headerSize={cfg?.headerSize ?? 20}
-            tabSize={cfg?.tabSize ?? cfg?.headerSize ?? 20}
+          <Container
+            parentId={node.id}
+            chrome={chrome}
+            className="xt-fill"
+            overlay={() => (
+              <TabStrip
+                id={node.id}
+                stacked={cfg?.tabs === 'stacked'}
+                headerSize={cfg?.headerSize ?? 20}
+                tabSize={cfg?.tabSize ?? cfg?.headerSize ?? 20}
+              />
+            )}
           />
-          <Container parentId={node.id} chrome={chrome} className="xt-fill" />
         </div>
       );
     }
@@ -146,19 +182,7 @@ const chrome: ChromeMap = {
       </div>
     );
   },
-  panel: ({ node }) => {
-    const share = shareLabel(node.membership?.placement?.share);
-    return (
-      <div className={withMetaClass('xt-pane', node)}>
-        <header className="xt-pane__title" data-testid={`xt-pane-${node.id}`} data-windease-handle>
-          {String(node.meta?.title ?? node.id)}
-        </header>
-        <p className="xt-pane__size">
-          {share === undefined ? 'no placement.share' : `placement.share ${share}`}
-        </p>
-      </div>
-    );
-  },
+  panel: ({ node }) => <TreePane node={node} />,
 };
 
 function TreeProperties({
@@ -207,14 +231,21 @@ function Tree({ preset }: { preset: Preset }) {
           </div>
           <TreeProperties preset={preset} frameRef={frameRef} savedWorkspace={savedWorkspace} />
           <div className="xt-prose">
-            <p>
-              Drag a pane into a container of another kind: a horizontal split into a vertical one,
-              or a split into a tab stack. A tab stack shows the pane it receives and fills its body
-              with it. The pane keeps the <code>placement.share</code> it was saved with, which
-              names its axis, so in a split on the other axis a share of a width is not read as a
-              height. A pane with no share for the split's axis, like one saved as a tab, gets what
-              the shares leave, or the mean share when they leave less than that.
-            </p>
+            {savedWorkspace ? (
+              <p>
+                Scroll across the saved workspace to reach the price ladders and order tickets. Drag
+                a pane by its title to reorder it within its group.
+              </p>
+            ) : (
+              <p>
+                Drag a pane into a container of another kind: a horizontal split into a vertical
+                one, or a split into a tab stack. A tab stack shows the pane it receives and fills
+                its body with it. The pane keeps the <code>placement.share</code> it was saved with,
+                which names its axis, so in a split on the other axis a share of a width is not read
+                as a height. A pane with no share for the split's axis, like one saved as a tab,
+                gets what the shares leave, or the mean share when they leave less than that.
+              </p>
+            )}
           </div>
         </DragProvider>
       </StrategyRegistryProvider>
