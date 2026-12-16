@@ -126,7 +126,14 @@ export function hitTargetAt(
 ): Hit | null {
   const under: { id: NodeId; depth: number; target: DropTarget }[] = [];
   for (const [id, target] of world.dropTargets) {
-    if (!world.store.getNodeTruth(id)?.container) continue;
+    const node = world.store.getNodeTruth(id);
+    if (
+      !node?.container ||
+      node.lifecycle.state === 'hidden' ||
+      node.lifecycle.state === 'destroyed'
+    ) {
+      continue;
+    }
     const r = target.bounds();
     if (!r || !contains(r, x, y) || !dropBranchVisible(world.store, id)) continue;
     if (shut(id, r)) continue;
