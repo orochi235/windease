@@ -1,4 +1,5 @@
 import { projectDeparture } from '../drop-departure.js';
+import type { LayoutCell } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from '../pinning.js';
 import type { Store } from '../store/index.js';
@@ -16,6 +17,8 @@ export interface ChildOrderChange {
   toOrder?: NodeId[];
   /** This insert releases the source’s fixed grid cell. Apply with the order. */
   clearsCell?: true;
+  /** The destination cell for a cross-parent cell drop. Apply with the order. */
+  cell?: LayoutCell;
 }
 
 /**
@@ -80,6 +83,7 @@ export function commitControlled(
   movedId: NodeId,
   toParentId: NodeId,
   insertIndex: number | undefined,
+  cell?: LayoutCell,
 ): boolean {
   const membership = store.getNodeTruth(movedId)?.membership;
   const fromParentId = membership?.parentId;
@@ -92,7 +96,11 @@ export function commitControlled(
     movedId,
     fromParentId,
     toParentId,
-    ...(membership?.placement.cell !== undefined ? { clearsCell: true } : {}),
+    ...(cell !== undefined
+      ? { cell: { ...cell } }
+      : membership?.placement.cell !== undefined
+        ? { clearsCell: true }
+        : {}),
   };
   const pinnedIndexOf = (id: NodeId) => store.getPinnedIndex(id);
   const departure =

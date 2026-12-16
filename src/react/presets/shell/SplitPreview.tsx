@@ -1,4 +1,5 @@
-import type { Node, NodeId } from '../../../index.js';
+import type { Affordance, ContainerLayout, Node, NodeId } from '../../../index.js';
+import { childAffordanceOwner } from '../../affordance-hit.js';
 import {
   type DropPreviewState,
   splitPreviewPane,
@@ -13,14 +14,15 @@ export function presetSplitShade(
   layout: LayoutInfo,
   hasLayoutPreview: boolean,
 ): LayoutInfo['splitShade'] {
-  const usesSource = hasLayoutPreview && state.sourceId !== undefined && drawn.has(state.sourceId);
+  const usesSource =
+    hasLayoutPreview && state.laidOut && state.sourceId !== undefined && drawn.has(state.sourceId);
   const id = splitPreviewPane(drawn, state, usesSource);
   const style = splitPreviewStyle(layout.placements, state, layout, usesSource);
   return id && style && drawn.has(id) ? { id, style } : undefined;
 }
 
-/** Allocate distinct CSS layers for rounded-depth ties in the current Store
- * order. Reserve the top of each original layer for its affordances. */
+/** Allocate distinct CSS layers for fractional depths that round to the same
+ * integer. Equal depths follow Store order. */
 export function presetPlacedPaint(
   placements: ReadonlyMap<NodeId, Rect>,
   children: readonly Node[],
@@ -57,4 +59,36 @@ export function presetPlacedPaint(
       return z + extra;
     },
   };
+}
+
+/** Hit testing a displaced preview uses the same layers as its unshifted DOM. */
+export function presetBasePaint(
+  layout: ContainerLayout,
+  children: readonly Node[],
+): ContainerLayout {
+  const paint = presetPlacedPaint(layout.placements, children);
+  const placements = new Map(
+    [...layout.placements].map(([id, rect]) => [
+      id,
+      { ...rect, z: paint?.depths.get(id) ?? Math.round(rect.z) },
+    ]),
+  );
+  return { ...layout, placements };
+}
+
+export function presetAffordances(
+  affordances: readonly Affordance[],
+  drawn: ReadonlyMap<NodeId, Rect>,
+  paint: ReturnType<typeof presetPlacedPaint>,
+  previewSourceId: NodeId | undefined,
+): Affordance[] {
+  return affordances.flatMap((a) => {
+    const owner = childAffordanceOwner(a);
+    if (owner !== undefined && (!drawn.has(owner) || owner === previewSourceId)) return [];
+    const depth =
+      owner !== undefined
+        ? (paint?.depths.get(owner) ?? drawn.get(owner)?.z)
+        : paint?.affordanceDepth(a.rect.z);
+    return [depth === undefined ? a : { ...a, rect: { ...a.rect, z: depth } }];
+  });
 }

@@ -31,6 +31,7 @@ import {
   transformedBounds,
 } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
+import { useOptionalStrategyRegistry } from '../strategies.js';
 import { DragContext } from './DragProvider.js';
 import { useCommittedOptions, useDropRegistration } from './useDropTarget.js';
 
@@ -448,7 +449,10 @@ export function useDropIntentTarget(
   opts: DropIntentTargetOptions = {},
 ): void {
   const { enabled, splitOnDrop } = opts;
-  const latest = useCommittedOptions(opts);
+  const registry = useOptionalStrategyRegistry();
+  const strategyName =
+    opts.strategyId === undefined ? undefined : registry?.get(opts.strategyId)?.name;
+  const latest = useCommittedOptions({ ...opts, strategyId: strategyName ?? opts.strategyId });
   const liveRef = useCommittedOptions(ref);
   const hasPolicy = opts.acceptPolicy !== undefined;
   const splits = splitOnDrop === true || opts.dropIntent !== undefined;

@@ -41,6 +41,8 @@ section below.
 
 - Controlled cross-parent drops include the settled destination order in
   `ChildOrderChange.toOrder`, even when only the source is controlled.
+- Controlled grid destinations receive cross-parent cell drops through their
+  order callback. Apply the optional `ChildOrderChange.cell` with the new order.
 
 - Custom drop resolvers receive `descending` for reversed screen axes. Pass it
   to `resolveDropIntent` to keep insertion seams aligned in mirrored layouts.

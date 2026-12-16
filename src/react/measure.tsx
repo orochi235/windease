@@ -13,6 +13,7 @@ const inheritedLayout: CSSProperties = {
   alignContent: 'inherit',
   justifyContent: 'inherit',
   justifyItems: 'inherit',
+  gridTemplateAreas: 'inherit',
   gridTemplateColumns: 'inherit',
   gridTemplateRows: 'inherit',
   gridTemplateAreas: 'inherit',

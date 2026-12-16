@@ -20,18 +20,7 @@ export function checkIntent(
 ): boolean {
   const { store, orderControls } = world;
   if (intent.kind === 'reject') return false;
-  if (intent.kind === 'insert') return true;
-  if (intent.kind === 'cell') {
-    // The host commits a controlled parent's order later, and that move
-    // would release the cell written here.
-    if (
-      !orderControls.has(targetId) ||
-      store.getNodeTruth(draggingId)?.membership?.parentId === targetId
-    )
-      return true;
-    traceReject(world.rejectTraces, targetId, `cell drop into a controlled parent`);
-    return false;
-  }
+  if (intent.kind === 'insert' || intent.kind === 'cell') return true;
   const ontoId = intent.ontoId as NodeId;
   if (ontoId === draggingId) {
     traceReject(world.rejectTraces, targetId, `${intent.kind} onto the dragged node`);

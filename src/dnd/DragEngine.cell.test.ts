@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   ContainerHost,
@@ -120,18 +120,16 @@ describe('DragEngine — a drop onto an empty grid cell', () => {
     host.destroy();
   });
 
-  it.each(['a', 'p'])('only allows same-parent cell drops in a controlled grid (%s)', (source) => {
+  it('does not call the order owner when a child changes cells within its grid', () => {
     const s = build();
-    const e = dropOnCell(s, source);
-    let orderChanges = 0;
-    e.registerOrderControl(BOARD, () => {
-      orderChanges++;
-    });
-    expect(e.state()?.hover?.accepted).toBe(source === 'a');
+    const e = dropOnCell(s, 'a');
+    const onOrder = vi.fn();
+    e.registerOrderControl(BOARD, onOrder);
+    expect(e.state()?.hover?.accepted).toBe(true);
     e.drop();
     expect(s.getContainerView(BOARD)?.childOrder).toEqual(['a']);
-    expect(s.getPlacement(asNodeId('a')).cell).toEqual(source === 'a' ? CELL : { col: 0, row: 0 });
-    expect(orderChanges).toBe(0);
+    expect(s.getPlacement(asNodeId('a')).cell).toEqual(CELL);
+    expect(onOrder).not.toHaveBeenCalled();
   });
 
   it('moves a child already in the grid to the cell without reordering it', () => {
@@ -163,16 +161,21 @@ describe('DragEngine — a drop onto an empty grid cell', () => {
     expect(dropOnCell(s, 'p').state()).toBeNull();
   });
 
-  it('refuses a cell drop into a parent whose order the host controls', () => {
+  it('hands an incoming cell and proposed order to the controlled destination', () => {
     const s = build();
-    const e = new DragEngine(s, { getStrategy: () => anything });
-    e.addDropTarget(BOARD, {
-      bounds: () => SQUARE,
-      getDropIntent: () => ({ kind: 'cell', cell: CELL }),
+    const p = asNodeId('p');
+    const e = dropOnCell(s, 'p');
+    const onOrder = vi.fn();
+    e.registerOrderControl(BOARD, onOrder);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(onOrder).toHaveBeenCalledExactlyOnceWith(['a', p], {
+      movedId: p,
+      fromParentId: TRAY,
+      toParentId: BOARD,
+      cell: CELL,
     });
-    e.registerOrderControl(BOARD, () => {});
-    e.tryBegin(asNodeId('p'));
-    e.updateHoverByPoint(50, 50);
-    expect(e.state()?.hover?.accepted).toBe(false);
+    expect(s.getParent(p)?.id).toBe(TRAY);
+    expect(s.getPlacement(p).cell).toBeUndefined();
   });
 });
