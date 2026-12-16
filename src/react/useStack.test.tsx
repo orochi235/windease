@@ -1,6 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { asNodeId, createNode, type NodeId, Store } from '../index.js';
+import { asNodeId, collapse, createNode, type NodeId, Store } from '../index.js';
 import { useStack } from './dnd/useStack.js';
 import { type LayoutInfo, LayoutScope } from './LayoutContext.js';
 import { Provider } from './Provider.js';
@@ -128,6 +128,35 @@ describe('useStack', () => {
 
   it('reports the zoomed tab while the stack shows it', () => {
     expect(mount(seeded({ activeId: 'a', zoom: 'b' })).current?.activeId).toBe(id('b'));
+  });
+
+  it('reports the regular active tab when the zoom target is collapsed', async () => {
+    const store = new Store({ collapsePolicy: collapse() });
+    store.registerNode(
+      createNode({
+        id: id('s1'),
+        kind: 'group',
+        container: { strategyId: 'stack', config: { activeId: 'a', zoom: 'b' } },
+      }),
+    );
+    store.registerNode(createNode({ id: id('a'), kind: 'panel', parentId: id('s1') }));
+    store.registerNode(
+      createNode({
+        id: id('b'),
+        kind: 'group',
+        parentId: id('s1'),
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.showNode(id('a'));
+    store.showNode(id('b'));
+    const seen = mount(store);
+    expect(seen.current?.activeId).toBe(id('a'));
+    await act(async () => {
+      store.registerNode(createNode({ id: id('content'), kind: 'panel', parentId: id('b') }));
+      store.showNode(id('content'));
+    });
+    expect(seen.current?.activeId).toBe(id('b'));
   });
 
   it('reports the first child when activeId names one that has left', () => {

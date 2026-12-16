@@ -35,6 +35,9 @@ section below.
 
 ### Fixed
 
+- Responsive reorder grips recalculate their touch-action box when their
+  display changes on resize.
+
 - Placed panes preserve fractional depth order. Split shades keep the paint
   position of their pane and fall back to the destination when layout preview
   cannot draw the split.
