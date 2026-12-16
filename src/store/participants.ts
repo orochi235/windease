@@ -1,5 +1,5 @@
 import type { NodeId } from '../node.js';
-import { runStoreCallback, type StoreCore } from './core.js';
+import type { StoreCore } from './core.js';
 import type { Store } from './store.js';
 import { mutate } from './transaction.js';
 
@@ -62,7 +62,7 @@ function ask(
     const strategy = host.answers(hook);
     if (!strategy || failed.has(strategy)) continue;
     try {
-      mutate(c, () => runStoreCallback(c, () => call(host)));
+      mutate(c, () => call(host));
       return;
     } catch (error) {
       failed.add(strategy);
@@ -94,7 +94,7 @@ export function raisedIn(c: StoreCore, parentId: NodeId, previousOrder: readonly
   for (const host of [...hosts]) {
     if (!hosts.has(host)) continue;
     try {
-      mutate(c, () => runStoreCallback(c, () => host.raised(previousOrder)));
+      mutate(c, () => host.raised(previousOrder));
     } catch (error) {
       report(error);
     }

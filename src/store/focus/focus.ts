@@ -4,9 +4,7 @@ import {
   shownChildren,
   type VisibilityProjection,
 } from '../../focus/strategy-visibility.js';
-import { isShownSuccessor, isWithin } from '../../focus/successor.js';
 import { observeTransitions } from '../../fsm.js';
-import type { FocusEvent } from '../../machines/focus.js';
 import type { Node, NodeId } from '../../node.js';
 import { paintOrderFor, paintRankOf } from '../../paint-rank.js';
 import { placeRespectingPins } from '../../pinning.js';
@@ -14,69 +12,60 @@ import { trace } from '../../trace.js';
 import {
   assertUnlocked,
   configKey,
-  holdPublication,
-  isDescendantOf,
+  replaceContainer,
   requireNode,
-  runStoreCallback,
   type StoreCore,
-  stageContainerReplacement,
 } from '../core.js';
 import { emitReordered } from '../events.js';
 import type { MutateOptions } from '../options.js';
 import { raisedIn } from '../participants.js';
 import { applyPlacementPatch } from '../patches.js';
 import { getPinnedIndex } from '../reads.js';
-import { markGlobalsDirty, scheduleNotify, stageDirty } from '../transaction.js';
+import { markDirty, markGlobalsDirty } from '../transaction.js';
 import { writeFocusedId, writeNode } from '../write.js';
 import { isDepartingFocus, rememberFocus } from './succession.js';
 
-export function focusNode(
-  c: StoreCore,
-  id: NodeId,
-  departure?: FocusDeparture,
-  admit?: () => boolean,
-): void {
+/** Focus `id`, raising it where a container on its path says to. `departure` is
+ *  what is leaving when focus is being handed on, which a raise must not count. */
+export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture): void {
   const target = requireNode(c, id);
   if (!target.focus) {
     throw new CapabilityMissingError(id, 'focus', 'focusNode');
   }
-  if (
-    target.lifecycle.state === 'destroyed' ||
-    isDepartingFocus(c, id) ||
-    (departure !== undefined && c.focusedId !== null) ||
-    (target.focus.state === 'focused' && c.focusedId === id)
-  ) {
+  if (!takesFocus(c, target)) return;
+  if (pendingRaises(c, id, c.focusedId !== null).length === 0) {
+    handFocusTo(c, id, target.focus);
     return;
   }
-  let raises = pendingRaises(c, id, c.focusedId !== null);
-  if (raises.length === 0 && c.focusedId !== null) {
-    // A synchronous blur listener can change the target's rank or parent.
-    if (!blurPrevious(c, id)) return;
-    raises = pendingRaises(c, id);
-  }
-  if (raises.length === 0) {
-    focusInner(c, id, departure, admit);
-    return;
-  }
+  const { focus } = target;
   c.store.transact(() => {
-    focusInner(c, id, departure, admit);
+    handFocusTo(c, id, focus);
     for (const [parentId, childId] of pendingRaises(c, id)) {
-      if (c.focusedId !== id) break;
-      if (c.nodes.get(childId)?.membership?.parentId !== parentId) continue;
-      if (childId !== id && !isDescendantOf(c, id, childId)) continue;
-      const mode = configKey(c.nodes.get(parentId)?.container?.config, 'raise');
-      if ((mode === 'focus' || mode === 'click') && !c.store.isLocked(parentId, 'arrange')) {
-        raiseIn(c, parentId, childId, departure ?? {});
-      }
+      raiseIn(c, parentId, childId, departure ?? {});
     }
   }, 'raise');
 }
 
 export function restoreFocus(c: StoreCore, id: NodeId): void {
   const target = requireNode(c, id);
-  if (!target.focus || (target.focus.state === 'focused' && c.focusedId === id)) return;
+  if (!target.focus || !takesFocus(c, target)) return;
   trace('store', `restoreFocus: ${id} (no raise)`);
-  focusInner(c, id);
+  handFocusTo(c, id, target.focus);
+}
+
+/** Whether focusing the node would change anything, and it is there to stay. */
+function takesFocus(c: StoreCore, { id, lifecycle, focus }: Node): boolean {
+  return (
+    lifecycle.state !== 'destroyed' &&
+    !isDepartingFocus(c, id) &&
+    !(focus?.state === 'focused' && c.focusedId === id)
+  );
+}
+
+function handFocusTo(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>): void {
+  if (c.focusedId !== id) blurAll(c);
+  if (focus.state === 'focused') setFocusedId(c, id);
+  else focus.send('focus');
 }
 
 /** Every `(container, child)` pair on `id`'s ancestor path whose container
@@ -162,64 +151,11 @@ function raiseIn(
   }
   const fromIndex = order.indexOf(id);
   const toIndex = next.indexOf(id);
-  holdPublication(c, () => {
-    const reportPending = stageContainerReplacement(
-      c,
-      parentId,
-      (cap) => ({ ...cap, childOrder: next }),
-      { bypass: true },
-    );
-    emitReordered(
-      c.store.events,
-      { parentId, id, fromIndex, toIndex },
-      order,
-      { raised: true },
-      () => raisedIn(c, parentId, order),
-    );
-    reportPending();
-    trace('store', `raise: ${id} in ${parentId} ${fromIndex} → ${toIndex}`);
-    scheduleNotify(c);
-  });
-}
-
-function blurPrevious(c: StoreCore, id: NodeId): boolean {
-  if (c.focusedId === null || c.focusedId === id) return true;
-  c.store.blurAll();
-  // A synchronous blur listener may have moved focus itself.
-  return c.focusedId === null;
-}
-
-function focusInner(
-  c: StoreCore,
-  id: NodeId,
-  departure?: FocusDeparture,
-  admit?: () => boolean,
-): void {
-  // Succession starts with no focus. A transaction listener can choose one first.
-  if (departure !== undefined && c.focusedId !== null) return;
-  const candidate = c.nodes.get(id);
-  if (
-    !candidate?.focus ||
-    candidate.lifecycle.state === 'destroyed' ||
-    isDepartingFocus(c, id) ||
-    !blurPrevious(c, id)
-  )
-    return;
-  if (
-    isDepartingFocus(c, id) ||
-    (departure !== undefined &&
-      (isWithin(c.store, id, departure.departing) || !isShownSuccessor(c.store, id, departure)))
-  ) {
-    return;
-  }
-  if (admit?.() === false) return;
-  // The current record may be a replacement registered during blur.
-  const target = c.nodes.get(id);
-  const focus = target?.focus;
-  if (!focus || target.lifecycle.state === 'destroyed') return;
-  if (focus.state === 'focused') setFocusedId(c, id);
-  else transitionFocus(c, focus, 'focus');
-  scheduleNotify(c);
+  replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: next }), { bypass: true });
+  emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order, { raised: true }, () =>
+    raisedIn(c, parentId, order),
+  );
+  trace('store', `raise: ${id} in ${parentId} ${fromIndex} → ${toIndex}`);
 }
 
 function setFocusedId(c: StoreCore, id: NodeId | null): void {
@@ -233,26 +169,21 @@ export function blurAll(c: StoreCore): void {
   if (c.focusedId === null) return;
   const node = c.nodes.get(c.focusedId);
   setFocusedId(c, null);
-  if (node?.focus) transitionFocus(c, node.focus, 'blur');
-  scheduleNotify(c);
-}
-
-function transitionFocus(c: StoreCore, focus: NonNullable<Node['focus']>, event: FocusEvent): void {
-  runStoreCallback(c, () => focus.send(event));
+  if (node?.focus) node.focus.send('blur');
 }
 
 /** Reconcile a raw focus transition or a newly registered, already-focused machine. */
 export function adoptFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>): void {
   if (c.focusedId === id) return;
   if (c.nodes.get(id)?.lifecycle.state === 'destroyed' || isDepartingFocus(c, id)) {
-    transitionFocus(c, focus, 'blur');
+    focus.send('blur');
     return;
   }
   const previous = c.focusedId === null ? undefined : c.nodes.get(c.focusedId)?.focus;
   writeFocusedId(c, id);
   markGlobalsDirty(c);
-  if (previous && previous !== focus) transitionFocus(c, previous, 'blur');
-  if (c.focusedId === id) rememberFocus(c, id);
+  if (previous && previous !== focus) previous.send('blur');
+  rememberFocus(c, id);
 }
 
 /** Keep the store's focus index synchronized with both its facade and raw machine sends. */
@@ -262,38 +193,9 @@ export function observeFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['
     if (live?.focus !== focus) return;
     writeNode(c, id, { ...live });
 
-    const reportPending = stageDirty(c, id, { machine: { name: 'focus', machine: focus, from } });
-    withFocusNotifications(c, () => {
-      c.focusNotifications?.push(() => {
-        if (c.nodes.get(id)?.focus !== focus) return;
-        c.store.events.emit('node.transitioned', { id, machine: 'focus', from, to });
-        reportPending();
-      });
-      if (to === 'focused') {
-        adoptFocus(c, id, focus);
-      } else if (c.focusedId === id) {
-        setFocusedId(c, null);
-      }
-    });
+    markDirty(c, id, { machine: { name: 'focus', machine: focus, from } });
+    c.store.events.emit('node.transitioned', { id, machine: 'focus', from, to });
+    if (to === 'focused') adoptFocus(c, id, focus);
+    else if (c.focusedId === id) setFocusedId(c, null);
   });
-}
-
-/** Publish a focus handoff's notifications only after the operation that owns it. */
-export function withFocusNotifications(c: StoreCore, update: () => void): void {
-  if (c.focusNotifications !== null) {
-    update();
-    return;
-  }
-  const notifications: (() => void)[] = [];
-  c.focusNotifications = notifications;
-  try {
-    update();
-  } finally {
-    try {
-      for (const notify of notifications) notify();
-    } finally {
-      c.focusNotifications = null;
-      scheduleNotify(c);
-    }
-  }
 }

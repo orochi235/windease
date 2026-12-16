@@ -1,4 +1,4 @@
-import { InvariantViolationError, LockedError, NodeNotFoundError } from '../errors.js';
+import { LockedError, NodeNotFoundError } from '../errors.js';
 import type { FocusDeparture } from '../focus/strategy-visibility.js';
 import type { SuccessorPolicy } from '../focus/successor.js';
 import type { MachineOwner } from '../fsm.js';
@@ -11,9 +11,8 @@ import type { MutateOptions } from './options.js';
 import type { Store } from './store.js';
 import {
   type DeliverySession,
-  flushNow,
+  markDirty,
   type PolicyQuestion,
-  stageDirty,
   type Transaction,
 } from './transaction.js';
 import type { PendingTurn } from './turn.js';
@@ -44,19 +43,12 @@ export interface StoreCore {
   emitter: StoreEmitter;
   /** Makes a raw `send` to a registered node's machine a mutation like any other. */
   readonly machineOwner: MachineOwner;
-  /** Keep reentrant focus notifications in transition order across machines. */
-  focusNotifications: (() => void)[] | null;
   /** Subtrees currently being removed, which cannot regain focus. */
   readonly focusDepartures: FocusDeparture[];
   coalescing: boolean;
   readonly subscribers: Set<() => void>;
   readonly publisher: Publisher;
   locksSuspended: number;
-  callbackDepth: number;
-  structuralCallbackDepth: number | null;
-  publicationHoldDepth: number;
-  /** A synchronous observer requested a flush during a structural change. */
-  pendingStructuralFlush: boolean;
   /** Turns `turnTo` registered and `tick` has not finished. Transient: never
    *  snapshotted, because a half-finished turn is not state worth restoring. */
   readonly turning: ReadonlyMap<NodeId, PendingTurn>;
@@ -85,61 +77,6 @@ export function coreOf(store: Store): StoreCore {
   return c;
 }
 
-/** Track observer calls so internal structural work can still settle a move or cascade. */
-export function runStoreCallback<T>(c: StoreCore, callback: () => T): T {
-  c.callbackDepth += 1;
-  try {
-    return callback();
-  } finally {
-    c.callbackDepth -= 1;
-  }
-}
-
-export function assertStructuralChange(c: StoreCore, operation: string): void {
-  const depth = c.structuralCallbackDepth;
-  if (depth !== null && c.callbackDepth > depth) {
-    throw new InvariantViolationError(
-      'structural-reentrancy',
-      `${operation} cannot run from a synchronous listener during a structural change; defer it to a microtask`,
-      { operation },
-    );
-  }
-}
-
-export function runStructuralChange(c: StoreCore, operation: string, change: () => void): void {
-  assertStructuralChange(c, operation);
-  const previous = c.structuralCallbackDepth;
-  c.structuralCallbackDepth = c.callbackDepth;
-  try {
-    change();
-  } finally {
-    c.structuralCallbackDepth = previous;
-    flushStructuralChanges(c);
-  }
-}
-
-/** Keep an order and its dependent placements in the same publication. */
-export function holdPublication(c: StoreCore, change: () => void): void {
-  c.publicationHoldDepth += 1;
-  try {
-    change();
-  } finally {
-    c.publicationHoldDepth -= 1;
-    flushStructuralChanges(c);
-  }
-}
-
-function flushStructuralChanges(c: StoreCore): void {
-  if (
-    c.structuralCallbackDepth === null &&
-    c.publicationHoldDepth === 0 &&
-    c.pendingStructuralFlush
-  ) {
-    c.pendingStructuralFlush = false;
-    flushNow(c);
-  }
-}
-
 export function requireNode(c: StoreCore, id: NodeId): Node {
   const node = c.nodes.get(id);
   if (!node) throw new NodeNotFoundError(id);
@@ -149,57 +86,34 @@ export function requireNode(c: StoreCore, id: NodeId): Node {
 /** Replace the node entry with a fresh object so referential subscribers
  *  re-render. Optionally transforms the node. */
 export function replaceNode(c: StoreCore, id: NodeId, fn?: (n: Node) => Node): void {
-  stageNodeReplacement(c, id, fn)();
-}
-
-export function stageNodeReplacement(c: StoreCore, id: NodeId, fn?: (n: Node) => Node): () => void {
   const prev = c.nodes.get(id);
-  if (!prev) return () => {};
-  const next = fn ? fn(prev) : { ...prev };
-  writeNode(c, id, next);
-  return stageDirty(c, id);
+  if (!prev) return;
+  writeNode(c, id, fn ? fn(prev) : { ...prev });
+  markDirty(c, id);
 }
 
 export function replaceContainer(
   c: StoreCore,
   id: NodeId,
   fn: (cap: ContainerCap) => ContainerCap,
-): void {
-  stageContainerReplacement(c, id, fn)();
-}
-
-export function stageContainerReplacement(
-  c: StoreCore,
-  id: NodeId,
-  fn: (cap: ContainerCap) => ContainerCap,
   opts?: { bypass?: boolean },
-): () => void {
+): void {
   const prev = c.nodes.get(id);
-  if (!prev?.container) return () => {};
-  const nextContainer = fn(prev.container);
-  writeNode(c, id, { ...prev, container: nextContainer });
-  return stageDirty(c, id, opts);
+  if (!prev?.container) return;
+  writeNode(c, id, { ...prev, container: fn(prev.container) });
+  markDirty(c, id, opts);
 }
 
 export function replaceMembership(
   c: StoreCore,
   id: NodeId,
   fn: (s: MembershipCap) => MembershipCap,
-): void {
-  stageMembershipReplacement(c, id, fn)();
-}
-
-export function stageMembershipReplacement(
-  c: StoreCore,
-  id: NodeId,
-  fn: (s: MembershipCap) => MembershipCap,
   opts?: { bypass?: boolean },
-): () => void {
+): void {
   const prev = c.nodes.get(id);
-  if (!prev?.membership) return () => {};
-  const nextMembership = fn(prev.membership);
-  writeNode(c, id, { ...prev, membership: nextMembership });
-  return stageDirty(c, id, opts);
+  if (!prev?.membership) return;
+  writeNode(c, id, { ...prev, membership: fn(prev.membership) });
+  markDirty(c, id, opts);
 }
 
 export function isDescendantOf(c: StoreCore, maybeDescendant: NodeId, ancestor: NodeId): boolean {

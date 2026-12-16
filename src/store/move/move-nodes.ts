@@ -1,6 +1,6 @@
 import { CycleError, InvariantViolationError } from '../../errors.js';
 import { effectiveStack } from '../../focus/strategy-visibility.js';
-import type { Node, NodeId } from '../../node.js';
+import type { NodeId } from '../../node.js';
 import { placeRunRespectingPins } from '../../pinning.js';
 import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
@@ -8,11 +8,10 @@ import {
   assertUnlocked,
   clampIndex,
   configKey,
-  holdPublication,
   isDescendantOf,
+  replaceMembership,
   requireNode,
   type StoreCore,
-  stageMembershipReplacement,
 } from '../core.js';
 import { emitAround, emitReordered } from '../events.js';
 import { effectiveStackActive } from '../fallback.js';
@@ -25,9 +24,9 @@ import { departFrom, landOn } from '../participants.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { linkChanges } from '../transaction.js';
 import { assertMoveTarget } from './move-node.js';
-import { stageChildOrder } from './order.js';
-import { fallback, settle, showArrival, stageClampedPins } from './settle.js';
-import { advanceTransit, assertMoveSource, releaseForMove } from './transit.js';
+import { writeChildOrder } from './order.js';
+import { clampPins, fallback, settle, showArrival } from './settle.js';
+import { assertMoveSource, release } from './transit.js';
 
 /** See `Store.moveNodes`. */
 export function moveNodes(
@@ -50,7 +49,6 @@ export function moveNodes(
   if (run.length === 0) return;
 
   const sourceOf = new Map<NodeId, NodeId>();
-  const sourcesByChild = new Map<NodeId, Node>();
   for (const id of run) {
     const node = requireNode(c, id);
     if (!node.membership) {
@@ -69,45 +67,29 @@ export function moveNodes(
         { id, fromParentId },
       );
     }
-    assertMoveSource(c, node);
+    assertMoveSource(node);
     sourceOf.set(id, fromParentId);
-    sourcesByChild.set(id, node);
   }
   const arrival = opts?.arrivalPlacement && { ...opts.arrivalPlacement };
-  const assertMoveLocks = () => {
-    assertUnlocked(c, toParentId, 'accept', 'moveNodes', opts);
-    for (const id of run) {
-      assertUnlocked(c, id, 'move', 'moveNodes', opts);
-      assertUnlocked(c, sourceOf.get(id) as NodeId, 'dragOut', 'moveNodes', opts);
-    }
-  };
-  const assertMoveAllowed = () => {
-    assertMoveLocks();
-    if (arrival) for (const id of run) assertPlacementPatch(c, id, arrival, opts);
-  };
-  assertMoveAllowed();
+  assertUnlocked(c, toParentId, 'accept', 'moveNodes', opts);
+  for (const id of run) {
+    assertUnlocked(c, id, 'move', 'moveNodes', opts);
+    assertUnlocked(c, sourceOf.get(id) as NodeId, 'dragOut', 'moveNodes', opts);
+  }
+  if (arrival) for (const id of run) assertPlacementPatch(c, id, arrival, opts);
 
   const sources = new Set(sourceOf.values());
   const events = c.store.events;
 
-  const move = () => {
-    assertMoveTarget(requireNode(c, toParentId));
-    assertMoveAllowed();
-    for (const source of sourcesByChild.values()) assertMoveSource(c, source);
-    const sourceIndex = (id: NodeId) =>
-      c.nodes.get(sourceOf.get(id)!)?.container?.childOrder.indexOf(id) ?? -1;
+  c.store.transact(() => {
     const releasing = run.filter((id) => sourceOf.get(id) !== toParentId);
-    if (sources.size === 1) releasing.sort((a, b) => sourceIndex(a) - sourceIndex(b));
-    const transitMachines = releasing.flatMap((id) => c.nodes.get(id)?.membership?.transit ?? []);
-    releaseForMove(c, transitMachines, () => {
-      assertMoveTarget(requireNode(c, toParentId));
-      for (const source of sourcesByChild.values()) assertMoveSource(c, source);
-      assertMoveLocks();
-    });
+    if (sources.size === 1) {
+      const order = c.nodes.get(sourceOf.get(run[0]!)!)?.container?.childOrder ?? [];
+      releasing.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    }
+    for (const id of releasing) release(c.nodes.get(id)!.membership!.transit);
     const keepsSelection = captureArrivalSelection(c, toParentId);
 
-    // A releasing observer may reorder the source. Use the slots that are
-    // actually being removed, including their order for a single-source run.
     const sourceOrders = new Map<NodeId, readonly NodeId[]>();
     for (const p of sources) sourceOrders.set(p, c.nodes.get(p)?.container?.childOrder ?? []);
     const visibleDepartures = new Set(
@@ -135,17 +117,16 @@ export function moveNodes(
     const moving = new Set(ordered);
     const crossing = ordered.filter((id) => sourceOf.get(id) !== toParentId);
     const insertAt = clampIndex(at, c.nodes.get(toParentId)?.container?.childOrder.length ?? 0);
-    const reports = [...sources]
-      .filter((p) => p !== toParentId)
-      .map((p) =>
-        stageChildOrder(
-          c,
-          p,
-          (sourceOrders.get(p) ?? []).filter((cid) => !moving.has(cid)),
-        ),
+    const from = [...sources].filter((p) => p !== toParentId);
+    for (const p of from) {
+      writeChildOrder(
+        c,
+        p,
+        (sourceOrders.get(p) ?? []).filter((cid) => !moving.has(cid)),
       );
+    }
     for (const id of crossing) {
-      reports.push(stageMembershipReplacement(c, id, (m) => ({ ...m, parentId: toParentId })));
+      replaceMembership(c, id, (m) => ({ ...m, parentId: toParentId }));
     }
     const targetOrder = c.nodes.get(toParentId)?.container?.childOrder ?? [];
     const replacement = opts?.[REPLACE_GROUP_SLOT];
@@ -158,26 +139,17 @@ export function moveNodes(
     // The group still owns its record until unsplit unregisters it. Keep it
     // after the logical order so it consumes neither an insertion slot nor a pin.
     if (vacating !== undefined) order.push(vacating);
-    reports.push(stageChildOrder(c, toParentId, order));
+    writeChildOrder(c, toParentId, order);
 
     linkChanges(c, [...ordered, ...sources, toParentId]);
-    const targetPins = stageClampedPins(
+    clampPins(
       c,
       toParentId,
       false,
       vacating !== undefined ? { id: vacating, pinned: false } : undefined,
     );
-    const sourcePins = [...sources]
-      .filter((parentId) => parentId !== toParentId)
-      .map((parentId) => stageClampedPins(c, parentId, true));
-    targetPins?.();
-    for (const report of sourcePins) report?.();
-    for (const report of reports) report();
-    for (const id of crossing) {
-      const transit = c.nodes.get(id)?.membership?.transit;
-      if (!transit) continue;
-      advanceTransit(c, transit, 'beginClaim');
-    }
+    for (const p of from) clampPins(c, p, true);
+    for (const id of crossing) c.nodes.get(id)?.membership?.transit.send('beginClaim');
 
     const landed = c.nodes.get(toParentId)?.container?.childOrder ?? [];
     const placementDependents: NodeId[] = [];
@@ -210,7 +182,7 @@ export function moveNodes(
       const toIndex = c.nodes.get(toParentId)?.container?.childOrder.indexOf(id) ?? -1;
       if (toIndex < 0) continue;
       if (from === toParentId) {
-        if (fromIndex !== toIndex && c.nodes.get(toParentId)?.container?.childOrder === order) {
+        if (fromIndex !== toIndex) {
           emitReordered(
             events,
             { parentId: toParentId, id, fromIndex, toIndex },
@@ -231,13 +203,8 @@ export function moveNodes(
       }
     }
 
-    for (const id of crossing) {
-      const transit = c.nodes.get(id)?.membership?.transit;
-      if (!transit) continue;
-      advanceTransit(c, transit, 'settle');
-    }
+    for (const id of crossing) c.nodes.get(id)?.membership?.transit.send('settle');
 
-    const from = [...sources].filter((p) => p !== toParentId);
     trace(
       'store',
       `moveNodes: ${ordered.length} → ${toParentId}@${insertAt} (from ${from.join(', ') || 'itself'})`,
@@ -270,9 +237,5 @@ export function moveNodes(
     });
     landOn(c, toParentId, arrivals, promote ? first : undefined);
     if (!promote && keepsSelection()) crossing.some((id) => showArrival(c, toParentId, id));
-  };
-  c.store.transact(() => {
-    if (sources.has(toParentId)) holdPublication(c, move);
-    else move();
   }, 'moveNodes');
 }

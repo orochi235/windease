@@ -7,15 +7,13 @@ import {
   assertUnlocked,
   clampIndex,
   isDescendantOf,
+  replaceMembership,
   requireNode,
   type StoreCore,
-  stageMembershipReplacement,
 } from '../core.js';
 import { emitAround } from '../events.js';
 import {
-  ADMIT_MOVE,
   APPLY_DOCK_METADATA,
-  ASSERT_MOVE_DESTINATION,
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   STACK_ARRIVAL,
@@ -24,10 +22,10 @@ import {
 import { departFrom, landOn } from '../participants.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { linkChanges } from '../transaction.js';
-import { stageChildOrder } from './order.js';
+import { writeChildOrder } from './order.js';
 import { reorderInParent } from './reorder.js';
-import { fallback, settle, showArrival, stageClampedPins } from './settle.js';
-import { advanceTransit, assertMoveSource, releaseForMove } from './transit.js';
+import { clampPins, fallback, settle, showArrival } from './settle.js';
+import { assertMoveSource, release } from './transit.js';
 
 export function moveNode(
   c: StoreCore,
@@ -38,8 +36,7 @@ export function moveNode(
 ): void {
   const membership = c.nodes.get(id)?.membership;
   const from = membership?.parentId;
-  // A move listener can enable coalescing before settle, so bracket every
-  // transfer. The resulting cleanup belongs to the same history step.
+  // What a transfer cleans up behind it belongs to the same history step.
   if (membership && (from !== newParentId || (opts?.clearCell && 'cell' in membership.placement))) {
     c.store.transact(() => moveOne(c, id, newParentId, at, opts), 'moveNode');
     return;
@@ -54,14 +51,13 @@ function moveOne(
   at: number | undefined,
   opts: WrapperMoveOptions | undefined,
 ): void {
-  if (opts?.[ADMIT_MOVE]?.() === false) return;
   const node = requireNode(c, id);
   if (!node.membership) {
     throw new InvariantViolationError('move-unparented', `cannot move unparented node ${id}`, {
       id,
     });
   }
-  assertMoveSource(c, node);
+  assertMoveSource(node);
   assertMoveUnlocked(c, id, node.membership.parentId, newParentId, 'moveNode', opts);
   const newParent = requireNode(c, newParentId);
   if (id === newParentId || isDescendantOf(c, newParentId, id)) {
@@ -91,58 +87,33 @@ function moveOne(
     }
     return;
   }
-  const events = c.store.events;
-
-  const transit = node.membership.transit;
-  releaseForMove(c, [transit], () => {
-    assertMoveTarget(requireNode(c, newParentId), id);
-    opts?.[ASSERT_MOVE_DESTINATION]?.();
-    assertMoveSource(c, node);
-    assertMoveUnlocked(c, id, fromParentId, newParentId, 'moveNode', opts);
-  });
+  const { transit, placement } = node.membership;
+  release(transit);
   const keepsSelection = captureArrivalSelection(c, newParentId);
-
-  const sourceOrder = c.nodes.get(fromParentId)?.container?.childOrder ?? fromContainer.childOrder;
+  const sourceOrder = fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
-  const released = c.nodes.get(id);
-  const wasVisible = released?.lifecycle.state === 'visible';
-  const carriedCell = released?.membership?.placement.cell;
-  // Remove from old parent
-  const reportSource = stageChildOrder(
+  const wasVisible = node.lifecycle.state === 'visible';
+  writeChildOrder(
     c,
     fromParentId,
     sourceOrder.filter((cid) => cid !== id),
   );
-
-  // Complete both parent links before a claiming observer reads the tree.
-  const reportMember = stageMembershipReplacement(c, id, (s) => ({ ...s, parentId: newParentId }));
-  const spliced = [...(c.nodes.get(newParentId)?.container?.childOrder ?? [])];
+  replaceMembership(c, id, (s) => ({ ...s, parentId: newParentId }));
+  const spliced = [...(newParent.container?.childOrder ?? [])];
   const insertIndex = clampIndex(at, spliced.length);
   spliced.splice(insertIndex, 0, id);
-  const order = placeRespectingPins(spliced, id, insertIndex, c.pinnedIndexOf);
-  const reportTarget = stageChildOrder(c, newParentId, order);
+  writeChildOrder(c, newParentId, placeRespectingPins(spliced, id, insertIndex, c.pinnedIndexOf));
   linkChanges(c, [id, fromParentId, newParentId]);
-  const reportTargetPins = stageClampedPins(c, newParentId);
-  const reportSourcePins = stageClampedPins(c, fromParentId, true);
-  reportTargetPins?.();
-  reportSourcePins?.();
-  reportSource();
-  reportMember();
-  reportTarget();
+  clampPins(c, newParentId);
+  clampPins(c, fromParentId, true);
+  transit.send('beginClaim');
 
-  advanceTransit(c, transit, 'beginClaim');
-
-  if (
-    !(arrival && 'cell' in arrival) &&
-    c.nodes.get(id)?.membership?.placement.cell === carriedCell
-  ) {
-    releaseCell(c, id);
-  }
+  if ('cell' in placement && !(arrival && 'cell' in arrival)) releaseCell(c, id);
   if (arrival) applyPlacementPatch(c, id, arrival);
   opts?.[APPLY_DOCK_METADATA]?.(id);
 
   const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
-  emitAround(events, () => departFrom(c, fromParentId, id), 'node.moved', {
+  emitAround(c.store.events, () => departFrom(c, fromParentId, id), 'node.moved', {
     id,
     fromParentId,
     toParentId: newParentId,
@@ -150,8 +121,7 @@ function moveOne(
     toIndex,
   });
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
-
-  advanceTransit(c, transit, 'settle');
+  transit.send('settle');
 
   fallback(c, fromParentId, id, sourceOrder, 'moved', wasVisible);
   settle(c, {

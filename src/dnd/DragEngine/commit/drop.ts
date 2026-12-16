@@ -1,7 +1,7 @@
 import type { NodeId } from '../../../node.js';
 import type { Store } from '../../../store/index.js';
-import { ADMIT_MOVE, STACK_ARRIVAL, type WrapperMoveOptions } from '../../../store/options.js';
-import { stackDestinationGuard } from '../../../store/wrap.js';
+import { STACK_ARRIVAL, type WrapperMoveOptions } from '../../../store/options.js';
+import { assertStackKept } from '../../../store/wrap.js';
 import { dockNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { commitControlled } from '../../controlledOrder.js';
@@ -59,23 +59,17 @@ export function commitDrop(
     const newStack = wraps(world, hover.intent);
     const from = dockingFromFor(world, draggingId, parent, newStack);
     if (!newStack) {
+      if (!admit()) {
+        trace('dnd', 'drop refused at commit');
+        return;
+      }
       try {
-        const assertDestination = stackDestinationGuard(store, draggingId, ontoId, parent);
-        assertDestination();
+        assertStackKept(store, draggingId, ontoId, parent);
+        const arrival: WrapperMoveOptions = { [STACK_ARRIVAL]: true };
         store.transact(
           () => {
-            if (!admit()) {
-              trace('dnd', 'drop refused at commit');
-              return;
-            }
-            assertDestination();
-            const currentFrom = dockingFromFor(world, draggingId, parent);
-            if (currentFrom) {
-              const arrival: WrapperMoveOptions = { [STACK_ARRIVAL]: true };
-              dockNode(store, draggingId, parent, { from: currentFrom }, arrival);
-            } else {
-              store.stackNodes(draggingId, ontoId, { id: parent });
-            }
+            if (from) dockNode(store, draggingId, parent, { from }, arrival);
+            else store.stackNodes(draggingId, ontoId, { id: parent });
           },
           from ? 'dockStack' : 'stackDrop',
         );
@@ -85,15 +79,8 @@ export function commitDrop(
       return;
     }
     wrapperId = world.readWrapperId?.('stack') ?? makers.makeStackId();
-    dropStack(
-      store,
-      draggingId,
-      ontoId,
-      wrapperId,
-      world.newStackConfig,
-      () => dockingFromFor(world, draggingId, parent, true),
-      admit,
-    );
+    if (!admit()) return;
+    dropStack(store, draggingId, ontoId, wrapperId, world.newStackConfig, from);
     return;
   }
   if (hover.intent?.kind === 'split') {
@@ -110,7 +97,7 @@ export function commitDrop(
       id: wrapperId,
       wrapId: () => makers.makeStackId(),
       splitConfig: makers.splitConfig,
-      from: () => splitDockingFrom(world, draggingId, parent),
+      from: splitDockingFrom(world, draggingId, parent),
       admit,
     });
     return;
@@ -123,12 +110,13 @@ export function commitDrop(
       if (store.getNodeTruth(draggingId)?.membership?.parentId === targetId) {
         store.patchPlacement(draggingId, { cell });
       } else {
-        if (lookupControl(targetId)) {
-          if (!admit()) return;
-          if (commitControlled(store, lookupControl, draggingId, targetId, undefined, cell)) return;
-        }
-        const move: WrapperMoveOptions = { arrivalPlacement: { cell }, [ADMIT_MOVE]: admit };
-        store.moveNode(draggingId, targetId, undefined, move);
+        if (!admit()) return;
+        if (
+          lookupControl(targetId) &&
+          commitControlled(store, lookupControl, draggingId, targetId, undefined, cell)
+        )
+          return;
+        store.moveNode(draggingId, targetId, undefined, { arrivalPlacement: { cell } });
       }
       trace('dnd', `drop: ${draggingId} → ${targetId} cell ${cell.col},${cell.row}`);
     } catch (err) {
@@ -153,25 +141,17 @@ export function commitDrop(
       );
       return;
     }
-    const insert = () => {
-      if (!admit()) return;
-      const index = orderIndexFor(world, draggingId, target, hover.asked);
-      const from = dockingFromFor(world, draggingId, target);
-      if (from) {
-        if (controlled(store.getNodeTruth(draggingId)?.membership?.parentId)) return;
-        dockNode(store, draggingId, target, {
-          ...(index !== undefined ? { at: index } : {}),
-          from,
-        });
-        return;
-      }
-      if (commitControlled(store, lookupControl, draggingId, target, index)) return;
-      const move: WrapperMoveOptions = { clearCell: true };
-      store.moveNode(draggingId, target, index, move);
-      trace('dnd', `drop: ${draggingId} → ${target}@${index ?? 'append'}`);
-    };
-    if (initialSource === target) insert();
-    else store.transact(insert, initialDock ? 'dockNode' : 'moveNode');
+    if (!admit()) return;
+    const index = orderIndexFor(world, draggingId, target, hover.asked);
+    if (initialDock) {
+      dockNode(store, draggingId, target, {
+        ...(index !== undefined ? { at: index } : {}),
+        from: initialDock,
+      });
+      return;
+    }
+    store.moveNode(draggingId, target, index, { clearCell: true });
+    trace('dnd', `drop: ${draggingId} → ${target}@${index ?? 'append'}`);
   } catch (err) {
     trace('dnd', `drop failed: ${(err as Error).message}`);
   }

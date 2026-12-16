@@ -7,7 +7,7 @@ import type {
   ThrottlePublishedPayload,
 } from '../throttle/index.js';
 import { openChannel, type StoreChange } from './changes.js';
-import { runStoreCallback, type StoreCore } from './core.js';
+import type { StoreCore } from './core.js';
 import { afterCommit, holdDelivery, MACHINE, type Transaction } from './transaction.js';
 
 /**
@@ -263,7 +263,7 @@ export class StoreEmitter extends TypedEmitter<StoreEvents> {
     const [name, payload] = args;
     if (this.#taps) for (const tap of this.#taps) tap(name, payload);
     const c = this.#core;
-    if (this.hears(name)) runStoreCallback(c, () => super.emit<K>(...args));
+    if (this.hears(name)) super.emit<K>(...args);
     if (c.changes.watched) c.changes.settled({ name, payload } as StoreChange);
   }
 }

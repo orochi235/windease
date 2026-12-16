@@ -3,15 +3,13 @@ import { effectiveStack } from '../../focus/strategy-visibility.js';
 import type { NodeId } from '../../node.js';
 import { preservePinsAfterRemoval } from '../../pinning.js';
 import { trace } from '../../trace.js';
-import { selectStackFallback, stageArrival } from '../container.js';
+import { selectArrival, selectStackFallback } from '../container.js';
 import { configKey, isDescendantOf, type StoreCore } from '../core.js';
 import { effectiveStackActive, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus } from '../focus/succession.js';
-import { stagePins } from '../pins.js';
+import { changePins } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
-import { scheduleNotify } from '../transaction.js';
-import { emitOrderChanges, stageChildOrder } from './order.js';
-import { isUnavailableMoveTarget } from './transit.js';
+import { emitOrderChanges, writeChildOrder } from './order.js';
 
 /**
  * Repair what a structural change disturbed, once, after the last node has
@@ -66,7 +64,6 @@ export function settle(
   ) {
     rememberFocus(c, focused);
   }
-  scheduleNotify(c);
 }
 
 /**
@@ -117,11 +114,8 @@ export function coalesceParent(
   try {
     c.store.unsplit(parentId);
   } catch (e) {
-    if (!(e instanceof LockedError) && !isUnavailableMoveTarget(c, grandparent.id, e)) throw e;
-    trace(
-      'store',
-      `autoUnsplit: ${parentId} refused (${e instanceof LockedError ? e.axis : e.code})`,
-    );
+    if (!(e instanceof LockedError)) throw e;
+    trace('store', `autoUnsplit: ${parentId} refused (${e.axis})`);
   } finally {
     c.coalescing = false;
   }
@@ -136,7 +130,6 @@ function prune(
   afterPrune?: (parent: NodeId) => void,
 ): void {
   c.store.transact(() => {
-    if (c.nodes.get(id)?.lock?.destroy) return;
     c.coalescing = true;
     try {
       c.store.unregisterNode(id);
@@ -161,28 +154,16 @@ export function clampPins(
   preserveSlots = false,
   replacement?: { id: NodeId; pinned: boolean },
 ): void {
-  stageClampedPins(c, parentId, preserveSlots, replacement)?.();
-}
-
-export function stageClampedPins(
-  c: StoreCore,
-  parentId: NodeId,
-  preserveSlots = false,
-  replacement?: { id: NodeId; pinned: boolean },
-): (() => void) | undefined {
-  const parent = c.nodes.get(parentId);
-  if (!parent?.container) return;
-  const { allowsPinning, childOrder } = parent.container;
-  let order = childOrder;
-  let reportPending: (() => void) | undefined;
-  if (allowsPinning && preserveSlots) {
-    const next = preservePinsAfterRemoval(childOrder, (id) => getPinnedIndex(c, id));
-    if (next.some((id, index) => id !== childOrder[index])) {
-      order = next;
-      reportPending = stageChildOrder(c, parentId, next);
-    }
-  }
-  const reportPins = stagePins(
+  const container = c.nodes.get(parentId)?.container;
+  if (!container) return;
+  const { allowsPinning, childOrder } = container;
+  const order =
+    allowsPinning && preserveSlots
+      ? preservePinsAfterRemoval(childOrder, (id) => getPinnedIndex(c, id))
+      : childOrder;
+  const reordered = order.some((id, index) => id !== childOrder[index]);
+  if (reordered) writeChildOrder(c, parentId, order);
+  changePins(
     c,
     parentId,
     order.map((id, index) => {
@@ -190,12 +171,7 @@ export function stageClampedPins(
       return { id, to: allowsPinning && pinned ? index : null };
     }),
   );
-  if (!reportPins && !reportPending) return;
-  return () => {
-    reportPins?.();
-    if (order !== childOrder) emitOrderChanges(c, parentId, childOrder, order);
-    reportPending?.();
-  };
+  if (reordered) emitOrderChanges(c, parentId, childOrder, order);
 }
 
 /**
@@ -258,8 +234,5 @@ export function showArrival(
   how: 'moved' | 'registered' = 'moved',
   stacked = false,
 ): boolean {
-  const report = stageArrival(c, parentId, id, how, stacked);
-  if (!report) return false;
-  report();
-  return true;
+  return selectArrival(c, parentId, id, how, stacked);
 }

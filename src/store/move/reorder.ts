@@ -2,24 +2,18 @@ import { InvariantViolationError } from '../../errors.js';
 import type { NodeId } from '../../node.js';
 import { placeRespectingPins } from '../../pinning.js';
 import { trace } from '../../trace.js';
-import {
-  assertUnlocked,
-  clampIndex,
-  holdPublication,
-  requireNode,
-  type StoreCore,
-} from '../core.js';
+import { assertUnlocked, clampIndex, requireNode, type StoreCore } from '../core.js';
 import { emitReordered } from '../events.js';
 import type { MoveOptions, MutateOptions } from '../options.js';
-import { assertPlacementPatch, stagePlacementPatch } from '../patches.js';
-import { stagePins } from '../pins.js';
+import { applyPlacementPatch, assertPlacementPatch } from '../patches.js';
+import { changePins } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
-import { linkChanges, scheduleNotify } from '../transaction.js';
-import { emitOrderChanges, stageChildOrder } from './order.js';
+import { linkChanges } from '../transaction.js';
+import { emitOrderChanges, writeChildOrder } from './order.js';
 import { clampPins } from './settle.js';
 
 interface ReorderOptions extends MoveOptions {
-  /** A first pin claims its resolved slot before observers see the reorder. */
+  /** Pin it at its resolved slot. */
   pinOnReorder?: boolean;
 }
 
@@ -29,16 +23,6 @@ export function reorderInParent(
   at: number,
   opts?: ReorderOptions,
   preserveCell = false,
-): void {
-  holdPublication(c, () => applyReorder(c, id, at, opts, preserveCell));
-}
-
-function applyReorder(
-  c: StoreCore,
-  id: NodeId,
-  at: number,
-  opts: ReorderOptions | undefined,
-  preserveCell: boolean,
 ): void {
   const node = requireNode(c, id);
   if (!node.membership) {
@@ -75,46 +59,25 @@ function applyReorder(
   const changedOrder = next.some((child, index) => child !== previous[index]);
   const order = changedOrder ? next : previous;
   const finalIndex = order.indexOf(id);
-  const reportOrder = changedOrder ? stageChildOrder(c, parentId, next) : undefined;
-  const reportPin =
-    opts?.pinOnReorder || pinned ? stagePins(c, parentId, [{ id, to: finalIndex }]) : undefined;
+  if (changedOrder) writeChildOrder(c, parentId, next);
+  const changedPin =
+    (opts?.pinOnReorder || pinned) && changePins(c, parentId, [{ id, to: finalIndex }]);
   const clearCell =
     !preserveCell &&
     (opts?.clearCell || finalIndex !== fromIndex) &&
     !(arrival && 'cell' in arrival);
   const placement = clearCell ? { ...arrival, cell: undefined } : arrival;
-  const reportPlacement = placement && stagePlacementPatch(c, id, placement);
-  if (reportPlacement && (reportPin || reportOrder)) {
+  if (placement && applyPlacementPatch(c, id, placement) && (changedPin || changedOrder)) {
     linkChanges(c, [id, parentId]);
   }
-  reportPin?.();
-  reportOrder?.();
-  reportPlacement?.();
-
-  const current = c.nodes.get(id);
-  if (
-    finalIndex !== fromIndex &&
-    current?.lifecycle === node.lifecycle &&
-    current.membership?.parentId === parentId &&
-    c.nodes.get(parentId)?.container?.childOrder === order
-  ) {
+  if (finalIndex !== fromIndex) {
     emitReordered(c.store.events, { parentId, id, fromIndex, toIndex: finalIndex }, previous, {
       previousPlacements: new Map([[id, node.membership.placement]]),
     });
   }
-  if (reportPin || reportOrder) scheduleNotify(c);
 }
 
 export function setChildOrder(
-  c: StoreCore,
-  parentId: NodeId,
-  orderedIds: readonly NodeId[],
-  opts?: MutateOptions,
-): void {
-  holdPublication(c, () => applyChildOrder(c, parentId, orderedIds, opts));
-}
-
-function applyChildOrder(
   c: StoreCore,
   parentId: NodeId,
   orderedIds: readonly NodeId[],
@@ -167,10 +130,8 @@ function applyChildOrder(
   if (same) return;
 
   const order = [...orderedIds];
-  const reportPending = stageChildOrder(c, parentId, order);
+  writeChildOrder(c, parentId, order);
   clampPins(c, parentId);
-  reportPending();
   emitOrderChanges(c, parentId, current, order);
   trace('store', `setChildOrder: ${parentId} → [${orderedIds.join(', ')}]`);
-  scheduleNotify(c);
 }

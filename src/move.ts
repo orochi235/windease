@@ -15,7 +15,6 @@ import type { LayoutStrategy } from './layout-types.js';
 import type { NodeId } from './node.js';
 import { placeRespectingPins } from './pinning.js';
 import type { Store } from './store/index.js';
-import { ADMIT_MOVE, type WrapperMoveOptions } from './store/options.js';
 import { trace } from './trace.js';
 
 /** Where a directional move would land, resolved but not yet performed. */
@@ -253,7 +252,7 @@ export function applyMove(
   };
   const policy = (at: number) => admitsMove(store, plan.id, plan.parentId, at, acceptance);
   if (plan.kind === 'reorder') {
-    const valid = () => {
+    const movable = () => {
       const order = store.getNodeTruth(plan.parentId)?.container?.childOrder;
       const target = plan.target ?? plan.occupant;
       return (
@@ -270,15 +269,13 @@ export function applyMove(
         allowsMoveBetween(store, plan.parentId, plan.parentId)
       );
     };
-    const admit = () => valid() && policy(plan.at) && valid();
-    if (!admit()) return;
+    if (!movable() || !policy(plan.at)) return;
     if (
       orderControlFor &&
       commitControlled(store, orderControlFor, plan.id, plan.parentId, plan.at)
     )
       return;
-    const move: WrapperMoveOptions = { [ADMIT_MOVE]: admit, clearCell: true };
-    store.moveNode(plan.id, plan.parentId, plan.at, move);
+    store.moveNode(plan.id, plan.parentId, plan.at, { clearCell: true });
     return;
   }
   const insertionSlot = () => {
@@ -303,15 +300,8 @@ export function applyMove(
   if (!canTransfer()) return;
   const at = insertionSlot();
   if (at === undefined) return;
-  const admit = () =>
-    canTransfer() &&
-    insertionSlot() === at &&
-    policy(at) &&
-    canTransfer() &&
-    insertionSlot() === at;
-  if (!admit()) return;
+  if (!policy(at)) return;
   if (orderControlFor && commitControlled(store, orderControlFor, plan.id, plan.parentId, at))
     return;
-  const move: WrapperMoveOptions = { [ADMIT_MOVE]: admit };
-  store.moveNode(plan.id, plan.parentId, at, move);
+  store.moveNode(plan.id, plan.parentId, at);
 }

@@ -302,20 +302,20 @@ export interface DirtyOptions {
   readonly machine?: MachineMark;
 }
 
-/** Mark `id` for publication. Returns the report its throttling episode owes. */
-export function stageDirty(c: StoreCore, id: NodeId, opts?: DirtyOptions): () => void {
+/** Mark `id` for publication. */
+export function markDirty(c: StoreCore, id: NodeId, opts?: DirtyOptions): void {
   const tx = c.transaction;
   if (c.publisher.passthrough) {
     if (tx) tx.touched = true;
     else c.publisher.schedule();
-    return nothing;
+    return;
   }
   if (!tx) {
-    const bypass = opts?.bypass ?? false;
-    return c.publisher.stageDirty(
-      id,
-      opts?.machine ? { bypass, machine: opts.machine.name } : { bypass },
-    );
+    c.publisher.markDirty(id, {
+      bypass: opts?.bypass ?? false,
+      ...(opts?.machine ? { machine: opts.machine.name } : {}),
+    });
+    return;
   }
   tx.touched = true;
   tx.dirty ??= new Map();
@@ -325,13 +325,13 @@ export function stageDirty(c: StoreCore, id: NodeId, opts?: DirtyOptions): () =>
   const machines = prior?.machines ?? [];
   const known = !added || machines.some(({ machine }) => machine === added.machine);
   const bypass = (prior?.bypass ?? false) || (opts?.bypass ?? false);
-  if (prior && known && bypass === prior.bypass) return nothing;
+  if (prior && known && bypass === prior.bypass) return;
   c.journal.note(c.publisher, id, () => {
     if (prior) dirty.set(id, prior);
     else dirty.delete(id);
   });
   dirty.set(id, { bypass, machines: known ? machines : [...machines, added] });
-  return nothing;
+  return;
 }
 
 /** Report a finished write to `id` that cannot fail, sparing it a transaction of its own. */
@@ -340,9 +340,10 @@ export function reportWrite<K extends keyof StoreEvents>(
   id: NodeId,
   ...event: EventEmission<StoreEvents, K>
 ): void {
-  const reportPending = stageDirty(c, id);
+  const alone = !c.transaction && !c.publisher.passthrough;
+  const reportPending = alone ? c.publisher.stageDirty(id) : markDirty(c, id);
   c.store.events.emit<K>(...event);
-  reportPending();
+  reportPending?.();
 }
 
 /** Publish these records together. */
@@ -355,22 +356,15 @@ export function linkChanges(c: StoreCore, ids: readonly NodeId[]): void {
   } else c.publisher.joinStructuralChanges(ids);
 }
 
-/** Link a registration with the parent whose order now names it. */
-export function stageRegistration(
-  c: StoreCore,
-  id: NodeId,
-  parentId: NodeId | undefined,
-): () => void {
+/** Mark a registration, linked with the parent whose order now names it. */
+export function markRegistered(c: StoreCore, id: NodeId, parentId: NodeId | undefined): void {
+  markDirty(c, id, { bypass: true });
+  if (parentId === undefined) markGlobalsDirty(c);
+  else markDirty(c, parentId, { bypass: true });
   const tx = c.transaction;
-  if (!tx) return c.publisher.stageRegistration(id, parentId);
-  stageDirty(c, id, { bypass: true });
-  if (parentId === undefined) tx.globals = true;
-  else stageDirty(c, parentId, { bypass: true });
-  if (!c.publisher.passthrough) {
-    tx.links ??= [];
-    tx.links.push({ ids: parentId === undefined ? [id] : [id, parentId], registers: id });
-  }
-  return nothing;
+  if (!tx || c.publisher.passthrough) return;
+  tx.links ??= [];
+  tx.links.push({ ids: parentId === undefined ? [id] : [id, parentId], registers: id });
 }
 
 export function markGlobalsDirty(c: StoreCore): void {
@@ -381,11 +375,6 @@ export function markGlobalsDirty(c: StoreCore): void {
   }
   tx.touched = true;
   tx.globals = true;
-}
-
-export function scheduleNotify(c: StoreCore): void {
-  if (c.transaction) c.transaction.touched = true;
-  else c.publisher.schedule();
 }
 
 export function flushNow(c: StoreCore): void {

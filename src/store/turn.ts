@@ -2,7 +2,7 @@ import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { requireNode, type StoreCore } from './core.js';
 import type { Ease, TurnOptions } from './options.js';
-import { askPolicy, assertMayChange, mutate, reportWrite, stageDirty } from './transaction.js';
+import { askPolicy, assertMayChange, markDirty, mutate, reportWrite } from './transaction.js';
 import { advanceTurn, writeNode, writeTurn } from './write.js';
 
 /** A running turn. Only `advanceTurn` moves it on. */
@@ -104,7 +104,7 @@ function commitTurn(
   const commit = () => {
     writeTurn(c, id, undefined);
     const changed = angle !== undefined && setTurnAngle(c, id, angle);
-    if (changed) stageDirty(c, id);
+    if (changed) markDirty(c, id);
     if (committed !== angle) {
       c.store.events.emit('node.hintsChanged', {
         id,

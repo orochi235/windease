@@ -16,8 +16,8 @@ import { validateSnapshot } from './validate.js';
  *   node is discarded and replaced with the snapshot's contents — and
  *   returns nothing. This is the form history/undo use: it reuses the
  *   caller's `Store` instance (and its throttle policy, subscribers, and
- *   identity) rather than swapping in a new one. In-place registration listeners
- *   can reject a restored parent, in which case its remaining children are skipped.
+ *   identity) rather than swapping in a new one. Listeners hear of it once the
+ *   whole snapshot is in place, and one that fails leaves the store as it was.
  *
  * @group Snapshots
  */
@@ -54,12 +54,11 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
       });
     }
 
-    const registered = registerSnapshotTree(store, byId, roots, 'deserialize');
+    registerSnapshotTree(store, byId, roots, 'deserialize');
 
     if (snap.focusedId !== null) {
       const id = asNodeId(snap.focusedId);
-      const live = store.getNodeTruth(id);
-      if (live?.focus && live.lifecycle === registered.get(id)?.lifecycle) store.restoreFocus(id);
+      if (store.getNodeTruth(id)?.focus) store.restoreFocus(id);
     }
 
     // Hydration is a wholesale replacement, not an incremental change — the

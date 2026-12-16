@@ -7,11 +7,7 @@ import type { LockAxis, LockSet } from '../lock.js';
 import type { MembershipCap, Node, NodeHintsPatch, NodeId, NodeKind } from '../node.js';
 import { splitNode, unsplitNode } from '../split.js';
 import type { SplitInput } from '../split-types.js';
-import {
-  ASSERT_STRUCTURAL_CHANGE,
-  ORDER_GRAFT_ROOT,
-  RESTORE_REPLACEMENT_SLOT,
-} from '../store-structure.js';
+import { ORDER_GRAFT_ROOT, RESTORE_REPLACEMENT_SLOT } from '../store-structure.js';
 import {
   type PendingPublish,
   Publisher,
@@ -20,14 +16,7 @@ import {
 } from '../throttle/index.js';
 import { ChangeChannel } from './changes.js';
 import * as container from './container.js';
-import {
-  assertStructuralChange,
-  keepCore,
-  runStoreCallback,
-  runStructuralChange,
-  type StoreCore,
-  type SynchronousCallback,
-} from './core.js';
+import { keepCore, type StoreCore, type SynchronousCallback } from './core.js';
 import { StoreEmitter, type StoreEvents } from './events.js';
 import * as focus from './focus/focus.js';
 import * as lifecycle from './lifecycle.js';
@@ -106,9 +95,8 @@ export class Store {
             noteMachine(c, machine);
             advance();
           }),
-        defer: (deliver) => afterCommit(c, MACHINE, () => runStoreCallback(c, deliver)),
+        defer: (deliver) => afterCommit(c, MACHINE, () => deliver()),
       },
-      focusNotifications: null,
       focusDepartures: [],
       coalescing: false,
       subscribers,
@@ -122,7 +110,7 @@ export class Store {
           for (const fn of [...subscribers]) {
             if (!subscribers.has(fn)) continue;
             try {
-              const result: unknown = runStoreCallback(c, fn);
+              const result: unknown = fn();
               if (result != null && typeof (result as PromiseLike<unknown>).then === 'function') {
                 void Promise.resolve(result).catch(report);
               }
@@ -137,10 +125,6 @@ export class Store {
         afterEvents: (notify) => notifyAfterDelivery(c, notify),
       }),
       locksSuspended: 0,
-      callbackDepth: 0,
-      structuralCallbackDepth: null,
-      publicationHoldDepth: 0,
-      pendingStructuralFlush: false,
       turning: new Map(),
       turnTickGeneration: 0,
       populating: new Set(),
@@ -286,31 +270,19 @@ export class Store {
   }
 
   unregisterNode(id: NodeId, opts?: UnregisterOptions): void {
-    mutate(this.#c, () =>
-      runStructuralChange(this.#c, 'unregisterNode', () =>
-        lifecycle.unregisterNode(this.#c, id, opts),
-      ),
-    );
+    mutate(this.#c, () => lifecycle.unregisterNode(this.#c, id, opts));
   }
 
   // ===== Move / reorder =====
 
-  [ASSERT_STRUCTURAL_CHANGE](operation: string): void {
-    assertStructuralChange(this.#c, operation);
-  }
-
   moveNode(id: NodeId, newParentId: NodeId, at?: number, opts?: MoveOptions): void {
-    mutate(this.#c, () =>
-      runStructuralChange(this.#c, 'moveNode', () => moveNode(this.#c, id, newParentId, at, opts)),
-    );
+    mutate(this.#c, () => moveNode(this.#c, id, newParentId, at, opts));
   }
 
   /**
    * Move a set of nodes into one parent as a single operation.
    *
-   * The whole set is validated before anything mutates: `transact` does not
-   * roll back, so a lock found halfway down the list would otherwise leave the
-   * earlier nodes moved. Repeated ids are dropped, and a node whose ancestor is
+   * Repeated ids are dropped, and a node whose ancestor is
    * also in the set is dropped with it — moving the ancestor takes it along.
    *
    * The run asks for consecutive slots at `at`. Destination pins can route it
@@ -326,11 +298,7 @@ export class Store {
    * applies to every node in the run. A cell value puts them all on that cell.
    */
   moveNodes(ids: readonly NodeId[], toParentId: NodeId, at?: number, opts?: MoveOptions): void {
-    mutate(this.#c, () =>
-      runStructuralChange(this.#c, 'moveNodes', () =>
-        moveNodes(this.#c, ids, toParentId, at, opts),
-      ),
-    );
+    mutate(this.#c, () => moveNodes(this.#c, ids, toParentId, at, opts));
   }
 
   reorderInParent(id: NodeId, at: number, opts?: MoveOptions): void {
@@ -670,9 +638,7 @@ export class Store {
    * `transaction.begin` / `transaction.end` records one undo step.
    */
   split(id: NodeId, input: SplitInput): void {
-    mutate(this.#c, () =>
-      runStructuralChange(this.#c, 'split', () => splitNode(this.#c, id, input)),
-    );
+    mutate(this.#c, () => splitNode(this.#c, id, input));
   }
 
   /**

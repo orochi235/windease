@@ -38,10 +38,10 @@ import {
   type SplitSpacing,
 } from './split-fit.js';
 import type { SplitInput, SplitStrict } from './split-types.js';
-import { assertStructuralChange, runStructuralChange, type StoreCore } from './store/core.js';
+import type { StoreCore } from './store/core.js';
 import { effectiveStackActive } from './store/fallback.js';
 import type { MutateOptions, Store } from './store/index.js';
-import { discardProvisionalWrapper, registerVisibleWrapper } from './store/lifecycle.js';
+import { registerVisibleWrapper } from './store/lifecycle.js';
 import {
   APPLY_DOCK_METADATA,
   type GroupReplacementMoveOptions,
@@ -849,11 +849,8 @@ function preflightSplit(store: Store, id: NodeId, input: SplitInput): SplitMode 
 
 export function splitNode(c: StoreCore, id: NodeId, input: SplitInput): void {
   const store = c.store;
-  preflightSplit(store, id, input);
-
+  const mode = preflightSplit(store, id, input);
   store.transact(() => {
-    // Begin listeners can change locks or layout constraints before any writes.
-    const mode = preflightSplit(store, id, input);
     store.withLocksSuspended(() => {
       if (mode === 'flatten') {
         applyStrictFloor(store, id, input.strict);
@@ -943,24 +940,10 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
     placement,
     hints: outerHints,
   });
-  const activate = registerVisibleWrapper(c, wrapper, 'split');
-  try {
-    const live = store.getNodeTruth(groupId)?.container;
-    if (!live || live.strategyId !== wrapper.container?.strategyId) {
-      throw new InvariantViolationError(
-        'split-wrapper-strategy-changed',
-        `split: strategy of wrapper ${groupId} changed`,
-        { id: groupId },
-      );
-    }
-    if (input.strict) assertSplitFits(store, id, input, 'wrap', input.strict, live);
-    floating.replaceSlot?.();
-  } catch (error) {
-    discardProvisionalWrapper(store, groupId);
-    throw error;
-  }
+  const activate = registerVisibleWrapper(c, wrapper);
+  floating.replaceSlot?.();
   applyStrictFloor(store, id, input.strict);
-  // Use the selection after registration observers, before departure fallback.
+  // Before the pane leaves, whose departure would choose another.
   transferReplacementSelection(store, parentId, id, groupId);
   const hints = strictHints(input.strict);
 
@@ -1118,18 +1101,9 @@ function planUnsplit(store: Store, groupId: NodeId, opts?: MutateOptions) {
 /** Dissolve `groupId` into its parent, keeping the slot for a sole surviving child. */
 export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions): void {
   const store = c.store;
-  assertStructuralChange(c, 'unsplit');
-  const initial = planUnsplit(store, groupId, opts);
-  const perform = () => {
-    const plan = planUnsplit(store, groupId, opts);
-    const { group, parentId, children, order, at, groupPlacement, groupPinnedIndex } = plan;
-    if (group.lifecycle !== initial.group.lifecycle || parentId !== initial.parentId) {
-      throw new InvariantViolationError(
-        'unsplit-target-moved',
-        `unsplit: ${groupId} changed before it could be dissolved`,
-        { groupId },
-      );
-    }
+  const plan = planUnsplit(store, groupId, opts);
+  const { parentId, children, order, at, groupPlacement, groupPinnedIndex } = plan;
+  store.transact(() => {
     store.withLocksSuspended(() => {
       const survivor = children.length === 1 ? children[0] : undefined;
       const floating =
@@ -1181,6 +1155,5 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
       }
     });
     trace('store', `unsplit: ${groupId} → ${parentId}@${at} (${children.length} children)`);
-  };
-  store.transact(() => runStructuralChange(c, 'unsplit', perform), 'unsplit');
+  }, 'unsplit');
 }

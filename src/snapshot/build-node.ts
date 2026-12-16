@@ -4,9 +4,7 @@ import { createFocusMachine } from '../machines/focus.js';
 import { createLifecycleMachine } from '../machines/lifecycle.js';
 import { createTransitMachine } from '../machines/transit.js';
 import { asNodeId, type Node } from '../node.js';
-import { captureContainerInstallation } from '../store/container.js';
 import type { Store } from '../store/index.js';
-import { trace } from '../trace.js';
 import type { SerializedNode } from './types.js';
 
 export function buildNodeFromSerialized(
@@ -69,34 +67,15 @@ export function registerSnapshotTree(
   byId: ReadonlyMap<string, SerializedNode>,
   roots: readonly string[],
   label: 'deserialize' | 'graft',
-): Map<string, Node> {
-  const registered = new Map<string, Node>();
-  const pending: { id: string; parentIsLive?: () => boolean }[] = [...roots]
-    .reverse()
-    .map((id) => ({ id }));
+): void {
+  const top = new Set(roots);
+  const pending = [...roots].reverse();
   while (pending.length > 0) {
-    const { id, parentIsLive } = pending.pop()!;
-    if (parentIsLive && !parentIsLive()) {
-      trace(
-        'store',
-        `${label}: skipped saved subtree ${id} after a registration callback removed its container`,
-      );
-      continue;
-    }
+    const id = pending.pop()!;
     const saved = byId.get(id);
     if (!saved) continue;
-    if (store.getNodeTruth(asNodeId(id))) {
-      trace('store', `${label}: skipped saved subtree ${id}; a registration callback used its ID`);
-      continue;
-    }
     const node = buildNodeFromSerialized(saved, { emptyChildOrder: true });
-    const childrenAreLive = captureContainerInstallation(store, node);
-    store[REGISTER_SNAPSHOT_NODE](node, label === 'graft' && parentIsLive === undefined);
-    registered.set(id, node);
-    const children = saved.container?.childOrder ?? [];
-    for (let i = children.length - 1; i >= 0; i--) {
-      pending.push({ id: children[i]!, parentIsLive: childrenAreLive });
-    }
+    store[REGISTER_SNAPSHOT_NODE](node, label === 'graft' && top.has(id));
+    pending.push(...[...(saved.container?.childOrder ?? [])].reverse());
   }
-  return registered;
 }

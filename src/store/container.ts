@@ -1,31 +1,25 @@
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
 import { effectiveStack } from '../focus/strategy-visibility.js';
-import { mergeConfigRecord } from '../layout/inner-config.js';
 import { resolveLock } from '../lock.js';
 import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { isRecord, sameConfig } from '../same-config.js';
 import { trace } from '../trace.js';
 import {
-  assertStructuralChange,
   assertUnlocked,
   configKey,
   replaceContainer,
   requireNode,
   type StoreCore,
-  stageContainerReplacement,
 } from './core.js';
 import { arrivalConfig } from './move/arrival-config.js';
 import type { MutateOptions } from './options.js';
 import { clearChildPins } from './pins.js';
-import { getPinnedIndex } from './reads.js';
 import type { Store } from './store.js';
-import { linkChanges, scheduleNotify, stageDirty } from './transaction.js';
+import { linkChanges, markDirty } from './transaction.js';
 import { clearPopulating, writeIdentity, writeNode, writePopulating } from './write.js';
 
-const pendingStrategyResets = new WeakMap<StoreCore, Map<NodeId, () => void>>();
 const containerInstallations = new WeakMap<LifecycleCap, object>();
 const strategyInstallations = new WeakMap<LifecycleCap, object>();
-const selections = new WeakMap<LifecycleCap, object>();
 const activeSelectionWrites = new WeakMap<LifecycleCap, object>();
 
 /** Capture even a container that is about to be registered. */
@@ -65,43 +59,27 @@ export function captureContainerStrategy(store: Store, id: NodeId): () => boolea
   };
 }
 
-function stageStrategyReset(c: StoreCore, id: NodeId, emit: () => void): () => void {
-  let resets = pendingStrategyResets.get(c);
-  if (!resets) {
-    resets = new Map();
-    pendingStrategyResets.set(c, resets);
-  }
-  const report = () => {
-    if (resets.get(id) !== report) return;
-    resets.delete(id);
-    emit();
-  };
-  resets.set(id, report);
-  return report;
-}
-
 export function updateContainerConfig(
   c: StoreCore,
   id: NodeId,
   patch: unknown,
   opts?: MutateOptions,
 ): void {
-  stageContainerConfig(c, id, patch, opts)?.();
+  writeContainerConfig(c, id, patch, opts);
 }
 
 /** Record the automatic fallback without superseding an arrival or explicit selection. */
 export function selectStackFallback(c: StoreCore, id: NodeId, patch: unknown): void {
-  stageContainerConfig(c, id, patch, { force: true }, false)?.();
+  writeContainerConfig(c, id, patch, { force: true }, false);
 }
 
-/** Install config before announcing a structural operation that depends on it. */
-function stageContainerConfig(
+function writeContainerConfig(
   c: StoreCore,
   id: NodeId,
   patch: unknown,
   opts?: MutateOptions,
   supersedesArrival = true,
-): (() => void) | undefined {
+): void {
   assertUnlocked(c, id, 'arrange', 'updateContainerConfig', opts);
   const node = requireNode(c, id);
   if (!node.container) {
@@ -131,40 +109,15 @@ function stageContainerConfig(
   const activeFrom = effectiveStack(c.store, node, from)?.options ?? from;
   const activePatch = effectiveStack(c.store, node, patch)?.options ?? patch;
   const activeNext = effectiveStack(c.store, node, next)?.options ?? next;
-  const previous = configKey(activeFrom, 'activeId');
-  const activeChanged = previous !== configKey(activeNext, 'activeId');
+  const activeChanged = configKey(activeFrom, 'activeId') !== configKey(activeNext, 'activeId');
   if (activeChanged || (isRecord(activePatch) && Object.hasOwn(activePatch, 'activeId'))) {
     writePopulating(c, id, false);
     if (supersedesArrival) writeIdentity(c, activeSelectionWrites, node.lifecycle, {});
   }
   // Hosts may recompute config without changing its value.
-  if (sameConfig(next, from)) return undefined;
-  const installation = containerInstallations.get(node.lifecycle);
-  const selection = activeChanged ? {} : undefined;
-  if (selection) writeIdentity(c, selections, node.lifecycle, selection);
-  const reportPending = stageContainerReplacement(c, id, (cap) => ({ ...cap, config: next }));
-  return () => {
-    const live = c.nodes.get(id);
-    if (
-      live?.lifecycle === node.lifecycle &&
-      live.container &&
-      containerInstallations.get(node.lifecycle) === installation
-    ) {
-      const to = live.container.config;
-      if (to === next) {
-        c.store.events.emit('container.configChanged', { id, from, to });
-      } else if (selection && selections.get(node.lifecycle) === selection && isRecord(to)) {
-        // Keep nested edits to other config keys while reporting this selection.
-        const patch = effectiveStack(c.store, live, to)?.patch({ activeId: previous }) ?? {
-          activeId: previous,
-        };
-        const beforeSelection = mergeConfigRecord(to, patch);
-        c.store.events.emit('container.configChanged', { id, from: beforeSelection, to });
-      }
-    }
-    reportPending();
-    scheduleNotify(c);
-  };
+  if (sameConfig(next, from)) return;
+  replaceContainer(c, id, (cap) => ({ ...cap, config: next }));
+  c.store.events.emit('container.configChanged', { id, from, to: next });
 }
 
 export function markPopulating(c: StoreCore, id: NodeId): void {
@@ -173,7 +126,7 @@ export function markPopulating(c: StoreCore, id: NodeId): void {
   writePopulating(c, id, true);
 }
 
-/** Whether observers left the arrival's stack installation and selection alone. */
+/** Whether the arrival's stack and its selection are as they were: a host's hooks may write either. */
 export function captureArrivalSelection(c: StoreCore, parentId: NodeId): () => boolean {
   const parent = c.nodes.get(parentId);
   if (!parent?.container) return () => false;
@@ -194,65 +147,34 @@ export function captureArrivalSelection(c: StoreCore, parentId: NodeId): () => b
   };
 }
 
-/** Select the arriving child before exposing its new config to observers. */
-export function stageArrival(
+/** Select the arriving child, if its stack shows arrivals. */
+export function selectArrival(
   c: StoreCore,
   parentId: NodeId,
   id: NodeId,
   how: 'moved' | 'registered',
   stacked = false,
-): (() => void) | undefined {
+): boolean {
   const child = c.nodes.get(id);
   if (
     child?.membership?.parentId !== parentId ||
     child.lifecycle.state === 'hidden' ||
     child.lifecycle.state === 'destroyed'
   )
-    return undefined;
+    return false;
   const parent = c.nodes.get(parentId);
-  if (!parent?.container?.childOrder.includes(id)) return undefined;
+  if (!parent?.container?.childOrder.includes(id)) return false;
   const stack = effectiveStack(c.store, parent);
-  if (!stack?.includes(child)) return undefined;
+  if (!stack?.includes(child)) return false;
   const config = arrivalConfig(stack.options, id, stacked);
-  if (!config) return undefined;
+  if (!config) return false;
   if (how === 'registered' && c.populating.has(parentId)) {
     trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
-    return undefined;
+    return false;
   }
-  const report = stageContainerConfig(c, parentId, stack.patch(config), { force: true });
-  return () => {
-    report?.();
-    trace('store', `show: ${id} in ${parentId} (dropped)`);
-  };
-}
-
-export function stageRegistrationArrival(
-  c: StoreCore,
-  parentId: NodeId,
-  id: NodeId,
-): (() => void) | undefined {
-  const lifecycle = c.nodes.get(id)?.lifecycle;
-  const parent = c.nodes.get(parentId);
-  const initialStack = parent && effectiveStack(c.store, parent);
-  const previous = configKey(initialStack?.options ?? parent?.container?.config, 'activeId');
-  const report = stageArrival(c, parentId, id, 'registered');
-  if (!report || lifecycle?.state !== 'mounted') return report;
-  const keepsSelection = captureArrivalSelection(c, parentId);
-  return () => {
-    const child = c.nodes.get(id);
-    if (child?.lifecycle === lifecycle && lifecycle.state !== 'destroyed') {
-      report();
-      return;
-    }
-    if (keepsSelection()) {
-      const liveParent = c.nodes.get(parentId);
-      const stack = liveParent && effectiveStack(c.store, liveParent);
-      if (configKey(stack?.options ?? liveParent?.container?.config, 'activeId') === id) {
-        const patch = { activeId: previous };
-        selectStackFallback(c, parentId, stack?.patch(patch) ?? patch);
-      }
-    }
-  };
+  writeContainerConfig(c, parentId, stack.patch(config), { force: true });
+  trace('store', `show: ${id} in ${parentId} (dropped)`);
+  return true;
 }
 
 export function setActiveChild(
@@ -287,27 +209,9 @@ export function setContainerState(
     throw new CapabilityMissingError(id, 'container', 'setContainerState');
   }
   if (node.container.state === state) return;
-  const installation = containerInstallations.get(node.lifecycle);
-  const strategyInstallation = strategyInstallations.get(node.lifecycle);
-  // A strategy-change listener can install new state synchronously. Publish
-  // the reset before reporting that nested state write.
-  const reset = pendingStrategyResets.get(c)?.get(id);
-  reset?.();
-  const live = c.nodes.get(id);
-  if (
-    live?.lifecycle !== node.lifecycle ||
-    live.container?.strategyId !== node.container.strategyId ||
-    containerInstallations.get(node.lifecycle) !== installation ||
-    strategyInstallations.get(node.lifecycle) !== strategyInstallation
-  )
-    return;
-  if (reset) assertUnlocked(c, id, 'arrange', 'setContainerState', opts);
-  const from = live.container.state;
-  if (from === state) return;
-  const reportPending = stageContainerReplacement(c, id, (cap) => ({ ...cap, state }));
+  const from = node.container.state;
+  replaceContainer(c, id, (cap) => ({ ...cap, state }));
   c.store.events.emit('container.stateChanged', { id, from, to: state });
-  reportPending();
-  scheduleNotify(c);
 }
 
 export function setStrategy(
@@ -322,31 +226,16 @@ export function setStrategy(
   const from = node.container.strategyId;
   if (from === strategyId) return;
   const priorState = node.container.state;
-  const installation = containerInstallations.get(node.lifecycle);
   writeIdentity(c, strategyInstallations, node.lifecycle, {});
   writeNode(c, id, {
     ...node,
     container: { ...node.container, strategyId, state: undefined },
   });
-  const reportPending = stageDirty(c, id);
-  const reportReset =
-    priorState === undefined
-      ? undefined
-      : stageStrategyReset(c, id, () => {
-          const current = c.nodes.get(id);
-          if (
-            current?.lifecycle === node.lifecycle &&
-            current.container &&
-            containerInstallations.get(node.lifecycle) === installation
-          ) {
-            c.store.events.emit('container.stateChanged', { id, from: priorState, to: undefined });
-          }
-        });
+  markDirty(c, id);
   c.store.events.emit('container.strategyChanged', { id, from, to: strategyId });
-  reportReset?.();
-  reportPending();
+  if (priorState !== undefined)
+    c.store.events.emit('container.stateChanged', { id, from: priorState, to: undefined });
   trace('store', `strategy: ${id} ${from} → ${strategyId} (state cleared)`);
-  scheduleNotify(c);
 }
 
 export function ensureContainer(
@@ -358,24 +247,20 @@ export function ensureContainer(
 ): void {
   const node = requireNode(c, id);
   if (node.container) return;
-  assertStructuralChange(c, 'ensureContainer');
   assertUnlocked(c, id, 'arrange', 'ensureContainer', opts);
   writeNode(c, id, {
     ...node,
     container: { strategyId, config, childOrder: [], allowsPinning: true },
   });
   markPopulating(c, id);
-  const reportPending = stageDirty(c, id, { bypass: true });
+  markDirty(c, id, { bypass: true });
   c.store.events.emit('container.added', { id, strategyId });
-  reportPending();
   trace('store', `ensureContainer: ${id} (${strategyId})`);
-  scheduleNotify(c);
 }
 
 export function removeContainer(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
   const node = requireNode(c, id);
   if (!node.container) return;
-  assertStructuralChange(c, 'removeContainer');
   assertUnlocked(c, id, 'arrange', 'removeContainer', opts);
   if (node.container.childOrder.length > 0) {
     throw new InvariantViolationError(
@@ -394,27 +279,11 @@ export function removeContainer(c: StoreCore, id: NodeId, opts?: MutateOptions):
   writeNode(c, id, next);
   writeIdentity(c, containerInstallations, node.lifecycle, {});
   writePopulating(c, id, false);
-  const reportPending = stageDirty(c, id, { bypass: true });
+  markDirty(c, id, { bypass: true });
   c.store.events.emit('container.removed', { id, strategyId });
-  const live = c.nodes.get(id);
-  if (live?.lifecycle === next.lifecycle) {
-    const current = live.lock ?? {};
-    const acceptCleared = from.accept && !current.accept;
-    const dragOutCleared = from.dragOut && !current.dragOut;
-    if (acceptCleared || dragOutCleared) {
-      c.store.events.emit('node.lockChanged', {
-        id,
-        from: {
-          ...current,
-          ...(acceptCleared ? { accept: true } : {}),
-          ...(dragOutCleared ? { dragOut: true } : {}),
-        },
-        to: { ...current },
-      });
-    }
-  }
-  reportPending();
-  scheduleNotify(c);
+  // Only the locks a container carries go with it.
+  if (from.accept !== to.accept || from.dragOut !== to.dragOut)
+    c.store.events.emit('node.lockChanged', { id, from: { ...from }, to: { ...to } });
 }
 
 export function setAutoUnsplit(
@@ -430,7 +299,6 @@ export function setAutoUnsplit(
   }
   if ((node.container.autoUnsplit ?? false) === enabled) return;
   replaceContainer(c, id, (cap) => ({ ...cap, autoUnsplit: enabled }));
-  scheduleNotify(c);
 }
 
 export function setAutoPrune(
@@ -446,7 +314,6 @@ export function setAutoPrune(
   }
   if ((node.container.autoPrune ?? false) === enabled) return;
   replaceContainer(c, id, (cap) => ({ ...cap, autoPrune: enabled }));
-  scheduleNotify(c);
 }
 
 export function setAllowsPinning(
@@ -463,24 +330,10 @@ export function setAllowsPinning(
   const from = node.container.allowsPinning;
   if (from === allows) return;
   const cleared = allows ? [] : clearChildPins(c, node.container.childOrder);
-  const clearances = cleared.map((event) => ({
-    event,
-    lifecycle: c.nodes.get(event.id)?.lifecycle,
-  }));
   writeNode(c, id, { ...node, container: { ...node.container, allowsPinning: allows } });
   const affected = [id, ...cleared.map((event) => event.id)];
-  const reportPending = affected.map((childId) => stageDirty(c, childId));
+  for (const each of affected) markDirty(c, each);
   if (cleared.length > 0) linkChanges(c, affected);
   c.store.events.emit('container.allowsPinningChanged', { id, from, to: allows });
-  for (const { event, lifecycle } of clearances) {
-    const child = c.nodes.get(event.id);
-    if (
-      child?.lifecycle === lifecycle &&
-      child?.lifecycle.state !== 'destroyed' &&
-      getPinnedIndex(c, event.id) === null
-    )
-      c.store.events.emit('node.pinnedChanged', event);
-  }
-  for (const report of reportPending) report();
-  scheduleNotify(c);
+  for (const event of cleared) c.store.events.emit('node.pinnedChanged', event);
 }

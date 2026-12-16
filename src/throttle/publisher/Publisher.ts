@@ -70,24 +70,6 @@ export class Publisher {
     };
   }
 
-  /** Link a registration and its parent before emitting the registration event. */
-  stageRegistration(id: NodeId, parentId: NodeId | undefined): () => void {
-    const state = this.state;
-    state.registrationOrder?.set(id, state.nextRegistration++);
-    const reportChild = this.stageDirty(id, { bypass: true });
-    if (parentId === undefined) {
-      markGlobals(state);
-      return reportChild;
-    }
-    const reportParent = this.stageDirty(parentId, { bypass: true });
-    // Later children in a burst can stagger once this parent order publishes.
-    if (!state.dirty?.get(parentId)?.group) joinChanges(state, [id, parentId]);
-    return () => {
-      reportChild();
-      reportParent();
-    };
-  }
-
   /** Publish the already-marked records of one structural mutation together. */
   joinStructuralChanges(ids: readonly NodeId[]): void {
     joinChanges(this.state, ids);

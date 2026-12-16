@@ -1,5 +1,6 @@
 import { insertionDissolvesTarget } from '../../../drop-departure.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
+import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
 import { dockPlacementFor, dockPreferredSize, floatPlacementFor } from '../../../tear.js';
 import { trace } from '../../../trace.js';
@@ -160,7 +161,7 @@ export function checkAccept(
         const policy = world.dropTargets.get(hoveredId)?.acceptPolicy;
         return (
           policy &&
-          policyVerdict(policy, hoveredId, {
+          policyVerdict(world.store, policy, hoveredId, {
             items: prospective(),
             options,
             sourceId: draggingId,

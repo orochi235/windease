@@ -15,24 +15,15 @@ import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
 import { assertFloatWrapPlacement, prepareFloatWrap } from '../tear.js';
 import { trace } from '../trace.js';
-import { captureArrivalSelection } from './container.js';
-import {
-  assertStructuralChange,
-  assertUnlocked,
-  isDescendantOf,
-  requireNode,
-  runStructuralChange,
-  type StoreCore,
-} from './core.js';
+import { assertUnlocked, isDescendantOf, requireNode, type StoreCore } from './core.js';
 import { effectiveStackActive } from './fallback.js';
-import { discardProvisionalWrapper, registerVisibleWrapper } from './lifecycle.js';
+import { registerVisibleWrapper } from './lifecycle.js';
 import { assertMoveUnlocked } from './move/move-node.js';
-import { emitOrderChanges, stageChildOrder } from './move/order.js';
+import { emitOrderChanges, writeChildOrder } from './move/order.js';
 import { reorderInParent } from './move/reorder.js';
 import { clampPins, showArrival } from './move/settle.js';
 import {
   APPLY_DOCK_METADATA,
-  ASSERT_MOVE_DESTINATION,
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   type MutateOptions,
@@ -119,26 +110,6 @@ function assertWrapAllowed(
 
 type WrapTargets = ReturnType<typeof wrapTargets>;
 
-function liveWrapTargets(c: StoreCore, initial: WrapTargets, operation: string): WrapTargets {
-  const { source, onto, parent, sourceParentId, parentId } = initial;
-  const live = wrapTargets(c, source.id, onto.id, operation);
-  if (
-    live.source.lifecycle !== source.lifecycle ||
-    live.onto.lifecycle !== onto.lifecycle ||
-    live.parent.lifecycle !== parent.lifecycle ||
-    live.sourceParentId !== sourceParentId ||
-    live.parentId !== parentId ||
-    live.parent.container?.strategyId !== parent.container?.strategyId
-  ) {
-    throw new InvariantViolationError(
-      'wrap-target-moved',
-      `${operation}: the source or target changed before the wrapper was created`,
-      { sourceId: source.id, ontoId: onto.id, parentId },
-    );
-  }
-  return live;
-}
-
 function wrapSlot(
   c: StoreCore,
   targets: WrapTargets,
@@ -182,150 +153,89 @@ export function stackNodes(
   >,
 ): void {
   const operation = 'stackNodes';
-  assertStructuralChange(c, operation);
   const t = wrapTargets(c, sourceId, ontoId, operation);
   const { parentId } = t;
   const store = c.store;
 
   if (usesStackStrategy(store, t.parent)) {
-    const assertDestination = stackDestinationGuard(store, sourceId, ontoId, parentId);
-    assertDestination();
-    // Check before the transaction starts as well as during the move.
-    const arrival: WrapperMoveOptions = {
-      ...opts,
-      [STACK_ARRIVAL]: true,
-      [ASSERT_MOVE_DESTINATION]: assertDestination,
-    };
-    assertMoveUnlocked(c, sourceId, t.sourceParentId, parentId, 'stackNodes', opts);
-    store.transact(
-      () =>
-        runStructuralChange(c, operation, () => {
-          assertDestination();
-          liveWrapTargets(c, t, operation);
-          store.moveNode(sourceId, parentId, undefined, arrival);
-        }),
-      operation,
-    );
+    assertStackKept(store, sourceId, ontoId, parentId);
+    assertMoveUnlocked(c, sourceId, t.sourceParentId, parentId, operation, opts);
+    const arrival: WrapperMoveOptions = { ...opts, [STACK_ARRIVAL]: true };
+    store.transact(() => store.moveNode(sourceId, parentId, undefined, arrival), operation);
     trace('store', `stack: ${sourceId} into existing ${parentId}`);
     return;
   }
 
-  wrapSlot(c, t, opts.id, operation, opts);
-  // The initiating permissions are checked again after transaction.begin.
-  // A lock set during the guarded build applies to the next action.
+  const { at, originalOrder, pinned, placement } = wrapSlot(c, t, opts.id, operation, opts);
+  assertFloatWrapPlacement(store, sourceId, false, opts);
+  assertFloatWrapPlacement(store, ontoId, false, opts);
+  // Permission was checked above; the steps of the wrap do not ask again.
   const force = { force: true };
   const fill: WrapperMoveOptions = {
     ...force,
     [FILL_NEW_WRAPPER]: opts.id,
-    [APPLY_DOCK_METADATA]: opts[APPLY_DOCK_METADATA],
     [STACK_ARRIVAL]: false,
   };
   const { activeId, ...config } = opts.config ?? {};
   const selected = activeId === sourceId || activeId === ontoId;
 
-  store.transact(
-    () =>
-      runStructuralChange(c, operation, () => {
-        const live = liveWrapTargets(c, t, operation);
-        const { at, originalOrder, pinned, placement } = wrapSlot(
-          c,
-          live,
-          opts.id,
-          operation,
-          opts,
-        );
-        assertFloatWrapPlacement(store, sourceId, false, opts);
-        assertFloatWrapPlacement(store, ontoId, false, opts);
-        const floating = prepareFloatWrap(
-          store,
-          sourceId,
-          ontoId,
-          opts.id,
-          false,
-          opts[APPLY_DOCK_METADATA] !== undefined,
-        );
-        const hints = replacementSizingHints(live.onto);
-        floating.applyWrapperRecord(placement);
-        const activateWrapper = registerVisibleWrapper(
-          c,
-          createNode({
-            id: opts.id,
-            kind: 'group',
-            parentId,
-            placement,
-            hints: floating.size ? { ...hints, preferredSize: floating.size } : hints,
-            container: {
-              strategyId: STACK_STRATEGY_ID,
-              autoUnsplit: true,
-              config: selected ? { ...config, activeId } : config,
-            },
-          }),
-          operation,
-        );
-        try {
-          floating.replaceSlot?.();
-        } catch (error) {
-          discardProvisionalWrapper(store, opts.id);
-          throw error;
-        }
-        if (pinned === null) reorderInParent(c, opts.id, at, force, true);
-        transferWrappedSelection(store, live.parent, ontoId, opts.id);
-        const keepsSelection = captureArrivalSelection(c, opts.id);
-        const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, 'end', {
-          ...fill,
-          [APPLY_DOCK_METADATA]: (id) => {
-            fill[APPLY_DOCK_METADATA]?.(id);
-            floating.applyMetadata(id);
-          },
-        });
-        floating.release();
-        if (!selected && keepsSelection()) {
-          showArrival(c, opts.id, sourceId, 'moved', true);
-        }
-        restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned, promoted);
-        activateWrapper();
-        trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${at}`);
+  store.transact(() => {
+    const floating = prepareFloatWrap(
+      store,
+      sourceId,
+      ontoId,
+      opts.id,
+      false,
+      opts[APPLY_DOCK_METADATA] !== undefined,
+    );
+    const hints = replacementSizingHints(t.onto);
+    floating.applyWrapperRecord(placement);
+    const activateWrapper = registerVisibleWrapper(
+      c,
+      createNode({
+        id: opts.id,
+        kind: 'group',
+        parentId,
+        placement,
+        hints: floating.size ? { ...hints, preferredSize: floating.size } : hints,
+        container: {
+          strategyId: STACK_STRATEGY_ID,
+          autoUnsplit: true,
+          config: selected ? { ...config, activeId } : config,
+        },
       }),
-    operation,
-  );
+    );
+    floating.replaceSlot?.();
+    if (pinned === null) reorderInParent(c, opts.id, at, force, true);
+    transferWrappedSelection(store, parentId, ontoId, opts.id);
+    const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, 'end', {
+      ...fill,
+      [APPLY_DOCK_METADATA]: (id) => {
+        opts[APPLY_DOCK_METADATA]?.(id);
+        floating.applyMetadata(id);
+      },
+    });
+    floating.release();
+    if (!selected) showArrival(c, opts.id, sourceId, 'moved', true);
+    restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned, promoted);
+    activateWrapper();
+    trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${at}`);
+  }, operation);
 }
 
-/** Keep a dock or stack drop attached to the same live tab and stack. */
-export function stackDestinationGuard(
+/** Refuse a tab whose own departure would dissolve the stack it is headed for. */
+export function assertStackKept(
   store: Store,
   sourceId: NodeId,
   ontoId: NodeId,
   parentId: NodeId,
-) {
-  const initialTab = store.getNodeTruth(ontoId)?.lifecycle;
-  const initialStack = store.getNodeTruth(parentId);
-  return () => {
-    const target = store.getNodeTruth(ontoId);
-    const parent = store.getNodeTruth(parentId);
-    if (
-      !target ||
-      target.lifecycle !== initialTab ||
-      target.lifecycle.state === 'destroyed' ||
-      target.membership?.parentId !== parentId ||
-      !parent ||
-      parent.lifecycle !== initialStack?.lifecycle ||
-      parent.lifecycle.state === 'destroyed' ||
-      parent.container?.strategyId !== initialStack.container?.strategyId ||
-      !usesStackStrategy(store, parent)
-    ) {
-      throw new InvariantViolationError(
-        'stack-target-moved',
-        `stackNodes: target ${ontoId} left stack ${parentId}`,
-        { sourceId, ontoId, parentId },
-      );
-    }
-    if (stackKeepsDestination(store, sourceId, parentId)) return;
-    throw new InvariantViolationError(
-      'stack-coalesces-target',
-      `stackNodes: moving ${sourceId} would dissolve the target stack ${parentId}`,
-      { sourceId, ontoId, parentId },
-    );
-  };
+): void {
+  if (stackKeepsDestination(store, sourceId, parentId)) return;
+  throw new InvariantViolationError(
+    'stack-coalesces-target',
+    `stackNodes: moving ${sourceId} would dissolve the target stack ${parentId}`,
+    { sourceId, ontoId, parentId },
+  );
 }
 
 export const SPLIT_SOURCE_WRAPPER = Symbol('splitSourceWrapper');
@@ -391,12 +301,16 @@ export function splitInto(
   opts: SplitWrapOptions,
 ): void {
   const operation = 'splitInto';
-  assertStructuralChange(c, operation);
   const t = wrapTargets(c, sourceId, ontoId, operation);
   const { parentId } = t;
   const store = c.store;
-  splitPlan(c, sourceId, ontoId, opts, t);
+  const { at, originalOrder, pinned, placement } = splitPlan(c, sourceId, ontoId, opts, t);
   const sourceWrapper = opts[SPLIT_SOURCE_WRAPPER];
+  if (sourceWrapper && (sourceWrapper.id === opts.id || c.nodes.has(sourceWrapper.id))) {
+    throw new DuplicateNodeError(sourceWrapper.id);
+  }
+  assertFloatWrapPlacement(store, sourceId, true, opts);
+  assertFloatWrapPlacement(store, ontoId, true, opts);
   const force = { force: true };
   const fill: WrapperMoveOptions = {
     ...force,
@@ -405,114 +319,80 @@ export function splitInto(
     arrivalPlacement: { size: undefined, share: undefined },
   };
 
-  store.transact(
-    () =>
-      runStructuralChange(c, operation, () => {
-        const live = liveWrapTargets(c, t, operation);
-        const { at, originalOrder, pinned, placement } = splitPlan(c, sourceId, ontoId, opts, live);
-        if (sourceWrapper && (sourceWrapper.id === opts.id || c.nodes.has(sourceWrapper.id))) {
-          throw new DuplicateNodeError(sourceWrapper.id);
-        }
-        assertFloatWrapPlacement(store, sourceId, true, opts);
-        assertFloatWrapPlacement(store, ontoId, true, opts);
-        const floating = prepareFloatWrap(
-          store,
-          sourceId,
-          ontoId,
-          opts.id,
-          true,
-          sourceWrapper?.applyMetadata !== undefined,
-        );
-        const hints = replacementSizingHints(live.onto, opts.strict);
-        floating.applyWrapperRecord(placement);
-        const activateWrapper = registerVisibleWrapper(
-          c,
-          createNode({
-            id: opts.id,
-            kind: 'group',
-            parentId,
-            placement,
-            hints: floating.size ? { ...hints, preferredSize: floating.size } : hints,
-            container: {
-              strategyId: SPLIT_STRATEGY_ID,
-              autoUnsplit: true,
-              config: { fill: true, ...opts.config, axis: opts.axis },
-            },
-          }),
-          operation,
-        );
-        // Both registrations must survive before moving a pane or replacing its slot.
-        let activateSourceWrapper: (() => void) | undefined;
-        try {
-          if (sourceWrapper) {
-            activateSourceWrapper = registerVisibleWrapper(
-              c,
-              createNode({
-                id: sourceWrapper.id,
-                kind: sourceWrapper.kind ?? 'group',
-                parentId: opts.id,
-                hints: sourceWrapper.hints,
-                container: {
-                  strategyId: sourceWrapper.strategyId,
-                  config: {
-                    ...sourceWrapper.config,
-                    ...(sourceWrapper.strategyId === STACK_STRATEGY_ID
-                      ? { activeId: sourceId }
-                      : {}),
-                  },
-                  allowsPinning: sourceWrapper.allowsPinning,
-                  ...(sourceWrapper.autoPrune ? { autoPrune: true } : {}),
-                },
-              }),
-              operation,
-            );
-          }
-          if (opts.strict) {
-            assertSplitIntoFits(
-              store,
-              sourceId,
-              ontoId,
-              opts.id,
-              opts.axis,
-              opts.edge,
-              opts.config,
-              opts.strict,
-            );
-          }
-          floating.replaceSlot?.();
-        } catch (error) {
-          discardProvisionalWrapper(store, opts.id);
-          throw error;
-        }
-        if (pinned === null) reorderInParent(c, opts.id, at, force, true);
-        applyStrictFloor(store, sourceId, opts.strict);
-        applyStrictFloor(store, ontoId, opts.strict);
-        transferWrappedSelection(store, live.parent, ontoId, opts.id);
-        const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, opts.edge, {
-          ...fill,
-          [APPLY_DOCK_METADATA]: floating.applyMetadata,
-        });
-        if (sourceWrapper) {
-          const slot = opts.edge === 'start' ? 0 : 1;
-          reorderInParent(c, sourceWrapper.id, slot, force, true);
-          const sourceFill: WrapperMoveOptions = {
-            ...force,
-            [FILL_NEW_WRAPPER]: sourceWrapper.id,
-            [APPLY_DOCK_METADATA]: sourceWrapper.applyMetadata,
-          };
-          store.moveNode(sourceId, sourceWrapper.id, undefined, sourceFill);
-        }
-        floating.release();
-        restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned, promoted);
-        activateSourceWrapper?.();
-        activateWrapper();
-        trace(
-          'store',
-          `splitInto: ${sourceId} onto ${ontoId} ${opts.axis}/${opts.edge} as ${opts.id}@${at}`,
-        );
+  store.transact(() => {
+    const floating = prepareFloatWrap(
+      store,
+      sourceId,
+      ontoId,
+      opts.id,
+      true,
+      sourceWrapper?.applyMetadata !== undefined,
+    );
+    const hints = replacementSizingHints(t.onto, opts.strict);
+    floating.applyWrapperRecord(placement);
+    const activateWrapper = registerVisibleWrapper(
+      c,
+      createNode({
+        id: opts.id,
+        kind: 'group',
+        parentId,
+        placement,
+        hints: floating.size ? { ...hints, preferredSize: floating.size } : hints,
+        container: {
+          strategyId: SPLIT_STRATEGY_ID,
+          autoUnsplit: true,
+          config: { fill: true, ...opts.config, axis: opts.axis },
+        },
       }),
-    operation,
-  );
+    );
+    const activateSourceWrapper =
+      sourceWrapper &&
+      registerVisibleWrapper(
+        c,
+        createNode({
+          id: sourceWrapper.id,
+          kind: sourceWrapper.kind ?? 'group',
+          parentId: opts.id,
+          hints: sourceWrapper.hints,
+          container: {
+            strategyId: sourceWrapper.strategyId,
+            config: {
+              ...sourceWrapper.config,
+              ...(sourceWrapper.strategyId === STACK_STRATEGY_ID ? { activeId: sourceId } : {}),
+            },
+            allowsPinning: sourceWrapper.allowsPinning,
+            ...(sourceWrapper.autoPrune ? { autoPrune: true } : {}),
+          },
+        }),
+      );
+    floating.replaceSlot?.();
+    if (pinned === null) reorderInParent(c, opts.id, at, force, true);
+    applyStrictFloor(store, sourceId, opts.strict);
+    applyStrictFloor(store, ontoId, opts.strict);
+    transferWrappedSelection(store, parentId, ontoId, opts.id);
+    const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, opts.edge, {
+      ...fill,
+      [APPLY_DOCK_METADATA]: floating.applyMetadata,
+    });
+    if (sourceWrapper) {
+      const slot = opts.edge === 'start' ? 0 : 1;
+      reorderInParent(c, sourceWrapper.id, slot, force, true);
+      const sourceFill: WrapperMoveOptions = {
+        ...force,
+        [FILL_NEW_WRAPPER]: sourceWrapper.id,
+        [APPLY_DOCK_METADATA]: sourceWrapper.applyMetadata,
+      };
+      store.moveNode(sourceId, sourceWrapper.id, undefined, sourceFill);
+    }
+    floating.release();
+    restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned, promoted);
+    activateSourceWrapper?.();
+    activateWrapper();
+    trace(
+      'store',
+      `splitInto: ${sourceId} onto ${ontoId} ${opts.axis}/${opts.edge} as ${opts.id}@${at}`,
+    );
+  }, operation);
 }
 
 function moveIntoWrapper(
@@ -560,18 +440,12 @@ function moveIntoWrapper(
 /** The wrapper inherits the selected slot when its original parent survives. */
 function transferWrappedSelection(
   store: Store,
-  parent: Node,
+  parentId: NodeId,
   ontoId: NodeId,
   wrapperId: NodeId,
 ): void {
-  const live = store.getNodeTruth(parent.id);
-  if (
-    !live?.container ||
-    live.lifecycle !== parent.lifecycle ||
-    live.container.strategyId !== parent.container?.strategyId ||
-    store.getNodeTruth(wrapperId)?.membership?.parentId !== parent.id
-  )
-    return;
+  const live = store.getNodeTruth(parentId);
+  if (!live?.container) return;
   const selection = wrappedSelectionConfig(store, live);
   if (!selection) return;
   const patch: Record<string, unknown> = {};
@@ -585,7 +459,7 @@ function transferWrappedSelection(
     if (active === ontoId) patch.activeId = wrapperId;
   }
   if (Object.keys(patch).length) {
-    store.updateContainerConfig(parent.id, selection.patch(patch), { force: true });
+    store.updateContainerConfig(parentId, selection.patch(patch), { force: true });
   }
 }
 
@@ -686,8 +560,7 @@ export function restoreWrappedSlot(
     .map((id) => (promoted?.group.id === id ? promoted.survivor.id : id));
   const order = placeReplacementInSlot(childOrder, wrapperId, predecessors, pin, c.pinnedIndexOf);
   const changed = order.some((id, index) => id !== childOrder[index]);
-  const reportPending = changed ? stageChildOrder(c, parentId, order) : undefined;
+  if (changed) writeChildOrder(c, parentId, order);
   clampPins(c, parentId, false, { id: wrapperId, pinned: pin !== null });
   if (changed) emitOrderChanges(c, parentId, childOrder, order);
-  reportPending?.();
 }
