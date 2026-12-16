@@ -149,8 +149,8 @@ describe('<Container> — flow mode', () => {
     const { getByTestId } = render(
       <Provider store={store}>
         <Container parentId={Z}>
-          <Panel id={asNodeId('a')} testId="first" />
-          <Panel id={asNodeId('b')} testId="second" />
+          <Panel id={asNodeId('a')} data-testid="first" />
+          <Panel id={asNodeId('b')} data-testid="second" />
         </Container>
       </Provider>,
     );

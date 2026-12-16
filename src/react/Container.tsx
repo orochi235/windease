@@ -707,6 +707,7 @@ function StoreContainer({
               // biome-ignore lint/a11y/useKeyWithClickEvents: a click-raise is the pointer path; the keyboard path raises on focus.
               <div
                 {...source}
+                // Keep the containing block stable as the pane acquires a paint rank.
                 style={{ ...source.style, position: 'relative', zIndex: depth?.get(id) }}
                 onClick={clickRaiseHandler(store, parentId, id)}
                 data-node={id}
