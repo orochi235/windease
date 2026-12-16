@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { NodeId } from '../node.js';
+import { createNode } from '../constructors.js';
+import type { Affordance } from '../layout-types.js';
+import { asNodeId, type NodeId } from '../node.js';
+import { Store } from '../store/index.js';
 import {
   buryOf,
   commitBury,
   commitJoin,
+  commitReveal,
   DEFAULT_BURY_THRESHOLD,
   DEFAULT_JOIN_THRESHOLD,
   trackBury,
@@ -277,5 +281,71 @@ describe('trackReveal — a handle over a hidden pane', () => {
       armed: false,
       travel: 0,
     });
+  });
+});
+
+describe('seam action transaction guards', () => {
+  const root = asNodeId('root');
+  const outside = asNodeId('outside');
+  const a = asNodeId('a');
+  const b = asNodeId('b');
+  const seam: Affordance = {
+    id: 'seam',
+    kind: 'resize-x',
+    rect: { x: 0, y: 0, w: 4, h: 100, z: 0 },
+    bury: { atMin: a, action: 'hide', threshold: 24 },
+    reveal: { id: a, direction: 1, threshold: 24 },
+  };
+  const seed = () => {
+    const store = new Store();
+    for (const id of [root, outside]) {
+      store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+    }
+    for (const id of [a, b]) {
+      store.registerNode(createNode({ id, parentId: root, placement: { size: { w: 80 } } }));
+      store.showNode(id);
+    }
+    return store;
+  };
+
+  it.each(['remove', 'replace', 'move'] as const)(
+    'does not reveal a target after %s at transaction begin',
+    (change) => {
+      const store = seed();
+      store.hideNode(a);
+      store.events.on('transaction.begin', ({ label }) => {
+        if (label !== 'seam-show') return;
+        if (change === 'move') store.moveNode(a, outside);
+        else {
+          store.unregisterNode(a);
+          if (change === 'replace') store.registerNode(createNode({ id: a, parentId: root }));
+        }
+      });
+      expect(() => commitReveal(store, seam)).not.toThrow();
+      expect(store.getNodeTruth(a)?.lifecycle.state).not.toBe('visible');
+    },
+  );
+
+  it('refuses the hide when the parent locks at transaction begin', () => {
+    const store = seed();
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'seam-hide') store.setLock(root, { arrange: true });
+    });
+    commitBury(store, seam, a, new Map([[b, { size: { w: 15 } }]]));
+    expect(store.getNodeTruth(a)?.lifecycle.state).toBe('visible');
+    expect(store.getPlacement(b).size).toEqual({ w: 80 });
+  });
+
+  it('preserves the replacement sibling size when it reuses the captured ID', () => {
+    const store = seed();
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label !== 'seam-hide') return;
+      store.unregisterNode(b);
+      store.registerNode(createNode({ id: b, parentId: root, placement: { size: { w: 45 } } }));
+      store.showNode(b);
+    });
+    commitBury(store, seam, a, new Map([[b, { size: { w: 15 } }]]));
+    expect(store.getNodeTruth(a)?.lifecycle.state).toBe('hidden');
+    expect(store.getPlacement(b).size).toEqual({ w: 45 });
   });
 });

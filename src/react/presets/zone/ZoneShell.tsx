@@ -3,6 +3,7 @@ import type { NodeId } from '../../../index.js';
 import { IDENTITY_VIEW, toLayoutScroll } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
+import { GeometryOwnership } from '../../focus/useGeometrySource.js';
 import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
 import { useChildren, useNodeSelector } from '../../hooks.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
@@ -166,7 +167,7 @@ export function ZoneShell(props: ZoneShellProps) {
     layout.isPreview,
   );
   if (shade) layoutInfo.splitShade = shade;
-  usePublishGeometry(props.id, ref, renderedLayout, props.scrollRef);
+  const geometryOwner = usePublishGeometry(props.id, ref, renderedLayout, props.scrollRef);
   const imperativeRenders = useImperativeChildren(
     props.id,
     allChildren,
@@ -213,8 +214,10 @@ export function ZoneShell(props: ZoneShellProps) {
             : (scrollFrame?.frameStyle ?? { display: 'contents' }),
         }}
       >
-        {props.children}
-        {imperativeRenders}
+        <GeometryOwnership.Provider value={geometryOwner}>
+          {props.children}
+          {imperativeRenders}
+        </GeometryOwnership.Provider>
         <AffordanceLayer
           render={placesChildren ? (props.affordances ?? false) : false}
           affordances={

@@ -22,6 +22,12 @@ export interface GeometryRegistry {
 
 const GeometryContext = createContext<((store: Store | null) => GeometryRegistry) | null>(null);
 export const GeometryConcealed = createContext(false);
+
+/** Descendants publish only while their rendered root owns the origin. */
+export interface GeometryOwner {
+  owns(): boolean;
+}
+export const GeometryOwnership = createContext<GeometryOwner | null>(null);
 const measurementElements = new WeakMap<() => void, Element>();
 const measuredFlowRects = new WeakSet<PlacedRect>();
 

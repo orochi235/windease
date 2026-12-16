@@ -34,6 +34,29 @@ function stuckOffset(
 }
 
 /**
+ * The individual rectangles frozen panes cover at `scroll`, grouped by
+ * the axis they stick on. Use with `clipUnderBands` to keep gaps open.
+ *
+ * @group Layout
+ */
+export function frozenPaneRects(
+  placements: ReadonlyMap<string, Rect>,
+  sticky: ReadonlyMap<string, StickyInset>,
+  scroll: { x: number; y: number },
+  viewport?: Size | null,
+): { x: Rect[]; y: Rect[] } {
+  const bands: { x: Rect[]; y: Rect[] } = { x: [], y: [] };
+  for (const [id, inset] of sticky) {
+    const placed = placements.get(id);
+    if (!placed || !(placed.w > 0 && placed.h > 0)) continue;
+    const rect = stuckRect(placed, inset, scroll, viewport);
+    if (inset.x !== undefined) bands.x.push(rect);
+    if (inset.y !== undefined) bands.y.push(rect);
+  }
+  return bands;
+}
+
+/**
  * The boxes frozen panes cover at `scroll`: `x` bounds every placement held on
  * x (a frozen column), `y` every one held on y (a heading row).
  *
@@ -74,7 +97,10 @@ export function clipUnderBand<T extends Rect>(
   return band ? clipUnderBands(rect, across, [band], own) : rect;
 }
 
-/** Keep the longest uninterrupted stretch of a seam across all overlapping bands. */
+/**
+ * Keep the longest uninterrupted stretch of a seam across all overlapping bands.
+ * @group Layout
+ */
 export function clipUnderBands<T extends Rect>(
   rect: T,
   across: 'x' | 'y',

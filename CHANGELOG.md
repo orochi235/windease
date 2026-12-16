@@ -39,8 +39,12 @@ section below.
 
 ### Fixed
 
-- Collapse policies receive the prospective strip strategy and the sibling pane
-  when a split preview would replace the child’s current parent.
+- Collapse policies receive the evaluated parent's strategy and config as
+  `CollapseInput.parent`, including prospective splits. Split previews also
+  pass the other pane's ID as `splitWith`.
+
+- Headless hosts can use `frozenPaneRects` with `clipUnderBands` to keep
+  exposed seam segments between individually frozen panes.
 - Store reorders publish order, pin, and cell together. Reapplying an unchanged
   order avoids redundant publications, and observers keep newer placement
   and pin edits.

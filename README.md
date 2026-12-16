@@ -679,7 +679,8 @@ cell sticky on both axes draws above those sticky on one, and they draw above
 the rest. Under `tracks`, every seam draws between the two, so a column's width
 drags from the heading row, and a sticky column's seam moves with it. A seam
 scrolled under a frozen column or heading row can't be grabbed through it;
-`frozenBands` and `clipUnderBand` give a non-DOM host the same clip. See the
+`frozenPaneRects` gives a non-DOM host each frozen pane's rectangle.
+Pass the rectangles for the seam's axis to `clipUnderBands` to preserve any gap between them. See the
 **Frozen headers** grid story.
 
 The strategy never sees the scroll offset, so scrolling still doesn't re-run

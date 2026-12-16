@@ -3,7 +3,13 @@ import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { asNodeId, Store } from '../index.js';
 import type { LayoutItem } from '../layout-types.js';
-import { clipUnderBand, frozenBands, stuckRect } from './sticky.js';
+import {
+  clipUnderBand,
+  clipUnderBands,
+  frozenBands,
+  frozenPaneRects,
+  stuckRect,
+} from './sticky.js';
 import { stripStrategy } from './strip/index.js';
 
 const tab = (id: string, w: number, sticky = false): LayoutItem => ({
@@ -150,4 +156,18 @@ describe('ContainerHost carries sticky insets', () => {
     expect(host.layout().sticky?.get(asNodeId('p2'))).toEqual({ x: 50 });
     expect(host.layout().placements.get(asNodeId('p2'))?.x).toBe(50);
   });
+});
+
+it('leaves a headless seam exposed between individually frozen panes', () => {
+  const placements = new Map([
+    ['first', { x: 0, y: 0, z: 1, w: 20, h: 30 }],
+    ['last', { x: 0, y: 70, z: 1, w: 20, h: 30 }],
+  ]);
+  const sticky = new Map([
+    ['first', { x: 0 }],
+    ['last', { x: 0 }],
+  ]);
+  const { x: bands } = frozenPaneRects(placements, sticky, { x: 10, y: 0 }, { w: 100, h: 100 });
+  const seam = { x: 20, y: 0, z: 0, w: 4, h: 100 };
+  expect(clipUnderBands(seam, 'x', bands)).toEqual({ ...seam, y: 30, h: 40 });
 });

@@ -4,6 +4,7 @@ import { toLayoutScroll } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
 import { useDragHandle } from '../../dnd/useDragHandle.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
+import { GeometryOwnership } from '../../focus/useGeometrySource.js';
 import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
 import { useChildren } from '../../hooks.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
@@ -75,7 +76,7 @@ export function PanelShell(props: PanelShellProps) {
     const base = readBaseLayout();
     return base && renderedPresetLayout(base, childrenRegistry, imperative);
   };
-  usePublishGeometry(
+  const geometryOwner = usePublishGeometry(
     props.id,
     ref,
     undrawn.length
@@ -163,8 +164,10 @@ export function PanelShell(props: PanelShellProps) {
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
       >
-        {props.children}
-        {imperativeRenders}
+        <GeometryOwnership.Provider value={geometryOwner}>
+          {props.children}
+          {imperativeRenders}
+        </GeometryOwnership.Provider>
         <AffordanceLayer
           render={hostsLayout ? (props.affordances ?? false) : false}
           affordances={

@@ -22,6 +22,14 @@ export function composedParent(el: Element): Element | null {
   return root && 'host' in root ? (root as ShadowRoot).host : null;
 }
 
+/** Whether a descendant sits in this element's composed subtree. */
+export function composedContains(ancestor: Element, element: Element): boolean {
+  for (let current: Element | null = element; current; current = composedParent(current)) {
+    if (current === ancestor) return true;
+  }
+  return false;
+}
+
 /** Inline HTML boxes normally ignore transforms and declared width/height. */
 export function isOrdinaryInline(el: Element, style: CSSStyleDeclaration): boolean {
   return (

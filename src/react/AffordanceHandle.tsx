@@ -26,7 +26,7 @@ import {
   trace,
   trackBury,
 } from '../index.js';
-import { buryOf } from '../layout/seam-bury.js';
+import { buryOf, coordinatedSeamWriter } from '../layout/seam-bury.js';
 import type { Store } from '../store/index.js';
 import { layoutOrigin } from '../view-dom.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
@@ -239,7 +239,7 @@ export function AffordanceHandle({
           return;
       }
       const write: Parameters<typeof commitBury>[4] = writePlacement
-        ? (id, patch, opts) => writePlacement(id, patch, affordance.id, opts)
+        ? coordinatedSeamWriter((id, patch, opts) => writePlacement(id, patch, affordance.id, opts))
         : undefined;
       const capture = captured.current;
       commitBury(

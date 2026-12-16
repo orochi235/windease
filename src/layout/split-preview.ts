@@ -36,8 +36,11 @@ export function splitPreviewPlacements(
       share: _share,
       cell: _cell,
       pinned: _pinned,
-      ...placement
+      ...carried
     } = placementOf(child);
+    const placement = Object.fromEntries(
+      Object.entries(carried).filter(([, value]) => value !== undefined),
+    );
     const { meta: _meta, ...item } = child;
     return { ...item, placement, ...(Object.keys(placement).length ? { meta: placement } : {}) };
   });

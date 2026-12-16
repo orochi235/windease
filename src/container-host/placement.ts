@@ -1,6 +1,7 @@
 import {
   APPLY_ATOMIC_PLACEMENT,
   type AtomicPlacementProposals,
+  DEFER_PLACEMENT_OWNERS,
   REQUIRES_UNLOCKED_MOVE,
 } from '../layout/placement-proposal.js';
 import type { Affordance, PlacedRect, PlacementProposal } from '../layout-types.js';
@@ -80,6 +81,9 @@ export function writePlacement(
     s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId
   )
     return;
+  const deferred = (
+    opts as (MutateOptions & { [DEFER_PLACEMENT_OWNERS]?: (() => void)[] }) | undefined
+  )?.[DEFER_PLACEMENT_OWNERS];
   const commit = s.placementControls.get(id)?.commit;
   if (!commit) {
     s.store.patchPlacement(id, patch, opts);
@@ -87,8 +91,14 @@ export function writePlacement(
   }
   const { placement } = s.store.assertPlacementPatch(id, patch, opts);
   const next = patchedPlacement(placement, patch);
-  trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
-  commit(next, { affordanceId, parentId: s.parentId });
+  const notify = () => {
+    if (s.destroyed || s.placementControls.get(id)?.commit !== commit) return;
+    if (s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId) return;
+    trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
+    commit(next, { affordanceId, parentId: s.parentId });
+  };
+  if (deferred) deferred.push(notify);
+  else notify();
 }
 
 /** A strategy may pin an indirectly affected pane to the extent it already

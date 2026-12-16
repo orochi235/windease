@@ -45,6 +45,7 @@ import {
 import { useReorderSources } from './dnd/useReorderSources.js';
 import { useFocusBinding, usePaneFocusScope } from './focus/FocusProvider.js';
 import { useFlowGeometry } from './focus/useFlowGeometry.js';
+import { GeometryOwnership } from './focus/useGeometrySource.js';
 import { usePublishGeometry } from './focus/usePublishGeometry.js';
 import { useChildren, useFocusedNode, useNode } from './hooks.js';
 import { type LayoutInfo, LayoutScope, useLayoutContext } from './LayoutContext.js';
@@ -495,7 +496,12 @@ function StoreContainer({
     }
     contentWidths.current = { parent: parentId, widths };
   }, [chromeChildren, layout.placements, parentId]);
-  usePublishGeometry(parentId, ref, { ...layout, placements: renderedPlacements }, scrollRef);
+  const geometryOwner = usePublishGeometry(
+    parentId,
+    ref,
+    { ...layout, placements: renderedPlacements },
+    scrollRef,
+  );
   const readRenderedBaseLayout = useCallback(() => {
     const base = readBaseLayout();
     if (!base) return undefined;
@@ -654,7 +660,7 @@ function StoreContainer({
               placed && dropPreview.laidOut && layout.isPreview ? 'true' : undefined
             }
           >
-            {content}
+            <GeometryOwnership.Provider value={geometryOwner}>{content}</GeometryOwnership.Provider>
           </div>
         </ResizeGestureContext.Provider>
       </LayoutScope>,
