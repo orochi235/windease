@@ -263,7 +263,7 @@ describe('ContainerHost pointer input', () => {
     const cancelAnimationFrame = vi.fn();
     const win = Object.assign(new EventTarget(), {
       HTMLElement: EventTarget,
-      getComputedStyle: () => ({ width: '200px', height: '100px', boxSizing: 'border-box' }),
+      getComputedStyle: () => ({ width: '', height: '' }),
       requestAnimationFrame: (callback: FrameRequestCallback) => {
         frame = callback;
         return 1;
