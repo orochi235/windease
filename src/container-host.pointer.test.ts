@@ -49,9 +49,98 @@ describe('ContainerHost pointer input', () => {
     h.destroy();
     h.destroy();
 
-    expect(added).toHaveBeenCalledTimes(4);
+    expect(added).toHaveBeenCalledTimes(5);
     expect(removed.mock.calls).toEqual(added.mock.calls.map(([name, handler]) => [name, handler]));
   });
+  it('starts on pointerenter and clears captured movement outside its geometry', () => {
+    const { host: h } = host();
+    const el = Object.assign(new EventTarget(), {
+      offsetWidth: 200,
+      offsetHeight: 100,
+      getBoundingClientRect: () => ({ left: 30, top: 20, width: 200, height: 100 }),
+    });
+    h.observePointer(el as unknown as Element);
+    el.dispatchEvent(Object.assign(new Event('pointerenter'), { clientX: 50, clientY: 40 }));
+    expect(seen(h)).toMatchObject({ x: 20, y: 20 });
+    el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 250, clientY: 40 }));
+    expect(seen(h)).toMatchObject({ x: -1, y: -1 });
+    h.destroy();
+  });
+
+  it('reprojects a stationary pointer through same-bounds reflected transforms', () => {
+    const { host: h } = host();
+    let frame: FrameRequestCallback | undefined;
+    let scale = 1;
+    const win = Object.assign(new EventTarget(), {
+      HTMLElement: EventTarget,
+      getComputedStyle: () => ({
+        width: '200px',
+        height: '100px',
+        scale: `${scale} 1`,
+      }),
+      requestAnimationFrame: (cb: FrameRequestCallback) => {
+        frame = cb;
+        return 1;
+      },
+      cancelAnimationFrame: vi.fn(),
+    });
+    const el = Object.assign(new EventTarget(), {
+      ownerDocument: Object.assign(new EventTarget(), { defaultView: win }),
+      offsetWidth: 200,
+      offsetHeight: 100,
+      getBoundingClientRect: () => ({ x: 30, y: 20, left: 30, top: 20, width: 200, height: 100 }),
+    });
+    h.observePointer(el as unknown as Element);
+    el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY: 40 }));
+    expect(seen(h)).toMatchObject({ x: 20, y: 20 });
+    scale = -1;
+    frame?.(16);
+    expect(seen(h)).toMatchObject({ x: 180, y: 20 });
+    h.destroy();
+  });
+
+  it('does not publish a viewport from a binding torn down during pointer reprojection', () => {
+    const { host: h } = host();
+    let report: ResizeObserverCallback | undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          report = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    try {
+      let left = 30;
+      const el = Object.assign(new EventTarget(), {
+        offsetWidth: 200,
+        offsetHeight: 100,
+        getBoundingClientRect: () => ({ left, top: 20, width: 200, height: 100 }),
+      });
+      const target = el as unknown as Element;
+      const off = h.observe(target);
+      h.observePointer(target);
+      el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY: 40 }));
+      expect(seen(h)).toMatchObject({ x: 20, y: 20 });
+      h.subscribe(() => {
+        off();
+        h.setViewport({ w: 250, h: 125 });
+      });
+      left = 20;
+      report?.(
+        [{ target, contentRect: { width: 300, height: 150 } } as ResizeObserverEntry],
+        {} as never,
+      );
+
+      expect(h.layout().viewport).toEqual({ w: 250, h: 125 });
+    } finally {
+      h.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('is absent until something sets it', () => {
     expect(seen(host().host).x).toBe(-1);
   });
