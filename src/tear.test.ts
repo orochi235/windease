@@ -1281,7 +1281,11 @@ describe('floating replacement metadata', () => {
 
     s.stackNodes(b, held, { id: wrapper });
 
-    expect(s.getContainerState(ROOT)).not.toHaveProperty(['at', other]);
+    expect(s.getContainerState(ROOT)).toHaveProperty(['at', other], {
+      x: 0,
+      y: 0,
+      anchor: 'bottom-left',
+    });
     expect(s.getParentTruth(held)?.id).toBe(wrapper);
   });
 
