@@ -170,6 +170,10 @@ export interface DragEngineOptions {
    *  default `fill` and over the `reorder`, `touchScroll`, and `drop` it
    *  takes from the container it splits. The split intent always sets `axis`. */
   splitConfig?: Record<string, unknown>;
+  /** Of overlapping targets at the same depth, the one drawn on top at
+   *  `point`. Asked only on such a tie, so a host may hit-test its paint
+   *  stack here. Undefined, or no answer, keeps registration order. */
+  topmost?: (ids: readonly NodeId[], point: Point) => NodeId | undefined;
 }
 
 export type Listener = (state: DragState | null) => unknown;
@@ -193,4 +197,5 @@ export interface DropWorld {
   readonly orderControls: ReadonlyMap<NodeId, ChildOrderCommit>;
   readonly newStackConfig: Record<string, unknown> | undefined;
   readonly readTearSize: () => Size | undefined;
+  readonly topmost?: DragEngineOptions['topmost'];
 }

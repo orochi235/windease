@@ -109,11 +109,24 @@ export function hitTargetAt(
     under.push({ id, depth: target.depth?.() ?? 0, target });
   }
   if (under.length === 0) return null;
-  // Innermost wins; the first of equal depths, as registration order had it.
+  const point = { x, y };
+  // Innermost wins; of equal depths, the one painted on top, or else the
+  // first in registration order.
   let best = under[0]!;
   for (const u of under) if (u.depth > best.depth) best = u;
+  const tied = under.filter((u) => u.depth === best.depth);
+  if (tied.length > 1 && world.topmost) {
+    const top = world.topmost(
+      tied.map((u) => u.id),
+      point,
+    );
+    const won = tied.find((u) => u.id === top);
+    if (won && won !== best) {
+      trace('dnd', `hover: ${won.id} painted over ${best.id} at depth ${best.depth}`);
+      best = won;
+    }
+  }
   let ceded: DropIntent | undefined;
-  const point = { x, y };
   if (best.target.cedes?.(point) && best.target.getDropIntent?.(point)?.kind !== 'split') {
     // An ancestor can take the handoff even when the host supplied no DOM
     // depths. Visit the actual enclosing containers from nearest to farthest.

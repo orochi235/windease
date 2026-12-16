@@ -168,3 +168,8 @@
   cursor: grab;
   user-select: none;
 }
+
+.desktop-demo.overlap-demo {
+  width: 440px;
+  height: 400px;
+}

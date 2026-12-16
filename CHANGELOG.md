@@ -30,6 +30,10 @@ section below.
 
 ### Fixed
 
+- Where two drop targets at the same depth overlap, such as two container
+  windows on a desktop, a drop goes to the one drawn on top instead of the one
+  registered first. `DragEngineOptions` gains an optional `topmost(ids, point)`
+  for a host that is not `DragController` to answer the same tie.
 - Drag targets use geometry from the pointer's document, reject hits outside
   paint-containment clips, and release a standalone drag on window blur.
   Hidden targets stop edge scrolling.
