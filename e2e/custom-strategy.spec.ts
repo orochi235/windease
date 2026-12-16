@@ -28,12 +28,23 @@ test.describe('a custom strategy reading its own placement key', () => {
     });
     const from = centerOf(await settledBox(page.getByTestId('card-invoice')));
     const to = centerOf(await settledBox(page.getByTestId('board')));
+    await expect
+      .poll(() =>
+        page.evaluate(
+          ({ x, y }) =>
+            document.elementFromPoint(x, y)?.closest('[data-node]')?.getAttribute('data-node'),
+          from,
+        ),
+      )
+      .toBe('invoice');
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 12 });
 
     const overlay = page.getByTestId('windease-drag-overlay');
-    await expect(page.locator('[popover]:popover-open').filter({ has: overlay })).toHaveCount(1);
+    await expect(overlay).toBeVisible();
+    await expect(overlay.locator('..')).toHaveAttribute('popover', 'manual');
+    await expect(page.locator('[popover]:popover-open')).toHaveCount(1);
     await expect.poll(async () => centerOf(await settledBox(overlay)).x).toBeCloseTo(to.x, 0);
     await expect.poll(async () => centerOf(await settledBox(overlay)).y).toBeCloseTo(to.y, 0);
     await page.mouse.up();
