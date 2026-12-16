@@ -2,8 +2,7 @@
  "area": "nuts.preset-strip",
  "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
  "files": [
-  "src/nuts/preset.ts",
-  "src/nuts/strip-scenarios.ts"
+  "src/nuts/preset.ts"
  ],
  "occasions": [
   {
@@ -92,6 +91,72 @@
    "at": "2026-12-15T05:59:42.154Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.3638367,
+   "minutes": 1.89455,
+   "at": "2026-12-16T00:42:39.140Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3725558,
+   "minutes": 1.7292833333333333,
+   "at": "2026-12-16T00:44:24.920Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.36131810000000003,
+   "minutes": 1.8196166666666667,
+   "at": "2026-12-16T00:46:14.586Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.37587370000000003,
+   "minutes": 1.8180666666666667,
+   "at": "2026-12-16T00:48:04.269Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.42092989999999997,
+   "minutes": 2.0904333333333334,
+   "at": "2026-12-16T00:50:11.020Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.39509530000000004,
+   "minutes": 2.25095,
+   "at": "2026-12-16T00:52:26.509Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -269,22 +334,21 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    2,
-    5,
-    6,
-    8
+    2
    ],
    "sources": {
     "codex": [
      1,
-     2,
-     5,
-     6,
-     8
+     2
     ]
    },
    "fix": [
     "src/nuts/preset.test.ts"
+   ],
+   "late": [
+    5,
+    6,
+    8
    ]
   },
   {
@@ -394,18 +458,19 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    2,
-    5
+    2
    ],
    "sources": {
     "codex": [
      1,
-     2,
-     5
+     2
     ]
    },
    "fix": [
     "src/nuts/preset.test.ts"
+   ],
+   "late": [
+    5
    ]
   },
   {
@@ -584,18 +649,18 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    5,
-    7,
-    8
+    5
    ],
    "sources": {
     "codex": [
      4,
-     5,
-     7,
-     8
+     5
     ]
-   }
+   },
+   "late": [
+    7,
+    8
+   ]
   },
   {
    "id": "D22",
@@ -633,17 +698,17 @@
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5,
-    7,
-    8
+    5
    ],
    "sources": {
     "codex": [
-     5,
-     7,
-     8
+     5
     ]
-   }
+   },
+   "late": [
+    7,
+    8
+   ]
   },
   {
    "id": "D24",
@@ -730,11 +795,13 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6
+    6,
+    9
    ],
    "sources": {
     "codex": [
-     6
+     6,
+     9
     ]
    }
   },
@@ -817,12 +884,352 @@
      7
     ]
    }
+  },
+  {
+   "id": "D32",
+   "claim": "A data child's explicitly undefined reorder setting overrides and cancels the preset's reorder default when merged with the template",
+   "where": "src/nuts/preset.ts:60 (withTemplate)",
+   "severity": "medium",
+   "scenario": "Set `item: { strategy: 'stack' }` on a dock, call `withReorder(preset, 'handle')`, and build a data child with `config: { reorder: options.reorder }` where the optional setting is unset. The stack template receives `'handle'`, but the child’s own undefined key erases it and its tabs cannot be dragged through the configured handles. The same undefined setting on a mechanics node receives the default.",
+   "size": "function",
+   "cause": "Template config merges after defaulting and treats undefined as an override.",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "The drop wrapper created for a data child does not get the preset's reorder defaults",
+   "where": "src/nuts/preset.ts:164 (withReorder)",
+   "severity": "medium",
+   "scenario": "A strip declares a container item template and receives a data child that supplies its own `config.drop.wrap: { strategyId: 'stack', config: { headerSize: 24 } }`. After `withReorder(preset, 'handle')`, the child container inherits handle reordering, but a stack it creates on drop has no reorder setting. The identical wrapper declaration on a mechanics node gets the default.",
+   "size": "function",
+   "cause": "Drop wrapper defaulting runs before data children contribute their container config.",
+   "confidence": "sure",
+   "recurs": "D28",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11,
+     13,
+     14
+    ]
+   },
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ]
+  },
+  {
+   "id": "D34",
+   "claim": "The property summary leaves out the top-layer placement that GIMP's utility windows use",
+   "where": "src/nuts/preset.ts:381 (presetProperties)",
+   "severity": "low",
+   "scenario": "The GIMP preset’s toolbox and layers windows use the overlap-scenario `utility` helper, which sets `placement.layer: 'top'` to keep them above the canvas windows. `presetProperties` omits that setting from the displayed summary.",
+   "size": "line",
+   "cause": "The placement key list omits layer.",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     12
+    ]
+   },
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ]
+  },
+  {
+   "id": "D35",
+   "claim": "The PresetNode type lets a leaf pane carry container settings",
+   "where": "src/nuts/preset.ts:15 (PresetNode)",
+   "severity": "low",
+   "scenario": "When changing a nested split into a standalone pane, remove its `strategy` and children but leave `config: { axis: 'x' }` on it. The edited preset still typechecks, then throws whenever the story builds the tree. A pane declaration should reject container-only fields during type checking. Item templates need their own shape because a data child can supply the strategy.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "design",
+   "cause": "A single interface makes the strategy and all container fields independently optional.",
+   "confidence": "sure",
+   "recurs": "D21",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Initial focus can select a pane that the preset's layout withholds (hidden)",
+   "where": "src/nuts/preset.ts:274 (presetToStore)",
+   "severity": "medium",
+   "scenario": "Load a two-pane stack with `activeId: 'editor'` and `data.initialFocus: 'terminal'`. Both panes pass the lifecycle check, so the loader focuses the terminal while the stack reports it unplaced and shows only the editor. An initial focus target should be shown, or the conflicting preset should be rejected before the supplied store changes, as it is for a lifecycle-hidden target.",
+   "size": "design",
+   "cause": "initial focus validation checks lifecycle visibility only",
+   "confidence": "sure",
+   "recurs": "D23",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     12,
+     13,
+     14
+    ]
+   },
+   "fix": [
+    "src/nuts/preset.test.ts",
+    "src/react/stories/presetCode.tsx"
+   ]
+  },
+  {
+   "id": "D37",
+   "claim": "The property summary counts explicit placement opt-outs (e.g. false values) as active placement features",
+   "where": "src/nuts/preset.ts:442 (presetProperties)",
+   "severity": "low",
+   "scenario": "Give a floating container's item template `placement: { floating: true }` and a content pane `placement: { floating: false }` to keep that pane tiled. If it is the only pane, the Properties view still says `placement.floating: 1 node` even though the layout floats zero panes. The same count includes a desktop pane explicitly restored with `minimized: false`.",
+   "size": "function",
+   "cause": "presence check used for boolean feature counts",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "The property summary leaves out icon (minimized) placement used by the desktop corpus",
+   "where": "src/nuts/preset.ts:382 (PLACEMENT_KEYS)",
+   "severity": "low",
+   "scenario": "Build a desktop preset using the icon and top-layer helpers in `src/nuts/overlap-scenarios/helpers.ts`. The desktop strategy puts its icons through the inner layout and paints its top-layer windows ahead of ordinary windows. Properties has rows for minimized and floating panes but no rows for the declared `placement.icon` or `placement.layer` features.",
+   "size": "line",
+   "cause": "placement property list omits desktop keys",
+   "confidence": "sure",
+   "recurs": "D26",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     10,
+     12
+    ]
+   },
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ]
+  },
+  {
+   "id": "D39",
+   "claim": "The property summary lists auto-pruning and auto-unsplitting as features of root containers, which do not have them",
+   "where": "src/nuts/preset.ts:458 (presetProperties)",
+   "severity": "low",
+   "scenario": "Convert a Dockview layout whose root is a single group. Its root stack declares autoPrune, so Properties reports 'Auto-prune: 1 node', but removing its final tab leaves the root stack in place. Likewise, a root with autoUnsplit is counted despite having no parent to unsplit into. The properties list should count these policies only where the store can execute them.",
+   "size": "function",
+   "cause": "capability counts ignore the parent requirement",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     14
+    ]
+   },
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ]
+  },
+  {
+   "id": "D40",
+   "claim": "When a grid child with a cell placement also has a numeric pin, the loader sends the reorder notification before the pin is applied",
+   "where": "src/nuts/preset.ts:334 (presetToStore)",
+   "severity": "medium",
+   "scenario": "Load a grid with 'toolbar' first and 'editor' second, where editor declares pinned: 0 and cell: { col: 2, row: 0 }. A synchronous node.reordered listener on the supplied store sees editor at index 0 with getPinnedIndex(editor) returning null. The equivalent numeric pin without a cell installs the pin before notifying the reorder listener. A listener that records the reorder sees different pin state based solely on whether the pane has a cell.",
+   "fix": [
+    "src/store/pins.ts",
+    "src/store/move/reorder.ts",
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "preserving the declared cell splits the reorder and pin into separate mutations",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Reorder defaults are not applied to containers declared by content (data) children",
+   "where": "src/nuts/preset.ts:161 (withReorder)",
+   "severity": "medium",
+   "scenario": "Apply `withReorder(preset, 'handle')` to a strip workspace that supplies a nested strip through `data.children`. A strip written under `mechanics.children` gets draggable panes, but the equivalent data-supplied strip does not. A data child inheriting a stack template also loses the wrapper default if it supplies its own `config.drop.wrap` without a reorder setting. Resolve the child and its template before applying defaults, preserving the child's explicit `reorder: false`.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "traversal skips data children",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A registration listener can redirect a preset pin into an existing container during load",
+   "where": "src/nuts/preset.ts:325 (presetToStore)",
+   "severity": "medium",
+   "scenario": "Load a preset into an existing store whose `node.registered` listener routes an arriving panel to an existing strip with two children. If the preset declared that panel pinned at slot 0 in its original parent, the later pin pass looks up its new parent and force-reorders and pins it at slot 0 there. The slot was validated only against the preset parent. A listener that closes the panel instead leaves the later pin or show pass throwing after the rest of the preset has registered. The store permits synchronous registration listeners to move or remove arrivals, as exercised by the subtree graft tests.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "later passes assume registered identities and memberships survived callbacks",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A preset whose root carries a placement passes the tree validator and gets a property summary, even though the preset cannot be loaded",
+   "where": "src/nuts/preset.ts:182 (presetTree)",
+   "severity": "low",
+   "scenario": "Copy a pane's strip declaration to the root of a standalone preset and leave placement: { size: { w: 240 } }. presetTree returns the root, presetProperties reports a pane using placement.size, and presetToStore rejects the same preset because it has no parent. Consumers that display the merged tree or its properties should receive the same validation error.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "root placement is validated only during store loading",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A child's partial lock override clears other lock axes it inherits from a boolean lock template",
+   "where": "src/nuts/preset.ts:62 (withTemplate)",
+   "severity": "medium",
+   "scenario": "A strip's item template sets lock: true for its fixed panes. A data child sets lock: { resize: false } to make just that pane resizable. The child becomes movable and destroyable as well, because the template's boolean is replaced before it can be expanded into its supported lock axes. The same override retains the other locks if the template spells them out as an object, though the item template promises key-by-key overrides.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "lock merging handles only object-object input",
+   "confidence": "sure",
+   "recurs": "D8",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "The strategy property row reports the declared active tab, not the one loading put in its place",
+   "where": "src/nuts/preset.ts:426 (presetProperties)",
+   "severity": "low",
+   "scenario": "Use the preset test's stack with config { activeId: 'b', fallback: 'next' } and b declared hidden. Loading chooses the next visible tab, but presetProperties prints activeId b as the strategy configuration exercised by the rendered preset. The property row should describe the effective initial selection or label the value as the original declaration.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "config reporting reads the declaration before lifecycle fallback",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "nuts",
  "lines": 1244,
- "reviewAt": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
+ "reviewAt": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
  "fixMoves": [
   {
    "run": 26,
@@ -836,6 +1243,13 @@
    "after": 5,
    "from": "9b342b600d88b89989a6608362a3595d191050f1",
    "to": "061ccebb2d82e574e711767a220c25326c2011ed",
+   "changed": true
+  },
+  {
+   "run": 185,
+   "after": 8,
+   "from": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
+   "to": "35c0487190b8c249882da3b9495b7806c152e8ca",
    "changed": true
   }
  ],
@@ -857,6 +1271,15 @@
    "from": "061ccebb2d82e574e711767a220c25326c2011ed",
    "to": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
    "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 8,
+   "from": "35c0487190b8c249882da3b9495b7806c152e8ca",
+   "to": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
+   "kept": 1,
+   "lost": 1
   }
  ]
 }

@@ -5,7 +5,8 @@ export interface StripConfig {
   /**
    * When true, items without a preferredSize along the main axis share any
    * leftover space. When false (default), defaultItemSize can give hintless
-   * panes a fixed extent.
+   * panes a fixed extent. A stored size, measurement, or share switches the
+   * entire row away from ordinary preferred sizes, except in unplaced mode.
    */
   fill?: boolean;
   /**
@@ -29,9 +30,10 @@ export interface StripConfig {
    * placement updates for siblings to keep the seam on track. A controlled
    * placement handler should accept those sibling proposals as well.
    *
-   * `'neighbor'` writes the dragged child and the one after it, leaving the
-   * rest alone — the seam moves and nothing beyond it does, which is how a
-   * splitter behaves. Total extent is conserved.
+   * `'neighbor'` trades extent between the dragged child and the one after
+   * it, conserving total extent. It may also propose placement updates to hold
+   * the rendered sizes of other panes. Accept those proposals to preserve the
+   * sizes outside the resized pair.
    */
   resizeMode?: 'redistribute' | 'neighbor';
   /**
