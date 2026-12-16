@@ -104,16 +104,18 @@ describe('ContainerHost with a collapse policy', () => {
   it.each(['built-in', 'parent-aware'])(
     'recomputes a promoted preview pane when the %s collapse policy would open it',
     (policy) => {
-      const basePolicy = collapse({ to: 0, dragTo: 40 });
-      const { store, host } = scene(
-        policy === 'built-in'
-          ? basePolicy
-          : (input) =>
-              input.getNode(ROOT)?.container?.childOrder.includes(TOOL)
-                ? { extent: 0 }
-                : basePolicy(input),
-      );
       const survivor = asNodeId('survivor');
+      const basePolicy = collapse({ to: 0, dragTo: 40 });
+      const parentAware: CollapsePolicy = (input) => {
+        const order = input.getNode(ROOT)?.container?.childOrder;
+        const seesDrop =
+          order?.includes(TOOL) &&
+          order.includes(survivor) &&
+          input.getNode(SIDE) === undefined &&
+          input.getNode(survivor)?.membership?.parentId === ROOT;
+        return seesDrop ? basePolicy(input) : { extent: 0 };
+      };
+      const { store, host } = scene(policy === 'built-in' ? basePolicy : parentAware);
       store.registerNode(
         createNode({
           id: survivor,
