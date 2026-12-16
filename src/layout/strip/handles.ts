@@ -71,8 +71,10 @@ export function revealHandles(
   };
   const orderedHidden = [...hidden].sort((a, b) => a.before - b.before);
   const slots = orderedHidden.map(slotOf);
-  const edge = cfg.overflowMode === 'scroll' ? Math.max(main - padding, end) : main - padding;
-  if (edge <= padding) return [];
+  const edge = Math.max(
+    padding,
+    cfg.overflowMode === 'scroll' ? Math.max(main - padding, end) : main - padding,
+  );
   const span = axis === 'x' ? 'w' : 'h';
   const reserved = seams.map(({ rect }) => [rect[axis], rect[axis] + rect[span]] as const);
   reserved.sort(([a], [b]) => a - b);
@@ -84,11 +86,10 @@ export function revealHandles(
     if (cursor >= edge) break;
   }
   if (cursor < edge) gaps.push({ from: cursor, to: edge });
-  if (gaps.length === 0) return [];
-  let thickness = Math.min(SEAM_SIZE, Math.max(0, edge - padding) / hidden.length);
+  let thickness = gaps.length === 0 ? 0 : Math.min(SEAM_SIZE, (edge - padding) / hidden.length);
   const fits = (size: number) =>
     gaps.reduce((n, { from, to }) => n + Math.floor((to - from + EPS) / size), 0) >= hidden.length;
-  if (!fits(thickness)) {
+  if (thickness > 0 && !fits(thickness)) {
     let low = 0;
     let high = thickness;
     for (let i = 0; i < 24; i++) {
@@ -182,9 +183,9 @@ export function stickTo(
     if (rect) placements.set(it.id, { ...rect, z: STICKY_Z });
     out.set(it.id, axis === 'x' ? { x: at } : { y: at });
     const seam = seams.get(it.id);
-    if (seam) {
+    if (seam && rect) {
       seam.rect = { ...seam.rect, z: STICKY_Z };
-      seam.sticky = axis === 'x' ? { x: at + size - 2 } : { y: at + size - 2 };
+      seam.sticky = { [axis]: at + seam.rect[axis] - rect[axis] };
     }
     // A reveal occupying the pane's slot must travel with its frozen surface.
     if (rect) {

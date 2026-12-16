@@ -1,7 +1,14 @@
 import { resolveLiveCollapse } from '../collapse.js';
+import { readCount } from '../layout/capacity.js';
 import { withPlacement } from '../layout/placement-of.js';
 import { buryOf } from '../layout/seam-bury.js';
-import { nodeToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
+import type { StripConfig } from '../layout/strip/config.js';
+import { placedOf } from '../layout/strip/placed.js';
+import {
+  childToLayoutItem,
+  nodeToLayoutItem,
+  projectLayoutChildren,
+} from '../layout-node-adapter.js';
 import type {
   Affordance,
   LayoutCell,
@@ -135,7 +142,7 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
 }
 
 /** A held handle can outlive the publication that offered it. */
-function liveAffordance(s: HostState, held: Affordance): Affordance | undefined {
+function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affordance | undefined {
   const node = s.store.getNodeTruth(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
@@ -167,16 +174,38 @@ function liveAffordance(s: HostState, held: Affordance): Affordance | undefined 
     ...(s.pointer ? { pointer: s.pointer } : {}),
   });
   if (!isCurrent()) return undefined;
-  return layout.affordances.find(
+  const live = layout.affordances.find(
     (live) =>
       live.id === held.id && live.kind === held.kind && !affectsResizeLocked(s.store, live.affects),
   );
+  if (live && revealId !== undefined && strategy.name === 'strip') {
+    const cfg = options as StripConfig;
+    if (cfg.overflowMode === 'unplaced' || readCount(cfg.maxItems) !== undefined) {
+      const victim = s.store.getNodeTruth(revealId);
+      const slot = hidden.find((pane) => pane.id === revealId);
+      if (!victim || !slot) return undefined;
+      const row = [...items];
+      row.splice(
+        slot.before,
+        0,
+        childToLayoutItem(s.store, victim, s.drag ?? undefined, s.natural),
+      );
+      const axis = cfg.axis ?? 'x';
+      if (
+        !placedOf(row, cfg, axis, axis === 'x' ? viewport.w : viewport.h).placed.some(
+          (pane) => pane.id === revealId,
+        )
+      )
+        return undefined;
+    }
+  }
+  return live;
 }
 
 export function hasLiveReveal(s: HostState, held: Affordance): boolean {
   const reveal = held.reveal;
   if (!reveal) return false;
-  const live = liveAffordance(s, held);
+  const live = liveAffordance(s, held, reveal.id as NodeId);
   return live?.reveal?.id === reveal.id && live.reveal.direction === reveal.direction;
 }
 
