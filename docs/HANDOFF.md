@@ -117,7 +117,7 @@ pass `--config .skulkr/config.mjs` literally.
 - **Mike's queue**, word for word (2026-12-15 ~09:40): "5 -> 3 -> 4", over this list: 5 = the two skulkr follow-ups
   (done), 3 = the TODO entries filed that morning (done: D98/D104 wrap fix `4e2bbca8`, D84 flow rank `ba676553`), 4 =
   older `TODO.md` work: equal-depth drop targets ignore paint order; grid reach repacking cost; retire the stale
-  duel-board entry. **Item 4 is next.**
+  duel-board entry. Item 4: paint order done (`35776cdd`); the duel-board entry was already retired (`99c2b28b`); grid reach repacking is still open, a design problem (see `TODO.md` "grid"), waiting on Mike's say on whether to spend a design pass on it.
 - **Open from the flow rank build (`ba676553`), for Mike:** in a flow parent a pin no longer blocks a raise (a pin
   holds a slot, not a depth; documented); `placement.rank` only grows, never normalized (z-index uses dense depth);
   `<Container>` ranks visible panes only while the presets include hidden ones. `react.presets_1` D91 and D96 are
@@ -129,5 +129,4 @@ pass `--config .skulkr/config.mjs` literally.
 
 - Fix runs: every `fix` ruling queued its area (`node $S scour queue ls --config .skulkr/config.mjs`).
   Nothing has fixed them yet.
-- From an earlier survey: retire the stale duel-board entry in `TODO.md`, recheck the typedoc and
-  Ladle versions the TS 7 workarounds wait on, or the grid reach repacking cost.
+- From an earlier survey: the grid reach repacking cost.
