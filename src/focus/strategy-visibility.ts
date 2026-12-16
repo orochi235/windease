@@ -183,7 +183,7 @@ export function shownChildren(
   const projectedParent =
     projected === container.childOrder
       ? parent
-      : { ...parent, container: { ...container, childOrder: projected } };
+      : { ...parent, container: { ...container, childOrder: [...projected] } };
   const collapse = collapseProjection(
     (id) => (id === parent.id ? projectedParent : read(id)),
     omitted,
