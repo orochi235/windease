@@ -322,6 +322,41 @@ describe('config.reorder on <Container>', () => {
     }
   });
 
+  it('refreshes the inline grip box after responsive display changes', async () => {
+    let display = 'inline';
+    const readStyle = window.getComputedStyle.bind(window);
+    const computed = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = readStyle(element, pseudo);
+      if (element.getAttribute('data-testid') === 'responsive-grip') {
+        Object.defineProperty(style, 'display', { value: display });
+      }
+      return style;
+    });
+    try {
+      const { getAllByTestId } = containerTree(makeStore('handle'), () => (
+        <span data-testid="responsive-grip" data-windease-handle>
+          Grip
+        </span>
+      ));
+      const grips = getAllByTestId('responsive-grip');
+      const inline = () => grips.map((grip) => grip.hasAttribute('data-windease-inline-grip'));
+      const resize = () =>
+        act(async () => {
+          fireEvent.resize(window);
+          await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+        });
+      expect(inline()).toEqual(grips.map(() => true));
+      display = 'flex';
+      await resize();
+      expect(inline()).toEqual(grips.map(() => false));
+      display = 'inline';
+      await resize();
+      expect(inline()).toEqual(grips.map(() => true));
+    } finally {
+      computed.mockRestore();
+    }
+  });
+
   it('does not begin a pending drag after its grip is unmarked', () => {
     const { getByTestId, controller } = containerTree(
       makeStore('handle'),

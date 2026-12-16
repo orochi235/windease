@@ -1,3 +1,4 @@
+import type { Rect } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 
 /** A child's reserved `placement.rank`, the paint rank a raise in a flow
@@ -21,4 +22,16 @@ export function paintDepthsFor(
   rankOf: (id: NodeId) => number,
 ): Map<NodeId, number> {
   return new Map(paintOrderFor(order, rankOf).map((id, depth) => [id, depth]));
+}
+
+/** CSS cannot paint fractional z-index values. Keep their order and ties
+ * by mapping the distinct layers to consecutive integer depths. */
+export function placedPaintDepths(
+  placements: ReadonlyMap<NodeId, Rect>,
+): ReadonlyMap<NodeId, number> | undefined {
+  const levels = [...new Set([...placements.values()].map((rect) => rect.z))];
+  if (levels.every(Number.isInteger)) return undefined;
+  levels.sort((a, b) => a - b);
+  const depth = new Map(levels.map((z, i) => [z, i]));
+  return new Map([...placements].map(([id, rect]) => [id, depth.get(rect.z)!]));
 }

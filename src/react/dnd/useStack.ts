@@ -1,6 +1,9 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { accessibleName, type NodeId, type Rect } from '../../index.js';
-import { useChildren, useNode } from '../hooks.js';
+import { stackStrategy } from '../../layout/stack.js';
+import { projectLayoutChildren } from '../../layout-node-adapter.js';
+import { strategyOptions } from '../../same-config.js';
+import { useChildren } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 
@@ -39,9 +42,7 @@ export interface StackModel {
  */
 export function useStack(containerId: NodeId): StackModel {
   const store = useStore();
-  const node = useNode(containerId);
   const children = useChildren(containerId);
-  const config = node?.container?.config as { activeId?: string; zoom?: string } | undefined;
 
   const layout = useLayoutContext();
   const scoped = layout.containerId === containerId ? layout : undefined;
@@ -68,13 +69,23 @@ export function useStack(containerId: NodeId): StackModel {
   // order. In the stack's layout scope, the single placed tab is the body.
   const placedTab = tabs.find((tab) => placements?.has(tab.id));
   const showingIncoming = previewSourceId !== undefined && placements?.has(previewSourceId);
-  const activeId =
-    placedTab?.id ??
-    (showingIncoming
-      ? undefined
-      : (tabs.find((tab) => tab.id === config?.zoom)?.id ??
-        tabs.find((tab) => tab.id === config?.activeId)?.id ??
-        tabs[0]?.id));
+  const readFallback = () => {
+    if (placedTab || showingIncoming) return undefined;
+    const config = store.getNode(containerId)?.container?.config;
+    const { items } = projectLayoutChildren(store, store.getChildren(containerId));
+    const shown = stackStrategy.shownChildren?.({
+      items,
+      state: undefined,
+      options: strategyOptions(config),
+    });
+    return shown?.[0] as NodeId | undefined;
+  };
+  const fallback = useSyncExternalStore(
+    (listener) => store.subscribe(listener),
+    readFallback,
+    readFallback,
+  );
+  const activeId = placedTab?.id ?? fallback;
 
   const activate = useCallback(
     (id: NodeId) => {
