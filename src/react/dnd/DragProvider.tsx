@@ -8,6 +8,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -155,6 +156,7 @@ function DragOverlayPortal({
     target.head.append(cursor);
     return () => cursor.remove();
   }, [render, rejected, target]);
+  const mount = useOverlayMount(target);
   const overlay = render({
     draggingId: state.draggingId,
     cursor,
@@ -162,7 +164,42 @@ function DragOverlayPortal({
     hover: state.hover,
     rejected,
   });
-  return target?.body ? createPortal(overlay, target.body) : overlay;
+  if (mount) return createPortal(overlay, mount);
+  return target?.body ? null : overlay;
+}
+
+function useOverlayMount(target: Document | null): HTMLElement | null {
+  const [layer, setLayer] = useState<{ document: Document; host: HTMLElement } | null>(null);
+  const useTopLayer = typeof target?.defaultView?.HTMLElement.prototype.showPopover === 'function';
+  useLayoutEffect(() => {
+    const body = target?.body;
+    if (!target || !body || !useTopLayer) return;
+    const host = target.createElement('div');
+    host.setAttribute('popover', 'manual');
+    Object.assign(host.style, {
+      position: 'fixed',
+      inset: '0 auto auto 0',
+      margin: '0',
+      padding: '0',
+      border: '0',
+      background: 'transparent',
+      overflow: 'visible',
+      width: '0',
+      height: '0',
+      pointerEvents: 'none',
+    });
+    body.append(host);
+    try {
+      host.showPopover();
+      setLayer({ document: target, host });
+    } catch {
+      host.remove();
+      setLayer({ document: target, host: body });
+    }
+    return () => host.remove();
+  }, [target, useTopLayer]);
+  if (!useTopLayer) return target?.body ?? null;
+  return layer?.document === target ? layer.host : null;
 }
 
 /**

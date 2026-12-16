@@ -52,7 +52,7 @@ it.each(['pointerup', 'mouseup'] as const)(
       vi.advanceTimersByTime(10_000);
       if (release === 'pointerup') fireEvent.pointerUp(grip, start);
       else fireEvent.mouseUp(grip, { ...start, button: 0, buttons: 2 });
-      fireEvent.click(grip);
+      fireEvent.click(grip, { detail: 1 });
       expect(clicked).not.toHaveBeenCalled();
       vi.runOnlyPendingTimers();
       fireEvent.click(grip);
@@ -127,6 +127,136 @@ it('suppresses a delayed touch release click without taking keyboard activation'
   }
 });
 
+it.each(['mouse', 'pen'] as const)(
+  'keeps programmatic %s activation and suppresses the real release click',
+  (pointerType) => {
+    vi.useFakeTimers();
+    const drag = controller();
+    const grip = document.createElement('button');
+    document.body.append(grip);
+    const clicked = vi.fn();
+    grip.addEventListener('click', clicked);
+    try {
+      vi.spyOn(drag, 'drop').mockImplementation(() => {
+        grip.click();
+        drag.cancel();
+      });
+      const press = { ...start, pointerType, currentTarget: grip };
+      trackPress(drag, A, press, 4);
+      fireEvent.pointerMove(grip, { ...press, clientX: 8, buttons: 1 });
+      fireEvent.pointerUp(grip, { ...press, clientX: 8, buttons: 0 });
+      expect(clicked).toHaveBeenCalledOnce();
+      fireEvent.click(grip, { detail: 1, clientX: 8 });
+      expect(clicked).toHaveBeenCalledOnce();
+    } finally {
+      grip.remove();
+    }
+  },
+);
+
+it('keeps the delayed touch release guard when a different finger presses', () => {
+  vi.useFakeTimers();
+  const drag = controller();
+  const grip = document.createElement('button');
+  document.body.append(grip);
+  const clicked = vi.fn();
+  grip.addEventListener('click', clicked);
+  try {
+    const press = { ...start, pointerType: 'touch', currentTarget: grip };
+    trackPress(drag, A, press, 0);
+    fireEvent.pointerUp(grip, press);
+    fireEvent.pointerDown(window, { ...press, pointerId: 2, clientX: 48 });
+    fireEvent.click(grip, { detail: 1 });
+    expect(clicked).not.toHaveBeenCalled();
+  } finally {
+    grip.remove();
+  }
+});
+
+it('does not take ownership of a reentrant replacement drag with the same node ID', () => {
+  const drag = controller();
+  const drop = vi.spyOn(drag, 'drop');
+  let replacing = false;
+  drag.subscribe((state) => {
+    if (!state || replacing) return;
+    replacing = true;
+    drag.cancel();
+    expect(drag.tryBegin(A, { pointerId: 2 })).toBe(true);
+  });
+  trackPress(drag, A, start, 4);
+  move(1);
+  const replacement = drag.collapseDrag();
+  expect(replacement?.ids).toEqual([A]);
+  fireEvent.pointerUp(window, start);
+  expect(drag.collapseDrag()).toBe(replacement);
+  expect(drop).not.toHaveBeenCalled();
+  drag.cancel();
+});
+
+it('does not strand selection suppression after the grip is disposed from a start listener', () => {
+  const drag = controller();
+  const press = trackPress(drag, A, start, 4);
+  drag.subscribe((state) => {
+    if (state) press.dispose();
+  });
+  move(1);
+  expect(blocked('selectstart')).toBe(true);
+  fireEvent.pointerUp(window, start);
+  expect(drag.state()).toBeNull();
+  expect(blocked('selectstart')).toBe(false);
+});
+
+it('suppresses the release after a subscriber vetoes a just-started drag', () => {
+  const drag = controller();
+  drag.subscribe((state) => {
+    if (state) drag.cancel();
+  });
+  const grip = document.createElement('button');
+  document.body.append(grip);
+  const clicked = vi.fn();
+  grip.addEventListener('click', clicked);
+  try {
+    trackPress(drag, A, { ...start, currentTarget: grip }, 4);
+    move(1);
+    expect(drag.state()).toBeNull();
+    fireEvent.pointerUp(grip, start);
+    fireEvent.click(grip, { detail: 1 });
+    expect(clicked).not.toHaveBeenCalled();
+  } finally {
+    grip.remove();
+  }
+});
+
+it.each(['pen', 'touch'])('captures %s on the stable document element', (pointerType) => {
+  const drag = controller();
+  const target = document.documentElement;
+  const capture = vi.fn();
+  const release = vi.fn();
+  const descriptors = Object.getOwnPropertyDescriptors(target);
+  Object.defineProperties(target, {
+    setPointerCapture: { value: capture, configurable: true },
+    hasPointerCapture: { value: () => true, configurable: true },
+    releasePointerCapture: { value: release, configurable: true },
+  });
+  try {
+    const press = { ...start, pointerType };
+    trackPress(drag, A, press, 0);
+    expect(capture).toHaveBeenCalledWith(1);
+    fireEvent.pointerUp(window, press);
+    expect(release).toHaveBeenCalledWith(1);
+  } finally {
+    for (const name of [
+      'setPointerCapture',
+      'hasPointerCapture',
+      'releasePointerCapture',
+    ] as const) {
+      const descriptor = descriptors[name];
+      if (descriptor) Object.defineProperty(target, name, descriptor);
+      else Reflect.deleteProperty(target, name);
+    }
+  }
+});
+
 it('suppresses the release click even when the drop resolver throws', () => {
   vi.useFakeTimers();
   const drag = controller();
@@ -150,7 +280,7 @@ it('suppresses the release click even when the drop resolver throws', () => {
     trackPress(drag, A, start, 0);
     releasing = true;
     fireEvent.pointerUp(grip, { ...start, clientX: 20, clientY: 20 });
-    fireEvent.click(grip);
+    fireEvent.click(grip, { detail: 1, clientX: 20, clientY: 20 });
     expect(resolve.mock.results).toContainEqual({ type: 'throw', value: error });
     expect(report).not.toHaveBeenCalled();
     expect(click).not.toHaveBeenCalled();

@@ -12,7 +12,7 @@ export interface DragOverlayContext {
   rejected: boolean;
 }
 
-/** Draws the drag ghost in a portal to the document body. Use the cursor
+/** Draws the drag ghost above the drag document. Use viewport cursor
  *  coordinates to position custom content, or return `null` to hide it. */
 export type DragOverlayRenderer = (ctx: DragOverlayContext) => ReactNode;
 
@@ -60,6 +60,7 @@ export const defaultDragOverlay: DragOverlayRenderer = ({ draggingId, cursor, no
   };
   return (
     <div
+      aria-hidden="true"
       data-testid="windease-drag-overlay"
       data-rejected={rejected ? 'true' : 'false'}
       style={style}

@@ -1,6 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { useEffect, useRef } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store } from '../../index.js';
 import { Provider } from '../Provider.js';
 import { DragProvider, useDragController } from './DragProvider.js';
@@ -84,6 +84,60 @@ describe('DragProvider overlay', () => {
       iframe.remove();
     }
   });
+
+  it.each([false, true])(
+    'mounts the overlay in a manual popover and cleans it up: %s',
+    (custom) => {
+      const store = new Store();
+      const parent = asNodeId('parent');
+      const source = asNodeId('source');
+      store.registerNode(
+        createNode({ id: parent, container: { strategyId: 'strip', config: {} } }),
+      );
+      store.registerNode(
+        createNode({ id: source, parentId: parent, meta: { title: 'Modal pane' } }),
+      );
+      store.showNode(source);
+      const showPopover = vi.fn();
+      const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover');
+      Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+        value: showPopover,
+        configurable: true,
+      });
+      try {
+        let controller!: ReturnType<typeof useDragController>;
+        const { getByTestId } = render(
+          <Provider store={store}>
+            <DragProvider
+              {...(custom ? { dragOverlay: () => <div data-testid="custom-overlay" /> } : {})}
+            >
+              <ControllerHandle
+                onReady={(value) => {
+                  controller = value;
+                }}
+              />
+            </DragProvider>
+          </Provider>,
+        );
+        act(() => {
+          expect(controller.tryBegin(source)).toBe(true);
+        });
+
+        const overlay = getByTestId(custom ? 'custom-overlay' : 'windease-drag-overlay');
+        const mount = overlay.parentElement!;
+        expect(mount.getAttribute('popover')).toBe('manual');
+        expect(mount.style.pointerEvents).toBe('none');
+        expect(showPopover).toHaveBeenCalledOnce();
+        expect(showPopover.mock.contexts[0]).toBe(mount);
+        if (!custom) expect(overlay.getAttribute('aria-hidden')).toBe('true');
+        act(() => controller.cancel());
+        expect(mount.isConnected).toBe(false);
+      } finally {
+        if (descriptor) Object.defineProperty(HTMLElement.prototype, 'showPopover', descriptor);
+        else Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
+      }
+    },
+  );
 
   it('renders the default overlay during drag with the node title', async () => {
     const store = new Store();

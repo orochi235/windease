@@ -15,6 +15,31 @@ async function dragToBoard(page: Page, id: string): Promise<void> {
 }
 
 test.describe('a custom strategy reading its own placement key', () => {
+  test('the drag ghost follows the viewport pointer above a native modal on a transformed body', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    await page.locator('.cs-root').evaluate((board) => {
+      const modal = document.createElement('dialog');
+      board.before(modal);
+      modal.append(board);
+      modal.showModal();
+      document.body.style.transform = 'translateX(40px) scale(0.9)';
+    });
+    const from = centerOf(await settledBox(page.getByTestId('card-invoice')));
+    const to = centerOf(await settledBox(page.getByTestId('board')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+
+    const overlay = page.getByTestId('windease-drag-overlay');
+    await expect(page.locator('[popover]:popover-open').filter({ has: overlay })).toHaveCount(1);
+    await expect.poll(async () => centerOf(await settledBox(overlay)).x).toBeCloseTo(to.x, 0);
+    await expect.poll(async () => centerOf(await settledBox(overlay)).y).toBeCloseTo(to.y, 0);
+    await page.mouse.up();
+    await expect(overlay).toHaveCount(0);
+  });
+
   test('flipping a card moves it to the other lane', async ({ page }) => {
     await openStory(page, STORY);
     await expect.poll(() => lanes(page)).toBe('audit:now, payroll:later, taxes:later');
