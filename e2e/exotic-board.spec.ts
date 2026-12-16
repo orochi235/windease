@@ -178,20 +178,21 @@ async function dragOnto(page: Page, cardId: string, bandId: string): Promise<voi
   await page.mouse.up();
 }
 
+async function openBoard(page: Page): Promise<void> {
+  await openStory(page, STORY);
+  // Blurred card shadows stall pointer input on GPU-less browser workers.
+  // They do not move a box or change its hit region.
+  await page.addStyleTag({
+    content: '.xb-root *, .xb-root *::before, .xb-root *::after { box-shadow: none !important; }',
+  });
+}
+
 test.describe('duel board', () => {
   // The foil sheen's animation costs ~100ms of input latency per move on CI's
   // GPU-less Linux WebKit and nothing on a Mac; reduced motion stops it.
   test.use({ reducedMotion: 'reduce' });
 
-  test.beforeEach(async ({ page }) => {
-    await openStory(page, STORY);
-    // Blurred card shadows are most of what a frame costs on that same WebKit,
-    // and stalled the first hover over the hand for seconds. No shadow moves a
-    // box or takes a hit-test, so these specs lose nothing by dropping them.
-    await page.addStyleTag({
-      content: '.xb-root *, .xb-root *::before, .xb-root *::after { box-shadow: none !important; }',
-    });
-  });
+  test.beforeEach(({ page }) => openBoard(page));
 
   test('renders both halves of the table', async ({ page }) => {
     await expect(band(page, 'your-hand')).toBeVisible();
@@ -792,10 +793,10 @@ async function handBoxes(page: Page): Promise<Array<{ x: number; w: number }>> {
 }
 
 test.describe('touch card inspection', () => {
-  test.use({ hasTouch: true });
+  test.use({ hasTouch: true, reducedMotion: 'reduce' });
+  test.beforeEach(({ page }) => openBoard(page));
 
   test('touch hold leaves inspection closed and right-click still opens it', async ({ page }) => {
-    await openStory(page, STORY);
     const hand = card(page, 'your-hand-0');
     await hand.dispatchEvent('pointerdown', { pointerType: 'touch', pointerId: 7, button: 0 });
     await hand.dispatchEvent('contextmenu', { button: 0 });
@@ -808,7 +809,6 @@ test.describe('touch card inspection', () => {
   });
 
   test('a tap can inspect the first fanned card without turning it', async ({ page }) => {
-    await openStory(page, STORY);
     const hand = card(page, 'your-hand-0');
     const inspect = hand.locator('..').getByRole('button', { name: /^Inspect / });
     const clearsTitle = await hand.evaluate((face) => {
