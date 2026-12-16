@@ -112,6 +112,25 @@ pass `--config .skulkr/config.mjs` literally.
   never starts a round on its own; making it live is Mike's call. The `stories` areas are on the
   **low** tier, kept in skulkr's state directory.
 
+## Open: split warp.ts and the other large files? (2026-12-16)
+
+Mike, ~03:10 EST, word for word: "should we split layout/warp? are there other giant files we should clean up?"
+Recommended (not yet approved): split `src/layout/warp.ts` (1,596 lines) into `src/layout/warp/` —
+`options.ts` (finiteOr/clamp01 parsers), `map-result.ts` (mapResult, seam/channel mapping, splitGridSeams,
+mappedSticky), `tilt.ts` (camera, lens, project/unproject, tilt), `swell.ts`, `bow.ts`, `invert.ts`
+(invertPoint, invertEvent, pointersFor), `compose.ts` (overflow, deformedOverflow, warp). Also over 800:
+`split.ts`, `tear.ts`, `react/useContainerLayout.ts`, `react/Container.tsx`, `layout/page.ts`; `store.ts` is
+mostly the Store class and gains little. Recompute sizes with `find src -name '*.ts*' | grep -vE
+'\.test\.|stories' | xargs wc -l | sort -rn | head`. Before moving: the CLAUDE.md scour-area trap (halt
+delves, then `scour rename --apply`, `split`, `carry`), and `layout.strip-zoom` has many fix rulings queued
+against `warp.ts` — land them first or split before a fixer takes them. Ask Mike which.
+
+## Flow rank rulings (2026-12-15)
+
+Mike ruled the three flow-rank questions: a pin in a flow parent holds its slot and doesn't block a raise;
+`placement.rank` is never renumbered; presets number flow z-index over visible panes only (done, `f49d049c`).
+Recorded in `docs/concepts.md`.
+
 ## Queued (2026-12-15)
 
 - **Mike's queue**, word for word (2026-12-15 ~09:40): "5 -> 3 -> 4", over this list: 5 = the two skulkr follow-ups
