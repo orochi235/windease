@@ -1272,6 +1272,39 @@ describe('warp inverts the motion of an affordance', () => {
     },
   );
 
+  it('keeps a warped floating pane filled when its sticky target has scrolled', () => {
+    const floating = floatingStrategy(gridStrategy);
+    const strategy = warp(floating, [tilt({ tilt: 1 })]);
+    const items: LayoutItem[] = [
+      { id: 'frozen', placement: { sticky: 'y' } },
+      { id: 'window', placement: { floating: true }, hints: { preferredSize: { w: 40, h: 40 } } },
+    ];
+    const options = { snap: 'fill', cols: 1, cell: { w: 100, h: 100 } };
+    const container = { w: 400, h: 400 };
+    const state = {
+      ...floating.initialState(items, options),
+      at: { window: { x: 0, y: 0, anchor: null, fill: 'frozen' } },
+    };
+    const laid = strategy.layout({ items, state, options, container });
+    const affordance = laid.affordances.find(({ id }) => id === 'floating:drag:window')!;
+    const pane = laid.placements.get('frozen')!;
+    expect(affordance.sticky?.y).toBeDefined();
+    const point = { x: pane.x + pane.w / 2, y: pane.y + pane.h / 2 };
+    const rawPoint = { ...point, y: point.y + 120 };
+
+    const next = strategy.reduce?.(
+      state,
+      {
+        kind: 'drag',
+        affordanceId: affordance.id,
+        payload: { point, rawPoint, dx: 1, dy: 1 },
+      },
+      { items, container, options, affordance },
+    );
+
+    expect(next?.at.window?.fill).toBe('frozen');
+  });
+
   it('uses the same stationary swell field for both endpoints of a resize', () => {
     const base = fixedStrategy({});
     base.layout = () => ({

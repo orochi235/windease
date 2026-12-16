@@ -1296,7 +1296,7 @@ export function warp<TState, TMeta = unknown>(
   const correctStripResize = (
     screen: LayoutEvent,
     flat: LayoutEvent,
-    input: LayoutInput<TState>,
+    input: Omit<LayoutInput<TState>, 'state'> & { state: TState | undefined },
     drawn: Affordance | undefined,
     frames: WarpFrames | undefined,
   ): LayoutEvent => {
@@ -1358,8 +1358,12 @@ export function warp<TState, TMeta = unknown>(
         const patch = patches.get(item.id);
         return patch ? withPlacement(item, patch) : item;
       });
+      const state =
+        input.state === undefined
+          ? (strategy.initialState?.(items, input.options) as TState)
+          : input.state;
       const result = compose(
-        { ...input, items },
+        { ...input, items, state },
         (args) => strategy.layout(args) as LayoutResult<string>,
       );
       const seam = result.affordances.find(({ id }) => id === drawn.id);
@@ -1523,11 +1527,10 @@ export function warp<TState, TMeta = unknown>(
         event: (e, { items, container, state, options, affordance }) => {
           const mapped = (affordance as WarpedAffordance | undefined)?.[WARPED_AFFORDANCE];
           const event = mapped ? { ...e, affordanceId: mapped.original.id } : e;
-          const input: LayoutInput<TState> = {
+          const input = {
             items,
             container,
-            state:
-              state === undefined ? (strategy.initialState?.(items, options) as TState) : state,
+            state,
             options,
             ...(e.layoutPointer ? { pointer: e.layoutPointer } : {}),
           };
@@ -1535,10 +1538,22 @@ export function warp<TState, TMeta = unknown>(
           const point = e.payload.rawPoint ?? e.payload.point;
           if (mapped?.shown && point && !(FLOAT_FILL_TARGET in flat.payload)) {
             let target: { id: string; rank: number } | undefined;
+            // The host has already removed the filled sticky pane's scroll offset
+            // from point. Other panes still use the raw viewport pointer.
+            const stickyPane = e.payload.rawPoint && affordance?.sticky && mapped.panes?.at(-1);
             for (const item of items) {
               if (isFloating(item)) continue;
               const rect = mapped.shown.get(item.id);
-              if (rect && contains(rect, point) && (!target || rect.z >= target.rank)) {
+              if (!rect) continue;
+              const sharesStickyFrame =
+                stickyPane &&
+                e.payload.point &&
+                rect.x === stickyPane.x &&
+                rect.y === stickyPane.y &&
+                rect.w === stickyPane.w &&
+                rect.h === stickyPane.h;
+              const hit = sharesStickyFrame ? e.payload.point! : point;
+              if (contains(rect, hit) && (!target || rect.z >= target.rank)) {
                 target = { id: item.id, rank: rect.z };
               }
             }
