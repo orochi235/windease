@@ -12,6 +12,7 @@ import {
   type WorkspaceSeam,
 } from '../index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
+import type { AffordanceRenderArgs } from './affordances.js';
 import { Container } from './Container.js';
 import { FocusProvider } from './focus/FocusProvider.js';
 import {
@@ -637,8 +638,32 @@ describe('<Workspace>', () => {
     const handle = getByRole('button', { name: 'show Sidebar' });
     handle.focus();
     fireEvent.keyDown(handle, { key: 'Enter' });
-    expect(store.focusedIdTruth).toBe(editor);
     await waitFor(() => expect(document.activeElement).toBe(getByTestId('editor')));
+    expect(store.focusedIdTruth).toBe(editor);
+  });
+
+  it('focuses the revealed root without a focus provider even with a focusable child', async () => {
+    const store = build();
+    const editor = asNodeId('side-editor');
+    store.registerNode(createNode({ id: editor, kind: 'panel', focus: true, parentId: SIDE }));
+    store.showNode(editor);
+    store.hideNode(SIDE);
+    stubRects();
+    const { container, getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <WorkspaceRoot id={SIDE}>
+            <div data-node={editor} tabIndex={-1} />
+          </WorkspaceRoot>
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    const handle = getByRole('button', { name: 'show Sidebar' });
+    handle.focus();
+    fireEvent.keyDown(handle, { key: 'Enter' });
+    await waitFor(() => expect(document.activeElement).toBe(rootEl(container, SIDE)));
+    expect(store.focusedIdTruth).toBe(editor);
   });
 
   it('holds the caret on a revealed grid root until its measured viewport can place a cell', async () => {
@@ -712,6 +737,48 @@ describe('<Workspace>', () => {
     expect(container.querySelector('[data-workspace-dragging]')).not.toBeNull();
     rerender(view(false));
     expect(container.querySelector('[data-workspace-dragging]')).toBeNull();
+  });
+
+  it('clears the old arm and rejects queued reports and dispatch after seam replacement', () => {
+    const store = build();
+    stubRects();
+    let held: AffordanceRenderArgs | undefined;
+    const view = (sizes: 'before' | 'after') => (
+      <Provider store={store}>
+        <Workspace
+          seams={[{ ...SEAMS[0]!, sizes }]}
+          affordances={(args) => (
+            <button
+              type="button"
+              onPointerDown={() => {
+                held = args;
+                args.onActive(true);
+                args.onArm(SIDE);
+              }}
+            >
+              Grip
+            </button>
+          )}
+        >
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>
+    );
+    const { container, getByRole, rerender } = render(view('before'));
+    fireEvent.pointerDown(getByRole('button', { name: 'Grip' }));
+    expect(rootEl(container, SIDE).dataset.buryArmed).toBe('true');
+    rerender(view('after'));
+    expect(rootEl(container, SIDE).dataset.buryArmed).toBeUndefined();
+    const old = held!;
+    act(() => {
+      old.onActive(true);
+      old.onArm(SIDE);
+      old.dispatch({ affordanceId: old.affordance.id, kind: 'drag', payload: { dx: 10 } });
+    });
+    expect(container.querySelector('[data-workspace-dragging]')).toBeNull();
+    expect(rootEl(container, SIDE).dataset.buryArmed).toBeUndefined();
+    expect(store.getNodeTruth(MAIN)?.hints?.size).toBeUndefined();
   });
 
   it('gives custom reveal renderers a guarded action', () => {
