@@ -1,59 +1,67 @@
 # Handoff
 
-For the next session in this repo. Branch: `main`, nothing in flight. Unpushed work:
+For the next session in this repo. Branch: `main`; 3.0.0 waits on `transactions` (below). Unpushed work:
 `git log --oneline @{u}..HEAD`. Open work is in [`TODO.md`](../TODO.md). `skulkr` is not on PATH
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
-## Store transactions: step 1 landed, step 2 waits on Mike (2026-12-15)
+## Store transactions: built and green, the merge waits on Mike (2026-12-16)
 
 Mike, 2026-12-15 evening: "can we look through the list of windease defects and see if patterns emerge that suggest we
 should change how we architect things in some way?", then "ok, let's start implementing those fixes", "ok, write up the
 design for transactions first", to the finished design, "go", and later "resume the transactions work and anything else
-from the same batch".
+from the same batch". On 2026-12-16 (~00:28) he said "yes" to starting Task 4 with the store, split, tear and dnd scour
+areas off.
 
-The design is [`2026-12-15-transactions-design.md`](superpowers/specs/2026-12-15-transactions-design.md), approved. The
-plan is [`2026-12-15-transactions.md`](superpowers/plans/2026-12-15-transactions.md); Mike has not commented on it.
-Its Tasks 1–3 (build step 1) are on `main`: the change channel (`src/store/changes.ts`), hosts taking part in moves and
-raises (`src/store/participants.ts`), and events keeping their context.
+[Design](superpowers/specs/2026-12-15-transactions-design.md), [plan](superpowers/plans/2026-12-15-transactions.md).
+**Tasks 4–11 are done** on the branch `transactions` (worktree `.worktrees/transactions`), except turning the scour areas
+back on and cutting 3.0.0. `onto test` passed there on the last commit.
 
-**Mike said "yes" on 2026-12-16 (~00:28)** to starting Task 4 and turning those areas off. Work is on the branch
-`transactions`, worktree `.worktrees/transactions`. The store, split, tear and dnd scour areas are off until Task 11
-turns them back on (`$S tier <area> on`). Tasks 4–11 ship together as 3.0.0; 2.6.0 goes without them.
+**Waiting on Mike:**
 
-Tasks 4–6 are done there: the whole suite passed on the branch with no test edited, and the baseline and how to run it
-are at the top of `src/store.bench.ts`. After that suite run, only the benchmarks, `write.ts`'s undo notes and `tick`
-changed; the next `onto test` covers them.
+1. **When to merge.** The branch is 3.0.0, and `main` still holds the unpublished 2.6.0 cut. Publish 2.6.0 first, or
+   skip it and fold it into 3.0.0.
+2. **What else 3.0.0 carries.** The code marks other things for removal then: the `join` aliases in
+   `src/layout/seam-bury.ts`, and `LayoutItem.meta` (TODO "API vocabulary"). None is done.
+3. **Whether `focusNode` should refuse a hidden pane** (TODO). It accepts one today, and a blur listener can now use that
+   to leave focus on the pane being hidden, which a guard used to stop.
 
-**Next: Task 7, the breaking switch.** Watch `tick`: at `a37c0b55` it is already about 15% over the baseline (21.3 against
-18.5 µs), from replacing a turn each tick instead of editing it, and the limit is 20%. The other three are level.
-Measure again after Task 7. A queued onto job syncs the tree when it starts, not when it is launched, so leave the
-worktree alone while one waits, and use `set -o pipefail` when piping its output.
+After the merge: `$S tier <area> on` for the areas turned off, not before, or skulkr audits the old code.
 
-Choices made while building, not in the plan:
+How it was checked, beyond the suite:
 
-- `coreOf(store)` in `src/store/core.ts` hands tests the private core; it is not exported from the package.
-- The journal keeps nothing until `mark()` and stops at `clear()`, so it costs nothing until Task 7 marks it.
-- Machine states are noted inside the store's own transition observers, so a raw `machine.send` is covered.
-- `pinWrites` in `pins.ts` is an identity token the plan missed; it is journaled too.
-- A turn's identity is now its `run` token, because `tick` replaces the entry.
-- Still outside the journal, for Task 8 to settle: `lastFloat` and `floatWrapLayouts` in `src/tear.ts`.
+- `src/store.rollback.test.ts` fails a random write in random operations and compares the whole store. Breaking the
+  journal on purpose makes it fail.
+- The same 60,000 random operations through the store from before this work (`8c3f18fc`) and this one gave the same
+  state, layouts and events, but for two intended changes: `transaction.begin` always leads, and docking or floating
+  into a destroyed parent names that as the error. The script was a throwaway.
+- Benchmarks, before any guard was deleted: `tick` 12–15% faster, `setMeta` 4–9% slower, the others level. After the
+  deletions only a bundled timing in plain node was taken: `tick` nearly twice as fast, the other two level.
+- labkit against a packed build: three failures, the same three it has against `main`'s 2.6.0 (it is on 2.5.0), so
+  they belong to labkit's move to 2.6: `Lab.surface.test.tsx` "direct child", and two in `Split.test.tsx`.
+
+Decided while building, not in the plan:
+
+- A loop stopped by `event-loop` still delivers the owed `transaction.end`, or a history listener would never record again.
+- A turn's frame is written without a transaction, since it cannot fail; a finished turn gets one.
+- A drop refused at commit emits no begin/end pair (it used to emit an empty one).
+- `flushNow` from a policy is refused too, since it runs subscribers.
+- A placement owner that a listener locks, moves or replaces mid-drag is still skipped, as a test on `main` already required.
+- `container-host/placement.ts` keeps its rechecks: owners run inside the transaction and may write.
+- Two leftovers that look removable: `includePotential` in `focus.ts` opens a `raise` pair when nothing raises (kept, to
+  keep today's events), and the second `moveSlot` in `tear.ts`'s `replaceSlot`.
+
+**After transactions,** two more patterns from the same defect read, neither designed: previews, accept checks, focus
+succession and the commit each project a drop separately (about 18% of library defects by keyword; dry runs on the
+journal would answer it, if a `moveNode` benchmark allows), and nothing gives one answer to whether a pane is showing
+(about 9%).
+
+The number this moves: reentrancy defects filed against `src/store` (159 of 312 undismissed on 2026-12-15), from the
+registry in `.skulkr/defects/` and the categories in `~/.local/state/skulkr/windease/categories.json`. Read it again once
+the areas are back on and have delved the merged code.
 
 **For Mike to stop:** windease's broken guided-drive refill watcher, pid 941 (`drive-refill.mjs`). A hook refuses killing
 it from a session. It fails on every check, so it opens nothing.
-
-- **Policies may not change the store.** Mike asked whether there was a case for it and leaned against ("seems
-  unequivocally messier?"); the ban stays.
-- **Two host tests changed their assertion in step 1,** not their scenario: a listener registered before a host can no
-  longer destroy it partway through a move or raise to stop it acting. Task 10 sorts the rest of that kind the same way.
-- **After transactions,** two more patterns from the same defect read, neither designed: previews, accept checks, focus
-  succession and the commit each project a drop separately (about 18% of library defects by keyword; dry runs on the
-  journal would answer it, if a `moveNode` benchmark allows), and nothing gives one answer to whether a pane is showing
-  (about 9%).
-
-The number this moves: reentrancy defects filed against `src/store` (159 of 312 undismissed on 2026-12-15), from the
-registry in `.skulkr/defects/` and the categories in `~/.local/state/skulkr/windease/categories.json`. Step 1 alone is
-not expected to move it.
 
 ## 2.6.0 is cut but not published (2026-12-14)
 
