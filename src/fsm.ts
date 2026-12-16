@@ -23,6 +23,15 @@ export type MachineSubscriber<S extends string, E extends string> = (
 ) => void;
 
 const OBSERVE_TRANSITIONS = Symbol('observeTransitions');
+const GUARD_TRANSITIONS = Symbol('guardTransitions');
+
+/** Temporarily restrict events while the caller owns a machine's transition. */
+export function guardTransitions<S extends string, E extends string>(
+  machine: Machine<S, E>,
+  guard: (event: E) => boolean,
+): () => void {
+  return machine[GUARD_TRANSITIONS](guard);
+}
 
 /** Observe an accepted transition before its entry callback and public subscribers. */
 export function observeTransitions<S extends string, E extends string>(
@@ -44,6 +53,7 @@ export class Machine<S extends string, E extends string = string> {
   private readonly def: MachineDef<S, E>;
   private readonly subs = new Set<MachineSubscriber<S, E>>();
   private readonly observers = new Set<MachineSubscriber<S, E>>();
+  private readonly guards = new Set<(event: E) => boolean>();
   private readonly pending: {
     next: S;
     prev: S;
@@ -124,9 +134,15 @@ export class Machine<S extends string, E extends string = string> {
   }
 
   private next(event: E): S | undefined {
+    for (const guard of this.guards) if (!guard(event)) return undefined;
     if (!Object.hasOwn(this.def.transitions, this.state)) return undefined;
     const row = this.def.transitions[this.state];
     return row && Object.hasOwn(row, event) ? row[event] : undefined;
+  }
+
+  [GUARD_TRANSITIONS](guard: (event: E) => boolean): () => void {
+    this.guards.add(guard);
+    return () => this.guards.delete(guard);
   }
 
   [OBSERVE_TRANSITIONS](observer: MachineSubscriber<S, E>): () => void {
@@ -163,6 +179,10 @@ class MachineView<S extends string, E extends string> extends Machine<S, E> {
 
   override send(event: E): boolean {
     return this.#live.send(event);
+  }
+
+  override [GUARD_TRANSITIONS](guard: (event: E) => boolean): () => void {
+    return this.#live[GUARD_TRANSITIONS](guard);
   }
 
   override [OBSERVE_TRANSITIONS](observer: MachineSubscriber<S, E>): () => void {

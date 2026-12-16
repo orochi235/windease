@@ -288,7 +288,7 @@ export function reconcileChildOrder(
   observed: readonly ObservedChild[],
   opts?: { sort?: ChildSort },
 ): void {
-  const view = store.getContainerView(parentId);
+  const view = store.getContainerViewTruth(parentId);
   if (!view) return;
   const currentIds = view.childOrder;
   const currentSet = new Set(currentIds);

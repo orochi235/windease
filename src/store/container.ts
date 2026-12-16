@@ -1,5 +1,6 @@
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
-import { usesStackStrategy } from '../focus/strategy-visibility.js';
+import { effectiveStack } from '../focus/strategy-visibility.js';
+import { mergeConfigRecord } from '../layout/inner-config.js';
 import { resolveLock } from '../lock.js';
 import type { LifecycleCap, NodeId } from '../node.js';
 import { isRecord, sameConfig } from '../same-config.js';
@@ -70,8 +71,8 @@ export function updateContainerConfig(
 }
 
 /** Record the automatic fallback without superseding an arrival or explicit selection. */
-export function selectStackFallback(c: StoreCore, id: NodeId, activeId: NodeId | undefined): void {
-  stageContainerConfig(c, id, { activeId }, { force: true }, false)?.();
+export function selectStackFallback(c: StoreCore, id: NodeId, patch: unknown): void {
+  stageContainerConfig(c, id, patch, { force: true }, false)?.();
 }
 
 /** Install config before announcing a structural operation that depends on it. */
@@ -108,14 +109,16 @@ function stageContainerConfig(
   } else {
     next = patch;
   }
-  const activeChanged = configKey(from, 'activeId') !== configKey(next, 'activeId');
-  if (activeChanged || (isRecord(patch) && Object.hasOwn(patch, 'activeId'))) {
+  const activeFrom = effectiveStack(c.store, node, from)?.options ?? from;
+  const activePatch = effectiveStack(c.store, node, patch)?.options ?? patch;
+  const activeNext = effectiveStack(c.store, node, next)?.options ?? next;
+  const previous = configKey(activeFrom, 'activeId');
+  const activeChanged = previous !== configKey(activeNext, 'activeId');
+  if (activeChanged || (isRecord(activePatch) && Object.hasOwn(activePatch, 'activeId'))) {
     c.populating.delete(id);
     if (supersedesArrival) activeSelectionWrites.set(node.lifecycle, {});
   }
-  // Value equality, not reference: the merge branch always allocates, so a
-  // host recomputing config from a ResizeObserver would otherwise emit and
-  // notify on every tick that changed nothing.
+  // Hosts may recompute config without changing its value.
   if (sameConfig(next, from)) return undefined;
   const installation = containerInstallations.get(node.lifecycle);
   const selection = activeChanged ? {} : undefined;
@@ -133,10 +136,10 @@ function stageContainerConfig(
         c.store.events.emit('container.configChanged', { id, from, to });
       } else if (selection && selections.get(node.lifecycle) === selection && isRecord(to)) {
         // Keep nested edits to other config keys while reporting this selection.
-        const beforeSelection = { ...to };
-        if (isRecord(from) && Object.hasOwn(from, 'activeId'))
-          beforeSelection.activeId = from.activeId;
-        else delete beforeSelection.activeId;
+        const patch = effectiveStack(c.store, live, to)?.patch({ activeId: previous }) ?? {
+          activeId: previous,
+        };
+        const beforeSelection = mergeConfigRecord(to, patch);
         c.store.events.emit('container.configChanged', { id, from: beforeSelection, to });
       }
     }
@@ -188,14 +191,16 @@ export function stageArrival(
   )
     return undefined;
   const parent = c.nodes.get(parentId);
-  if (!parent?.container || !usesStackStrategy(c.store, parent)) return undefined;
-  const config = arrivalConfig(parent.container, id, stacked);
+  if (!parent?.container?.childOrder.includes(id)) return undefined;
+  const stack = effectiveStack(c.store, parent);
+  if (!stack?.includes(child)) return undefined;
+  const config = arrivalConfig(stack.options, id, stacked);
   if (!config) return undefined;
   if (how === 'registered' && c.populating.has(parentId)) {
     trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
     return undefined;
   }
-  const report = stageContainerConfig(c, parentId, config, { force: true });
+  const report = stageContainerConfig(c, parentId, stack.patch(config), { force: true });
   return () => {
     report?.();
     trace('store', `show: ${id} in ${parentId} (dropped)`);
@@ -208,7 +213,9 @@ export function stageRegistrationArrival(
   id: NodeId,
 ): (() => void) | undefined {
   const lifecycle = c.nodes.get(id)?.lifecycle;
-  const previous = configKey(c.nodes.get(parentId)?.container?.config, 'activeId');
+  const parent = c.nodes.get(parentId);
+  const initialStack = parent && effectiveStack(c.store, parent);
+  const previous = configKey(initialStack?.options ?? parent?.container?.config, 'activeId');
   const report = stageArrival(c, parentId, id, 'registered');
   if (!report || lifecycle?.state !== 'mounted') return report;
   const keepsSelection = captureArrivalSelection(c, parentId);
@@ -216,11 +223,15 @@ export function stageRegistrationArrival(
     const child = c.nodes.get(id);
     if (child?.lifecycle === lifecycle && lifecycle.state !== 'destroyed') {
       report();
-    } else if (
-      keepsSelection() &&
-      configKey(c.nodes.get(parentId)?.container?.config, 'activeId') === id
-    ) {
-      stageContainerConfig(c, parentId, { activeId: previous }, { force: true }, false)?.();
+      return;
+    }
+    if (keepsSelection()) {
+      const liveParent = c.nodes.get(parentId);
+      const stack = liveParent && effectiveStack(c.store, liveParent);
+      if (configKey(stack?.options ?? liveParent?.container?.config, 'activeId') === id) {
+        const patch = { activeId: previous };
+        selectStackFallback(c, parentId, stack?.patch(patch) ?? patch);
+      }
     }
   };
 }
@@ -240,7 +251,9 @@ export function setActiveChild(
       { id, childId },
     );
   }
-  c.store.updateContainerConfig(id, { activeId: childId }, { ...opts, force: true });
+  const selection = { activeId: childId };
+  const patch = effectiveStack(c.store, node)?.patch(selection) ?? selection;
+  c.store.updateContainerConfig(id, patch, { ...opts, force: true });
 }
 
 export function setContainerState(

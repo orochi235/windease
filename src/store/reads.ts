@@ -57,8 +57,11 @@ export function rehomeKeepsTarget(
   return rehome !== undefined && branch !== undefined && !removed.has(branch.id);
 }
 
-export function getContainerView(c: StoreCore, id: NodeId): ContainerView | null {
-  const cap = c.nodes.get(id)?.container;
+export function getContainerView(
+  nodes: ReadonlyMap<NodeId, Node>,
+  id: NodeId,
+): ContainerView | null {
+  const cap = nodes.get(id)?.container;
   if (!cap) return null;
   return {
     childOrder: cap.childOrder,

@@ -180,6 +180,22 @@ describe('turnTo', () => {
     expect(store.tick(100)).toBe(false);
   });
 
+  it('reports the reset turn frame alongside an unrelated hint change', () => {
+    store.setHints(ID, { turn: 10 });
+    store.turnTo(ID, 90, { ms: 100, ease: (t) => t });
+    store.tick(0);
+    store.tick(50);
+    const changed = vi.fn();
+    const frames: (number | undefined)[] = [];
+    store.events.on('node.hintsChanged', ({ changes }) => changed(changes));
+    store.events.on('turn.frame', () => frames.push(turnOf(store)));
+
+    store.setHints(ID, { turn: 10, zoom: true });
+
+    expect(changed).toHaveBeenCalledWith({ zoom: { from: undefined, to: true } });
+    expect(frames).toEqual([10]);
+  });
+
   it('reports ordered hint changes when a pending observer writes another turn', () => {
     const throttled = new Store({ throttle: { notifyMs: 20 }, clock: new FakeClock() });
     throttled.registerNode(createNode({ id: ID, hints: { turn: 10 } }));

@@ -442,6 +442,10 @@ describe('Store published projection', () => {
     expect(store.getAncestors(child).map((node) => node.id)).toEqual([a, child]);
     expect(store.getChildren(a).map((node) => node.id)).toEqual([child]);
     expect(store.getChildren(b)).toEqual([]);
+    expect(store.getContainerView(a)?.childOrder).toEqual([child]);
+    expect(store.getContainerView(b)?.childOrder).toEqual([]);
+    expect(store.getContainerViewTruth(a)?.childOrder).toEqual([]);
+    expect(store.getContainerViewTruth(b)?.childOrder).toEqual([child]);
     expect(store.getRootTruth(child)?.id).toBe(b);
     expect(store.getParentTruth(child)?.id).toBe(b);
     expect(store.getAncestorsTruth(child).map((node) => node.id)).toEqual([b, child]);
@@ -450,6 +454,7 @@ describe('Store published projection', () => {
 
     store.flushNow();
     expect(store.getRoot(child)?.id).toBe(b);
+    expect(store.getContainerView(b)?.childOrder).toEqual([child]);
 
     store.unregisterNode(child);
     expect(store.getRoot(child)?.id).toBe(b);
