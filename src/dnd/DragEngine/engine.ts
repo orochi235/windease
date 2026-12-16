@@ -61,7 +61,7 @@ export class DragEngine {
       const refresh = this.refreshGeometry;
       this.refreshGeometry = false;
       try {
-        this.sample(p);
+        this.sample({ ...p });
         if (refresh && gesture === this.gesture && before === this.emission && this.active?.hover) {
           // The same screen-space offer can map to a new layout-space point.
           this.active = { ...this.active };
@@ -356,7 +356,7 @@ export class DragEngine {
     this.scrollTargetId = undefined;
     if (first === undefined || !dropBranchVisible(this.store, first)) return false;
     for (
-      let id = first;
+      let id: NodeId | undefined = first;
       id !== undefined && current();
       id = this.store.getNodeTruth(id)?.membership?.parentId
     ) {
