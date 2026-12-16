@@ -126,7 +126,7 @@ const lastFloat = new WeakMap<
 function floatContext(store: Store, id: NodeId) {
   const parent = store.getParentTruth(id);
   const cap = parent?.container;
-  if (!parent || !cap) return undefined;
+  if (!parent || !cap || parent.hints?.render === 'flow') return undefined;
   const hosts = floatHosts.get(store)?.get(parent.id);
   for (const host of [...(hosts ?? [])].reverse()) {
     const strategy = host.registry.get(cap.strategyId);
@@ -154,7 +154,11 @@ export function floatAncestor(
   while (cursor !== undefined) {
     const node = store.getNodeTruth(cursor);
     const strategyId = node?.container?.strategyId;
-    if (node?.hints?.render !== 'flow' && strategyId && getStrategy(strategyId)?.float)
+    if (
+      node?.hints?.render !== 'flow' &&
+      strategyId !== undefined &&
+      getStrategy(strategyId)?.float
+    )
       return cursor;
     cursor = node?.membership?.parentId;
   }
@@ -186,7 +190,7 @@ function prepareRelease(
 ): (() => void) | undefined {
   const hook = strategy?.float;
   const release = hook?.release;
-  if (!source || source === destination || !strategy || !release) return undefined;
+  if (source === undefined || source === destination || !strategy || !release) return undefined;
   const isCurrent = captureContainerStrategy(store, source);
   const before = store.getContainerState(source);
   const state = containerStateFor(store, source, strategy);
@@ -296,6 +300,13 @@ export function floatNode(
     // Synchronous transaction.begin listeners may affect the move before its first write.
     const current = validate();
     assertTargetCurrent();
+    if (current.node.lifecycle !== before.node.lifecycle) {
+      throw new InvariantViolationError(
+        'float-source-changed',
+        `floatNode: source ${id} was replaced before placement`,
+        { id },
+      );
+    }
     if (input.from?.float && (current.sourceId !== before.sourceId || !sourceCurrent())) {
       throw new InvariantViolationError(
         'float-source-changed',
