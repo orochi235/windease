@@ -105,7 +105,8 @@
   /* Below the printed title, on the hand's exposed edge. */
   top: 18%;
   left: 3px;
-  z-index: 1;
+  /* The fanned face is raised while the pointer is over the card. */
+  z-index: 3;
   display: grid;
   place-items: center;
   width: 22px;
