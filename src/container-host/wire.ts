@@ -201,7 +201,11 @@ export function wire(s: HostState): void {
   ] as const) {
     s.unsubs.push(
       store.events.on(name, (e) => {
-        if (self(e) || resizeDependency(e.id) || (s.includeChild && (child(e) || previewParticipant(e))))
+        if (
+          self(e) ||
+          resizeDependency(e.id) ||
+          (s.includeChild && (child(e) || previewParticipant(e)))
+        )
           invalidate(s);
       }),
     );
@@ -287,6 +291,7 @@ export function wire(s: HostState): void {
         resizeDependency(e.toParentId)
       ) {
         invalidate(s);
+      }
     }),
   );
   s.unsubs.push(
