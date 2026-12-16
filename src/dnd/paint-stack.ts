@@ -24,16 +24,16 @@ export function topmostAt(
     if (!element) continue;
     owners.set(element, id);
     for (let parent: Element | null = element; parent; parent = composedParent(parent)) {
-      const root = parent.getRootNode();
-      if ('host' in root) shadows.add(root as ShadowRoot);
+      const root = parent.getRootNode?.();
+      if (root && 'host' in root) shadows.add(root as ShadowRoot);
     }
   }
   const first = owners.keys().next().value;
   if (!first) return undefined;
-  const shared = first.getRootNode() as HitRoot;
+  const shared = first.getRootNode?.() as HitRoot | undefined;
   const root =
-    typeof shared.elementsFromPoint === 'function' &&
-    [...owners.keys()].every((element) => element.getRootNode() === shared)
+    typeof shared?.elementsFromPoint === 'function' &&
+    [...owners.keys()].every((element) => element.getRootNode?.() === shared)
       ? shared
       : first.ownerDocument;
   const visited = new Set<HitRoot>();
@@ -54,7 +54,7 @@ export function topmostAt(
     }
     return undefined;
   };
-  return match(root);
+  return root ? match(root) : undefined;
 }
 
 function withinShadow(hit: Element, host: Element): boolean {
