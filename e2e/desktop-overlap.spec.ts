@@ -39,7 +39,7 @@ test('a pane dropped where two windows overlap joins the one drawn on top', asyn
   await expect.poll(() => windowOf(page, 'one')).toBe('front');
 
   // Raising Back puts it on top, and the same drop now goes to it.
-  await page.locator('[data-node="back"] .desktop-window__bar').click();
+  await page.locator('[data-affordance-hit="desktop:drag:back"]').click();
   await dropPane(page, 'two');
   await expect.poll(() => windowOf(page, 'two')).toBe('back');
 });
