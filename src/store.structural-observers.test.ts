@@ -70,7 +70,9 @@ describe('Store structural observers', () => {
     const b = panel(store, 'b', root.id).id;
     const overlay = panel(store, 'overlay', root.id).id;
     const c = panel(store, 'c', root.id).id;
-    const arrival = panel(store, 'arrival').id;
+    const source = zone('source');
+    store.registerNode(source);
+    const arrival = panel(store, 'arrival', source.id).id;
     store.patchPlacement(overlay, { floating: true });
 
     store.hideNode(b);
@@ -179,6 +181,23 @@ describe('Store structural observers', () => {
       expect(store.getContainerView(root.id)?.childOrder).toEqual([b, a, d, c]);
     },
   );
+
+  it('keeps a newer arrival cell assigned by a pending listener for the same slot', () => {
+    const store = new Store({ throttle: { notifyMs: 250 } });
+    const root = zone('root');
+    store.registerNode(root);
+    const a = panel(store, 'a', root.id).id;
+    panel(store, 'b', root.id);
+    store.flushNow();
+    const newer = { col: 2, row: 0 };
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id === root.id) store.reorderInParent(a, 1, { arrivalPlacement: { cell: newer } });
+    });
+
+    store.reorderInParent(a, 1, { arrivalPlacement: { cell: { col: 1, row: 0 } } });
+
+    expect(store.getNodeTruth(a)?.membership?.placement.cell).toEqual(newer);
+  });
 
   it('preserves events for a real reorder and skips publication for a routed no-op', () => {
     const store = new Store();
