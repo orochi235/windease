@@ -18,16 +18,19 @@ afterEach(cleanup);
 
 describe('preset DOM contract', () => {
   it('does not harvest panes from another store using the same parent ID', () => {
-    const makeTree = (store: Store, name: string, children?: React.ReactNode) => (
+    const makeTree = (store: Store, name: string) => (
       <Provider store={store}>
         <StrategyRegistryProvider strategies={STRATEGIES}>
           <Zone id={asNodeId('workspace')} strategyId="strip" viewport={{ w: 200, h: 100 }}>
-            <Panel id={asNodeId(name)}>{children}</Panel>
+            <Panel id={asNodeId(name)} />
           </Zone>
         </StrategyRegistryProvider>
       </Provider>
     );
-    const { container } = render(makeTree(new Store(), 'outer', makeTree(new Store(), 'nested')));
+    const { container } = render(makeTree(new Store(), 'outer'));
+    const mount = document.createElement('div');
+    container.querySelector('[data-node="outer"]')!.append(mount);
+    render(makeTree(new Store(), 'nested'), { container: mount });
     const outer = container.querySelector('[data-node="workspace"]')!;
     expect(childRectsForContainer(outer).map((row) => row.id)).toEqual(['outer']);
   });
