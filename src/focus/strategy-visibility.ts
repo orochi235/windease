@@ -1,4 +1,5 @@
 import { type CollapseDrag, resolveCollapse, resolveLiveCollapse } from '../collapse.js';
+import type { DepartureReplacement } from '../drop-departure.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { wrappedStrategy } from '../layout/inner-config.js';
 import { stackStrategy } from '../layout/stack.js';
@@ -7,7 +8,7 @@ import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { HiddenItem, LayoutStrategy, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
-import { isRecord } from '../same-config.js';
+import { isRecord, strategyOptions } from '../same-config.js';
 import { effectiveStackActive, stackFallback } from '../store/fallback.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
@@ -107,6 +108,7 @@ export interface FocusDeparture {
 export interface VisibilityProjection extends Partial<FocusDeparture> {
   published?: boolean;
   order?: readonly NodeId[];
+  replacement?: DepartureReplacement;
   placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
 }
 
@@ -134,6 +136,8 @@ export function shownChildren(
   const drag = host?.drag();
   const omitted = departing === undefined ? undefined : new Set([departing]);
   const natural = host?.natural();
+  const replacement = projection.replacement;
+  const sourceNatural = replacement && focusHost(store, replacement.group.id)?.natural();
   const settlePins =
     projection.removeSlot === true &&
     container.allowsPinning &&
@@ -148,7 +152,13 @@ export function shownChildren(
   const hidden: HiddenItem[] = [];
   let visibleCount = 0;
   const items = projected.flatMap((id, index) => {
-    const child = id === departing && projection.removeSlot ? undefined : read(id);
+    const promoted = replacement?.survivor.id === id;
+    const child =
+      id === departing && projection.removeSlot
+        ? undefined
+        : promoted
+          ? replacement.survivor
+          : read(id);
     if (!child || host?.includeChild?.(child) === false) return [];
     const placement = projection.placements?.get(id) ?? child.membership?.placement;
     if (child.lifecycle.state === 'hidden') {
@@ -162,13 +172,25 @@ export function shownChildren(
         : child,
     );
     if (settlePins && typeof item.placement?.pinned === 'number') item.placement.pinned = index;
-    const measured = natural?.get(id);
+    const measured = (promoted ? sourceNatural?.get(id) : undefined) ?? natural?.get(id);
     if (measured && item.hints?.sizing) item.natural = measured;
-    const held = collapse({ store, id, parentId: parent.id, ...(drag ? { drag } : {}) }, omitted);
+    const held = collapse(
+      { store, id, parentId: parent.id, ...(drag ? { drag } : {}) },
+      omitted,
+      replacement,
+    );
     if (held) item.collapse = held;
     return [item];
   });
-  let options = isRecord(container.config) ? container.config : {};
+  let options = strategyOptions(container.config);
+  if (replacement) {
+    const { group, survivor } = replacement;
+    const stack = container.strategyId === STACK_STRATEGY_ID;
+    if (stack && options.activeId === group.id) options = { ...options, activeId: survivor.id };
+    if ((stack || container.strategyId === SPLIT_STRATEGY_ID) && options.zoom === group.id) {
+      options = { ...options, zoom: survivor.id };
+    }
+  }
   if (
     projection.removeSlot &&
     departing !== undefined &&
@@ -188,11 +210,21 @@ export function shownChildren(
     if (selection) options = { ...options, activeId: selection.activeId };
   }
   try {
-    const state = published
-      ? container.state === undefined
-        ? strategy.initialState?.(items, options)
-        : container.state
-      : containerStateFor(store, parent.id, strategy, { items, options });
+    const persisted = published ? container.state : store.getContainerState(parent.id);
+    const affectsState =
+      projection.removeSlot &&
+      departing !== undefined &&
+      container.childOrder.includes(departing) &&
+      read(departing)?.lifecycle.state !== 'destroyed' &&
+      persisted !== undefined &&
+      strategy.depart;
+    const state = affectsState
+      ? affectsState(departing, persisted)
+      : published
+        ? container.state === undefined
+          ? strategy.initialState?.(items, options)
+          : container.state
+        : containerStateFor(store, parent.id, strategy, { items, options });
     if (strategy.shownChildren) {
       const shown = strategy.shownChildren({
         items,

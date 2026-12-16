@@ -7,7 +7,7 @@ import {
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { announcementName } from './name.js';
-import { hasReachableRect } from './navigable.js';
+import { canNavigateWithin, hasReachableRect } from './navigable.js';
 import { shownChildren, type VisibilityProjection } from './strategy-visibility.js';
 import { isShownInAncestors, isWithin } from './successor.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
@@ -34,6 +34,26 @@ function visibleOrder(
 
   return order.filter(
     (cid) => (!shown || shown.has(cid)) && store.getNodeTruth(cid)?.lifecycle.state === 'visible',
+  );
+}
+
+/** Missing measurements are neutral until the host reports placement. */
+function hasGeometry(geometry: GeometrySource, ids: NodeId[]): boolean {
+  return ids.some(
+    (id) =>
+      geometry.rectOf(id) !== null ||
+      geometry.isPlaced?.(id) !== undefined ||
+      geometry.isCollapsed?.(id) !== undefined,
+  );
+}
+
+function shownBranch(store: Store, id: NodeId, geometry?: GeometrySource): boolean {
+  return (
+    isShownInAncestors(store, id) &&
+    (!geometry ||
+      [id, ...store.getAncestors(id).map((node) => node.id)].every((node) =>
+        canNavigateWithin(store, geometry, node),
+      ))
   );
 }
 
@@ -65,7 +85,12 @@ export function bindAnnouncer(
   };
 
   const blurredNames = new Map<NodeId, string>();
+  const newlyShown = new Set<NodeId>();
   const offTransition = store.events.on('node.transitioned', ({ id, machine, from, to }) => {
+    if (machine === 'lifecycle' && to === 'visible' && geometry) {
+      if (!newlyShown.size) queueMicrotask(() => newlyShown.clear());
+      newlyShown.add(id);
+    }
     if (machine !== 'focus') return;
     // A successor can raise itself and change the old pane's ordinal name.
     if (from === 'focused' && to === 'blurred') blurredNames.set(id, announcementName(store, id));
@@ -73,7 +98,7 @@ export function bindAnnouncer(
   });
   const moved = new Map<
     NodeId,
-    { parent: NodeId | null; index: number; lifecycle: Node['lifecycle'] }
+    { parent: NodeId | null; index: number; lifecycle: Node['lifecycle']; shown: Set<NodeId> }
   >();
   const offUnregistered = store.events.on('node.unregistered', ({ id }) => {
     blurredNames.delete(id);
@@ -103,29 +128,20 @@ export function bindAnnouncer(
             continue;
           try {
             const parent = store.getParentTruth(child);
-            if (!parent?.container || !isShownInAncestors(store, parent.id)) continue;
+            if (!parent?.container || !shownBranch(store, parent.id, geometry)) continue;
             if (parent.id === origin.parent && parent.container.childOrder[origin.index] === child)
               continue;
             // Arrival handlers have now committed placement and active tab.
             const projected = visibleOrder(store, parent);
-            const measured =
-              geometry &&
-              projected.some(
-                (id) =>
-                  geometry.rectOf(id) !== null ||
-                  geometry.isPlaced?.(id) !== undefined ||
-                  geometry.isCollapsed?.(id) !== undefined,
-              );
-            const order = measured
-              ? projected.filter(
-                  (id) =>
-                    (id === child &&
-                      geometry.rectOf(id) === null &&
-                      (geometry.isPlaced?.(id) !== false ||
-                        store.getParent(id)?.id !== parent.id)) ||
-                    hasReachableRect(store, geometry, id),
-                )
-              : projected;
+            const order =
+              geometry && hasGeometry(geometry, projected)
+                ? projected.filter(
+                    (id) =>
+                      (id === child && parent.id !== origin.parent) ||
+                      (origin.shown.has(id) && geometry.rectOf(id) === null) ||
+                      hasReachableRect(store, geometry, id),
+                  )
+                : projected;
             const position = order.includes(child) ? `, ${describePosition(order, child)}` : '';
             const where = `${announcementName(store, parent.id)}${position}`;
             say(`${announcementName(store, child)} moved to ${where}`);
@@ -136,7 +152,15 @@ export function bindAnnouncer(
         }
       });
     }
-    if (!moved.has(id)) moved.set(id, { parent: fromParentId, index: fromIndex, lifecycle });
+    const existing = moved.get(id);
+    if (existing) for (const shown of newlyShown) existing.shown.add(shown);
+    else
+      moved.set(id, {
+        parent: fromParentId,
+        index: fromIndex,
+        lifecycle,
+        shown: new Set(newlyShown),
+      });
   });
 
   // A bulk reorder describes the same previous order in several sibling events.
@@ -144,7 +168,7 @@ export function bindAnnouncer(
   const offReordered = store.events.on('node.reordered', (event) => {
     const { parentId, fromIndex, toIndex } = event;
     if (reorderWasRaise(event) || fromIndex === toIndex) return;
-    if (!isShownInAncestors(store, parentId)) return;
+    if (!shownBranch(store, parentId, geometry)) return;
     const parent = store.getNodeTruth(parentId);
     const id = parent?.container?.childOrder.find((child) => isFocusInside(store, child));
     if (id === undefined) return;
@@ -162,7 +186,7 @@ export function bindAnnouncer(
     // Geometry can lag a pane crossing the projection boundary. Keep using it
     // for peers that are in both projections.
     const measured = (ids: NodeId[], other?: NodeId[]) => {
-      if (!geometry) return ids;
+      if (!geometry || !hasGeometry(geometry, ids)) return ids;
       const known = other && new Set(other);
       return ids.filter((id) => (known && !known.has(id)) || hasReachableRect(store, geometry, id));
     };

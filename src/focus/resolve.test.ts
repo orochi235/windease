@@ -31,6 +31,28 @@ function grid(store = new Store()): { store: Store; geometry: GeometrySource } {
 }
 
 describe('resolveNavigation — directional', () => {
+  it.each(['first', 'last'] as const)(
+    'rejects a still published hidden source for %s',
+    (intent) => {
+      const { store, geometry } = grid(
+        new Store({
+          throttle: { notifyMs: 100, dwell: { lifecycle: 100 } },
+          clock: new FakeClock(),
+        }),
+      );
+      store.flushNow();
+      store.hideNode(id('b'));
+      expect(resolveNavigation({ store, geometry, intent, from: id('b') })).toBeNull();
+    },
+  );
+
+  it('excludes inactive stack tabs whose old measurements survive', () => {
+    const { store, geometry } = grid();
+    store.setStrategy(id('z'), 'stack');
+    store.setActiveChild(id('z'), id('b'));
+    expect(cycleOrder(store, geometry)).toEqual([id('b')]);
+  });
+
   it.each(['destroyed', 'hidden'])(
     'skips a %s pane whose last geometry is still published',
     (reason) => {

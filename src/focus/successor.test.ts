@@ -34,6 +34,61 @@ function row(children: string[], options?: ConstructorParameters<typeof Store>[0
 }
 
 describe('focus successor', () => {
+  it.each([true, false])(
+    'projects an active split’s promotion with a focusable survivor: %s',
+    (focus) => {
+      const s = row(['notes']);
+      const root = id('z');
+      const group = id('split');
+      const editor = id('editor');
+      const survivor = id('survivor');
+      s.setStrategy(root, 'stack');
+      s.registerNode(
+        createNode({
+          id: group,
+          parentId: root,
+          focus: true,
+          container: { strategyId: 'strip', autoUnsplit: true, config: {} },
+        }),
+      );
+      s.registerNode(createNode({ id: editor, parentId: group, focus: true }));
+      s.registerNode(createNode({ id: survivor, parentId: group, focus }));
+      for (const pane of [group, editor, survivor]) s.showNode(pane);
+      s.setActiveChild(root, group);
+      s.focusNode(editor);
+
+      expect(chooseSuccessor(s, editor, true)).toBe(focus ? survivor : null);
+      if (focus) {
+        s.unregisterNode(editor);
+        expect(s.focusedIdTruth).toBe(survivor);
+      }
+    },
+  );
+
+  it('projects a strategy’s persisted departure state before laying out successors', () => {
+    const s = row(['a', 'b']);
+    const strategy: LayoutStrategy<string | null> = {
+      name: 'departing-tab',
+      depart: () => null,
+      layout: ({ items, state }) => ({
+        placements: new Map(
+          items
+            .filter((item, i) => (state ? item.id === state : i === 0))
+            .map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 100, h: 100 }]),
+        ),
+        affordances: [],
+      }),
+    };
+    s.setStrategy(id('z'), strategy.name);
+    const host = new ContainerHost(s, id('z'), new Map([[strategy.name, strategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    s.setContainerState(id('z'), 'a');
+    s.focusNode(id('a'));
+    s.unregisterNode(id('a'));
+    expect(s.focusedIdTruth).toBe(id('b'));
+    host.destroy();
+  });
+
   it('skips a destination whose attached host cannot resolve its strategy', () => {
     const s = row(['editor']);
     const grid = id('unrendered');
