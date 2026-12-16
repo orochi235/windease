@@ -404,6 +404,61 @@ describe('<Workspace>', () => {
     expect(rootEl(container, SIDE).style.width).toBe('248px');
   });
 
+  it('keeps a seam operable between two adjacent clipped frames', () => {
+    const store = build();
+    const boxes = {
+      side: { ...FRAME, w: 240 },
+      main: { ...FRAME, x: FRAME.x + 240, w: 560 },
+    };
+    stubRects(FRAME, boxes, (el, box) =>
+      el.dataset.clipFrame ? boxes[el.dataset.clipFrame as keyof typeof boxes] : box,
+    );
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS} affordanceHitPad={0}>
+          <div data-clip-frame="side" style={{ overflow: 'hidden' }}>
+            <WorkspaceRoot id={SIDE} />
+          </div>
+          <div data-clip-frame="main" style={{ overflow: 'hidden' }}>
+            <WorkspaceRoot id={MAIN} />
+          </div>
+        </Workspace>
+      </Provider>,
+    );
+    const seam = getByRole('separator');
+    expect(seam.style.left).toBe('238px');
+    expect(seam.style.width).toBe('4px');
+  });
+
+  it('uses the full pane width when the workspace is the scrolling frame', () => {
+    const store = build();
+    stubRects(
+      undefined,
+      {
+        side: { ...FRAME, w: 240 },
+        main: { ...FRAME, x: FRAME.x + 240, w: 680 },
+      },
+      (el, box) =>
+        el.dataset.workspaceRoot ? { ...box, x: box.x - (el.parentElement?.scrollLeft ?? 0) } : box,
+    );
+    const { container, getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS} style={{ overflowX: 'auto' }}>
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    const wrapper = container.firstElementChild!;
+    wrapper.scrollLeft = 80;
+    fireEvent.scroll(wrapper);
+    const seam = getByRole('separator');
+    expect(seam.getAttribute('aria-valuenow')).toBe('240');
+    fireEvent.keyDown(seam, { key: 'ArrowRight' });
+    act(() => store.flushNow());
+    expect(store.getNode(SIDE)?.hints?.size).toEqual({ w: 248 });
+  });
+
   it('draws no seam at a root clipped by a zero-width overflow frame', () => {
     const store = build();
     stubRects({ ...FRAME, w: 0 });

@@ -66,7 +66,13 @@ export function AbsoluteWrapper({
   const bindWrapper = useCallback(
     (element: HTMLDivElement | null) => {
       wrapperRef.current = element;
-      return reorderRef?.(element);
+      const unbind = reorderRef?.(element);
+      if (unbind) {
+        return () => {
+          unbind();
+          wrapperRef.current = null;
+        };
+      }
     },
     [reorderRef],
   );

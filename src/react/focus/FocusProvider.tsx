@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -26,7 +27,6 @@ import {
 import { DragContext } from '../dnd/DragProvider.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
-import { useElementBinding } from '../useContainerLayout.js';
 import {
   activeElementFor,
   closestInComposedTree,
@@ -74,7 +74,25 @@ export function usePaneFocusScope(
   wrapper: RefObject<Element | null>,
   binding: FocusBinding | null,
 ): void {
-  useElementBinding(wrapper, binding?.observeScope ?? null);
+  const observe = binding?.observeScope;
+  const current = useRef<{
+    element: Element;
+    observe: NonNullable<typeof observe>;
+    off: () => void;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const element = wrapper.current;
+    if (current.current?.element === element && current.current.observe === observe) return;
+    current.current?.off();
+    current.current = element && observe ? { element, observe, off: observe(element) } : null;
+  });
+  useLayoutEffect(
+    () => () => {
+      current.current?.off();
+      current.current = null;
+    },
+    [],
+  );
 }
 
 export interface FocusProviderProps {
@@ -178,7 +196,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       const id = focusOwner(el, initial, (candidate) => store.canFocus(candidate));
       if (id !== null && store.focusedIdTruth !== id && isFocusable(store, id)) store.focusNode(id);
     };
-    const onIn = (event?: FocusEvent) => {
+    const onIn = (event?: Event) => {
       const target = (event?.composedPath()[0] as Element | null) ?? activeElementFor(el);
       if (!inFocusScope(el, target)) return;
       if (event || store.focusedIdTruth === null) focusFrom(target);
@@ -189,10 +207,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         presentation.current = null;
       }
     };
-    const onOut = (e: FocusEvent) => {
+    const onOut = (e: Event) => {
       const blurred = e.composedPath()[0] as Element | null;
       if (!inFocusScope(el, blurred)) return;
-      const next = e.relatedTarget as Element | null;
+      const next = (e as FocusEvent).relatedTarget as Element | null;
       if (next && next !== el.ownerDocument.body) {
         pendingBlur.current = null;
         caretOurs.current = inFocusScope(el, next);
