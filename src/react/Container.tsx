@@ -30,13 +30,18 @@ import {
 
 export type { DropIntentContext } from './dnd/useDropIntentTarget.js';
 
-import { paintDepthsFor, paintRankOf } from '../paint-rank.js';
+import { paintDepthsFor, paintRankOf, placedPaintDepths } from '../paint-rank.js';
 import { contentRectMapper, type ElementInput } from '../view-dom.js';
 import { buryArmed, clickRaiseHandler } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
 import { DragContext } from './dnd/DragProvider.js';
 import { type DropIntentContext, useDropIntentTarget } from './dnd/useDropIntentTarget.js';
-import { type DropPreviewState, splitPreviewStyle, useDropPreview } from './dnd/useDropPreview.js';
+import {
+  type DropPreviewState,
+  splitPreviewPane,
+  splitPreviewStyle,
+  useDropPreview,
+} from './dnd/useDropPreview.js';
 import { useReorderSources } from './dnd/useReorderSources.js';
 import { useFocusBinding, usePaneFocusScope } from './focus/FocusProvider.js';
 import { useFlowGeometry } from './focus/useFlowGeometry.js';
@@ -662,11 +667,10 @@ function StoreContainer({
         {chrome &&
           ids.map((id) => {
             const source = reorderSource(id);
-            return (
+            const pane = (
               // biome-ignore lint/a11y/useSemanticElements: <fieldset> carries form semantics and UA styling; this is a layout pane.
               // biome-ignore lint/a11y/useKeyWithClickEvents: a click-raise is the pointer path; the keyboard path raises on focus.
               <div
-                key={id}
                 {...source}
                 style={
                   depth
@@ -689,6 +693,8 @@ function StoreContainer({
                 </MeasuredContent>
               </div>
             );
+            // Match the placed pane's keyed wrapper so changing modes retains its DOM.
+            return <Fragment key={id}>{pane}</Fragment>;
           })}
         {dropPreview.drawSplit ? (
           <FlowSplitPreview
@@ -703,7 +709,14 @@ function StoreContainer({
   }
 
   // A cross-parent preview can have a placement without real child chrome.
-  const splitStyle = splitPreviewStyle(layout.placements, dropPreview, layoutInfo);
+  const splitStyle = splitPreviewStyle(
+    layout.placements,
+    dropPreview,
+    layoutInfo,
+    layout.isPreview,
+  );
+  const shadeId = splitPreviewPane(layout.placements, dropPreview, layout.isPreview);
+  const paintDepth = placedPaintDepths(layout.placements);
 
   return box(
     <>
@@ -727,14 +740,26 @@ function StoreContainer({
         const stick = layout.sticky?.get(id);
         const rect = stuckRect(placed, stick, layoutScroll, layout.viewport);
         const childStyle = placedPaneStyle(rect);
-        if (rect.z !== 0) childStyle.zIndex = Math.round(rect.z);
+        const z = paintDepth?.get(id) ?? (rect.z !== 0 ? Math.round(rect.z) : undefined);
+        childStyle.zIndex = z;
+        const withShade = (pane: ReactNode) => (
+          <Fragment key={id}>
+            {pane}
+            {shadeId === id && splitStyle ? (
+              <div
+                className="windease-split-preview"
+                style={{ ...splitStyle, zIndex: z ?? 0 }}
+                aria-hidden="true"
+              />
+            ) : null}
+          </Fragment>
+        );
         if (effectiveSettleMs > 0) {
           childStyle.transition = settleTransition(effectiveSettleMs, stick !== undefined);
         }
         if (id === previewSourceId && isReal && placement) {
-          return (
+          return withShade(
             <div
-              key={id}
               {...reorderSource(id)}
               style={{ ...childStyle, ...reorderSource(id).style, opacity: 0 }}
               data-node={id}
@@ -743,7 +768,7 @@ function StoreContainer({
               inert
             >
               {chromeContent}
-            </div>
+            </div>,
           );
         }
         if (!placement) {
@@ -759,13 +784,12 @@ function StoreContainer({
           });
         }
         if (!isReal) {
-          return <div key={id} style={childStyle} data-node={id} data-preview-source="true" />;
+          return withShade(<div style={childStyle} data-node={id} data-preview-source="true" />);
         }
         const source = placement ? reorderSource(id) : undefined;
-        return (
+        return withShade(
           // biome-ignore lint/a11y/useSemanticElements: <fieldset> carries form semantics and UA styling; this is a layout pane.
           <div
-            key={id}
             {...source}
             style={{ ...childStyle, ...source?.style }}
             onClick={placement ? clickRaiseHandler(store, parentId, id) : undefined}
@@ -778,7 +802,7 @@ function StoreContainer({
             inert={placement ? undefined : true}
           >
             {chromeContent}
-          </div>
+          </div>,
         );
       })}
       <AffordanceLayer
@@ -800,9 +824,6 @@ function StoreContainer({
         viewport={layout.viewport}
         writePlacement={layout.writePlacement}
       />
-      {splitStyle ? (
-        <div className="windease-split-preview" style={splitStyle} aria-hidden="true" />
-      ) : null}
       {renderedOverlay}
     </>,
     true,

@@ -158,7 +158,12 @@ export function ZoneShell(props: ZoneShellProps) {
   const renderedLayout = renderedPresetLayout(layout, childrenRegistry, imperative);
   const paint = presetPlacedPaint(renderedLayout.placements, allChildren);
   if (paint) layoutInfo.placedDepth = paint.depths;
-  const shade = presetSplitShade(renderedLayout.placements, dropPreview, layoutInfo);
+  const shade = presetSplitShade(
+    renderedLayout.placements,
+    dropPreview,
+    layoutInfo,
+    layout.isPreview,
+  );
   if (shade) layoutInfo.splitShade = shade;
   usePublishGeometry(props.id, ref, renderedLayout, props.scrollRef);
   const imperativeRenders = useImperativeChildren(

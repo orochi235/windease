@@ -1,6 +1,6 @@
 import { resolveCollapse } from '../collapse.js';
 import { getPublishedChildren } from '../layout-node-adapter.js';
-import type { Rect } from '../layout-types.js';
+import type { PlacedRect, Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID } from '../store/options.js';
@@ -14,35 +14,43 @@ export function hasNavigableRect(geometry: GeometrySource, id: NodeId): boolean 
   return usableRect(geometry.rectOf(id));
 }
 
-function usableRect(rect: Rect | null): rect is Rect {
+function usableRect<T extends Rect>(rect: T | null): rect is T {
   return rect !== null && rect.w >= MIN_NAVIGABLE_PX && rect.h >= MIN_NAVIGABLE_PX;
 }
 
 /** Whether a measured pane has a usable rect and is open in its layout. */
-export function hasReachableRect(store: Store, geometry: GeometrySource, id: NodeId): boolean {
+export function hasReachableRect(
+  store: Store,
+  geometry: GeometrySource,
+  id: NodeId,
+  projectionAlreadyChecked = false,
+): boolean {
   const rect = geometry.rectOf(id);
-  return usableRect(rect) && isOpenPane(store, geometry, id, rect);
+  return usableRect(rect) && isOpenPane(store, geometry, id, rect, projectionAlreadyChecked);
 }
 
 function isOpenPane(
   store: Store,
   geometry: GeometrySource,
   id: NodeId,
-  rect: Rect | null,
+  rect: PlacedRect | null,
+  projectionAlreadyChecked = false,
 ): boolean {
   const placed = geometry.isPlaced?.(id);
   if (placed === false) return false;
-  const collapsed = geometry.isCollapsed?.(id);
+  const collapsed = geometry.isCollapsed?.(id) ?? rect?.collapsed;
   const parent = store.getParent(id);
-  if (placed === undefined && parent && usesStackStrategy(store, parent)) {
-    const shown = shownChildren(store, parent, { published: true });
-    if (shown && !shown.has(id)) return false;
-  }
-  if (collapsed === false) return true;
   if (parent?.hints?.render === 'flow') return collapsed !== true;
-  const drag = geometry.activeDrag
-    ? geometry.activeDrag()
-    : parent && focusHost(store, parent.id)?.drag();
+  const host = parent && focusHost(store, parent.id);
+  const drag = geometry.activeDrag ? geometry.activeDrag() : host?.drag();
+  const checksStrategy =
+    parent && !projectionAlreadyChecked && (host || usesStackStrategy(store, parent));
+  const shown = checksStrategy
+    ? shownChildren(store, parent, { published: true, ...(drag ? { navigationDrag: drag } : {}) })
+    : undefined;
+  if (shown && !shown.has(id)) return false;
+  if (collapsed === false) return true;
+
   const held = resolveCollapse({ store, id, ...(drag ? { drag } : {}) });
   if (held && drag && held.extent >= MIN_NAVIGABLE_PX) {
     const resting = resolveCollapse({ store, id });
@@ -51,10 +59,12 @@ function isOpenPane(
   if (collapsed === true) return false;
   if (held === null && (rect || placed === true)) return true;
   if (held && !rect) return false;
-  // A missing ancestor rect can mean the strategy withheld its branch.
-  // Measured cells may also stay open because their tracks are shared.
-  const shown = parent && shownChildren(store, parent, { published: true });
-  if (shown) return shown.has(id);
+  // Unbound hosts can still report that measured grid tracks are shared.
+  const fallback =
+    !checksStrategy && !projectionAlreadyChecked && parent
+      ? shownChildren(store, parent, { published: true })
+      : shown;
+  if (fallback) return fallback.has(id);
   return held === null || parent?.container?.strategyId !== SPLIT_STRATEGY_ID;
 }
 

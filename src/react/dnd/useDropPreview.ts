@@ -98,6 +98,19 @@ export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPr
   };
 }
 
+/** The pane whose layer the split shade shares. */
+export function splitPreviewPane(
+  placements: ReadonlyMap<NodeId, Rect>,
+  state: DropPreviewState,
+  hasLayoutPreview: boolean,
+): NodeId | undefined {
+  if (!state.drawSplit) return undefined;
+  if (hasLayoutPreview && state.laidOut && state.sourceId && placements.has(state.sourceId)) {
+    return state.sourceId;
+  }
+  return state.drawSplit.ontoId as NodeId;
+}
+
 const CHILD_BASE: CSSProperties = { position: 'absolute' };
 
 /**
@@ -113,10 +126,11 @@ export function splitPreviewStyle(
   placements: ReadonlyMap<NodeId, Rect>,
   state: DropPreviewState,
   layout?: Pick<LayoutInfo, 'sticky' | 'scroll' | 'viewport'>,
+  hasLayoutPreview = true,
 ): CSSProperties | null {
   const { drawSplit, sourceId, laidOut } = state;
   if (!drawSplit) return null;
-  const half = laidOut && sourceId ? placements.get(sourceId) : undefined;
+  const half = hasLayoutPreview && laidOut && sourceId ? placements.get(sourceId) : undefined;
   if (half && sourceId !== undefined) {
     const rect = layout?.scroll
       ? stuckRect(half, layout.sticky?.get(sourceId), layout.scroll, layout.viewport)

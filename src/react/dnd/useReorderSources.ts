@@ -98,7 +98,17 @@ function bindHandlePolicy(
     marked = next;
   };
   update();
-  const observerClass = source.ownerDocument.defaultView?.MutationObserver;
+  const view = source.ownerDocument.defaultView;
+  let frame: number | undefined;
+  const onResize = () => {
+    if (frame !== undefined || !view) return;
+    frame = view.requestAnimationFrame(() => {
+      frame = undefined;
+      update();
+    });
+  };
+  if (policy === 'claim') view?.addEventListener('resize', onResize);
+  const observerClass = view?.MutationObserver;
   const observer = observerClass && new observerClass(update);
   observer?.observe(source, {
     subtree: true,
@@ -115,6 +125,8 @@ function bindHandlePolicy(
   const releaseHold = policy === 'hold' ? retainGripTouchGuard(source) : undefined;
   return () => {
     observer?.disconnect();
+    if (policy === 'claim') view?.removeEventListener('resize', onResize);
+    if (frame !== undefined) view?.cancelAnimationFrame(frame);
     releaseHold?.();
     for (const handle of marked) {
       if (gripPolicyOwners.get(handle) === source) {

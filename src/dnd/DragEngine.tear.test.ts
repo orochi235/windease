@@ -312,6 +312,37 @@ describe('DragEngine — tear: float', () => {
     expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 68, h: 80 });
   });
 
+  it('replans a tear when a reused viewport object changes dimensions', () => {
+    const { s, e } = setup();
+    const extent = { w: 200, h: 300 };
+    e.addDropTarget(STACK, { bounds: () => STACK_BOX, layoutExtent: () => extent });
+    const source = id('a');
+    e.tryBegin(source);
+    e.updateHoverByPoint(500, 200);
+    extent.w = 250;
+    extent.h = 350;
+    e.drop();
+
+    expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 242, h: 318 });
+  });
+
+  it('prefers a withheld dragged tab’s own measurement over another tab’s body', () => {
+    const source = id('a');
+    const { s, e } = setup({
+      stackLayout: () => ({
+        placements: new Map([['b', { x: 0, y: 0, z: 0, w: 200, h: 300 }]]),
+        affordances: [],
+      }),
+      naturalSizeOf: (parent, child) =>
+        parent === STACK && child === source ? { w: 80, h: 90 } : undefined,
+    });
+    s.setHints(source, { sizing: { w: 'content', h: 'content' } });
+    e.tryBegin(source);
+    e.drop({ x: 500, y: 200 });
+
+    expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 80, h: 90 });
+  });
+
   it('refreshes the measured tear size when the stack resizes before release', () => {
     let width = STACK_BOX.w;
     const { s, e } = setup({ stackBounds: () => ({ ...STACK_BOX, w: width }) });

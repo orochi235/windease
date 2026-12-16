@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, desktopStrategy, gridStrategy, Store } from '../index.js';
+import type { LayoutStrategy } from '../layout-types.js';
 import { type ChromeMap, Container } from './index.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -42,6 +43,21 @@ describe('Container z-index', () => {
   it("stacks a child by its placement's z", () => {
     const zIndexOf = renderZone('desktop', { desktop: desktopStrategy() });
     expect([zIndexOf('a'), zIndexOf('b')]).toEqual(['1', '2']);
+  });
+
+  it('keeps the higher fractional layer above a later overlapping pane', () => {
+    const fractional: LayoutStrategy<void, string> = {
+      name: 'fractional',
+      layout: () => ({
+        placements: new Map([
+          ['a', { x: 0, y: 0, z: 0.4, w: 100, h: 100 }],
+          ['b', { x: 40, y: 0, z: 0.1, w: 100, h: 100 }],
+        ]),
+        affordances: [],
+      }),
+    };
+    const zIndexOf = renderZone('fractional', { fractional });
+    expect(Number(zIndexOf('a'))).toBeGreaterThan(Number(zIndexOf('b')));
   });
 
   it('sets no z-index on a child at depth zero', () => {

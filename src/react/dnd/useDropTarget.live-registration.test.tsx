@@ -138,4 +138,97 @@ describe('live drop target registrations', () => {
     expect(reject).toHaveBeenCalled();
     expect(store.getParentTruth(source)?.id).toBe(from);
   });
+
+  it.each(['index', 'intent'] as const)(
+    'resamples a stationary %s offer when its policy changes',
+    async (kind) => {
+      const store = fixture();
+      let controller!: ReturnType<typeof useDragController>;
+      function Target({ accepted }: { accepted: boolean }) {
+        const ref = useRef<HTMLDivElement | null>(null);
+        controller = useDragController();
+        const acceptPolicy = () => accepted;
+        useDropTarget(target, ref, { enabled: kind === 'index', acceptPolicy });
+        useDropIntentTarget(target, ref, { enabled: kind === 'intent', acceptPolicy });
+        return (
+          <div
+            ref={(element) => {
+              ref.current = element;
+              box(element);
+            }}
+          />
+        );
+      }
+      const tree = (accepted: boolean) => (
+        <Provider store={store}>
+          <DragProvider dragOverlay={null}>
+            <Target accepted={accepted} />
+          </DragProvider>
+        </Provider>
+      );
+      const view = render(tree(true));
+      act(() => {
+        expect(controller.tryBegin(source, { cursor: { x: 50, y: 50 } })).toBe(true);
+        controller.updateHoverByPoint(50, 50);
+      });
+      await waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
+      view.rerender(tree(false));
+      await waitFor(() => expect(controller.state()?.hover?.accepted).toBe(false));
+    },
+  );
+
+  it('refreshes a stationary offer from the underlying layer when the upper element detaches', async () => {
+    const store = fixture();
+    let controller!: ReturnType<typeof useDragController>;
+    const accept = () => true;
+    const reject = () => false;
+    const lowerIndex = vi.fn(() => 0);
+    const upperIndex = vi.fn(() => 1);
+    function Layers({ upper }: { upper: boolean }) {
+      const lowerRef = useRef<HTMLDivElement>(null);
+      const upperRef = useRef<HTMLDivElement>(null);
+      controller = useDragController();
+      useDropTarget(target, lowerRef, { acceptPolicy: accept, getInsertionIndex: lowerIndex });
+      useDropTarget(target, upperRef, { acceptPolicy: reject, getInsertionIndex: upperIndex });
+      return (
+        <>
+          <div
+            ref={(element) => {
+              lowerRef.current = element;
+              box(element);
+            }}
+          />
+          {upper && (
+            <div
+              ref={(element) => {
+                upperRef.current = element;
+                box(element);
+              }}
+            />
+          )}
+        </>
+      );
+    }
+    const tree = (upper: boolean) => (
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Layers upper={upper} />
+        </DragProvider>
+      </Provider>
+    );
+    const view = render(tree(true));
+    act(() => {
+      expect(controller.tryBegin(source, { cursor: { x: 50, y: 50 } })).toBe(true);
+      controller.updateHoverByPoint(50, 50);
+    });
+    await waitFor(() => expect(controller.state()?.hover?.accepted).toBe(false));
+    expect(upperIndex).toHaveBeenCalled();
+    view.rerender(tree(false));
+    await waitFor(() =>
+      expect(controller.state()?.hover).toMatchObject({ accepted: true, insertIndex: 0 }),
+    );
+    expect(lowerIndex).toHaveBeenCalled();
+    act(() => controller.drop());
+    expect(store.getParentTruth(source)?.id).toBe(target);
+  });
 });

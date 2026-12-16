@@ -11,7 +11,10 @@ import { pinRest, placementWrites } from './stored.js';
 import { extentForTravel, overlapResizeTarget, seamGrowth, steppedTarget } from './travel.js';
 
 type Dispatch = NonNullable<LayoutStrategy<void, string>['dispatchAffordance']>;
-type DispatchContext = Parameters<Dispatch>[0];
+type DispatchContext = Pick<
+  Parameters<Dispatch>[0],
+  'event' | 'affordance' | 'items' | 'container' | 'options'
+>;
 type DispatchResult = ReturnType<Dispatch>;
 /** `stripStrategy.dispatchAffordance`: turns a seam drag into placement writes. */
 export function dispatchStrip({

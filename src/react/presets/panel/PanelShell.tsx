@@ -114,7 +114,7 @@ export function PanelShell(props: PanelShellProps) {
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
   const paint = presetPlacedPaint(geometry.placements, children);
   if (paint) layoutInfo.placedDepth = paint.depths;
-  const shade = presetSplitShade(geometry.placements, dropPreview, layoutInfo);
+  const shade = presetSplitShade(geometry.placements, dropPreview, layoutInfo, layout.isPreview);
   if (shade) layoutInfo.splitShade = shade;
 
   const overflowExtent = useOverflowExtent(layout, ref, undefined, props.style);

@@ -28,11 +28,22 @@ section below.
   `'flow'`.
 - Gesture undo adapters must run synchronously and return no value.
 
+### Added
+
+- Custom drop resolvers receive `descending` for reversed screen axes. Pass it
+  to `resolveDropIntent` to keep insertion seams aligned in mirrored layouts.
+
 ### Fixed
 
+- Responsive reorder grips recalculate their touch-action box when their
+  display changes on resize.
+- Placed panes preserve fractional depth order. Split shades keep the paint
+  position of their pane and fall back to the destination when layout preview
+  cannot draw the split.
 - Floating panes can drop into a grid wrapper with strict cell fitting.
   A strategy's `cellAt` can return `null` to fall through to ordinary insertion.
-
+- Each tilted grid divider has one keyboard tab stop across its visual row segments.
+  Custom affordance renderers receive their segment’s `tabStop` flag.
 - Where two drop targets at the same depth overlap, such as two container
   windows on a desktop, a drop goes to the one drawn on top instead of the one
   registered first. `DragEngineOptions` gains an optional `topmost(ids, point)`
@@ -86,6 +97,7 @@ section below.
   insertion axis and direction. A new pointer drag samples the drop target as
   soon as it starts, and the default cursor indicates rejected drops.
 - Pending touch holds leave unrelated context menus and editor gestures alone.
+- `windease/react` declares React DOM as an optional peer alongside React.
   A held grip releases the gesture if its pane moves to another parent.
 - React drop targets follow CSS grid and flex tracks, keep custom insertion
   order stable during previews, and route sticky and reflected drops to the
