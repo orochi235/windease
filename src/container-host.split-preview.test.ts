@@ -7,6 +7,7 @@ import { splitPreviewPlacements } from './layout/split-preview.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutPreview, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
+import { strategyOptions } from './same-config.js';
 import { Store } from './store/index.js';
 
 const Z = asNodeId('z');
@@ -264,7 +265,7 @@ it('asks collapse about the prospective inner split and matches the committed ch
       collapsePolicy: (input) => {
         if (input.id !== B) return null;
         seen.push(input);
-        return input.parent?.config.axis === 'x' ? { extent: 40 } : null;
+        return strategyOptions(input.parent?.config).axis === 'x' ? { extent: 40 } : null;
       },
     }),
   );

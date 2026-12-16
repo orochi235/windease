@@ -1,4 +1,4 @@
-import { type CollapseDrag, resolveCollapse, resolveLiveCollapse } from './collapse.js';
+import { type CollapseDrag, resolveCollapse } from './collapse.js';
 import { settleInsertOrder } from './dnd/controlledOrder.js';
 import { orderIndexOfVisibleSeam } from './dnd/seamIndex.js';
 import { splitDropWrap, splitWrapperHints } from './dnd/structuralDrop.js';
