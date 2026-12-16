@@ -170,6 +170,8 @@ describe('a workspace seam beside a root with lock.resize', () => {
     store.registerNode(
       createNode({ kind: 'zone', id: MAIN, hints: { minSize: { w: 400, h: 0 } } }),
     );
+    store.showNode(SIDE);
+    store.showNode(MAIN);
     store.flushNow();
 
     store.setLock(MAIN, { resize: true });
@@ -247,7 +249,10 @@ describe('arrangeWorkspace — seams', () => {
   it('uses different handles for different pairs with the same dashed spelling', () => {
     const store = new Store();
     const roots = ['left', 'main-top', 'left-main', 'top'].map(asNodeId);
-    for (const id of roots) store.registerNode(createNode({ kind: 'zone', id }));
+    for (const id of roots) {
+      store.registerNode(createNode({ kind: 'zone', id }));
+      store.showNode(id);
+    }
     const [first, second, third, fourth] = roots as [NodeId, NodeId, NodeId, NodeId];
     const seams: WorkspaceSeam[] = [
       { before: first, after: second, axis: 'x' },
@@ -359,6 +364,7 @@ describe('dispatchWorkspaceSeam', () => {
       store.registerNode(
         createNode({ kind: 'zone', id, container: { strategyId: 'strip', config: {} } }),
       );
+      store.showNode(id);
     }
     store.flushNow();
     dispatchWorkspaceSeam(input(store), drag('workspace-seam-side-main', 40));

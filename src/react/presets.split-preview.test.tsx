@@ -357,33 +357,37 @@ describe('<Zone splitPreview>', () => {
 });
 
 describe('<Zone> insertion preview', () => {
-  it('resolves the horizontal seams of a strip registered under an alias', async () => {
-    let controller!: DragController;
-    const { container } = render(
-      <Provider store={new Store()}>
-        <StrategyRegistryProvider strategies={{ dock: stripStrategy as never }}>
-          <DragProvider>
-            <CaptureController into={(value) => (controller = value)} />
-            <Zone
-              id={Z}
-              strategyId="dock"
-              config={{ fill: true }}
-              viewport={{ w: 200, h: 100 }}
-              acceptsDrops
-            >
-              <Panel id={A} />
-              <Panel id={B} />
-            </Zone>
-          </DragProvider>
-        </StrategyRegistryProvider>
-      </Provider>,
-    );
+  it.each([
+    [130, 0],
+    [180, 1],
+  ])(
+    'resolves the horizontal seam at x=%s for a strip registered under an alias',
+    async (x, index) => {
+      let controller!: DragController;
+      const { container } = render(
+        <Provider store={new Store()}>
+          <StrategyRegistryProvider strategies={{ dock: stripStrategy as never }}>
+            <DragProvider>
+              <CaptureController into={(value) => (controller = value)} />
+              <Zone
+                id={Z}
+                strategyId="dock"
+                config={{ fill: true }}
+                viewport={{ w: 200, h: 100 }}
+                acceptsDrops
+              >
+                <Panel id={A} />
+                <Panel id={B} />
+              </Zone>
+            </DragProvider>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
 
-    await hover(controller, container, { x: 130, y: 50 });
-    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
-    controller.updateHoverByPoint(180, 50);
-    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
-  });
+      await hover(controller, container, { x, y: 50 });
+      expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index });
+    },
+  );
 
   it('lays the row out as if the drop had happened', async () => {
     let controller!: DragController;
