@@ -167,6 +167,50 @@ describe('grid cell drop policy', () => {
     expect(preview?.placements).toEqual(committed.placements);
   });
 
+  it('displaces the occupied visual row when two occupants share a stored row', () => {
+    const items = [cellAtOrigin('first'), cellAtOrigin('second')];
+    function cellAtOrigin(id: string): LayoutItem {
+      return { id, placement: { cell: { col: 0, row: 0 } } };
+    }
+    const source = { id: 'drop' };
+    const options = {
+      cols: 1,
+      cell: { w: 100, h: 100 },
+      compact: 'up',
+      drop: { cell: 'displace' },
+    };
+    const point = { x: 20, y: 150 };
+    const cell = gridStrategy.cellAt?.({
+      items,
+      container,
+      options,
+      point,
+      insertItem: source,
+      sourceId: source.id,
+    });
+    expect(cell).toMatchObject({ col: 0, row: 0, before: 'second' });
+    const preview = gridStrategy.getDropPreview?.({
+      items,
+      container,
+      options,
+      insertItem: source,
+      insertId: source.id,
+      insertIndex: undefined,
+      cursor: point,
+      cell: cell!,
+    });
+    const actual = gridStrategy.layout({
+      items: [...items, { ...source, placement: { cell: cell! } }],
+      container,
+      options,
+      state: undefined,
+    });
+    expect(actual.placements.get('first')?.y).toBe(0);
+    expect(actual.placements.get('drop')?.y).toBe(100);
+    expect(actual.placements.get('second')?.y).toBe(200);
+    expect(preview?.placements).toEqual(actual.placements);
+  });
+
   it.each([{ cols: 3 }, { rows: 3 }])(
     'refuses a finite requested span larger than the whole destination %j',
     (span) => {

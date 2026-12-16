@@ -338,7 +338,7 @@ export interface Affordance<TMeta = unknown> {
  *
  * For a reorder preview, the host passes `layout()` the children already in
  * the prospective order. Direct callers of `layout()` must also splice the
- * reorder into `items` before passing the preview. `getDropPreview()` instead
+ * reorder into `items` before passing the preview. `getDropPreview()`
  * takes the current children and computes the prospective order.
  */
 export interface LayoutPreview {

@@ -193,6 +193,25 @@ function compactCells(
     const drop = displace ? cellPriority(b.item) - cellPriority(a.item) : 0;
     return priority || a.row - b.row || drop || a.col - b.col || a.index - b.index;
   });
+  if (displace) {
+    // A pointer may target one of several occupants with the same stored
+    // row and priority. Place the drop immediately before that occupant.
+    const anchored = celled
+      .filter(({ item }) => placementOf(item).cell?.before !== undefined)
+      .sort((a, b) => cellPriority(a.item) - cellPriority(b.item));
+    for (const entry of anchored) {
+      const before = placementOf(entry.item).cell?.before;
+      const target = celled.find(
+        (other) =>
+          other.item.id === before &&
+          other.row === entry.row &&
+          (!prioritizePins || isPinned(other.item) === isPinned(entry.item)),
+      );
+      if (!target || target === entry) continue;
+      celled.splice(celled.indexOf(entry), 1);
+      celled.splice(celled.indexOf(target), 0, entry);
+    }
+  }
   const skyline = new Array<number>(cols).fill(0);
   for (const cell of placed.values()) {
     for (let c = cell.col; c < cell.col + cell.cols; c++) {
