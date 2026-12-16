@@ -4,7 +4,7 @@ import type { Story } from '@ladle/react';
 import {
   type CSSProperties,
   type KeyboardEvent,
-  type PointerEvent,
+  type PointerEvent as ReactPointerEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -230,7 +230,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     latestMove.current(dx, true, isFinal);
   };
 
-  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || pointer.current !== null) return;
     if (gesture.state().active) gesture.cancel('pointer start');
     if (!gesture.begin()) return;
