@@ -119,7 +119,7 @@ describe('gridStrategy resize affordances', () => {
     expect(result.affordances.find(({ id }) => id === 'resize-y-a')?.bounds?.valueMax).toBe(9);
   });
 
-  it('refuses an intermediate span that would lose a sibling', () => {
+  it('steps over an intermediate span that would lose a sibling', () => {
     const panes = [
       { id: 'a' },
       { id: 'b', placement: { span: { cols: 2 } } },
@@ -139,7 +139,7 @@ describe('gridStrategy resize affordances', () => {
         items: panes,
         state: undefined,
       });
-    expect(request(1)).toBeUndefined();
+    expect(request(1)).toEqual([{ id: 'a', patch: { span: { cols: 3 } } }]);
     expect(request(2)).toEqual([{ id: 'a', patch: { span: { cols: 3 } } }]);
   });
 
@@ -372,6 +372,29 @@ describe('resize reach follows current grid geometry', () => {
       });
     };
     expect(request(1)).toEqual([{ id: 'a', patch: { span: { cols: 2 } } }]);
+    expect(request(2)).toBeUndefined();
+  });
+
+  it('settles an uncapped row resize when the pointer stays put', () => {
+    const container = { w: 100, h: 300 };
+    const options = { ...OPTS, cols: 1 };
+    const request = (rows: number) => {
+      const items = [{ id: 'a', placement: { span: { rows } } }, { id: 'b' }];
+      const affordance = gridStrategy
+        .layout({ items, container, options, state: undefined })
+        .affordances.find(({ id }) => id === 'resize-y-a')!;
+      return gridStrategy.dispatchAffordance?.({
+        event: { kind: 'drag', affordanceId: affordance.id, payload: { point: { x: 25, y: 280 } } },
+        affordance,
+        items,
+        container,
+        options,
+        store: new Store(),
+        parentId: asNodeId('z'),
+        state: undefined,
+      });
+    };
+    expect(request(1)).toEqual([{ id: 'a', patch: { span: { rows: 2 } } }]);
     expect(request(2)).toBeUndefined();
   });
 

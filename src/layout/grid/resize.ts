@@ -178,10 +178,18 @@ export function dispatchGrid({
     }
   } else {
     // The keyboard steps in cells, in the same units as the bounds.
-    const delta = axis === 'cols' ? (event.payload.dx ?? 0) : (event.payload.dy ?? 0);
-    next = Math.max(1, Math.min(current + Math.round(delta), ceiling));
-    while (next !== current && limits.settled(item, axis, next) === undefined) {
-      next += Math.sign(current - next);
+    const delta = Math.round(axis === 'cols' ? (event.payload.dx ?? 0) : (event.payload.dy ?? 0));
+    if (Math.abs(delta) === 1) {
+      for (let span = current + delta; span >= 1 && span <= ceiling; span += delta) {
+        if (limits.settled(item, axis, span) === undefined) continue;
+        next = span;
+        break;
+      }
+    } else {
+      next = Math.max(1, Math.min(current + delta, ceiling));
+      while (next !== current && limits.settled(item, axis, next) === undefined) {
+        next += Math.sign(current - next);
+      }
     }
   }
   if (next === current) return;

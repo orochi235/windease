@@ -52,17 +52,19 @@ interface AffordancePress {
 }
 
 function affectedPanes(store: Store, affordance: Affordance) {
-  return (affordance.affects ?? (affordance.childId !== undefined ? [affordance.childId] : [])).map(
-    (id) => {
-      const node = store.getNodeTruth(id as NodeId);
-      return {
-        id,
-        lifecycle: node?.lifecycle,
-        state: node?.lifecycle.state,
-        parentId: node?.membership?.parentId,
-      };
-    },
-  );
+  const ids =
+    affordance.resizeParticipants ??
+    affordance.affects ??
+    (affordance.childId !== undefined ? [affordance.childId] : []);
+  return ids.map((id) => {
+    const node = store.getNodeTruth(id as NodeId);
+    return {
+      id,
+      lifecycle: node?.lifecycle,
+      state: node?.lifecycle.state,
+      parentId: node?.membership?.parentId,
+    };
+  });
 }
 type AffectedPane = ReturnType<typeof affectedPanes>[number];
 

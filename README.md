@@ -352,17 +352,19 @@ its content changes.
 
 `hints.sizing` sizes a pane to what is inside it. A host that instead wants the
 *grid itself* to be as tall as the rows it produced needs the row count, and a
-grid derives its whole tiling — columns, rows, which item is in which cell —
-from the item count, their spans and the config, without reading the container
-at all. `gridTiling` reports it:
+grid derives its columns, rows and cell assignments from its items and config.
+`gridTiling` reports the column and row counts:
 
 ```ts
 const { cols, rows } = gridTiling(items, config);
-const height = rows * MY_ROW_HEIGHT + gap * (rows - 1);
+const height = rows * MY_ROW_HEIGHT + gap * Math.max(0, rows - 1);
 ```
 
-It takes no container and lays nothing out. Empty `items` tiles to `0 x 0`, so
-the height comes out zero rather than one empty row.
+Pass the layout's viewport as the third argument when using
+`orientation: 'fit'`, or when a fixed `cell.w` determines the column count
+without explicit `cols`. Without a viewport those configurations use
+auto-balancing. The helper calculates the tiling without laying out the panes.
+Empty `items` returns `0 x 0` and the height comes out zero.
 
 Grid reports counts and not an extent because it has no opinion about how tall
 a row should be — pick that yourself, usually from `cols` and the width you

@@ -168,6 +168,9 @@ export function trackSeams(
     for (let k = from; k < from + n && k < holding.length; k++) holding[k]?.push(id);
   }
   const along = axis === 'cols' ? geom.x : geom.y;
+  const held = axis === 'cols' ? geom.heldCols : geom.heldRows;
+  const endAligned = (axis === 'cols' ? cfg.justify : cfg.align) === 'end';
+  const pixelOnly = tracks.every((track, index) => 'px' in track || held?.[index] !== undefined);
   const lo = across.start(0);
   const extent = Math.max(0, across.length(0, across.count));
   const out: GridSeam[] = [];
@@ -197,6 +200,12 @@ export function trackSeams(
     const valueMax = seam.shift < 0 ? seamCenter(atMin, i) : seam.max;
     const before = new Set(holding[i]);
     const after = new Set(holding[i + 1]);
+    // A pixel seam can start resizing its following track once the grid
+    // fits the frame. Both tracks identify the press across that switch.
+    const participants =
+      endAligned && pixelOnly && after.size > 0 && held?.[i + 1] === undefined
+        ? [...new Set([...before, ...after])]
+        : undefined;
     out.push({
       ...(bands ? { [GRID_SEAM_BANDS]: bands } : {}),
       [GRID_SEAM_NEIGHBORS]: affects.filter((id) => before.has(id) !== after.has(id)),
@@ -208,6 +217,7 @@ export function trackSeams(
       cursor: cols ? 'ew-resize' : 'ns-resize',
       name: `resize ${cols ? 'column' : 'row'} ${seam.track + 1}`,
       affects,
+      ...(participants ? { resizeParticipants: participants } : {}),
       bounds: {
         orientation: cols ? 'horizontal' : 'vertical',
         valueNow,
