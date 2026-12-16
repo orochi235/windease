@@ -135,6 +135,8 @@ describe('ContainerHost insertion previews', () => {
     const h = host(store);
     preview(h, 1);
     expect(h.layout().placements.get(GROUP)?.w).toBe(160);
+    store.setHints(OTHER, { preferredSize: { w: 200, h: 50 } });
+    expect(h.layout().placements.get(GROUP)?.w).toBe(200);
     pane(store, asNodeId('third'), GROUP);
     expect(h.layout().placements.get(GROUP)?.w).toBe(240);
     h.destroy();
