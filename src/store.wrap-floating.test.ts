@@ -156,6 +156,31 @@ describe('replacing a floating slot with a wrapper', () => {
       host.destroy();
     }
   });
+  it('returns a floating wrapper’s dragged position to its sole surviving child', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const pane = asNodeId('pane');
+    const wrapper = asNodeId('wrapper');
+    const sibling = asNodeId('sibling');
+    const strategy = floatingStrategy(gridStrategy) as never;
+    store.registerNode(createNode({ id: root, container: { strategyId: 'floats', config: {} } }));
+    store.registerNode(createNode({ id: pane, parentId: root }));
+    store.showNode(pane);
+    const host = new ContainerHost(store, root, new Map([['floats', strategy]]));
+    try {
+      host.setViewport({ w: 600, h: 500 });
+      floatNode(store, strategy, pane, root, { at: { x: 145, y: 95 }, size: { w: 240, h: 160 } });
+      store.split(pane, { direction: 'y', groupId: wrapper, newIds: [sibling] });
+      expect(host.layout().placements.get(wrapper)).toMatchObject({ x: 145, y: 95 });
+      store.unregisterNode(sibling);
+      store.unsplit(wrapper);
+      expect(host.layout().placements.get(pane)).toMatchObject({ x: 145, y: 95 });
+      expect(store.getContainerState(root)).not.toHaveProperty(['at', wrapper]);
+    } finally {
+      host.destroy();
+    }
+  });
+
   it.each(['stack', 'split'] as const)(
     'keeps a floated pane’s slot when wrapping with %s',
     (kind) => {

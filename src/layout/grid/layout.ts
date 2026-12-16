@@ -42,6 +42,7 @@ export function layoutGrid(
   container: Size,
   cfg: GridConfig,
   previewing: boolean,
+  geometry?: GridGeometry,
 ): LayoutResult<string> {
   const placements = new Map<string, PlacedRect>();
   if (items.length === 0) {
@@ -50,7 +51,7 @@ export function layoutGrid(
     return empty;
   }
 
-  const geom = gridGeometry(items, container, cfg);
+  const geom = geometry ?? gridGeometry(items, container, cfg);
   const { cells, unplaced, x, y } = geom;
   traceCells(items, geom);
 

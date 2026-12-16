@@ -37,6 +37,8 @@ section below.
 
 ### Fixed
 
+- Strict splits use the proposed parent for collapse, allow held pane tracks,
+  and check the live wrapper before changing selection or moving panes.
 - Collapse policies receive the prospective strip strategy and the sibling pane
   when a split preview would replace the child’s current parent.
 - Responsive reorder grips recalculate their touch-action box when their

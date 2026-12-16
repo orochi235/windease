@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { collapse } from './collapse.js';
 import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
 import { NoSpaceError, WindeaseError } from './errors.js';
+import { desktopStrategy } from './layout/desktop/index.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { runStrategyForContainer } from './layout-node-adapter.js';
 import { asNodeId, type NodeId } from './node.js';
 import { columnsShortfall, gridShortfall, rowShortfall } from './split-fit.js';
 import { Store } from './store/index.js';
+import { floatNode } from './tear.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
 const id = (s: string) => asNodeId(s);
@@ -1080,5 +1083,171 @@ describe('split-fit', () => {
       axis: 'y',
       needed: 120,
     });
+  });
+});
+
+describe('strict splits with rotated, collapsed, or floating panes', () => {
+  it('carries both measured dimensions into a turned replacement slot', () => {
+    const s = seeded({ axis: 'x', fill: false, gap: 0 });
+    s.setHints(id('b'), { sizing: { w: 'content' }, turn: 90 });
+    s.split(id('b'), {
+      direction: 'y',
+      groupId: id('g'),
+      newIds: [id('n')],
+      strict: { size: { w: 60, h: 300 }, naturalSizes: new Map([[id('b'), { w: 120, h: 60 }]]) },
+    });
+    expect(s.getNodeTruth(id('g'))?.hints?.preferredSize).toEqual({ w: 60, h: 120 });
+    expect(
+      runStrategyForContainer(
+        s,
+        id('z'),
+        { w: 500, h: 300 },
+        stripStrategy,
+        undefined,
+      ).placements.get(id('g'))?.w,
+    ).toBe(60);
+  });
+
+  it('keeps the effective aspect of a quarter-turned pane in its centered slot', () => {
+    const s = seeded({ axis: 'x', fill: false, crossAlign: 'center', gap: 0 });
+    s.setHints(id('b'), { preferredSize: { w: 200, h: 100 }, aspect: 2, turn: 90 });
+    const before = runStrategyForContainer(
+      s,
+      id('z'),
+      { w: 500, h: 300 },
+      stripStrategy,
+      undefined,
+    ).placements.get(id('b'))!;
+    s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
+    const after = runStrategyForContainer(
+      s,
+      id('z'),
+      { w: 500, h: 300 },
+      stripStrategy,
+      undefined,
+    ).placements.get(id('g'));
+    expect(before).toMatchObject({ w: 100, h: 200 });
+    expect(after).toMatchObject({ w: before.w, h: before.h });
+  });
+
+  it('checks a turned pane’s own floors in its drawing coordinates', () => {
+    const s = seeded({ axis: 'x' });
+    s.setHints(id('b'), { preferredSize: { w: 120, h: 60 }, minSize: { w: 120, h: 60 }, turn: 90 });
+    const size = { w: 100, h: 300 };
+    s.split(id('b'), {
+      direction: 'y',
+      groupId: id('g'),
+      newIds: [id('n')],
+      strict: { size },
+    });
+    expect(
+      runStrategyForContainer(s, id('g'), size, stripStrategy, undefined).placements.get(id('b'))
+        ?.turn,
+    ).toEqual({
+      deg: 90,
+      w: 120,
+      h: 60,
+    });
+  });
+
+  it('uses the prospective wrapper description when resolving collapse', () => {
+    const s = seeded(
+      {},
+      new Store({
+        collapsePolicy: ({ parentId, parent }) =>
+          parentId === id('g') &&
+          parent?.strategyId === 'strip' &&
+          (parent.config as { axis?: string }).axis === 'x'
+            ? { extent: 24 }
+            : null,
+      }),
+    );
+    s.setStrategy(id('z'), 'stack');
+    s.ensureContainer(id('b'), 'strip', {});
+    const error = catchIt(() =>
+      s.split(id('b'), {
+        direction: 'x',
+        groupId: id('g'),
+        newIds: [id('n')],
+        strict: { size: { w: 220, h: 100 }, minSize: { w: 80, h: 0 } },
+      }),
+    );
+    expect(error).toMatchObject({ code: 'no-space', axis: 'x', needed: 80, available: 24 });
+    expect(s.getNodeTruth(id('g'))).toBeUndefined();
+  });
+
+  it('tests a floated pane at the preferred size that docking restores', () => {
+    const s = seeded();
+    s.setStrategy(id('z'), 'desktop');
+    s.setHints(id('b'), { preferredSize: { w: 250, h: 80 } });
+    const strategy = desktopStrategy() as never;
+    const host = new ContainerHost(s, id('z'), new Map([['desktop', strategy]]));
+    try {
+      host.setViewport({ w: 500, h: 400 });
+      floatNode(s, strategy, id('b'), id('z'), { at: { x: 30, y: 40 }, size: { w: 120, h: 200 } });
+      expect(s.getNodeTruth(id('b'))?.hints?.preferredSize?.w).toBe(120);
+      expect(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          groupId: id('g'),
+          newIds: [id('n')],
+          config: { overflowMode: 'unplaced' },
+          strict: { size: { w: 120, h: 200 } },
+        }),
+      ).toThrow(NoSpaceError);
+      expect(s.getNodeTruth(id('g'))).toBeUndefined();
+      expect(s.getNodeTruth(id('b'))?.hints?.preferredSize?.w).toBe(120);
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it.each(['grid', 'x', 'both'] as const)(
+    'admits a retained pane with a held width below its expanded floor in a %s split',
+    (direction) => {
+      const s = seeded(
+        { axis: 'x' },
+        new Store({ collapsePolicy: collapse({ to: direction === 'both' ? 0 : 24 }) }),
+      );
+      s.unregisterNode(id('a'));
+      s.ensureContainer(id('b'), 'strip', {});
+      s.setHints(id('b'), { minSize: { w: 100, h: 0 } });
+      const strict = { size: { w: 150, h: 100 }, minSize: { w: 120, h: 0 } };
+      const newIds = [id('n')];
+      if (direction === 'grid') s.split(id('z'), { direction, cols: 2, into: 2, newIds, strict });
+      else if (direction === 'both')
+        s.split(id('z'), {
+          direction,
+          into: [1, 1],
+          groupIds: [id('z'), id('col')],
+          newIds,
+          strict,
+        });
+      else s.split(id('z'), { direction, newIds, strict });
+      const { placements } = runStrategyForContainer(
+        s,
+        id('z'),
+        strict.size,
+        direction === 'grid' ? gridStrategy : stripStrategy,
+        undefined,
+      );
+      expect(placements.get(id('b'))?.w).toBe(direction === 'both' ? 0 : 24);
+    },
+  );
+
+  it('gives the open column the slot when the original pane is hidden', () => {
+    const s = seeded({}, new Store({ collapsePolicy: collapse() }));
+    s.hideNode(id('b'));
+    const size = { w: 200, h: 100 };
+    s.split(id('b'), {
+      direction: 'both',
+      into: [2, 1],
+      groupIds: ['g', 'left', 'right'].map(id),
+      newIds: [id('n')],
+      strict: { size, minSize: { w: 150, h: 0 } },
+    });
+    const { placements } = runStrategyForContainer(s, id('g'), size, stripStrategy, undefined);
+    expect(placements.get(id('left'))?.w).toBe(0);
+    expect(placements.get(id('right'))?.w).toBe(200);
   });
 });

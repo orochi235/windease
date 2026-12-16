@@ -1,3 +1,4 @@
+import { drawnBox } from './layout/strip/extent.js';
 import { turnedExtent } from './layout/turn.js';
 import type { LayoutItem, LayoutResult, Size } from './layout-types.js';
 import type { Node, NodeHints } from './node.js';
@@ -20,19 +21,25 @@ export function replacementSizingHints(
   const measured = node && strict?.naturalSizes?.get(node.id);
   const outerMin = strict?.minSize ? floorOf(minSize, strict.minSize) : minSize;
   const outerPreferred =
-    sizing && measured
-      ? {
-          w: sizing.w && Number.isFinite(measured.w) ? measured.w : (preferredSize?.w ?? 0),
-          h: sizing.h && Number.isFinite(measured.h) ? measured.h : (preferredSize?.h ?? 0),
-        }
-      : preferredSize;
+    node && turn !== undefined && measured
+      ? (drawnBox({ id: node.id, hints: node.hints!, natural: measured }) ?? preferredSize)
+      : sizing && measured
+        ? {
+            w: sizing.w && Number.isFinite(measured.w) ? measured.w : (preferredSize?.w ?? 0),
+            h: sizing.h && Number.isFinite(measured.h) ? measured.h : (preferredSize?.h ?? 0),
+          }
+        : preferredSize;
   const footprint = (size: Size): Size =>
     turn === undefined ? size : turnedExtent(size.w, size.h, turn);
+  const aspectBox =
+    aspect !== undefined && aspect > 0 && Number.isFinite(aspect)
+      ? footprint({ w: aspect, h: 1 })
+      : undefined;
   const outerHints: NodeHints = {
     ...(outerPreferred ? { preferredSize: footprint(outerPreferred) } : {}),
     ...(outerMin ? { minSize: footprint(outerMin) } : {}),
     ...(maxSize ? { maxSize } : {}),
-    ...(aspect === undefined ? {} : { aspect }),
+    ...(aspect === undefined ? {} : { aspect: aspectBox ? aspectBox.w / aspectBox.h : aspect }),
     ...(sizing ? { sizing } : {}),
   };
 
@@ -61,11 +68,13 @@ const other = (axis: 'x' | 'y'): 'x' | 'y' => (axis === 'x' ? 'y' : 'x');
 
 /** Check actual placement after the nominal floors fit. The layout can still
  *  withhold panes, draw them below their floors or extend past the slot. */
-export function placementShortfall(
-  items: readonly LayoutItem[],
+export function placementShortfall<Item extends LayoutItem>(
+  items: readonly Item[],
   { placements, overflow }: Pick<LayoutResult, 'placements' | 'overflow'>,
   size: Size,
   axis: 'x' | 'y',
+  floor = (item: Item, key: keyof Size, _turned: boolean) => item.hints?.minSize?.[key] ?? 0,
+  footprintFloor?: (item: Item, key: keyof Size) => number,
 ): SplitShortfall | null {
   if (placements.size < items.length) {
     return { axis, needed: items.length, available: placements.size, unit: 'panes' };
@@ -73,11 +82,18 @@ export function placementShortfall(
   for (const item of items) {
     const rect = placements.get(item.id);
     if (!rect) continue;
-    const drawn = rect.turn ? turnedExtent(rect.turn.w, rect.turn.h, rect.turn.deg) : rect;
+    const drawn = rect.turn ?? rect;
     for (const a of [axis, other(axis)]) {
       const key = a === 'x' ? 'w' : 'h';
-      const needed = item.hints?.minSize?.[key] ?? 0;
+      const needed = floor(item, key, rect.turn !== undefined);
       if (needed > drawn[key] + EPSILON) return { axis: a, needed, available: drawn[key] };
+      if (rect.turn && footprintFloor) {
+        const extent = footprintFloor(item, key);
+        const footprint = turnedExtent(rect.turn.w, rect.turn.h, rect.turn.deg);
+        if (extent > footprint[key] + EPSILON) {
+          return { axis: a, needed: extent, available: footprint[key] };
+        }
+      }
     }
   }
   for (const a of [axis, other(axis)]) {

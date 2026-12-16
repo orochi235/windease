@@ -1,4 +1,4 @@
-import { resolveLiveCollapse } from './collapse.js';
+import { type CollapseInput, collapseProjection, resolveLiveCollapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { projectDeparture } from './drop-departure.js';
 import {
@@ -9,8 +9,11 @@ import {
   NodeNotFoundError,
   NoSpaceError,
 } from './errors.js';
+import { usesStackStrategy } from './focus/strategy-visibility.js';
 import { readCount } from './layout/capacity.js';
+import { hasHeldTrack } from './layout/grid/axis.js';
 import type { GridConfig } from './layout/grid/config.js';
+import { gridGeometry } from './layout/grid/geometry.js';
 import { layoutGrid } from './layout/grid/layout.js';
 import { resolveTiling } from './layout/grid/tiling.js';
 import { listedTracks } from './layout/grid/tracks.js';
@@ -34,8 +37,9 @@ import {
 } from './split-fit.js';
 import type { SplitInput, SplitStrict } from './split-types.js';
 import { assertStructuralChange, runStructuralChange, type StoreCore } from './store/core.js';
-import { type MutateOptions, STACK_STRATEGY_ID, type Store } from './store/index.js';
-import { discardProvisionalWrapper } from './store/lifecycle.js';
+import { effectiveStackActive } from './store/fallback.js';
+import type { MutateOptions, Store } from './store/index.js';
+import { discardProvisionalWrapper, registerVisibleWrapper } from './store/lifecycle.js';
 import {
   APPLY_DOCK_METADATA,
   type GroupReplacementMoveOptions,
@@ -44,7 +48,7 @@ import {
   type WrapperMoveOptions,
 } from './store/options.js';
 import { RESTORE_REPLACEMENT_SLOT } from './store-structure.js';
-import { prepareFloatWrap } from './tear.js';
+import { prepareFloatWrap, splitDockProjection } from './tear.js';
 import { trace } from './trace.js';
 
 export type SplitMode = 'wrap' | 'flatten' | 'reconfigure';
@@ -199,19 +203,16 @@ function reconfiguredGridPatch(
 
 /** A `split`-interposed group is a parented zone with `kind: 'group'`, so
  *  consumer `ChromeMap`s dispatching on that kind still fire. */
-function registerGroup(
-  store: Store,
-  input: {
-    id: NodeId;
-    parentId: NodeId;
-    strategyId: string;
-    config: unknown;
-    placement?: Record<string, unknown> | undefined;
-    hints?: NodeHints | undefined;
-    allowsPinning?: boolean | undefined;
-  },
-): void {
-  const node = createNode({
+function createGroup(input: {
+  id: NodeId;
+  parentId: NodeId;
+  strategyId: string;
+  config: unknown;
+  placement?: Record<string, unknown> | undefined;
+  hints?: NodeHints | undefined;
+  allowsPinning?: boolean | undefined;
+}): Node {
+  return createNode({
     id: input.id,
     parentId: input.parentId,
     container: {
@@ -223,7 +224,10 @@ function registerGroup(
     hints: input.hints,
     kind: 'group',
   });
-  store.registerNode(node);
+}
+
+function registerGroup(store: Store, input: Parameters<typeof createGroup>[0]): void {
+  store.registerNode(createGroup(input));
 }
 
 /** Give `id` a container with `strategyId`/`config`, whether it had one already.
@@ -384,7 +388,12 @@ export function applyStrictFloor(store: Store, id: NodeId, strict: SplitStrict |
   }
 }
 
-type StrictPane = LayoutItem & { hints: { minSize: Size } };
+type SplitLayoutItem = LayoutItem & {
+  expandedFloor?: Partial<Size>;
+  requestedFloor?: Partial<Size>;
+};
+type StrictPane = SplitLayoutItem & { hints: { minSize: Size } };
+type ProspectiveParent = Required<Pick<CollapseInput, 'parentId' | 'parent'>>;
 
 function proposedPane(
   store: Store,
@@ -393,20 +402,21 @@ function proposedPane(
   retainPlacement: boolean,
   naturalSizes: SplitStrict['naturalSizes'],
   departing?: ReadonlySet<NodeId>,
-  parentId = node.membership?.parentId,
+  prospective?: ProspectiveParent,
+  requestedFloor?: Partial<Size>,
 ): StrictPane {
   const { placement, meta: _meta, ...item } = nodeToLayoutItem(node);
-  const collapse = resolveLiveCollapse(
-    { store, id: node.id, ...(parentId !== undefined ? { parentId } : {}) },
-    departing,
-  );
-  const natural = node.hints?.sizing ? naturalSizes?.get(node.id) : undefined;
+  const dock = retainPlacement ? undefined : splitDockProjection(store, node.id);
+  const hints = dock ? dock.hints : item.hints;
+  const collapse = resolveLiveCollapse({ store, id: node.id, ...prospective }, departing);
+  const natural = hints?.sizing ? naturalSizes?.get(node.id) : undefined;
   return {
     ...item,
-    hints: { ...item.hints, minSize: floor },
+    hints: { ...hints, minSize: floor },
     ...(retainPlacement && placement ? { placement, meta: placement } : {}),
     ...(natural ? { natural } : {}),
     ...(collapse ? { collapse } : {}),
+    ...(requestedFloor ? { requestedFloor, expandedFloor: node.hints?.minSize ?? {} } : {}),
   };
 }
 
@@ -422,20 +432,15 @@ function strictStripLayout(
   );
 }
 
-function stripPlacementShortfall(
-  items: LayoutItem[],
-  size: Size,
-  options: Record<string, unknown>,
-  hinted?: boolean,
-): SplitShortfall | null {
-  const layout = strictStripLayout(items, size, options, hinted);
-  const axis = actualAxis(options);
-  const floors = items.map((item) =>
-    item.collapse?.extent === 0
-      ? { ...item, hints: { ...item.hints, minSize: { w: 0, h: 0 } } }
-      : item,
-  );
-  return placementShortfall(floors, layout, size, axis);
+function stripFloor(axis: 'x' | 'y') {
+  return (pane: SplitLayoutItem, key: keyof Size, turned: boolean) => {
+    const collapsed = pane.collapse?.extent;
+    // An explicit floor on this split is still part of its admission request.
+    const explicit = pane.requestedFloor?.[key] ?? 0;
+    if (collapsed === 0) return explicit;
+    if (collapsed !== undefined && key === (axis === 'x' ? 'w' : 'h')) return explicit;
+    return (turned && pane.requestedFloor ? pane.expandedFloor : pane.hints?.minSize)?.[key] ?? 0;
+  };
 }
 
 function assertStripCapacity(
@@ -470,7 +475,15 @@ function strictStripShortfall(
 ): SplitShortfall | null {
   const padding = rowShortfall(size, actualAxis(options), [], spacingOf(options));
   if (padding) return padding;
-  const actual = stripPlacementShortfall(items, size, options, hinted);
+  const axis = actualAxis(options);
+  const actual = placementShortfall(
+    items,
+    strictStripLayout(items, size, options, hinted),
+    size,
+    axis,
+    stripFloor(axis),
+    (item, key) => item.requestedFloor?.[key] ?? 0,
+  );
   if (!actual || options.overflowMode === 'overlap' || items.some((item) => item.collapse))
     return actual;
   return (
@@ -484,6 +497,7 @@ function strictStripShortfall(
 }
 
 function columnsPlacementShortfall(
+  store: Store,
   id: NodeId,
   input: Extract<SplitInput, { direction: 'both' }>,
   mode: SplitMode,
@@ -493,24 +507,64 @@ function columnsPlacementShortfall(
   added: StrictPane[],
 ): SplitShortfall | null {
   const [, rows] = input.into;
-  const groups = input.groupIds.slice(1).map((id) => ({ id }));
+  const columnIds = input.groupIds.slice(1);
   const retained = mode === 'reconfigure' ? existing : [];
   // Keep row zero reserved for the wrapped target even if it is hidden.
   const children = mode === 'reconfigure' ? added : [existing[0], ...added];
-  const columns = groups.map((_, i) =>
+  const columns = columnIds.map((_, i) =>
     children.slice(i * rows, (i + 1) * rows).filter((item) => item !== undefined),
   );
-  const outer = stripConfig('x', outerOptions);
+  const outer = outerOptions;
   const inner = stripConfig('y', input.config);
+  const outerId = mode === 'reconfigure' ? id : input.groupIds[0]!;
+  const parent = { strategyId: 'strip', config: outer };
+  const outerRecord = store.getNodeTruth(outerId);
+  const groups = columnIds.map((columnId, i): LayoutItem => {
+    if (columns[i]!.length > 0) return { id: columnId };
+    const group = createGroup({
+      id: columnId,
+      parentId: outerId,
+      strategyId: 'strip',
+      config: inner,
+    });
+    const childOrder = i === 0 && mode !== 'reconfigure' ? [id] : [];
+    const projected = { ...group, container: { ...group.container!, childOrder } };
+    const query = collapseProjection((nodeId) => {
+      if (nodeId === columnId) return projected;
+      if (nodeId === outerId) {
+        const node =
+          outerRecord ??
+          createGroup({
+            id: outerId,
+            parentId: store.getNodeTruth(id)!.membership!.parentId,
+            strategyId: 'strip',
+            config: outer,
+          });
+        return {
+          ...node,
+          container: {
+            ...node.container!,
+            ...parent,
+            childOrder: [...retained.map(({ id }) => id as NodeId), ...columnIds],
+          },
+        };
+      }
+      return store.getNodeTruth(nodeId);
+    });
+    const collapse = query({ store, id: columnId, parentId: outerId, parent });
+    return { id: columnId, ...(collapse ? { collapse } : {}) };
+  });
   const outerItems = [...retained, ...groups];
   assertStripCapacity(id, 'split', outer, outerItems.length, 'x');
   for (const column of columns) assertStripCapacity(id, 'split', inner, column.length, 'y');
   const layout = strictStripLayout(outerItems, size, outer);
+  const outerAxis = actualAxis(outer);
   const outerShort =
-    rowShortfall(size, 'x', [], spacingOf(outer)) ??
-    placementShortfall(outerItems, layout, size, 'x');
+    rowShortfall(size, outerAxis, [], spacingOf(outer)) ??
+    placementShortfall(outerItems, layout, size, outerAxis, stripFloor(outerAxis));
   if (outerShort) return outerShort;
   for (const [i, group] of groups.entries()) {
+    if (columns[i]!.length === 0) continue;
     const slot = layout.placements.get(group.id)!;
     const actual = strictStripShortfall(columns[i]!, slot, inner);
     if (!actual) continue;
@@ -519,7 +573,7 @@ function columnsPlacementShortfall(
       inner.overflowMode === 'overlap' ||
       outer.step !== undefined ||
       inner.step !== undefined ||
-      [...existing, ...added].some((item) => item.collapse)
+      [...existing, ...groups].some((item) => item.collapse)
     )
       return actual;
     return (
@@ -544,13 +598,30 @@ function gridPlacementShortfall(
   size: Size,
   options: GridConfig,
 ): SplitShortfall | null {
-  const actual = placementShortfall(items, layoutGrid(items, size, options, true), size, 'y');
+  const hasCollapse = items.some((item) => item.collapse);
+  const geometry = hasCollapse ? gridGeometry(items, size, options) : undefined;
+  const actual = placementShortfall(
+    items,
+    layoutGrid(items, size, options, true, geometry),
+    size,
+    'y',
+    (pane, key) => {
+      const cell = geometry?.cells.get(pane.id);
+      const held =
+        pane.collapse &&
+        cell &&
+        (key === 'w'
+          ? hasHeldTrack(geometry?.heldCols, cell.col, cell.cols)
+          : hasHeldTrack(geometry?.heldRows, cell.row, cell.rows));
+      return held ? (pane.requestedFloor?.[key] ?? 0) : pane.hints.minSize[key];
+    },
+  );
   if (
     !actual ||
     actual.unit ||
     options.justify === 'between' ||
     options.align === 'between' ||
-    items.some((item) => item.collapse)
+    hasCollapse
   )
     return actual;
   const { cols, rows, cells } = resolveTiling(items, options, size);
@@ -586,10 +657,39 @@ function assertSplitFits(
   input: SplitInput,
   mode: SplitMode,
   strict: SplitStrict,
+  liveWrapper?: NonNullable<Node['container']>,
 ): void {
   const node = store.getNodeTruth(id);
   const retained = mode === 'reconfigure' ? node?.container?.config : undefined;
-  const extra = { ...(isRecord(retained) ? retained : {}), ...input.config };
+  const retainedOptions = isRecord(retained) ? retained : {};
+  const expectedStrategy = input.direction === 'grid' ? 'grid' : 'strip';
+  const config =
+    input.direction === 'grid'
+      ? gridConfig(input.cols, input.config)
+      : stripConfig(input.direction === 'both' ? 'x' : input.direction, input.config);
+  const prospectiveConfig = liveWrapper
+    ? isRecord(liveWrapper.config)
+      ? liveWrapper.config
+      : {}
+    : mode === 'reconfigure'
+      ? {
+          ...retainedOptions,
+          ...(expectedStrategy === 'grid' ? reconfiguredGridPatch(config, retained) : config),
+        }
+      : config;
+  const prospective: ProspectiveParent | undefined =
+    mode === 'flatten'
+      ? undefined
+      : mode === 'reconfigure'
+        ? { parentId: id, parent: { strategyId: expectedStrategy, config: prospectiveConfig } }
+        : {
+            parentId: input.direction === 'both' ? input.groupIds[1]! : input.groupId!,
+            parent: {
+              strategyId: expectedStrategy,
+              config:
+                input.direction === 'both' ? stripConfig('y', input.config) : prospectiveConfig,
+            },
+          };
   const newFloor = floorOf(strict.minSize);
   const floorAxes: readonly ('x' | 'y')[] =
     input.direction === 'grid'
@@ -617,18 +717,27 @@ function assertSplitFits(
       ),
       mode !== 'wrap',
       strict.naturalSizes,
+      undefined,
+      prospective,
+      mode === 'reconfigure' ? undefined : strict.minSize,
     ),
   );
   const newItems = input.newIds.map((id) => ({ id, hints: { minSize: newFloor } }));
   const items = [...existingItems, ...newItems];
   let short: SplitShortfall | null;
   if (input.direction === 'both') {
-    short = columnsPlacementShortfall(id, input, mode, strict.size, extra, existingItems, newItems);
+    short = columnsPlacementShortfall(
+      store,
+      id,
+      input,
+      mode,
+      strict.size,
+      prospectiveConfig,
+      existingItems,
+      newItems,
+    );
   } else if (input.direction === 'grid') {
-    const grid = gridConfig(input.cols, input.config);
-    const cfg = mode === 'reconfigure' ? reconfiguredGridPatch(grid, retained) : grid;
-    const options = { ...(isRecord(retained) ? retained : {}), ...cfg };
-    short = gridPlacementShortfall(items, strict.size, options as GridConfig);
+    short = gridPlacementShortfall(items, strict.size, prospectiveConfig as GridConfig);
   } else if (mode === 'flatten') {
     // New siblings share the original slot. The spacing between them belongs
     // to the existing parent strip, and the slot has no padding of its own.
@@ -670,10 +779,14 @@ function assertSplitFits(
       sizedByHints(parentItems, axis),
     );
   } else {
-    const cfg = stripConfig(input.direction, input.config);
-    const options = { ...(isRecord(retained) ? retained : {}), ...cfg };
-    assertStripCapacity(id, 'split', options, items.length, actualAxis(options));
-    short = strictStripShortfall(items, strict.size, options);
+    assertStripCapacity(
+      id,
+      'split',
+      prospectiveConfig,
+      items.length,
+      actualAxis(prospectiveConfig),
+    );
+    short = strictStripShortfall(items, strict.size, prospectiveConfig);
   }
   if (short) refuse(id, 'split', short);
 }
@@ -714,7 +827,8 @@ export function assertSplitIntoFits(
         false,
         strict.naturalSizes,
         removed,
-        wrapperId,
+        { parentId: wrapperId, parent: { strategyId: 'strip', config: stripConfig(axis, config) } },
+        strict.minSize,
       ),
     ];
   });
@@ -730,7 +844,8 @@ function preflightSplit(store: Store, id: NodeId, input: SplitInput): SplitMode 
   return mode;
 }
 
-export function splitNode(store: Store, id: NodeId, input: SplitInput): void {
+export function splitNode(c: StoreCore, id: NodeId, input: SplitInput): void {
+  const store = c.store;
   preflightSplit(store, id, input);
 
   store.transact(() => {
@@ -741,7 +856,7 @@ export function splitNode(store: Store, id: NodeId, input: SplitInput): void {
         applyStrictFloor(store, id, input.strict);
         applyFlatten(store, id, input);
       } else if (mode === 'wrap') {
-        applyWrap(store, id, input);
+        applyWrap(c, id, input);
       } else {
         applyReconfigure(store, id, input);
       }
@@ -785,7 +900,8 @@ function applyFlatten(store: Store, id: NodeId, input: SplitInput): void {
   );
 }
 
-function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
+function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
+  const store = c.store;
   const node = store.getNodeTruth(id);
   const parentId = node?.membership?.parentId;
   const groupId = input.direction === 'both' ? input.groupIds[0] : input.groupId;
@@ -801,7 +917,6 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
   const at = order.indexOf(id);
   const placement = { ...(node?.membership?.placement ?? {}) };
   const pinned = store.getPinnedIndex(id);
-  const selection = selectedSlot(store, parentId, id);
   const floating = prepareFloatWrap(store, id, id, groupId, true);
   delete placement.pinned;
   floating.applyWrapperRecord(placement);
@@ -817,32 +932,33 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
         ? gridConfig(input.cols, input.config)
         : stripConfig(input.direction, input.config);
 
-  registerGroup(store, {
+  const wrapper = createGroup({
     id: groupId,
     parentId,
     strategyId: input.direction === 'grid' ? 'grid' : 'strip',
     config: outerConfig,
     placement,
-    ...(outerHints ? { hints: outerHints } : {}),
+    hints: outerHints,
   });
+  const activate = registerVisibleWrapper(c, wrapper, 'split');
   try {
-    store.showNode(groupId);
-    if (input.strict) assertSplitFits(store, id, input, 'wrap', input.strict);
+    const live = store.getNodeTruth(groupId)?.container;
+    if (!live || live.strategyId !== wrapper.container?.strategyId) {
+      throw new InvariantViolationError(
+        'split-wrapper-strategy-changed',
+        `split: strategy of wrapper ${groupId} changed`,
+        { id: groupId },
+      );
+    }
+    if (input.strict) assertSplitFits(store, id, input, 'wrap', input.strict, live);
     floating.replaceSlot?.();
   } catch (error) {
     discardProvisionalWrapper(store, groupId);
     throw error;
   }
   applyStrictFloor(store, id, input.strict);
-  // Hand off the selected slot before the pane moves, so a departure
-  // listener can pick a different selection without this wrap replaying it.
-  const stillSelected = selectedSlot(store, parentId, id);
-  selectReplacement(
-    store,
-    parentId,
-    groupId,
-    selection.filter((key) => stillSelected.includes(key)),
-  );
+  // Use the selection after registration observers, before departure fallback.
+  selectReplacement(store, parentId, groupId, selectedSlot(store, parentId, id, groupId));
   const hints = strictHints(input.strict);
 
   if (input.direction === 'both') {
@@ -874,6 +990,7 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
   }
   floating.release();
   store[RESTORE_REPLACEMENT_SLOT](parentId, groupId, order, at, pinned);
+  activate();
 
   trace(
     'store',
@@ -882,19 +999,31 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
 }
 
 /** Capture both selectors before a departure can run stack fallback. */
-function selectedSlot(store: Store, parentId: NodeId, id: NodeId): ('activeId' | 'zoom')[] {
-  const parent = store.getNodeTruth(parentId)?.container;
-  if (!isRecord(parent?.config)) return [];
+function selectedSlot(
+  store: Store,
+  parentId: NodeId,
+  id: NodeId,
+  provisional?: NodeId,
+): ('activeId' | 'zoom')[] {
+  const node = store.getNodeTruth(parentId);
+  const parent = node?.container;
+  if (!node || !parent) return [];
+  const config = isRecord(parent.config) ? parent.config : {};
   const selected: ('activeId' | 'zoom')[] = [];
-  if (parent.strategyId === STACK_STRATEGY_ID && parent.config.activeId === id) {
-    selected.push('activeId');
+  const stack = usesStackStrategy(store, node);
+  if (stack) {
+    const tabs = parent.childOrder.filter((tab) => tab !== provisional);
+    const active =
+      config.activeId === id
+        ? id
+        : effectiveStackActive(
+            config,
+            tabs,
+            (tab) => store.getNodeTruth(tab)?.lifecycle.state === 'visible',
+          );
+    if (active === id) selected.push('activeId');
   }
-  if (
-    (parent.strategyId === 'strip' || parent.strategyId === STACK_STRATEGY_ID) &&
-    parent.config.zoom === id
-  ) {
-    selected.push('zoom');
-  }
+  if ((parent.strategyId === 'strip' || stack) && config.zoom === id) selected.push('zoom');
   return selected;
 }
 
@@ -1006,6 +1135,10 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
     }
     store.withLocksSuspended(() => {
       const survivor = children.length === 1 ? children[0] : undefined;
+      const floating =
+        survivor === undefined
+          ? undefined
+          : prepareFloatWrap(store, groupId, groupId, survivor, false);
       const arrival: GroupReplacementMoveOptions =
         survivor === undefined
           ? { [REPLACE_GROUP_SLOT]: { groupId } }
@@ -1022,13 +1155,15 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
               },
               [REPLACE_GROUP_SLOT]: {
                 groupId,
-                promote: () =>
+                promote: () => {
+                  floating?.replaceSlot?.();
                   selectReplacement(
                     store,
                     parentId,
                     survivor,
-                    selectedSlot(store, parentId, groupId),
-                  ),
+                    selectedSlot(store, parentId, groupId, survivor),
+                  );
+                },
               },
             };
       // One batch, so the group settles once, emptied: moved a child at a time,
