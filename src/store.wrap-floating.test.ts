@@ -11,6 +11,50 @@ import { floatNode } from './tear.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
 describe('replacing a floating slot with a wrapper', () => {
+  it('checks restored docked hints before admitting a strict split', () => {
+    const store = new Store();
+    const floats = asNodeId('floats');
+    const grid = asNodeId('grid');
+    const source = asNodeId('source');
+    const target = asNodeId('target');
+    const wrapper = asNodeId('wrapper');
+    store.registerNode(createNode({ id: floats, container: { strategyId: 'floats', config: {} } }));
+    store.registerNode(createNode({ id: grid, container: { strategyId: 'grid', config: {} } }));
+    store.registerNode(
+      createNode({
+        id: source,
+        parentId: floats,
+        hints: { preferredSize: { w: 180, h: 80 } },
+      }),
+    );
+    store.registerNode(
+      createNode({
+        id: target,
+        parentId: grid,
+        hints: { preferredSize: { w: 140, h: 80 } },
+      }),
+    );
+    store.showNode(source);
+    store.showNode(target);
+    floatNode(store, floatingStrategy(gridStrategy) as never, source, floats, {
+      at: { x: 0, y: 0 },
+      size: { w: 80, h: 80 },
+    });
+
+    expect(() =>
+      store.splitInto(source, target, {
+        id: wrapper,
+        axis: 'x',
+        edge: 'end',
+        config: { overflowMode: 'unplaced' },
+        strict: { size: { w: 240, h: 120 } },
+      }),
+    ).toThrow(expect.objectContaining({ code: 'no-space' }));
+    expect(store.getParentTruth(source)?.id).toBe(floats);
+    expect(store.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 80, h: 80 });
+    expect(store.getNodeTruth(wrapper)).toBeUndefined();
+  });
+
   it.each(['stack', 'splitInto', 'split'] as const)(
     'discards a provisional %s when replacing its float slot throws',
     (kind) => {

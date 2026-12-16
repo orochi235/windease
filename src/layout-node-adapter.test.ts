@@ -10,6 +10,11 @@ import {
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 
+function withPin(node: ReturnType<typeof createNode>, pinned: number | boolean) {
+  const membership = node.membership!;
+  return { ...node, membership: { ...membership, placement: { ...membership.placement, pinned } } };
+}
+
 describe('nodeToLayoutItem', () => {
   it('converts hints', () => {
     const n = createNode({
@@ -35,8 +40,7 @@ describe('nodeToLayoutItem', () => {
       parentId: asNodeId('z'),
       placement: { column: 'left' },
     });
-    n.membership!.placement.pinned = 0;
-    const item = nodeToLayoutItem(n);
+    const item = nodeToLayoutItem(withPin(n, 0));
     expect(item.placement).toEqual({ pinned: 0, column: 'left' });
     expect(item.meta).toBe(item.placement);
   });
@@ -83,8 +87,7 @@ describe('nodeToLayoutItem', () => {
       parentId: asNodeId('z'),
       placement: { size: { h: 180 } },
     });
-    n.membership!.placement.pinned = true;
-    const item = nodeToLayoutItem(n);
+    const item = nodeToLayoutItem(withPin(n, true));
     expect(item.placement).toEqual({ pinned: true, size: { h: 180 } });
   });
 
@@ -110,8 +113,7 @@ describe('nodeToLayoutNode', () => {
       hints: { maxSize: { w: 100, h: 60 }, aspect: 2 },
       container: { strategyId: 'stack', config: {} },
     });
-    recursive.membership!.placement.pinned = true;
-    const ln = nodeToLayoutNode(recursive);
+    const ln = nodeToLayoutNode(withPin(recursive, true));
     expect(ln.id).toBe('p');
     expect(ln.kind).toBe('panel');
     expect(ln.hints.maxSize).toEqual({ w: 100, h: 60 });

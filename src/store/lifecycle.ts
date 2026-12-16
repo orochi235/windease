@@ -91,10 +91,11 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
       );
     }
     if ('pinned' in node.membership.placement) {
-      const { pinned, ...placement } = node.membership.placement;
-      if (parent.container.allowsPinning && (typeof pinned === 'number' || pinned === true)) {
-        placement.pinned = parent.container.childOrder.length;
-      }
+      const { pinned, ...rest } = node.membership.placement;
+      const placement =
+        parent.container.allowsPinning && (typeof pinned === 'number' || pinned === true)
+          ? { ...rest, pinned: parent.container.childOrder.length }
+          : rest;
       node = { ...node, membership: { ...node.membership, placement } };
     }
     c.nodes.set(node.id, node);

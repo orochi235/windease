@@ -9,7 +9,7 @@ import {
   NodeNotFoundError,
   NoSpaceError,
 } from './errors.js';
-import { usesStackStrategy } from './focus/strategy-visibility.js';
+import { wrappedSelectionConfig } from './focus/strategy-visibility.js';
 import { readCount } from './layout/capacity.js';
 import { readFloatSizeRecord } from './layout/float-size-record.js';
 import { hasHeldTrack } from './layout/grid/axis.js';
@@ -960,7 +960,7 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
   }
   applyStrictFloor(store, id, input.strict);
   // Use the selection after registration observers, before departure fallback.
-  selectReplacement(store, parentId, groupId, selectedSlot(store, parentId, id, groupId));
+  transferReplacementSelection(store, parentId, id, groupId);
   const hints = strictHints(input.strict);
 
   if (input.direction === 'both') {
@@ -1000,44 +1000,38 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
   );
 }
 
-/** Capture both selectors before a departure can run stack fallback. */
-function selectedSlot(
+/**
+ * Transfer the selected slot using the options and items recognized by the
+ * installed strategy. Promotion has already put the survivor in the slot.
+ */
+function transferReplacementSelection(
   store: Store,
   parentId: NodeId,
-  id: NodeId,
-  provisional?: NodeId,
-): ('activeId' | 'zoom')[] {
+  oldId: NodeId,
+  newId: NodeId,
+  promoting = false,
+): void {
   const node = store.getNodeTruth(parentId);
   const parent = node?.container;
-  if (!node || !parent) return [];
-  const config = isRecord(parent.config) ? parent.config : {};
-  const selected: ('activeId' | 'zoom')[] = [];
-  const stack = usesStackStrategy(store, node);
-  if (stack) {
-    const tabs = parent.childOrder.filter((tab) => tab !== provisional);
+  if (!node || !parent || store.getNodeTruth(newId)?.membership?.parentId !== parentId) return;
+  const selection = wrappedSelectionConfig(store, node);
+  if (!selection) return;
+  const patch: Record<string, unknown> = {};
+  if (selection.options.zoom === oldId) patch.zoom = newId;
+  if (selection.stack) {
+    const tabs = promoting
+      ? parent.childOrder.filter((tab) => tab !== oldId).map((tab) => (tab === newId ? oldId : tab))
+      : parent.childOrder.filter((tab) => tab !== newId);
     const active =
-      config.activeId === id
-        ? id
-        : effectiveStackActive(
-            config,
-            tabs,
-            (tab) => store.getNodeTruth(tab)?.lifecycle.state === 'visible',
-          );
-    if (active === id) selected.push('activeId');
+      selection.options.activeId === oldId
+        ? oldId
+        : effectiveStackActive(selection.options, tabs, (tab) => {
+            const child = store.getNodeTruth(tab);
+            return child?.lifecycle.state === 'visible' && selection.includes(child);
+          });
+    if (active === oldId) patch.activeId = newId;
   }
-  if ((parent.strategyId === 'strip' || stack) && config.zoom === id) selected.push('zoom');
-  return selected;
-}
-
-function selectReplacement(
-  store: Store,
-  parentId: NodeId,
-  newId: NodeId,
-  selection: ReturnType<typeof selectedSlot>,
-): void {
-  if (selection.length > 0 && store.getNodeTruth(newId)?.membership?.parentId === parentId) {
-    store.updateContainerConfig(parentId, Object.fromEntries(selection.map((key) => [key, newId])));
-  }
+  if (Object.keys(patch).length) store.updateContainerConfig(parentId, selection.patch(patch));
 }
 
 function applyReconfigure(store: Store, id: NodeId, input: SplitInput): void {
@@ -1166,12 +1160,7 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
                 promote: () => {
                   if (promotedSize) store.setHints(survivor, { preferredSize: promotedSize });
                   floating?.replaceSlot?.();
-                  selectReplacement(
-                    store,
-                    parentId,
-                    survivor,
-                    selectedSlot(store, parentId, groupId, survivor),
-                  );
+                  transferReplacementSelection(store, parentId, groupId, survivor, true);
                 },
               },
             };

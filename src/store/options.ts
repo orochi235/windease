@@ -31,6 +31,9 @@ export const KEEP_REPLACED_SLOT_PARENT = Symbol('keepReplacedSlotParent');
 /** Recheck drag admission inside the move's transaction. */
 export const ADMIT_MOVE = Symbol('admitMove');
 
+/** Keep an existing wrap destination valid through its releasing callbacks. */
+export const ASSERT_MOVE_DESTINATION = Symbol('assertMoveDestination');
+
 /** Stack operations own activation even when the normal drop policy is unset. */
 export const STACK_ARRIVAL = Symbol('stackArrival');
 
@@ -46,6 +49,7 @@ export type GroupReplacementMoveOptions = MoveOptions & {
 
 export type WrapperMoveOptions = MoveOptions & {
   [ADMIT_MOVE]?: () => boolean;
+  [ASSERT_MOVE_DESTINATION]?: () => void;
   [APPLY_DOCK_METADATA]?: ((id: NodeId) => void) | undefined;
   [FILL_NEW_WRAPPER]?: NodeId;
   [KEEP_REPLACED_SLOT_PARENT]?: ReadonlySet<NodeId>;
