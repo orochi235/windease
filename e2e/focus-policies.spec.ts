@@ -70,6 +70,19 @@ test.describe('successorPolicy', () => {
 });
 
 test.describe('navigationPolicy', () => {
+  test('keeps the whole comparison visible at a 768 pixel viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 780 });
+    await openStory(page, `${NAVIGATION}&mode=preview`);
+    const builtIn = await boxOf(board(page, 'builtin'));
+    const custom = board(page, 'custom');
+    const customBox = await boxOf(custom);
+    expect(customBox.y).toBeGreaterThan(builtIn.y);
+    expect(customBox.x + customBox.width).toBeLessThanOrEqual(768);
+    await custom.getByLabel('Alpha', { exact: true }).click();
+    await page.keyboard.press('ArrowLeft');
+    await expect(focused(page, 'custom')).toHaveText('Delta');
+  });
+
   test('leaves focus at the start of the page so Tab enters the built-in board first', async ({
     page,
   }) => {

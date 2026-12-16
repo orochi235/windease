@@ -39,6 +39,9 @@ section below.
 
 ### Fixed
 
+- Drop previews refresh a promoted pane’s geometry and collapsed extent
+  when its hints or drag acceptance change.
+
 - A store listener registered before a container's host reads the new layout from
   it, not the one before the change. `ContainerHost.subscribe` listeners hear of
   a store change after the store's own listeners.
