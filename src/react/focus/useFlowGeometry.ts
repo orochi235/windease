@@ -1,8 +1,10 @@
 import { type RefObject, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { childRectsForContainer } from '../../dnd/insertionIndex.js';
 import { elementScale, type NodeId, type Rect, type View } from '../../index.js';
+import { composedParent } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
 import { useElementBinding } from '../useContainerLayout.js';
+import { closestInComposedTree } from './domFocusAdapter.js';
 import {
   GeometryConcealed,
   markFlowRect,
@@ -52,8 +54,8 @@ export function useFlowGeometry(
     const shiftY = (viewY * ownScale.y) / viewScale;
     const window = el.ownerDocument.defaultView;
     const key = CSS.escape(nodeId);
-    const placementBox = el.closest(`[data-placement-box="${key}"]`);
-    const wrapper = el.parentElement?.closest(`[data-node="${key}"]`);
+    const placementBox = closestInComposedTree(el, `[data-placement-box="${key}"]`);
+    const wrapper = closestInComposedTree(composedParent(el), `[data-node="${key}"]`);
     const slot = placementBox?.getBoundingClientRect();
     const outer =
       slot && (slot.width > 0 || slot.height > 0) ? slot : wrapper?.getBoundingClientRect();
@@ -86,6 +88,11 @@ export function useFlowGeometry(
     return (el: Element) => {
       el.addEventListener('scroll', measure, true);
       const win = el.ownerDocument.defaultView;
+      const ancestors: EventTarget[] = win ? [win] : [];
+      for (let parent = composedParent(el); parent; parent = composedParent(parent)) {
+        ancestors.push(parent);
+      }
+      for (const ancestor of ancestors) ancestor.addEventListener('scroll', measure);
       const ro = win?.ResizeObserver ? new win.ResizeObserver(measure) : undefined;
       const observed = new Set<Element>();
       const measureChildren = () => {
@@ -123,6 +130,7 @@ export function useFlowGeometry(
         ro?.disconnect();
         mutations?.disconnect();
         el.removeEventListener('scroll', measure, true);
+        for (const ancestor of ancestors) ancestor.removeEventListener('scroll', measure);
         let removed = false;
         for (const [id, rect] of published.current) {
           if (registry.rects.get(id) !== rect) continue;

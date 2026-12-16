@@ -184,14 +184,14 @@ describe('ContainerHost pointer input', () => {
     const readBox = vi.fn(() => ({ left: 30, top, width: 200, height: 100 }));
     const el = Object.assign(new EventTarget(), {
       ownerDocument: doc,
+      parentElement: ancestor,
       offsetWidth: 200,
       offsetHeight: 100,
       getBoundingClientRect: readBox,
     });
-    Object.assign(ancestor, { contains: (child: unknown) => child === el });
     const scroll = () => {
       const ev = new Event('scroll');
-      Object.defineProperty(ev, 'target', { value: ancestor });
+      Object.defineProperty(ev, 'composedPath', { value: () => [ancestor, doc] });
       doc.dispatchEvent(ev);
     };
     h.observePointer(el as unknown as Element);
@@ -205,6 +205,87 @@ describe('ContainerHost pointer input', () => {
     scroll();
     expect(readBox).not.toHaveBeenCalled();
     expect(seen(h).x).toBe(-1);
+    h.destroy();
+  });
+
+  it('tracks scroll and style across a shadow root while the pointer is stationary', () => {
+    const { host: h } = host();
+    const observe = vi.fn();
+    let observeTransform = () => {};
+    let top = 20;
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        constructor(read: () => void) {
+          observeTransform = read;
+        }
+        observe = observe;
+        disconnect = vi.fn();
+      },
+    );
+    try {
+      const hostElement = new EventTarget();
+      const root = Object.assign(new EventTarget(), { host: hostElement });
+      const scroller = Object.assign(new EventTarget(), { getRootNode: () => root });
+      const el = Object.assign(new EventTarget(), {
+        parentElement: scroller,
+        getRootNode: () => root,
+        offsetWidth: 200,
+        offsetHeight: 100,
+        getBoundingClientRect: () => ({ left: 30, top, width: 200, height: 100 }),
+      });
+      h.observePointer(el as unknown as Element);
+      el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY: 40 }));
+      expect(seen(h)).toMatchObject({ x: 20, y: 20 });
+      expect(observe).toHaveBeenCalledWith(hostElement, {
+        attributes: true,
+        attributeFilter: ['style', 'class'],
+      });
+
+      top = 0;
+      const scroll = new Event('scroll');
+      Object.defineProperty(scroll, 'composedPath', { value: () => [scroller, root] });
+      root.dispatchEvent(scroll);
+      expect(seen(h)).toMatchObject({ x: 20, y: 40 });
+      top = -10;
+      observeTransform();
+      expect(seen(h)).toMatchObject({ x: 20, y: 50 });
+    } finally {
+      h.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('tracks reflow that moves the element without resizing it', () => {
+    const { host: h } = host();
+    let frame: FrameRequestCallback | undefined;
+    let x = 30;
+    const cancelAnimationFrame = vi.fn();
+    const win = Object.assign(new EventTarget(), {
+      HTMLElement: EventTarget,
+      getComputedStyle: () => ({ width: '', height: '' }),
+      requestAnimationFrame: (callback: FrameRequestCallback) => {
+        frame = callback;
+        return 1;
+      },
+      cancelAnimationFrame,
+    });
+    const el = Object.assign(new EventTarget(), {
+      ownerDocument: Object.assign(new EventTarget(), { defaultView: win }),
+      offsetWidth: 200,
+      offsetHeight: 100,
+      getBoundingClientRect: () => ({ x, y: 20, left: x, top: 20, width: 200, height: 100 }),
+    });
+    const off = h.observePointer(el as unknown as Element);
+    el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY: 40 }));
+    frame?.(0);
+    expect(seen(h)).toMatchObject({ x: 20, y: 20 });
+
+    x = 10;
+    frame?.(16);
+    expect(seen(h)).toMatchObject({ x: 40, y: 20 });
+    off();
+    expect(cancelAnimationFrame).toHaveBeenCalledWith(1);
     h.destroy();
   });
 

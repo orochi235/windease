@@ -200,6 +200,61 @@
    "at": "2026-12-15T15:18:42.995Z",
    "matcher": "claude-opus-5-5",
    "findings": 10
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5678027999999999,
+   "minutes": 2.9141000000000004,
+   "at": "2026-12-16T00:15:30.345Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.5754798,
+   "minutes": 2.90655,
+   "at": "2026-12-16T00:18:25.589Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.5771828999999999,
+   "minutes": 2.9268166666666664,
+   "at": "2026-12-16T00:21:22.143Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.6670837000000001,
+   "minutes": 3.8092666666666664,
+   "at": "2026-12-16T00:25:11.593Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 15
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.6116912000000001,
+   "minutes": 3.16565,
+   "at": "2026-12-16T00:28:23.111Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -3136,6 +3191,594 @@
      17
     ]
    }
+  },
+  {
+   "id": "D125",
+   "claim": "Max-content measurement can strip an inline width's CSS priority",
+   "where": "src/container-host/dom.ts:24 (maxContentWidth)",
+   "severity": "medium",
+   "scenario": "Observe an element styled with `width: 180px !important` using `{ width: 'max-content' }` → the measurement saves and restores only the value. The element loses its inline priority, so a stylesheet's important width can then change the visible width. Measuring should restore the original declaration and priority.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "CSS priority omitted from restoration",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20,
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "Max-content width stays stale after size-neutral attribute changes",
+   "where": "src/container-host/dom.ts:151 (observeNatural)",
+   "severity": "medium",
+   "scenario": "A content-width pane wraps to a fixed width and a class change increases descendant letter spacing without changing the wrap points or line height → neither the content-box ResizeObserver nor the text/child-list MutationObserver reports it, so layout keeps the old unwrapped width. The attribute change should refresh the intrinsic measurement.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "content attributes excluded from measurement invalidation",
+   "confidence": "sure",
+   "recurs": "D85",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20,
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "Reattaching a headless host carries the previous surface's scroll offset",
+   "where": "src/container-host/host.ts:315 (destroy)",
+   "severity": "low",
+   "scenario": "A canvas binding calls `setScroll({ x: 120, y: 0 })`, destroys the host and later reattaches it to an unscrolled surface → `layout().scroll.x` remains 120 until the caller pushes a new offset. The equivalent DOM path resets scroll through its observer teardown. The two input paths should agree on the initial offset after teardown.",
+   "fix": [
+    "src/container-host/host.ts"
+   ],
+   "size": "line",
+   "cause": "scroll reset tied to DOM listener teardown",
+   "confidence": "sure",
+   "recurs": "D73",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "Reusing a preview request object can leave the previous insertion on screen",
+   "where": "src/container-host/inputs.ts:87 (setPreview)",
+   "severity": "medium",
+   "scenario": "A headless pointer handler reuses its typed LayoutPreview, calls setPreview with insertIndex 0, reads layout, then updates insertIndex to 2 and calls setPreview again → the saved request already has index 2 because it aliases the caller's object. The equality check skips invalidation and layout still shows index 0. Each call should compare against the last submitted values.",
+   "fix": [
+    "src/container-host/inputs.ts"
+   ],
+   "size": "function",
+   "cause": "preview snapshot aliases caller-owned inputs",
+   "confidence": "sure",
+   "recurs": "D23",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "Adding a container capability to a child can leave a filtered host's child set stale",
+   "where": "src/container-host/wire.ts:113 (wire)",
+   "severity": "medium",
+   "scenario": "A host includes only children with a container capability via `includeChild: (node) => node.container !== undefined`. After its first layout, call `ensureContainer` on a visible, previously excluded child in an unthrottled store → the child remains absent even after store subscribers are notified. The container event only checks the parent ID, and the fallback watches the parent's container reference, which is unchanged.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "filter dependencies omitted from invalidation",
+   "confidence": "sure",
+   "recurs": "D111",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "Focus-dependent child filters do not refresh on focus changes",
+   "where": "src/container-host/wire.ts:141 (wire)",
+   "severity": "medium",
+   "scenario": "A headless host uses includeChild to render only the focused child, using the child's focus machine state. After reading its layout, focus a different child in an unthrottled store → the host retains the old placement. Focus transitions are skipped and the parent container record stays unchanged, so the store-subscribe fallback also skips it.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "child filter invalidation ignores focus transitions",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20,
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "Destroying a source host leaves a destination preview using its discarded measurements",
+   "where": "src/container-host/host.ts:324 (destroy)",
+   "severity": "medium",
+   "scenario": "A destination host previews a content-sized child from another container, whose host supplies a 240px natural width. Tear down the source rendering host while its store node stays registered → destroy clears the measurement and unregisters the provider without invalidating the destination. The destination retains 240px until another input invalidates it, whereas explicitly clearing the same measurement refreshes it immediately.",
+   "fix": [
+    "src/container-host/host.ts",
+    "src/container-host/inputs.ts"
+   ],
+   "size": "function",
+   "cause": "teardown bypasses peer measurement invalidation",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20,
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "An old gesture can write state into a replacement strategy installation",
+   "where": "src/container-host/strategy-calls.ts:248 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A gesture proposes placement changes and a reducer state change. A synchronous transaction.begin listener switches the container from that strategy to another and back, resetting its state → the host's guard accepts the original strategy ID and object and commits the gesture against the fresh installation. A gesture planned against the old strategy state should be discarded after that reset.",
+   "fix": [
+    "src/container-host/strategy-calls.ts",
+    "src/store/container.ts"
+   ],
+   "size": "function",
+   "cause": "strategy identity check misses installation changes",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "A changed natural width for a promoted sibling leaves the drop preview stale",
+   "where": "src/container-host/wire.ts:30 (wire)",
+   "severity": "medium",
+   "scenario": "Drag one of two panes out of an auto-unsplitting group into its containing zone. The zone previews the surviving content-sized pane in the group's old slot using the group's measurement host. The survivor's content then grows while the pointer stays still → peer invalidation checks only the dragged pane's ID, so the promoted pane stays at its old extent in the preview until an unrelated input changes.",
+   "fix": [
+    "src/container-host/wire.ts",
+    "src/container-host/compute.ts",
+    "src/container-host/state.ts"
+   ],
+   "size": "function",
+   "cause": "peer invalidation tracks the incoming pane only",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20,
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "A landing hook can install its state on the strategy that replaced it",
+   "where": "src/container-host/strategy-calls.ts:325 (land)",
+   "severity": "medium",
+   "scenario": "A custom landing hook writes arrival placement through the Store argument, as the built-in pager does, and returns updated strategy state. A synchronous placement listener switches the parent to another strategy → setStrategy clears the old state, then land writes the old strategy's result onto the new strategy. The follow-up state write should belong to the installation that ran the hook.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "no installation check after a side-effecting hook",
+   "confidence": "sure",
+   "recurs": "D13",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "A CSS max-width can make max-content measurement report the wrapped width",
+   "where": "src/container-host/dom.ts:25 (maxContentWidth)",
+   "severity": "medium",
+   "scenario": "A direct observeNatural caller asks for max-content width on a measurement element with max-width: 100% inside a 200px pane. Its text needs 350px unwrapped → temporarily assigning width: max-content leaves the cap in effect, so computed width is still 200px and the pane never receives the unwrapped width promised by the option.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "intrinsic width measurement retains the wrapping constraint",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "A config change made at transaction begin lets a seam resize computed on the old axis commit",
+   "where": "src/container-host/strategy-calls.ts:248 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "Drag a two-pane horizontal strip seam in neighbor mode. A synchronous transaction.begin listener updates the same strip's config to axis y. The strategy ID and object still match, so the old width patches commit even though recomputing against the live configuration would find no matching horizontal seam.",
+   "fix": [
+    "src/container-host/placement.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "dispatch freshness check ignores config changes",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     19,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "A resize proposal can write placement to a replacement pane that reuses the same ID",
+   "where": "src/container-host/placement.ts:159 (applyPlacements)",
+   "severity": "medium",
+   "scenario": "A two-pane seam prepares patches. A transaction.begin listener replaces the second pane with another pane of the same ID in the same container. The placement loop checks the ID and parent alone, so it writes the old pane's resize proposal onto the replacement even if the replacement has different sizing hints.",
+   "size": "function",
+   "cause": "proposed writes omit child instance identity",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "A seam resize still commits after a placement observer installs a lock during the apply",
+   "where": "src/container-host/placement.ts:165 (applyPlacements)",
+   "severity": "medium",
+   "scenario": "Resize two uncontrolled panes in a strip. A node.placementChanged listener for the first pane locks the second pane's resize axis before its patch runs. The second write still forces through its new extent using the earlier lock decision, overriding the lock now in effect.",
+   "size": "design",
+   "cause": "placement observers run between preflight and forced writes",
+   "confidence": "sure",
+   "recurs": "D52",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "Pointer tracking misses ancestor scroll and transform changes across a shadow DOM boundary",
+   "where": "src/container-host/dom.ts:206 (observePointer)",
+   "severity": "medium",
+   "scenario": "Mount a pointer-driven container inside a shadow root with an inner scroll wrapper. Scroll that wrapper using a wheel while the pointer stays still. The wrapper's scroll event stays inside the root, so the document capture listener never sees it and the element's own listener misses it. A class change that transforms the shadow host also goes unnoticed because the observer walks parentElement only. The strategy keeps using the old local pointer.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "pointer subscriptions follow the light DOM only",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "Fast reorder previews expose the dragged pane's old pinned index",
+   "where": "src/container-host/compute.ts:138 (compute)",
+   "severity": "low",
+   "scenario": "A custom strategy renders a pin marker using the reserved `placement.pinned` index and supplies a fast preview hook. Drag the only pinned pane from index 0 to index 2 in its current parent. The fast branch excludes the dragged pane from its pin guard and supplies the old item with `pinned: 0` and no replacement item. The canonical branch projects `pinned: 2`, which also matches the committed reorder.",
+   "size": "function",
+   "cause": "fast incumbent splice skips landed pin projection",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "Under throttling, live affordance checks read the published collapse state instead of the live one",
+   "where": "src/container-host/strategy-calls.ts:126 (liveAffordance)",
+   "severity": "medium",
+   "scenario": "A strip contains a collapsible group. With transition throttling enabled, show the group's previously hidden last child, then release a seam gesture before that child publishes. The live check takes truth children of the strip but projects their collapse through the published tree, which still treats the group as empty. It can validate a seam against geometry that truth no longer produces. Dispatch uses the same mixed projection.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "truth layout projection calls the published collapse resolver",
+   "confidence": "sure",
+   "recurs": "D79",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "Affordance dispatch can deliver a click event to a live drag affordance that shares the same ID",
+   "where": "src/container-host/strategy-calls.ts:231 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A custom strategy switches an affordance with stable ID between click and drag-x modes after a config change. While the old view is still displayed, click its button. Dispatch looks up the new drag affordance by ID alone and calls the strategy with that drag affordance and a click event. A stale event whose kind no longer matches should be ignored, as a stale reveal or bury already checks the kind.",
+   "size": "line",
+   "cause": "live lookup matches ID only",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "An incoming drop preview draws a pane that the destination's child filter excludes",
+   "where": "src/container-host/compute.ts:77 (compute)",
+   "severity": "medium",
+   "scenario": "A destination host uses includeChild to show only panes of a particular kind. Drag a different kind into it, with the drop allowed by the store. The preview lays out the incoming pane and displaces the incumbents. After the move commits, that same host excludes the pane and the incumbents snap back. The preview should represent the panes the host will draw.",
+   "size": "function",
+   "cause": "source filtering applies only to same-parent moves",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D144",
+   "claim": "If a resize moves the observed element while the pointer stays still, pointer-driven layout keeps the old coordinates",
+   "where": "src/container-host/dom.ts:203 (observePointer)",
+   "severity": "medium",
+   "scenario": "A pointer-sensitive layout sits in a centered container. The browser window resizes or a sibling expands, shifting the container while the mouse remains over it. Neither a scroll nor a class/style mutation on the observed ancestor chain is required. Even a viewport-driven layout rerun consumes the old local point until the mouse moves.",
+   "size": "function",
+   "cause": "pointer reprojection misses geometry changes from layout",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22
+    ]
+   },
+   "fix": [
+    "src/container-host/dom.ts"
+   ]
+  },
+  {
+   "id": "D145",
+   "claim": "Controlled placement handles an ordinary JSON placement key wrongly, though uncontrolled placement keeps it",
+   "where": "src/container-host/placement.ts:45 (patchedPlacement)",
+   "severity": "low",
+   "scenario": "A custom strategy imports placement metadata from JSON and proposes a patch with an own `__proto__` key. On an ordinary placement bag the bracket assignment calls the inherited setter instead of adding the metadata key. The controlled owner receives a different bag, or no callback at all, while the store's Map-based merge can preserve the key on the uncontrolled direct-write path.",
+   "size": "function",
+   "cause": "inherited setter used during placement merge",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "Locking a nested source group leaves an ancestor's cached prune preview stale",
+   "where": "src/container-host/wire.ts:187 (wire)",
+   "severity": "medium",
+   "scenario": "An outer container previews moving a pane out of two nested auto-pruning groups, each with only one child. While the drag is stationary, set destroy lock on the innermost group. The pending drop would now leave both groups alive, but the lock listener only checks the target, its immediate children, the dragged pane, and arrange changes above the target. The store subscriber would detect the changed source ancestor on its next tick, but a layout read immediately after setLock returns the cached preview of both groups disappearing.",
+   "size": "function",
+   "cause": "synchronous lock invalidation omits the tracked departure chain",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22
+    ]
+   },
+   "fix": [
+    "src/container-host/state.ts"
+   ]
+  },
+  {
+   "id": "D147",
+   "claim": "After the strategy changes, raise preservation still writes desktop positions",
+   "where": "src/container-host/strategy-calls.ts:96 (holdRaisedPlacement)",
+   "severity": "medium",
+   "scenario": "Raising a window in a desktop cascaded across several panes proposes explicit positions for more than one pane. The first pane's placement-change subscriber switches the parent to strip. That strategy change preserves the childOrder array, so the remaining desktop position writes still run on the strip's children.",
+   "size": "function",
+   "cause": "raise write guard checks order identity alone",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22
+    ]
+   },
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ]
+  },
+  {
+   "id": "D148",
+   "claim": "A destroyed host still writes placement directly and goes around its former controlled placement owner",
+   "where": "src/container-host/host.ts:274 (writePlacement)",
+   "severity": "medium",
+   "scenario": "A binding queues a positioning write for a controlled pane and replaces its ContainerHost before the callback runs. The pane remains in the same store and parent. The callback calls writePlacement on the destroyed host, whose control map is now empty. The obsolete write reaches the store directly instead of being ignored or routed through the live owner.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "line",
+   "cause": "direct placement write omits the destroyed-host guard",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3180,7 +3823,7 @@
   "lines": 1380
  },
  "lines": 1300,
- "reviewAt": "159816b4569d10e4e0eea5661118828f567eaeef",
+ "reviewAt": "7220fe723cb7dd970739ec597e79d694d3bc2454",
  "fixMoves": [
   {
    "run": 37,
@@ -3244,6 +3887,13 @@
    "from": "13aa00dc29b51623b19449b4c83694dfaf01e768",
    "to": "e09129c2a143fac3776ef66d2f7a85e1bb89c039",
    "changed": true
+  },
+  {
+   "run": 224,
+   "after": 17,
+   "from": "159816b4569d10e4e0eea5661118828f567eaeef",
+   "to": "f4f419701f53c8fe01b274d120722ef573c38d93",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -3299,6 +3949,12 @@
    "from": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
    "to": "13aa00dc29b51623b19449b4c83694dfaf01e768",
    "kept": 0.961
+  },
+  {
+   "after": 17,
+   "from": "f4f419701f53c8fe01b274d120722ef573c38d93",
+   "to": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+   "kept": 0.972
   }
  ]
 }

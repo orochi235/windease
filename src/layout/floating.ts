@@ -407,6 +407,8 @@ export function floatingStrategy<TInner>(
     const overflow: Overflow = { w: 0, h: 0, ...result.overflow };
     let innerRank = 0;
     for (const rect of result.placements.values()) innerRank = Math.max(innerRank, rect.z);
+    // Handles over tiled panes need a layer of their own below floating panes.
+    for (const { rect } of affordances) innerRank = Math.max(innerRank, 1, rect.z);
     const baseOfTop = innerRank + Math.max(1, floating.filter((item) => !onTopLayer(item)).length);
     let normalRank = 0;
     let topRank = 0;

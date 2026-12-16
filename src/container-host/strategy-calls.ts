@@ -1,3 +1,4 @@
+import { resolveLiveCollapse } from '../collapse.js';
 import { withPlacement } from '../layout/placement-of.js';
 import { buryOf } from '../layout/seam-bury.js';
 import { nodeToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
@@ -6,9 +7,11 @@ import type {
   LayoutCell,
   LayoutEvent,
   LayoutResult,
+  LayoutStrategy,
   StrategyCommand,
 } from '../layout-types.js';
-import type { Node, NodeId } from '../node.js';
+import type { ContainerCap, Node, NodeId } from '../node.js';
+import { captureContainerStrategy } from '../store/container.js';
 import { trace } from '../trace.js';
 import { affectsResizeLocked, applyPlacements, writePlacement } from './placement.js';
 import {
@@ -24,6 +27,24 @@ function renderedChildren(s: HostState) {
   return s.includeChild ? children.filter(s.includeChild) : children;
 }
 
+function captureHostStrategy(
+  s: HostState,
+  container: ContainerCap,
+  strategy: LayoutStrategy<unknown>,
+): () => boolean {
+  const isInstalled = captureContainerStrategy(s.store, s.parentId);
+  return () => {
+    const live = s.store.getNodeTruth(s.parentId);
+    return (
+      !s.destroyed &&
+      isInstalled() &&
+      live?.hints?.render !== 'flow' &&
+      Object.is(live?.container?.config, container.config) &&
+      s.registry.get(container.strategyId) === strategy
+    );
+  };
+}
+
 /** Keep a desktop's implicit positions when only its paint order changes. */
 export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId[]): void {
   const { store, parentId, viewport } = s;
@@ -33,6 +54,10 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
   const strategy = s.registry.get(container.strategyId);
   const float = strategy?.float;
   if (!strategy || !float) return;
+  const isCurrent = captureHostStrategy(s, container, strategy);
+  const order = container.childOrder;
+  const isCurrentOrder = () =>
+    isCurrent() && store.getNodeTruth(parentId)?.container?.childOrder === order;
   const children = renderedChildren(s);
   const options = hostOptions(s, strategy, container.config);
   const hasImplicitPosition = (child: Node) => {
@@ -54,7 +79,7 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
   const byId = new Map(children.map((child) => [child.id, child]));
   const previous = previousOrder.flatMap((id) => byId.get(id) ?? []);
   const project = (order: typeof children) =>
-    projectLayoutChildren(store, order, s.natural, s.drag ?? undefined);
+    projectLayoutChildren(store, order, s.natural, s.drag ?? undefined, resolveLiveCollapse);
   const before = project(previous);
   const context = { container: viewport, options, ...(s.pointer ? { pointer: s.pointer } : {}) };
   const previousLayout = strategy.layout({
@@ -91,19 +116,19 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
     // Holding one cascade slot can displace a pane the reorder itself did not.
     if (!changed) break;
   }
-  const order = container.childOrder;
   for (const [id, placement] of holds) {
-    if (store.getNodeTruth(parentId)?.container?.childOrder !== order) return;
+    if (!isCurrentOrder()) return;
     const child = store.getNodeTruth(id);
     if (
       child?.lifecycle === byId.get(id)?.lifecycle &&
       child?.membership?.parentId === parentId &&
-      hasImplicitPosition(child)
+      hasImplicitPosition(child) &&
+      isCurrentOrder()
     ) {
       writePlacement(s, id, placement, 'raise', { force: true });
     }
   }
-  if (state !== initial && store.getNodeTruth(parentId)?.container?.childOrder === order) {
+  if (state !== initial && isCurrentOrder()) {
     store.setContainerState(parentId, state, { force: true });
   }
 }
@@ -123,11 +148,13 @@ function liveAffordance(s: HostState, held: Affordance): Affordance | undefined 
     return undefined;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy) return undefined;
+  const isCurrent = captureHostStrategy(s, container, strategy);
   const { items, hidden } = projectLayoutChildren(
     s.store,
     renderedChildren(s),
     s.natural,
     s.drag ?? undefined,
+    resolveLiveCollapse,
   );
   const options = hostOptions(s, strategy, container.config);
   const layout = strategy.layout({
@@ -138,6 +165,7 @@ function liveAffordance(s: HostState, held: Affordance): Affordance | undefined 
     ...(hidden.length ? { hidden } : {}),
     ...(s.pointer ? { pointer: s.pointer } : {}),
   });
+  if (!isCurrent()) return undefined;
   return layout.affordances.find(
     (live) =>
       live.id === held.id && live.kind === held.kind && !affectsResizeLocked(s.store, live.affects),
@@ -208,6 +236,7 @@ export function dispatchAffordance(
   if (!container || !viewport || node.hints?.render === 'flow') return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy) return;
+  const isCurrent = captureHostStrategy(s, container, strategy);
   if (s.store.isLocked(s.parentId, 'arrange')) {
     trace('layout', `dispatchAffordance ${s.parentId}: REJECTED (lock.arrange)`);
     return;
@@ -217,6 +246,7 @@ export function dispatchAffordance(
     renderedChildren(s),
     s.natural,
     s.drag ?? undefined,
+    resolveLiveCollapse,
   );
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
@@ -229,7 +259,9 @@ export function dispatchAffordance(
     ...(s.pointer ? { pointer: s.pointer } : {}),
   }) as LayoutResult<NodeId, unknown>;
   const aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
-  if (s.destroyed || (permits && !permits(aff)) || !aff) return;
+  if (!isCurrent() || (permits && !permits(aff)) || !aff) return;
+  if (aff.kind === 'click' && event.kind !== 'click') return;
+  if (/^(drag|resize)-(x|y|xy)$/.test(aff.kind) && event.kind !== 'drag') return;
   if (affectsResizeLocked(s.store, aff.affects)) {
     trace('layout', `dispatchAffordance ${event.affordanceId}: REJECTED (pane lock.resize)`);
     return;
@@ -245,15 +277,6 @@ export function dispatchAffordance(
     ...(hidden.length ? { hidden } : {}),
     state: current,
   });
-  const isCurrent = () => {
-    const live = s.store.getNodeTruth(s.parentId);
-    return (
-      live?.lifecycle === node.lifecycle &&
-      live.container?.strategyId === container.strategyId &&
-      live.hints?.render !== 'flow' &&
-      s.registry.get(container.strategyId) === strategy
-    );
-  };
   const prepareState = () => {
     if (!strategy.reduce || !isCurrent() || s.store.isLocked(s.parentId, 'arrange')) return;
     const next = strategy.reduce(current as never, event, {
@@ -308,6 +331,7 @@ export function land(s: HostState, ids: NodeId[]): void {
   if (!container || parent.hints?.render === 'flow') return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.land) return;
+  const isCurrent = captureHostStrategy(s, container, strategy);
   const arriving = new Set(ids);
   const residents = s.store.getChildrenTruth(s.parentId).filter((child) => !arriving.has(child.id));
   const items = visibleItems(s, residents);
@@ -322,7 +346,7 @@ export function land(s: HostState, ids: NodeId[]): void {
     options,
     items,
   });
-  if (next === current || s.store.isLocked(s.parentId, 'arrange')) return;
+  if (next === current || !isCurrent() || s.store.isLocked(s.parentId, 'arrange')) return;
   s.store.setContainerState(s.parentId, next);
 }
 

@@ -13,7 +13,7 @@ import { accessibleName, reconcileChildOrder } from '../../../index.js';
 import { buryArmed, clickRaiseHandler } from '../../affordance-hit.js';
 import { useDropIntentTarget } from '../../dnd/useDropIntentTarget.js';
 import { useReorderSources } from '../../dnd/useReorderSources.js';
-import { useFocusBinding } from '../../focus/FocusProvider.js';
+import { useFocusBinding, usePaneFocusScope } from '../../focus/FocusProvider.js';
 import { useFlowGeometry } from '../../focus/useFlowGeometry.js';
 import { useGeometryRegistry } from '../../focus/useGeometrySource.js';
 import { useChildren, useFocusedNode, useNodeSelector } from '../../hooks.js';
@@ -138,6 +138,7 @@ export function PresetShell({
   // it a preset pane cannot take the caret, so nothing can navigate away from
   // one either. Only a node declaring `focus` is a candidate.
   const focusBinding = useFocusBinding();
+  usePaneFocusScope(wrapperRef, focusBinding);
   const focusedId = useFocusedNode()?.id ?? null;
   const rovingId = focusBinding?.entryId === undefined ? focusedId : focusBinding.entryId;
   const focusable = store.getNode(id)?.focus !== undefined;

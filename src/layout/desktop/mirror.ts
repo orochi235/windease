@@ -8,7 +8,8 @@ import type {
   StickyInset,
 } from '../../layout-types.js';
 import { mapChannelRects } from '../channel-rects.js';
-import type { DesktopConfig } from './config.js';
+import { unscopedAffordanceId } from '../forward.js';
+import { DESKTOP_RESIZE_PREFIX, type DesktopConfig } from './config.js';
 import type { Point } from './place.js';
 
 /** Which axes `iconFrom` flips the icon layer on; null when it flips none. */
@@ -51,12 +52,30 @@ function flipBury({ atMin, atMax, ...bury }: AffordanceBury): AffordanceBury {
   };
 }
 
+export function desktopResizeEdge(id: string): string | undefined {
+  const unscoped = unscopedAffordanceId(id);
+  return unscoped.startsWith(DESKTOP_RESIZE_PREFIX)
+    ? unscoped.slice(DESKTOP_RESIZE_PREFIX.length).split(':', 1)[0]
+    : undefined;
+}
+
 /** An affordance in the other frame. On a flipped axis a seam's value is
  *  reflected within its range, so it grows the way the seam moves on screen and
  *  Home / End reach the ends they name. Its own inverse, like the rect's flip. */
 export function flipAffordance(a: Affordance, m: Mirror | null, c: Size): Affordance {
   if (!m) return a;
   const out = { ...a, rect: flipRect(a.rect, m, c) };
+  const originalEdge = desktopResizeEdge(a.id);
+  const edge = a.hitEdge ?? originalEdge;
+  if (edge) {
+    const flippedEdge = edge.replace(/[wesn]/g, (side) => {
+      if (m.x && (side === 'w' || side === 'e')) return side === 'w' ? 'e' : 'w';
+      if (m.y && (side === 'n' || side === 's')) return side === 'n' ? 's' : 'n';
+      return side;
+    });
+    if (flippedEdge === originalEdge) delete out.hitEdge;
+    else out.hitEdge = flippedEdge;
+  }
   if (m.x !== m.y) {
     if (a.cursor === 'nwse-resize') out.cursor = 'nesw-resize';
     if (a.cursor === 'nesw-resize') out.cursor = 'nwse-resize';

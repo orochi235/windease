@@ -119,13 +119,13 @@ describe('desktop affordances in <Container>', () => {
     expect(Number.parseFloat(corner.style.height) - 4).toBe(Number.parseFloat(drawn.style.height));
   });
 
-  it('clips the padded south edge at the bottom page switchers', () => {
+  it.each([74, 76])('clips the south edge at y=%i against the page bar', (y) => {
     const dispatch = vi.fn();
     const { container, getByRole } = render(
       <AffordanceLayer
         render
         affordances={[
-          { id: 'desktop:resize:s:a', kind: 'resize-y', rect: { x: 0, y: 74, w: 90, h: 6, z: 30 } },
+          { id: 'desktop:resize:s:a', kind: 'resize-y', rect: { x: 0, y, w: 90, h: 6, z: 30 } },
           {
             id: 'page:0',
             kind: 'click',
@@ -144,6 +144,7 @@ describe('desktop affordances in <Container>', () => {
     const edge = container.querySelector<HTMLElement>(
       '[data-affordance-hit="desktop:resize:s:a"]',
     )!;
+    expect(edge.style.width).toBe('90px');
     expect(Number.parseFloat(edge.style.top) + Number.parseFloat(edge.style.height)).toBe(80);
     fireEvent.click(getByRole('button', { name: 'First page' }));
     expect(dispatch).toHaveBeenCalledWith({ affordanceId: 'page:0', kind: 'click', payload: {} });

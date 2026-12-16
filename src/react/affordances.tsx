@@ -1,8 +1,8 @@
 import {
   type CSSProperties,
-  Fragment,
   type ReactNode,
   useCallback,
+  useInsertionEffect,
   useLayoutEffect,
   useRef,
   useSyncExternalStore,
@@ -148,6 +148,53 @@ function clipFrozenHit(hit: Rect, visible: Rect, axis: 'x' | 'y', band: Rect): R
   return clipUnderBand(hit, axis, { [axis]: band }, undefined);
 }
 
+function clipPageBarHit(hit: Rect, visible: Rect, bar: Rect): Rect {
+  if (hit.x >= bar.x + bar.w || hit.x + hit.w <= bar.x) return hit;
+  const bottom = bar.y + bar.h;
+  if (hit.y >= bottom || hit.y + hit.h <= bar.y) return hit;
+  const above = bar.y - visible.y;
+  const below = visible.y + visible.h - bottom;
+  if (above <= 0 && below <= 0) return clipUnderBand(hit, 'y', { y: bar }, undefined);
+  if (above >= below) return { ...hit, h: Math.max(0, bar.y - hit.y) };
+  return { ...hit, y: bottom, h: Math.max(0, hit.y + hit.h - bottom) };
+}
+
+function CustomAffordance({
+  render,
+  dispatch,
+  reveal,
+  onArm,
+  onActive,
+  ...args
+}: AffordanceRenderArgs & { render: AffordanceRenderer }) {
+  const mounted = useRef(false);
+  useInsertionEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  return render({
+    ...args,
+    dispatch: (...event) => {
+      if (mounted.current) dispatch(...event);
+    },
+    ...(reveal
+      ? {
+          reveal: () => {
+            if (mounted.current) reveal();
+          },
+        }
+      : {}),
+    onArm: (id) => {
+      if (mounted.current) onArm(id);
+    },
+    onActive: (active, finalResize) => {
+      if (mounted.current) onActive(active, finalResize);
+    },
+  });
+}
+
 /**
  * The strategy's affordances as DOM. Shared by `<Container>` and the
  * `<Zone>` / `<Panel>` presets so a seam is the same element, with the same
@@ -222,9 +269,9 @@ export function AffordanceLayer({
     }
     if (released) onActiveChange([...active.values()].at(-1) ?? null);
     let changed = false;
-    for (const id of victims.keys()) {
-      if (changedMode || !mounted.some((affordance) => affordance.id === id)) {
-        victims.delete(id);
+    for (const key of victims.keys()) {
+      if (changedMode || !keys.has(key)) {
+        victims.delete(key);
         changed = true;
       }
     }
@@ -331,7 +378,7 @@ export function AffordanceLayer({
           const clipFrozen = clipHitArea;
           clipHitArea = (hit) =>
             pageBars.reduce(
-              (area, band) => clipFrozenHit(area, shown, 'y', band),
+              (area, band) => clipPageBarHit(area, shown, band),
               clipFrozen?.(hit) ?? hit,
             );
         }
@@ -339,28 +386,28 @@ export function AffordanceLayer({
           const previousClip = clipHitArea;
           clipHitArea = (hit) => clipHostHitArea(aff, previousClip?.(hit) ?? hit);
         }
-        const onBuryArmChange = (victim: NodeId | null) => reportArm(aff.id, victim);
+        const onBuryArmChange = (victim: NodeId | null) => reportArm(key, victim);
         const childId = aff.childId;
         const child = childId === undefined ? undefined : placements?.get(childId as NodeId);
         const childInset = childId === undefined ? undefined : sticky?.get(childId as NodeId);
         return typeof render === 'function' ? (
-          <Fragment key={key}>
-            {render({
-              affordance: aff,
-              dispatch: dispatchAtTrack,
-              hitPad,
-              clipHitArea,
-              ...(reveal
-                ? {
-                    reveal: () => {
-                      if (canCommit()) commitReveal(store, aff);
-                    },
+          <CustomAffordance
+            key={key}
+            render={render}
+            affordance={aff}
+            dispatch={dispatchAtTrack}
+            hitPad={hitPad}
+            clipHitArea={clipHitArea}
+            reveal={
+              reveal
+                ? () => {
+                    if (canCommit()) commitReveal(store, aff);
                   }
-                : {}),
-              onArm: onBuryArmChange,
-              onActive: (active, finalResize) => reportActive(key, aff.id, active, finalResize),
-            })}
-          </Fragment>
+                : undefined
+            }
+            onArm={onBuryArmChange}
+            onActive={(active, finalResize) => reportActive(key, aff.id, active, finalResize)}
+          />
         ) : aff.kind === 'click' ? (
           <ClickAffordance
             key={key}
