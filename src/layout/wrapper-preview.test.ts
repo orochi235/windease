@@ -119,14 +119,18 @@ it('preserves cleared state and leaves a cursor-driven fast preview index open',
       };
     },
   };
-  const result = warp(floatingStrategy(inner), [tilt()]).getDropPreview?.({
+  const preview = {
     items: [{ id: 'first' }],
     container: { w: 300, h: 100 },
     options: {},
-    state: { at: {}, inner: null },
     insertId: 'arriving',
     insertIndex: undefined,
     cursor: { x: 5, y: 30 },
+  };
+  expect(warp(inner, [tilt()]).getDropPreview?.({ ...preview, state: null })?.accepted).toBe(true);
+  const result = floatingStrategy(inner).getDropPreview?.({
+    ...preview,
+    state: { at: {}, inner: null },
   });
   expect(result?.accepted).toBe(true);
 });
