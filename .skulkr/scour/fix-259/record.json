@@ -1,0 +1,338 @@
+{
+ "run": 259,
+ "areas": [
+  {
+   "area": "react.gesture-binding",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 21,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5555b97274bf6ee96433e0b03e8e0f0b4dbaacf6",
+     "defects": [
+      {
+       "id": "D176",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D171",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx",
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      },
+      {
+       "id": "D183",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      },
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D188",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D174",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D157",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx",
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D172",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D177",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx",
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D184",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      },
+      {
+       "id": "D170",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D175",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D173",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx",
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D182",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D186",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D189",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/placement-scroll.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D176",
+       "verdict": "fixed",
+       "line": "[D176] (scour): fixed b49f31d28d (guided)",
+       "sha": "b49f31d28d"
+      },
+      {
+       "id": "D171",
+       "verdict": "fixed",
+       "line": "[D171] (scour): fixed 434f1f3506 (guided)",
+       "sha": "434f1f3506"
+      },
+      {
+       "id": "D183",
+       "verdict": "fixed",
+       "line": "[D183] (scour): fixed 434f1f3506 (guided)",
+       "sha": "434f1f3506"
+      },
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] (scour): fixed 434f1f3506 (guided)",
+       "sha": "434f1f3506"
+      },
+      {
+       "id": "D188",
+       "verdict": "fixed",
+       "line": "[D188] (scour): fixed 434f1f3506 (guided)",
+       "sha": "434f1f3506"
+      },
+      {
+       "id": "D174",
+       "verdict": "fixed",
+       "line": "[D174] (scour): fixed 434f1f3506 (guided)",
+       "sha": "434f1f3506"
+      },
+      {
+       "id": "D157",
+       "verdict": "fixed",
+       "line": "[D157] (scour): fixed 434f1f3506 (guided)",
+       "sha": "434f1f3506"
+      },
+      {
+       "id": "D172",
+       "verdict": "fixed",
+       "line": "[D172] (scour): fixed 434f1f3506 (guided)",
+       "sha": "434f1f3506"
+      },
+      {
+       "id": "D177",
+       "verdict": "fixed",
+       "line": "[D177] (scour): fixed 434f1f3506 (guided)",
+       "sha": "434f1f3506"
+      },
+      {
+       "id": "D184",
+       "verdict": "fixed",
+       "line": "[D184] (scour): fixed 434f1f3506 (guided)",
+       "sha": "434f1f3506"
+      },
+      {
+       "id": "D170",
+       "verdict": "fixed",
+       "line": "[D170] (scour): fixed b49f31d28d (guided)",
+       "sha": "b49f31d28d"
+      },
+      {
+       "id": "D175",
+       "verdict": "fixed",
+       "line": "[D175] (scour): fixed b49f31d28d (guided)",
+       "sha": "b49f31d28d"
+      },
+      {
+       "id": "D173",
+       "verdict": "fixed",
+       "line": "[D173] (scour): fixed b49f31d28d (guided)",
+       "sha": "b49f31d28d"
+      },
+      {
+       "id": "D182",
+       "verdict": "fixed",
+       "line": "[D182] (scour): fixed b49f31d28d (guided)",
+       "sha": "b49f31d28d"
+      },
+      {
+       "id": "D186",
+       "verdict": "fixed",
+       "line": "[D186] (scour): fixed b49f31d28d (guided)",
+       "sha": "b49f31d28d"
+      },
+      {
+       "id": "D189",
+       "verdict": "fixed",
+       "line": "[D189] (scour): fixed 434f1f3506 (guided)",
+       "sha": "434f1f3506"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour259-react.gesture-binding-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": 0.5195911000000001,
+     "minutes": 8.435983333333333,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "d9de0073c5b2b0259511620456d4e25f671dce49",
+     "defects": [
+      {
+       "id": "D187",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D180",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D181",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D185",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D178",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D187",
+       "verdict": "fixed",
+       "line": "[D187] (scour): fixed 745fe62b0d (guided)",
+       "sha": "745fe62b0d"
+      },
+      {
+       "id": "D180",
+       "verdict": "fixed",
+       "line": "[D180] (scour): fixed 745fe62b0d (guided)",
+       "sha": "745fe62b0d"
+      },
+      {
+       "id": "D181",
+       "verdict": "fixed",
+       "line": "[D181] (scour): fixed 745fe62b0d (guided)",
+       "sha": "745fe62b0d"
+      },
+      {
+       "id": "D185",
+       "verdict": "fixed",
+       "line": "[D185] (scour): fixed 745fe62b0d (guided)",
+       "sha": "745fe62b0d"
+      },
+      {
+       "id": "D178",
+       "verdict": "fixed",
+       "line": "[D178] (scour): fixed 745fe62b0d (guided)",
+       "sha": "745fe62b0d"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour259-react.gesture-binding-b2",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 155,
+       "total": 155
+      },
+      "tip": "411b239464792c412c6391bde594baee6406d98e"
+     },
+     "repairs": 0,
+     "costUsd": 0.12044440000000001,
+     "minutes": 9.159216666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "5555b97274bf6ee96433e0b03e8e0f0b4dbaacf6",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-16T03:46:41.931Z"
+ },
+ "started": "2026-12-16T03:38:15.716Z",
+ "verifyRefused": "2026-12-16T03:52:10.532Z",
+ "relanded": "2026-12-16T03:55:51.988Z"
+}
