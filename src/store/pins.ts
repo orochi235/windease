@@ -13,11 +13,16 @@ import { reorderInParent } from './move/reorder.js';
 import type { MutateOptions } from './options.js';
 import { getPinnedIndex } from './reads.js';
 
-export function setPinned(c: StoreCore, id: NodeId, at?: number, opts?: MutateOptions): void {
+export interface PinOptions extends MutateOptions {
+  /** Keep a grid cell when relocating the child to its pinned index. */
+  preserveCell?: boolean;
+}
+
+export function setPinned(c: StoreCore, id: NodeId, at?: number, opts?: PinOptions): void {
   holdPublication(c, () => applyPin(c, id, at, opts));
 }
 
-function applyPin(c: StoreCore, id: NodeId, at?: number, opts?: MutateOptions): void {
+function applyPin(c: StoreCore, id: NodeId, at?: number, opts?: PinOptions): void {
   const node = requireNode(c, id);
   if (!node.membership) {
     throw new InvariantViolationError('pin-unparented', `node ${id} not parented`, { id });
@@ -43,7 +48,7 @@ function applyPin(c: StoreCore, id: NodeId, at?: number, opts?: MutateOptions): 
   if (target < 0 || target >= length) throw new PinIndexError(id, target, length);
 
   if (target !== current) {
-    reorderInParent(c, id, target, { force: true, pinOnReorder: true });
+    reorderInParent(c, id, target, { force: true, pinOnReorder: true }, opts?.preserveCell);
     return;
   }
   if (!changePin(c, id, current)) return;

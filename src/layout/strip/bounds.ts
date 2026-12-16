@@ -15,7 +15,7 @@ export function resizeCeiling(
   const ownMax = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
   if (cfg.overflowMode === 'overlap') {
     const viewport = usableMain + (cfg.gap ?? 0) * Math.max(0, items.length - 1);
-    return Number.isFinite(ownMax) ? ownMax : Math.max(base, viewport);
+    return Math.min(ownMax, Math.max(base, viewport));
   }
   if (cfg.overflowMode === 'scroll') return ownMax;
   const index = items.indexOf(item);
