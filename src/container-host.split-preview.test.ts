@@ -237,8 +237,22 @@ it('tiles a formerly floating target in the prospective inner group', () => {
   h.setPreview(splitOntoB);
   const predicted = h.layout();
   expect(predicted.isPreview).toBe(true);
-  expect(predicted.placements.get(A)?.h).toBe(48);
-  expect(predicted.placements.get(B)?.h).toBe(48);
+  const group = asNodeId('split-float');
+  store.splitInto(A, B, { id: group, axis: 'y', edge: 'start' });
+  h.setPreview(null);
+  const slot = h.layout().placements.get(group)!;
+  const inside = new ContainerHost(store, group, registry);
+  inside.setViewport({ w: slot.w, h: slot.h });
+  for (const id of [A, B]) {
+    const placed = inside.layout().placements.get(id)!;
+    expect(predicted.placements.get(id)).toEqual({
+      ...placed,
+      x: slot.x + placed.x,
+      y: slot.y + placed.y,
+      z: slot.z,
+    });
+  }
+  inside.destroy();
   h.destroy();
 });
 
