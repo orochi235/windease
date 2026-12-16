@@ -59,7 +59,8 @@ export function crossOf(
   } else {
     const aspect = sane(item.hints?.aspect, item, 'aspect');
     if (aspect !== undefined && aspect > 0) {
-      wanted = axis === 'x' ? mainExtent / aspect : mainExtent * aspect;
+      const footprint = deg !== undefined && Math.abs(deg % 180) === 90 ? 1 / aspect : aspect;
+      wanted = axis === 'x' ? mainExtent / footprint : mainExtent * footprint;
     }
   }
   if (wanted === undefined) return fill;

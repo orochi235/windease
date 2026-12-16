@@ -80,8 +80,8 @@ export interface StripConfig {
    * rest scroll (Firefox's pinned tabs).
    *
    * `'unplaced'` places what fits at full extent and sends the rest to
-   * `unplaced`. A pane without a stored or measured size is admitted using
-   * its preferred size when present. Shares divide the remaining space
+   * `unplaced`. A pane without a stored or measured size or a share is
+   * admitted using its preferred size when present. Shares divide the remaining space
    * among the admitted panes. Composes with `maxItems`, which caps by count.
    *
    * `'overlap'` keeps every pane at full extent and shortens the step between
