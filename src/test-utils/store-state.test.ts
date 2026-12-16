@@ -10,7 +10,9 @@ const B = asNodeId('b');
 
 function build(): Store {
   const store = new Store();
-  store.registerNode(createNode({ kind: 'zone', id: Z, container: { strategyId: 'stack' } }));
+  store.registerNode(
+    createNode({ kind: 'zone', id: Z, container: { strategyId: 'stack', config: {} } }),
+  );
   for (const id of [A, B]) {
     store.registerNode(createNode({ kind: 'panel', id, parentId: Z, focus: true }));
     store.showNode(id);
