@@ -68,6 +68,10 @@ function alignment(
   if (justify === 'evenly' && plain.gap < 0 && count > 0) {
     if (leftover <= 0) return { offset: 0, extra: 0 };
     const boundsAt = (extra: number) => {
+      if (plain.uniform) {
+        const last = (count - 1) * (plain.uniform.stride + extra);
+        return { from: Math.min(0, last), to: Math.max(0, last) + plain.uniform.size };
+      }
       let before = 0;
       let from = Infinity;
       let to = -Infinity;

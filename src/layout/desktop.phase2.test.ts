@@ -8,6 +8,7 @@ import { Store } from '../store/index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
+import { mapChannelRects } from './channel-rects.js';
 import type { DesktopConfig } from './desktop/config.js';
 import { desktopStrategy } from './desktop/index.js';
 import { flipAffordance, flipEvent, mirrorOf } from './desktop/mirror.js';
@@ -1905,4 +1906,24 @@ describe('desktop title controls at layout boundaries', () => {
     expect(affordance(s, 'desktop:resize:e:a').rect.w).toBe(10);
     expect(affordance(s, 'desktop:close:a').rect.w).toBeGreaterThan(0);
   });
+});
+
+it('traces the channel shared by two icon rectangles when mirroring them', () => {
+  const trace = captureTrace('layout');
+  const channels = mapChannelRects(
+    {
+      affordances: [],
+      placements: new Map(),
+      channels: new Map([
+        ['a', { x: 0, firstY: 0, firstW: 20, firstH: 10, secondY: 0, secondW: 60, secondH: 10 }],
+      ]),
+      channelRects: [
+        { x: 'x', y: 'firstY', w: 'firstW', h: 'firstH' },
+        { x: 'x', y: 'secondY', w: 'secondW', h: 'secondH' },
+      ],
+    },
+    (rect) => ({ ...rect, x: 200 - rect.x - rect.w }),
+  );
+  expect(channels?.get('a')?.x).toBe(140);
+  expect(trace.matching(/channelRects reuse keys: x/)).toHaveLength(1);
 });

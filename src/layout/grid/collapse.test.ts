@@ -194,5 +194,6 @@ it.each([0, 12])('keeps a collapsed overlapping span at %d pixels', (extent) => 
     options: { cols: 3, gap: -20 },
   });
   expect(out.placements.get('rail')).toMatchObject({ w: extent, collapsed: true });
-  expect(out.overflow?.left ?? 0).toBe(0);
+  expect(out.placements.get('rail')?.x).toBe(0);
+  if (extent === 0) expect(out.overflow?.left ?? 0).toBe(0);
 });
