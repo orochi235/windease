@@ -573,6 +573,11 @@ describe('root container origins', () => {
   });
 
   it('reports collapse only when the placement was measured by a strategy', async () => {
+    stubRects({
+      left: { x: 0, y: 0, w: 100, h: 200 },
+      'left-a': { x: 0, y: 0, w: 100, h: 100 },
+      'left-b': { x: 0, y: 100, w: 100, h: 100 },
+    });
     const root = asNodeId('left');
     const child = asNodeId('left-a');
     const store = makeStore(['left']);
