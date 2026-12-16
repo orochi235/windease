@@ -11,7 +11,7 @@ import {
   type StoreCore,
   stageMembershipReplacement,
 } from '../core.js';
-import { reportMovesSettled } from '../events.js';
+import { emitAround } from '../events.js';
 import {
   ADMIT_MOVE,
   APPLY_DOCK_METADATA,
@@ -20,6 +20,7 @@ import {
   STACK_ARRIVAL,
   type WrapperMoveOptions,
 } from '../options.js';
+import { departFrom, landOn } from '../participants.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { stageChildOrder } from './order.js';
 import { reorderInParent } from './reorder.js';
@@ -136,7 +137,13 @@ function moveOne(
   opts?.[APPLY_DOCK_METADATA]?.(id);
 
   const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
-  events.emit('node.moved', { id, fromParentId, toParentId: newParentId, fromIndex, toIndex });
+  emitAround(events, () => departFrom(c, fromParentId, id), 'node.moved', {
+    id,
+    fromParentId,
+    toParentId: newParentId,
+    fromIndex,
+    toIndex,
+  });
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
 
   advanceTransit(c, transit, 'settle');
@@ -148,7 +155,7 @@ function moveOne(
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });
-  reportMovesSettled(c, newParentId, [id]);
+  landOn(c, newParentId, [id]);
   if (opts?.[STACK_ARRIVAL] !== false && keepsSelection()) {
     showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);
   }

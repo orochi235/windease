@@ -1,8 +1,7 @@
 import { registerFocusStrategies } from '../focus/strategy-visibility.js';
 import type { NodeId } from '../node.js';
 import { type StoreChange, watchStoreChanges } from '../store/changes.js';
-import { onMovesSettled, previousOrderOfReorder, reorderWasRaise } from '../store/events.js';
-import type { Store } from '../store/index.js';
+import { type Participant, registerParticipant } from '../store/participants.js';
 import { registerFloatHost } from '../tear.js';
 import { forgetNatural, recollapse } from './inputs.js';
 import {
@@ -14,73 +13,19 @@ import {
 } from './state.js';
 import { depart, holdRaisedPlacement, land } from './strategy-calls.js';
 
-interface StructuralHosts {
-  parents: Map<NodeId, Set<HostState>>;
-  dispose: () => void;
-}
-
-const structuralHosts = new WeakMap<Store, StructuralHosts>();
-
-/** Arrivals and departures update shared store state once per structural event. */
-function registerStructuralHost(s: HostState): () => void {
-  const { store } = s;
-  let group = structuralHosts.get(store);
-  if (!group) {
-    const parents = new Map<NodeId, Set<HostState>>();
-    const run = (
-      parent: NodeId | null | undefined,
-      hook: 'depart' | 'land',
-      invoke: (host: HostState) => void,
-    ) => {
-      if (parent == null) return;
-      const hosts = parents.get(parent);
-      if (!hosts) return;
-      const failed = new Set();
-      for (const host of [...hosts]) {
-        const strategyId = store.getNodeTruth(parent)?.container?.strategyId;
-        const strategy = strategyId === undefined ? undefined : host.registry.get(strategyId);
-        if (host.destroyed || !strategy?.[hook] || failed.has(strategy)) continue;
-        try {
-          invoke(host);
-          return;
-        } catch (error) {
-          failed.add(strategy);
-          console.error('[windease] event listener threw', error);
-        }
-      }
-    };
-    const subscriptions = [
-      store.events.on('node.transitioned', (e) => {
-        if (e.machine !== 'lifecycle' || e.to !== 'destroyed') return;
-        run(store.getNodeTruth(e.id)?.membership?.parentId, 'depart', (host) => depart(host, e.id));
-      }),
-      store.events.on('node.moved', (e) => {
-        if (e.fromParentId === e.toParentId) return;
-        run(e.fromParentId, 'depart', (host) => depart(host, e.id));
-      }),
-      onMovesSettled(store.events, (parent, ids) => {
-        run(parent, 'land', (host) => land(host, ids));
-      }),
-    ];
-    group = {
-      parents,
-      dispose: () => {
-        for (const unsubscribe of subscriptions) unsubscribe();
-      },
-    };
-    structuralHosts.set(store, group);
-  }
-  const { parents, dispose } = group;
-  const hosts = parents.get(s.parentId) ?? new Set();
-  hosts.add(s);
-  parents.set(s.parentId, hosts);
-  return () => {
-    hosts.delete(s);
-    if (hosts.size === 0) parents.delete(s.parentId);
-    if (parents.size === 0) {
-      dispose();
-      structuralHosts.delete(store);
-    }
+/** The host's part in a move or raise of its container's children. */
+function participant(s: HostState): Participant {
+  return {
+    answers: (hook) => {
+      const strategyId = s.store.getNodeTruth(s.parentId)?.container?.strategyId;
+      const strategy = strategyId === undefined ? undefined : s.registry.get(strategyId);
+      return s.destroyed || !strategy?.[hook] ? undefined : strategy;
+    },
+    depart: (id) => depart(s, id),
+    land: (ids) => land(s, ids),
+    raised: (previousOrder) => {
+      if (!s.destroyed) holdRaisedPlacement(s, previousOrder);
+    },
   };
 }
 
@@ -89,7 +34,7 @@ function registerStructuralHost(s: HostState): () => void {
 export function wire(s: HostState): void {
   const store = s.store;
   s.containerRef = store.getNode(s.parentId)?.container;
-  s.unsubs.push(registerStructuralHost(s));
+  s.unsubs.push(registerParticipant(store, s.parentId, participant(s)));
   s.unsubs.push(
     registerFocusStrategies(store, s.parentId, {
       registry: s.registry,
@@ -282,11 +227,6 @@ export function wire(s: HostState): void {
     watchStoreChanges(store, {
       changed: (change) => holdNotices(s, () => changed(change)),
       settled: () => payNotice(s),
-    }),
-    store.events.on('node.reordered', (e) => {
-      if (!wired || e.parentId !== s.parentId) return;
-      const previous = reorderWasRaise(e) ? previousOrderOfReorder(e) : undefined;
-      if (previous) holdRaisedPlacement(s, previous);
     }),
   );
 }

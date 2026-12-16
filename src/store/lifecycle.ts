@@ -26,6 +26,7 @@ import {
   type StoreCore,
   scheduleNotify,
 } from './core.js';
+import { emitAround } from './events.js';
 import { adoptFocus, observeFocus, withFocusNotifications } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { stageChildOrder } from './move/order.js';
@@ -40,6 +41,7 @@ import {
   type MutateOptions,
   REHOME_NESTED_BINDINGS,
 } from './options.js';
+import { departFrom } from './participants.js';
 import { rehomeKeepsTarget } from './reads.js';
 
 const visibleLifecycleDepartures = new WeakMap<LifecycleCap, NodeId | undefined>();
@@ -120,7 +122,15 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
     const trackDeparture = oldParent?.container && from === 'visible';
     if (trackDeparture) visibleLifecycleDepartures.set(lifecycle, parentId);
     try {
-      c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to });
+      const depart = () => {
+        if (to === 'destroyed') departFrom(c, c.nodes.get(id)?.membership?.parentId, id);
+      };
+      emitAround(c.store.events, depart, 'node.transitioned', {
+        id,
+        machine: 'lifecycle',
+        from,
+        to,
+      });
     } finally {
       if (trackDeparture) visibleLifecycleDepartures.delete(lifecycle);
     }
