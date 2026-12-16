@@ -4,8 +4,8 @@ Repeated blind reviews of the area `container-host` (10 files, 1300 lines) at th
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.34, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.17. `skulkr scour report container-host` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.35, or 40 occasions have run.
+Stopped: D125 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.18. `skulkr scour report container-host` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -32,6 +32,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  15 | codex  |       10 |   3 |       92 |  48 |  21 |      143.2 |   51.2 |    27.9% | $0.64 |    $0.08 |     3.5 |
 |  16 | codex  |       11 |   1 |       93 |  46 |  19 |      145.2 |   52.2 |    25.1% | $0.49 |    $0.09 |     2.6 |
 |  17 | codex  |       10 |   2 |       95 |  46 |  19 |      147.4 |   52.4 |    23.6% | $0.64 |    $0.09 |     3.6 |
+|  18 | codex  |       11 |  11 |      106 |  57 |  19 |      186.8 |   80.7 |    28.0% | $0.57 |    $0.09 |     2.9 |
+|  19 | codex  |       10 |   6 |      112 |  59 |  23 |      183.7 |   71.7 |    27.5% | $0.58 |    $0.09 |     2.9 |
+|  20 | codex  |       12 |   2 |      114 |  55 |  25 |      171.5 |   57.5 |    24.1% | $0.58 |    $0.09 |     2.9 |
+|  21 | codex  |       15 |   5 |      119 |  59 |  21 |      197.9 |   78.9 |    24.5% | $0.67 |    $0.10 |     3.8 |
+|  22 | codex  |        9 |   0 |      119 |  56 |  23 |      184.1 |   65.1 |    22.3% | $0.61 |    $0.10 |     3.2 |
 
 ## Estimates
 
@@ -40,7 +45,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        20 |      123 |       17.0 |   44.7 |    21.0% |       – |
+| codex       | Chao2     |         5 |       24 |       34.0 |   10.0 |    14.6% |       – |
+| all sources | Chao2     |        25 |      147 |       22.0 |   56.2 |    20.4% |       – |
 
 ## Defects
 
@@ -172,3 +178,27 @@ Each source's column counts the occasions that found the defect.
 | D122 | Changing a view makes the core host measure the DOM directly, breaking DOM independence                                    | src/container-host/host.ts:173 (setView)                       |    16 |     1 | medium   |
 | D123 | Fast grid preview leaves a group expanded even though the drop will empty it                                               | src/container-host/compute.ts:92 (compute)                     |    17 |     1 | medium   |
 | D124 | A combined placement-and-state affordance commits its placement but discards its state update                              | src/container-host/strategy-calls.ts:255 (dispatchAffordance)  |    17 |     1 | medium   |
+| D125 | Max-content measurement can strip an inline width's CSS priority                                                           | src/container-host/dom.ts:24 (maxContentWidth)                 |    18 |     5 | medium   |
+| D126 | Max-content width stays stale after size-neutral attribute changes                                                         | src/container-host/dom.ts:151 (observeNatural)                 |    18 |     5 | medium   |
+| D127 | Reattaching a headless host carries the previous surface's scroll offset                                                   | src/container-host/host.ts:315 (destroy)                       |    18 |     1 | low      |
+| D128 | Reusing a preview request object can leave the previous insertion on screen                                                | src/container-host/inputs.ts:87 (setPreview)                   |    18 |     3 | medium   |
+| D129 | Adding a container capability to a child can leave a filtered host's child set stale                                       | src/container-host/wire.ts:113 (wire)                          |    18 |     1 | medium   |
+| D130 | Focus-dependent child filters do not refresh on focus changes                                                              | src/container-host/wire.ts:141 (wire)                          |    18 |     5 | medium   |
+| D131 | Destroying a source host leaves a destination preview using its discarded measurements                                     | src/container-host/host.ts:324 (destroy)                       |    18 |     5 | medium   |
+| D132 | An old gesture can write state into a replacement strategy installation                                                    | src/container-host/strategy-calls.ts:248 (dispatchAffordance)  |    18 |     3 | medium   |
+| D133 | A changed natural width for a promoted sibling leaves the drop preview stale                                               | src/container-host/wire.ts:30 (wire)                           |    18 |     4 | medium   |
+| D134 | A landing hook can install its state on the strategy that replaced it                                                      | src/container-host/strategy-calls.ts:325 (land)                |    18 |     1 | medium   |
+| D135 | A CSS max-width can make max-content measurement report the wrapped width                                                  | src/container-host/dom.ts:25 (maxContentWidth)                 |    18 |     1 | medium   |
+| D136 | A config change made at transaction begin lets a seam resize computed on the old axis commit                               | src/container-host/strategy-calls.ts:248 (dispatchAffordance)  |    19 |     3 | medium   |
+| D137 | A resize proposal can write placement to a replacement pane that reuses the same ID                                        | src/container-host/placement.ts:159 (applyPlacements)          |    19 |     3 | medium   |
+| D138 | A seam resize still commits after a placement observer installs a lock during the apply                                    | src/container-host/placement.ts:165 (applyPlacements)          |    19 |     1 | medium   |
+| D139 | Pointer tracking misses ancestor scroll and transform changes across a shadow DOM boundary                                 | src/container-host/dom.ts:206 (observePointer)                 |    19 |     3 | medium   |
+| D140 | Fast reorder previews expose the dragged pane's old pinned index                                                           | src/container-host/compute.ts:138 (compute)                    |    19 |     1 | low      |
+| D141 | Under throttling, live affordance checks read the published collapse state instead of the live one                         | src/container-host/strategy-calls.ts:126 (liveAffordance)      |    19 |     2 | medium   |
+| D142 | Affordance dispatch can deliver a click event to a live drag affordance that shares the same ID                            | src/container-host/strategy-calls.ts:231 (dispatchAffordance)  |    20 |     1 | medium   |
+| D143 | An incoming drop preview draws a pane that the destination's child filter excludes                                         | src/container-host/compute.ts:77 (compute)                     |    20 |     1 | medium   |
+| D144 | If a resize moves the observed element while the pointer stays still, pointer-driven layout keeps the old coordinates      | src/container-host/dom.ts:203 (observePointer)                 |    21 |     2 | medium   |
+| D145 | Controlled placement handles an ordinary JSON placement key wrongly, though uncontrolled placement keeps it                | src/container-host/placement.ts:45 (patchedPlacement)          |    21 |     1 | low      |
+| D146 | Locking a nested source group leaves an ancestor's cached prune preview stale                                              | src/container-host/wire.ts:187 (wire)                          |    21 |     2 | medium   |
+| D147 | After the strategy changes, raise preservation still writes desktop positions                                              | src/container-host/strategy-calls.ts:96 (holdRaisedPlacement)  |    21 |     2 | medium   |
+| D148 | A destroyed host still writes placement directly and goes around its former controlled placement owner                     | src/container-host/host.ts:274 (writePlacement)                |    21 |     1 | medium   |

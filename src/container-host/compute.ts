@@ -48,6 +48,7 @@ function permitted(s: HostState, affordances: Affordance[]): Affordance[] {
 export function compute(s: HostState): ContainerLayout {
   s.collapsed = collapseKey(s);
   s.departureAncestors = previewDepartureAncestors(s);
+  s.promotedPreviewChild = undefined;
   s.cachedChildren = new Set(s.store.getChildrenTruth(s.parentId).map((c) => c.id));
   const node = s.store.getNode(s.parentId);
   const container = node?.container;
@@ -72,16 +73,19 @@ export function compute(s: HostState): ContainerLayout {
   const projected =
     source &&
     (source.lifecycle.state !== 'visible' ||
-      (!s.preview?.split &&
-        source.membership?.parentId === s.parentId &&
-        s.includeChild &&
-        !s.includeChild(source)))
+      (!s.preview?.split && s.includeChild && !s.includeChild(source)))
       ? undefined
       : s.preview;
   const departure =
-    sourceId !== undefined && source?.membership && source.membership.parentId !== s.parentId
+    projected &&
+    sourceId !== undefined &&
+    source?.membership &&
+    source.membership.parentId !== s.parentId
       ? projectDeparture(s.store, sourceId, s.parentId)
       : undefined;
+  if (departure?.replacement?.group.membership?.parentId === s.parentId) {
+    s.promotedPreviewChild = departure.replacement.survivor.id;
+  }
   const changesChildren =
     departure &&
     (departure.replacement?.group.membership?.parentId === s.parentId ||
@@ -136,9 +140,7 @@ export function compute(s: HostState): ContainerLayout {
     // An insertion around held slots can reorder several incumbents. Fast
     // hooks receive one splice index, so use the complete order projection.
     (preview.cell ||
-      (!items.some(
-        (item) => item.id !== preview.insertId && typeof placementOf(item).pinned === 'number',
-      ) &&
+      (!items.some((item) => typeof placementOf(item).pinned === 'number') &&
         !hidden.some((item) => typeof item.placement?.pinned === 'number'))) &&
     !insertionDissolvesTarget(s.store, s.parentId, preview.insertId as NodeId)
   ) {

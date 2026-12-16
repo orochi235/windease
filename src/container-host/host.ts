@@ -32,7 +32,7 @@ import {
   writeNatural,
 } from './inputs.js';
 import { registerPlacementControl, writePlacement } from './placement.js';
-import { createHostState, type HostState, invalidate } from './state.js';
+import { createHostState, type HostState, invalidate, NO_SCROLL } from './state.js';
 import {
   cellAt,
   command,
@@ -318,17 +318,19 @@ export class ContainerHost {
     s.destroyed = true;
     s.preview = null;
     s.departureAncestors = [];
+    s.promotedPreviewChild = undefined;
     s.drag = null;
     s.pointer = null;
     destroyDom(this.#dom);
+    s.scroll = NO_SCROLL;
     s.naturalReleases.clear();
-    const oldMeasurements = [...s.natural.keys()];
+    const measured = [...s.natural.keys()];
     s.natural.clear();
     invalidate(s);
     s.placementControls.clear();
     for (const un of s.unsubs) un();
     s.unsubs.length = 0;
     s.listeners.clear();
-    for (const key of oldMeasurements) notifyNaturalSizeChange(s.store, s.parentId, key);
+    for (const key of measured) notifyNaturalSizeChange(s.store, s.parentId, key);
   }
 }
