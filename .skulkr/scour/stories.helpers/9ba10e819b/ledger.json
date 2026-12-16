@@ -1,0 +1,736 @@
+{
+ "area": "stories.helpers",
+ "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+ "files": [
+  "src/react/stories/RecursiveZones.stories.tsx",
+  "src/react/stories/Reorder.stories.tsx",
+  "src/react/stories/Repel.stories.tsx",
+  "src/react/stories/Scrolling.stories.tsx",
+  "src/react/stories/SeamBury.stories.tsx",
+  "src/react/stories/SplitOperation.stories.tsx",
+  "src/react/stories/Stack.stories.tsx"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.2400464,
+   "minutes": 1.3251833333333334,
+   "at": "2026-12-14T03:56:02.790Z",
+   "findings": 10
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.4043496,
+   "minutes": 1.9754333333333334,
+   "at": "2026-12-14T03:58:01.481Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 14
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.3595252,
+   "minutes": 1.5746833333333334,
+   "at": "2026-12-14T03:59:36.427Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.29645999999999995,
+   "minutes": 1.62,
+   "at": "2026-12-15T06:45:03.467Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.354331,
+   "minutes": 1.8501333333333332,
+   "at": "2026-12-16T00:54:43.584Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.5016160000000001,
+   "minutes": 2.93075,
+   "at": "2026-12-16T00:57:41.036Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.3294698,
+   "minutes": 1.4527,
+   "at": "2026-12-16T00:59:10.364Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "The declarative preset drops container policies that the same preset advertises",
+   "where": "src/react/stories/presetCode.tsx:20 (nodeProps)",
+   "severity": "medium",
+   "scenario": "Render a preset with allowsPinning false and autoPrune true, as the tree presets define for stack groups. The generated Zone never receives either policy, so its children can be pinned and its empty group persists, while presetToStore and the Properties tab honor and advertise those policies. autoUnsplit is lost through the same path.",
+   "fix": [
+    "src/react/presets.tsx",
+    "src/react/useNodeBinding.ts",
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "design",
+   "cause": "missing container policy projection and binding",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D14"
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Multiline preset strings produce invalid JavaScript",
+   "where": "src/react/stories/presetCode.tsx:117 (literal)",
+   "severity": "medium",
+   "scenario": "Give a preset pane a two-line title such as \"Editor\\nPreview\". The JSX and Data listings put a physical newline inside a single-quoted string, so the displayed code fails to parse. The rendered preset receives the original string.",
+   "size": "line",
+   "cause": "string escaping handles only backslashes and apostrophes",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D15"
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Quoted and entity-like IDs change or break in the JSX listing",
+   "where": "src/react/stories/presetCode.tsx:72 (presetJsx)",
+   "severity": "low",
+   "scenario": "Give a pane the valid string ID 'report\"draft' or 'a&amp;b'. The JSX listing inserts the ID between raw double quotes, prematurely ending the attribute in the first case and decoding it to 'a&b' in the second. The element builder preserves both IDs.",
+   "size": "line",
+   "cause": "direct interpolation into a quoted JSX attribute",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D16"
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Custom leaf kinds disappear in the declarative preset",
+   "where": "src/react/stories/presetCode.tsx:30 (nodeProps)",
+   "severity": "medium",
+   "scenario": "Render an existing grid preset whose item template sets kind to 'app' or 'widget'. presetToStore preserves the kind for chrome dispatch and drop filters, but presetElement passes it to Panel, whose factory always registers kind 'panel'. The same generated prop is also invalid against PanelProps in the JSX listing.",
+   "fix": [
+    "src/react/presets.tsx"
+   ],
+   "size": "design",
+   "cause": "leaf kind sent to a component that does not support it",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   },
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D17"
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "The JSX tab emits plain strings where React expects branded node IDs",
+   "where": "src/react/stories/presetCode.tsx:72 (presetJsx)",
+   "severity": "medium",
+   "scenario": "Paste the JSX for any bundled preset into a TypeScript consumer. The generated id=\"…\" and parentId=\"…\" props fail type checking against NodeId, although presetElement brands the same IDs before creating elements.",
+   "size": "function",
+   "cause": "ID conversion applied only to the element builder",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D18"
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Elided array listings introduce a sparse element when copied",
+   "where": "src/react/stories/presetCode.tsx:130 (literal)",
+   "severity": "medium",
+   "scenario": "Copy the Data listing of a pack preset with more than eight children. The output has a comma, an omission comment, then another comma before the final child. The JavaScript array therefore includes a hole between the retained children, and passing it to presetTree makes its child map preserve the hole, which later presetNodes visits as undefined and dereferences. The abbreviated example can preserve the omission comment without creating an element.",
+   "size": "function",
+   "cause": "omission marker participates in comma joining as an element",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D19"
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Preset detail tabs have no arrow-key navigation",
+   "where": "src/react/stories/presetCode.tsx:164 (PresetCode)",
+   "severity": "low",
+   "scenario": "Tab into the Properties tab and press Right Arrow to move to JSX. The focus and selection stay on Properties because the tablist only handles clicks, and Tab visits every tab individually instead of moving out of the tablist from its selected tab.",
+   "size": "function",
+   "cause": "ARIA tab roles without tablist keyboard behavior",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D20"
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Preset detail instances point their tabs at the same IDs",
+   "where": "src/react/stories/presetCode.tsx:170 (PresetCode)",
+   "severity": "low",
+   "scenario": "Render two preset detail components side by side to compare layouts. The controls on the second section point at the same panel ID as the first, and its panel's aria-labelledby may resolve to the first section's tab.",
+   "size": "function",
+   "cause": "hard-coded DOM IDs shared across instances",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D21"
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Themed cards conceal the kind that determines where they can be dropped",
+   "where": "src/react/stories/board-cards.ts:998 (cardPool)",
+   "severity": "medium",
+   "scenario": "When a themed slot rolls an aura, its displayed type is a theme label such as 'Match — Regret' instead of identifying it as an aura. ExoticBoard displays that label on the card but accepts the aura only on a unit, so a user cannot distinguish the attachment-only card from other themed cards using the printed type. The kind and the theme type are picked independently.",
+   "size": "function",
+   "cause": "themed type line replaces the mechanical kind",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     4
+    ]
+   },
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D22"
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Rounding each run independently silently cuts the last run in smaller pools",
+   "where": "src/react/stories/board-cards.ts:931 (themePlan)",
+   "severity": "low",
+   "scenario": "Request cardPool(30) for a small sample. The land and theme quotas round to 31 slots. The trimming happens before shuffling, so it always cuts the divorce run from two to one even though the run's share calls for two and several other runs are at least as overrepresented by rounding.",
+   "size": "function",
+   "cause": "independent rounding followed by order-biased truncation",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   },
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D23"
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Rendering a preset whose root is a leaf as an element throws",
+   "where": "src/react/stories/presetCode.tsx:54 (presetElement)",
+   "severity": "low",
+   "scenario": "Build a Golden Layout preset whose root is a single component with no surrounding row or stack → fromGoldenLayout returns a leaf, and presetToStore creates the root node. Rendering presetElement instead creates a parentless Panel, whose factory throws. The JSX tab emits the same parentless Panel.",
+   "fix": [
+    "src/react/presets.tsx"
+   ],
+   "size": "design",
+   "cause": "root leaves mapped to a component that requires membership",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4
+    ]
+   },
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D24"
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "The JSX listing drops layout options when it shortens a long child list",
+   "where": "src/react/stories/presetCode.tsx:72 (presetJsx)",
+   "severity": "low",
+   "scenario": "Describe a 12-column grid with twelve explicit widths in config.tracks.cols → the live element receives all twelve widths, but the default JSX listing prints only seven leading widths and the last. Restoring a dense array around the elision still leaves a different layout on paste. Only the child listing is advertised as shortened.",
+   "size": "function",
+   "cause": "child elision limit applied recursively to prop values",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   },
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D25"
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Nonland cards with no theme get expansion marks that are meant only for themed cards",
+   "where": "src/react/stories/board-cards.ts:1001 (cardPool)",
+   "severity": "low",
+   "scenario": "Generate the default 320-card pool → the rounded land and theme quotas fill 307 slots, so 13 generic nonlands enter the same expansion fallback as lands and receive marks from the nine theme-owned sets. The generator reserves that fallback for lands and describes the eggplant mark as identifying the dating run, yet an ordinary nonland can carry it without any dating content.",
+   "size": "design",
+   "cause": "land exception applied to every slot without a theme",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "src/react/stories/board-cards.ts"
+   ],
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D26"
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Two card name generators form incorrect English plurals",
+   "where": "src/react/stories/board-cards.ts:449 (nameOf), src/react/stories/board-cards.ts:505 (spellName)",
+   "severity": "low",
+   "scenario": "When either \"of\" name branch picks Reliquary or Aegis from the built-in noun list, the printed suffix is \"of Reliquarys\" or \"of Aegiss\". The grammar needs the actual plural of each noun for this branch.",
+   "fix": [
+    "src/react/stories/board-cards.ts"
+   ],
+   "size": "function",
+   "cause": "unconditional s suffix",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   },
+   "movedTo": {
+    "area": "stories.pack-split",
+    "id": "D27"
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Repel clips windows that its Add button successfully creates",
+   "where": "src/react/stories/Repel.stories.tsx:88 (RepelZone)",
+   "severity": "medium",
+   "scenario": "With the default gap and unbounded drift, select Top Left and add two windows. The second is placed at y = 12 - 72 - 8 = -68 because the equally near upper and lower positions tie and the upper one wins. The clipped stage shows only 4px of the second window and hides its label. The story should expose the displaced window so the user can see where it went.",
+   "fix": [
+    "src/react/stories/repel.css"
+   ],
+   "size": "function",
+   "cause": "clipped stage around unbounded placements",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Scroll-aware navigation shows the same arrow behavior with the checkbox off",
+   "where": "src/react/stories/Scrolling.stories.tsx:197 (ScrollAwareNavigation)",
+   "severity": "medium",
+   "scenario": "Scroll down, click Pane 6, and arrow up or down with reporting enabled, then repeat with reporting disabled. The external scroller moves the container's measured origin in both cases. Geometry publication already accounts for that measured movement, and there are no sticky panes or independently scrolling siblings to change the directional comparison. The same pane wins in both modes, despite the story promising a different caret destination.",
+   "size": "design",
+   "cause": "measured origin already includes ancestor scrolling",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Grid overflow story overstates the squeezed row height",
+   "where": "src/react/stories/Scrolling.stories.tsx:426 (GridOverflowModes)",
+   "severity": "low",
+   "scenario": "Open the default squeeze mode. Four equal rows share 284px minus 16px of padding and 24px of gaps, so each is 61px. The explanatory text says 65px.",
+   "size": "line",
+   "cause": "omitted outer padding",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Split controls lose the group that Unsplit should dissolve",
+   "where": "src/react/stories/SplitOperation.stories.tsx:107 (SplitAndUnsplit)",
+   "severity": "medium",
+   "scenario": "With strict mode off, click split y twice and then unsplit. The first split creates g1. The second adds a sibling inside g1 and never creates its requested g2, yet the handler replaces lastGroup with g2. Unsplit silently does nothing even though g1 still exists. The inverse omission occurs after split y followed by split x, which does create an inner group but leaves Unsplit pointing to the outer group.",
+   "size": "function",
+   "cause": "group tracking ignores split mode and direction",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Unsplit leaves a refusal message for the old pane geometry",
+   "where": "src/react/stories/SplitOperation.stories.tsx:139 (SplitAndUnsplit)",
+   "severity": "low",
+   "scenario": "Enable strict mode, click split y twice, and then click unsplit. The second split reports that two 120px floors cannot fit in the approximately 220px slot. Unsplit successfully makes the two panes side by side at full height, yet the old no-space message stays in the live status region and describes a height constraint that no longer applies.",
+   "size": "line",
+   "cause": "topology change leaves stale refusal state",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Stack labels still give the requested heights after the controls squeeze the panes",
+   "where": "src/react/stories/Stack.stories.tsx:40 (Stack)",
+   "severity": "low",
+   "scenario": "Set both gap and padding to 32. The three vertical panes ask for a combined 420px but have only 372px after padding and gaps. Strip squeezes them to about 71px, 124px and 177px while the labels still read h=80px, h=140px and h=200px. The labels should identify those values as preferred heights or show the rendered sizes.",
+   "size": "line",
+   "cause": "preferred size presented as actual height",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "The touch playlist scrolls into empty space instead of revealing more rows",
+   "where": "src/react/stories/Reorder.stories.tsx:203 (makePhoneStore)",
+   "severity": "medium",
+   "scenario": "Open Touch Hold and swipe up over a song. Without an explicit viewport, Container measures the 320px-tall scrollRef. The strip's default squeeze mode fits all 16 rows into that height, leaving about 16px per row after the 4px gaps. The 764px CSS content box still scrolls, so the user can scroll every song out of view and reach a blank list. The 44px rows should extend below the initial viewport so scrolling reveals later songs.",
+   "fix": [
+    "src/react/stories/reorder.css"
+   ],
+   "size": "function",
+   "cause": "squeeze layout inside a manually oversized scroll surface",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "The seam beside Console can arm when dragged toward Preview, the wrong direction",
+   "where": "src/react/stories/SeamBury.stories.tsx:128 (DestroyOnOvershoot)",
+   "severity": "low",
+   "scenario": "On the default workbench, drag the Preview–Console seam left until Preview reaches 80px, then continue past the threshold and release. Preview is destroyed. The instructions say this seam refuses to arm however far it is pushed, but Console's destroy lock only protects Console when the same seam is dragged right.",
+   "size": "line",
+   "cause": "instructions apply a pane lock to both drag directions",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "The seam stories tell users to release at a distance that has not yet armed the overshoot gesture",
+   "where": "src/react/stories/SeamBury.stories.tsx:118 (DestroyOnOvershoot), src/react/stories/SeamBury.stories.tsx:251 (HideOnOvershoot)",
+   "severity": "low",
+   "scenario": "Push precisely 24px beyond Preview's or Sidebar's floor as instructed, then release. The gesture requires strictly more than 24px and stays unarmed at 24px, so the pane remains open.",
+   "size": "line",
+   "cause": "instructions describe a strictly greater threshold as inclusive",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Groups created by a horizontal split are never recorded, so the Unsplit button cannot dissolve them",
+   "where": "src/react/stories/SplitOperation.stories.tsx:90 (splitX)",
+   "severity": "medium",
+   "scenario": "Click split y, then split x. The second action wraps the last panel in a new horizontal group inside the first group. Unsplit targets the older vertical group because splitX never updates lastGroup, so it dissolves that group and leaves the newest horizontal split intact.",
+   "size": "function",
+   "cause": "missing group tracking on the x path",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "stories.part2",
+ "lines": 1246,
+ "reviewAt": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+ "drifts": [
+  {
+   "after": 4,
+   "from": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "to": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+   "kept": 0.884,
+   "gained": 7,
+   "lost": 3
+  }
+ ]
+}
