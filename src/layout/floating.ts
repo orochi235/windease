@@ -379,6 +379,8 @@ export function floatingStrategy<TInner>(
   const tiledItems = (items: LayoutItem[]) => items.filter((item) => !isFloating(item));
   const fwd = forwardInner<FloatingState<TInner | undefined>, TInner>(inner, {
     items: ({ items }) => tiledItems(items),
+    hidden: (hidden, { items }, shown) =>
+      innerHidden(hidden, items, shown, (item) => item.placement?.floating !== true),
     options: (o) => innerConfig(o, true),
     writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
     owns,

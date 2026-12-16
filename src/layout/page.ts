@@ -524,6 +524,20 @@ export function pageStrategy<TInner>(
           options,
           container,
         ),
+      hidden: (hidden, { items, options, state }, shown) => {
+        const cfg = options as PageConfig;
+        if (cfg.mode !== 'flowed') {
+          const page = clampPage(state?.page ?? 0, assignedPages(items, cfg).length);
+          return innerHidden(hidden, items, shown, (item) => assignedPage(item) === page);
+        }
+        const visible = new Set(shown.map((item) => item.id));
+        const first = items[0];
+        return innerHidden(hidden, items, shown, (item) =>
+          item.before === 0
+            ? !first || visible.has(first.id)
+            : visible.has(items[item.before - 1]?.id ?? ''),
+        );
+      },
       options: (options) => innerOptions(options, inner),
       writeOptions: (patch, options) => innerConfigPatch(patch, options, false),
       container: (c, o) => areaOf(c, o).size,

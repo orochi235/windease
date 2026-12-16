@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
-import type { Affordance, LayoutItem, LayoutStrategy, StrategyRegistry } from '../layout-types.js';
+import type {
+  Affordance,
+  HiddenItem,
+  LayoutItem,
+  LayoutStrategy,
+  StrategyRegistry,
+} from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { desktopStrategy } from './desktop/index.js';
@@ -11,6 +17,46 @@ import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { stripStrategy } from './strip/index.js';
 import { type Pass, tilt, warp } from './warp.js';
+
+it('passes the same projected hidden slots to a floating tiler layout and dispatch', () => {
+  const affordance = { id: 'test', kind: 'click', rect: { x: 0, y: 0, w: 10, h: 10, z: 0 } };
+  const expected = [{ id: 'hidden-tile', before: 0 }];
+  const seen: Array<HiddenItem[] | undefined> = [];
+  const inner: LayoutStrategy<void, string> = {
+    name: 'hidden-slot',
+    layout({ hidden }) {
+      seen.push(hidden);
+      return { placements: new Map(), affordances: [affordance] };
+    },
+    dispatchAffordance({ hidden }) {
+      seen.push(hidden);
+    },
+  };
+  const strategy = floatingStrategy(inner);
+  const items = [
+    { id: 'float', placement: { floating: true }, natural: { w: 40, h: 40 } },
+    { id: 'tile' },
+  ];
+  const input = {
+    items,
+    hidden: [
+      { id: 'hidden-tile', before: 1 },
+      { id: 'hidden-float', before: 2, placement: { floating: true } },
+    ],
+    container: { w: 300, h: 200 },
+    options: {},
+    state: strategy.initialState(items),
+  };
+  strategy.layout(input);
+  strategy.dispatchAffordance?.({
+    ...input,
+    event: { affordanceId: 'test', kind: 'click', payload: {} },
+    affordance,
+    store: new Store(),
+    parentId: asNodeId('root'),
+  });
+  expect(seen).toEqual([expected, expected]);
+});
 
 const REGISTRY: StrategyRegistry = new Map([
   ['floating', floatingStrategy(stripStrategy) as never],

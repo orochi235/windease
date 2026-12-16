@@ -61,6 +61,9 @@ export interface ViewContext<TState> {
 export interface InnerView<TState, TInner> {
   /** The children the inner strategy sees. */
   items?(ctx: ViewContext<TState>): LayoutItem[];
+  /** Remap hidden slots using the same visible subset as the inner layout. */
+  hidden?(hidden: HiddenItem[], ctx: ViewContext<TState>, shown: LayoutItem[]): HiddenItem[];
+
   /** The inner strategy's config. */
   options?(options: Record<string, unknown>): Record<string, unknown>;
   /** Rewrites an inner config patch into the wrapper's config. */
@@ -266,14 +269,18 @@ export function forwardInner<TState, TInner>(
         affordance: dctx.affordance,
       };
       const affordance = inwardAffordance(dctx.affordance, ctx);
+      const shown = items(ctx);
+      const { hidden, ...input } = dctx;
+      const localHidden = hidden && (view.hidden?.(hidden, ctx, shown) ?? hidden);
       return dispatchAffordance.call(inner, {
-        ...dctx,
+        ...input,
+        ...(localHidden?.length ? { hidden: localHidden } : {}),
         store: forwardConfig(dctx.store, dctx.parentId, view),
         event: event(originalEvent(dctx.event), ctx),
         affordance,
         container: container(dctx.container, dctx.options),
         options: options(dctx.options),
-        items: items(ctx),
+        items: shown,
         state: state === undefined ? undefined : unwrap(state),
       });
     };
