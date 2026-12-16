@@ -4,6 +4,7 @@ import { unitRule } from './board-cards/card.js';
 import { kindOfNonLand, typeLineFor } from './board-cards/generators.js';
 import { cardPool, MANA_TYPES } from './board-cards/index.js';
 import { THEMES } from './board-cards/themes/index.js';
+import { DAD_JOKES } from './board-cards/themes/people.js';
 import { SPELL_LINES, TYPES } from './board-cards/words.js';
 
 describe('the duel board card pool', () => {
@@ -41,7 +42,7 @@ describe('the duel board card pool', () => {
   it('reuses a card’s printed identity for every copy in the same set', () => {
     const first = new Map<string, object>();
     let copies = 0;
-    for (const { id: _id, hue: _hue, foil: _foil, ...card } of cardPool(1_200)) {
+    for (const { id: _id, foil: _foil, ...card } of cardPool(1_200)) {
       const key = `${card.expansion}:${card.name}`;
       if (first.has(key)) {
         expect(card).toEqual(first.get(key));
@@ -87,9 +88,31 @@ describe('the duel board card pool', () => {
     for (const unit of coreUnits) expect(unit.type).toMatch(/^Unit — /);
   });
 
+  it('rejects theme runs that would overfill the deal', () => {
+    const theme = THEMES[0]!;
+    THEMES.push({ ...theme, share: 0.05 });
+    try {
+      expect(() => cardPool()).toThrow('Land and theme shares exceed the card pool');
+    } finally {
+      THEMES.pop();
+    }
+  });
+
+  it('keeps drafted kinds available across repeated themed names', () => {
+    const cards = cardPool(1200, 0).filter(
+      (card) => card.expansion === DAD_JOKES.expansion && !card.land,
+    );
+    expect(new Set(cards.map((card) => card.kind))).toEqual(
+      new Set(['unit', 'artifact', 'enchantment', 'aura', 'spell']),
+    );
+  });
+
   it('prints ongoing rules on permanents and self-combat rules on units', () => {
     const cards = cardPool(1200);
-    const ongoing = /^While this is on the table/;
+    const ongoing =
+      /^(?:While this is on the table|Its controller|Sacrifice a beverage:|Exile this\. Return it|Exile the record collection|Whenever this is revised|Tap:)/;
+    const oneShot =
+      /^(?:Divide your permanents into two piles|Destroy target permanent\. Destroy the surface)/;
     const selfCombat =
       /^(?:Gets [+-]\d+\/[+-]\d+|Cannot block|Cannot be blocked|Blocks only)|\bthis gets [+-]\d+\/[+-]\d+/i;
 
@@ -99,6 +122,9 @@ describe('the duel board card pool', () => {
       const rules = card.text.replace(/^Attach to a unit you control\. /, '');
       if (card.kind === 'spell') expect(rules).not.toMatch(ongoing);
       if (card.kind !== 'unit') expect(rules).not.toMatch(selfCombat);
+      if (card.kind !== 'spell') expect(rules).not.toMatch(oneShot);
+      if (card.kind === 'aura') expect(rules).not.toMatch(/^Tap:/);
+      expect(rules).not.toContain('all permanents get -0/-1');
     }
   });
 

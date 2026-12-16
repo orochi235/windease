@@ -18,16 +18,28 @@ export type Rarity = 'common' | 'uncommon' | 'rare' | 'mythic';
 export type CardKind = 'land' | 'unit' | 'artifact' | 'enchantment' | 'aura' | 'spell';
 
 /** Most lines are flavor; some assume their card stays in play or can fight. */
-export type RuleLine = string | { text: string; requires: 'permanent' | 'unit' };
+export type RuleLine =
+  | string
+  | { text: string; requires: 'permanent' | 'unit' | 'tappable' | 'spell' };
 
 export const permanentRule = (text: string): RuleLine => ({ text, requires: 'permanent' });
 export const unitRule = (text: string): RuleLine => ({ text, requires: 'unit' });
+export const tapRule = (text: string): RuleLine => ({ text, requires: 'tappable' });
+export const spellRule = (text: string): RuleLine => ({ text, requires: 'spell' });
 
 export function rulesFor(lines: readonly RuleLine[], kind: CardKind): string[] {
   return lines.flatMap((line) => {
     if (typeof line === 'string') return [line];
-    const fits = line.requires === 'unit' ? kind === 'unit' : kind !== 'spell';
-    return fits ? [line.text] : [];
+    switch (line.requires) {
+      case 'unit':
+        return kind === 'unit' ? [line.text] : [];
+      case 'permanent':
+        return kind !== 'spell' ? [line.text] : [];
+      case 'tappable':
+        return kind === 'unit' || kind === 'artifact' || kind === 'land' ? [line.text] : [];
+      default:
+        return kind === 'spell' ? [line.text] : [];
+    }
   });
 }
 
