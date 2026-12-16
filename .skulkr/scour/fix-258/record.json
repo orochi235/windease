@@ -1,0 +1,325 @@
+{
+ "run": 258,
+ "areas": [
+  {
+   "area": "throttle",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 10,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5555b97274bf6ee96433e0b03e8e0f0b4dbaacf6",
+     "defects": [
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts",
+        "src/throttle/publisher/globals.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/globals.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/globals.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/globals.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/state.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour258-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 192,
+       "total": 192
+      },
+      "tip": "a5dd7d9cd2e08d783dd37ee261ed141cbce26971"
+     },
+     "repairs": 0,
+     "costUsd": 0.27995889473684205,
+     "minutes": 9.475266666666666,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "dnd_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 9,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5555b97274bf6ee96433e0b03e8e0f0b4dbaacf6",
+     "defects": [
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/drop.ts"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/drop.ts"
+       ]
+      },
+      {
+       "id": "D104",
+       "recurrent": false,
+       "files": [
+        "src/dnd/structuralDrop.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/dnd/structuralDrop.ts"
+       ]
+      },
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts",
+        "src/move.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/dnd/seamIndex.ts"
+       ]
+      },
+      {
+       "id": "D102",
+       "recurrent": false,
+       "files": [
+        "src/dnd/paint-stack.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D87",
+       "verdict": "fixed",
+       "line": "[D87] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D104",
+       "verdict": "fixed",
+       "line": "[D104] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "[D91] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D103",
+       "verdict": "fixed",
+       "line": "[D103] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      },
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] (scour): fixed 0cc48676de (guided)",
+       "sha": "0cc48676de"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour258-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 192,
+       "total": 192
+      },
+      "tip": "a5dd7d9cd2e08d783dd37ee261ed141cbce26971"
+     },
+     "repairs": 0,
+     "costUsd": 0.2519630052631578,
+     "minutes": 9.476166666666666,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "5555b97274bf6ee96433e0b03e8e0f0b4dbaacf6",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-16T03:34:46.073Z",
+ "verifyRefused": "2026-12-16T03:42:12.465Z",
+ "relanded": "2026-12-16T03:44:14.991Z"
+}

@@ -82,14 +82,6 @@ section below.
   prospective parent, arriving children, and surviving records of a drop.
 - Drag scroll listeners discard detached shadow roots when new roots attach.
 
-- Collapse policies receive the prospective strip strategy and the sibling pane
-  when a split preview would replace the child’s current parent.
-- Stacking recognizes stacks registered under aliases and rechecks the
-  destination during release. Stack wraps retain explicit tab selections.
-- Splits reject destroyed wrap targets and check the sizes that docking
-  restores. Replacement slots inherit tab selection and zoom through
-  aliased or wrapped strategies.
-- Nested animation ticks advance the turn whose easing callback invoked them.
 - Store reorders publish order, pin, and cell together. Reapplying an unchanged
   order avoids redundant publications, and observers keep newer placement
   and pin edits.

@@ -80,6 +80,50 @@
    "at": "2026-12-15T11:40:25.662Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.3652667,
+   "minutes": 2.563266666666667,
+   "at": "2026-12-16T00:35:37.808Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.3949353,
+   "minutes": 2.935366666666667,
+   "at": "2026-12-16T00:38:35.719Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.34854,
+   "minutes": 3.122233333333333,
+   "at": "2026-12-16T00:41:43.830Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3306103,
+   "minutes": 2.1045,
+   "at": "2026-12-16T00:43:50.632Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -841,6 +885,237 @@
      6
     ]
    }
+  },
+  {
+   "id": "D28",
+   "claim": "Reusing a root ID for a child leaves a permanent phantom root in the published globals",
+   "where": "src/throttle/publisher/globals.ts:74 (publishGlobals)",
+   "severity": "medium",
+   "scenario": "Publish root A, unregister A, then register a new node with ID A under existing root B before the next flush. After the replacement publishes, A is still in published rootIds even though its published record has a parent. Further flushes keep reinserting A because a record with that ID still exists. The reverse replacement also leaks ahead of its wave if an unrelated group publishes first, since the old child record is enough to admit the new root ID.",
+   "size": "function",
+   "cause": "root retention checks ID presence without checking membership",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Reset during a reentrant focus handoff can expose two nodes as focused at once",
+   "where": "src/throttle/publisher/drain.ts:82 (reset)",
+   "severity": "medium",
+   "scenario": "With A published as focused and X, B, and A dirty in that order, deserialize a snapshot with A still focused. In X's throttle.published listener, focus B. Both focus changes coalesce into the entries reset has yet to drain. The next throttle.published callback, for B, sees B and A both focused while store.focusedId still points to A. The handoff should publish the two records together as it does in a normal wave.",
+   "size": "design",
+   "cause": "reset resyncs linked dirty records one at a time after reentrant writes",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     10
+    ]
+   },
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ]
+  },
+  {
+   "id": "D30",
+   "claim": "A projected pin update can permanently drop a nested container's newly added children from the published order",
+   "where": "src/throttle/publisher/flush.ts:22 (projectPublishedOrder)",
+   "severity": "medium",
+   "scenario": "With stagger batch 1, start with published container G and its unpinned child container P. Register X then Y under G, set G's child order to [Y, P, X], pin P at its current slot, and register Z under P before the first flush. The first wave publishes G, X, and P together, projects P's pin to 0 while Y is withheld, and saves P's intended order [Z] on P's projected record. The Y wave restores P's pin to 1 by replacing that record without transferring its saved order. The Z wave publishes Z with parent P, but P's visible child order stays empty even after all entries settle.",
+   "size": "function",
+   "cause": "a pin rewrite drops the withheld child order keyed by record identity",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A notify window armed by a subscriber can delay an already-running dwell past its deadline",
+   "where": "src/throttle/publisher/flush.ts:217 (scheduleNextWave)",
+   "severity": "medium",
+   "scenario": "Configure notifyMs 30 and lifecycle dwell 100. Hide A at t=0. The t=30 flush leaves A dwelling and arms a t=100 wake. An unrelated edit at t=51 moves the next flush to t=81. A subscriber that makes a fresh edit during the t=81 notification arms a timer for t=111, which suppresses A's t=100 dwell wake even though A has already waited through its notify window.",
+   "size": "function",
+   "cause": "an armed notify timer takes precedence over an earlier dwell deadline",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Hydrate can publish a node moved by a reentrant call without publishing its destination parent's child order",
+   "where": "src/throttle/publisher/drain.ts:80 (reset)",
+   "severity": "medium",
+   "scenario": "Hydrate a throttled store with a root A followed by a root P containing child B, plus a destination root Q. In A's `throttle.published` listener, move B from P to Q. Reset drains P and B before Q, using each record's latest truth. In B's `throttle.published` callback, B already points to Q but Q's published childOrder still omits B. The move's linked entries should publish together.",
+   "fix": [
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/globals.ts"
+   ],
+   "size": "function",
+   "cause": "reset drains individual entries after listeners can create new structural links",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Cancellation skips scheduled handles that are valid but nullish, which an injectable clock can return, so those timers are never cancelled",
+   "where": "src/throttle/publisher/flush.ts:106 (cancelScheduled)",
+   "severity": "low",
+   "scenario": "Supply an injectable single-slot clock whose `setTimeout` installs a scheduled callback and returns undefined, and whose `clearTimeout(undefined)` releases its slot. With `notifyMs: 10`, register a node and call `flushNow()`. The callback is invalidated in the publisher but the clock's slot is never released, even though the Clock interface leaves handles opaque. This can also leave an underlying timer scheduled after a hydrate.",
+   "fix": [
+    "src/throttle/publisher/state.ts"
+   ],
+   "size": "function",
+   "cause": "nullish timer handles are conflated with microtask scheduling",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "An older dwell wakeup can publish a reentrant edit before that edit's notify window ends",
+   "where": "src/throttle/publisher/flush.ts:164 (publishWave)",
+   "severity": "medium",
+   "scenario": "Use notifyMs 100, lifecycle dwell 150 and stagger batch 4. At t=0 hide A and change B's metadata. At the t=100 notification for B, a subscriber edits C's metadata. The in-progress wave defers scheduling for C and the next wake is for A at t=150. The wake publishes C after 50ms, even though the subscriber's edit starts a new notify window ending at t=200.",
+   "size": "function",
+   "cause": "next-wave scheduling accounts for fresh notify deadlines but wave admission checks only dwell",
+   "confidence": "sure",
+   "recurs": "D17",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Registration groups that link to each other can stop publication permanently",
+   "where": "src/throttle/publisher/flush.ts:234 (scheduleNextWave)",
+   "severity": "high",
+   "scenario": "Start with a published root R. In one synchronous burst, register containers G and X under R, then a leaf Y and a container Z under X, then a leaf W under Z. Before the flush, move W to G. The registrations create groups {R, G}, {X, Y}, and {Z, W}. The move merges the first and last groups. The merged group waits for X because Z is unpublished, and X's group waits for R because X is unpublished. Both groups are dwell-eligible but neither publishes, and no wake is armed. This occurs with an empty throttle policy and persists until a forced drain or a mutation that breaks the dependency cycle.",
+   "fix": [
+    "src/throttle/publisher/globals.ts"
+   ],
+   "size": "design",
+   "cause": "group-level parent dependencies can cycle even when the node tree is acyclic",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "When a focus handoff involves the empty node ID, two records can be published as focused",
+   "where": "src/throttle/publisher/globals.ts:38 (linkedEntries)",
+   "severity": "low",
+   "scenario": "Use `asNodeId('')` for a focus-capable node, publish it as focused, then register another node whose focus machine is already focused, with `notifyMs: 10` and `dwell: { focus: 100 }`. The registration bypasses dwell, while blurring the old record starts a dwell. The truthy-ID check skips the link, so the new record can publish as focused while the empty-ID record still reads focused. Both should switch in the same publication.",
+   "size": "line",
+   "cause": "truthiness check on a nullable string ID",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A full stagger wave can publish an edit a subscriber made before that edit's notify window ends",
+   "where": "src/throttle/publisher/flush.ts:220 (scheduleNextWave)",
+   "severity": "medium",
+   "scenario": "With `notifyMs: 100` and `stagger: { batch: 1, ms: 40 }`, edit A while all records are clean. At t=100, A publishes and a subscriber edits B. The completed wave had no eligible overflow, but reaching its batch count makes the publisher treat B as leftover work. B publishes at t=140 instead of t=200, skipping most of the fresh notify window for that edit.",
+   "size": "function",
+   "cause": "reaching the batch count is treated as proof of eligible overflow",
+   "confidence": "sure",
+   "recurs": "D17",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -885,7 +1160,7 @@
   "lines": 1450
  },
  "lines": 862,
- "reviewAt": "f1abe4ee8a9b6c8f4dc32fe3de2ec88add2a1746",
+ "reviewAt": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
  "fixMoves": [
   {
    "run": 176,
@@ -907,6 +1182,21 @@
    "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "to": "f1abe4ee8a9b6c8f4dc32fe3de2ec88add2a1746",
    "changed": true
+  },
+  {
+   "run": 207,
+   "after": 6,
+   "from": "f1abe4ee8a9b6c8f4dc32fe3de2ec88add2a1746",
+   "to": "474b35fbadd38546083179c957c2d262925f41a5",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 6,
+   "from": "474b35fbadd38546083179c957c2d262925f41a5",
+   "to": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
+   "kept": 1
   }
  ]
 }

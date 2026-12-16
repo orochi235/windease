@@ -12,6 +12,7 @@
   "src/dnd/dropIntent.ts",
   "src/dnd/edgeScroll.ts",
   "src/dnd/insertionIndex.ts",
+  "src/dnd/paint-stack.ts",
   "src/dnd/reject-trace.ts",
   "src/dnd/seamIndex.ts",
   "src/dnd/structuralDrop.ts",
@@ -381,6 +382,39 @@
    "at": "2026-12-15T23:43:23.991Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.6427175,
+   "minutes": 3.1576333333333335,
+   "at": "2026-12-16T03:05:20.599Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.4857693,
+   "minutes": 2.1926333333333337,
+   "at": "2026-12-16T03:07:32.754Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.6231438,
+   "minutes": 2.7952833333333333,
+   "at": "2026-12-16T03:10:21.422Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -436,7 +470,10 @@
     30,
     31,
     32,
-    33
+    33,
+    34,
+    35,
+    36
    ],
    "sources": {
     "codex": [
@@ -472,7 +509,10 @@
      30,
      31,
      32,
-     33
+     33,
+     34,
+     35,
+     36
     ]
    },
    "carried": {
@@ -2603,18 +2643,21 @@
    "severity": "medium",
    "scenario": "Register an order callback for the source only and drag its pane into an uncontrolled destination containing A and B. Dropping before A and dropping after B send identical source orders and identical change objects, and neither drop writes to the store. The README assigns the destination move to the host in this case, but the callback provides no destination index or proposed destination order with which to reproduce the gesture.",
    "fix": [
-    "README.md"
+    "README.md",
+    "src/dnd/DragEngine/commit/drop.ts"
    ],
    "size": "design",
    "cause": "only the destination callback receives the destination proposal",
    "confidence": "sure",
    "firstOccasion": 29,
    "sightings": [
-    29
+    29,
+    35
    ],
    "sources": {
     "codex": [
-     29
+     29,
+     35
     ]
    }
   },
@@ -2697,13 +2740,17 @@
    "sightings": [
     30,
     32,
-    33
+    33,
+    34,
+    36
    ],
    "sources": {
     "codex": [
      30,
      32,
-     33
+     33,
+     34,
+     36
     ]
    }
   },
@@ -2875,6 +2922,209 @@
      33
     ]
    }
+  },
+  {
+   "id": "D100",
+   "claim": "Paint-stack hit testing reads the DOM outside a DOM adapter",
+   "where": "src/dnd/paint-stack.ts:12 (topmostAt)",
+   "severity": "medium",
+   "scenario": "Dragging across overlapping targets at equal depth invokes browser root and paint-stack reads in paint-stack.ts, which is outside React and the DOM adapters permitted by the core boundary.",
+   "fix": [
+    "src/dnd/paint-stack-dom.ts",
+    "src/dnd/DragController.ts",
+    "src/dnd/paint-stack.test.ts"
+   ],
+   "size": "design",
+   "cause": "browser hit testing lives in a core path",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    36
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "A pane that starts floating during stack-drop admission keeps its old floating placement after the drop",
+   "where": "src/dnd/structuralDrop.ts:59 (dropStack)",
+   "severity": "medium",
+   "scenario": "Drag a tiled child of floatingStrategy(stripStrategy) onto a pane to create a stack with tear: 'float'. A stackDrop transaction.begin listener marks the source floating, for example when finishing a concurrent float transition. Live admission sees the floating child and checks it as docking, but dropStack already captured an absent dock plan. With a headless DragEngine using getStrategy and no ContainerHost, no other float-wrap cleanup handles it, so the new tab retains placement.floating.",
+   "fix": [
+    "src/dnd/DragEngine/commit/drop.ts"
+   ],
+   "size": "function",
+   "cause": "dock plan selected before live admission",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "Equal-depth targets in mixed shadow roots lose their paint order in hit testing",
+   "where": "src/dnd/paint-stack.ts:26 (topmostAt)",
+   "severity": "medium",
+   "scenario": "A document target and a target inside an open shadow root sit at the same composed depth and overlap. The shadow target is visibly above the document target. The candidates have different roots, so document.elementsFromPoint reports the shadow host, whose composed ancestors cannot lead to the registered target inside it. The underlying document target wins instead.",
+   "size": "function",
+   "cause": "document hit stack is not resolved into shadow roots",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    36
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "A tear ignores the target resolver's explicit rejection",
+   "where": "src/dnd/DragEngine/targets.ts:196 (candidateFor)",
+   "severity": "medium",
+   "scenario": "The nearest floating ancestor of a tear-enabled stack registers getDropIntent returning { kind: 'reject' } over a reserved region of its bounds. Dropping a tab there still floats it if the remaining acceptance checks pass, because candidateFor returns the tear before consulting the resolver. The reject intent is the target's documented refusal of a point.",
+   "fix": [
+    "src/dnd/DragEngine/commit/tear.ts"
+   ],
+   "size": "function",
+   "cause": "tear detection bypasses point rejection",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "Split docking can use the source parent's previous strategy instead of its current one",
+   "where": "src/dnd/structuralDrop.ts:137 (dropSplit)",
+   "severity": "medium",
+   "scenario": "Split a desktop pane into a new tear-enabled stack specified by drop.wrap. The caller's makeStackId switches the desktop parent to a strip while allocating the tab wrapper ID. The second admission check sees a strip source and projects a plain transfer. dropSplit retains the desktop docking hook it read before the callback and clears the pane's carried x and y anyway.",
+   "size": "function",
+   "cause": "docking strategy captured before wrapper allocation and readmission",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    36
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "Editing a reused accepts.kinds array in place leaves the old kind allowlist active",
+   "where": "src/dnd/acceptsConfig.ts:9 (permitsKind)",
+   "severity": "medium",
+   "scenario": "A host passes a string[] of permitted kinds into container config, hovers once, then replaces a kind in that array when permissions change and passes it back through updateContainerConfig. Config retains the nested array and the WeakMap still returns the Set from the first hover. The old kind remains permitted and the new kind is refused on subsequent hovers and at release.",
+   "size": "design",
+   "cause": "cache keyed by mutable array identity",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    36
+   ],
+   "sources": {
+    "codex": [
+     35,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "A headless drop target with zero-area bounds can steal the hover",
+   "where": "src/dnd/DragEngine/targets.ts:105 (contains)",
+   "severity": "low",
+   "scenario": "A canvas host collapses a nested pane to a zero-width rectangle while keeping its registration. A pointer sampled exactly on that vertical line still hits the collapsed target, whose greater depth takes the drop from the visible parent. The browser adapter discards zero-area rectangles before hit-testing, so the same geometry produces a different result in the engine's headless entry point.",
+   "size": "line",
+   "cause": "containment accepts degenerate rectangles",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    36
+   ],
+   "sources": {
+    "codex": [
+     35,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "A split can wrap a source that already has the requested strategy",
+   "where": "src/dnd/structuralDrop.ts:156 (dropSplit)",
+   "severity": "low",
+   "scenario": "A split requests drop.wrap with strategy stack. The host's makeStackId callback promotes the dragged group to a stack before returning the ID. Admission runs again, but the commit only rechecks source identity and parent, then puts the now-stack inside a second stack. The documented wrap exemption should apply to the source's current strategy.",
+   "size": "function",
+   "cause": "wrapper decision survives a source capability change",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Insertion hover counts a visible group that the drop will dissolve even though its promoted survivor is hidden, so the previewed seam is wrong",
+   "where": "src/dnd/DragEngine/tree.ts:156 (landingPreviewFor)",
+   "severity": "medium",
+   "scenario": "A strip holds visible group G followed by pane A. G auto-unsplits and contains the dragged visible panel P and one hidden panel H. Drop P on the seam between G and A. The hover advertises visible index 1 because departure reports a replacement for G and the preview checks only removed IDs. The commit promotes H into G's slot, so P lands at visible index 0, immediately before A.",
+   "fix": [
+    "src/dnd/seamIndex.ts"
+   ],
+   "size": "function",
+   "cause": "departure replacement omitted from visible seam calculation",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3010,9 +3260,18 @@
    "from": "3c065a071bb9c3fb370b5dbf79aafc7637656ac3",
    "to": "b068cff074f5055012087758d8030dd1b4d96a07",
    "changed": true
+  },
+  {
+   "id": "D82",
+   "run": null,
+   "verdict": "fixed",
+   "after": 33,
+   "from": "b44e5fb2d05532aaf54c82429a43d2e86ec58846",
+   "to": "d5b070152305bcb24cdf02392c78028d5b9fca5b",
+   "changed": false
   }
  ],
- "reviewAt": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+ "reviewAt": "d7ced141b1a8a1e732c96f9a846a32e9971967ab",
  "fixMoves": [
   {
    "run": 39,
@@ -3076,6 +3335,13 @@
    "from": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
    "to": "3c065a071bb9c3fb370b5dbf79aafc7637656ac3",
    "changed": true
+  },
+  {
+   "run": 230,
+   "after": 33,
+   "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "to": "b44e5fb2d05532aaf54c82429a43d2e86ec58846",
+   "changed": true
   }
  ],
  "drifts": [
@@ -3090,6 +3356,12 @@
    "from": "b068cff074f5055012087758d8030dd1b4d96a07",
    "to": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "kept": 0.99
+  },
+  {
+   "after": 33,
+   "from": "d5b070152305bcb24cdf02392c78028d5b9fca5b",
+   "to": "d7ced141b1a8a1e732c96f9a846a32e9971967ab",
+   "kept": 0.997
   }
  ]
 }
