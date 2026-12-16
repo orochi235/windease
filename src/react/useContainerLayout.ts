@@ -36,7 +36,14 @@ import {
   trace,
   viewTransform,
 } from '../index.js';
-import { bindingElement, borderBoxSize, clientInsets, type ElementInput } from '../view-dom.js';
+import { sameConfig } from '../same-config.js';
+import {
+  bindingElement,
+  borderBoxSize,
+  clientInsets,
+  composedParent,
+  type ElementInput,
+} from '../view-dom.js';
 import { DragContext } from './dnd/DragProvider.js';
 import { previewInLayout, type ScreenDropPreview } from './dnd/useDropPreview.js';
 import { useStore } from './Provider.js';
@@ -571,15 +578,30 @@ export function useOverflowExtent(
     style?.marginBlockStart !== undefined ||
     style?.marginBlockEnd !== undefined;
   const [axes, setAxes] = useState<{ direction: string; writingMode: string } | null>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!hasLogicalMargins || !el) return;
+  const readAxes = useCallback((el: Element) => {
     const css = el.ownerDocument.defaultView?.getComputedStyle(el);
     const direction = css?.direction || 'ltr';
     const writingMode = css?.writingMode || 'horizontal-tb';
-    if (axes?.direction !== direction || axes?.writingMode !== writingMode) {
-      setAxes({ direction, writingMode });
-    }
+    setAxes((previous) =>
+      previous?.direction === direction && previous.writingMode === writingMode
+        ? previous
+        : { direction, writingMode },
+    );
+  }, []);
+  const observeAxes = useCallback(
+    (el: Element) => {
+      const Observer = el.ownerDocument.defaultView?.MutationObserver;
+      const observer = Observer && new Observer(() => readAxes(el));
+      for (let node: Element | null = el; node; node = composedParent(node)) {
+        observer?.observe(node, { attributes: true, attributeFilter: ['dir', 'class', 'style'] });
+      }
+      return () => observer?.disconnect();
+    },
+    [readAxes],
+  );
+  useElementBinding(ref, hasLogicalMargins ? observeAxes : null);
+  useLayoutEffect(() => {
+    if (hasLogicalMargins && ref.current) readAxes(ref.current);
   });
   if (!hasLogicalMargins) return scrollExtentStyle(layout, fit, style);
 
@@ -641,6 +663,7 @@ interface ScrollFrameMeasurement {
   y: number;
   marginLeft: number;
   marginTop: number;
+  frameItems: CSSProperties;
 }
 
 /** Divide authored CSS between the frame in the parent layout and its content box. */
@@ -666,8 +689,8 @@ export function zoomedScrollFrame(
   const { viewport, overflow, view } = layout;
   if (!viewport || view.scale >= 1) return undefined;
   const left =
-    measured?.marginLeft ?? (typeof extent?.marginLeft === 'number' ? extent.marginLeft : 0);
-  const top = measured?.marginTop ?? (typeof extent?.marginTop === 'number' ? extent.marginTop : 0);
+    typeof extent?.marginLeft === 'number' ? extent.marginLeft : (measured?.marginLeft ?? 0);
+  const top = typeof extent?.marginTop === 'number' ? extent.marginTop : (measured?.marginTop ?? 0);
   // Authored spacing and item placement belong to the box that takes part in
   // the parent layout. Transfer only supplied values, preserving shorthand order.
   const { frameItems, boxStyle } = splitFrameStyles(style);
@@ -675,14 +698,19 @@ export function zoomedScrollFrame(
   const contentBottom = (measured?.y ?? 0) + viewport.h + (overflow?.h ?? 0);
   const width = Math.max(measured?.w ?? 0, contentRight) * view.scale;
   const height = Math.max(measured?.h ?? 0, contentBottom) * view.scale;
+  const frameWidth = Math.max(0, left + view.x + width);
+  const frameHeight = Math.max(0, top + view.y + height);
   return {
     frameStyle: {
       position: 'relative',
       overflow: 'clip',
-      width: Math.max(0, left + view.x + width),
-      height: Math.max(0, top + view.y + height),
+      width: frameWidth,
+      height: frameHeight,
+      minWidth: frameWidth,
+      minHeight: frameHeight,
       direction: style?.direction,
       writingMode: style?.writingMode,
+      ...measured?.frameItems,
       ...frameItems,
     },
     boxStyle,
@@ -705,15 +733,31 @@ export function useZoomedScrollFrame(
     const style = el.ownerDocument.defaultView?.getComputedStyle(el);
     const marginLeft = Number.parseFloat(style?.marginLeft ?? '') || 0;
     const marginTop = Number.parseFloat(style?.marginTop ?? '') || 0;
+    const frameItems = style
+      ? {
+          order: style.order,
+          alignSelf: style.alignSelf,
+          justifySelf: style.justifySelf,
+          flexGrow: style.flexGrow,
+          flexShrink: style.flexShrink,
+          flexBasis: style.flexBasis,
+          gridRowStart: style.gridRowStart,
+          gridRowEnd: style.gridRowEnd,
+          gridColumnStart: style.gridColumnStart,
+          gridColumnEnd: style.gridColumnEnd,
+          zIndex: style.zIndex,
+        }
+      : {};
     setMeasured((previous) =>
       previous?.w === size.w &&
       previous.h === size.h &&
       previous.x === inset.x &&
       previous.y === inset.y &&
       previous.marginLeft === marginLeft &&
-      previous.marginTop === marginTop
+      previous.marginTop === marginTop &&
+      sameConfig(previous.frameItems, frameItems)
         ? previous
-        : { ...size, ...inset, marginLeft, marginTop },
+        : { ...size, ...inset, marginLeft, marginTop, frameItems },
     );
   }, []);
   const observeBox = useMemo(() => {
@@ -771,8 +815,8 @@ export function useOverflowOrigin(
     el: Element;
     left: number;
     top: number;
-    scrollWidth: number;
-    scrollHeight: number;
+    rangeX: number;
+    rangeY: number;
   } | null>(null);
   // Where the browser last left the scroll. A shrinking margin shrinks the
   // extent, and the browser clamps a scroll at the far end before this hook can
@@ -790,8 +834,8 @@ export function useOverflowOrigin(
       Observer &&
       new Observer(() => {
         if (applied.current?.el === el) {
-          applied.current.scrollWidth = el.scrollWidth;
-          applied.current.scrollHeight = el.scrollHeight;
+          applied.current.rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
+          applied.current.rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
         }
       });
     observer?.observe(el);
@@ -814,7 +858,7 @@ export function useOverflowOrigin(
     const dy = top - (previous?.top ?? 0);
     const rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
     const rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
-    applied.current = { el, left, top, scrollWidth: el.scrollWidth, scrollHeight: el.scrollHeight };
+    applied.current = { el, left, top, rangeX, rangeY };
     if (dx === 0 && dy === 0) return;
     const k = known.current?.el === el ? known.current : null;
     const css = el.ownerDocument.defaultView?.getComputedStyle(el);
@@ -827,7 +871,7 @@ export function useOverflowOrigin(
       el.scrollLeft,
       k?.left,
       rangeX,
-      Math.max(0, previous ? previous.scrollWidth - el.clientWidth : rangeX - left),
+      previous?.rangeX ?? Math.max(0, rangeX - left),
       dx,
       reverseX,
     );
@@ -835,7 +879,7 @@ export function useOverflowOrigin(
       el.scrollTop,
       k?.top,
       rangeY,
-      Math.max(0, previous ? previous.scrollHeight - el.clientHeight : rangeY - top),
+      previous?.rangeY ?? Math.max(0, rangeY - top),
       dy,
       reverseY,
     );
@@ -864,17 +908,15 @@ function compensatedScroll(
   reversed: boolean,
 ): number {
   if (delta === 0) return now;
-  if (!reversed) return unclamped(now, was, range, delta) + delta;
+  if (!reversed) return unclamped(now, was, range, priorRange) + delta;
   // The leading edge is at the far end of a reversed axis. Adjust from the
   // physical left/top edge and then return to the browser's negative range.
-  const from = unclamped(-now, was === undefined ? undefined : -was, range, delta);
+  const from = unclamped(-now, was === undefined ? undefined : -was, range, priorRange);
   return priorRange - from + delta - range;
 }
 
-/** The scroll offset to compensate from: `now`, unless the margin shrank and
- *  the browser has since clamped a scroll that was further along to the new
- *  far end, in which case where it was. */
-function unclamped(now: number, was: number | undefined, max: number, delta: number): number {
-  if (delta >= 0 || was === undefined || now >= was) return now;
+/** Recover the prior offset when a smaller range clamped it to the far end. */
+function unclamped(now: number, was: number | undefined, max: number, priorMax: number): number {
+  if (priorMax <= max || was === undefined || now >= was) return now;
   return now >= max - 1 ? was : now;
 }
