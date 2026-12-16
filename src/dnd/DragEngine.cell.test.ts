@@ -173,6 +173,7 @@ describe('DragEngine — a drop onto an empty grid cell', () => {
       movedId: p,
       fromParentId: TRAY,
       toParentId: BOARD,
+      toOrder: ['a', p],
       cell: CELL,
     });
     expect(s.getParent(p)?.id).toBe(TRAY);
