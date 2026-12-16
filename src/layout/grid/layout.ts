@@ -4,6 +4,7 @@ import { placementOf } from '../placement-of.js';
 import { gridCellHeld } from './axis.js';
 import { explicitCell } from './cells.js';
 import type { GridConfig } from './config.js';
+import { readDims } from './dims.js';
 import { type GridGeometry, gridGeometry } from './geometry.js';
 import { spanLimits } from './resize.js';
 import { trackSeams } from './seams.js';
@@ -44,6 +45,7 @@ export function layoutGrid(
 ): LayoutResult<string> {
   const placements = new Map<string, PlacedRect>();
   if (items.length === 0) {
+    readDims(cfg);
     const empty: LayoutResult<string> = { placements, affordances: [] };
     return empty;
   }
