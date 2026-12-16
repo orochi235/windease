@@ -263,6 +263,61 @@
    "at": "2026-12-15T15:28:42.944Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.5128205,
+   "minutes": 2.9922666666666666,
+   "at": "2026-12-16T00:06:42.807Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5093555000000001,
+   "minutes": 2.694833333333333,
+   "at": "2026-12-16T00:09:25.076Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.419028,
+   "minutes": 2.0450333333333335,
+   "at": "2026-12-16T00:11:28.497Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.45373520000000006,
+   "minutes": 2.2619166666666666,
+   "at": "2026-12-16T00:13:45.123Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.5540026,
+   "minutes": 3.5176166666666666,
+   "at": "2026-12-16T00:17:16.721Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -1665,12 +1720,14 @@
    "firstOccasion": 14,
    "sightings": [
     14,
-    23
+    23,
+    24
    ],
    "sources": {
     "codex": [
      14,
-     23
+     23,
+     24
     ]
    }
   },
@@ -2398,12 +2455,410 @@
      23
     ]
    }
+  },
+  {
+   "id": "D93",
+   "claim": "A zoomed scroller applies its overflow-origin correction before its scroll frame has grown, so the correction is used up and lost",
+   "where": "src/react/useContainerLayout.ts:676 (zoomedScrollFrame)",
+   "severity": "medium",
+   "scenario": "At 50% scale, a desktop starts with its clipped frame exactly filling a scroll wrapper. Move a window 100 layout pixels left of the origin. The box immediately gets a 50px left margin, but the frame still uses the last measured margin of 0. The origin effect tries to scroll 50px against the old range and the browser clamps it to 0. The measurement render expands the frame but has no margin delta left to compensate, so every other window jumps right by 50px.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "function",
+   "cause": "frame extent and origin correction use different revisions of the margin",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "A scroll wrapper that a descendant attaches is never bound by the layout hook",
+   "where": "src/react/useContainerLayout.ts:163 (useElementBinding)",
+   "severity": "medium",
+   "scenario": "A dashboard passes the same scrollRef to a Container and to a wrapper around it. The wrapper gates attaching the ref on local readiness state, then attaches it to its existing div while rendering the same Container children. The Container can bail out of that commit. The initial null ref left no observer to discover the attachment, so viewport measurement and scroll tracking remain disconnected until an unrelated Container commit. The public scrollRef accepts only a ref object, so passing an element from a state-setting callback ref is unavailable on this path.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx",
+    "src/react/useContainerLayout.ts",
+    "src/react/presets/props.ts"
+   ],
+   "size": "design",
+   "cause": "a null ref leaves no signal for a descendant-only attachment",
+   "confidence": "sure",
+   "recurs": "D76",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "A nested rehome destroys panes whose JSX is still mounted elsewhere",
+   "where": "src/react/useNodeBinding.ts:372 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Render an outer Zone containing an inner Zone with rehome pointing at a surviving destination. Render an editor Panel as a React sibling of the outer Zone, explicitly parented to the inner Zone. Remove only the outer Zone. The nested rehome marks the editor as owned because it has any JSX owner and excludes it from the move. The cascade destroys it and recovery waits for its deleted explicit parent. Removing the inner Zone directly would rehome that same surviving editor.",
+   "size": "function",
+   "cause": "nested teardown confuses any JSX owner with ownership by the departing JSX subtree",
+   "confidence": "sure",
+   "recurs": "D72",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26,
+     27,
+     28
+    ]
+   },
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ]
+  },
+  {
+   "id": "D96",
+   "claim": "When a preset is replaced across JSX branches, a matching descendant is left waiting on its removed owner",
+   "where": "src/react/useNodeBinding.ts:331 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Extend the supported sibling-branch ID handoff to move a Zone with a Panel, keeping both explicit IDs and mounting the replacement in the earlier branch. The new Panel waits on the old Panel's owner. The old Zone's insertion cleanup cascades through the old Panel before its own insertion cleanup runs. The old Panel then returns because its node is gone and never wakes the owner waiter. By layout the Zone can have transferred successfully while the new Panel throws the duplicate-owner error even though its old store record is gone.",
+   "size": "function",
+   "cause": "cascade removal bypasses notification for descendant owner waiters",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "A zoomed scroll frame on a flex item clips panes that the scroller should expose",
+   "where": "src/react/useContainerLayout.ts:689 (zoomedScrollFrame)",
+   "severity": "medium",
+   "scenario": "Put a fixed 600px Container at half scale next to a 100px nonshrinking toolbar in a 300px-wide flex scroll wrapper. The frame requests 300px but has default flex shrink and only an absolutely positioned child, so it can shrink to 200px. Its overflow clip then cuts off the last 100 screen pixels of panes. The scroller sees only the shrunk item and cannot reach the clipped panes.",
+   "size": "function",
+   "cause": "the clipping frame's requested footprint can shrink in flex layout",
+   "confidence": "sure",
+   "recurs": "D84",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    26,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     26,
+     28
+    ]
+   },
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ]
+  },
+  {
+   "id": "D98",
+   "claim": "When an RTL resize and an origin shift happen together, the compensation computes the old scroll range from the new width",
+   "where": "src/react/useContainerLayout.ts:838 (useOverflowOrigin)",
+   "severity": "medium",
+   "scenario": "An RTL desktop scroller has scrollWidth 600, clientWidth 300 and scrollLeft -100. One commit widens the scroller by 50px and adds a 50px generated left margin, taking scrollWidth to 650. The previous and current scroll ranges are each 300px. The physical correction should give -50, but the hook computes the prior range as 600 minus the new clientWidth of 350 and leaves scrollLeft at -100. The same issue affects the vertical axis in reverse writing modes.",
+   "size": "function",
+   "cause": "prior scroll extent is paired with current client size",
+   "confidence": "sure",
+   "recurs": "D88",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "A measured ref stays unbound when its viewport element returns after a child-only hide",
+   "where": "src/react/useContainerLayout.ts:137 (useElementBinding)",
+   "severity": "medium",
+   "scenario": "A host calls useContainerLayout with a ref passed to a child that owns a show/hide toggle. The initially visible viewport is bound. When the child removes it, the detached element's observer can see the null ref and disconnect. When the child renders a new viewport in a later commit, the host has neither a layout effect for that commit nor an observer left to discover it. The previously working layout remains unmeasured until the host rerenders.",
+   "size": "design",
+   "cause": "ref replacement detection observes only the previous element",
+   "confidence": "sure",
+   "recurs": "D76",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "Zooming out drops grid and flex item placement that was authored through className",
+   "where": "src/react/useContainerLayout.ts:681 (zoomedScrollFrame)",
+   "severity": "medium",
+   "scenario": "Render a scrollable Container as a grid item with className selecting grid-area: board, or as a flex item with a class setting order. Change view.scale from 1 to 0.5. The wrapper becomes the grid or flex item while the class stays on the now absolutely positioned inner box. The frame is auto-placed or uses default flex order, so zoom moves the entire container to another slot. The same properties keep working if supplied as inline style.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "design",
+   "cause": "frame transfers only inline item styles",
+   "confidence": "sure",
+   "recurs": "D84",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "A zoomed scroll frame resolves percentage box sizes against itself instead of the container's parent",
+   "where": "src/react/useContainerLayout.ts:698 (zoomedScrollFrame)",
+   "severity": "medium",
+   "scenario": "Give a Container with scrollRef a style width of 150% inside a 400px scroller and a view scale of 0.5. The authored 600px box should draw at 300px. Zoom makes the inner box absolute and leaves its percentage width on that box, so it resolves against the new frame. The frame starts at 200px from the viewport and reads an inner width of 300px, which cannot increase the 200px frame. The inner box draws at 150px and the strategy's children can extend beyond the authored box.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "design",
+   "cause": "authored box percentages use a different containing block after zoom",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "A gesture refuses to begin when a descendant's layout effect starts it after Suspense reveals the descendant",
+   "where": "src/react/useGesture.ts:50 (useGesture)",
+   "severity": "low",
+   "scenario": "A component using useGesture gives the handle to a child that begins an operation in its layout effect. An already visible subtree suspends and then reveals. Hiding cancels the old gesture and clears mounted. On reveal the child's layout effect runs before the hook's layout effect restores mounted, so the new operation is refused as unmounted. The same child effect can start it on first mount.",
+   "size": "function",
+   "cause": "gesture availability restored after descendant layout effects",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "The nested rehome path discards a destination that will survive the same unmount",
+   "where": "src/react/useNodeBinding.ts:369 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "An outer Zone declares rehome to an archive. It contains an inner JSX Zone and an imperatively registered tray as siblings in the store. The inner Zone declares rehome to the tray and contains an imperative pane. Removing the outer Zone moves the tray to the archive, but the inner rehome was skipped because the tray was initially inside the outer Zone. The pane is destroyed even though the tray survives and was never inside the inner Zone.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "destination eligibility ignores the outer rehome plan",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "The zoomed scroll frame clips shadows and other visual overflow that the host leaves visible",
+   "where": "src/react/useContainerLayout.ts:689 (zoomedScrollFrame)",
+   "severity": "low",
+   "scenario": "In a wide scroller, render a fixed-size Container whose rightmost pane has a CSS box-shadow extending past the container edge. The host allows the effect to paint into unused space inside the scroller. Changing view.scale from 1 to 0.5 adds a frame that clips at the computed placement extent, cutting the shadow even though the scroller has room to show it. The view prop's clipping policy leaves that decision to the host.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "design",
+   "cause": "scroll-footprint correction clips visual overflow",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "A refusal callback that unmounts its component can still start a gesture that nothing owns",
+   "where": "src/react/useGesture.ts:30 (useGesture)",
+   "severity": "low",
+   "scenario": "A host's `refuse` callback synchronously closes its component with React's `flushSync` and returns null → cleanup finds an idle gesture and has nothing to cancel. The wrapper then returns null to `begin`, which starts the gesture after unmount. A caller holding the gesture can still offer a target and release it, invoking the removed component's commit callback. Starting should be refused when the callback unmounts the component.",
+   "size": "function",
+   "cause": "mount status is checked only before the consumer callback",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "An RTL scroller's scroll position jumps when right-side overflow disappears while left-side overflow grows, because compensation does not account for the change in trailing overflow",
+   "where": "src/react/useContainerLayout.ts:878 (compensatedScroll)",
+   "severity": "medium",
+   "scenario": "In a horizontal RTL desktop, scroll to the physical left end of a 400px scroll range (`scrollLeft = -400`). Move a window from far right to left of the origin so the new range is 150px and the origin margin grows by 100px. The browser clamps the old offset to -150 before the hook runs. The hook treats it as the prior scroll position, requests +200 and lands at 0, although preserving the origin is possible at -50.",
+   "size": "function",
+   "cause": "clamp detection assumes the leading margin must shrink when the total range shrinks",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     27,
+     28
+    ]
+   },
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ]
+  },
+  {
+   "id": "D107",
+   "claim": "A nested placed pane can paint over the armed-destruction hatch pseudo-element",
+   "where": "src/react/styles.css:159 (armed pane pseudo-element)",
+   "severity": "low",
+   "scenario": "Arm a seam to bury a Zone containing a placed child with an opaque background and a positive layout depth, for example a nested desktop panel. The hatch pseudo-element paints at auto stack level underneath the child. The seam thickens, but the covered pane loses the visual cue that identifies what release will destroy.",
+   "fix": [
+    "src/react/styles.css"
+   ],
+   "size": "function",
+   "cause": "hatch paints below positive child stacking levels",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Changing the inherited text direction can leave overflow margins on the wrong physical side",
+   "where": "src/react/useContainerLayout.ts:582 (useOverflowExtent)",
+   "severity": "low",
+   "scenario": "A desktop board uses style={{ marginInlineStart: 24 }} inside a fixed-size scroller and has windows extending to negative x. The app switches the ancestor's dir from ltr to rtl while preserving the mounted board, as in a locale switch. The browser moves the authored margin to the right, but the hook only resolves direction when the board commits. Until another board update, the generated left margin is missing and the scroller cannot reach all the negative-x content.",
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "inherited CSS axes cached without observing changes",
+   "confidence": "sure",
+   "recurs": "D75",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "A fixed viewport can paint before its placements are updated",
+   "where": "src/react/useContainerLayout.ts:266 (useDropContainerLayout)",
+   "severity": "low",
+   "scenario": "Render a store-driven Container with a fixed viewport, then change the viewport prop from 800 × 600 to 400 × 300 in a non-interaction render. The host still supplies placements from the previous extent when React commits the smaller DOM box. The passive effect writes the new extent after React can paint, so panes can briefly overlap or be clipped. On first mount the same ordering can paint the sized container before its panes appear.",
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "declared layout input applied in a passive effect",
+   "confidence": "likely",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1161,
- "reviewAt": "860910b966179443b92863331fcaa5473a2ed415",
+ "reviewAt": "7220fe723cb7dd970739ec597e79d694d3bc2454",
  "fixMoves": [
   {
    "run": 15,
@@ -2481,6 +2936,13 @@
    "from": "cd54b72134d9f7b83b03f6e16cfa8f1eecfa1e55",
    "to": "860910b966179443b92863331fcaa5473a2ed415",
    "changed": true
+  },
+  {
+   "run": 225,
+   "after": 23,
+   "from": "860910b966179443b92863331fcaa5473a2ed415",
+   "to": "b939310ddc1847582cc33d766497e10b4377aad5",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2555,6 +3017,15 @@
    "from": "29de87092fee619e54d03216f6492b0966137d05",
    "to": "29de87092fee619e54d03216f6492b0966137d05",
    "changed": false
+  },
+  {
+   "id": "D76",
+   "run": null,
+   "verdict": "fixed",
+   "after": 23,
+   "from": "b939310ddc1847582cc33d766497e10b4377aad5",
+   "to": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "changed": false
   }
  ],
  "drifts": [
@@ -2563,6 +3034,12 @@
    "from": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
    "to": "cd54b72134d9f7b83b03f6e16cfa8f1eecfa1e55",
    "kept": 0.983
+  },
+  {
+   "after": 23,
+   "from": "b068cff074f5055012087758d8030dd1b4d96a07",
+   "to": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+   "kept": 1
   }
  ]
 }

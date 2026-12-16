@@ -17,17 +17,29 @@ import { Gesture, type GestureOptions, type GestureState } from '../gesture.js';
  */
 export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureState<T>] {
   const latest = useRef(options);
-  const mounted = useRef(true);
+  const mounted = useRef(false);
   useInsertionEffect(() => {
     latest.current = options;
   }, [options]);
+  // Suspense disconnects layout effects while preserving the mounted
+  // subtree. Its descendants can start a fresh gesture as they reappear.
+  useInsertionEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [gesture] = useState(
     () =>
       new Gesture<T>({
         get name() {
           return latest.current.name;
         },
-        refuse: () => (mounted.current ? (latest.current.refuse?.() ?? null) : 'unmounted'),
+        refuse: () => {
+          if (!mounted.current) return 'unmounted';
+          const refusal = latest.current.refuse?.() ?? null;
+          return mounted.current ? refusal : 'unmounted';
+        },
         permits: (target) => latest.current.permits?.(target) ?? true,
         commit: (target) => latest.current.commit(target),
         undo: {
@@ -47,12 +59,11 @@ export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureS
   const subscribe = useCallback((fn: () => void) => gesture.subscribe(fn), [gesture]);
   const read = useCallback(() => gesture.state(), [gesture]);
   const state = useSyncExternalStore(subscribe, read, read);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
+  useLayoutEffect(
+    () => () => {
       gesture.cancel('unmount');
-    };
-  }, [gesture]);
+    },
+    [gesture],
+  );
   return [gesture, state];
 }

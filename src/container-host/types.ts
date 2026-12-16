@@ -37,7 +37,10 @@ export interface ContainerLayout {
   /**
    * Placements that stay in view while the container scrolls, with the inset
    * each holds from the visible edge. Absent unless the strategy emitted some.
-   * A binding shows a listed child at `stuckRect(placement, inset, scroll)`.
+   * A binding shows a listed child at
+   * `stuckRect(placement, inset, toLayoutScroll(layout.scroll, layout.view), layout.viewport)`.
+   * The scroll conversion puts the offset in layout pixels. The viewport
+   * lets panes stick to the trailing edge.
    */
   sticky?: Map<NodeId, StickyInset>;
   /**

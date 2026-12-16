@@ -520,7 +520,7 @@ export class Store {
     container.setAllowsPinning(this.#c, id, allows, opts);
   }
 
-  setPinned(id: NodeId, at?: number, opts?: MutateOptions): void {
+  setPinned(id: NodeId, at?: number, opts?: pins.PinOptions): void {
     pins.setPinned(this.#c, id, at, opts);
   }
 

@@ -41,6 +41,22 @@ export function getAncestors(nodes: ReadonlyMap<NodeId, Node>, id: NodeId): read
   return chain;
 }
 
+/** A nested rehome can target a pane whose top-level branch will itself move
+ * out of the enclosing removal. */
+export function rehomeKeepsTarget(
+  nodes: ReadonlyMap<NodeId, Node>,
+  parent: NodeId,
+  target: NodeId,
+  rehome: NodeId | undefined,
+  removed: ReadonlySet<NodeId>,
+): boolean {
+  const chain = getAncestors(nodes, target);
+  const index = chain.findIndex(({ id }) => id === parent);
+  if (index < 0) return true;
+  const branch = chain[index + 1];
+  return rehome !== undefined && branch !== undefined && !removed.has(branch.id);
+}
+
 export function getContainerView(
   nodes: ReadonlyMap<NodeId, Node>,
   id: NodeId,

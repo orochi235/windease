@@ -38,7 +38,7 @@ function host(store: Store): ContainerHost {
 }
 
 describe('ContainerHost content sizing', () => {
-  it('observes chrome decoration through its border box', () => {
+  it('observes chrome decoration through both of its sizing boxes', () => {
     const observe = vi.fn();
     vi.stubGlobal(
       'ResizeObserver',
@@ -53,7 +53,11 @@ describe('ContainerHost content sizing', () => {
       const content = {} as Element;
       const chrome = { ownerDocument: { defaultView: null } } as unknown as Element;
       h.observeNatural(P1, content, chrome);
-      expect(observe.mock.calls).toEqual([[chrome, { box: 'border-box' }], [content]]);
+      expect(observe.mock.calls).toEqual([
+        [chrome, { box: 'border-box' }],
+        [chrome, { box: 'content-box' }],
+        [content],
+      ]);
     } finally {
       h.destroy();
       vi.unstubAllGlobals();
@@ -122,6 +126,200 @@ describe('ContainerHost content sizing', () => {
       unwrapped = 240;
       changed?.();
       expect(h.naturalSize(P1)).toEqual({ w: 240, h: 40 });
+    } finally {
+      h.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('accounts for responsive chrome padding reported only by its content box', () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const h = host(build());
+    let padding = 10;
+    try {
+      const content = {} as Element;
+      const chrome = {
+        ownerDocument: {
+          defaultView: { getComputedStyle: () => ({ paddingLeft: `${padding}px` }) },
+        },
+      } as unknown as Element;
+      h.observeNatural(P1, content, chrome);
+      callbacks[0]?.(
+        [{ target: content, contentRect: { width: 100, height: 40 } } as ResizeObserverEntry],
+        {} as never,
+      );
+      expect(h.naturalSize(P1)?.w).toBe(110);
+
+      padding = 30;
+      callbacks[2]?.([], {} as never);
+      expect(h.naturalSize(P1)?.w).toBe(130);
+    } finally {
+      h.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('uses the latest binding when clearing a measure synchronously replaces it', () => {
+    const observe = vi.fn();
+    const unobserve = vi.fn();
+    let report: ResizeObserverCallback | undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          report = callback;
+        }
+        observe = observe;
+        unobserve = unobserve;
+        disconnect() {}
+      },
+    );
+    const h = host(build());
+    try {
+      const first = {} as Element;
+      const second = {} as Element;
+      const latest = {} as Element;
+      h.observeNatural(P1, first);
+      report?.(
+        [{ target: first, contentRect: { width: 100, height: 40 } } as ResizeObserverEntry],
+        {} as never,
+      );
+      h.layout();
+      let removeLatest: (() => void) | undefined;
+      h.subscribe(() => {
+        if (!removeLatest) removeLatest = h.observeNatural(P1, latest);
+      });
+      h.observeNatural(P1, second);
+
+      expect(observe.mock.calls).toEqual([[first], [latest]]);
+      removeLatest?.();
+      expect(unobserve.mock.calls).toEqual([[first], [latest]]);
+    } finally {
+      h.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('does not install a measurement after synchronous destruction during rebinding', () => {
+    const observe = vi.fn();
+    let report: ResizeObserverCallback | undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          report = callback;
+        }
+        observe = observe;
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const h = host(build());
+    try {
+      const first = {} as Element;
+      h.observeNatural(P1, first);
+      report?.(
+        [{ target: first, contentRect: { width: 100, height: 40 } } as ResizeObserverEntry],
+        {} as never,
+      );
+      h.layout();
+      h.subscribe(() => h.destroy());
+
+      expect(() => h.observeNatural(P1, {} as Element)).not.toThrow();
+      expect(observe.mock.calls).toEqual([[first]]);
+    } finally {
+      h.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('holds the original measurement until a returned size is explicitly set', () => {
+    const h = host(build());
+    h.setNaturalSize(P1, { w: 200, h: 120 });
+    const measured = h.naturalSize(P1)!;
+    expect(h.layout().placements.get(P1)?.h).toBe(120);
+    measured.h = 140;
+
+    expect(h.naturalSize(P1)?.h).toBe(120);
+    h.setNaturalSize(P1, measured);
+    expect(h.layout().placements.get(P1)?.h).toBe(140);
+    h.destroy();
+  });
+
+  it('overrides logical inline width and reports content-box width after intrinsic load events', () => {
+    let report: ResizeObserverCallback | undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          report = callback;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const h = host(build());
+    const fonts = new EventTarget();
+    const declarations = new Map([
+      ['width', { value: '100px', priority: 'important' }],
+      ['inline-size', { value: '180px', priority: 'important' }],
+    ]);
+    const style = {
+      getPropertyValue: (key: string) => declarations.get(key)?.value ?? '',
+      getPropertyPriority: (key: string) => declarations.get(key)?.priority ?? '',
+      setProperty: (key: string, value: string, priority: string) => {
+        declarations.set(key, { value, priority });
+      },
+    };
+    let width = 120;
+    const content = Object.assign(new EventTarget(), {
+      style,
+      ownerDocument: {
+        fonts,
+        defaultView: {
+          getComputedStyle: () => ({
+            writingMode: 'horizontal-tb',
+            boxSizing: 'border-box',
+            paddingLeft: '10px',
+            paddingRight: '10px',
+            width:
+              declarations.get('inline-size')?.value === 'max-content' ? `${width}px` : '180px',
+          }),
+        },
+      },
+    }) as unknown as Element;
+    try {
+      const release = h.observeNatural(P1, content, undefined, { width: 'max-content' });
+      report?.(
+        [{ target: content, contentRect: { width: 80, height: 40 } } as ResizeObserverEntry],
+        {} as never,
+      );
+      expect(h.naturalSize(P1)).toEqual({ w: 100, h: 40 });
+      expect(declarations.get('inline-size')).toEqual({ value: '180px', priority: 'important' });
+
+      width = 145;
+      fonts.dispatchEvent(new Event('loadingdone'));
+      expect(h.naturalSize(P1)?.w).toBe(125);
+
+      width = 170;
+      content.dispatchEvent(new Event('load'));
+      expect(h.naturalSize(P1)?.w).toBe(150);
+      release();
+      fonts.dispatchEvent(new Event('loadingdone'));
+      content.dispatchEvent(new Event('load'));
+      expect(h.naturalSize(P1)).toBeUndefined();
     } finally {
       h.destroy();
       vi.unstubAllGlobals();

@@ -70,12 +70,18 @@ export function updateContainerConfig(
   stageContainerConfig(c, id, patch, opts)?.();
 }
 
+/** Record the automatic fallback without superseding an arrival or explicit selection. */
+export function selectStackFallback(c: StoreCore, id: NodeId, patch: unknown): void {
+  stageContainerConfig(c, id, patch, { force: true }, false)?.();
+}
+
 /** Install config before announcing a structural operation that depends on it. */
 function stageContainerConfig(
   c: StoreCore,
   id: NodeId,
   patch: unknown,
   opts?: MutateOptions,
+  supersedesArrival = true,
 ): (() => void) | undefined {
   assertUnlocked(c, id, 'arrange', 'updateContainerConfig', opts);
   const node = requireNode(c, id);
@@ -108,7 +114,7 @@ function stageContainerConfig(
   const activeNext = effectiveStack(c.store, node, next)?.options ?? next;
   if (isRecord(activePatch) && 'activeId' in activePatch) {
     c.populating.delete(id);
-    activeSelectionWrites.set(node.lifecycle, {});
+    if (supersedesArrival) activeSelectionWrites.set(node.lifecycle, {});
   }
   // Hosts may recompute config without changing its value.
   if (sameConfig(next, from)) return undefined;
@@ -196,6 +202,35 @@ export function stageArrival(
   return () => {
     report?.();
     trace('store', `show: ${id} in ${parentId} (dropped)`);
+  };
+}
+
+export function stageRegistrationArrival(
+  c: StoreCore,
+  parentId: NodeId,
+  id: NodeId,
+): (() => void) | undefined {
+  const lifecycle = c.nodes.get(id)?.lifecycle;
+  const parent = c.nodes.get(parentId);
+  const initialStack = parent && effectiveStack(c.store, parent);
+  const previous = configKey(initialStack?.options ?? parent?.container?.config, 'activeId');
+  const report = stageArrival(c, parentId, id, 'registered');
+  if (!report || lifecycle?.state !== 'mounted') return report;
+  const keepsSelection = captureArrivalSelection(c, parentId);
+  return () => {
+    const child = c.nodes.get(id);
+    if (child?.lifecycle === lifecycle && lifecycle.state !== 'destroyed') {
+      report();
+      return;
+    }
+    if (keepsSelection()) {
+      const liveParent = c.nodes.get(parentId);
+      const stack = liveParent && effectiveStack(c.store, liveParent);
+      if (configKey(stack?.options ?? liveParent?.container?.config, 'activeId') === id) {
+        const patch = { activeId: previous };
+        selectStackFallback(c, parentId, stack?.patch(patch) ?? patch);
+      }
+    }
   };
 }
 

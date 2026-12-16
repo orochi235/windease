@@ -234,7 +234,37 @@ function hasValidValue(config: unknown, spec: ConfigSpec, key: string): boolean 
   return typeof value === field && (typeof value !== 'number' || Number.isFinite(value));
 }
 
-const flatInnerFields = new WeakMap<ConfigSpec, { name: string; spec: ConfigSpec }>();
+interface FlatFields {
+  name: string;
+  spec: ConfigSpec;
+}
+
+const flatInnerFields = new WeakMap<ConfigSpec, FlatFields[]>();
+const flatConflictScopes = new WeakMap<ConfigConflict, string[]>();
+
+/** A conflict inherited from a flat wrapper only applies without its inner bag. */
+export function flatConfigConflict(conflict: ConfigConflict): ConfigConflict {
+  const copy = { ...conflict };
+  flatConflictScopes.set(copy, []);
+  return copy;
+}
+
+export function inheritFlatConflictScope(from: ConfigConflict, to: ConfigConflict): ConfigConflict {
+  const scope = flatConflictScopes.get(from);
+  if (scope) flatConflictScopes.set(to, ['inner', ...scope]);
+  return to;
+}
+
+function appliesInBag(conflict: ConfigConflict, config: Record<string, unknown>): boolean {
+  const scope = flatConflictScopes.get(conflict);
+  if (!scope) return true;
+  let bag: unknown = config;
+  for (const key of scope) {
+    if (!isOptionBag(bag)) return false;
+    bag = bag[key];
+  }
+  return isOptionBag(bag) && !isOptionBag(bag.inner);
+}
 
 /** Flat composite options can reach two schemas at the same key. */
 export function registerSharedFlatFields(
@@ -245,9 +275,10 @@ export function registerSharedFlatFields(
   const shared = Object.entries(inner.configSpec ?? {}).filter(
     ([key, field]) => key !== 'inner' && Object.hasOwn(own, key) && own[key] !== field,
   );
-  if (shared.length > 0) {
-    flatInnerFields.set(spec, { name: inner.name, spec: Object.fromEntries(shared) });
-  }
+  const inherited = inner.configSpec ? flatInnerFields.get(inner.configSpec) : undefined;
+  const fields = [...(inherited ?? [])];
+  if (shared.length > 0) fields.push({ name: inner.name, spec: Object.fromEntries(shared) });
+  if (fields.length > 0) flatInnerFields.set(spec, fields);
 }
 
 /** Keep the shared-field checks when a wrapper extends a config specification. */
@@ -285,13 +316,14 @@ function checkKeys(
   const known = [...Object.keys(spec), ...(top ? CONTAINER_CONFIG_KEYS : [])];
   const problems: string[] = [];
 
-  const inner = flatInnerFields.get(spec);
-  if (inner && !isOptionBag(config.inner)) {
-    for (const [name, field] of Object.entries(inner.spec)) {
-      if (config[name] === undefined || !Object.hasOwn(config, name)) continue;
-      problems.push(
-        ...checkKeys(inner.name, { [name]: config[name] }, { [name]: field }, undefined, prefix),
-      );
+  if (!isOptionBag(config.inner)) {
+    for (const inner of flatInnerFields.get(spec) ?? []) {
+      for (const [name, field] of Object.entries(inner.spec)) {
+        if (config[name] === undefined || !Object.hasOwn(config, name)) continue;
+        problems.push(
+          ...checkKeys(inner.name, { [name]: config[name] }, { [name]: field }, undefined, prefix),
+        );
+      }
     }
   }
 
@@ -411,7 +443,8 @@ function checkKeys(
     }
   }
 
-  for (const conflict of conflicts ?? []) {
+  const scopedConflicts = (conflicts ?? []).filter((conflict) => appliesInBag(conflict, config));
+  for (const conflict of scopedConflicts) {
     if (conflict.kind === 'exclusive') {
       for (const key of conflict.keys) remember(key);
       continue;
@@ -445,7 +478,7 @@ function checkKeys(
   }
   const active = (key: string) => resolved.get(key) === true;
 
-  for (const conflict of conflicts ?? []) {
+  for (const conflict of scopedConflicts) {
     if (conflict.kind === 'exclusive') {
       const clashing = [...new Set(conflict.keys)].filter(active);
       if (clashing.length > 1) {

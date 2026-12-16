@@ -1,4 +1,4 @@
-import { InvariantViolationError } from '../../errors.js';
+import { InvariantViolationError, NodeNotFoundError } from '../../errors.js';
 import { guardTransitions, observeTransitions } from '../../fsm.js';
 import type { TransitEvent } from '../../machines/transit.js';
 import type { Node, NodeId, TransitCap } from '../../node.js';
@@ -59,6 +59,21 @@ export function assertMoveSource(c: StoreCore, source: Node): void {
       { id: source.id },
     );
   }
+}
+
+export function isUnavailableMoveTarget(
+  c: StoreCore,
+  target: NodeId,
+  error: unknown,
+): error is NodeNotFoundError | InvariantViolationError {
+  const live = c.nodes.get(target);
+  if (!live) return error instanceof NodeNotFoundError && error.id === target;
+  return (
+    error instanceof InvariantViolationError &&
+    error.context.newParentId === target &&
+    ((!live.container && error.code === 'parent-not-container') ||
+      (live.lifecycle.state === 'destroyed' && error.code === 'move-destroyed-parent'))
+  );
 }
 
 export function observeTransit(c: StoreCore, id: NodeId, transit: TransitCap): () => void {

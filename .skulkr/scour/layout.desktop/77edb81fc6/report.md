@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.desktop` (8 files, 952 lines) at the 
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.23. `skulkr scour report layout.desktop` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
+Stopped: D80 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.21. `skulkr scour report layout.desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -28,6 +28,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  11 | codex  |        8 |   3 |       49 |  24 |  15 |       66.5 |   17.5 |    25.4% | $0.64 |    $0.12 |     3.8 |
 |  12 | codex  |        8 |   5 |       54 |  27 |  17 |       73.7 |   19.7 |    26.6% | $0.61 |    $0.12 |     3.3 |
 |  13 | codex  |        7 |   3 |       57 |  29 |  18 |       78.6 |   21.6 |    27.7% | $0.52 |    $0.12 |     3.1 |
+|  14 | codex  |        8 |   8 |       65 |  37 |  18 |      100.3 |   35.3 |    33.4% | $0.59 |    $0.12 |     4.1 |
+|  15 | codex  |        6 |   2 |       67 |  35 |  22 |       93.0 |   26.0 |    29.5% | $0.45 |    $0.12 |     3.4 |
+|  16 | codex  |        6 |   2 |       69 |  35 |  22 |       95.1 |   26.1 |    28.1% | $0.54 |    $0.12 |     5.2 |
+|  17 | codex  |        8 |   3 |       72 |  38 |  19 |      107.8 |   35.8 |    29.1% | $0.53 |    $0.13 |     3.7 |
+|  18 | codex  |        7 |   1 |       73 |  36 |  22 |      100.8 |   27.8 |    25.8% | $0.50 |    $0.13 |     3.0 |
 
 ## Estimates
 
@@ -36,7 +41,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        17 |       70 |       13.0 |   23.3 |    24.2% |       – |
+| codex       | Chao2     |         5 |       16 |       20.9 |    4.9 |    15.6% |       – |
+| all sources | Chao2     |        22 |       86 |       18.0 |   29.4 |    23.4% |       – |
 
 ## Defects
 
@@ -120,3 +126,19 @@ Each source's column counts the occasions that found the defect.
 | D74 | Toggling a window's depth can swap the cells of two desktop icons                                                                | src/layout/desktop/dispatch.ts:188 (dispatchDesktop)                                                   |    13 |     1 | medium   |
 | D75 | Repeated depth clicks while placement publication is throttled reuse the stale stacking direction                                | src/layout/desktop/strategy.ts:123 (desktopStrategy.dispatchAffordance)                                |    13 |     1 | medium   |
 | D76 | Resize hit areas can cover the whole title drag band, leaving no place to grab the window to move it                             | src/layout/desktop/layout.ts:148 (composeDesktop)                                                      |    13 |     1 | low      |
+| D77 | Mirroring a strip seam leaves its pointer overshoot distances reversed                                                           | src/layout/desktop/mirror.ts:70 (flipAffordance)                                                       |    14 |     4 | medium   |
+| D78 | A trailing-edge resize can move the opposite edge of a move-locked window                                                        | src/layout/desktop/dispatch.ts:141 (resizeWindow)                                                      |    14 |     4 | medium   |
+| D79 | A requested straight resize edge disappears on short or narrow windows                                                           | src/layout/desktop/resize.ts:107 (edgeRect)                                                            |    14 |     2 | low      |
+| D80 | Minimizing a window to an icon moves later move-locked windows in the cascade                                                    | src/layout/desktop/dispatch.ts:236 (dispatchDesktop)                                                   |    14 |     5 | medium   |
+| D81 | Raising a shaded window can move it even though it has a move lock                                                               | src/layout/desktop/strategy.ts:165 (hasImplicitPosition)                                               |    14 |     4 | medium   |
+| D82 | A nested desktop can show two restore buttons for one icon                                                                       | src/layout/desktop/layout.ts:117 (composeDesktop)                                                      |    14 |     2 | low      |
+| D83 | Mirroring strip seams that sit at the same position leaves their grab origin on the wrong side                                   | src/layout/desktop/mirror.ts:59 (flipAffordance)                                                       |    14 |     3 | medium   |
+| D84 | Iconifying a collapsed empty container throws away its collapse extent                                                           | src/layout/desktop/place.ts:59 (layers)                                                                |    14 |     1 | low      |
+| D85 | A pinned end window can make the depth control do nothing even though free slots exist                                           | src/layout/desktop/dispatch.ts:197 (dispatchDesktop)                                                   |    15 |     1 | low      |
+| D86 | The default resize floor can stop an edge resize from reaching an explicit maximum size                                          | src/layout/desktop/resize.ts:65 (edgeRange)                                                            |    15 |     1 | low      |
+| D87 | Toggling an ordinary window's depth can change which minimized window gets the icon slot and which falls back                    | src/layout/desktop/dispatch.ts:184 (dispatchDesktop)                                                   |    16 |     2 | medium   |
+| D88 | An icon's restore button can sit above a foreground window and take clicks meant for that window                                 | src/layout/desktop/layout.ts:125 (composeDesktop)                                                      |    16 |     1 | medium   |
+| D89 | On a bottom-origin (vertically mirrored) desktop, the seam bands of a perspective grid stay at their unmirrored rows             | src/layout/desktop/mirror.ts:62 (flipAffordance)                                                       |    17 |     1 | low      |
+| D90 | A depth toggle overwrites an explicit position that a reorder listener wrote during the toggle                                   | src/layout/desktop/dispatch.ts:220 (dispatchDesktop)                                                   |    17 |     1 | medium   |
+| D91 | In mirrored icon windows, the resize hit padding lands on the inside edge instead of the outside edge                            | src/layout/desktop/mirror.ts:57 (flipAffordance)                                                       |    17 |     2 | medium   |
+| D92 | Toggling a window's depth also swaps the positions of ordinary cascaded windows that have implicit positions                     | src/layout/desktop/dispatch.ts:58 (holdCascade)                                                        |    18 |     1 | medium   |
