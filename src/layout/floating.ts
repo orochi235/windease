@@ -149,12 +149,22 @@ export function eligibleCorners(item: LayoutItem): readonly Corner[] {
 }
 
 export function sizeOf(item: LayoutItem): Size {
-  return tearSizeOf(item) ?? item.natural ?? item.hints?.preferredSize ?? { w: 0, h: 0 };
+  const preferred = item.hints?.preferredSize;
+  const usable = (n: number | undefined): n is number =>
+    n !== undefined && Number.isFinite(n) && n > 0;
+  const w = item.natural?.w;
+  const h = item.natural?.h;
+  const tear = tearSizeOf(item);
+  return (
+    tear ?? {
+      w: usable(w) ? w : (preferred?.w ?? 0),
+      h: usable(h) ? h : (preferred?.h ?? 0),
+    }
+  );
 }
 
 function usableSize(size: Size): boolean {
-  const usable = (n: number) => Number.isFinite(n) && n > 0;
-  return usable(size.w) && usable(size.h);
+  return Number.isFinite(size.w) && size.w > 0 && Number.isFinite(size.h) && size.h > 0;
 }
 
 export function clampToContainer(at: Point, size: Size, container: Size): Point {
@@ -167,7 +177,7 @@ export function clampToContainer(at: Point, size: Size, container: Size): Point 
 /**
  * Where an item rests right now: its anchor's corner when it has one that still
  * resolves, and its free position otherwise. A pane anchor stops resolving when
- * the pane is gone, which drops the item back to where it last was. Either way
+ * the pane is gone, which drops the item back to where it was dropped. Either way
  * the result is clamped into the container, top-left edge first.
  */
 export function resolveOrigin(
@@ -180,7 +190,7 @@ export function resolveOrigin(
   if (place.anchor === null) return clampToContainer(place, size, container);
   const within =
     place.anchorTo === undefined ? containerTarget(container).rect : panes?.get(place.anchorTo);
-  if (!within) return clampToContainer(place, size, container);
+  if (!within) return clampToContainer(place.anchoredAt ?? place, size, container);
   return clampToContainer(cornerOrigin(place.anchor, size, within, inset), size, container);
 }
 
@@ -198,9 +208,13 @@ export function rectOf(
   const filled = fill && place.fill !== undefined ? panes?.get(place.fill) : undefined;
   if (filled) return { x: filled.x, y: filled.y, z: FLOATING_Z, w: filled.w, h: filled.h };
   const size = sizeOf(item);
-  const origin = fill
-    ? clampToContainer(place, size, container)
-    : resolveOrigin(place, size, container, inset, panes);
+  // The seed has a corner and has never acquired free coordinates.
+  const seeded =
+    place.anchor !== null && place.anchoredAt === undefined && place.x === 0 && place.y === 0;
+  const origin =
+    !fill || seeded
+      ? resolveOrigin(place, size, container, inset, panes)
+      : clampToContainer(place, size, container);
   return { x: origin.x, y: origin.y, z: FLOATING_Z, w: size.w, h: size.h };
 }
 
@@ -259,8 +273,14 @@ function dragFill(
       });
     }
   } else if (filled) {
-    fillNudge = { x: (place.fillNudge?.x ?? 0) + dx, y: (place.fillNudge?.y ?? 0) + dy };
-    hit = { x: shown.x + shown.w / 2 + fillNudge.x, y: shown.y + shown.h / 2 + fillNudge.y };
+    const center = { x: shown.x + shown.w / 2, y: shown.y + shown.h / 2 };
+    const inside = (position: number, extent: number) =>
+      Math.max(0, Math.min(position, extent - Number.EPSILON * Math.max(1, extent)));
+    hit = {
+      x: inside(center.x + (place.fillNudge?.x ?? 0) + dx, ctx.container.w),
+      y: inside(center.y + (place.fillNudge?.y ?? 0) + dy, ctx.container.h),
+    };
+    fillNudge = { x: hit.x - center.x, y: hit.y - center.y };
     free = { x: hit.x - size.w / 2, y: hit.y - size.h / 2 };
   } else {
     free = { x: shown.x + dx, y: shown.y + dy };
@@ -381,6 +401,14 @@ export function floatingStrategy<TInner>(
     const floating = items.filter(floats);
     const tiled = items.filter((i) => !floats(i));
     const ownPreview = preview && floating.some((item) => item.id === preview.insertId);
+    let tiledPreview = ownPreview ? undefined : preview;
+    if (tiledPreview?.insertIndex !== undefined) {
+      const { insertId, insertIndex } = tiledPreview;
+      const landed = tiled.findIndex((item) => item.id === insertId);
+      const index =
+        landed >= 0 ? landed : items.slice(0, insertIndex).filter((item) => !floats(item)).length;
+      tiledPreview = { ...tiledPreview, insertIndex: index };
+    }
     const localHidden =
       hidden && innerHidden(hidden, items, tiled, (item) => item.placement?.floating !== true);
 
@@ -390,7 +418,7 @@ export function floatingStrategy<TInner>(
       state: state.inner as TInner,
       options: innerConfig(options, true),
       ...(pointer ? { pointer } : {}),
-      ...(preview && !ownPreview ? { preview } : {}),
+      ...(tiledPreview ? { preview: tiledPreview } : {}),
       ...(localHidden?.length ? { hidden: localHidden } : {}),
     };
     const result: LayoutResult<string> = inner
@@ -499,15 +527,11 @@ export function floatingStrategy<TInner>(
     ...forwardPreview(inner, compose, initialState),
 
     ...fwd,
-    ...(fwd.canAccept
-      ? {
-          canAccept: (items, options, context) => {
-            const source = items.find((item) => item.id === context?.sourceId);
-            if (source && floats(source)) return usableSize(sizeOf(source));
-            return fwd.canAccept!(items, options, context);
-          },
-        }
-      : {}),
+    canAccept(items, options, context) {
+      const source = items.find((item) => item.id === context?.sourceId);
+      if (source && floats(source)) return usableSize(sizeOf(source));
+      return fwd.canAccept?.(items, options, context) ?? true;
+    },
     ...(fwd.land
       ? {
           land: (context) => {

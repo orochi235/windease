@@ -335,8 +335,19 @@ describe('floatingStrategy delegation', () => {
     expect(s.canAccept?.([pane, { id: 'third' }, { id: 'fourth' }], {})).toBe(false);
   });
 
-  it('leaves canAccept off when nothing is wrapped, which the host reads as accept-all', () => {
-    expect(floatingStrategy().canAccept).toBeUndefined();
+  it('applies float admission with or without a tiler admission hook', () => {
+    const withoutAcceptance = { name: 'unbounded', layout: inner.layout };
+    for (const strategy of [
+      floatingStrategy(),
+      floatingStrategy(inner),
+      floatingStrategy(withoutAcceptance),
+    ]) {
+      const unsized = { id: 'incoming', placement: { floating: true } };
+      const options = {};
+      const context = { sourceId: 'incoming' };
+      expect(strategy.canAccept?.([unsized], options, context)).toBe(false);
+      expect(strategy.canAccept?.([{ ...unsized, natural: size }], options, context)).toBe(true);
+    }
   });
 
   it('lets the inner strategy answer navigation', () => {
