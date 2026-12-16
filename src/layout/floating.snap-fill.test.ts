@@ -82,7 +82,7 @@ describe("floating snap: 'fill'", () => {
 
   it('uses the default corner before a new float fills its first pane', () => {
     const options = { ...fill, defaultAnchor: 'bottom-right' };
-    const result = layout(s.initialState(items, options), options);
+    const result = s.layout({ items, container, state: s.initialState(items, options), options });
     expect(result.placements.get('win')).toMatchObject({ x: 288, y: 208 });
   });
 
