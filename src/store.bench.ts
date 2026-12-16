@@ -34,19 +34,28 @@ function build(): Store {
   return store;
 }
 
+/** vitest's table leaves the median out, and that is what a change is judged by. */
+function median(name: string, ms: number): void {
+  console.log(`median ${name}: ${(ms * 1000).toFixed(2)} µs`);
+}
+
 test('setMeta', async ({ bench }) => {
   const store = build();
   let n = 0;
-  await bench('setMeta', () => store.setMeta(panel(5, 50), { title: `${n++}` })).run();
+  const result = await bench('setMeta', () =>
+    store.setMeta(panel(5, 50), { title: `${n++}` }),
+  ).run();
+  median('setMeta', result.latency.p50);
 });
 
 test('moveNode between two parents', async ({ bench }) => {
   const store = build();
   let away = false;
-  await bench('moveNode', () => {
+  const result = await bench('moveNode', () => {
     away = !away;
     store.moveNode(panel(5, 50), zone(away ? 6 : 5), 50);
   }).run();
+  median('moveNode', result.latency.p50);
 });
 
 test('tick with 50 turns running', async ({ bench }) => {
@@ -55,10 +64,11 @@ test('tick with 50 turns running', async ({ bench }) => {
   for (let p = 0; p < 50; p++) store.turnTo(panel(5, p), 360, { ms: 1e9, ease: (t) => t });
   let now = 0;
   store.tick(now);
-  await bench('tick', () => {
+  const result = await bench('tick', () => {
     now += 16;
     store.tick(now);
   }).run();
+  median('tick', result.latency.p50);
 });
 
 test('a seam drag through a host', async ({ bench }) => {
@@ -67,10 +77,11 @@ test('a seam drag through a host', async ({ bench }) => {
   host.setViewport({ w: 20_000, h: 400 });
   const seam = host.layout().affordances[0]!;
   let dx = 1;
-  await bench('seam drag', () => {
+  const result = await bench('seam drag', () => {
     dx = -dx;
     host.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dx } });
     host.layout();
   }).run();
+  median('seam drag', result.latency.p50);
   host.destroy();
 });
