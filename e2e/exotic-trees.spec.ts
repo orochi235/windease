@@ -152,6 +152,20 @@ test.describe('exotic trees', () => {
       .toBeLessThanOrEqual(1);
   });
 
+  test('the selected tab also names its panel when the content is a split group', async ({
+    page,
+  }) => {
+    await openStory(page, SWAY);
+    const strip = page
+      .getByRole('tablist')
+      .filter({ has: page.getByRole('tab', { name: 'Firefox', exact: true }) });
+    const groupTab = strip.getByRole('tab').last();
+    await groupTab.click();
+    const panel = page.getByRole('tabpanel').filter({ has: page.getByTestId('xt-pane-DevTools') });
+    await expect(panel).toHaveAttribute('id', (await groupTab.getAttribute('aria-controls'))!);
+    await expect(panel).toHaveAttribute('aria-labelledby', (await groupTab.getAttribute('id'))!);
+  });
+
   test('a shared pane from a horizontal split fills a tabbed container', async ({ page }) => {
     await openStory(page, SWAY);
     const tabs = await settledBox(group(page, 'tabbed-0-2'));

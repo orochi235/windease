@@ -121,23 +121,24 @@ function TabStrip({
   );
 }
 
-function TreePane({ node }: { node: Node }) {
+function useTabPanel(node: Node) {
   const store = useStore();
   const parent = node.membership ? store.getNode(node.membership.parentId) : undefined;
-  const inStack = parent?.container?.strategyId === 'stack';
+  return parent?.container?.strategyId === 'stack'
+    ? {
+        role: 'tabpanel',
+        id: `xt-panel-${node.id}`,
+        'aria-labelledby': `xt-tab-${node.id}`,
+        tabIndex: 0,
+      }
+    : {};
+}
+
+function TreePane({ node }: { node: Node }) {
+  const panel = useTabPanel(node);
   const share = shareLabel(node.membership?.placement?.share);
   return (
-    <div
-      className={withMetaClass('xt-pane', node)}
-      {...(inStack
-        ? {
-            role: 'tabpanel',
-            id: `xt-panel-${node.id}`,
-            'aria-labelledby': `xt-tab-${node.id}`,
-            tabIndex: 0,
-          }
-        : {})}
-    >
+    <div className={withMetaClass('xt-pane', node)} {...panel}>
       <header className="xt-pane__title" data-testid={`xt-pane-${node.id}`} data-windease-handle>
         {String(node.meta?.title ?? node.id)}
       </header>
@@ -148,13 +149,26 @@ function TreePane({ node }: { node: Node }) {
   );
 }
 
-function StackFrame({ node }: { node: Node }) {
+function TreeGroup({ node }: { node: Node }) {
+  const panel = useTabPanel(node);
   const [tabHost, setTabHost] = useState<HTMLDivElement | null>(null);
   const cfg = node.container?.config as
     | { tabs?: string; headerSize?: number; tabSize?: number }
     | undefined;
+  if (node.container?.strategyId !== 'stack') {
+    const axis = (node.container?.config as { axis?: string } | undefined)?.axis ?? 'x';
+    return (
+      <div
+        className={withMetaClass(`xt-split xt-split--${axis}`, node)}
+        data-testid={`xt-group-${node.id}`}
+        {...panel}
+      >
+        <Container parentId={node.id} chrome={chrome} affordances className="xt-fill" />
+      </div>
+    );
+  }
   return (
-    <div className={withMetaClass('xt-stack', node)} data-testid={`xt-group-${node.id}`}>
+    <div className={withMetaClass('xt-stack', node)} data-testid={`xt-group-${node.id}`} {...panel}>
       <div ref={setTabHost} />
       <Container
         parentId={node.id}
@@ -179,18 +193,7 @@ function StackFrame({ node }: { node: Node }) {
 }
 
 const chrome: ChromeMap = {
-  group: ({ node }) => {
-    if (node.container?.strategyId === 'stack') return <StackFrame node={node} />;
-    const axis = (node.container?.config as { axis?: string } | undefined)?.axis ?? 'x';
-    return (
-      <div
-        className={withMetaClass(`xt-split xt-split--${axis}`, node)}
-        data-testid={`xt-group-${node.id}`}
-      >
-        <Container parentId={node.id} chrome={chrome} affordances className="xt-fill" />
-      </div>
-    );
-  },
+  group: ({ node }) => <TreeGroup node={node} />,
   panel: ({ node }) => <TreePane node={node} />,
 };
 
