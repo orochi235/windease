@@ -5,7 +5,7 @@ For the next session in this repo. Branch: `main`; 3.0.0 waits on `transactions`
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
-## Store transactions: built and green, the merge waits on Mike (2026-12-16)
+## Store transactions: built and green, finish 3.0.0 and merge (2026-12-16)
 
 Mike, 2026-12-15 evening: "can we look through the list of windease defects and see if patterns emerge that suggest we
 should change how we architect things in some way?", then "ok, let's start implementing those fixes", "ok, write up the
@@ -17,16 +17,23 @@ areas off.
 **Tasks 4–11 are done** on the branch `transactions` (worktree `.worktrees/transactions`), except turning the scour areas
 back on and cutting 3.0.0. `onto test` passed there on the last commit.
 
-**Waiting on Mike:**
+**Mike, 2026-12-16, on what was open:** "fold into 3.0. drop the deprecated stuff. you decide on 3. pick whatever is
+cleanest". So, on the branch, in order:
 
-1. **When to merge.** The branch is 3.0.0, and `main` still holds the unpublished 2.6.0 cut. Publish 2.6.0 first, or
-   skip it and fold it into 3.0.0.
-2. **What else 3.0.0 carries.** The code marks other things for removal then: the `join` aliases in
-   `src/layout/seam-bury.ts`, and `LayoutItem.meta` (TODO "API vocabulary"). None is done.
-3. **Whether `focusNode` should refuse a hidden pane** (TODO). It accepts one today, and a blur listener can now use that
-   to leave focus on the pane being hidden, which a guard used to stop.
+1. **Fold 2.6.0 into 3.0.0.** 2.6.0 is never published. Its CHANGELOG section and the README's "2.6.0 — …" and "Next
+   release" breaking-change sections become 3.0.0's.
+2. **Drop everything deprecated.** `grep -rn "@deprecated\|removed in 3.0" src` lists it: the `join` names in
+   `src/layout/seam-bury.ts`, `chooseSuccessor` / `resolveNavigation` in `src/throttle/policy.ts`, and the rest.
+   `LayoutItem.meta` then carries `node.meta`, and `placementOf` loses its `meta` fallback (TODO "API vocabulary"). Update
+   the guide, stories and README, which still use some old names, and give each removal a migration line.
+3. **`focusNode` refuses a hidden pane** (Claude's call, as asked): nothing happens when the pane or any ancestor is
+   `hidden`, as for a destroyed one. `takesFocus` in `src/store/focus/focus.ts` is the place. A pane only `mounted` still
+   takes focus. Check the raw `focus.send('focus')` path (`adoptFocus`) and a snapshot that names a hidden pane as
+   focused. The test "hands focus on from a hidden %s before a blur listener takes it back" then asserts focus stays on
+   the successor. Retire the TODO entry.
+4. `onto test`, merge to `main`, then `$S tier <area> on` for the store, split, tear and dnd areas.
 
-After the merge: `$S tier <area> on` for the areas turned off, not before, or skulkr audits the old code.
+Mike settled what 3.0.0 holds, not when it ships: **ask before tagging or publishing.**
 
 How it was checked, beyond the suite:
 
@@ -64,6 +71,8 @@ the areas are back on and have delved the merged code.
 it from a session. It fails on every check, so it opens nothing.
 
 ## 2.6.0 is cut but not published (2026-12-14)
+
+**Superseded 2026-12-16:** Mike folded it into 3.0.0 (above). Don't release it.
 
 Mike, 2026-12-14 ~12:45: "let's push and release. minor bump at most"; then, after the first release run hit a
 build error: "i'm gonna do some more passes anyway" and "so fix but don't release if it hasn't yet".
