@@ -36,7 +36,8 @@ function isOpenPane(
   rect: PlacedRect | null,
   projectionAlreadyChecked = false,
 ): boolean {
-  if (geometry.isPlaced?.(id) === false) return false;
+  const placed = geometry.isPlaced?.(id);
+  if (placed === false) return false;
   const collapsed = geometry.isCollapsed?.(id) ?? rect?.collapsed;
   const parent = store.getParent(id);
   if (parent?.hints?.render === 'flow') return collapsed !== true;
@@ -56,7 +57,7 @@ function isOpenPane(
     if (resting !== null && held.extent > resting.extent) return true;
   }
   if (collapsed === true) return false;
-  if (held === null && (rect || geometry.isPlaced?.(id) === true)) return true;
+  if (held === null && (rect || placed === true)) return true;
   if (held && !rect) return false;
   // Unbound hosts can still report that measured grid tracks are shared.
   const fallback =

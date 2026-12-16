@@ -294,8 +294,8 @@ export function shownChildren(
       [...result.placements]
         .filter(
           ([id, r]) =>
-            (!shown || shown.has(id as NodeId)) &&
-            !r.collapsed &&
+            (!shown || shown.has(id as NodeId) || openedByDrag.has(id as NodeId)) &&
+            (!r.collapsed || openedByDrag.has(id as NodeId)) &&
             r.w >= MIN_NAVIGABLE_PX &&
             r.h >= MIN_NAVIGABLE_PX,
         )

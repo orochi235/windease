@@ -1,5 +1,5 @@
 import type { CollapseDrag } from '../collapse.js';
-import type { PlacedRect, Rect } from '../layout-types.js';
+import type { PlacedRect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 
 /** Where a node sits, in one coordinate space shared by the whole tree. The
