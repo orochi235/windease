@@ -41,8 +41,11 @@ export function getAncestors(nodes: ReadonlyMap<NodeId, Node>, id: NodeId): read
   return chain;
 }
 
-export function getContainerView(c: StoreCore, id: NodeId): ContainerView | null {
-  const cap = c.nodes.get(id)?.container;
+export function getContainerView(
+  nodes: ReadonlyMap<NodeId, Node>,
+  id: NodeId,
+): ContainerView | null {
+  const cap = nodes.get(id)?.container;
   if (!cap) return null;
   return {
     childOrder: cap.childOrder,

@@ -16,6 +16,8 @@ section below.
 - Store tree lookups (`getRoot`, `getAncestors`, `getParent`, and `getChildren`)
   read the published tree. Use the corresponding `*Truth` methods when a
   mutation needs topology that may still be pending publication.
+- `Store.getContainerView` uses the published tree. Use
+  `Store.getContainerViewTruth` for current settings and order inside mutations.
 
 - CSS-flow Zones keep a placement wrapper around every declarative pane so
   switching to a strategy preserves mounted content. Replace direct-child

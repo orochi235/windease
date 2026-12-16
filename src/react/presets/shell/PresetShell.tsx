@@ -211,7 +211,7 @@ export function PresetShell({
     membershipPins: ReadonlyMap<NodeId, number | null>;
   } | null>(null);
   useLayoutEffect(() => {
-    const view = store.getContainerView(id);
+    const view = store.getContainerViewTruth(id);
     if (!view) {
       appliedSort.current = null;
       return;

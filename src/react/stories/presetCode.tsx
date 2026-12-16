@@ -124,7 +124,7 @@ export function presetJsx(preset: Preset, shown = SHOWN_CHILDREN): string {
       ) {
         resolved ??= presetToStore(preset);
         const byId = new Map(children.map((child) => [child.id, child]));
-        const order = resolved.getContainerView(asNodeId(node.id))?.childOrder ?? [];
+        const order = resolved.getContainerViewTruth(asNodeId(node.id))?.childOrder ?? [];
         ordered = order.map((id) => byId.get(id)!);
       }
       const last = ordered.length - 1;
