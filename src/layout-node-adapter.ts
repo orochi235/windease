@@ -1,4 +1,4 @@
-import { type CollapseDrag, resolveCollapse } from './collapse.js';
+import { type CollapseDrag, collapseProjection, resolveCollapse } from './collapse.js';
 import { settleInsertOrder } from './dnd/controlledOrder.js';
 import { orderIndexOfVisibleSeam } from './dnd/seamIndex.js';
 import { splitDropWrap, splitWrapperHints } from './dnd/structuralDrop.js';
@@ -271,6 +271,37 @@ function projectDropChildren(
     ontoId !== undefined && byId.has(ontoId)
       ? projectWrappedOrder(original, ontoId, removed, departureFirst, pinOf)
       : original.filter((id) => !removed.has(id));
+  const parent = store.getNode(parentId);
+  const source = ontoId === undefined ? store.getNodeTruth(sourceId) : undefined;
+  const pinForDestination = (id: NodeId) =>
+    parent?.container?.allowsPinning === false ? null : pinOf(id);
+  const childOrder =
+    ontoId === undefined
+      ? settleInsertOrder(
+          projectedInsertOrder(children, preview, pinForDestination, removed),
+          sourceId,
+          removed,
+          pinForDestination,
+        )
+      : order;
+  const projectedParent = parent?.container
+    ? { ...parent, container: { ...parent.container, childOrder } }
+    : undefined;
+  const projectedSource = source?.membership
+    ? { ...source, membership: { ...source.membership, parentId } }
+    : undefined;
+  const collapse = collapseProjection(
+    (id) => {
+      if (id === projectedParent?.id) return projectedParent;
+      if (id === projectedSource?.id) return projectedSource;
+      return store.getNode(id);
+    },
+    removed,
+    replacement,
+    projectedParent
+      ? { parent: projectedParent, ...(projectedSource ? { child: projectedSource } : {}) }
+      : undefined,
+  );
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
   const hiddenSlots = new Map<string, NodeId>();
@@ -315,6 +346,7 @@ function projectDropChildren(
       removed,
       parentId,
       replacement,
+      collapse,
     );
     // The survivor supplies the eventual geometry. The host still renders the
     // current group until the drop is committed.
@@ -327,7 +359,7 @@ function projectDropChildren(
       ontoId !== undefined ? withLandedPin(item, pinOf(id) === null ? null : index) : item,
     );
   }
-  return { items, hidden, hiddenSlots, removed, children, replacement };
+  return { items, hidden, hiddenSlots, removed, children, replacement, collapse };
 }
 
 function projectedInsertOrder(
@@ -540,7 +572,16 @@ export function runStrategyWithOptions<TState>(
     const { insertOrder: _settled, ...request } = resolvedPreview;
     const before = items.findIndex((item) => item.id === insertId);
     if (source && before === -1 && !resolvedPreview.insertItem) {
-      const insertItem = childToLayoutItem(store, source, drag, natural, undefined, parentId);
+      const insertItem = childToLayoutItem(
+        store,
+        source,
+        drag,
+        natural,
+        undefined,
+        parentId,
+        undefined,
+        drop.collapse,
+      );
       if (insertItem.placement) delete insertItem.placement.cell;
       resolvedPreview = { ...resolvedPreview, insertItem };
     }
