@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { createNode } from '../constructors.js';
+import { asNodeId, type Node, type NodeId } from '../node.js';
+import { Store } from '../store/index.js';
+import { captureStoreState } from './store-state.js';
+
+const Z = asNodeId('z');
+const A = asNodeId('a');
+const B = asNodeId('b');
+
+function build(): Store {
+  const store = new Store();
+  store.registerNode(createNode({ kind: 'zone', id: Z, container: { strategyId: 'stack' } }));
+  for (const id of [A, B]) {
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z, focus: true }));
+    store.showNode(id);
+  }
+  return store;
+}
+
+describe('captureStoreState', () => {
+  it('matches for a store nothing has changed, and is not changed by a later write', () => {
+    const store = build();
+    const before = captureStoreState(store);
+    expect(captureStoreState(store)).toEqual(before);
+    store.setMeta(A, { title: 'later' });
+    store.setMeta(A, { title: undefined });
+    store.focusNode(A);
+    expect(captureStoreState(store)).not.toEqual(before);
+    expect(captureStoreState(build())).toEqual(before);
+  });
+
+  const changes: Record<string, (store: Store) => void> = {
+    'a meta write': (store) => store.setMeta(A, { title: 'x' }),
+    'two map entries swapped': (store) => {
+      const nodes = store.nodesTruth as Map<NodeId, Node>;
+      const a = nodes.get(A)!;
+      const b = nodes.get(B)!;
+      nodes.delete(A);
+      nodes.delete(B);
+      nodes.set(B, b);
+      nodes.set(A, a);
+    },
+    'a raw transit send': (store) => {
+      expect(store.getNodeTruth(A)!.membership!.transit.send('beginClaim')).toBe(true);
+    },
+    'a pending turn': (store) => store.turnTo(A, 90, { ms: 100 }),
+  };
+
+  it.each(Object.entries(changes))('differs after %s', (_name, change) => {
+    const store = build();
+    const before = captureStoreState(store);
+    change(store);
+    expect(captureStoreState(store)).not.toEqual(before);
+  });
+
+  it('differs once a pending turn has been ticked, though no angle moved', () => {
+    const store = build();
+    store.turnTo(A, 90, { ms: 100 });
+    const before = captureStoreState(store);
+    store.tick(0);
+    expect(captureStoreState(store)).not.toEqual(before);
+  });
+});

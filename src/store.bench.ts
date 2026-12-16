@@ -1,0 +1,76 @@
+import { test } from 'vitest';
+import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
+import { stripStrategy } from './layout/strip/index.js';
+import type { LayoutStrategy } from './layout-types.js';
+import { asNodeId, type NodeId } from './node.js';
+import { Store } from './store/index.js';
+
+const REGISTRY = new Map<string, LayoutStrategy<unknown>>([['strip', stripStrategy as never]]);
+const ZONES = 10;
+const PANELS = 99;
+const zone = (z: number): NodeId => asNodeId(`z${z}`);
+const panel = (z: number, p: number): NodeId => asNodeId(`z${z}p${p}`);
+
+/** 1,000 nodes: ten zones of 99 panels, all shown. */
+function build(): Store {
+  const store = new Store();
+  for (let z = 0; z < ZONES; z++) {
+    store.registerNode(
+      createNode({
+        kind: 'zone',
+        id: zone(z),
+        container: { strategyId: 'strip', config: { axis: 'x', resizeMode: 'neighbor' } },
+      }),
+    );
+    for (let p = 0; p < PANELS; p++) {
+      store.registerNode(
+        createNode({ kind: 'panel', id: panel(z, p), parentId: zone(z), focus: true }),
+      );
+      store.showNode(panel(z, p));
+    }
+  }
+  store.flushNow();
+  return store;
+}
+
+test('setMeta', async ({ bench }) => {
+  const store = build();
+  let n = 0;
+  await bench('setMeta', () => store.setMeta(panel(5, 50), { title: `${n++}` })).run();
+});
+
+test('moveNode between two parents', async ({ bench }) => {
+  const store = build();
+  let away = false;
+  await bench('moveNode', () => {
+    away = !away;
+    store.moveNode(panel(5, 50), zone(away ? 6 : 5), 50);
+  }).run();
+});
+
+test('tick with 50 turns running', async ({ bench }) => {
+  const store = build();
+  // Long enough that none finishes while the benchmark runs.
+  for (let p = 0; p < 50; p++) store.turnTo(panel(5, p), 360, { ms: 1e9, ease: (t) => t });
+  let now = 0;
+  store.tick(now);
+  await bench('tick', () => {
+    now += 16;
+    store.tick(now);
+  }).run();
+});
+
+test('a seam drag through a host', async ({ bench }) => {
+  const store = build();
+  const host = new ContainerHost(store, zone(5), REGISTRY);
+  host.setViewport({ w: 20_000, h: 400 });
+  const seam = host.layout().affordances[0]!;
+  let dx = 1;
+  await bench('seam drag', () => {
+    dx = -dx;
+    host.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dx } });
+    host.layout();
+  }).run();
+  host.destroy();
+});

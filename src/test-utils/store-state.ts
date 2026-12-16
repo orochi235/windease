@@ -1,0 +1,43 @@
+import type { Node } from '../node.js';
+import { serialize } from '../snapshot/index.js';
+import type { Store } from '../store/index.js';
+import { PENDING_TURN } from '../store-structure.js';
+
+/** A node with each machine replaced by the state it is in, which a machine keeps private. */
+function plainNode(node: Node): Record<string, unknown> {
+  const { lifecycle, focus, membership, ...rest } = node;
+  return {
+    ...rest,
+    lifecycle: lifecycle.state,
+    focus: focus?.state,
+    membership: membership && { ...membership, transit: membership.transit.state },
+  };
+}
+
+/**
+ * Everything a store holds, as a value two reads can be compared by. A
+ * rolled-back operation must leave it as it was; unlike `serialize`, it includes
+ * the order of the node map, machine states, pending turns, destroyed nodes and
+ * what a throttled store has published.
+ */
+export function captureStoreState(store: Store): unknown {
+  const ids = [...store.nodesTruth.keys()];
+  const turnOf = (id: Node['id']) => {
+    const turn = store[PENDING_TURN](id);
+    return turn && { ...turn };
+  };
+  return {
+    snapshot: serialize(store),
+    order: ids,
+    nodes: [...store.nodesTruth.values()].map(plainNode),
+    turns: ids.map(turnOf),
+    rootIds: [...store.rootIdsTruth],
+    focusedId: store.focusedIdTruth,
+    published: {
+      nodes: [...store.nodes.values()].map(plainNode),
+      rootIds: [...store.rootIds],
+      focusedId: store.focusedId,
+      pending: ids.map((id) => store.getPending(id)),
+    },
+  };
+}

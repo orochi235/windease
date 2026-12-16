@@ -8,6 +8,7 @@
   "exclude": [
     "**/*.test.ts",
     "**/*.test.tsx",
+    "**/*.bench.ts",
     "**/*.stories.tsx",
     "src/react/stories/**",
     "src/guide/**",

@@ -10,6 +10,7 @@ import type { SplitInput } from '../split-types.js';
 import {
   ASSERT_STRUCTURAL_CHANGE,
   ORDER_GRAFT_ROOT,
+  PENDING_TURN,
   RESTORE_REPLACEMENT_SLOT,
 } from '../store-structure.js';
 import {
@@ -265,6 +266,10 @@ export class Store {
 
   [ASSERT_STRUCTURAL_CHANGE](operation: string): void {
     assertStructuralChange(this.#c, operation);
+  }
+
+  [PENDING_TURN](id: NodeId): Readonly<turn.PendingTurn> | undefined {
+    return this.#c.turning.get(id);
   }
 
   moveNode(id: NodeId, newParentId: NodeId, at?: number, opts?: MoveOptions): void {
