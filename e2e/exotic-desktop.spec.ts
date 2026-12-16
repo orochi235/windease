@@ -312,6 +312,7 @@ test.describe('Chrome with 150 tabs', () => {
     await expect(page.getByTestId('close-chrome-tab-150')).toBeInViewport();
 
     const label = page.getByTestId('tab-chrome-tab-150');
+    await expect.poll(() => label.evaluate((el) => el.clientWidth - el.scrollWidth)).toBe(0);
     await label.focus();
     // A browser that leaves pointer-clicked buttons unfocused still has the
     // label focused as the adjacent close button handles its click.

@@ -230,6 +230,7 @@ test('repeated focus raises preserve the CSS-grid slots of flow presets', async 
     const pane = page.locator(`[data-node="${id}"]`);
     await pane.focus();
     await expect(pane).toHaveCSS('z-index', '2');
+    await expect(page.getByRole('status').filter({ hasText: id })).toHaveText(id);
     await expect.poll(() => flowZoneOrder(page)).toEqual(['first', 'second', 'third']);
   }
 });

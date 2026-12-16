@@ -38,6 +38,23 @@ test.describe("floating snap: 'fill'", () => {
       .toBe(true);
   });
 
+  test('the snapped legend button stays usable when a reference and more panes are present', async ({
+    page,
+  }) => {
+    await openStory(page, `${STORY}&arg-layer=true`);
+    await dropOnPane(page, 1);
+    const add = page.getByTestId('add-pane');
+    await add.click();
+    await expect(pane(page, 5)).toHaveText('Pane 5');
+    for (let i = 0; i < 6; i++) await add.click();
+    await expect(pane(page, 11)).toHaveText('Pane 11');
+    await expect
+      .poll(async () => sameBox(await boxOf(page.locator(LEGEND)), await boxOf(pane(page, 1))))
+      .toBe(true);
+    await page.getByTestId('legend-button').click();
+    await expect(page.getByTestId('legend-clicks')).toHaveText('1');
+  });
+
   test('dragging it off the pane frees it back to its own size', async ({ page }) => {
     await openStory(page, STORY);
     const own = await settledBox(page.locator(LEGEND));

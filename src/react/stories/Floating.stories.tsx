@@ -1,7 +1,7 @@
 export default { title: 'Floating' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useState } from 'react';
+import { type CSSProperties, useMemo, useState } from 'react';
 import {
   asNodeId,
   type Corner,
@@ -82,6 +82,7 @@ function useZoneStore(
         id: ZONE_ID,
       }),
     );
+    s.showNode(ZONE_ID);
     const registerLegend = () => {
       s.registerNode(
         createNode({
@@ -131,8 +132,7 @@ function useZoneStore(
 }
 
 function addPane(store: Store) {
-  const order = store.getContainerView(ZONE_ID)?.childOrder ?? [];
-  const n = order.filter((id) => id !== LEGEND_ID).length + 1;
+  const n = store.getChildrenTruth(ZONE_ID).filter((node) => node.kind === 'panel').length + 1;
   const id = asNodeId(`panel-${n}`);
   store.registerNode(
     createNode({ kind: 'panel', focus: true, id, parentId: ZONE_ID, meta: { title: `Pane ${n}` } }),
@@ -166,8 +166,19 @@ function FloatingZone(args: Args) {
       panel: ({ node }) => <div className="story-panel">{String(node.meta?.title ?? node.id)}</div>,
       reference: () => <div className="floating-legend floating-legend--reference">Reference</div>,
       legend: () => (
-        <div className="floating-legend">
-          <div className="floating-legend__body">
+        <div
+          className={
+            args.snap === 'fill' ? 'floating-legend floating-legend--fill' : 'floating-legend'
+          }
+        >
+          <div
+            className="floating-legend__body"
+            style={
+              args.snap === 'fill'
+                ? ({ '--legend-handle': `${handleSize}px` } as CSSProperties)
+                : undefined
+            }
+          >
             <span>
               handle <strong>{handleSize === 0 ? 'whole panel' : `${handleSize}px band`}</strong>
             </span>

@@ -191,6 +191,10 @@
   background: #1e293b;
 }
 
+.xd-tabs--tall .xd-tab:has(.xd-tab__label[aria-selected="true"]) {
+  min-width: 80px;
+}
+
 .xd-tab__label {
   flex: 1;
   min-width: 0;
