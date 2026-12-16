@@ -390,6 +390,7 @@ describe('DragController', () => {
       documentElement,
       body,
       defaultView: {
+        HTMLElement: Object,
         getComputedStyle: (element: Element) => ({
           overflow: element === documentElement ? 'hidden' : element === body ? 'auto' : 'visible',
         }),

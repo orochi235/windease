@@ -482,13 +482,25 @@ export class DragEngine {
     if (!this.active) return;
     const gesture = this.gesture;
     const offered = this.offeredTarget;
-    const live = () =>
-      this.gesture === gesture &&
-      this.active !== null &&
-      this.collapseCandidate === hover &&
-      offered !== undefined &&
-      offered === this.offeredTarget &&
-      this.dropTargets.get(hover.targetId) === offered;
+    const cursor = this.lastSample;
+    const { insertOrder: _order, ...release } = hover;
+    const live = () => {
+      if (
+        this.gesture !== gesture ||
+        this.active === null ||
+        offered === undefined ||
+        offered !== this.offeredTarget ||
+        this.dropTargets.get(hover.targetId) !== offered ||
+        this.lastSample?.x !== cursor?.x ||
+        this.lastSample?.y !== cursor?.y ||
+        !this.collapseCandidate
+      )
+        return false;
+      // A registration can refresh an unchanged offer while updating how it
+      // will commit. Explicit pointer and intent changes supersede the release.
+      const { insertOrder: _latestOrder, ...candidate } = this.collapseCandidate;
+      return sameCandidate(candidate, release);
+    };
     commitDrop(this.world, this.makers, this.active.draggingId, hover, live);
   }
 
