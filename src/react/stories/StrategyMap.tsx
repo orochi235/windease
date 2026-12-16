@@ -162,8 +162,10 @@ export function StrategyMap({
   const labels = [...containers]
     .sort((a, b) => b.depth - a.depth)
     .flatMap((box) => {
-      const text = box.label ?? '';
-      const fits = (box.rect.w * 0.92) / Math.max(text.length * 0.6, 1);
+      const full = box.label ?? '';
+      const fitsText = (text: string) => (box.rect.w * 0.92) / Math.max(text.length * 0.6, 1);
+      const text = fitsText(full) < 9 / scale ? (box.strategy ?? '') : full;
+      const fits = fitsText(text);
       const size = Math.min(14 / scale, fits);
       if (size < 9 / scale) return [];
       const halfW = (text.length * 0.6 * size) / 2;
@@ -180,7 +182,7 @@ export function StrategyMap({
         y = cy + Math.ceil(step / 2) * line * (step % 2 ? 1 : -1);
       }
       placed.push({ x0: cx - halfW, x1: cx + halfW, y0: y - line / 2, y1: y + line / 2 });
-      return [{ box, x: cx, y, size }];
+      return [{ box, text, x: cx, y, size }];
     });
   // Text and its outline can extend beyond a shallow or narrow diagram.
   const outline = 2 / scale;
@@ -219,7 +221,7 @@ export function StrategyMap({
             <title>{b.label ? `${b.id}: ${b.label}` : b.id}</title>
           </rect>
         ))}
-        {labels.map(({ box, x, y, size }) => (
+        {labels.map(({ box, text, x, y, size }) => (
           <text
             key={box.id}
             className="strategy-map__label"
@@ -231,7 +233,7 @@ export function StrategyMap({
             textAnchor="middle"
             dominantBaseline="central"
           >
-            {box.label}
+            {text}
           </text>
         ))}
       </svg>

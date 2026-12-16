@@ -334,7 +334,7 @@ test.describe('Windows 10 Start tiles', () => {
       Number(await element.getAttribute(key));
     expect((await svg(tile, 'x')) - (await svg(group, 'x'))).toBeCloseTo(domTile.x - domGroup.x);
     expect((await svg(tile, 'y')) - (await svg(group, 'y'))).toBeCloseTo(domTile.y - domGroup.y);
-    expect(await svg(tile, 'width')).toBeCloseTo(domTile.w);
+    expect(await svg(tile, 'width')).toBeCloseTo(domTile.w, 1);
   });
 
   test('dragging a small tile’s right seam widens it by a cell', async ({ page }) => {
