@@ -24,6 +24,10 @@ test.describe('strip placement.sticky', () => {
     const chat = await visibleX(page, 'chat', settledBox);
     const first = await visibleX(page, 'page-1', settledBox);
 
+    const region = page.getByRole('region', { name: 'Scrollable tabs' });
+    await expect(region).toHaveAttribute('tabindex', '0');
+    await region.press('ArrowRight');
+    await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
     await scrollBar(page, 300);
     await expect.poll(() => visibleX(page, 'page-1')).toBe(first - 300);
     await expect.poll(() => visibleX(page, 'mail')).toBe(mail);

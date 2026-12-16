@@ -20,6 +20,8 @@ import {
 } from '../../index.js';
 import type { LayoutCell } from '../../layout-types.js';
 import {
+  bindingElement,
+  type ElementInput,
   elementScale,
   elementTransform,
   layoutContentPointIn,
