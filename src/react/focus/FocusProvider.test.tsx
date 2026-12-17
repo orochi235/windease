@@ -517,6 +517,7 @@ describe('FocusProvider — the caret across a remount', () => {
         movedId: 'a',
         fromParentId: 'z',
         toParentId: 'z',
+        insertIndex: hideNeighbor ? 2 : 1,
       });
       expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(
         hideNeighbor ? ['a', 'b', 'c'] : ['a', 'b'],
