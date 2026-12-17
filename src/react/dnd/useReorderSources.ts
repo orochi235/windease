@@ -44,7 +44,7 @@ const EDITING_HOST =
 function isEditable(target: Element, wrapper: Element): boolean {
   const path = insideGrip(target, wrapper);
   if (!path) return false;
-  if (path.some((element) => element.matches(EDITOR))) return true;
+  if (wrapper.matches(EDITOR) || path.some((element) => element.matches(EDITOR))) return true;
   for (let element: Element | null = target; element; element = composedParent(element)) {
     if (element.matches(EDITING_HOST)) {
       return element.getAttribute('contenteditable')?.toLowerCase() !== 'false';
@@ -156,9 +156,10 @@ function bindHandlePolicy(
     const handles = [...source.querySelectorAll('[data-windease-handle]')];
     if (source.matches('[data-windease-handle]')) handles.unshift(source);
     for (const handle of handles) {
+      const explicit = handle.closest('[data-windease-drag-handle]');
       if (
         handle.closest('[data-windease-reorder]') !== source ||
-        handle.closest('[data-windease-drag-handle]') ||
+        (explicit && source.contains(explicit)) ||
         !ownHandle(handle, source)
       )
         continue;
