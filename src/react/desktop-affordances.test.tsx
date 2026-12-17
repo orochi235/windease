@@ -66,6 +66,25 @@ describe('desktop affordances in <Container>', () => {
     expect(hit('desktop:drag:b').style.zIndex).toBe('2');
   });
 
+  it('omits child-owned controls for a kind with no chrome', () => {
+    const { store, hit } = renderDesktop({ drag: true, closable: true });
+    const id = asNodeId('undrawn');
+    act(() => {
+      store.registerNode(
+        createNode({
+          id,
+          kind: 'undrawn',
+          parentId: ZONE,
+          hints: { preferredSize: { w: 50, h: 50 } },
+        }),
+      );
+      store.showNode(id);
+    });
+    expect(hit('desktop:drag:a')).not.toBeNull();
+    expect(hit('desktop:drag:undrawn')).toBeNull();
+    expect(hit('desktop:close:undrawn')).toBeNull();
+  });
+
   it('raises from custom clicks only while the pane still belongs to that desktop', () => {
     const store = new Store();
     const destination = asNodeId('destination');
@@ -85,6 +104,12 @@ describe('desktop affordances in <Container>', () => {
       store.registerNode(createNode({ id, parentId }));
       store.showNode(id);
     }
+    const control: Affordance = {
+      id: 'desktop:minimize:a',
+      kind: 'click',
+      childId: a,
+      rect: { x: 0, y: 0, w: 16, h: 16, z: 0 },
+    };
     const { getByRole } = render(
       <AffordanceLayer
         render={({ affordance, dispatch }) => (
@@ -95,15 +120,8 @@ describe('desktop affordances in <Container>', () => {
             Minimize
           </button>
         )}
-        affordances={[
-          {
-            id: 'desktop:minimize:a',
-            kind: 'click',
-            childId: a,
-            rect: { x: 0, y: 0, w: 16, h: 16, z: 0 },
-          },
-        ]}
-        dispatch={() => {}}
+        affordances={[control]}
+        dispatch={(_event, _written, _held, _permits, onDispatched) => onDispatched?.(control)}
         store={store}
         parentId={ZONE}
         tabStop
@@ -121,6 +139,17 @@ describe('desktop affordances in <Container>', () => {
     });
     fireEvent.click(minimize);
     expect(store.getNodeTruth(destination)?.container?.childOrder).toEqual([a, c]);
+  });
+
+  it('keeps the paint order when a rendered control is no longer admitted', () => {
+    const { store, hit } = renderDesktop({ raise: 'click', minimizable: true });
+    const minimize = hit('desktop:minimize:a');
+    expect(minimize).not.toBeNull();
+    act(() => {
+      store.updateContainerConfig(ZONE, { raise: 'click', minimizable: false });
+      fireEvent.click(minimize);
+    });
+    expect(store.getNodeTruth(ZONE)?.container?.childOrder).toEqual(['a', 'b']);
   });
 
   it('keeps existing resize edges above a newly enabled drag band', async () => {

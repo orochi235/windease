@@ -30,7 +30,7 @@ function renderZone(strategyId: string, strategies: Record<string, unknown>, con
   const { container } = render(
     <Provider store={store}>
       <StrategyRegistryProvider strategies={strategies as never}>
-        <Container parentId={ZONE} chrome={CHROME} viewport={{ w: 200, h: 100 }} />
+        <Container parentId={ZONE} chrome={CHROME} viewport={{ w: 200, h: 100 }} affordances />
       </StrategyRegistryProvider>
     </Provider>,
   );
@@ -53,11 +53,20 @@ describe('Container z-index', () => {
           ['a', { x: 0, y: 0, z: 0.4, w: 100, h: 100 }],
           ['b', { x: 40, y: 0, z: 0.1, w: 100, h: 100 }],
         ]),
-        affordances: [],
+        affordances: ['a', 'b'].map((id, i) => ({
+          id: `band-${id}`,
+          childId: id,
+          kind: 'drag-xy' as const,
+          rect: { x: 40 * i, y: 0, w: 100, h: 20, z: i === 0 ? 0.4 : 0.1 },
+        })),
       }),
     };
-    const { zIndexOf } = renderZone('fractional', { fractional });
+    const { zIndexOf, container } = renderZone('fractional', { fractional });
     expect(Number(zIndexOf('a'))).toBeGreaterThan(Number(zIndexOf('b')));
+    for (const id of ['a', 'b']) {
+      const band = container.querySelector<HTMLElement>(`[data-affordance-hit="band-${id}"]`);
+      expect(Number(band?.style.zIndex)).toBe(Number(zIndexOf(id)));
+    }
   });
 
   it('raises matching placed depths in store order while retaining DOM slots', () => {
@@ -68,7 +77,12 @@ describe('Container z-index', () => {
           ['a', { x: 0, y: 0, z: 0, w: 100, h: 100 }],
           ['b', { x: 40, y: 0, z: 0, w: 100, h: 100 }],
         ]),
-        affordances: [],
+        affordances: ['a', 'b'].map((id, i) => ({
+          id: `band-${id}`,
+          childId: id,
+          kind: 'drag-xy' as const,
+          rect: { x: 40 * i, y: 0, w: 100, h: 20, z: 0 },
+        })),
       }),
     };
     const { zIndexOf, container } = renderZone('tied', { tied }, { raise: 'click' });
@@ -76,6 +90,10 @@ describe('Container z-index', () => {
     expect(Number(zIndexOf('a'))).toBeLessThan(Number(zIndexOf('b')));
     fireEvent.click(a);
     expect(Number(zIndexOf('a'))).toBeGreaterThan(Number(zIndexOf('b')));
+    for (const id of ['a', 'b']) {
+      const band = container.querySelector<HTMLElement>(`[data-affordance-hit="band-${id}"]`);
+      expect(Number(band?.style.zIndex)).toBe(Number(zIndexOf(id)));
+    }
     expect(container.querySelector('[data-node]')).toBe(a);
   });
 

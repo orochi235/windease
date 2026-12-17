@@ -7,6 +7,8 @@ import { useElementBinding } from '../useContainerLayout.js';
 import { closestInComposedTree, isVisibleFocusTarget } from './domFocusAdapter.js';
 import {
   GeometryConcealed,
+  type GeometryOwner,
+  GeometryOwnership,
   markFlowRect,
   registerElementMeasurement,
   useGeometryRegistry,
@@ -31,9 +33,12 @@ export function useFlowGeometry(
   enabled: boolean,
   view?: View,
   parentPlacesShell = false,
+  ownGeometry?: GeometryOwner | null,
 ): void {
   const registry = useGeometryRegistry();
   const concealed = useContext(GeometryConcealed);
+  const inheritedOwner = useContext(GeometryOwnership);
+  const owner = ownGeometry === undefined ? inheritedOwner : ownGeometry;
   const publishes = enabled && !concealed;
   const node = useNode(nodeId);
   const isRoot = node !== undefined && node.membership === undefined;
@@ -43,9 +48,32 @@ export function useFlowGeometry(
   const viewY = view?.y ?? 0;
   const viewScale = view?.scale ?? 1;
 
+  const clear = useCallback(
+    (restoreNow = false) => {
+      if (!registry) return;
+      let removed = false;
+      for (const [id, rect] of published.current) {
+        if (registry.rects.get(id) !== rect) continue;
+        registry.rects.delete(id);
+        removed = true;
+      }
+      published.current.clear();
+      if (removed) {
+        if (restoreNow) registry.refreshFlowGeometry();
+        registry.commit();
+        if (!restoreNow) queueMicrotask(() => registry.refreshFlowGeometry());
+      }
+    },
+    [registry],
+  );
+
   const measure = useCallback(() => {
     const el = elementRef.current;
     if (!publishes || !el || !registry) return;
+    if (owner?.owns() === false) {
+      clear();
+      return;
+    }
     const self = el.getBoundingClientRect();
     const selfOrigin = parentPlacesShell ? registry.rects.get(String(nodeId)) : undefined;
     composedAgainst.current = selfOrigin ?? null;
@@ -88,7 +116,19 @@ export function useFlowGeometry(
     published.current = current;
     registry.commit();
     if (removed) queueMicrotask(() => registry.refreshFlowGeometry());
-  }, [elementRef, registry, nodeId, isRoot, parentPlacesShell, viewX, viewY, viewScale, publishes]);
+  }, [
+    elementRef,
+    registry,
+    nodeId,
+    isRoot,
+    parentPlacesShell,
+    viewX,
+    viewY,
+    viewScale,
+    publishes,
+    owner,
+    clear,
+  ]);
 
   const observeFlow = useMemo(() => {
     if (!publishes || !registry) return null;
@@ -146,20 +186,10 @@ export function useFlowGeometry(
         win?.removeEventListener('resize', measure);
         win?.removeEventListener('scroll', measure);
         for (const ancestor of ancestors) ancestor.removeEventListener('scroll', measure);
-        let removed = false;
-        for (const [id, rect] of published.current) {
-          if (registry.rects.get(id) !== rect) continue;
-          registry.rects.delete(id);
-          removed = true;
-        }
-        published.current.clear();
-        if (removed) {
-          registry.refreshFlowGeometry();
-          registry.commit();
-        }
+        clear(true);
       };
     };
-  }, [publishes, registry, measure]);
+  }, [publishes, registry, measure, clear]);
   useElementBinding(elementRef, observeFlow);
 
   // Our own rect is written by whoever places us, whose effects run after

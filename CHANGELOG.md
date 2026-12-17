@@ -12,6 +12,26 @@ section below.
   parent membership. Reentrant updates honor pending publication deadlines.
 - Tilted layouts preserve floating grab points and keep frozen grid tracks
   spaced at each depth.
+- Grid fit sizes cells using the packed rows. Compact grids can accept a pane
+  beside a span that was already unplaced.
+- Hidden and duplicate renderers no longer replace the active view's focus
+  geometry or leave stale placement exclusions. New shadow scrollers refresh
+  that geometry.
+- Width-only measuring preserves flex and grid height, block measuring
+  includes margins, and content probes keep their wrapping width across
+  throttled updates.
+- Nested presets retain their state when an ancestor changes layout. Touch
+  grips, focus exclusions, and resize affordances follow the rendered layout.
+  Refused clicks leave paint order alone, and workspace seams remain reachable
+  where visible clips touch.
+- Container controls follow their pane's stacking depth and preview. Resize
+  gestures release on suspension or failed writes, and keyboard hide uses
+  the current pane identity.
+- Content sizing preserves the inline CSS cascade, detects inherited width
+  changes, and ignores obsolete measurements. Pointer-driven layouts respect
+  rotated bounds and concurrent pointers.
+- Host layouts expose rectangle channel definitions. Split previews refresh
+  when nested strategy options change.
 
 - Drag hit testing respects viewport clipping and hidden content. Edge scrolling
   stops when it cannot advance and releases listeners on detached shadow roots.

@@ -94,7 +94,7 @@ export function PanelShell(props: PanelShellProps) {
       ? { ...geometry, unplaced: [...new Set([...geometry.unplaced, ...undrawn])] }
       : geometry,
     props.scrollRef,
-    hostsLayout || (ownsChildren && undrawn.length > 0),
+    ownsChildren,
   );
   useScrollOffset(props.scrollRef, layout.observeScroll);
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
@@ -179,6 +179,7 @@ export function PanelShell(props: PanelShellProps) {
         acceptsDrops={props.acceptsDrops}
         drop={dropBag(props, hostsLayout ? layout : undefined, readDrawnLayout)}
         measure={props.measure}
+        geometryOwner={geometryOwner}
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
       >

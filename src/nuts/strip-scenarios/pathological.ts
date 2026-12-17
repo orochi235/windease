@@ -84,6 +84,6 @@ export const PATHOLOGICAL: Scenario[] = [
     stress: 'a stored size below zero',
     container: { w: 300, h: 50 },
     items: [item('a', { placement: { size: { w: -40 } } }), item('b')],
-    options: { axis: 'x' },
+    options: { axis: 'x', fill: true },
   },
 ];
