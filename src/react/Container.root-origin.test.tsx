@@ -1136,8 +1136,8 @@ it.each([false, true])('tracks a descendant shadow scroller added after mount=%s
     await waitFor(() => expect(geometry.rectOf(pane)?.y).toBe(169));
   }
   scroll.scrollTop = 40;
-  await inFrame(() => scroll.dispatchEvent(new Event('scroll')));
-  expect(geometry.rectOf(pane)?.y).toBe(130);
+  scroll.dispatchEvent(new Event('scroll'));
+  await waitFor(() => expect(geometry.rectOf(pane)?.y).toBe(130));
 });
 
 it('refreshes a separate member when its DOM scroller is outside the store root view', async () => {
