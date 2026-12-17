@@ -17,12 +17,14 @@ export function writeNatural(
   if (size === null) {
     if (!prev) return;
     s.natural.delete(key);
+    s.handTrials?.clear();
     invalidate(s);
     notifyNaturalSizeChange(s.store, s.parentId, key);
     return;
   }
   if (prev && Math.abs(prev.w - size.w) < 0.5 && Math.abs(prev.h - size.h) < 0.5) return;
   s.natural.set(key, { w: size.w, h: size.h });
+  s.handTrials?.clear();
   trace('layout', `natural: ${key} → ${Math.round(size.w)}×${Math.round(size.h)}`);
   invalidate(s);
   notifyNaturalSizeChange(s.store, s.parentId, key);
@@ -40,6 +42,7 @@ export function forgetNatural(s: HostState, key: string): void {
 export function setViewport(s: HostState, v: { w: number; h: number } | null): void {
   if (s.viewport?.w === v?.w && s.viewport?.h === v?.h) return;
   s.viewport = v && { ...v };
+  s.handTrials?.clear();
   invalidate(s);
 }
 

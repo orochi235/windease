@@ -175,6 +175,7 @@ describe('DragEngine — a drop onto an empty grid cell', () => {
       movedId: p,
       fromParentId: TRAY,
       toParentId: BOARD,
+      insertIndex: 1,
       toOrder: ['a', p],
       cell: CELL,
     });
@@ -195,6 +196,7 @@ it('hands an incoming grid cell to the source order owner without writing the St
     movedId: pane,
     fromParentId: TRAY,
     toParentId: BOARD,
+    insertIndex: 1,
     toOrder: ['a', pane],
     cell: CELL,
   });

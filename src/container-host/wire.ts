@@ -61,7 +61,9 @@ export function wire(s: HostState): void {
       natural: () => s.natural,
       includeChild: s.includeChild,
       naturalChanged: (key) => {
-        if (previewParticipant(key)) invalidate(s);
+        if (!previewParticipant(key)) return;
+        s.handTrials?.clear();
+        invalidate(s);
       },
     }),
   );

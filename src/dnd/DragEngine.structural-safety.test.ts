@@ -189,6 +189,7 @@ describe('DragEngine controlled departure', () => {
       movedId: source,
       fromParentId: group,
       toParentId: target,
+      insertIndex: 1,
       toOrder: [onto, source],
     };
     expect(owners.next).toHaveBeenCalledExactlyOnceWith([onto, source], change);
@@ -311,7 +312,36 @@ describe('DragEngine controlled departure', () => {
     host.destroy();
   });
 
-  it.each(['outer', 'destination', 'none'] as const)(
+  it('replays an end insertion with the index before its outgoing group prunes', () => {
+    const store = new Store();
+    add(store, { id: target, container: plainStrip });
+    add(store, { id: group, parentId: target, container: { ...plainStrip, autoPrune: true } });
+    add(store, { id: source, parentId: group });
+    add(store, { id: onto, parentId: target });
+    add(store, { id: away, parentId: target });
+    const engine = new DragEngine(store);
+    engine.addDropTarget(target, { bounds, getDropIntent: () => ({ kind: 'insert', index: 3 }) });
+    const owner = vi.fn();
+    engine.registerOrderControl(target, owner);
+
+    aim(engine);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+
+    expect(owner).toHaveBeenCalledExactlyOnceWith(
+      [onto, away, source],
+      expect.objectContaining({
+        insertIndex: 3,
+        toParentId: target,
+      }),
+    );
+    const replay = owner.mock.calls[0]?.[1];
+    expect(replay).toBeDefined();
+    store.moveNode(replay.movedId, replay.toParentId, replay.insertIndex);
+    expect(store.getContainerView(target)?.childOrder).toEqual([onto, away, source]);
+  });
+
+  it.each(['outer', 'destination', 'source', 'none'] as const)(
     'settles a dissolving destination with %s control',
     (controlled) => {
       const store = new Store();
@@ -322,8 +352,10 @@ describe('DragEngine controlled departure', () => {
       const engine = new DragEngine(store);
       engine.addDropTarget(target, { bounds, getDropIntent: () => ({ kind: 'insert', index: 0 }) });
       const owner = vi.fn();
-      if (controlled !== 'none')
-        engine.registerOrderControl(controlled === 'outer' ? outer : target, owner);
+      const controlledId = { outer, destination: target, source: group, none: undefined }[
+        controlled
+      ];
+      if (controlledId !== undefined) engine.registerOrderControl(controlledId, owner);
       aim(engine);
       expect(engine.state()?.hover?.accepted).toBe(controlled === 'none');
       engine.drop();

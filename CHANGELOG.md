@@ -31,6 +31,11 @@ section below.
   checked destination order, and ending a drag clears pending edge scroll.
 - Older version-5 snapshots recover surviving panes and their pin slots when
   linked records are missing. A single warning identifies the affected IDs.
+- Controlled drops report the requested insertion index before pruning and
+  refuse transfers that would dissolve a controlled destination.
+- Headless drops follow the active tab. Hand-set previews stay within their
+  branch and refresh after resize, and tearing uses the surviving residents
+  and their measurements.
 
 - A drop preview in the destination container lays out the tree the drop
   would leave, so collapse extents, a `show: 'dropped'` stack's active tab, an

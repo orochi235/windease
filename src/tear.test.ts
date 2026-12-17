@@ -146,6 +146,40 @@ describe('floatNode', () => {
     target.destroy();
   });
 
+  it('positions a tear next to the promoted survivor using its old host measurement', () => {
+    const s = makeStore('custom');
+    const a = id('a');
+    const b = id('b');
+    const neighbor = id('neighbor');
+    const natural = { w: 210, h: 150 };
+    s.setAutoUnsplit(STACK, true);
+    s.setHints(b, { sizing: { w: 'content', h: 'content' } });
+    s.registerNode(createNode({ id: neighbor, parentId: ROOT }));
+    s.showNode(neighbor);
+    const source = new ContainerHost(s, STACK, new Map([['stack', stackStrategy as never]]));
+    source.setNaturalSize(b, natural);
+    const seen: { id: string; natural?: { w: number; h: number } }[][] = [];
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['x'],
+        place: ({ items }) => {
+          seen.push((items ?? []).map(({ id, natural }) => (natural ? { id, natural } : { id })));
+          return { placement: { x: items?.[0]?.natural?.w ?? 0 } };
+        },
+      },
+    };
+    floatNode(s, strategy, a, ROOT, { at: { x: 20, y: 20 } });
+
+    const residents = [{ id: b, natural }, { id: neighbor }];
+    expect(seen).toEqual([residents, residents]);
+    expect(s.getPlacement(a).x).toBe(natural.w);
+    expect(s.getContainerView(ROOT)?.childOrder).toEqual([b, neighbor, a]);
+    expect(s.getNodeTruth(STACK)).toBeUndefined();
+    source.destroy();
+  });
+
   it('does not remember a floating strategy under an installation replaced during land', () => {
     const s = makeStore('custom');
     const a = id('a');

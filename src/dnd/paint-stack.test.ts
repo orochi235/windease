@@ -24,6 +24,13 @@ describe('topmostAt', () => {
     expect(topmostAt([asNodeId('back'), asNodeId('front')], 5, 5, elementOf)).toBe('front');
   });
 
+  it('keeps the first candidate when two targets share one painted element', () => {
+    const { front, title } = cards();
+    Object.assign(document, { elementsFromPoint: () => [title, front] });
+    const candidates = [asNodeId('first'), asNodeId('second')];
+    expect(topmostAt(candidates, 5, 5, () => front)).toBe('first');
+  });
+
   it.each(['open', 'closed'] as const)(
     'descends into a %s shadow host before testing the target behind it',
     (mode) => {

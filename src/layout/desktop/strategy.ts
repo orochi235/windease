@@ -155,6 +155,7 @@ export function desktopStrategy<TInner>(
 
     float: {
       keys: ['x', 'y'],
+      floats: (item, options) => !isIcon(placementOf(item), options as DesktopConfig),
       hasImplicitPosition(item, options) {
         const placement = placementOf(item);
         return (

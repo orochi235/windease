@@ -263,10 +263,11 @@ Two things to know:
   cross-parent drop is controlled, `moveNode` does not run and each controlled
   parent gets its own call. Moving the record — including into an uncontrolled
   zone — is yours. For a cross-parent drop, the callback's `toOrder` contains
-  the settled destination order. Use it to apply the host's move, for example
-  with `store.moveNode(movedId, toParentId, toOrder.indexOf(movedId))`.
+  the settled destination order. To replay the move through the Store, use
+  `store.moveNode(movedId, toParentId, insertIndex)` with the callback's
+  pre-departure index.
 - A gesture refuses automatic pruning or unsplitting when it would dissolve
-  a controlled destination or rewrite a controlled ancestor outside the
+  the destination of a transfer controlled at either end or rewrite a controlled ancestor outside the
   destination's order callback.
 - **Only library-mediated gestures are intercepted.** `store.reorderInParent`
   and `store.moveNode` called directly still commit; that is you acting on your
