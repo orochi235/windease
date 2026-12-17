@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { MOTIFS, motifFor } from './board-art.js';
-import { unitRule } from './board-cards/card.js';
+import { rulesFor, unitRule } from './board-cards/card.js';
+import { UNMARKED_EXPANSION } from './board-cards/expansions.js';
 import { kindOfNonLand, typeLineFor } from './board-cards/generators.js';
 import { cardPool, MANA_TYPES } from './board-cards/index.js';
 import { THEMES } from './board-cards/themes/index.js';
 import { DAD_JOKES } from './board-cards/themes/people.js';
+import { COOKOUT, DEPARTURES, MARGINALIA, UNDER_THE_SINK } from './board-cards/themes/things.js';
 import { SPELL_LINES, TYPES } from './board-cards/words.js';
 
 describe('the duel board card pool', () => {
@@ -88,6 +90,29 @@ describe('the duel board card pool', () => {
     for (const unit of coreUnits) expect(unit.type).toMatch(/^Unit — /);
   });
 
+  it('reserves an expansion as soon as a live theme claims it', () => {
+    const name = 'New Core Printing';
+    THEMES.push({
+      id: 'new-core',
+      expansion: 'core',
+      share: 0.01,
+      names: [name],
+      types: ['Fixture'],
+      lines: [],
+    });
+    try {
+      const nonlands = cardPool(1000).filter(({ land }) => !land);
+      const core = nonlands.filter(({ expansion }) => expansion === 'core');
+      expect(core).toHaveLength(10);
+      expect(core.every((card) => card.name === name)).toBe(true);
+      expect(nonlands.filter(({ expansion }) => expansion === UNMARKED_EXPANSION.id)).toHaveLength(
+        30,
+      );
+    } finally {
+      THEMES.pop();
+    }
+  });
+
   it('rejects theme runs that would overfill the deal', () => {
     const theme = THEMES[0]!;
     THEMES.push({ ...theme, share: 0.05 });
@@ -127,6 +152,30 @@ describe('the duel board card pool', () => {
       expect(rules).not.toContain('all permanents get -0/-1');
     }
   });
+
+  it.each([
+    [DAD_JOKES, /untap/i, 2],
+    [COOKOUT, /untap|turn it/i, 2],
+  ] as const)('keeps turn effects on cards with a turn action in $id', (theme, effect, count) => {
+    for (const kind of ['unit', 'artifact'] as const) {
+      expect(rulesFor(theme.lines, kind).filter((rule) => effect.test(rule))).toHaveLength(count);
+    }
+    for (const kind of ['aura', 'enchantment', 'spell'] as const) {
+      expect(rulesFor(theme.lines, kind).filter((rule) => effect.test(rule))).toEqual([]);
+    }
+  });
+
+  it.each([
+    [MARGINALIA, /^(?:Its controller has read|Return this to its author)/, 2],
+    [DEPARTURES, /^(?:Return this to its owner|Exile this)/, 2],
+    [UNDER_THE_SINK, /^Do not combine this/, 1],
+  ] as const)(
+    'keeps ongoing and self-removal rules off one-shot spells in $id',
+    (theme, effect, count) => {
+      expect(rulesFor(theme.lines, 'spell').filter((rule) => effect.test(rule))).toEqual([]);
+      expect(rulesFor(theme.lines, 'unit').filter((rule) => effect.test(rule))).toHaveLength(count);
+    },
+  );
 
   it('uses the general spell bank if a themed run has no rule the spell can use', () => {
     const theme = THEMES.find(({ id }) => id === 'dad-jokes')!;

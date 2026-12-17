@@ -87,7 +87,7 @@ export const DAD_JOKES: Theme = {
   lines: [
     'Whenever this is played, each opponent sighs. This has no other effect.',
     'You may tell this again. Its controller alone finds it funny.',
-    permanentRule('If a player says they are hungry, this enters untapped.'),
+    tapRule('If a player says they are hungry, this enters untapped.'),
     'Cannot be countered. It has already started.',
     unitRule('Whenever another groaner enters, this gets +1/+0.'),
     permanentRule('Its controller may not stop at the punchline.'),
@@ -95,7 +95,7 @@ export const DAD_JOKES: Theme = {
     unitRule('Gets +2/+2 for as long as a teenager is embarrassed.'),
     unitRule('Whenever this deals damage, groan.'),
     'Somebody left the door open. That is the whole joke.',
-    permanentRule('Untap this whenever anyone says they are done.'),
+    tapRule('Untap this whenever anyone says they are done.'),
     permanentRule('When this enters, say it again to the next person who arrives.'),
   ],
 };
