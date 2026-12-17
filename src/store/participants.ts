@@ -1,4 +1,4 @@
-import type { NodeId } from '../node.js';
+import type { Node, NodeId } from '../node.js';
 import type { StoreCore } from './core.js';
 import type { Store } from './store.js';
 import { mutate } from './transaction.js';
@@ -14,8 +14,10 @@ export interface Participant {
   answers(hook: 'depart' | 'land'): object | undefined;
   /** Drop what the container's state holds for `id`, which is leaving. */
   depart(id: NodeId): void;
-  /** Place `ids`, which have arrived. */
-  land(ids: NodeId[], promotedId?: NodeId): void;
+  /** Whether this view shows the child. */
+  includes?(child: Node): boolean;
+  /** Place `ids`, which have arrived, among children shown by any view. */
+  land(ids: NodeId[], promotedId: NodeId | undefined, includes: (child: Node) => boolean): void;
   /** A raise changed only the paint order; `previousOrder` is the one before it. */
   raised(previousOrder: readonly NodeId[]): void;
 }
@@ -83,8 +85,11 @@ export function landOn(
   promotedId?: NodeId,
 ): void {
   const residents = ids.filter((id) => c.nodes.get(id)?.membership?.parentId === parentId);
-  if (residents.length > 0)
-    ask(c, parentId, 'land', (host) => host.land([...residents], promotedId));
+  if (residents.length === 0) return;
+  const views = hostsOf(c, parentId);
+  const includes = (child: Node) =>
+    Array.from(views ?? []).some((view) => view.includes?.(child) ?? true);
+  ask(c, parentId, 'land', (host) => host.land([...residents], promotedId, includes));
 }
 
 /** Every host holds its own panes, since each measures its own viewport. */

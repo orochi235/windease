@@ -34,13 +34,13 @@ import { EDGES } from './resize.js';
 
 /**
  * Lays windows out the way a desktop does: each at the `x` / `y` its placement
- * carries, overlapping freely, stacked in item order — later is nearer, `z`
- * counting up above the icon layer — and shaded or iconified when
+ * carries, overlapping freely, stacked by `placement.rank` with ties in
+ * item order, and shaded or iconified when
  * `minimized`. Items marked `icon` are tiled underneath by `inner`.
  *
  * With `drag` enabled, the strategy emits title-band handles whose dispatch
- * proposes the new placement `x` and `y`. Raising a window moves it to the
- * end of `childOrder`.
+ * proposes the new placement `x` and `y`. Raising a window changes its
+ * paint rank and preserves its cascade position.
  * @group Strategies
  */
 export function desktopStrategy<TInner>(

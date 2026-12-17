@@ -1,11 +1,13 @@
 import type { Rect } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 
-/** A child's reserved `placement.rank`, the paint rank a raise in a flow
- *  container writes; 0 when unset or not a finite number. */
-export function paintRankOf(node: Node | undefined): number {
-  const rank = node?.membership?.placement.rank;
+/** A reserved paint rank, with 0 for an unset or invalid value. */
+export function paintRank(rank: unknown): number {
   return typeof rank === 'number' && Number.isFinite(rank) ? rank : 0;
+}
+
+export function paintRankOf(node: Node | undefined): number {
+  return paintRank(node?.membership?.placement.rank);
 }
 
 /** `order` from the bottom of the paint stack to the top: by rank, ties

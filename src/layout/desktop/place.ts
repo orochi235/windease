@@ -1,4 +1,5 @@
 import type { LayoutItem, LayoutPlacement, Rect, Size } from '../../layout-types.js';
+import { paintRank } from '../../paint-rank.js';
 import { trace } from '../../trace.js';
 import { itemSize, itemWant } from '../item-place.js';
 import { onTopLayer } from '../layer.js';
@@ -129,9 +130,13 @@ export function placeWindows(
     }
     out.push({ item, rect: { x: at.x, y: at.y, z: 0, w: size.w, h }, minimized });
   }
-  let z = 0;
-  for (const top of [false, true]) {
-    for (const p of out) if (onTopLayer(p.item) === top) p.rect.z = ++z;
-  }
+  const byDepth = [...out].sort(
+    (a, b) =>
+      Number(onTopLayer(a.item)) - Number(onTopLayer(b.item)) ||
+      paintRank(placementOf(a.item).rank) - paintRank(placementOf(b.item).rank),
+  );
+  byDepth.forEach(({ rect }, depth) => {
+    rect.z = depth + 1;
+  });
   return { windows: out, unplaced };
 }

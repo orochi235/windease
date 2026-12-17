@@ -181,7 +181,7 @@ export function applyPlacements(
         continue;
       const control = s.placementControls.get(id);
       if (control) {
-        if (atomic) return;
+        if (atomic || hold) return;
         notices.push({ ...entry, hold, control });
       } else writes.push({ ...entry, hold });
     }

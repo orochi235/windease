@@ -391,7 +391,12 @@ export function command(s: HostState, cmd: StrategyCommand): void {
   s.store.setContainerState(s.parentId, next);
 }
 
-export function land(s: HostState, ids: NodeId[], promotedId?: NodeId): void {
+export function land(
+  s: HostState,
+  ids: NodeId[],
+  promotedId: NodeId | undefined,
+  includes: (child: Node) => boolean,
+): void {
   if (s.destroyed) return;
   const parent = s.store.getNodeTruth(s.parentId);
   const container = parent?.container;
@@ -401,7 +406,7 @@ export function land(s: HostState, ids: NodeId[], promotedId?: NodeId): void {
   const isCurrent = captureHostStrategy(s, container, strategy);
   const arriving = new Set(ids);
   const residents = s.store.getChildrenTruth(s.parentId).filter((child) => !arriving.has(child.id));
-  const items = visibleItems(s, residents, resolveLiveCollapse);
+  const items = visibleItems(s, residents, resolveLiveCollapse, includes);
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
   const next = strategy.land({

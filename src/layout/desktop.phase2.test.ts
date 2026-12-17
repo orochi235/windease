@@ -140,7 +140,7 @@ describe('desktop window depth', () => {
     expect(layoutOf(s).placements).toEqual(layout.placements);
   });
 
-  it.each([0, 2])('uses the next free depth slot when endpoint %i is pinned', (pin) => {
+  it.each([0, 2])('changes paint depth while preserving pinned order at endpoint %i', (pin) => {
     const { click, layoutOf } = harness();
     const ids = ['back', 'middle', 'front'];
     const s = desktop(
@@ -152,10 +152,9 @@ describe('desktop window depth', () => {
     s.setPinned(held, pin);
     const before = layoutOf(s).placements;
     click(s, pin === 0 ? 'desktop:depth:front' : 'desktop:depth:back');
-    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(
-      pin === 0 ? ['back', 'front', 'middle'] : ['middle', 'back', 'front'],
-    );
+    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(ids);
     const after = layoutOf(s).placements;
+    expect(after.get(pin === 0 ? 'front' : 'back')?.z).toBe(pin === 0 ? 1 : 3);
     for (const id of ids) {
       expect(after.get(id)).toMatchObject({ x: before.get(id)?.x, y: before.get(id)?.y });
     }
@@ -170,7 +169,8 @@ describe('desktop window depth', () => {
     s.setLock(asNodeId('shade'), { move: true });
     expect(layoutOf(s).placements.get('shade')?.h).toBe(28);
     click(s, 'desktop:depth:shade');
-    expect(s.getNode(Z)?.container?.childOrder).toEqual(['shade', 'back']);
+    expect(s.getNode(Z)?.container?.childOrder).toEqual(['back', 'shade']);
+    expect(layoutOf(s).placements.get('shade')?.z).toBe(1);
   });
 
   it('keeps the saved icon cell when toggling window depth', () => {
@@ -182,7 +182,8 @@ describe('desktop window depth', () => {
     ]);
     click(s, 'desktop:minimize:front');
     click(s, 'desktop:depth:front');
-    expect(s.getNode(Z)?.container?.childOrder).toEqual(['front', 'back']);
+    expect(s.getNode(Z)?.container?.childOrder).toEqual(['back', 'front']);
+    expect(placementOf(s, 'front').rank).toBe(-1);
     click(s, 'desktop:minimize:front');
     expect(placementOf(s, 'front')).toMatchObject({ minimized: true, cell });
   });
@@ -203,18 +204,19 @@ describe('desktop window depth', () => {
 
     click(s, 'desktop:depth:back');
     expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual([
-      'front',
+      'back',
       'pinned-icon',
       'icon',
-      'back',
+      'front',
     ]);
     const after = layoutOf(s).placements;
+    expect(after.get('back')?.z).toBeGreaterThan(after.get('front')!.z);
     expect(after.get('pinned-icon')).toEqual(before.get('pinned-icon'));
     expect(after.get('icon')).toEqual(before.get('icon'));
     expect(s.getPinnedIndex(asNodeId('pinned-icon'))).toBe(1);
   });
 
-  it('toggles depth from the live order with the same published geometry', () => {
+  it('toggles depth from the live rank with the same published geometry', () => {
     const { strategy, affordance } = harness();
     const options = { controls: ['depth'] };
     const s = desktop(
@@ -234,8 +236,9 @@ describe('desktop window depth', () => {
       items: s.getChildren(Z).map(nodeToLayoutItem),
     };
     dispatchStrategyAffordance(strategy, input);
-    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['front', 'back']);
+    expect(placementOf(s, 'front').rank).toBe(-1);
     dispatchStrategyAffordance(strategy, input);
+    expect(placementOf(s, 'front').rank).toBe(1);
     expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['back', 'front']);
   });
 
@@ -257,20 +260,17 @@ describe('desktop window depth', () => {
     expect(before.get(front)).toMatchObject({ x: 24, y: 24, z: 2 });
     expect(before.get(utility)).toMatchObject({ x: 48, y: 48, z: 3 });
 
-    const unregister = host.registerPlacementControl(utility, () => {
-      throw new Error('depth cannot proceed with an unapplied holding write');
-    });
+    const commit = vi.fn();
+    host.registerPlacementControl(utility, commit);
     host.dispatchAffordance(event);
-    expect(s.getNode(Z)?.container?.childOrder).toEqual(['back', 'front', 'utility']);
-    expect(placementOf(s, 'front')).not.toHaveProperty('x');
-    unregister();
 
-    host.dispatchAffordance(event);
     const after = host.layout().placements;
-    expect(s.getNode(Z)?.container?.childOrder).toEqual(['front', 'back', 'utility']);
+    expect(s.getNode(Z)?.container?.childOrder).toEqual(['back', 'front', 'utility']);
     expect(after.get(front)).toMatchObject({ x: 24, y: 24, z: 1 });
     expect(after.get(utility)).toEqual(before.get(utility));
-    expect(placementOf(s, 'back')).toMatchObject({ x: 0, y: 0 });
+    expect(placementOf(s, 'front')).toEqual({ rank: -1 });
+    expect(placementOf(s, 'back')).toEqual({});
+    expect(commit).not.toHaveBeenCalled();
     host.destroy();
   });
 
@@ -310,53 +310,52 @@ describe('desktop window depth', () => {
     s.setAllowsPinning(Z, true);
     s.setPinned(asNodeId('back'), 1);
     click(s, 'desktop:depth:front');
-    expect(s.getNode(Z)?.container?.childOrder).toEqual(['front', 'back', 'utility']);
+    expect(s.getNode(Z)?.container?.childOrder).toEqual(['utility', 'back', 'front']);
+    expect(layoutOf(s).placements.get('front')?.z).toBe(1);
     expect(s.getPinnedIndex(asNodeId('back'))).toBe(1);
     expect(layoutOf(s).placements.get('utility')?.z).toBe(3);
   });
 
-  it('commits held coordinates before notifying an owner installed during depth reorder', () => {
+  it('emits only a placement event when depth changes', () => {
     const { strategy } = harness();
     const front = asNodeId('front');
     const s = desktop({ controls: ['depth'] }, [{ id: 'back' }, { id: front }]);
     s.setLock(front, { move: true });
     const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
     host.setViewport(CONTAINER);
-    const notified = vi.fn();
-    s.events.on('node.reordered', () => host.registerPlacementControl(front, notified));
+    const reordered = vi.fn();
+    const placed = vi.fn();
+    s.events.on('node.reordered', reordered);
+    s.events.on('node.placementChanged', placed);
 
     host.dispatchAffordance({ affordanceId: 'desktop:depth:front', kind: 'click', payload: {} });
 
-    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['front', 'back']);
+    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['back', 'front']);
     expect(host.layout().placements.get(front)).toMatchObject({ x: 24, y: 24, z: 1 });
-    expect(notified).toHaveBeenCalledOnce();
-    expect(notified).toHaveBeenCalledWith(s.getPlacement(front), {
-      affordanceId: 'desktop:depth:front',
-      parentId: Z,
-    });
+    expect(reordered).not.toHaveBeenCalled();
+    expect(placed).toHaveBeenCalledWith(expect.objectContaining({ id: front }));
     host.destroy();
   });
 
-  it('passes an implicit hold from a focus raise to its placement owner', () => {
+  it('focus raises without requesting a controlled peer to move', () => {
     const { strategy } = harness();
     const a = asNodeId('a');
     const s = desktop({ raise: 'focus' }, [{ id: a, focus: true }, { id: 'b' }]);
     const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
     host.setViewport(CONTAINER);
     const commit = vi.fn();
-    host.registerPlacementControl(a, commit);
+    host.registerPlacementControl(asNodeId('b'), commit);
+    const before = host.layout().placements.get(asNodeId('b'));
     s.focusNode(a);
 
-    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['b', a]);
-    expect(s.getPlacement(a)).toEqual({});
-    expect(commit).toHaveBeenCalledWith(expect.objectContaining({ x: 0, y: 0 }), {
-      affordanceId: 'raise',
-      parentId: Z,
-    });
+    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual([a, 'b']);
+    expect(s.getPlacement(a)).toEqual({ rank: 1 });
+    expect(host.layout().placements.get(asNodeId('b'))).toEqual({ ...before, z: 1 });
+    expect(commit).not.toHaveBeenCalled();
     host.destroy();
   });
 
-  it('reorders before a holding write can remove the depth target', () => {
+  it('keeps child order when a depth listener removes the target', () => {
     const { strategy } = harness();
     const front = asNodeId('front');
     const s = desktop({ controls: ['depth'] }, [{ id: 'back' }, { id: front }]);
@@ -370,7 +369,7 @@ describe('desktop window depth', () => {
       s.unregisterNode(front);
     });
     host.dispatchAffordance({ affordanceId: 'desktop:depth:front', kind: 'click', payload: {} });
-    expect(reordered).toEqual(['front', 'back']);
+    expect(reordered).toEqual(['back', 'front']);
     expect(s.getNodeTruth(front)).toBeUndefined();
     host.destroy();
   });
@@ -384,7 +383,7 @@ describe('desktop window depth', () => {
     host.setViewport(CONTAINER);
     expect(host.layout().placements.get(a)).toMatchObject({ x: 0, y: 0, z: 1 });
     s.focusNode(a);
-    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['b', 'a']);
+    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['a', 'b']);
     expect(host.layout().placements.get(a)).toMatchObject({ x: 0, y: 0, z: 2 });
     host.destroy();
   });
@@ -400,7 +399,7 @@ describe('desktop window depth', () => {
 
     s.raise(a);
 
-    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual([b, a]);
+    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual([a, b]);
     const after = host.layout().placements;
     expect(after.get(a)).toEqual({ ...before.get(a), z: 2 });
     expect(after.get(b)).toEqual({ ...before.get(b), z: 1 });
