@@ -20,6 +20,12 @@ section below.
   track clipping, scroll reassignment, and zoom.
 - Keyboard focus follows modal dialogs and visible panes across responsive
   layouts and shadow roots.
+- Focus raises follow the current pane and its ancestors. Forced raises keep
+  placement owners' locks in effect, and focus succession retries if a
+  candidate disappears during blur.
+- Store events retain delivery order. The new `container.autoPruneChanged`
+  and `container.autoUnsplitChanged` events report `{ id, from, to }` and
+  refresh synchronous layouts.
 
 - A drop preview in the destination container lays out the tree the drop
   would leave, so collapse extents, a `show: 'dropped'` stack's active tab, an

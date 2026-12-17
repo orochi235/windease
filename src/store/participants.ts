@@ -17,7 +17,7 @@ export interface Participant {
   /** Place `ids`, which have arrived. */
   land(ids: NodeId[], promotedId?: NodeId): void;
   /** A raise changed only the paint order; `previousOrder` is the one before it. */
-  raised(previousOrder: readonly NodeId[]): void;
+  raised(previousOrder: readonly NodeId[], force: boolean): void;
 }
 
 const participants = new WeakMap<Store, Map<NodeId, Set<Participant>>>();
@@ -88,13 +88,18 @@ export function landOn(
 }
 
 /** Every host holds its own panes, since each measures its own viewport. */
-export function raisedIn(c: StoreCore, parentId: NodeId, previousOrder: readonly NodeId[]): void {
+export function raisedIn(
+  c: StoreCore,
+  parentId: NodeId,
+  previousOrder: readonly NodeId[],
+  force: boolean,
+): void {
   const hosts = hostsOf(c, parentId);
   if (!hosts) return;
   for (const host of [...hosts]) {
     if (!hosts.has(host)) continue;
     try {
-      mutate(c, () => host.raised(previousOrder));
+      mutate(c, () => host.raised(previousOrder, force));
     } catch (error) {
       report(error);
     }

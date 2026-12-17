@@ -11,6 +11,7 @@ import {
   type SerializedStore,
   Store,
   serialize,
+  stackStrategy,
 } from './index.js';
 import { paintDepthsFor, paintRankOf } from './paint-rank.js';
 import { captureTrace } from './test-utils/capture-trace.js';
@@ -128,6 +129,28 @@ describe('raise in a flow container', () => {
     expect(rec.log).toEqual([]);
   });
 
+  it('raises above a hidden sibling’s held rank when another pane is on top', () => {
+    const store = seeded({ raise: 'focus' });
+    store.raise(id('b'));
+    store.raise(id('c'));
+    store.hideNode(id('c'));
+    store.raise(id('a'));
+    store.showNode(id('c'));
+    expect(rankOf(store, 'a')).toBe(3);
+    expect(depths(store)).toEqual({ b: 0, c: 1, a: 2 });
+  });
+
+  it('does not raise the only surviving pane while unregistering the focused pane', () => {
+    const store = seeded({ raise: 'focus' });
+    store.unregisterNode(id('c'));
+    store.focusNode(id('b'));
+    const events = recordEvents(store, 'node.placementChanged');
+    store.unregisterNode(id('b'));
+    expect(store.focusedIdTruth).toBe(id('a'));
+    expect(rankOf(store, 'a')).toBeUndefined();
+    expect(events.log).toEqual([]);
+  });
+
   it('keeps a focus transition dwelling when it also updates the flow rank', () => {
     const clock = new FakeClock();
     const store = seeded(
@@ -184,6 +207,23 @@ describe('raise in a flow container', () => {
 });
 
 describe('raise in a placed container', () => {
+  it('keeps the displayed tab in view when an explicit raise would hide it', () => {
+    const store = seeded({ raise: 'click' }, 'placed');
+    store.showNode(Z);
+    store.setStrategy(Z, 'stack');
+    const host = new ContainerHost(store, Z, new Map([['stack', stackStrategy as never]]));
+    host.setViewport({ w: 450, h: 350 });
+    expect([...host.layout().placements.keys()]).toEqual([id('a')]);
+    store.focusNode(id('a'));
+
+    store.raise(id('a'));
+
+    expect(order(store)).toEqual(['a', 'b', 'c']);
+    expect(store.focusedIdTruth).toBe(id('a'));
+    expect([...host.layout().placements.keys()]).toEqual([id('a')]);
+    host.destroy();
+  });
+
   it('still moves the pane last in childOrder and reports a reorder', () => {
     const s = seeded({ raise: 'focus' }, 'placed');
     const rec = recordEvents(s, 'node.reordered');
@@ -212,45 +252,94 @@ it('preserves implicit desktop positions on a forced raise under an arrange lock
   host.destroy();
 });
 
-it('rechecks the outer arrange lock after an inner desktop raise calls a placement control', () => {
-  const store = new Store();
-  const outer = id('outer');
-  const last = id('last');
-  store.registerNode(
-    createNode({ id: outer, container: { strategyId: 'row', config: { raise: 'focus' } } }),
-  );
-  store.registerNode(
-    createNode({
-      id: Z,
-      parentId: outer,
-      container: { strategyId: 'desktop', config: { raise: 'focus' } },
-    }),
-  );
-  for (const pane of [id('a'), id('b')]) {
-    store.registerNode(
-      createNode({
-        id: pane,
-        parentId: Z,
-        focus: true,
-        hints: { preferredSize: { w: 80, h: 60 } },
-      }),
-    );
-    store.showNode(pane);
-  }
-  store.registerNode(createNode({ id: last, parentId: outer }));
-  for (const target of [outer, Z, last]) store.showNode(target);
+it('forces the position write without suspending locks for a placement owner', () => {
+  const store = seeded({}, 'placed');
+  store.showNode(Z);
   const host = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy() as never]]));
   host.setViewport({ w: 500, h: 400 });
   host.layout();
-  host.registerPlacementControl(id('a'), () => store.setLock(outer, { arrange: true }));
-
-  store.focusNode(id('a'));
-
-  expect(store.isLocked(outer, 'arrange')).toBe(true);
-  expect(store.getContainerViewTruth(Z)?.childOrder.at(-1)).toBe(id('a'));
-  expect(store.getContainerViewTruth(outer)?.childOrder).toEqual([Z, last]);
+  store.setLock(Z, { arrange: true });
+  store.setLock(id('b'), { hide: true });
+  let refusal: unknown;
+  let wrote = false;
+  host.registerPlacementControl(id('a'), (placement) => {
+    wrote = true;
+    try {
+      store.hideNode(id('b'));
+    } catch (error) {
+      refusal = error;
+    }
+    store.patchPlacement(id('a'), placement, { force: true });
+  });
+  store.raise(id('a'), { force: true });
+  expect(wrote).toBe(true);
+  expect(refusal).toBeInstanceOf(LockedError);
+  expect(store.getNodeTruth(id('b'))?.lifecycle.state).toBe('visible');
+  expect(order(store).at(-1)).toBe(id('a'));
   host.destroy();
 });
+
+it.each(['lock', 'policy', 'focus', 'reparent'] as const)(
+  'checks live %s after a desktop raise calls a placement control',
+  (change) => {
+    const store = new Store();
+    const outer = id('outer');
+    const last = id('last');
+    const destination = id('destination');
+    store.registerNode(
+      createNode({ id: outer, container: { strategyId: 'row', config: { raise: 'focus' } } }),
+    );
+    store.registerNode(
+      createNode({
+        id: Z,
+        parentId: outer,
+        container: { strategyId: 'desktop', config: { raise: 'focus' } },
+      }),
+    );
+    for (const pane of [id('a'), id('b')]) {
+      store.registerNode(
+        createNode({
+          id: pane,
+          parentId: Z,
+          focus: true,
+          hints: { preferredSize: { w: 80, h: 60 } },
+        }),
+      );
+      store.showNode(pane);
+    }
+    if (change === 'reparent') {
+      store.registerNode(
+        createNode({
+          id: destination,
+          parentId: outer,
+          container: { strategyId: 'row', config: {} },
+        }),
+      );
+      store.showNode(destination);
+    }
+    store.registerNode(createNode({ id: last, parentId: outer, focus: true }));
+    for (const target of [outer, Z, last]) store.showNode(target);
+    const host = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy() as never]]));
+    host.setViewport({ w: 500, h: 400 });
+    host.layout();
+    host.registerPlacementControl(id('a'), () => {
+      if (change === 'lock') store.setLock(outer, { arrange: true });
+      if (change === 'policy') store.updateContainerConfig(outer, { raise: undefined });
+      if (change === 'focus') store.focusNode(last);
+      if (change === 'reparent') store.moveNode(id('a'), destination);
+    });
+
+    store.focusNode(id('a'));
+
+    expect(store.isLocked(outer, 'arrange')).toBe(change === 'lock');
+    expect(store.focusedIdTruth).toBe(change === 'focus' ? last : id('a'));
+    expect(store.getParentTruth(id('a'))?.id).toBe(change === 'reparent' ? destination : Z);
+    expect(store.getContainerViewTruth(outer)?.childOrder).toEqual(
+      change === 'reparent' ? [Z, last, destination] : [Z, last],
+    );
+    host.destroy();
+  },
+);
 
 describe('paintDepthsFor', () => {
   it('orders by rank, ties in childOrder', () => {
