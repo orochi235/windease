@@ -3,6 +3,7 @@ import type { Store } from '../store/index.js';
 import {
   type FocusDeparture,
   focusChildOrder,
+  focusOrderAfterRemoval,
   projectedFocusPromotion,
   shownChildren,
 } from './strategy-visibility.js';
@@ -92,12 +93,15 @@ function successorAmong(
   order: readonly NodeId[],
   departure: FocusDeparture,
   shown?: ReadonlySet<NodeId>,
+  settled?: readonly NodeId[],
 ): NodeId | null {
   const at = order.indexOf(departure.departing);
   if (at < 0) return null;
-  const neighbors = [...order.slice(at + 1), ...order.slice(0, at).reverse()].filter(
-    (id) => !shown || shown.has(id),
-  );
+  const siblings = settled ?? order;
+  const neighbors = [
+    ...siblings.slice(settled ? at : at + 1),
+    ...siblings.slice(0, at).reverse(),
+  ].filter((id) => !shown || shown.has(id));
   return (
     neighbors.find((id) => isShownSuccessor(store, id, departure)) ??
     firstLeafDepthFirst(store, neighbors, departure)
@@ -137,6 +141,14 @@ export function chooseSuccessor(
         parent.container.childOrder,
         departure,
         shownChildren(store, parent, departure),
+        removeSlot
+          ? focusOrderAfterRemoval(
+              store,
+              parent.container.childOrder,
+              departing,
+              parent.container.allowsPinning,
+            )
+          : undefined,
       );
       if (sibling !== null) return sibling;
       const remembered = parent.container.lastFocusedId;

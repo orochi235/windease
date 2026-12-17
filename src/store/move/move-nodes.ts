@@ -13,7 +13,7 @@ import {
   requireNode,
   type StoreCore,
 } from '../core.js';
-import { emitAround, emitReordered } from '../events.js';
+import { emitMoved, emitReordered } from '../events.js';
 import { effectiveStackActive } from '../fallback.js';
 import {
   type GroupReplacementMoveOptions,
@@ -198,7 +198,12 @@ export function moveNodes(
           fromIndex,
           toIndex,
         };
-        emitAround(events, () => departFrom(c, from, id), 'node.moved', move);
+        emitMoved(
+          events,
+          move,
+          { order: sourceOrders.get(from) ?? [], placements: previousPlacements },
+          () => departFrom(c, from, id),
+        );
         arrivals.push(id);
       }
     }

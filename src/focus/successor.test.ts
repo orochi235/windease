@@ -1328,3 +1328,61 @@ describe('focus successor fallback to the first leaf', () => {
     expect(s.focusedId).toBe(id('y'));
   });
 });
+
+it('ignores a remembered strategy while an attached host has no registry entry', () => {
+  const store = row(['editor', 'candidate']);
+  const root = id('z');
+  store.updateContainerConfig(root, { fill: true });
+  runStrategyForContainer(store, root, { w: 300, h: 100 }, stripStrategy, undefined);
+  const host = new ContainerHost(store, root, new Map());
+  host.setViewport({ w: 300, h: 100 });
+  expect(chooseSuccessor(store, id('editor'), true)).toBeNull();
+  host.destroy();
+});
+
+it('keeps a hidden pane in the order read by its sibling’s collapse policy', () => {
+  const drawer = id('drawer');
+  const store = row(['editor', 'drawer', 'logs'], {
+    collapsePolicy: ({ id: child, parentId, getNode }) =>
+      child === drawer && parentId && getNode(parentId)?.container?.childOrder[0] === drawer
+        ? { extent: 0 }
+        : null,
+  });
+  const root = id('z');
+  store.ensureContainer(drawer, 'strip', {});
+  store.updateContainerConfig(root, { fill: true });
+  const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
+  host.setViewport({ w: 300, h: 100 });
+  store.focusNode(id('editor'));
+  store.hideNode(id('editor'));
+  expect(store.focusedIdTruth).toBe(drawer);
+  host.destroy();
+});
+
+it('follows the settled sibling order after a fixed pin shifts past the removed slot', () => {
+  const store = row(['a', 'editor', 'pin', 'b', 'c']);
+  const root = id('z');
+  store.updateContainerConfig(root, { fill: true });
+  store.setPinned(id('pin'), 2);
+  store.focusNode(id('editor'));
+  store.unregisterNode(id('editor'));
+  expect(store.getContainerViewTruth(root)?.childOrder).toEqual(['a', 'b', 'pin', 'c']);
+  expect(store.focusedIdTruth).toBe(id('b'));
+});
+
+it('allows a focused pane to close when a host predicate throws during succession', () => {
+  const store = row(['editor', 'candidate']);
+  const root = id('z');
+  store.updateContainerConfig(root, { fill: true });
+  const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]), {
+    includeChild: (node) => {
+      if (node.id === id('candidate')) throw new Error('missing application record');
+      return true;
+    },
+  });
+  host.setViewport({ w: 300, h: 100 });
+  store.focusNode(id('editor'));
+  expect(() => store.unregisterNode(id('editor'))).not.toThrow();
+  expect(store.getNodeTruth(id('editor'))).toBeUndefined();
+  host.destroy();
+});
