@@ -1,0 +1,258 @@
+{
+ "run": 276,
+ "areas": [
+  {
+   "area": "core.view-workspace",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
+     "defects": [
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx",
+        "src/dnd/DragController.ts",
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D100",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/workspace.test.ts"
+       ]
+      },
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/workspace.test.ts"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts",
+        "src/workspace.test.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D102",
+       "recurrent": false,
+       "files": [
+        "src/workspace.test.ts",
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D104",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/store-state.test.ts",
+        "src/test-utils/store-state.ts"
+       ]
+      },
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/Publisher.ts",
+        "src/test-utils/store-state.test.ts"
+       ]
+      },
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/react/view-dom.test.ts"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/react/view-dom.test.ts",
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D97",
+       "verdict": "fixed",
+       "line": "[D97] (scour): fixed 9f7e6cb5fd (guided)",
+       "sha": "9f7e6cb5fd"
+      },
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "[D98] (scour): fixed 9f7e6cb5fd (guided)",
+       "sha": "9f7e6cb5fd"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] (scour): fixed 9f7e6cb5fd (guided)",
+       "sha": "9f7e6cb5fd"
+      },
+      {
+       "id": "D100",
+       "verdict": "fixed",
+       "line": "[D100] (scour): fixed 9f7e6cb5fd (guided)",
+       "sha": "9f7e6cb5fd"
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] (scour): fixed 9f7e6cb5fd (guided)",
+       "sha": "9f7e6cb5fd"
+      },
+      {
+       "id": "D103",
+       "verdict": "fixed",
+       "line": "[D103] (scour): fixed 9f7e6cb5fd (guided)",
+       "sha": "9f7e6cb5fd"
+      },
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "[D94] (scour): fixed d490e1d303 (guided)",
+       "sha": "d490e1d303"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] (scour): fixed d490e1d303 (guided)",
+       "sha": "d490e1d303"
+      },
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "[D93] (scour): fixed d490e1d303 (guided)",
+       "sha": "d490e1d303"
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] (scour): fixed d490e1d303 (guided)",
+       "sha": "d490e1d303"
+      },
+      {
+       "id": "D95",
+       "verdict": "fixed",
+       "line": "[D95] (scour): fixed d490e1d303 (guided)",
+       "sha": "d490e1d303"
+      },
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] (scour): fixed d490e1d303 (guided)",
+       "sha": "d490e1d303"
+      },
+      {
+       "id": "D104",
+       "verdict": "fixed",
+       "line": "[D104] (scour): fixed 9f7c36a5bc (guided)",
+       "sha": "9f7c36a5bc"
+      },
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] (scour): fixed 9f7c36a5bc (guided)",
+       "sha": "9f7c36a5bc"
+      },
+      {
+       "id": "D99",
+       "verdict": "fixed",
+       "line": "[D99] (scour): fixed 9f7e6cb5fd (guided)",
+       "sha": "9f7e6cb5fd"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] (scour): fixed 9f7e6cb5fd (guided)",
+       "sha": "9f7e6cb5fd"
+      }
+     ],
+     "commits": 58,
+     "branch": "scour276-core.view-workspace-b1",
+     "verify": {
+      "ok": true,
+      "files": 31,
+      "testFiles": {
+       "failed": 0,
+       "passed": 213,
+       "total": 213
+      },
+      "tip": "ec5131b622927ae4cb993e893c84b057b7a1376e"
+     },
+     "repairs": 0,
+     "costUsd": 0.5764017,
+     "minutes": 8.706716666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-17T03:46:05.993Z"
+}
