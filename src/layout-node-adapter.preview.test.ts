@@ -725,31 +725,81 @@ describe('a drop preview laid out from its outcome', () => {
     host.destroy();
   });
 
-  it('keeps the measured target width on the outer slot of a cross-axis split', () => {
+  it('names a promoted pane’s handles by the group it is drawn as', () => {
     const { store, add, strip } = previewTree();
-    const root = add('root', undefined, { ...strip, config: { axis: 'x', fill: true, gap: 0 } });
-    const from = add('from', undefined, strip);
-    const source = add('source', from);
-    const target = add('target', root);
+    const root = add('root', undefined, { ...strip, config: { axis: 'x', fill: true } });
+    const group = add('group', root, { ...strip, autoUnsplit: true });
+    const source = add('source', group);
+    const survivor = add('survivor', group);
     const neighbor = add('neighbor', root);
-    store.setHints(target, { sizing: { w: 'content' } });
-    const host = new ContainerHost(store, root, new Map([['strip', stripStrategy]]));
-    host.setViewport(viewport);
-    host.setNaturalSize(target, { w: 100, h: 30 });
-    expect(host.layout().placements.get(target)?.w).toBe(100);
-    const request = {
+    const result = previewIn(store, root, viewport, stripStrategy, {
       insertId: source,
+      insertIndex: 2,
       cursor,
-      split: { ontoId: target, edge: 'start', axis: 'y' },
-    } as const;
-    host.setPreview(withDropOutcome(store, root, request));
-
-    expect(host.layout().isPreview).toBe(true);
-    expect(host.layout().placements.get(source)?.w).toBe(100);
-    expect(host.layout().placements.get(target)?.w).toBe(100);
-    expect(host.layout().placements.get(neighbor)?.x).toBe(100);
-    host.destroy();
+    });
+    expect(result.isPreview).toBe(true);
+    const named = result.affordances.flatMap((a) => [a.childId, ...(a.affects ?? [])]);
+    expect(named).toContain(group);
+    expect(named).toContain(neighbor);
+    expect(named).not.toContain(survivor);
+    expect([...result.placements.keys()].sort()).toEqual([group, neighbor, source].sort());
   });
+
+  it('redraws a still preview when the promoted pane is measured again', () => {
+    const { store, add, strip } = previewTree();
+    const root = add('root', undefined, { ...strip, config: { axis: 'x', fill: true } });
+    const group = add('group', root, { ...strip, autoUnsplit: true });
+    const source = add('source', group);
+    const survivor = add('survivor', group);
+    add('neighbor', root);
+    store.setHints(survivor, { sizing: { w: 'content' } });
+    const registry = new Map([['strip', stripStrategy as never]]);
+    const groupHost = new ContainerHost(store, group, registry);
+    groupHost.setNaturalSize(survivor, { w: 102, h: 30 });
+    const host = new ContainerHost(store, root, registry);
+    host.setViewport(viewport);
+    host.setPreview(withDropOutcome(store, root, { insertId: source, cursor }, registry));
+    expect(host.layout().placements.get(group)?.w).toBe(102);
+
+    groupHost.setNaturalSize(survivor, { w: 120, h: 30 });
+    expect(host.layout().placements.get(group)?.w).toBe(120);
+    host.destroy();
+    groupHost.destroy();
+  });
+
+  it.each([
+    ['another container', false],
+    ['the same container', true],
+  ])(
+    'keeps the measured target width on the outer slot of a cross-axis split from %s',
+    (_, local) => {
+      const { store, add, strip } = previewTree();
+      const root = add('root', undefined, { ...strip, config: { axis: 'x', fill: true, gap: 0 } });
+      const from = add('from', undefined, strip);
+      const target = add('target', root);
+      const neighbor = add('neighbor', root);
+      const source = add('source', local ? root : from);
+      store.setHints(target, { sizing: { w: 'content' } });
+      const host = new ContainerHost(store, root, new Map([['strip', stripStrategy]]));
+      host.setViewport(viewport);
+      host.setNaturalSize(target, { w: 100, h: 30 });
+      // Measured here too when local, and the wrapper takes the slot of the target, not of this.
+      host.setNaturalSize(source, { w: 60, h: 30 });
+      expect(host.layout().placements.get(target)?.w).toBe(100);
+      const request = {
+        insertId: source,
+        cursor,
+        split: { ontoId: target, edge: 'start', axis: 'y' },
+      } as const;
+      host.setPreview(withDropOutcome(store, root, request));
+
+      expect(host.layout().isPreview).toBe(true);
+      expect(host.layout().placements.get(source)?.w).toBe(100);
+      expect(host.layout().placements.get(target)?.w).toBe(100);
+      expect(host.layout().placements.get(neighbor)?.x).toBe(100);
+      host.destroy();
+    },
+  );
 
   it('restores a floated target’s docked size inside the previewed split only', () => {
     const { store, add, strip } = previewTree();

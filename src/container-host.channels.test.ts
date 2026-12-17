@@ -4,6 +4,7 @@ import { ContainerHost } from './container-host/index.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
+import { withDropOutcome } from './test-utils/drop-outcome.js';
 
 const Z = asNodeId('z');
 const RECT_CHANNELS = [{ x: 'left', y: 'top', w: 'width', h: 'height' }];
@@ -59,6 +60,26 @@ describe('ContainerHost carries channels', () => {
     expect(channels?.get(asNodeId('p1'))).toEqual({ opacity: 0 });
     expect(channels?.get(asNodeId('p2'))).toEqual({ opacity: 0.5 });
     expect(h.layout().channelRects).toEqual(RECT_CHANNELS);
+    h.destroy();
+  });
+
+  it('carries channels and channel rects through a drop preview', () => {
+    const store = build('tagging');
+    const from = asNodeId('from');
+    const arrival = asNodeId('arrival');
+    store.registerNode(
+      createNode({ kind: 'zone', container: { strategyId: 'bare', config: {} }, id: from }),
+    );
+    store.registerNode(createNode({ kind: 'panel', id: arrival, parentId: from }));
+    store.showNode(arrival);
+    const h = host(store);
+    const request = { insertId: arrival, insertIndex: 0, cursor: { x: 0, y: 0 } };
+    h.setPreview(withDropOutcome(store, Z, request, REGISTRY as never));
+    const { isPreview, channels, channelRects } = h.layout();
+    expect(isPreview).toBe(true);
+    expect(channels?.get(arrival)).toEqual({ opacity: 0 });
+    expect(channels?.get(asNodeId('p2'))).toEqual({ opacity: 2 / 3 });
+    expect(channelRects).toEqual(RECT_CHANNELS);
     h.destroy();
   });
 

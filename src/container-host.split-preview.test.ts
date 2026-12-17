@@ -4,7 +4,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { floatingStrategy } from './layout/floating.js';
 import { stripStrategy } from './layout/strip/index.js';
-import type { LayoutPreview, StrategyRegistry } from './layout-types.js';
+import type { LayoutPreview, LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
 import { Store } from './store/index.js';
@@ -51,6 +51,46 @@ const splitOntoB: LayoutPreview = {
 };
 
 describe('ContainerHost split preview', () => {
+  it('draws no handle of, or inside, a wrapper the drop creates', () => {
+    const store = build();
+    const c = asNodeId('c');
+    store.registerNode(createNode({ kind: 'panel', id: c, parentId: Z }));
+    store.showNode(c);
+    const h = host(store);
+    expect(h.layout().affordances.length).toBeGreaterThan(0);
+    previewOn(h, store, splitOntoB);
+    const { isPreview, placements, affordances } = h.layout();
+    expect(isPreview).toBe(true);
+    expect(placements.has(A) && placements.has(B) && placements.has(c)).toBe(true);
+    // Each would name the wrapper, or the panes inside it, which it would resize.
+    expect(affordances).toEqual([]);
+  });
+
+  it('draws both panes of a new wrapper at the stacking level of its slot', () => {
+    // A parent that raises every slot it places, as a desktop raises a window.
+    const raised: LayoutStrategy<void, string> = {
+      ...stripStrategy,
+      layout(input) {
+        const result = stripStrategy.layout(input);
+        const placements = new Map(
+          [...result.placements].map(([id, rect]) => [id, { ...rect, z: 13 }]),
+        );
+        return { ...result, placements };
+      },
+    };
+    const registry: StrategyRegistry = new Map([
+      ['raised', raised as never],
+      ['strip', stripStrategy as never],
+    ]);
+    const store = build('raised');
+    const h = host(store, registry);
+    previewOn(h, store, splitOntoB, registry);
+    const { isPreview, placements } = h.layout();
+    expect(isPreview).toBe(true);
+    expect(placements.get(A)?.z).toBe(13);
+    expect(placements.get(B)?.z).toBe(13);
+  });
+
   it('gives the group the slot the onto-child held, with the source gone from the parent', () => {
     const store = build();
     const h = host(store);

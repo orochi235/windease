@@ -40,6 +40,20 @@ export function wire(s: HostState): void {
       includeChild: s.includeChild,
     }),
   );
+  /**
+   * Whether this host's preview draws `id`, which may be measured by another
+   * host: the dragged pane, a node the drop moves, or a child it lands here.
+   */
+  const previewParticipant = (id: string) => {
+    if (!s.preview) return false;
+    if (id === s.preview.insertId) return true;
+    const outcome = s.preview.outcome;
+    return (
+      outcome !== undefined &&
+      (outcome.touched.has(id as NodeId) ||
+        outcome.reader.getNode(id as NodeId)?.membership?.parentId === s.parentId)
+    );
+  };
   s.unsubs.push(
     registerFloatHost(store, s.parentId, {
       registry: s.registry,
@@ -47,7 +61,7 @@ export function wire(s: HostState): void {
       natural: () => s.natural,
       includeChild: s.includeChild,
       naturalChanged: (key) => {
-        if (s.preview?.insertId === key) invalidate(s);
+        if (previewParticipant(key)) invalidate(s);
       },
     }),
   );
@@ -112,8 +126,8 @@ export function wire(s: HostState): void {
         // A truth event may have invalidated a layout that was read again while
         // publication was still held. Invalidate when that child actually lands.
         const { id } = change.payload;
-        // The outcome's survivor and dragged pane are drawn as the published tree has them.
-        if (child(id) || formerChild(id) || id === s.preview?.insertId || resizeDependency(id))
+        // A previewed pane is drawn as the published tree has it, wherever its host is.
+        if (child(id) || formerChild(id) || previewParticipant(id) || resizeDependency(id))
           publishedChild = true;
         return;
       }

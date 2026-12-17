@@ -101,7 +101,7 @@ export function previewLayout(
     let out: Map<string, Size> | undefined;
     for (const child of tree.getChildren(parentId)) {
       if (!created(child.id) || !child.hints?.sizing || natural.has(child.id)) continue;
-      const held = tree.getChildren(child.id).find(({ id }) => natural.has(id));
+      const held = tree.getChildren(child.id).find(({ id }) => id !== sourceId && natural.has(id));
       if (!held) continue;
       trace('layout', `preview: new wrapper ${child.id} measured as ${held.id}`);
       out ??= new Map(natural);
@@ -145,13 +145,19 @@ export function previewLayout(
     }
     return out;
   };
-  // A handle acts on the ids it names, so one naming a trial-only id has nothing to act on.
-  const acts = (a: Affordance) =>
-    [a.childId, ...(a.affects ?? [])].every((id) => id === undefined || !created(id as NodeId));
   const out: LayoutResult<NodeId, unknown> = {
     ...result,
     placements,
-    affordances: result.affordances.filter(acts),
+    affordances: result.affordances.flatMap((a) => {
+      const handle = handleAsDrawn(a, (id) =>
+        result.placements.has(id as NodeId)
+          ? drawnAs(id as NodeId)
+          : created(id as NodeId)
+            ? undefined
+            : id,
+      );
+      return handle ? [handle] : [];
+    }),
   };
   if (result.unplaced) {
     out.unplaced = result.unplaced.flatMap((id) => {
@@ -164,4 +170,46 @@ export function previewLayout(
   const sticky = keyed(result.sticky);
   if (sticky) out.sticky = sticky;
   return out;
+}
+
+/**
+ * `a` naming each pane as the host draws it, or undefined when it names one
+ * the host has no element for: a handle acts on the ids it names.
+ */
+function handleAsDrawn(
+  a: Affordance,
+  drawn: (id: string) => string | undefined,
+): Affordance | undefined {
+  const ids = (list: readonly string[] | undefined) => {
+    const out = list?.map(drawn);
+    return out?.some((id) => id === undefined) ? null : (out as string[] | undefined);
+  };
+  const childId = a.childId === undefined ? undefined : drawn(a.childId);
+  const affects = ids(a.affects);
+  const participants = ids(a.resizeParticipants);
+  const atMin = a.bury?.atMin === undefined ? undefined : drawn(a.bury.atMin);
+  const atMax = a.bury?.atMax === undefined ? undefined : drawn(a.bury.atMax);
+  if (
+    (a.childId !== undefined && childId === undefined) ||
+    affects === null ||
+    participants === null ||
+    (a.bury?.atMin !== undefined && atMin === undefined) ||
+    (a.bury?.atMax !== undefined && atMax === undefined)
+  )
+    return undefined;
+  return {
+    ...a,
+    ...(childId !== undefined ? { childId } : {}),
+    ...(affects ? { affects } : {}),
+    ...(participants ? { resizeParticipants: participants } : {}),
+    ...(a.bury
+      ? {
+          bury: {
+            ...a.bury,
+            ...(atMin !== undefined ? { atMin } : {}),
+            ...(atMax !== undefined ? { atMax } : {}),
+          },
+        }
+      : {}),
+  };
 }
