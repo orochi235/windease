@@ -109,7 +109,7 @@ export function pendingParentsOf(s: PublisherState, id: NodeId): NodeId[] {
         if (moved !== undefined && !dependencies.includes(moved)) dependencies.push(moved);
         break;
       }
-      const ancestor = s.publishedNodes?.get(cursor)?.membership?.parentId;
+      const ancestor: NodeId | undefined = s.publishedNodes?.get(cursor)?.membership?.parentId;
       if (
         moved === undefined &&
         s.dirty?.has(cursor) &&
