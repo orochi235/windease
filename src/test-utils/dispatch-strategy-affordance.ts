@@ -1,3 +1,4 @@
+import { holdsRenderedSize } from '../container-host/placement.js';
 import {
   APPLY_ATOMIC_PLACEMENT,
   type AtomicPlacementProposals,
@@ -5,18 +6,42 @@ import {
 } from '../layout/placement-proposal.js';
 import type { LayoutStrategy, PlacementProposal } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
-import type { Store } from '../store/index.js';
+import { coreOf } from '../store/core.js';
+import { Store } from '../store/index.js';
+import { mutate } from '../store/transaction.js';
 
 /** Drive a strategy directly against fixture geometry, applying its proposed patches. */
 export function dispatchStrategyAffordance<TState, TMeta>(
   strategy: LayoutStrategy<TState, string, TMeta>,
   context: Parameters<NonNullable<typeof strategy.dispatchAffordance>>[0] & { store: Store },
 ): void {
-  const proposals: AtomicPlacementProposals = strategy.dispatchAffordance?.(context) ?? [];
+  const run = () => dispatch(strategy, context);
+  if (context.store instanceof Store) mutate(coreOf(context.store), run);
+  else run();
+}
+
+function dispatch<TState, TMeta>(
+  strategy: LayoutStrategy<TState, string, TMeta>,
+  context: Parameters<NonNullable<typeof strategy.dispatchAffordance>>[0] & { store: Store },
+): void {
   // Some layout tests use a minimal spy in place of a real Store.
   const store: Pick<Store, 'patchPlacement' | 'transact'> &
     Partial<Pick<Store, 'assertPlacementPatch' | 'getNodeTruth' | 'isLocked'>> = context.store;
-  const { parentId } = context;
+  const { parentId, items, container, options, hidden } = context;
+  if (store.isLocked?.(parentId, 'arrange')) return;
+  const rendered = items.some(({ id }) => store.isLocked?.(id as NodeId, 'resize'))
+    ? strategy.layout({
+        items,
+        container,
+        options,
+        state: (context.state === undefined
+          ? strategy.initialState?.(items, options)
+          : context.state) as TState,
+        ...(hidden ? { hidden } : {}),
+        ...(context.event.layoutPointer ? { pointer: context.event.layoutPointer } : {}),
+      }).placements
+    : undefined;
+  const proposals: AtomicPlacementProposals = strategy.dispatchAffordance?.(context) ?? [];
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
   const writes: (PlacementProposal & { lifecycle: Node['lifecycle'] | undefined })[] = [];
@@ -37,7 +62,14 @@ export function dispatchStrategyAffordance<TState, TMeta>(
   const commit = () => {
     if (moving !== undefined && store.isLocked?.(moving, 'move')) return;
     if (!writes.every(isCurrent)) return;
-    for (const { id, patch } of writes) store.assertPlacementPatch?.(id, patch);
+    for (const { id, patch } of writes) {
+      const placement = store.getNodeTruth?.(id)?.membership?.placement;
+      const hold =
+        store.isLocked?.(id, 'resize') &&
+        placement &&
+        holdsRenderedSize(placement, patch, rendered?.get(id));
+      store.assertPlacementPatch?.(id, patch, hold ? { force: true } : undefined);
+    }
     const write = () => {
       for (const proposal of writes) {
         if (!isCurrent(proposal)) continue;

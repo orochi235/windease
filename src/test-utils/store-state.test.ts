@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { asNodeId, type Node, type NodeId } from '../node.js';
+import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from './fake-clock.js';
-import { captureStoreState } from './store-state.js';
+import { captureStoreContents, captureStoreState } from './store-state.js';
 
 const Z = asNodeId('z');
 const A = asNodeId('a');
@@ -30,6 +31,30 @@ describe('captureStoreState', () => {
     store.focusNode(A);
     expect(captureStoreState(store)).not.toEqual(before);
     expect(captureStoreState(build())).toEqual(before);
+  });
+
+  it('distinguishes a changed cache version after a rollback restores the records', () => {
+    const store = build();
+    const core = coreOf(store);
+    const contents = captureStoreContents(store);
+    const before = captureStoreState(store);
+    expect(before.version).toBe(core.version);
+    expect(() =>
+      store.transact(() => {
+        store.setMeta(A, { title: 'temporary' });
+        throw new Error('roll back');
+      }),
+    ).toThrow('roll back');
+    expect(captureStoreContents(store)).toEqual(contents);
+    expect(captureStoreState(store).version).toBeGreaterThan(before.version);
+  });
+
+  it('captures the open tab population window before its microtask runs', async () => {
+    const store = build();
+    store.updateContainerConfig(Z, { show: 'dropped' });
+    expect(captureStoreState(store)).toMatchObject({ populating: [Z] });
+    await Promise.resolve();
+    expect(captureStoreState(store)).toMatchObject({ populating: [] });
   });
 
   it('captures in-memory metadata containing a callback', () => {

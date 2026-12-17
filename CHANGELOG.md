@@ -29,6 +29,8 @@ section below.
 - Drop previews refresh after measurements, target layers, or acceptance
   change. Release checks the current target, controlled drops report the
   checked destination order, and ending a drag clears pending edge scroll.
+- Older version-5 snapshots recover surviving panes and their pin slots when
+  linked records are missing. A single warning identifies the affected IDs.
 
 - A drop preview in the destination container lays out the tree the drop
   would leave, so collapse extents, a `show: 'dropped'` stack's active tab, an

@@ -103,8 +103,12 @@ export function describePackContract(
     // A candidate can mutate its inputs without changing another case's fixture.
     const pack = (items: LayoutItem[], bin: Size, options?: Record<string, unknown>) => {
       const fixture = structuredClone(items);
-      const result = runPack(strategy, fixture, { ...bin }, options);
+      const viewport = { ...bin };
+      const settings = structuredClone(options ?? {});
+      const result = runPack(strategy, fixture, viewport, settings);
       expect(fixture).toEqual(items);
+      expect(viewport).toEqual(bin);
+      expect(settings).toEqual(options ?? {});
       return result;
     };
 
@@ -146,12 +150,13 @@ export function describePackContract(
         const items = [sized('a', 100, 50), sized('wide', 500, 40), sized('b', 100, 50)];
         const result = pack(items, { w: 400, h: 1000 }, { gap: 8 });
         expect(result.unplaced ?? []).toEqual([]);
-        expect(result.placements.get('wide')).toMatchObject({ x: 0, w: 500 });
-        expect(result.unplaced ?? []).toEqual([]);
+        expect([...result.placements.keys()]).toEqual(items.map(({ id }) => id));
+        expect(result.placements.get('wide')).toMatchObject({ x: 0, w: 500, h: 40 });
         expect(result.overflow).toEqual({ w: 100, h: 0 });
         expect(crowded(result.placements, 8)).toEqual([]);
         for (const id of ['a', 'b']) {
           const rect = result.placements.get(id)!;
+          expectOwnShape(rect, { w: 100, h: 50 }, false);
           expect(within(rect.x + rect.w, 400)).toBe(true);
         }
       });
@@ -301,7 +306,7 @@ export function describePackContract(
 
       it('preserves each box’s shape upright or turned, and says which in channels', () => {
         const result = rotated();
-        expect(result.placements.size).toBe(boxes.length);
+        expect([...result.placements.keys()]).toEqual(boxes.map(({ id }) => id));
         expect(result.unplaced ?? []).toEqual([]);
         for (const box of boxes) {
           const { w, h } = box.hints!.preferredSize!;
@@ -319,6 +324,7 @@ export function describePackContract(
         expect(crowded(result.placements, 8)).toEqual([]);
         for (const rect of result.placements.values()) {
           expect(rect.x).toBeGreaterThanOrEqual(0);
+          expect(rect.y).toBeGreaterThanOrEqual(0);
           expect(within(rect.x + rect.w, container.w)).toBe(true);
         }
       });
@@ -393,9 +399,7 @@ export function describePackContract(
         const sorted = () => pack(items, container, { gap: 8, sort });
 
         it('never changes the set of placed ids, and keys the result in input order', () => {
-          const fixture = structuredClone(items);
-          const result = runPack(strategy, fixture, { ...container }, { gap: 8, sort });
-          expect(fixture).toEqual(items);
+          const result = pack(items, container, { gap: 8, sort });
           expect([...result.placements.keys()]).toEqual(boxes.map((b) => b.id));
           expect(result.unplaced).toEqual(['bare']);
         });
@@ -433,9 +437,25 @@ export function describePackContract(
         });
 
         it('keeps input order among equal keys', () => {
-          const ids = ['third', 'first', 'fourth', 'second'];
-          const same = ids.map((id) => sized(id, 60, 60));
-          expectReadingOrder(pack(same, container, { gap: 8, sort }), ids);
+          const first = sized('short', 30, 20);
+          const second =
+            sort === 'width'
+              ? sized('tall', 30, 50)
+              : sort === 'height'
+                ? sized('wide', 50, 20)
+                : sort === 'area'
+                  ? sized('tall', 20, 30)
+                  : sized('tall', 30, 28);
+          expect(key(first.hints!.preferredSize!)).toBe(key(second.hints!.preferredSize!));
+          for (const tied of [
+            [first, second],
+            [second, first],
+          ]) {
+            expectReadingOrder(
+              pack(tied, container, { gap: 8, sort }),
+              tied.map(({ id }) => id),
+            );
+          }
         });
 
         it('returns the same layout on every call', () => {

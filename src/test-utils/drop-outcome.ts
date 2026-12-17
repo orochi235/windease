@@ -1,5 +1,6 @@
+import { siteFor } from '../dnd/DragEngine/accept/site.js';
 import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
-import { type DropPlan, planDrop } from '../dnd/DragEngine/commit/plan.js';
+import { createIdMaker, type DropPlan, planDrop } from '../dnd/DragEngine/commit/plan.js';
 import { createDropWorld, hoverFor } from '../dnd/hand-preview.js';
 import type { LayoutPreview, LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
@@ -10,21 +11,22 @@ type Registry = ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
 
 /**
  * The plan a drag controller makes for the drop `preview` describes over
- * `targetId`. A new split wrapper is `split.wrapperId` (else `split-1`), and a
- * stack wrapping the source is `sourceWrapperId`.
+ * `targetId`. Explicit wrapper IDs override the first available split or stack ID.
  */
 export function planOf(
   store: Store,
   targetId: NodeId,
   preview: LayoutPreview,
   registry?: Registry,
-  sourceWrapperId = 'stack-1' as NodeId,
+  sourceWrapperId?: NodeId,
 ): DropPlan {
   const world = createDropWorld(store, registry, preview.split?.config);
+  const wrapperId = preview.split?.wrapperId as NodeId | undefined;
   const plan = planDrop(world, preview.insertId as NodeId, hoverFor(targetId, preview), {
     makers: {
-      makeSplitId: () => (preview.split?.wrapperId ?? 'split-1') as NodeId,
-      makeStackId: () => sourceWrapperId,
+      makeSplitId: wrapperId === undefined ? createIdMaker(store, 'split') : () => wrapperId,
+      makeStackId:
+        sourceWrapperId === undefined ? createIdMaker(store, 'stack') : () => sourceWrapperId,
     },
   });
   if (!plan) throw new Error(`no drop of ${preview.insertId} into ${targetId}`);
@@ -37,9 +39,16 @@ export function commitDrop(
   targetId: NodeId,
   preview: LayoutPreview,
   registry?: Registry,
+  sourceWrapperId?: NodeId,
 ): void {
   const world = createDropWorld(store, registry, preview.split?.config);
-  applyDrop(world, planOf(store, targetId, preview, registry), { admits: () => true });
+  const plan = planOf(store, targetId, preview, registry, sourceWrapperId);
+  const hover = hoverFor(targetId, preview);
+  const applied = applyDrop(world, plan, {
+    ready: () => siteFor(world, plan.draggingId, hover) !== undefined,
+    admits: () => true,
+  });
+  if (!applied) throw new Error(`the drop of ${plan.draggingId} is refused`);
 }
 
 /**

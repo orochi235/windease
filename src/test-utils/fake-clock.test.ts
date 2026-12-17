@@ -95,6 +95,20 @@ describe('FakeClock', () => {
     expect(moments).toEqual([10, 20, 30, 30]);
   });
 
+  it('drains timers due at the deadline reached by a nested advance', () => {
+    const clock = new FakeClock();
+    const observed: number[] = [];
+    clock.setTimeout(() => {
+      clock.advance(20);
+      clock.setTimeout(() => observed.push(clock.now()), 0);
+      clock.setTimeout(() => observed.push(clock.now()), 1);
+    }, 10);
+    clock.advance(15);
+    expect(observed).toEqual([30]);
+    expect(clock.now()).toBe(30);
+    expect(clock.pending).toBe(1);
+  });
+
   it('allows more than ten thousand callbacks when they advance time', () => {
     const c = new FakeClock();
     let count = 0;

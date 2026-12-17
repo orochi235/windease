@@ -5,29 +5,52 @@ import { migrateToV5 } from './migrate/v5.js';
 import type { SerializedNode, SerializedStore } from './types.js';
 
 /** Older serializers kept links to destroyed records they omitted. */
-function pruneOmittedBranches(nodes: SerializedNode[], rootIds: readonly string[]): Set<string> {
+function omittedBranches(nodes: SerializedNode[], rootIds: readonly string[]): Set<string> {
   const saved = new Set(nodes.map(({ id }) => id));
-  const children = new Map<string, string[]>();
   const pending = rootIds.filter((id) => !saved.has(id));
   for (const node of nodes) {
     for (const id of node.container?.childOrder ?? []) {
       if (!saved.has(id)) pending.push(id);
     }
+  }
+  const omitted = new Set<string>();
+  if (pending.length === 0) return omitted;
+  const children = new Map<string, string[]>();
+  for (const node of nodes) {
     if (!node.membership) continue;
     const parentId = node.membership.parentId;
     const siblings = children.get(parentId);
     if (siblings) siblings.push(node.id);
     else children.set(parentId, [node.id]);
   }
-  const omitted = new Set<string>();
   while (pending.length > 0) {
     const id = pending.pop()!;
     if (omitted.has(id)) continue;
     omitted.add(id);
-    saved.delete(id);
     for (const child of children.get(id) ?? []) pending.push(child);
   }
-  return saved;
+  return omitted;
+}
+
+function pruneOmittedBranches(
+  nodes: SerializedNode[],
+  omitted: ReadonlySet<string>,
+): SerializedNode[] {
+  const retained = nodes.filter(({ id }) => !omitted.has(id));
+  const byId = new Map(retained.map((node) => [node.id, node]));
+  for (const parent of retained) {
+    const container = parent.container;
+    if (!container) continue;
+    const order = container.childOrder.filter((id) => !omitted.has(id));
+    if (order.length === container.childOrder.length) continue;
+    container.childOrder = order;
+    for (const [index, id] of order.entries()) {
+      const membership = byId.get(id)?.membership;
+      if (membership?.parentId !== parent.id) continue;
+      if (typeof membership.placement.pinned === 'number') membership.placement.pinned = index;
+    }
+  }
+  return retained;
 }
 
 /** Version-check, clone, and migrate to v5. The clone matters: the caller
@@ -51,15 +74,18 @@ export function parseSnapshot(snap: unknown, graftIds?: Iterable<string>): Seria
   normalizeLegacyChildOrder(nodes);
   normalizeLegacyMembership(nodes);
   if (version < 4) migrateToV4(nodes);
+  const omitted = omittedBranches(nodes, rootIds);
+  if (omitted.size) {
+    nodes = pruneOmittedBranches(nodes, omitted);
+    rootIds = rootIds.filter((id) => !omitted.has(id));
+    if (focusedId !== null && omitted.has(focusedId)) focusedId = null;
+    if (version === 5)
+      console.warn(
+        `[windease] snapshot dropped missing nodes and their descendants: ${[...omitted].sort().join(', ')}`,
+      );
+  }
   if (version < 5) {
-    const saved = pruneOmittedBranches(nodes, rootIds);
-    nodes = nodes.filter(({ id }) => saved.has(id));
-    for (const node of nodes) {
-      if (node.container)
-        node.container.childOrder = node.container.childOrder.filter((id) => saved.has(id));
-    }
-    rootIds = rootIds.filter((id) => saved.has(id));
-    if (focusedId !== null && !saved.has(focusedId)) focusedId = null;
+    if (focusedId !== null && !nodes.some(({ id }) => id === focusedId)) focusedId = null;
     migrateToV5(nodes, graftIds);
   }
 
