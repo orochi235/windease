@@ -27,6 +27,13 @@ section below.
   commit with an undefined payload and disarm only after they have armed.
 - Layout history skips unchanged plain data. Split and stack previews apply
   the destination's child filter, placement conversion, and active-tab fallback.
+- React layout previews and overflow compensation follow replaced DOM
+  surfaces. Zoomed scroll frames preserve authored spacing and track
+  responsive placement at their scaled size.
+- Suspended layout bindings reconnect on reveal. Presets recover with their
+  latest committed props and leave imperative replacements alone.
+- React gestures honor interruptible commits and suppress nested layout
+  transitions through the ancestor's final resize paint.
 
 ## 3.0.0
 

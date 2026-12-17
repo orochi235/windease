@@ -88,6 +88,21 @@ describe('<Zone rehome>', () => {
     expect(store.getParent(TERM)?.id).toBe(MAIN);
   });
 
+  it('rehomes live children and unregisters an already-destroyed sibling', () => {
+    const { store, rerender } = mountWithDraggedIn(MAIN);
+    const dead = asNodeId('already-destroyed');
+    act(() => {
+      store.registerNode(createNode({ id: dead, parentId: WT }));
+      store.showNode(dead);
+      store.getNodeTruth(dead)?.lifecycle.send('destroy');
+    });
+    expect(store.getNodeTruth(dead)?.lifecycle.state).toBe('destroyed');
+    rerender(tree(store, false, MAIN));
+    expect(store.getNodeTruth(WT)).toBeUndefined();
+    expect(store.getNodeTruth(dead)).toBeUndefined();
+    expect(store.getParentTruth(TERM)?.id).toBe(MAIN);
+  });
+
   it("still destroys the children its own JSX declared, which can't outlive it", () => {
     const { store, rerender } = mountWithDraggedIn(MAIN);
     rerender(tree(store, false, MAIN));

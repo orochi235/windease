@@ -48,6 +48,8 @@ export const layoutBeforePreview = Symbol('layoutBeforePreview');
 /** Internal guard for committing a reveal against live layout inputs. */
 export const permitsLiveReveal = Symbol('permitsLiveReveal');
 export const permitsLiveBury = Symbol('permitsLiveBury');
+/** Disconnect a hidden binding while retaining its external-store subscribers. */
+export const detachLayoutHost = Symbol('detachLayoutHost');
 
 /**
  * Owns one container's layout: viewport measurement, strategy resolution, the
@@ -90,7 +92,9 @@ export class ContainerHost {
     if (!this.#s.destroyed) return;
     this.#s.destroyed = false;
     wire(this.#s);
+    const wasDirty = this.#s.dirty;
     invalidate(this.#s);
+    if (wasDirty) for (const listener of this.#s.listeners) listener();
   }
 
   /** Measure `el` and keep measuring it. Returns a teardown.
@@ -315,6 +319,14 @@ export class ContainerHost {
   }
 
   destroy(): void {
+    this.#detach(false);
+  }
+
+  [detachLayoutHost](): void {
+    this.#detach(true);
+  }
+
+  #detach(keepListeners: boolean): void {
     const s = this.#s;
     s.destroyed = true;
     s.preview = null;
@@ -331,7 +343,7 @@ export class ContainerHost {
     s.placementControls.clear();
     for (const un of s.unsubs) un();
     s.unsubs.length = 0;
-    s.listeners.clear();
+    if (!keepListeners) s.listeners.clear();
     for (const key of measured) notifyNaturalSizeChange(s.store, s.parentId, key);
   }
 }

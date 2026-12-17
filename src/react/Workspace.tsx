@@ -45,6 +45,7 @@ import { useNode } from './hooks.js';
 import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
 import type { ContainerLayout } from './useContainerLayout.js';
+import { useResizePaintPending } from './useSettle.js';
 
 type Register = (id: NodeId, el: HTMLElement | null) => void;
 type ZoomFrame = { id: NodeId; x: number; y: number; w: number; h: number };
@@ -425,6 +426,8 @@ export function Workspace({
   const [rects, setRects] = useState<ReadonlyMap<NodeId, MeasuredRoot>>(() => new Map());
   const [draggingOwner, setDraggingOwner] = useState<number | null>(null);
   const dragging = draggingOwner === owner.key;
+  const [finalResize, setFinalResize] = useState(0);
+  const resizePaintPending = useResizePaintPending(null, finalResize);
   const [zoomHeight, setZoomHeight] = useState<number>();
   const [zoomFrame, setZoomFrame] = useState<ZoomFrame>();
   const [arm, setArm] = useState<{ owner: number; id: NodeId } | null>(null);
@@ -466,9 +469,9 @@ export function Workspace({
     ...(buryThreshold !== undefined ? { buryThreshold } : {}),
   };
   // Events use the last committed options while a transition renders.
-  const latest = useRef(input);
+  const latest = useRef({ input, owner });
   useLayoutEffect(() => {
-    latest.current = input;
+    latest.current = { input, owner };
   });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `input`'s fields are listed individually; `key` tracks the store fields the arrangement reads.
@@ -578,20 +581,23 @@ export function Workspace({
 
   const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
     (event, written, _held, permits) => {
-      if (latest.current.store === owner.store) {
-        dispatchWorkspaceSeam(latest.current, event, written, permits);
+      if (latest.current.owner === owner) {
+        dispatchWorkspaceSeam(latest.current.input, event, written, permits);
       }
     },
     [owner],
   );
   const onActiveChange = useCallback(
-    (id: string | null) => {
+    (id: string | null, wroteFinalResize?: boolean) => {
+      if (latest.current.owner !== owner) return;
       setDraggingOwner((held) => (id !== null ? owner.key : held === owner.key ? null : held));
+      if (wroteFinalResize) setFinalResize((revision) => revision + 1);
     },
     [owner],
   );
   const onBuryArmChange = useCallback(
     (id: NodeId | null) => {
+      if (latest.current.owner !== owner) return;
       setArm((held) =>
         id !== null ? { owner: owner.key, id } : held?.owner === owner.key ? null : held,
       );
@@ -600,14 +606,16 @@ export function Workspace({
   );
   const permitsBury = useCallback(
     (affordance: WorkspaceLayout['affordances'][number], victim: NodeId) =>
-      canCommitWorkspaceBury(latest.current, affordance.id, victim),
+      canCommitWorkspaceBury(latest.current.input, affordance.id, victim),
     [],
   );
   const permitsReveal = useCallback((affordance: WorkspaceLayout['affordances'][number]) => {
     const held = affordance.meta as WorkspaceSeam | undefined;
     const id = affordance.reveal?.id as NodeId | undefined;
     return (
-      held !== undefined && id !== undefined && canCommitWorkspaceReveal(latest.current, held, id)
+      held !== undefined &&
+      id !== undefined &&
+      canCommitWorkspaceReveal(latest.current.input, held, id)
     );
   }, []);
   const shared = useMemo(
@@ -628,7 +636,7 @@ export function Workspace({
   return (
     <RegisterContext.Provider value={register}>
       <LayoutContext.Provider value={shared}>
-        <ResizeGestureContext.Provider value={parentResizing || dragging}>
+        <ResizeGestureContext.Provider value={parentResizing || dragging || resizePaintPending}>
           <div
             ref={wrapperRef}
             className={className ? `windease-workspace ${className}` : 'windease-workspace'}

@@ -40,12 +40,13 @@ function useReducedMotion(): boolean {
  * the resize animate after all. A resize committed outside a frame's
  * ResizeObserver delivery is styled in the next frame, after its rAF callbacks.
  */
-function useResizePaintPending(
+export function useResizePaintPending(
   viewport: { w: number; h: number } | null,
   finalResize: number,
 ): boolean {
   const committed = useRef({ viewport, finalResize });
   const held = useRef(false);
+  const [, publish] = useState(0);
   const frame = useRef(0);
   const prev = committed.current.viewport;
   const resized =
@@ -59,6 +60,8 @@ function useResizePaintPending(
     frame.current = requestAnimationFrame(() => {
       frame.current = requestAnimationFrame(() => {
         held.current = false;
+        frame.current = 0;
+        publish((revision) => revision + 1);
       });
     });
   });
@@ -76,7 +79,7 @@ function useResizePaintPending(
 export interface Settle {
   /** The settle duration to animate children with this render; 0 for none. */
   settleMs: number;
-  /** A resize gesture is running here or above; provide it to descendants. */
+  /** A local or ancestor resize is running or waiting for its final paint. */
   resizing: boolean;
   /** The affordance this container's own layer is dragging, or null. */
   draggingAffordanceId: string | null;
@@ -99,10 +102,10 @@ export function useSettle(settleMs: number, viewport: { w: number; h: number } |
   }, []);
   const ancestorResizing = useContext(ResizeGestureContext);
   const reducedMotion = useReducedMotion();
-  const resizing = draggingAffordanceId !== null || ancestorResizing;
   const resizePaintPending = useResizePaintPending(viewport, finalResize);
+  const resizing = draggingAffordanceId !== null || ancestorResizing || resizePaintPending;
   return {
-    settleMs: resizing || reducedMotion || resizePaintPending ? 0 : settleMs,
+    settleMs: resizing || reducedMotion ? 0 : settleMs,
     resizing,
     draggingAffordanceId,
     setDraggingAffordanceId,
