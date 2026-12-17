@@ -101,6 +101,11 @@ export class DragEngine {
     };
   }
 
+  /** @internal A split preview can use the same placement key as its commit. */
+  get splitWrapperId(): NodeId | undefined {
+    return this.wrapperIds.get('split');
+  }
+
   state(): DragState | null {
     return this.active;
   }

@@ -71,6 +71,7 @@ export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPr
   const split: SplitBag | null = intent
     ? {
         ontoId: intent.ontoId,
+        ...(controller?.splitWrapperId ? { wrapperId: controller.splitWrapperId } : {}),
         edge: intent.edge,
         axis: intent.axis,
         ...(controller?.splitConfig ? { config: controller.splitConfig } : {}),

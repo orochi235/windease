@@ -83,6 +83,7 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
       a.cell?.priority === p.cell?.priority &&
       a.cell?.before === p.cell?.before &&
       a.split?.ontoId === p.split?.ontoId &&
+      a.split?.wrapperId === p.split?.wrapperId &&
       a.split?.edge === p.split?.edge &&
       a.split?.axis === p.split?.axis &&
       placementEqual(a.split?.config ?? {}, p.split?.config ?? {}));

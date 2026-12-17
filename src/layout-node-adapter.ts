@@ -410,8 +410,18 @@ function projectDropChildren(
     if (child?.lifecycle.state !== 'visible') continue;
     if (id === ontoId) {
       const placement = { ...child.membership?.placement };
-      const floating = floatWrapProjection(store, child.id);
+      const floating = floatWrapProjection(
+        store,
+        child.id,
+        () => (preview.split?.wrapperId ?? child.id) as NodeId,
+      );
       applyFloatWrapperRecord(placement, floating?.recordKey, floating?.wrapperRecord);
+      if (floating?.patch) {
+        for (const [key, value] of Object.entries(floating.patch)) {
+          if (value === undefined) delete placement[key];
+          else placement[key] = value;
+        }
+      }
       const baseHints = replacementSizingHints(child);
       const hints = floating?.size ? { ...baseHints, preferredSize: floating.size } : baseHints;
       const measured = hints?.sizing && !floating?.size ? natural?.get(child.id) : undefined;
@@ -492,11 +502,78 @@ export function previewCollapseItems(
 ): LayoutItem[] | undefined {
   if (!isAvailablePreview(store, parentId, preview, hasSplitStrategy, includeChild))
     return undefined;
-  const { items } = projectDropChildren(store, parentId, preview, undefined, drag, includeChild);
-  // The split's two panes use their prospective wrapper without the drag.
-  if (preview.split) return items;
+  const { items, removed } = projectDropChildren(
+    store,
+    parentId,
+    preview,
+    undefined,
+    drag,
+    includeChild,
+  );
+  if (preview.split)
+    return [...items, ...splitPreviewItems(store, parentId, preview, preview.split, removed)];
   const incoming = preview.insertItem ?? incomingItem();
   return withPreviewItem(items, incoming ? { ...preview, insertItem: incoming } : preview);
+}
+
+function splitPreviewItems(
+  store: Store,
+  parentId: NodeId,
+  preview: LayoutPreview,
+  split: NonNullable<LayoutPreview['split']>,
+  removed?: ReadonlySet<NodeId>,
+  natural?: ReadonlyMap<string, Size>,
+): LayoutItem[] {
+  const { ontoId } = split;
+  const wrap = splitDropWrap(
+    store.getNodeTruth(parentId)?.container?.config,
+    store.getNodeTruth(preview.insertId as NodeId)?.container?.strategyId,
+  );
+  const splitParent = { strategyId: 'strip', config: splitPreviewOptions(split) };
+  return [preview.insertId, ontoId].flatMap((id) => {
+    const node = store.getNodeTruth(id as NodeId);
+    const incoming = id === preview.insertId ? preview.insertItem : undefined;
+    if (!node) return incoming ? [{ ...incoming, id }] : [];
+    const dock = splitDockProjection(store, node.id);
+    const child = dock ? { ...node, hints: dock.hints ?? {} } : node;
+    const peer = id === ontoId ? preview.insertId : ontoId;
+    const collapse: typeof resolveCollapse = (input, departing) =>
+      resolveCollapse({ ...input, parent: splitParent, splitWith: peer as NodeId }, departing);
+    const projected = childToLayoutItem(
+      store,
+      child,
+      undefined,
+      natural,
+      removed,
+      parentId,
+      undefined,
+      collapse,
+    );
+    if (id === preview.insertId && wrap) {
+      return [
+        { id, hints: splitWrapperHints(dock ? dock.hints : (incoming?.hints ?? node.hints)) },
+      ];
+    }
+    const item = { ...projected, ...incoming, id };
+    if (dock) {
+      const placement = { ...placementOf(item) };
+      for (const [key, value] of Object.entries(dock.patch)) {
+        if (value === undefined) delete placement[key];
+        else placement[key] = value;
+      }
+      const { hints: _hints, natural: _natural, ...rest } = item;
+      return [
+        {
+          ...rest,
+          placement,
+          ...(projected.hints ? { hints: projected.hints } : {}),
+          ...(projected.natural ? { natural: projected.natural } : {}),
+        },
+      ];
+    }
+    const { collapse: _collapse, ...rest } = item;
+    return [{ ...rest, ...(projected.collapse ? { collapse: projected.collapse } : {}) }];
+  });
 }
 
 function projectedInsertOrder(
@@ -865,55 +942,14 @@ export function runStrategyWithOptions<TState>(
   const { ontoId } = preview.split;
   const slot = result.placements.get(ontoId as NodeId);
   if (!slot && stack && config !== options) return { ...result, isPreview: false };
-  const wrap = splitDropWrap(
-    store.getNodeTruth(parentId)?.container?.config,
-    source?.container?.strategyId,
+  const children = splitPreviewItems(
+    store,
+    parentId,
+    resolvedPreview,
+    preview.split,
+    drop?.removed,
+    natural,
   );
-  const splitParent = { strategyId: 'strip', config: splitPreviewOptions(preview.split) };
-  const children = [preview.insertId, ontoId].flatMap((id) => {
-    const node = store.getNodeTruth(id as NodeId);
-    const incoming = id === preview.insertId ? resolvedPreview.insertItem : undefined;
-    if (!node) return incoming ? [{ ...incoming, id }] : [];
-    const dock = splitDockProjection(store, node.id);
-    const child = dock ? { ...node, hints: dock.hints ?? {} } : node;
-    const peer = id === ontoId ? preview.insertId : ontoId;
-    const collapse: typeof resolveCollapse = (input, departing) =>
-      resolveCollapse({ ...input, parent: splitParent, splitWith: peer as NodeId }, departing);
-    const projected = childToLayoutItem(
-      store,
-      child,
-      undefined,
-      natural,
-      drop?.removed,
-      parentId,
-      undefined,
-      collapse,
-    );
-    if (id === preview.insertId && wrap) {
-      return [
-        { id, hints: splitWrapperHints(dock ? dock.hints : (incoming?.hints ?? source?.hints)) },
-      ];
-    }
-    const item = { ...projected, ...incoming, id };
-    if (dock) {
-      const placement = { ...placementOf(item) };
-      for (const [key, value] of Object.entries(dock.patch)) {
-        if (value === undefined) delete placement[key];
-        else placement[key] = value;
-      }
-      const { hints: _hints, natural: _natural, ...rest } = item;
-      return [
-        {
-          ...rest,
-          placement,
-          ...(projected.hints ? { hints: projected.hints } : {}),
-          ...(projected.natural ? { natural: projected.natural } : {}),
-        },
-      ];
-    }
-    const { collapse: _collapse, ...rest } = item;
-    return [{ ...rest, ...(projected.collapse ? { collapse: projected.collapse } : {}) }];
-  });
   const halves =
     slot &&
     splitPreviewPlacements(

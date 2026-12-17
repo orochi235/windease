@@ -368,6 +368,8 @@ export interface LayoutPreview {
    */
   split?: {
     ontoId: string;
+    /** @internal The reserved wrapper ID when previewing an engaged drag. */
+    wrapperId?: string;
     edge: 'start' | 'end';
     axis: 'x' | 'y';
     config?: Record<string, unknown>;
