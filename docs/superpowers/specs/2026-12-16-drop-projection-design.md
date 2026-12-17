@@ -1,6 +1,6 @@
 # One prediction of a drop, made by the commit itself
 
-**Status: proposed** (2026-12-16), not built. Waiting on Mike's answers to the questions at the end.
+**Status: approved** (2026-12-16), not built. It ships in 3.0.0, which is held until it lands (decisions at the end).
 
 For Mike, and for whoever plans and builds it. It answers how a drop's preview, its accept check, and its commit
 stop disagreeing: they all read one outcome, produced by running the commit in a transaction that is rolled back.
@@ -175,10 +175,12 @@ Each step lands green on its own and deletes what it replaces.
 2. **`planDrop` and `applyDrop`.** `commitDrop` and keyboard transfer move onto them. No behavior change except
    divergences 15 and 16: the controlled insert and the same-parent cell drop now get the commit-time check.
 3. **Accept from the trial.** Delete the accept projections listed above.
-4. **Preview from the outcome.** Delete the preview projections. The fast `getDropPreview` hook goes or stays, per
-   the question below.
-5. **Tear, split in two.** Delete `floatPlacementFor`'s accept role and `floatWrapProjection`.
-6. **Collapse `drag.accepts` through the cache.**
+4. **Preview from the outcome.** Delete the preview projections and the `getDropPreview` hook, from
+   `LayoutStrategy` and from every built-in strategy (grid, page, and the rest).
+5. **Strict split fit from a trial.** `assertSplitIntoFits` runs `splitInto` as a trial and lays out the outcome, so
+   collapse policies see the real wrapper. This deletes `proposedPane`.
+6. **Tear, split in two.** Delete `floatPlacementFor`'s accept role and `floatWrapProjection`.
+7. **Collapse `drag.accepts` through the cache.**
 
 **The check that it worked:**
 - An exotic test (`*exotic*.test.ts`, on demand) makes random drops on random trees and asserts that the trial's
@@ -187,21 +189,25 @@ Each step lands green on its own and deletes what it replaces.
   case a user can hit.
 - Re-run `scripts/defect-patterns/drop-projection.py` once the areas have delved the new code.
 
-## Questions for Mike
+## Decisions (Mike, 2026-12-16)
 
-1. **Does a strategy's fast `getDropPreview` hook stay?** It is public on `LayoutStrategy` and lets a strategy answer
-   a preview without a full layout. With previews made from the outcome, it is a second answer that can disagree.
-   - 😇 Removing it in 3.0.0 (unreleased) leaves one path.
-   - 😈 A custom strategy that relied on it for speed pays a full layout per plan.
+- **It ships in 3.0.0.** The release is held so everything goes out at once.
+- **The `getDropPreview` hook is removed** from `LayoutStrategy`. Previews have one source.
+- **Queued fixes in code this design deletes are not made.** They were ruled `fixed`, pointing at this design. Each
+  scenario below is a test the build must pass, in the step that deletes its code.
 
-   Recommended: remove it, if the step 1 benchmark shows a full layout per plan fits the frame.
-2. **Does this ship in 3.0.0 or after it?** `AcceptContext` keeps its shape, but what its fields hold changes. So
-   does what a preview shows under a throttle. Folding it in delays 3.0.0 by the whole build. Shipping it in 3.1
-   means those changes go out in a minor version, with a README note.
-3. **Do the queued fixes that touch these projections land first?** Several of today's rulings patch code this
-   design deletes. Letting them land costs fixer time on code with a short life. Pausing those areas
-   (`scour pause`) leaves the defects open until step 3 or 4 lands.
-   - Accept side: dnd_1 D223 and D245, core.split-snapshot D109.
-   - Departure: core.containers D69.
-   - Preview: container-host_1 D103.
-   - Tear sizing: dnd_1 D240 and D248.
+| Defect | Step | Scenario |
+|---|---|---|
+| dnd_1 D223 | 3 | Float-wrapper admission gives the strategy the replacement slot with stale strategy state |
+| dnd_1 D245 | 6 | Tear admission gives the float hook the torn tab's neighbors from before it leaves |
+| dnd_1 D240 | 6 | Tear admission runs the source strategy's full layout during hover on a size-cache miss |
+| dnd_1 D248 | 6 | Tear sizing counts tabs the mounted stack filters out |
+| container-host_1 D103 | 4 | Fast previews compute collapse extents from the order before the drop |
+| container-host_1 D112 | 4 | Fast previews skip the active-item config the drop applies to arriving panes |
+| container-host_1 D113 | 4 | An arriving empty pane is sized from the destination's state before the arrival |
+| container-host_1 D115 | 4 | Previews apply the destination filter to the source's placement from before the drop |
+| core.split-snapshot D109 | 5 | Strict admission gives collapse policies an incomplete view of the new wrapper |
+| core.containers D69 | 3 | A pane promoted by a departure is measured with its preferred size from before promotion |
+
+The rulings pause the delves of container-host_1, core.split-snapshot, and core.containers: a spot defect ruled
+fixed holds its area until the fix is in `main`. When the build lands, re-rule each one `fixed --in <the commit>`.
