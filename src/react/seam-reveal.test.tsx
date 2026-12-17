@@ -453,7 +453,7 @@ describe('reveal handle — keyboard', () => {
             </Suspense>
           </FocusProvider>
         </StrategyRegistryProvider>
-      </Provider>,
+      </Provider>
     );
     let view!: ReturnType<typeof render>;
     await act(async () => {
