@@ -1416,7 +1416,9 @@ A nested `<DragHandle touchScroll>` or a nested reorder container with
 `touchScroll` needs surrounding `reorder: true` panes and `<DragHandle>`
 wrappers to allow touch scrolling too. The browser intersects `touch-action`
 across those ancestors, so a surrounding grip that claims touches blocks a
-swipe on the inner source.
+swipe on the inner source. A grip styled with `display: contents` claims
+touches on its element children. Wrap bare text in an element if it should
+also initiate a touch drag.
 `<DragProvider touchHold={{ delay, slop }}>` changes either for its subtree.
 Carried to the edge of a container with a `scrollRef`, the held row scrolls the
 list as a mouse drag does (see

@@ -1,5 +1,9 @@
 import type { CollapseDrag } from '../../collapse.js';
-import { type DragController, observePointerDragStart } from '../../dnd/DragController.js';
+import {
+  type DragController,
+  observePointerDragStart,
+  pointerDragSource,
+} from '../../dnd/DragController.js';
 import {
   startTouchHold,
   TOUCH_HOLD_SLOP,
@@ -256,6 +260,7 @@ export function trackPress(
       targetWindow,
       ...(start.pointerId !== undefined ? { pointerId: start.pointerId } : {}),
       ...(start.pointerType ? { pointerType: start.pointerType } : {}),
+      ...(grip ? { [pointerDragSource]: grip } : {}),
       [observePointerDragStart]: (session) => {
         startSession = session;
       },

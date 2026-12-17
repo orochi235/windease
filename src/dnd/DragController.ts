@@ -2,6 +2,7 @@ import type { CollapseDrag } from '../collapse.js';
 import { cancelOnEscape, watchRelease } from '../gesture-dom.js';
 import type { Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { sameConfig } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { toLayoutDelta } from '../view.js';
@@ -256,6 +257,9 @@ interface DropElementRegistration {
 /** @internal Observe the session before consumer listeners can veto it. */
 export const observePointerDragStart = Symbol('observePointerDragStart');
 
+/** @internal The position in the composed tree where a pointer drag started. */
+export const pointerDragSource = Symbol('pointerDragSource');
+
 /**
  * The DOM host for `DragEngine`: element rects instead of `bounds()`, window
  * listeners for the gestures the handle can miss, `data-drop-*` attributes for
@@ -273,7 +277,10 @@ export class DragController {
    * with it — reading the same object is what stops the preview and the drop
    * from disagreeing over `gap`.
    */
-  readonly splitConfig: Record<string, unknown> | undefined;
+  get splitConfig(): Record<string, unknown> | undefined {
+    return this.engine.splitConfig;
+  }
+  private stackConfig: Record<string, unknown> | undefined;
   private readonly engine: DragEngine;
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
   private stamped: Element | null = null;
@@ -281,6 +288,9 @@ export class DragController {
   private unbindRelease: (() => void) | null = null;
   private unbindScroll: (() => void) | null = null;
   private watchShadowScroll: ((element: Element) => void) | null = null;
+  private readonly dragShadows = new Set<ShadowRoot>();
+  private readonly dragShadowListeners = new Set<(root: ShadowRoot, present: boolean) => void>();
+  private sourceElement: Element | undefined;
   /** The pointer that began the drag, when the host said which. The safety
    *  net ignores every other pointer's release. */
   private pointerId: number | undefined;
@@ -307,7 +317,7 @@ export class DragController {
       naturalSizeOf: (parentId, id) => this.naturalSizeOf(parentId, id),
       topmost: (ids, point) => topmostAt(ids, point.x, point.y, (id) => this.elementOf(id)),
     };
-    this.splitConfig = splitConfig;
+    this.stackConfig = stackConfig;
     if (getStrategy) options.getStrategy = getStrategy;
     if (stackConfig) options.stackConfig = stackConfig;
     if (splitConfig) options.splitConfig = splitConfig;
@@ -342,9 +352,36 @@ export class DragController {
         this.watchShadowScroll = null;
         this.pointerId = undefined;
         this.pointerType = undefined;
+        this.sourceElement = undefined;
         this.targetWindow = undefined;
       }
     });
+  }
+
+  /** @internal Keep creation defaults current without replacing a drag session. */
+  setCreationConfig(
+    stackConfig: Record<string, unknown> | undefined,
+    splitConfig: Record<string, unknown> | undefined,
+  ): void {
+    if (sameConfig(this.stackConfig, stackConfig) && sameConfig(this.splitConfig, splitConfig))
+      return;
+    this.stackConfig = stackConfig;
+    this.engine.setCreationConfig(stackConfig, splitConfig);
+  }
+
+  /** @internal Watch open shadow roots visited by this drag. */
+  watchDragShadows(listener: (root: ShadowRoot, present: boolean) => void): () => void {
+    this.dragShadowListeners.add(listener);
+    for (const root of this.dragShadows) if (root.mode === 'open') listener(root, true);
+    return () => this.dragShadowListeners.delete(listener);
+  }
+
+  private publishDragShadow(root: ShadowRoot, present: boolean): void {
+    if (present) this.dragShadows.add(root);
+    else this.dragShadows.delete(root);
+    if (root.mode === 'open') {
+      for (const listener of this.dragShadowListeners) listener(root, present);
+    }
   }
 
   state(): DragState | null {
@@ -541,12 +578,14 @@ export class DragController {
       cursor?: Point;
       targetWindow?: Window | null;
       [observePointerDragStart]?: (session: CollapseDrag) => void;
+      [pointerDragSource]?: Element;
     },
   ): boolean {
     if (this.state()) return false;
     // Set first: the engine notifies subscribers, which bind the safety net, inside tryBegin.
     this.pointerId = options?.pointerId;
     this.pointerType = options?.pointerType;
+    this.sourceElement = options?.[pointerDragSource];
     this.starting = options?.[observePointerDragStart];
     this.targetWindow =
       options?.targetWindow === undefined
@@ -561,6 +600,7 @@ export class DragController {
       if (!this.state()) {
         this.pointerId = undefined;
         this.pointerType = undefined;
+        this.sourceElement = undefined;
         this.targetWindow = undefined;
       }
     }
@@ -664,7 +704,7 @@ export class DragController {
           : window
         : this.targetWindow;
     const refresh = () => this.engine.refreshHoverGeometry();
-    const roots = new Set<ShadowRoot>();
+    const roots = this.dragShadows;
     this.watchShadowScroll = (element) => {
       for (let node: Element | null = element; node; node = composedParent(node)) {
         const root = node.getRootNode?.();
@@ -674,17 +714,21 @@ export class DragController {
         for (const previous of roots) {
           if (previous.host.isConnected) continue;
           previous.removeEventListener('scroll', refresh, true);
-          roots.delete(previous);
+          this.publishDragShadow(previous, false);
         }
-        roots.add(shadow);
+        this.publishDragShadow(shadow, true);
         shadow.addEventListener('scroll', refresh, true);
       }
     };
     view?.addEventListener('scroll', refresh, true);
     this.unbindScroll = () => {
       view?.removeEventListener('scroll', refresh, true);
-      for (const root of roots) root.removeEventListener('scroll', refresh, true);
+      for (const root of roots) {
+        root.removeEventListener('scroll', refresh, true);
+        this.publishDragShadow(root, false);
+      }
     };
+    if (this.sourceElement) this.watchShadowScroll(this.sourceElement);
     for (const layers of this.elements.values()) {
       for (const layer of layers) {
         if (layer.element()) layer.scrollElement();

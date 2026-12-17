@@ -130,7 +130,8 @@
 }
 
 /* Reorder sources mark their own handles so nested sources keep separate policies. */
-[data-windease-grip-policy="claim"][data-windease-handle] {
+[data-windease-grip-policy="claim"][data-windease-handle],
+[data-windease-contents-grip] > * {
   touch-action: none;
 }
 
