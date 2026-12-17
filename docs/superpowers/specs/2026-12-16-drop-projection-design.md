@@ -1,0 +1,207 @@
+# One prediction of a drop, made by the commit itself
+
+**Status: proposed** (2026-12-16), not built. Waiting on Mike's answers to the questions at the end.
+
+For Mike, and for whoever plans and builds it. It answers how a drop's preview, its accept check, and its commit
+stop disagreeing: they all read one outcome, produced by running the commit in a transaction that is rolled back.
+
+## The problem
+
+Five places work out what a drop will do: hit-testing and the landing seam, the accept check, the preview, the
+collapse policy's `drag.accepts`, and the commit. Only the commit runs the store's operations. The others each
+re-derive the outcome from the tree as it is now: which group auto-prunes, which survivor an unsplit lifts, where pins
+settle, which page an arrival lands on, the float slot of a new wrapper, and the state a wrap writes. About twenty
+functions do this, and a reading of the code (2026-12-16) found sixteen places where they disagree. Some examples:
+
+- A plain insert that dissolves its destination is accepted, but the preview refuses to show it
+  (`check.ts:58` against `layout-node-adapter.ts:430`).
+- A split onto a child of the hovered container is accepted, and shows no laid-out preview (`check.ts:49-56` against
+  `layout-node-adapter.ts:420`).
+- `canAccept` gets the state before the wrap, but the commit rewrites the floating parent's state (`tear.ts:731-745`).
+- Unsplit promotion copies the group's placement, while `unsplitNode` strips `pinned`, rewrites the float record and
+  sets `preferredSize` (`drop-departure.ts:71-80` against `split.ts:1110-1143`).
+- Pin settling is written six ways.
+- A controlled insert and a same-parent cell drop skip the commit-time check (`drop.ts:110,133`).
+
+In the skulkr defect registry, 554 of 3,197 open library defects (17.3%) match this pattern by keyword
+(`scripts/defect-patterns/drop-projection.py`, run 2026-12-16). On a sample of 19 matches, about half were this
+divergence; the rest were coordinate or visibility bugs that matched the words. So about 9% of library defects are
+the target. Today's rulings added more: dnd_1 D223, D245, and D240; core.containers D69; core.split-snapshot D109;
+container-host_1 D103.
+
+Store transactions (3.0.0) made the fix possible. `mutate` journals every write by key and undoes them all on a throw
+(`src/store/transaction.ts`), so the commit can be run and then taken back.
+
+## Goals
+
+- **One answer.** Accept, preview, and commit read the same outcome, made by the same code.
+- **Policies see the tree they are asked about.** An accept policy reads the tree after the drop: the wrapper
+  exists, the departure has settled, and the page is assigned.
+- **The pointer stays fast.** A trial runs when the planned drop changes, not on every pointer sample.
+- **The projections are deleted, not kept beside the trial.**
+
+## Non-goals
+
+- **One answer to whether a pane is showing.** That is the second pattern (`TODO.md`). The trial's outcome is an
+  input to it, not a replacement for it.
+- **Focus succession outside a drop.** Hide and unregister keep `projectedFocusPromotion` until the second pattern
+  is designed.
+- **Hit-testing and coordinate mapping.** These choose the plan; they don't predict its outcome.
+
+## The design
+
+### A drop is a plan, applied by one function
+
+`planDrop(world, draggingId, hover)` turns a hover into a `DropPlan`: plain data naming the operation and its
+arguments. The kinds are insert, cell, stack, split, tear, and dock, plus controlled versions of insert and cell.
+The plan holds everything the commit used to decide while running:
+- the order index from `orderIndexFor`
+- the target a redirected split moves to
+- the wrapper id
+- the tear inputs from `tearInputAt`
+
+`applyDrop(store, plan)` carries a plan out in one `mutate`. It checks admission inside that transaction, so every
+kind is checked the same way, the controlled and cell paths included. A refusal is a throw, and it rolls back.
+`commitDrop` becomes `applyDrop(store, planDrop(...))`. Keyboard transfer (`move.ts`) plans and applies the same
+way.
+
+**The wrapper id is made once per plan.** Today `readWrapperId` calls the host's `makeStackId` or `makeSplitId`
+during hover, while the commit makes its own id. The plan makes the id when the plan is built, and the trial and the
+commit both use it.
+
+### A trial runs the plan and takes it back
+
+`trialDrop(store, plan)` runs `applyDrop` inside `mutate` in trial mode. It reads the outcome, then throws a sentinel
+so the journal rolls everything back. Trial mode changes four things:
+
+| What | Normally | In a trial |
+|---|---|---|
+| Change channel (`changed`, `undone`) | Hosts mark caches stale, and drop them on undo | Not called. No host cache is touched, so a rollback costs no relayout |
+| Event queue and publisher | Delivered on commit | Discarded with the transaction, as on any throw |
+| Microtasks (`markPopulating`) | Queued | Not queued |
+| Module caches (`lastFloat`, `floatWrapLayouts`, float-host state) | Written directly | Written through `journal.note`, which already takes any object as its group, so they roll back too |
+
+Participants (`land`, `depart`, `raisedIn`) run in a trial as they do in a commit. They already write through the
+store, so their writes are journaled. A participant that keeps host-local state has to journal it the same way. The
+build makes a list of those participants and fixes each one.
+
+**The outcome** is read before the rollback. The journal knows every key written, so the trial copies just those
+records: the nodes, child orders, container states, and placements the drop touched. Read through the store, this
+copy (`DropOutcome.reader`) answers every tree query as the store will after the commit. Untouched nodes fall
+through to the store. The outcome also holds:
+- the focused id
+- the `ChildOrderChange` a controlled parent would receive
+- the wrapper id
+- the refusal, if the trial threw something other than the sentinel
+
+For a controlled parent, `applyDrop` computes the `ChildOrderChange` and, in a trial, doesn't call the host.
+
+### Accept runs inside the trial
+
+`checkAccept` becomes: run the trial, and while the store is in its post-drop state, ask the policies. That means
+`strategy.canAccept`, `config.accepts`, and the target's `acceptPolicy`, each through `askPolicy`, which already
+refuses a write. A policy then reads the real post-drop tree through the same `getNode` and `getChildren` it uses
+today. The wrapper exists, the departure has settled, the arrival page is assigned, and the state the wrap rewrote is
+in place.
+
+`AcceptContext` keeps its shape. Its `items`, `parent`, and `options` now come from the post-drop tree, with
+`options` taken from `strategyOptions` as layout does. This fixes the divergences in derived locks, options, wrap
+state, and the wrapper being missing from `getNode`.
+
+This deletes:
+- `prospectiveItems` and `projectedWrapItems` (`accept/prospective.ts`)
+- `checkIntent`'s copies of the store's guards
+- `insertionDissolvesTarget`
+- `projectedArrivalPage`
+- the accept roles of `floatPlacementFor`, `floatWrapProjection`, and `projectDeparture` / `projectPromotion`
+
+### The preview lays out the outcome
+
+A host computes its preview by running its ordinary layout over `outcome.reader` in place of the store. It uses the
+same `runStrategyWithOptions`, natural sizes, `includeChild`, and collapse as the layout after the drop. The
+cursor-dependent parts (the ghost, an insertion marker at the pointer) stay per sample. The tree and its layout are
+per plan.
+
+This deletes the preview's tree projections in `layout-node-adapter.ts`:
+- `projectDropChildren`
+- `projectedInsertOrder`
+- `previewIncomingPin`
+- `previewDepartureOptions`
+- `splitDissolvesTarget`
+- the second baseline layout
+
+`landingPreviewFor`'s `insertOrder` comes from the outcome. The preview reads truth, as the commit does, so under a
+throttle it can show children a subscriber hasn't been given yet. That is the right answer for "what will this drop
+do" (divergence 10).
+
+### Tear
+
+A tear's plan includes the float point, which changes every sample. The trial is split in two:
+- **The structure**: the tab leaving, the stack settling, and the destination's state. A trial per destination,
+  cached as other plans are.
+- **The float placement**: `float.place` at the point, evaluated per sample against the structure's
+  `outcome.reader`, by the same function `floatNode` calls at commit.
+
+`tearSizeReader` reads the torn tab's rect from the mounted source host's last layout (the dnd_1 D240 ruling), and
+falls back to a layout only when no host is mounted.
+
+### Caching and cost
+
+A trial's result is cached on the plan's key and the store's truth version, a counter `mutate` bumps on every commit.
+The key is: dragged id, kind, target, index or cell or page, onto-child, side, and wrapper id. Pointer samples that
+map to the same plan reuse the outcome, so a trial runs when the seam, target, or kind changes. That is a handful of
+times a second at most, not once a frame. `drag.accepts` in the collapse policy reads the same cache, which turns its
+per-emit `checkAccept` for each empty container into one trial per container per version.
+
+The rule "`canAccept` is O(items)" still binds the strategy hook. The trial costs as much as the operation itself:
+O(touched subtree) writes and their undo.
+
+**A benchmark decides whether this ships as designed.** Before step 2 of the build, measure a trial of `moveNode`,
+`stackNodes`, and `splitInto` (with prune and unsplit) on a tree of 50 nodes and one of 500. The budget is 1 ms at
+p95 for the 500-node trial on the fleet's slowest node, which leaves most of a 16 ms frame for layout and paint. Over
+budget, the trial runs on release and on plan change only after the pointer rests for one frame. That changes when
+the preview updates, not what it shows.
+
+## Build order
+
+Each step lands green on its own and deletes what it replaces.
+
+1. **Trial mode and the outcome reader in the store.** Tests:
+   - A trial leaves the store identical (the rollback test's whole-store comparison).
+   - It delivers no event and calls no change handler.
+   - It leaves module caches as they were.
+
+   Then the benchmark above.
+2. **`planDrop` and `applyDrop`.** `commitDrop` and keyboard transfer move onto them. No behavior change except
+   divergences 15 and 16: the controlled insert and the same-parent cell drop now get the commit-time check.
+3. **Accept from the trial.** Delete the accept projections listed above.
+4. **Preview from the outcome.** Delete the preview projections. The fast `getDropPreview` hook goes or stays, per
+   the question below.
+5. **Tear, split in two.** Delete `floatPlacementFor`'s accept role and `floatWrapProjection`.
+6. **Collapse `drag.accepts` through the cache.**
+
+**The check that it worked:**
+- An exotic test (`*exotic*.test.ts`, on demand) makes random drops on random trees and asserts that the trial's
+  outcome equals the commit's resulting store, and that a preview's placements equal the layout after the commit.
+- Each of the sixteen divergences gets a permanent scenario test through the public drag API, since each one is a
+  case a user can hit.
+- Re-run `scripts/defect-patterns/drop-projection.py` once the areas have delved the new code.
+
+## Questions for Mike
+
+1. **Does a strategy's fast `getDropPreview` hook stay?** It is public on `LayoutStrategy` and lets a strategy answer
+   a preview without a full layout. With previews made from the outcome, it is a second answer that can disagree.
+   - 😇 Removing it in 3.0.0 (unreleased) leaves one path.
+   - 😈 A custom strategy that relied on it for speed pays a full layout per plan.
+
+   Recommended: remove it, if the step 1 benchmark shows a full layout per plan fits the frame.
+2. **Does this ship in 3.0.0 or after it?** `AcceptContext` keeps its shape, but what its fields hold changes. So
+   does what a preview shows under a throttle. Folding it in delays 3.0.0 by the whole build. Shipping it in 3.1
+   means those changes go out in a minor version, with a README note.
+3. **Do the queued fixes that touch these projections land first?** Several of today's rulings patch code this
+   design deletes. Letting them land costs fixer time on code with a short life. Pausing those areas
+   (`scour pause`) leaves the defects open until step 3 or 4 lands.
+   - Accept side: dnd_1 D223 and D245, core.split-snapshot D109.
+   - Departure: core.containers D69.
+   - Preview: container-host_1 D103.
+   - Tear sizing: dnd_1 D240 and D248.

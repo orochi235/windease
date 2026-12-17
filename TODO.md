@@ -84,13 +84,13 @@ them. Tag major items with `[HIGH]`, and ones worth doing but not next with
 ## Two defect patterns that store transactions left open [HIGH]
 
 A read of the scour defects on 2026-12-15 found three patterns. Store transactions
-fixed the first (merged into 3.0.0). These two remain, and neither is designed yet:
+fixed the first (merged into 3.0.0). These two remain:
 
 - **Drops are projected in several places.** Previews, accept checks, focus
   succession, and the commit each work out separately what a drop will do, so they
   disagree. This accounts for about 18% of library defects, by keyword. One
-  candidate is to dry-run the drop on the transaction journal and roll it back.
-  Check its cost with a `moveNode` benchmark first.
+  Designed, not built: [drop projection](docs/superpowers/specs/2026-12-16-drop-projection-design.md)
+  runs the commit as a trial on the transaction journal and reads every answer from it.
 - **Nothing gives one answer to whether a pane is showing.** About 9% of defects.
 
 The measure to re-read once the areas have delved the merged code: reentrancy
