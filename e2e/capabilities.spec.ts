@@ -338,7 +338,7 @@ test.describe('scrolling containers', () => {
     });
     await page.addStyleTag({
       content: `
-        [data-node-container="store-desktop"] {
+        .responsive-scroll-probe {
           direction: rtl;
           margin-right: 24px;
           margin-bottom: 12px;
@@ -346,9 +346,12 @@ test.describe('scrolling containers', () => {
           order: 1;
         }
         @media (max-width: 1000px) {
-          [data-node-container="store-desktop"] { order: -1; }
+          .responsive-scroll-probe { order: -1; }
         }
       `,
+    });
+    await scroller.locator('[data-node-container="store-desktop"]').evaluate((element) => {
+      element.classList.add('responsive-scroll-probe');
     });
     await expect(frame).toHaveCSS('direction', 'rtl');
     await expect(frame).toHaveCSS('width', '400px');
