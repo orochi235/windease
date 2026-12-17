@@ -47,6 +47,9 @@ section below.
   option changes refresh strategies and reused previews.
 - Deferred notifications honor locks and transaction boundaries. Rolled-back
   turns preserve the next frame's delivery order.
+- Drag ghosts stay above menus and dialogs. Drag targets release unused
+  shadow-root listeners, and drops and suppressed clicks stay bound to the
+  layer and press that produced them.
 
 - Drag hit testing respects viewport clipping and hidden content. Edge scrolling
   stops when it cannot advance and releases listeners on detached shadow roots.
@@ -119,6 +122,12 @@ section below.
   `setPinned`, or `unpin` to change them.
 - Navigation policies receive `from: NodeId | null` so they can accept or refuse
   F6 and Shift+F6 before a pane has model focus.
+- An `acceptPolicy` and `strategy.canAccept` are asked about the tree the drop
+  leaves. A stack or split drop shows its new wrapper, with its own id, hints,
+  placement, and container state, where the child it wraps used to stand in.
+  A strategy's `land` hook also runs while a drag tries a drop, and those writes
+  are taken back. See
+  [the migration note](README.md#300--accept-policies-see-the-drops-result).
 
 - `Store.setHints` accepts a typed `NodeHintsPatch`. Pass a `NodeHints` object
   directly, or set an individual hint to `undefined` to remove it.

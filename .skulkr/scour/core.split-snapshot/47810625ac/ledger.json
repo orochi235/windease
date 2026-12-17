@@ -5,7 +5,8 @@
   "src/split-fit.ts",
   "src/split-types.ts",
   "src/split.ts",
-  "src/store-structure.ts"
+  "src/store-structure.ts",
+  "src/store.bench.ts"
  ],
  "occasions": [
   {
@@ -281,6 +282,61 @@
    "at": "2026-12-16T03:39:14.368Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.5587569,
+   "minutes": 3.3173333333333335,
+   "at": "2026-12-16T20:30:31.489Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.5561719,
+   "minutes": 2.9566166666666667,
+   "at": "2026-12-16T20:33:30.048Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.5387478,
+   "minutes": 2.9985333333333335,
+   "at": "2026-12-16T20:36:30.933Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.5623574,
+   "minutes": 2.82845,
+   "at": "2026-12-16T20:39:21.200Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.5715588,
+   "minutes": 2.6800166666666665,
+   "at": "2026-12-16T20:42:02.455Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -2788,12 +2844,291 @@
      25
     ]
    }
+  },
+  {
+   "id": "D107",
+   "claim": "Strict split admits a pane that is collapsed below its explicit minimum",
+   "where": "src/split.ts:442 (stripFloor)",
+   "severity": "medium",
+   "scenario": "Wrap a visible empty container with an x split at 300×100 and strict.minSize 80×0. A collapse policy that returns extent 0 for the pane under the new wrapper allows the split, and the original pane draws at width 0. The same policy returning extent 24 causes NoSpaceError, and extent 0 should also fail the explicit 80px floor.",
+   "size": "line",
+   "cause": "zero-collapse branch discards the requested floor",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    27,
+    30
+   ],
+   "sources": {
+    "codex": [
+     26,
+     27,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Wrapping a turned pane that has no aspect changes its cross-axis slot",
+   "where": "src/split-fit.ts:40 (replacementSizingHints)",
+   "severity": "medium",
+   "scenario": "In a horizontal strip with crossAlign 'center' and height 300, a 200×100 preferred pane turned 90 degrees occupies a centered 100×200 slot. Split it vertically. Its replacement carries preferredSize 100×200 but has neither an aspect nor a turn, so the strip stretches the replacement to 100×300 instead of keeping the original outer slot.",
+   "size": "function",
+   "cause": "the wrapper drops the cross-axis shape implied by the turned intrinsic box",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    28,
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     26,
+     28,
+     29,
+     30
+    ]
+   },
+   "fix": [
+    "src/split-fit.ts"
+   ]
+  },
+  {
+   "id": "D109",
+   "claim": "Strict admission gives collapse policies an incomplete view of the new wrapper, so fit is judged on the wrong collapse state",
+   "where": "src/split.ts:413 (proposedPane)",
+   "severity": "medium",
+   "scenario": "A collapse policy keeps an empty container open when it is alone and holds it at 24px when getNode(parentId) reports multiple children. Wrap a visible empty container in a strict x split with one new panel, a 300px slot, and an 80px minimum. Admission gives the policy the future parent ID but getNode cannot see the wrapper or its children yet, so the split passes. Committed layout sees both children and draws the original pane at 24px, below the 80px floor.",
+   "fix": [
+    "src/collapse.ts",
+    "src/split.ts"
+   ],
+   "size": "design",
+   "cause": "prospective parent options are supplied without prospective node records",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    27,
+    28,
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     26,
+     27,
+     28,
+     29,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "Wrapping a turned pane can shrink the width that its minimum reserved",
+   "where": "src/split-fit.ts:39 (replacementSizingHints)",
+   "severity": "medium",
+   "scenario": "In a horizontal strip with room to spare, a pane with preferredSize 200×70, minSize 140×30 and turn 90 reserves width 140. The strip floors the 70px turned preference at the original 140px main-axis minimum. After a vertical wrap, the group carries a 70px preference and a 30px minimum on x, so the same outer strip gives it width 70 and moves the neighboring panes.",
+   "size": "function",
+   "cause": "wrapper rotates a minimum that the outer strip had applied in layout coordinates",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "A measured replacement wrapper loses its width on the first layout beside a fixed pane",
+   "where": "src/split-fit.ts:38 (replacementSizingHints)",
+   "severity": "medium",
+   "scenario": "In a 500px horizontal strip, put a 120px measured content-sized pane beside a sibling with placement.size.w 100 and another fill pane. Split the content-sized pane vertically and pass its measurement in strict.naturalSizes. The wrapper initially has no measurement under its new ID, so the outer strip sees only the 120px preferredSize.w fallback. The fixed sibling makes the strip ignore that fallback, giving the wrapper and the fill pane 200px each instead of preserving the original 120px slot.",
+   "fix": [
+    "src/split.ts",
+    "src/store/wrap.ts",
+    "src/layout/strip/row.ts"
+   ],
+   "size": "design",
+   "cause": "measured extent is replaced by a lower-priority preferred-size hint",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    28
+   ],
+   "sources": {
+    "codex": [
+     26,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Strict reconfiguration treats grid caps the config deletes as still present when projecting the config, so the fit is judged against the wrong grid",
+   "where": "src/split.ts:679 (assertSplitFits)",
+   "severity": "low",
+   "scenario": "A root collapse policy uses Object.hasOwn(parent.config, 'maxRows') to distinguish explicitly capped layouts. Reconfigure a grid root with maxRows into one with maxItems and a strict size. Admission passes the policy a config with maxRows present and undefined. The store deletes that key in updateContainerConfig, so the same policy can return a different extent after commit and invalidate the fit decision.",
+   "size": "function",
+   "cause": "object spread used in place of the store's config merge-patch semantics",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "Strict flatten can admit a new pane that the full strip then withholds",
+   "where": "src/split.ts:777 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "In a 200px x-strip with overflowMode 'unplaced', A and B each have a fixed width of 100px and C has a fixed width of 100px but is withheld. Hide B, which exposes C. Split B along x using its last laid-out width of 100px and a strict width floor of 50px. The isolated check fits the new pane, but the committed strip already spends 200px on A and C. With A and C pinned to their current slots, the new pane is withheld regardless of insertion order.",
+   "size": "function",
+   "cause": "checks pixel capacity against a former slot without checking the full row",
+   "confidence": "sure",
+   "recurs": "D45",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "A destroyed pane passes validation and can still be split into siblings",
+   "where": "src/split.ts:90 (validateSplit)",
+   "severity": "medium",
+   "scenario": "Send 'destroy' to a registered pane's lifecycle machine while its parent is an x-strip. The store observes the transition but retains the registered record and its child-order entry. Calling split on that destroyed ID with direction 'x' passes existence validation and shows a new sibling. A destroyed target should be refused, as splitInto refuses destroyed wrap targets.",
+   "size": "line",
+   "cause": "validation checks record existence and ignores terminal lifecycle state",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "Strict strip admission compares a turned pane's drawn floor against its footprint (reserved-rectangle) cap, mixing two different extents",
+   "where": "src/split.ts:377 (checkedFloor)",
+   "severity": "medium",
+   "scenario": "Split a visible pane into a horizontal wrapper in a 200×200 slot. The original has a 120×60 preferred size and minimum, a 90° turn, and a maximum of 60×200. The strip can reserve 60px of width for it and draw the full 120×60 box inside that slot, leaving room for the new pane. Strict preflight throws before simulating the layout because it compares the 120px drawing width directly with the 60px layout-width cap.",
+   "size": "function",
+   "cause": "the early floor check mixes drawing and layout coordinates",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    30
+   ],
+   "sources": {
+    "codex": [
+     28,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "The seam benchmark measures a drag that cannot resize anything",
+   "where": "src/store.bench.ts:34 (build)",
+   "severity": "medium",
+   "scenario": "The seam workload uses a neighbor-resize strip with no fill, default item size, or pane sizing hints. Both panes at the first seam begin at 0px. Neighbor resizing preserves their combined extent, so both +1px and -1px clamp to 0 and dispatch returns without a placement write. The timing therefore excludes the placement transaction it is intended to measure.",
+   "fix": [
+    "src/store.bench.ts"
+   ],
+   "size": "line",
+   "cause": "zero-width neighbor panes in the benchmark fixture",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Wrapping a turned pane applies its rotation to a shelf slot",
+   "where": "src/split-fit.ts:32 (replacementSizingHints)",
+   "severity": "medium",
+   "scenario": "A shelf packs a visible child with preferredSize 200×100 and turn 90 into a 200×100 slot, because shelf ignores turns. Split that child under the shelf. The helper gives the replacement group a preferred size of 100×200, so the shelf now packs a taller, narrower slot and may move its neighbors to a different row. The inner strip can honor the child's turn while the replacement keeps the outer slot's original dimensions.",
+   "fix": [
+    "src/split.ts",
+    "src/split-fit.ts",
+    "src/store/wrap.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "unconditional rotation of the replacement's outer preferred size",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "Strict splitInto does not account for the target collapsing when a descendant group unsplits",
+   "where": "src/split.ts:817 (assertSplitIntoFits)",
+   "severity": "medium",
+   "scenario": "A visible target container has one visible autoUnsplit group containing a visible source and a hidden sibling. Split the source onto the target with a 200×100 slot, an 80px width floor, and `collapse({ to: 24 })`. Preflight removes the source from its projection but still sees the visible group inside the target. Moving the source dissolves that group, leaving the target with only the hidden child. The committed target collapses to 24px despite passing the 80px check.",
+   "size": "function",
+   "cause": "departure projection discards the promoted replacement",
+   "confidence": "sure",
+   "recurs": "D70",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1531,
- "reviewAt": "db9981f3294d57919f62c35bfcbab8f73e536701",
+ "reviewAt": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
  "fixMoves": [
   {
    "run": 13,
@@ -2863,6 +3198,13 @@
    "after": 21,
    "from": "12f920bdbb95430ca0d52907400293719003b3a3",
    "to": "13aa00dc29b51623b19449b4c83694dfaf01e768",
+   "changed": true
+  },
+  {
+   "run": 262,
+   "after": 25,
+   "from": "db9981f3294d57919f62c35bfcbab8f73e536701",
+   "to": "02cd59b75635dd43c4829de9e6123bd35a7032eb",
    "changed": true
   }
  ],
@@ -2938,6 +3280,15 @@
    "from": "4c768e52fc284ce9d5c595ea3d460ba3fff883c3",
    "to": "12f920bdbb95430ca0d52907400293719003b3a3",
    "changed": false
+  },
+  {
+   "id": "D76",
+   "run": null,
+   "verdict": "fixed",
+   "after": 25,
+   "from": "02cd59b75635dd43c4829de9e6123bd35a7032eb",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": true
   }
  ],
  "drifts": [
@@ -2946,6 +3297,13 @@
    "from": "13aa00dc29b51623b19449b4c83694dfaf01e768",
    "to": "db9981f3294d57919f62c35bfcbab8f73e536701",
    "kept": 0.991
+  },
+  {
+   "after": 25,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+   "kept": 0.929,
+   "gained": 1
   }
  ]
 }

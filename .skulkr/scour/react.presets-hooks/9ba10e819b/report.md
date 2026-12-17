@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.presets-hooks` (5 files, 1571 lines) a
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D106 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.18. `skulkr scour report react.presets-hooks` rewrites this file from the ledger.
+Stopped: D124 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.23. `skulkr scour report react.presets-hooks` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -51,6 +51,15 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  34 | codex  |        4 |   0 |      116 |  57 |  31 |      166.9 |   50.9 |    26.2% | $0.40 |    $0.12 |     1.7 |
 |  35 | codex  |        3 |   0 |      116 |  57 |  29 |      170.4 |   54.4 |    25.9% | $0.34 |    $0.13 |     1.7 |
 |  36 | codex  |        5 |   0 |      116 |  56 |  28 |      170.4 |   54.4 |    24.9% | $0.44 |    $0.13 |     2.3 |
+|  37 | codex  |        3 |   3 |      119 |  59 |  28 |      179.5 |   60.5 |    25.9% | $0.46 |    $0.13 |     2.4 |
+|  38 | codex  |        3 |   3 |      122 |  62 |  28 |      188.8 |   66.8 |    26.9% | $0.44 |    $0.13 |     2.6 |
+|  39 | codex  |        4 |   1 |      123 |  60 |  31 |      179.6 |   56.6 |    25.5% | $0.51 |    $0.13 |     2.8 |
+|  40 | codex  |        5 |   4 |      127 |  63 |  32 |      187.5 |   60.5 |    26.2% | $0.41 |    $0.13 |     2.1 |
+|  41 | codex  |        5 |   3 |      130 |  65 |  32 |      194.4 |   64.4 |    26.5% | $0.55 |    $0.13 |     3.1 |
+|  42 | codex  |        3 |   1 |      131 |  65 |  32 |      195.4 |   64.4 |    26.2% | $0.43 |    $0.14 |     2.5 |
+|  43 | codex  |        4 |   1 |      132 |  64 |  33 |      192.6 |   60.6 |    25.4% | $0.46 |    $0.14 |     2.6 |
+|  44 | codex  |        5 |   2 |      134 |  65 |  33 |      196.6 |   62.6 |    25.3% | $0.54 |    $0.14 |     3.0 |
+|  45 | codex  |        3 |   0 |      134 |  63 |  35 |      189.4 |   55.4 |    24.2% | $0.44 |    $0.14 |     2.6 |
 
 ## Estimates
 
@@ -59,8 +68,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |       12 |       15.4 |    3.4 |    11.8% |       – |
-| all sources | Chao2     |        36 |      116 |       36.0 |   54.4 |    24.9% |       – |
+| codex       | Chao2     |         9 |       18 |       21.1 |    3.1 |    16.0% |       – |
+| all sources | Chao2     |        45 |      134 |       45.0 |   55.4 |    24.2% |       – |
 
 ## Defects
 
@@ -184,3 +193,21 @@ Each source's column counts the occasions that found the defect.
 | D114 | A measured flow grid puts all of its content into the first grid cell                                                                                                                                                | src/react/measure.tsx:63 (MeasuredContent)                                                                            |    33 |     3 | medium   |
 | D115 | A flex-column pane can report the height it was given as its natural height                                                                                                                                          | src/react/measure.tsx:21 (MeasuredContent)                                                                            |    33 |     3 | medium   |
 | D116 | A duplicate container hidden with CSS can publish geometry that replaces the visible view's geometry                                                                                                                 | src/react/focus/usePublishGeometry.ts:234 (usePublishGeometry)                                                        |    33 |     1 | medium   |
+| D117 | After a concealed view unmounts, its list of unplaced panes stays in the focus registry                                                                                                                              | src/react/focus/usePublishGeometry.ts:298 (usePublishGeometry)                                                        |    37 |     3 | medium   |
+| D118 | A hidden duplicate root can supply the coordinates used for the visible view                                                                                                                                         | src/react/focus/usePublishGeometry.ts:269 (usePublishGeometry)                                                        |    37 |     1 | medium   |
+| D119 | Resizing a bounded shelf while a height-sized pane is unplaced changes that pane's width                                                                                                                             | src/react/measure.tsx:91 (unplacedMeasureWidth)                                                                       |    37 |     2 | medium   |
+| D120 | A display-none member can publish child geometry that replaces the visible view's child geometry                                                                                                                     | src/react/focus/usePublishGeometry.ts:298 (usePublishGeometry)                                                        |    38 |     3 | medium   |
+| D121 | When a nested container loses root ownership, its unplaced entries stay in the focus registry                                                                                                                        | src/react/focus/usePublishGeometry.ts:300 (usePublishGeometry)                                                        |    38 |     3 | medium   |
+| D122 | A measured block-flow zone leaves out its children's collapsed top margin from the measured size                                                                                                                     | src/react/measure.tsx:69 (MeasuredContent)                                                                            |    38 |     2 | medium   |
+| D123 | Scroll offsets inside a descendant closed shadow root are left out of placed geometry                                                                                                                                | src/react/focus/usePublishGeometry.ts:87 (scrolledSlots)                                                              |    39 |     1 | low      |
+| D124 | A placed container hidden with display:none keeps publishing its descendants' rectangles, so they stay in the focus registry                                                                                         | src/react/focus/usePublishGeometry.ts:340 (usePublishGeometry)                                                        |    40 |     5 | medium   |
+| D125 | A shadow-root scroller mounted after setup gets no scroll listener, so placement geometry goes stale when it scrolls                                                                                                 | src/react/focus/usePublishGeometry.ts:372 (usePublishGeometry)                                                        |    40 |     1 | low      |
+| D126 | Offscreen height probes do not re-measure when the strip's padding changes, so the measured width goes stale                                                                                                         | src/react/measure.tsx:91 (unplacedMeasureWidth)                                                                       |    40 |     2 | medium   |
+| D127 | When only a flow container's width is measured, the measurement wrapper breaks its vertical flex alignment                                                                                                           | src/react/measure.tsx:22 (inheritedLayout)                                                                            |    40 |     2 | medium   |
+| D128 | Offscreen measurement probes rewrap panes wider than the viewport and can keep them from returning to placement                                                                                                      | src/react/measure.tsx:101 (unplacedMeasureStyle)                                                                      |    41 |     1 | medium   |
+| D129 | In a throttled store, unrelated publications discard pending content measurements                                                                                                                                    | src/react/measure.tsx:65 (MeasuredContent)                                                                            |    41 |     2 | medium   |
+| D130 | Two visible views of a nested container can publish conflicting navigability for the same pane                                                                                                                       | src/react/focus/usePublishGeometry.ts:298 (usePublishGeometry)                                                        |    41 |     1 | medium   |
+| D131 | A withheld fixed-width pane can stay unplaced after room returns, because its offscreen probe width does not let it qualify for placement again                                                                      | src/react/measure.tsx:84 (unplacedMeasureWidth)                                                                       |    42 |     2 | medium   |
+| D132 | A root hidden with CSS leaves its children marked unplaced in the geometry registry                                                                                                                                  | src/react/focus/usePublishGeometry.ts:298 (usePublishGeometry)                                                        |    43 |     2 | medium   |
+| D133 | Unmounting the last geometry publisher leaves its pending animation frame scheduled                                                                                                                                  | src/react/focus/usePublishGeometry.ts:61 (refreshOnFrame)                                                             |    44 |     1 | low      |
+| D134 | Measuring only width collapses a nested flow grid's fractional rows                                                                                                                                                  | src/react/measure.tsx:69 (MeasuredContent)                                                                            |    44 |     1 | medium   |

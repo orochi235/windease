@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.stories.board-cards` (9 files, 1091 li
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D40 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.20. `skulkr scour report react.stories.board-cards` rewrites this file from the ledger.
+Stopped: D46 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.22. `skulkr scour report react.stories.board-cards` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -39,6 +39,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  22 | codex  |        2 |   1 |       35 |  22 |   4 |       92.8 |   57.8 |    33.3% | $0.31 |    $0.17 |     1.7 |
 |  23 | codex  |        4 |   3 |       38 |  25 |   4 |      112.7 |   74.7 |    35.7% | $0.34 |    $0.16 |     2.1 |
 |  24 | codex  |        2 |   0 |       38 |  24 |   5 |       93.2 |   55.2 |    33.2% | $0.25 |    $0.17 |     1.1 |
+|  25 | codex  |        4 |   4 |       42 |  28 |   5 |      117.3 |   75.3 |    36.8% | $0.31 |    $0.16 |     1.6 |
+|  26 | codex  |        4 |   3 |       45 |  30 |   6 |      117.1 |   72.1 |    37.4% | $0.31 |    $0.16 |     1.6 |
+|  27 | codex  |        4 |   1 |       46 |  29 |   7 |      103.8 |   57.8 |    34.3% | $0.26 |    $0.16 |     1.2 |
+|  28 | codex  |        4 |   0 |       46 |  26 |  10 |       78.6 |   32.6 |    29.1% | $0.29 |    $0.17 |     1.3 |
+|  29 | codex  |        3 |   1 |       47 |  27 |   8 |       91.0 |   44.0 |    29.1% | $0.29 |    $0.17 |     1.5 |
 
 ## Estimates
 
@@ -47,8 +52,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |       14 |       33.3 |   19.3 |    42.1% |       – |
-| all sources | Chao2     |        27 |       41 |       24.0 |   50.2 |    31.9% |       – |
+| codex       | Chao2     |         5 |        9 |       10.2 |    1.2 |    10.0% |       – |
+| all sources | Chao2     |        32 |       50 |       29.0 |   42.2 |    28.3% |       – |
 
 ## Defects
 
@@ -101,3 +106,12 @@ Each source's column counts the occasions that found the defect.
 | D43 | Under the Sink one-shot spells can print rules that require the card to stay on the table, which only a permanent can do | src/react/stories/board-cards/themes/things.ts:197 (UNDER_THE_SINK)                             |    23 |     1 | low      |
 | D44 | Damp's toughness penalty applies to cards that have no toughness                                                         | src/react/stories/board-cards/themes/things.ts:107 (DAMP)                                       |    23 |     1 | low      |
 | D45 | Themed permanents can print one-shot effects with no trigger or activation to say when they happen                       | src/react/stories/board-cards/themes/things.ts:199 (UNDER_THE_SINK)                             |    23 |     1 | low      |
+| D46 | Reusing an earlier printing of a name replaces the card kind already dealt for that slot                                 | src/react/stories/board-cards/pool.ts:120 (cardPool)                                            |    25 |     5 | medium   |
+| D47 | Dad Jokes auras, which stay attached, can print an instruction to untap themselves, which the board cannot carry out     | src/react/stories/board-cards/themes/people.ts:98 (DAD_JOKES)                                   |    25 |     3 | low      |
+| D48 | Marginalia one-shot spells can print text about an ongoing controller, which only a permanent has                        | src/react/stories/board-cards/themes/things.ts:81 (MARGINALIA)                                  |    25 |     2 | low      |
+| D49 | After a theme is added, the pool's slot plan and the open-expansion set selection no longer agree                        | src/react/stories/board-cards/pool.ts:21 (OPEN_EXPANSIONS)                                      |    25 |     1 | low      |
+| D50 | Departures one-shot spells can print instructions that only work while the card is in play                               | src/react/stories/board-cards/themes/things.ts:166 (DEPARTURES)                                 |    26 |     2 | low      |
+| D51 | Cookout auras stay attached but can print instructions to turn or untap themselves, which the board cannot carry out     | src/react/stories/board-cards/themes/things.ts:136 (COOKOUT)                                    |    26 |     3 | low      |
+| D52 | Hole mana is described as a payment requirement that the story never checks                                              | src/react/stories/board-cards/card.ts:62 (MANA.hole)                                            |    26 |     1 | low      |
+| D53 | When no compatible themed name is left, the slot is silently dealt as a different card kind                              | src/react/stories/board-cards/pool.ts:105 (cardPool)                                            |    27 |     2 | medium   |
+| D54 | Under the Sink one-shot spells can print a lasting prohibition on combining cards, which only a permanent could maintain | src/react/stories/board-cards/themes/things.ts:196 (UNDER_THE_SINK)                             |    29 |     1 | low      |

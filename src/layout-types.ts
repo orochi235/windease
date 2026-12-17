@@ -643,6 +643,8 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * Called by `ContainerHost` with the children that just arrived from another
    * parent, synchronously at the end of the move so its writes join the move's
    * undo step. Returns the next state. Runs only while a host is attached.
+   * A drag also runs it while trying a drop during hover; those writes are
+   * taken back, so keep it free of effects outside the store.
    */
   land?(ctx: {
     ids: NodeId[];

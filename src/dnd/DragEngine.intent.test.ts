@@ -80,7 +80,7 @@ describe('DragEngine — drop intent', () => {
         expect.objectContaining({
           items: [
             {
-              id: onto,
+              id: 'g1',
               hints,
               natural: { w: 10, h: 20 },
               placement: { cell: { col: 2, row: 1 } },
@@ -116,7 +116,7 @@ describe('DragEngine — drop intent', () => {
   );
 
   it.each(['stack', 'split'] as const)(
-    'offers the %s wrapper’s real floating slot to admission',
+    'offers the %s wrapper’s floating slot and its state to admission',
     (kind) => {
       const store = buildStore();
       const zone = asNodeId('z');
@@ -137,7 +137,10 @@ describe('DragEngine — drop intent', () => {
           ),
           affordances: [],
         }),
-        canAccept: (items) => items.find(({ id }) => id === onto)?.placement?.slot === wrapper,
+        // The wrapper in its own slot, with that slot's state entry beside it.
+        canAccept: (items, _options, context) =>
+          items.find(({ id }) => id === wrapper)?.placement?.slot === wrapper &&
+          context?.state?.[wrapper]?.x === expectedAt.x,
         float: {
           keys: ['slot'],
           place({ id, at: { x, y }, state, items }) {
@@ -192,7 +195,7 @@ describe('DragEngine — drop intent', () => {
       name: 'all-float',
       initialState: () => ({}),
       layout: () => ({ placements: new Map(), affordances: [] }),
-      canAccept: (items) => items.find(({ id }) => id === onto)?.hints?.preferredSize?.w === 250,
+      canAccept: (items) => items.find(({ id }) => id === 's1')?.hints?.preferredSize?.w === 250,
       float: {
         keys: [],
         place: () => ({ placement: {} }),
@@ -258,9 +261,7 @@ describe('DragEngine — drop intent', () => {
     engine.updateHoverByPoint(50, 50);
     expect(acceptPolicy).toHaveBeenCalledWith(
       expect.objectContaining({
-        items: expect.arrayContaining([
-          expect.objectContaining({ id: ontoId, placement: { cell } }),
-        ]),
+        items: expect.arrayContaining([expect.objectContaining({ id: 's1', placement: { cell } })]),
       }),
     );
     engine.drop();
@@ -857,6 +858,31 @@ describe('DragEngine — drop intent', () => {
     expect(commit).toHaveBeenCalledTimes(1);
   });
 });
+
+it.each([false, true])(
+  'revalidates a layered intent disappearing during release, same=%s',
+  (same) => {
+    const store = buildStore();
+    const engine = engineWith(store);
+    const destination = asNodeId('z');
+    const source = asNodeId('p');
+    const stack = { kind: 'stack', ontoId: asNodeId('a') } as const;
+    let topPresent = true;
+    engine.addDropTarget(destination, target(same ? stack : { kind: 'insert', index: 0 }));
+    engine.addDropTarget(destination, target(stack, { present: () => topPresent }));
+    engine.subscribe((state) => {
+      if (state?.cursor?.x === 60 && state.hover?.intent?.kind === 'stack') topPresent = false;
+    });
+
+    engine.tryBegin(source);
+    engine.updateHoverByPoint(40, 50);
+    expect(engine.state()?.hover).toMatchObject({ intent: stack, accepted: true });
+    engine.drop({ x: 60, y: 50 });
+
+    expect(topPresent).toBe(false);
+    expect(store.getParentTruth(source)?.id).toBe(same ? 's1' : 'other');
+  },
+);
 
 it('inherits geometry and resolver fields only from the layers present for the pointer', () => {
   let portal = false;
