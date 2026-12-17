@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type CollapseDrag, type CollapsePolicy, collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
@@ -50,6 +51,39 @@ const widths = (host: ContainerHost) => [
 const dragging = (taken: boolean): CollapseDrag => ({ ids: [DOC], accepts: () => taken });
 
 describe('ContainerHost with a collapse policy', () => {
+  it('recalculates incumbent collapse geometry while the cached fast preview is refused', () => {
+    const store = new Store({
+      collapsePolicy: ({ id, parentId, getNode, drag }) => {
+        if (id !== SIDE || !parentId || getNode(parentId)?.container?.childOrder.length !== 1)
+          return null;
+        return { extent: drag?.accepts(id) ? 70 : 20 };
+      },
+    });
+    store.registerNode(
+      createNode({
+        id: ROOT,
+        container: { strategyId: 'grid', config: { cols: 1, maxItems: 1 } },
+      }),
+    );
+    store.registerNode(
+      createNode({
+        id: SIDE,
+        parentId: ROOT,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.showNode(ROOT);
+    store.showNode(SIDE);
+    const host = new ContainerHost(store, ROOT, new Map([['grid', gridStrategy as never]]));
+    host.setViewport({ w: 100, h: 100 });
+    host.setPreview({ insertId: DOC, insertItem: { id: DOC }, cursor: { x: 0, y: 0 } });
+    expect(host.layout().isPreview).toBe(false);
+    expect(host.layout().placements.get(SIDE)?.w).toBe(20);
+    host.setDrag(dragging(true));
+    expect(host.layout().isPreview).toBe(false);
+    expect(host.layout().placements.get(SIDE)?.w).toBe(70);
+    host.destroy();
+  });
   it('reattaches without the destroyed binding’s preview or drag', () => {
     const { store, host } = scene(collapse({ to: 24, dragTo: 140 }));
     store.moveNode(TOOL, MAIN);

@@ -77,6 +77,35 @@ describe('ContainerHost split preview', () => {
     expect(h.layout().placements.get(A)).toEqual({ x: 0, y: 0, z: 0, w: 200, h: 45 });
   });
 
+  it('refreshes a reused split preview when a nested divider option changes', () => {
+    const divider = { gap: 10 };
+    const config = { divider };
+    const h = host(
+      build(),
+      new Map([
+        [
+          'strip',
+          {
+            ...stripStrategy,
+            layout: (input: Parameters<typeof stripStrategy.layout>[0]) => {
+              const nested = (input.options as { divider?: { gap: number } }).divider;
+              return stripStrategy.layout(
+                nested ? { ...input, options: { ...input.options, gap: nested.gap } } : input,
+              );
+            },
+          } as never,
+        ],
+      ]),
+    );
+    const preview = { ...splitOntoB, split: { ...splitOntoB.split!, config } };
+    h.setPreview(preview);
+    expect(h.layout().placements.get(A)?.h).toBe(45);
+    divider.gap = 30;
+    h.setPreview(preview);
+    expect(h.layout().placements.get(A)?.h).toBe(35);
+    h.destroy();
+  });
+
   it('uses persistent child hints and leaves parent-local sizing behind', () => {
     const store = build();
     store.patchPlacement(A, { size: { h: 5 } });
