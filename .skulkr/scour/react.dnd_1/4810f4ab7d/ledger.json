@@ -164,6 +164,61 @@
    "at": "2026-12-17T03:47:00.633Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.42435259999999997,
+   "minutes": 2.2271666666666667,
+   "at": "2026-12-17T20:34:35.786Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.41343379999999996,
+   "minutes": 2.1041333333333334,
+   "at": "2026-12-17T20:36:42.808Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.42641889999999993,
+   "minutes": 1.7990666666666666,
+   "at": "2026-12-17T20:38:31.316Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.44253489999999995,
+   "minutes": 2.5720500000000004,
+   "at": "2026-12-17T20:41:06.428Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.446464,
+   "minutes": 2.7413833333333333,
+   "at": "2026-12-17T20:43:52.705Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -2397,6 +2452,354 @@
      14
     ]
    }
+  },
+  {
+   "id": "D100",
+   "claim": "The fallback drag overlay disappears when the modal it was mounted into is removed",
+   "where": "src/react/dnd/DragProvider.tsx:270 (useOverlayMount)",
+   "severity": "medium",
+   "scenario": "In a host without the Popover API, start a drag inside a modal and let the app unmount the dialog while keeping the DragProvider mounted. The active drag survives removal of its grip, but the portal host leaves the document with the dialog. The observer only watches changes to the open attribute, so the ghost remains detached for the rest of the drag instead of moving back to the document body.",
+   "size": "function",
+   "cause": "overlay parent removal is unobserved",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "A pending drag keeps using the old threshold after DragProvider updates it",
+   "where": "src/react/dnd/useDragHandle.ts:95 (useDragHandle)",
+   "severity": "low",
+   "scenario": "Press an explicit handle with dragThreshold={4}, then switch the same DragProvider to dragThreshold={20} before moving. A 5 px move still starts the drag because the layout cleanup keeps the pending press and trackPress closed over 4. The same stale configuration applies if a pending hold's delay or slop changes. The pending press needs to be invalidated or reevaluated against the current configuration.",
+   "size": "line",
+   "cause": "pending press cleanup omits gesture timing",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "A modal with a CSS transform draws the fallback ghost offset from the pointer",
+   "where": "src/react/dnd/DragProvider.tsx:229 (useOverlayMount)",
+   "severity": "medium",
+   "scenario": "In a browser using the modal fallback, drag a pane inside a dialog with transform: translate(20px, 0), such as a dialog with a slide transition. The fallback portals inside the transformed dialog, which becomes the containing block of the fixed-position ghost. The default renderer still uses raw viewport clientX and clientY, so the chip appears at the dialog's origin plus the pointer coordinates instead of under the pointer. Custom renderers following the documented viewport-coordinate contract receive the same mismatched coordinate space.",
+   "size": "design",
+   "cause": "fallback changes the fixed-position containing block",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "fix": [
+    "src/react/dnd/defaultDragOverlay.tsx"
+   ]
+  },
+  {
+   "id": "D103",
+   "claim": "The default drag cursor is not applied in closed shadow roots, even ones the controller already knows about",
+   "where": "src/react/dnd/DragProvider.tsx:161 (DragOverlayPortal)",
+   "severity": "low",
+   "scenario": "Mount a DragHandle and an accepting or rejecting drop target in a custom element's closed shadow root, with an internal cursor: grab or cursor: pointer rule. The controller discovers the root from the grip and registered target elements, but the default overlay discards that root when applying its drag cursor rules. The document's universal rule cannot select the internal elements, so their own cursor rules stay in force while dragging, including over rejected targets.",
+   "size": "line",
+   "cause": "cursor rule excludes known closed roots",
+   "confidence": "sure",
+   "recurs": "D76",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "The modal fallback can move the ghost back into a dialog that is now covered",
+   "where": "src/react/dnd/DragProvider.tsx:275 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "With the fallback active, start dragging in dialog A, and let the app open dialog B over it. The observer correctly moves the ghost into B. Next, dismiss an unrelated open nonmodal dialog programmatically while A and B are still open. Its open mutation calls fallback with no newly opened modal, so fallback selects the drag source's ancestor A even though B is still on top. The ghost moves back underneath B instead of staying above it.",
+   "size": "function",
+   "cause": "fallback selection discards the current top modal",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     15,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "The fallback drag overlay disappears when an element enters fullscreen",
+   "where": "src/react/dnd/DragProvider.tsx:299 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "In a browser without the Popover API, start dragging inside an element that is fullscreen, such as an editor opened fullscreen by a toolbar button. The fallback appends the ghost to the body outside the fullscreen element, which is painted above it. Entering fullscreen during the drag has the same result because the fullscreen listener only calls the popover path. The ghost should appear above the fullscreen editor.",
+   "size": "function",
+   "cause": "fallback ignores fullscreen",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "A mouse click during a pending touch hold replaces the held touch",
+   "where": "src/react/dnd/useDragHandle.ts:120 (useDragHandle)",
+   "severity": "low",
+   "scenario": "On a touchscreen laptop, hold a finger on a touchScroll='hold' grip and press the mouse on the same grip before the hold delay ends. blocksTouch only excludes another touch, so the mouse press disposes the first press and clears its timer. Even when the mouse stays within the drag threshold and simply clicks, the original finger can never arm or drag. The pending touch should keep ownership until it releases, scrolls or cancels.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts",
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "function",
+   "cause": "pending ownership protects against touch only",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "An outer grip can steal a hold gesture from a grip inside a closed shadow tree",
+   "where": "src/react/dnd/useDragHandle.ts:54 (ownsPress)",
+   "severity": "low",
+   "scenario": "Render a touchScroll='hold' grip in a separate React root inside a closed shadow host and place that host inside another DragHandle that also allows scrolling, with dragThreshold={0}. A touch on the inner grip starts its hold timer. When the same pointerdown reaches the outer React root, the closed boundary hides the inner grip marker, so the outer grip sees a press on its own child host and immediately starts a drag of the outer node. The inner grip should own the press.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts",
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "design",
+   "cause": "nested ownership inferred only from the visible composed ancestry",
+   "confidence": "likely",
+   "recurs": "D88",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Two active drag overlays keep reopening each other's popovers",
+   "where": "src/react/dnd/DragProvider.tsx:253 (useOverlayMount)",
+   "severity": "medium",
+   "scenario": "Start independent drags under two DragProviders in the same document, for example a mouse drag in one surface and a touch hold in another. Both overlay hosts are manual popovers. Each host's open toggle looks like an external popover opening to the other host, which responds by hiding and showing itself. That queues another open toggle and sends the other host through the same cycle until a drag ends. Two active overlays should coexist without repeatedly reordering the top layer.",
+   "size": "function",
+   "cause": "the toggle handler excludes only its own drag popover",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "A handle inside a closed shadow root does not recognize presses on its slotted content as its own, so that content cannot be dragged",
+   "where": "src/react/dnd/useDragHandle.ts:54 (ownsPress)",
+   "severity": "low",
+   "scenario": "Render a DragHandle around a slot inside a closed shadow root and press the light-DOM label projected into the slot. The press reaches the grip through the slot, but ownsPress reconstructs ancestry using assignedSlot, which is null for that closed slot. It follows the label's light-DOM parent and never reaches the grip, so the same handle works on its own padding but not on the projected label.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts",
+    "src/react/dnd/useDragHandle.ts",
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "design",
+   "cause": "press ownership reconstructed from ancestry that hides closed slots",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "A drag stays active after the iframe that owns its pointer navigates away",
+   "where": "src/react/dnd/pointerDrag.ts:429 (trackPress)",
+   "severity": "medium",
+   "scenario": "Mount the provider in the parent document and portal a grip into a same-origin iframe. Start a drag there, then navigate the iframe while the button is down. The listeners that can finish that drag belong to the old window. If the navigation sends pagehide without a blur or pointercancel, active tracking has no handler for it. Unmounting the grip also leaves an active session alone. The surviving provider keeps the old session and rejects new presses.",
+   "size": "function",
+   "cause": "active tracking handles blur but ignores pagehide",
+   "confidence": "likely",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     17,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "A popover opened in an unrelated shadow root during a drag can cover the active drag ghost",
+   "where": "src/react/dnd/DragProvider.tsx:282 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "During a drag, open a manual popover from a web component whose shadow root contains neither the grip nor any registered drop target. Its toggle event stays in that shadow root. The provider listens only on the document and the controller's known roots, so it never raises the drag popover above the newly opened one.",
+   "size": "design",
+   "cause": "top-layer tracking depends on non-composed events from registered drag surfaces",
+   "confidence": "sure",
+   "recurs": "D96",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "A DragHandle with display: contents loses touch drags that start on an inline child",
+   "where": "src/react/dnd/DragHandle.tsx:44 (DragHandle)",
+   "severity": "medium",
+   "scenario": "Use the documented display-contents grip and wrap its label in an ordinary span. The grip has no box, and its binding applies touch-action to the span without giving that span a box that honors touch-action. A swipe beginning on the label can therefore scroll and cancel the drag even though the handle is set to claim touches.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts",
+    "src/react/styles.css"
+   ],
+   "size": "function",
+   "cause": "the display-contents fallback applies touch-action to children without accounting for non-replaced inline boxes",
+   "confidence": "sure",
+   "recurs": "D73",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "Hold grips inside shadow roots do not get the long-press CSS",
+   "where": "src/react/dnd/DragHandle.tsx:43 (DragHandle)",
+   "severity": "medium",
+   "scenario": "Mount the documented `<DragHandle touchScroll=\"hold\">` inside a shadow root with the package stylesheet loaded in the document. The handle does not install shadow-local styles in hold mode, so the document's hold selectors cannot disable text selection or the WebKit touch callout inside the root. A long press on the title can invoke browser selection or its callout while the library is waiting to arm the drag.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts",
+    "src/react/styles.css"
+   ],
+   "size": "function",
+   "cause": "shadow-local grip styles are installed only for immediate touch claims",
+   "confidence": "likely",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "A modal opened in an unrelated shadow root during a drag can cover the drag overlay popover",
+   "where": "src/react/dnd/DragProvider.tsx:280 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "Start a drag in the main document, then show a modal inside an open shadow root that contains neither the source nor a registered drop layer. The document's mutation observer does not observe inside that root, the controller never reports it to the overlay, and the toggle handler only recognizes elements with `popover`. The newer top-layer dialog can cover the ghost without triggering a raise.",
+   "size": "design",
+   "cause": "modal observation is scoped to the drag's registered roots",
+   "confidence": "sure",
+   "recurs": "D95",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2630,7 +3033,7 @@
   "lines": 1096
  },
  "lines": 856,
- "reviewAt": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
+ "reviewAt": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
  "fixMoves": [
   {
    "run": 243,
@@ -2652,6 +3055,13 @@
    "from": "fc2986100c35a03127a0f344c8557a9683cc3d95",
    "to": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
    "changed": true
+  },
+  {
+   "run": 287,
+   "after": 14,
+   "from": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
+   "to": "01ae8d7ff917931fe7da7e892a9b65859c50f727",
+   "changed": true
   }
  ],
  "drifts": [
@@ -2665,6 +3075,12 @@
    "after": 6,
    "from": "6fa5a199258b075b710fe908fff1facd0a0f06c9",
    "to": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+   "kept": 1
+  },
+  {
+   "after": 14,
+   "from": "01ae8d7ff917931fe7da7e892a9b65859c50f727",
+   "to": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
    "kept": 1
   }
  ],

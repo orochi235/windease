@@ -1,0 +1,295 @@
+{
+ "run": 296,
+ "areas": [
+  {
+   "area": "react.dnd_1",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 13,
+   "batches": [
+    {
+     "n": 1,
+     "on": "58bd608b56a87506e201a2b37a16a211c772c984",
+     "defects": [
+      {
+       "id": "D113",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts",
+        "src/react/styles.css"
+       ]
+      },
+      {
+       "id": "D112",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts",
+        "src/react/styles.css"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts",
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts",
+        "src/react/dnd/useDragHandle.ts",
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDragHandle.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts",
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D100",
+       "recurrent": true,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D104",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D102",
+       "recurrent": true,
+       "files": [
+        "src/react/dnd/defaultDragOverlay.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      },
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      },
+      {
+       "id": "D103",
+       "verdict": "fixed",
+       "line": "[D103] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      },
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      },
+      {
+       "id": "D100",
+       "verdict": "fixed",
+       "line": "[D100] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      },
+      {
+       "id": "D104",
+       "verdict": "fixed",
+       "line": "[D104] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      },
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      }
+     ],
+     "commits": 61,
+     "branch": "scour296-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 103,
+      "testFiles": {
+       "failed": 0,
+       "passed": 237,
+       "total": 237
+      },
+      "tip": "00cc9c5a585968ab98885a8095a4b0ddf4b105bc"
+     },
+     "repairs": 0,
+     "costUsd": 0.5783232,
+     "minutes": 13.101283333333333,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "react.presets-hooks",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 3,
+   "batches": [
+    {
+     "n": 1,
+     "on": "58bd608b56a87506e201a2b37a16a211c772c984",
+     "defects": [
+      {
+       "id": "D131",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx",
+        "src/react/presets/shell/AbsoluteWrapper.tsx"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx",
+        "src/react/presets/shell/AbsoluteWrapper.tsx",
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D126",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx",
+        "src/react/presets/shell/AbsoluteWrapper.tsx",
+        "src/layout/strip/placed.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D131",
+       "verdict": "fixed",
+       "line": "[D131] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      },
+      {
+       "id": "D119",
+       "verdict": "fixed",
+       "line": "[D119] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      },
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "[D126] (scour): fixed 2c36eacd5f (guided)",
+       "sha": "2c36eacd5f"
+      }
+     ],
+     "commits": 61,
+     "branch": "scour296-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 103,
+      "testFiles": {
+       "failed": 0,
+       "passed": 237,
+       "total": 237
+      },
+      "tip": "00cc9c5a585968ab98885a8095a4b0ddf4b105bc"
+     },
+     "repairs": 0,
+     "costUsd": 0.1334592,
+     "minutes": 13.10165,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "58bd608b56a87506e201a2b37a16a211c772c984",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-17T22:13:08.963Z",
+ "verifyRefused": "2026-12-17T22:25:49.156Z",
+ "relanded": "2026-12-17T22:26:15.224Z"
+}
