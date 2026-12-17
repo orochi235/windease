@@ -243,19 +243,19 @@ export function AffordanceHandle({
     // Hiding destroys nothing, so a destroy lock does not refuse it.
     permits: permitsBury,
     commit: (victim) => {
-      if (!bury || (bury.action ?? 'destroy') !== buryAction.current) return;
-      if (victim !== bury.atMin && victim !== bury.atMax) return;
-      if (!store.getNodeTruth(victim)) return;
-      if (!permitsBury(victim)) return;
+      if (!bury || (bury.action ?? 'destroy') !== buryAction.current) return false;
+      if (victim !== bury.atMin && victim !== bury.atMax) return false;
+      if (!store.getNodeTruth(victim)) return false;
+      if (!permitsBury(victim)) return false;
       if (canCommitBury) {
-        if (!canCommitBury(affordance, victim)) return;
+        if (!canCommitBury(affordance, victim)) return false;
       } else if (!canBury) {
         const { atMin, atMax } = affordance.bounds ?? {};
         if (
           atMin === atMax ||
           !((atMin && victim === bury.atMin) || (atMax && victim === bury.atMax))
         )
-          return;
+          return false;
       }
       const write: Parameters<typeof commitBury>[4] = writePlacement
         ? coordinatedSeamWriter((id, patch, opts) => writePlacement(id, patch, affordance.id, opts))
