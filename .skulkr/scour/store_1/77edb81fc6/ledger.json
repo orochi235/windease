@@ -495,6 +495,83 @@
    "at": "2026-12-16T21:09:02.385Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 45,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/45-codex.md",
+   "costUsd": 0.787501,
+   "minutes": 4.3368166666666665,
+   "at": "2026-12-17T20:40:47.792Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 46,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/46-codex.md",
+   "costUsd": 0.6604721,
+   "minutes": 2.8100166666666664,
+   "at": "2026-12-17T20:43:38.314Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 47,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/47-codex.md",
+   "costUsd": 0.5133993,
+   "minutes": 2.1913833333333335,
+   "at": "2026-12-17T20:45:51.852Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 48,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/48-codex.md",
+   "costUsd": 0.5046613,
+   "minutes": 2.3011166666666667,
+   "at": "2026-12-17T20:48:10.982Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.4645244,
+   "minutes": 2.1578166666666667,
+   "at": "2026-12-17T20:50:21.241Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 50,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/50-codex.md",
+   "costUsd": 0.6650969,
+   "minutes": 3.0363166666666666,
+   "at": "2026-12-17T20:53:24.745Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 51,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/51-codex.md",
+   "costUsd": 0.7041343,
+   "minutes": 3.519016666666667,
+   "at": "2026-12-17T20:56:56.842Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -4514,7 +4591,9 @@
     39,
     40,
     42,
-    44
+    44,
+    45,
+    48
    ],
    "sources": {
     "codex": [
@@ -4525,7 +4604,9 @@
      39,
      40,
      42,
-     44
+     44,
+     45,
+     48
     ]
    }
   },
@@ -5166,6 +5247,403 @@
      43
     ]
    }
+  },
+  {
+   "id": "D190",
+   "claim": "Activating a tab inside a pager writes the active child to the wrong config bag",
+   "where": "src/store/container.ts:203 (setActiveChild)",
+   "severity": "medium",
+   "scenario": "Use a hosted pageStrategy(stackStrategy) with two visible tabs on the same page and config.inner.activeId set to the first. Calling setActiveChild(parent, second) writes config.activeId at the top level, so the first tab stays selected. The call should change the active tab in the inner stack. useStack's activate callback reaches this same path even though its read path can find the inner stack through the registry.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/layout/page.ts"
+   ],
+   "size": "design",
+   "cause": "runtime stack lookup skips page wrappers unless a preview strategy is supplied",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    46,
+    48,
+    50,
+    51
+   ],
+   "sources": {
+    "codex": [
+     45,
+     46,
+     48,
+     50,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D191",
+   "claim": "Selecting a floating child can switch the stack away from its selected tiled tab",
+   "where": "src/store/container.ts:203 (setActiveChild)",
+   "severity": "medium",
+   "scenario": "In floatingStrategy(stackStrategy), keep tiled tabs A and B, select B, and have a floating sibling C. Calling setActiveChild(parent, C) passes the childOrder check and writes C as the inner stack's activeId. C never enters the stack's item list, so its body switches from B to the first tiled tab A. An ineligible selection should leave B selected.",
+   "size": "function",
+   "cause": "selection validates parent membership without checking the stack's forwarded items",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    49,
+    51
+   ],
+   "sources": {
+    "codex": [
+     45,
+     49,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D192",
+   "claim": "A forced raise suspends locks for writes made by a placement owner, not just its own order edits",
+   "where": "src/store/focus/focus.ts:161 (raiseIn)",
+   "severity": "medium",
+   "scenario": "Register a placement control for a desktop window with an implicit cascade position. Run store.raise(window, { force: true }) under the desktop's arrange lock. The raise calls the placement owner to preserve the window's position. If that callback changes layout through the store, its own writes also inherit the suspension. For example, a callback that hides a companion pane can hide one protected by lock.hide without supplying force to hideNode. MutateOptions.force is documented as bypassing guards for the requested call.",
+   "fix": [
+    "src/store/participants.ts",
+    "src/container-host/wire.ts",
+    "src/container-host/strategy-calls.ts",
+    "src/container-host/placement.ts"
+   ],
+   "size": "design",
+   "cause": "the per-call override is implemented as a suspension across host callbacks",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D193",
+   "claim": "An inner raise can redirect focus, yet the outer raise still lifts the old branch above the new focus target",
+   "where": "src/store/focus/focus.ts:43 (focusNode)",
+   "severity": "medium",
+   "scenario": "Put desktop group G and pane B in an outer container with raise: 'focus', ordered G then B. Give G raise: 'focus' too. Focus a window in G whose desktop raise invokes a placement control, and have the control focus B. B is already topmost when that nested focus call returns. The original focus call resumes its captured list of ancestor raises and moves G above B, even though B now holds focus. The outer raise should follow the current focus path.",
+   "size": "function",
+   "cause": "pending ancestor raises outlive a focus change made by a synchronous placement owner",
+   "confidence": "sure",
+   "recurs": "D13",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    48,
+    51
+   ],
+   "sources": {
+    "codex": [
+     45,
+     48,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D194",
+   "claim": "Focus succession gives up after blur even when another pane has since become shown",
+   "where": "src/store/focus/succession.ts:76 (succeedFocus)",
+   "severity": "low",
+   "scenario": "In a hosted row with focusable panes A, B and C, let includeChild show A and B while A has focus, and A and C otherwise. Hide A while focused. The built-in choice finds B while focusedIdTruth is still A. blurAll then makes C the shown pane. The final eligibility check rejects B and the store reports a null successor without trying C, even though C is visible and focusable in the state the operation commits.",
+   "size": "function",
+   "cause": "successor selection is made before blur and never retried if blur changes eligibility",
+   "confidence": "sure",
+   "recurs": "D145",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    46
+   ],
+   "sources": {
+    "codex": [
+     45,
+     46
+    ]
+   }
+  },
+  {
+   "id": "D195",
+   "claim": "Store event emission can get around the policy mutation guard",
+   "where": "src/store/events.ts:269 (StoreEmitter emit-around handler)",
+   "severity": "medium",
+   "scenario": "An accept policy calls the public typed `store.events.emit('node.metaChanged', ...)`, and a listener responds by trying to change the store. The emission is delivered synchronously during the policy, and the emitter catches the listener's mutation error. Even aside from that guard on the listener, the event and any external listener effects have already happened. In a successor policy the same emission is instead queued in the open transaction and its listener can mutate after commit, with no policy refusal at all. Direct emissions from a policy should be refused before delivery or queueing.",
+   "size": "function",
+   "cause": "policy guard checks only the close request event",
+   "confidence": "sure",
+   "recurs": "D186",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    49,
+    50
+   ],
+   "sources": {
+    "codex": [
+     46,
+     49,
+     50
+    ]
+   },
+   "fix": [
+    "src/store/transaction.ts"
+   ]
+  },
+  {
+   "id": "D196",
+   "claim": "A preset that lays its children out in CSS flow has them reordered when a child is raised",
+   "where": "src/store/focus/focus.ts:99 (isFlowParent)",
+   "severity": "medium",
+   "scenario": "Give a recursive React Panel a container with `strategyId: 'flow'` and `config: { raise: 'click' }`, with two nested panels and no explicit render hint. With no registered strategy for that ID, the preset renders those children in CSS flow and resolves paint depth from placement ranks. Clicking the first child uses the placed raise path and moves it to the end of the row instead of raising its paint rank in its existing slot.",
+   "fix": [
+    "src/react/presets/panel/Panel.tsx",
+    "src/react/presets/zone/Zone.tsx"
+   ],
+   "size": "design",
+   "cause": "preset fallback rendering mode disagrees with the store's flow test",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D197",
+   "claim": "Under zoom, stack fallback and layout pick different active tabs",
+   "where": "src/store/fallback.ts:10 (effectiveStackActive)",
+   "severity": "low",
+   "scenario": "In a visible stack ordered A, B, C, set `activeId: A`, `zoom: B`, and `fallback: 'next'`. B is the only displayed tab. Hide B. Layout stops honoring its zoom and displays A because the store treated A as active and never applied B's next-tab fallback to C.",
+   "fix": [
+    "src/store/move/settle.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "fallback resolves selection from activeId without considering effective zoom",
+   "confidence": "likely",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D198",
+   "claim": "Raising a flow pane computes its rank without a previously raised hidden sibling, so that sibling covers it again once shown",
+   "where": "src/store/focus/focus.ts:105 (raisedRank)",
+   "severity": "medium",
+   "scenario": "In a flow parent ordered A, B, C, raise B, then raise C, then hide C. Raise A over B. A gets the same rank as C because the calculation skips hidden siblings. Show C again and it paints above A by child order, although A was raised most recently and the documented rank is one above the highest sibling's. A was below B when raised, so the no-op for a pane already on top does not apply.",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "function",
+   "cause": "rank ceiling ignores hidden siblings",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47,
+    49,
+    50
+   ],
+   "sources": {
+    "codex": [
+     47,
+     49,
+     50
+    ]
+   }
+  },
+  {
+   "id": "D199",
+   "claim": "A focus raise reads an outer container's raise setting that is out of date, so it raises against the container's current policy",
+   "where": "src/store/focus/focus.ts:43 (focusNode)",
+   "severity": "medium",
+   "scenario": "Give an outer container and its nested desktop `raise: 'focus'` and put a sibling after the desktop in the outer order. Register a placement control on a desktop pane that clears the outer container’s `raise` key when the desktop preserves the pane’s implicit position. Focusing that pane still moves the desktop after its sibling because the outer raise was planned before the control ran and the loop rechecks only the lock. The outer order should respect the setting in effect when its raise is performed.",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "function",
+   "cause": "stale ancestor raise plan after a placement callback",
+   "confidence": "sure",
+   "recurs": "D47",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D200",
+   "claim": "Store events queued behind an earlier event are dropped before that earlier event's handler installs the listener meant to receive them",
+   "where": "src/store/events.ts:271 (StoreEmitter emit-around implementation)",
+   "severity": "medium",
+   "scenario": "On a standalone throttled store, handle `throttle.pending` by installing a one-shot `throttle.published` listener for that node. In a transaction, change the node and call `flushNow()`. Commit queues the pending event and the flush produces the publication event in the same delivery session. With no existing publication listener or internal watcher, the fast path discards the publication event before the pending listener can install its handler. The newly installed listener misses the paired publication despite being subscribed by its delivery turn.",
+   "fix": [
+    "src/store/events.ts"
+   ],
+   "size": "line",
+   "cause": "listener presence tested before queued delivery",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D201",
+   "claim": "Changing auto-prune leaves a host layout that is read synchronously stale",
+   "where": "src/store/container.ts:323 (setAutoPrune)",
+   "severity": "medium",
+   "scenario": "A ContainerHost includes a child group only when child.container?.autoPrune is false. Warm its layout cache, call store.setAutoPrune(group, true), and immediately read layout() on an unthrottled store. The group's new record is already published, but layout still includes the group until the subscriber microtask because the mutation emits no change for the host to invalidate on. setAutoUnsplit has the same gap.",
+   "fix": [
+    "src/store/events.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "design",
+   "cause": "container flag writes have no synchronous invalidation",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    51
+   ],
+   "sources": {
+    "codex": [
+     48,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D202",
+   "claim": "Unregistering the top flow pane raises its successor when no raise is needed",
+   "where": "src/store/focus/focus.ts:139 (raiseIn)",
+   "severity": "low",
+   "scenario": "In a flow container with raise set to focus and two visible panes A and B in that order, focus B and unregister it. Succession focuses A before B is detached. The flow branch still considers B visible and writes a new rank to A, emitting node.placementChanged even though A already paints above every pane that survives. The focus raise should ignore the departing pane.",
+   "size": "function",
+   "cause": "flow branch ignores the focus departure projection",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D203",
+   "claim": "A focus-driven raise follows an ancestor path that a placement control changed mid-focus, so it raises the wrong branch",
+   "where": "src/store/focus/focus.ts:43 (focusNode)",
+   "severity": "medium",
+   "scenario": "Give an outer container and its nested desktop `raise: 'focus'` and focus a pane in that desktop. An implicit-position placement control runs during the inner raise and moves the focused pane to a different visible container. The loop still raises the old desktop inside the outer container from its pre-callback list and never considers the focused pane's new ancestor path.",
+   "size": "design",
+   "cause": "ancestor raise plan is captured before synchronous placement callbacks",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    51
+   ],
+   "sources": {
+    "codex": [
+     50,
+     51
+    ]
+   },
+   "fix": [
+    "src/store/focus/succession.ts",
+    "src/store/lifecycle.ts"
+   ]
+  },
+  {
+   "id": "D204",
+   "claim": "Clicking the displayed tab triggers a raise that hides it while store focus stays on the hidden tab",
+   "where": "src/store/focus/focus.ts:148 (raiseIn)",
+   "severity": "medium",
+   "scenario": "Set `raise: 'click'` on a placed stack with visible children A and B and no configured active ID. The stack displays A. Clicking A calls `store.raise(A)`, which moves A behind B in child order and switches the body to B while A can still own focus. The focus-driven raise already checks whether the prospective order withholds its own pane. The click-driven raise skips that check even though it is a paint-order operation.",
+   "size": "function",
+   "cause": "explicit raises omit the prospective visibility check",
+   "confidence": "sure",
+   "recurs": "D165",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D205",
+   "claim": "Focus succession stops and leaves focus empty when blurring the old pane invalidates its first-choice successor, even though another usable pane remains",
+   "where": "src/store/focus/succession.ts:83 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "A visible strip contains focused A followed by B and C. Its host's `includeChild` exposes B while A owns focus and always exposes C. Hiding A picks B while A still owns focus. `blurAll()` then makes B ineligible and the second visibility check rejects it, but succession emits `to: null` even though C is still visible and focusable. Choose again against the post-blur view when the first candidate no longer qualifies.",
+   "size": "function",
+   "cause": "invalidation after blur has no fallback selection",
+   "confidence": "sure",
+   "recurs": "D145",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D206",
+   "claim": "A tab that arrives during a move can suppress the stack's departure fallback even though it was not present before the move",
+   "where": "src/store/fallback.ts:26 (stackFallback)",
+   "severity": "low",
+   "scenario": "A stack has visible tabs A and B, fallback 'next', and activeId C pointing to a tab that is currently absent. A is displayed. Move A out and have the source strategy's supported depart hook register and show C. effectiveStackActive evaluates the old order and identifies A as the departing active tab. stackFallback then finds C in the current visible set and treats it as the old active tab, so B is skipped and C takes over. The departure fallback should use the active tab from the order before the move.",
+   "size": "line",
+   "cause": "configured selection checked against post-departure visibility without the old order",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5211,7 +5689,7 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+ "reviewAt": "58bd608b56a87506e201a2b37a16a211c772c984",
  "fixMoves": [
   {
    "run": 36,
@@ -5324,6 +5802,13 @@
    "from": "7220fe723cb7dd970739ec597e79d694d3bc2454",
    "to": "6e11f3e6a315b3782a3ed421056c2f1db7a1ce35",
    "changed": true
+  },
+  {
+   "run": 282,
+   "after": 44,
+   "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "to": "4ac15c7419df2304139eb312d17febaf434c3668",
+   "changed": false
   }
  ],
  "spotFixes": [
@@ -5497,6 +5982,15 @@
    "from": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "to": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
    "changed": true
+  },
+  {
+   "id": "D190",
+   "run": null,
+   "verdict": "fixed",
+   "after": 51,
+   "from": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+   "to": "58bd608b56a87506e201a2b37a16a211c772c984",
+   "changed": true
   }
  ],
  "drifts": [
@@ -5519,6 +6013,12 @@
    "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "kept": 0.809,
    "gained": 2
+  },
+  {
+   "after": 44,
+   "from": "4ac15c7419df2304139eb312d17febaf434c3668",
+   "to": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+   "kept": 1
   }
  ]
 }
