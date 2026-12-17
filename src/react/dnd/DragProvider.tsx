@@ -13,6 +13,7 @@ import {
 import { createPortal } from 'react-dom';
 import { DragController, type DragState } from '../../dnd/DragController.js';
 import type { TouchHoldOptions } from '../../dnd/touchHold.js';
+import { composedParent } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
@@ -156,6 +157,7 @@ function DragOverlayPortal({
     const cursor = target.head.appendChild(style());
     const styles = new Map<ShadowRoot, HTMLStyleElement>();
     const unwatch = controller.watchDragShadows((root, present) => {
+      if (root.mode !== 'open') return;
       if (present && !styles.has(root)) styles.set(root, root.appendChild(style()));
       if (!present) {
         styles.get(root)?.remove();
@@ -180,14 +182,20 @@ function DragOverlayPortal({
   return target?.body ? null : overlay;
 }
 
+function isModal(element: Element): boolean {
+  try {
+    return element.matches('dialog:modal');
+  } catch {
+    return false;
+  }
+}
+
 function useOverlayMount(target: Document | null, controller: DragController): HTMLElement | null {
   const [layer, setLayer] = useState<{ document: Document; host: HTMLElement } | null>(null);
-  const useTopLayer = typeof target?.defaultView?.HTMLElement.prototype.showPopover === 'function';
   useLayoutEffect(() => {
     const body = target?.body;
-    if (!target || !body || !useTopLayer) return;
+    if (!target || !body) return;
     const host = target.createElement('div');
-    host.setAttribute('popover', 'manual');
     Object.assign(host.style, {
       position: 'fixed',
       inset: '0 auto auto 0',
@@ -199,17 +207,41 @@ function useOverlayMount(target: Document | null, controller: DragController): H
       width: '0',
       height: '0',
       pointerEvents: 'none',
+      zIndex: '2147483647',
     });
-    body.append(host);
-    try {
-      host.showPopover();
-      setLayer({ document: target, host });
-    } catch {
-      host.remove();
-      setLayer({ document: target, host: body });
-      return;
+    const shadows = new Set<ShadowRoot>();
+    const fallback = (opened?: Element) => {
+      let modal = opened;
+      for (
+        let node = controller.dragSourceElement;
+        !modal && node;
+        node = composedParent(node) ?? undefined
+      ) {
+        if (isModal(node)) modal = node;
+      }
+      if (!modal) {
+        for (const root of [target, ...shadows]) {
+          for (const dialog of root.querySelectorAll('dialog[open]')) {
+            if (isModal(dialog)) modal = dialog;
+          }
+        }
+      }
+      const mount = modal ?? body;
+      if (host.parentNode !== mount) mount.append(host);
+    };
+    let popover = typeof host.showPopover === 'function';
+    if (popover) {
+      host.setAttribute('popover', 'manual');
+      body.append(host);
+      try {
+        host.showPopover();
+      } catch {
+        popover = false;
+        host.removeAttribute('popover');
+      }
     }
     const raise = () => {
+      if (!popover) return;
       try {
         host.hidePopover();
         host.showPopover();
@@ -218,39 +250,62 @@ function useOverlayMount(target: Document | null, controller: DragController): H
       }
     };
     const view = target.defaultView;
+    const onToggle = (event: Event) => {
+      const toggled = event.composedPath()[0];
+      if (
+        (event as ToggleEvent).newState === 'open' &&
+        toggled !== host &&
+        view &&
+        toggled instanceof view.HTMLElement &&
+        toggled.hasAttribute('popover')
+      )
+        raise();
+    };
     const observer =
       view && typeof view.MutationObserver === 'function'
         ? new view.MutationObserver((changes) => {
-            if (
-              changes.some(({ target }) => target instanceof view.HTMLDialogElement && target.open)
-            )
-              raise();
+            const dialogs = changes
+              .map(({ target }) => target)
+              .filter(
+                (element): element is HTMLDialogElement =>
+                  element instanceof view.HTMLDialogElement,
+              );
+            if (popover) {
+              if (dialogs.some((dialog) => dialog.open)) raise();
+            } else if (dialogs.length) {
+              fallback(dialogs.findLast(isModal));
+            }
           })
         : null;
     const options = { subtree: true, attributes: true, attributeFilter: ['open'] };
     observer?.observe(target, options);
-    const shadows = new Set<ShadowRoot>();
+    target.addEventListener('toggle', onToggle, true);
     const unwatch = controller.watchDragShadows((root, present) => {
-      if (!observer) return;
       if (present) {
         shadows.add(root);
-        observer.observe(root, options);
+        observer?.observe(root, options);
+        root.addEventListener('toggle', onToggle, true);
       } else {
         shadows.delete(root);
-        observer.disconnect();
-        observer.observe(target, options);
-        for (const shadow of shadows) observer.observe(shadow, options);
+        root.removeEventListener('toggle', onToggle, true);
+        observer?.disconnect();
+        observer?.observe(target, options);
+        for (const shadow of shadows) observer?.observe(shadow, options);
       }
+      if (!popover) fallback();
     });
+    if (!popover) fallback();
+    setLayer({ document: target, host });
     target.addEventListener('fullscreenchange', raise);
     return () => {
       unwatch();
       observer?.disconnect();
+      target.removeEventListener('toggle', onToggle, true);
       target.removeEventListener('fullscreenchange', raise);
+      for (const shadow of shadows) shadow.removeEventListener('toggle', onToggle, true);
       host.remove();
     };
-  }, [controller, target, useTopLayer]);
-  if (!useTopLayer) return target?.body ?? null;
+  }, [controller, target]);
   return layer?.document === target ? layer.host : null;
 }
 
