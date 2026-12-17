@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { orderIndexOfSeam } from './dnd/seamIndex.js';
@@ -41,6 +41,62 @@ describe('runStrategyForContainer — preview', () => {
     };
     return { store, add, strip };
   }
+
+  it('defaults a mutating headless filter to inclusion for a preview', () => {
+    const { store, add, strip } = previewTree();
+    const from = add('from', undefined, strip);
+    const to = add('to', undefined, strip);
+    const source = add('source', from);
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const result = runStrategyForContainer(
+        store,
+        to,
+        viewport,
+        stripStrategy,
+        undefined,
+        { insertId: source, cursor },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        ({ id }) => {
+          store.setMeta(id, { changed: true });
+          return false;
+        },
+      );
+      expect(result.placements.has(source)).toBe(true);
+      expect(store.getNodeTruth(source)?.meta?.changed).toBeUndefined();
+      expect(report).toHaveBeenCalled();
+    } finally {
+      report.mockRestore();
+    }
+  });
+
+  it.each([true, false])('projects a custom layout cell for a local move %s', (local) => {
+    const { store, add, strip } = previewTree();
+    const to = add('to', undefined, strip);
+    const from = local ? to : add('from', undefined, strip);
+    const source = add('source', from);
+    const original = { col: 0, row: 0 };
+    const cell = { col: 1, row: 0 };
+    store.patchPlacement(source, { cell: original });
+    let offered: unknown;
+    const strategy = {
+      ...stripStrategy,
+      layout(input: Parameters<typeof stripStrategy.layout>[0]) {
+        if (input.preview) offered = input.items.find(({ id }) => id === source)?.placement?.cell;
+        return stripStrategy.layout(input);
+      },
+    };
+    runStrategyForContainer(store, to, viewport, strategy, undefined, {
+      insertId: source,
+      cursor,
+      cell,
+    });
+    expect(offered).toEqual(cell);
+    expect(store.getNodeTruth(source)?.membership?.placement.cell).toEqual(original);
+  });
 
   it('does not preview a split onto the source itself', () => {
     const { store, add, strip } = previewTree();
