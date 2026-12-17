@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { centerOf, openStory, settledBox } from './fixtures.js';
+import { boxOf, centerOf, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'parallel-zones--drag-between';
 
@@ -40,6 +40,30 @@ test.describe('drag between zones', () => {
     await page.mouse.up();
 
     await expect.poll(() => zoneOf(page, 'left-a')).toBe('right-zone');
+  });
+
+  test('the panes of the zone a drop lands in end where its preview put them', async ({ page }) => {
+    await openStory(page, STORY);
+    const right = ['right-a', 'right-b'].map((id) => page.locator(`[data-node="${id}"]`));
+    const before = await settledBox(right[0]!);
+    const handle = centerOf(await settledBox(page.locator('[data-windease-drag-handle="left-a"]')));
+    const target = centerOf(await settledBox(page.locator('[data-node-container="right-zone"]')));
+
+    await page.mouse.move(handle.x, handle.y);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 15 });
+    // A third pane joins the column, so each one it holds gives up height.
+    await expect.poll(async () => (await boxOf(right[0]!)).h).toBeLessThan(before.h * 0.85);
+    const previewed = await Promise.all(right.map((l) => settledBox(l)));
+    await page.mouse.up();
+    await expect.poll(() => zoneOf(page, 'left-a')).toBe('right-zone');
+
+    const committed = await Promise.all(right.map((l) => settledBox(l)));
+    for (const [k, box] of committed.entries()) {
+      for (const key of ['x', 'y', 'w', 'h'] as const) {
+        expect(Math.abs(box[key] - previewed[k]![key])).toBeLessThanOrEqual(1);
+      }
+    }
   });
 
   test('escape mid-drag cancels without moving the node', async ({ page }) => {

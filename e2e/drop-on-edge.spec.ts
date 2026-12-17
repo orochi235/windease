@@ -205,6 +205,24 @@ test.describe("splitPreview 'layout'", () => {
     expect(near(committed.h, previewed.h)).toBe(true);
   });
 
+  test('every pane the preview moves lands where it showed', async ({ page }) => {
+    await openStory(page, STORY);
+    const before = await settledBox(pane(page, 'b'));
+    await dragOver(page, 'a', 'b', 0.5, 0.08);
+    await expect.poll(async () => (await boxOf(pane(page, 'b'))).h).toBeLessThan(before.h * 0.6);
+    // `a` is under the pointer; the panes left in place are what the preview laid out.
+    const previewed = [await settledBox(pane(page, 'b')), await settledBox(pane(page, 'c'))];
+    await page.mouse.up();
+    await expect(readout(page)).toContainText('split-1:a,b');
+
+    const committed = [await settledBox(pane(page, 'b')), await settledBox(pane(page, 'c'))];
+    for (const [k, box] of committed.entries()) {
+      for (const key of ['x', 'y', 'w', 'h'] as const) {
+        expect(Math.abs(box[key] - previewed[k]![key])).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
   test('escaping the drag restores the pane', async ({ page }) => {
     await openStory(page, STORY);
     const before = await settledBox(pane(page, 'b'));
