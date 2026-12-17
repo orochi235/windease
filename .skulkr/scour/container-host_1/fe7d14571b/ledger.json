@@ -63,6 +63,61 @@
    "at": "2026-12-16T03:01:56.541Z",
    "matcher": "claude-opus-5-5",
    "findings": 11
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.4306434,
+   "minutes": 1.98385,
+   "at": "2026-12-16T21:11:10.264Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.5392962,
+   "minutes": 2.8893,
+   "at": "2026-12-16T21:14:04.883Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.5174254,
+   "minutes": 2.8324833333333332,
+   "at": "2026-12-16T21:16:58.092Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4341815,
+   "minutes": 2.4893666666666667,
+   "at": "2026-12-16T21:19:34.902Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.4256542,
+   "minutes": 2.27095,
+   "at": "2026-12-16T21:21:53.348Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -2630,6 +2685,500 @@
      5
     ]
    }
+  },
+  {
+   "id": "D100",
+   "claim": "A reserved placement key that fails later leaves an affordance only partly applied",
+   "where": "src/container-host.ts:692 (#applyPlacements)",
+   "severity": "medium",
+   "scenario": "A custom divider returns two placement proposals, first a new size for one pane and then a new size plus a held pinned index for the other. The proposal type accepts both patches. The first pane resizes and the second patch throws pinned-reserved, leaving the first resize committed. The host should reject the proposal batch before writing either pane.",
+   "fix": [
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "store patch validation runs inside the non-rollback write loop",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host_2",
+    "commit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+    "id": "D75",
+    "sightings": [],
+    "from": {
+     "area": "container-host_1",
+     "commit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+     "id": "D38",
+     "sightings": [],
+     "from": {
+      "area": "container-host",
+      "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+      "id": "D66",
+      "sightings": [
+       7
+      ],
+      "from": {
+       "area": "core.containers",
+       "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+       "id": "D31",
+       "sightings": [
+        4,
+        5
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "Destroying a host leaves its cached pointer, scroll and natural measurements visible in the layout",
+   "where": "src/container-host.ts:860 (destroy)",
+   "severity": "low",
+   "scenario": "Read a clean layout after scrolling an observed scroller or measuring a content-sized pane, then call destroy() and read layout() again on the reusable host. Teardown resets the observed inputs and clears measurements, but invalidation is disabled once destroyed and the old clean cache still reports the stale offset or measured pane size.",
+   "size": "line",
+   "cause": "teardown leaves the layout cache valid",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host_2",
+    "commit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+    "id": "D78",
+    "sightings": [],
+    "from": {
+     "area": "container-host_1",
+     "commit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+     "id": "D45",
+     "sightings": [],
+     "from": {
+      "area": "container-host",
+      "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+      "id": "D73",
+      "sightings": [
+       7,
+       12
+      ],
+      "from": {
+       "area": "core.containers",
+       "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+       "id": "D38",
+       "sightings": [
+        5
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "A leaf newly promoted to a container can return the cached layout from its old leaf shape",
+   "where": "src/container-host.ts:281 (#wire)",
+   "severity": "low",
+   "scenario": "Create a headless host for a leaf, set its viewport, and read its empty layout. Promote it with ensureContainer and immediately read layout() again. The host misses the synchronous container.added event and returns its old snapshot until the store's deferred notification. A custom strategy that draws container-wide affordances with zero children cannot expose them on that read.",
+   "size": "line",
+   "cause": "container.added missing from synchronous invalidation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host_2",
+    "commit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+    "id": "D79",
+    "sightings": [],
+    "from": {
+     "area": "container-host_1",
+     "commit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+     "id": "D48",
+     "sightings": [],
+     "from": {
+      "area": "container-host",
+      "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+      "id": "D76",
+      "sightings": [],
+      "from": {
+       "area": "core.containers",
+       "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+       "id": "D41",
+       "sightings": [
+        5
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "Fast drop previews compute collapse extents from the current child order instead of the order after the drop",
+   "where": "src/container-host/compute.ts:137 (compute)",
+   "severity": "medium",
+   "scenario": "In a one-column grid with no pins, use a collapse policy that returns null when an empty utility pane is first in its parent's childOrder and returns an extent of 24 otherwise, reading the parent via getNode. Preview inserting a pane from a different root at slot zero. The fast hook receives the utility pane's ordinary open item, so its new row gets a normal height. The full preview projection and the committed layout see it in slot one and hold its row at 24.",
+   "size": "design",
+   "cause": "fast preview uses unprojected collapse inputs",
+   "confidence": "sure",
+   "recurs": "D69",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   },
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/container-host/inputs.ts",
+    "src/layout-node-adapter.ts"
+   ]
+  },
+  {
+   "id": "D104",
+   "claim": "A captured pointer keeps feeding pointer-driven layout after it leaves a rotated container's box",
+   "where": "src/container-host/dom.ts:258 (observePointer)",
+   "severity": "medium",
+   "scenario": "Turn a pane that hosts a pointer-aware container, then drag an AffordanceHandle inside it, which captures the pointer. Move into a corner of the container's screen bounding rectangle outside the rotated container itself. Capture keeps sending moves to the handle and suppresses the normal leave boundary. The observer accepts the corner and forwards an inverse-transformed point outside the local box. The documented pointer input should be absent once the pointer is outside.",
+   "fix": [
+    "src/view-dom.ts",
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "axis-aligned screen bounds used for transformed containment",
+   "confidence": "sure",
+   "recurs": "D94",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "A natural-size observer can write an old measurement onto a replacement child",
+   "where": "src/container-host/dom.ts:139 (observeNatural)",
+   "severity": "medium",
+   "scenario": "A ResizeObserver batch has entries for two observed pane elements. A host subscriber reacting to the first pane's new measurement reuses the second element for another child, calls observeNatural for that new ID, and changes the content. When the loop reaches the second entry it looks up the new registration and publishes the already-captured height of the old child under the new ID. It should wait for an entry from the new registration. A later ResizeObserver delivery can correct the first wrong layout.",
+   "size": "function",
+   "cause": "mutable registrations consulted after a synchronous notification",
+   "confidence": "sure",
+   "recurs": "D11",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "An inherited style change alters the unwrapped (max-content) width without triggering a re-measure, so the natural width goes stale",
+   "where": "src/container-host/dom.ts:208 (observeNatural)",
+   "severity": "medium",
+   "scenario": "Under a fixed pixel width or maxSize cap, render a single line of text with fixed line-height in a max-content measurement box. Toggle a theme class on an ancestor above the pane shell to use a heavier face of an already loaded font. When the line still fits, neither observed box changes dimensions, and the ancestor mutation is outside both MutationObservers. naturalSize keeps the old unwrapped width even though the new text metrics would give a different width when a sizing constraint is lifted.",
+   "size": "design",
+   "cause": "intrinsic width changes outside observed DOM mutations and box resizes",
+   "confidence": "sure",
+   "recurs": "D52",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "setPreview throws when the insertion data carries custom metadata",
+   "where": "src/container-host/inputs.ts:94 (setPreview)",
+   "severity": "low",
+   "scenario": "A custom strategy uses a callable field in a synthetic incoming LayoutItem's meta, for example a function that maps the current viewport to a preferred width. Passing this item directly in host.setPreview typechecks under the documented custom meta bag. structuredClone throws DataCloneError before the strategy sees the preview. The synthetic item does not enter the store or a snapshot.",
+   "size": "design",
+   "cause": "preview input imposes an undeclared structured-clone constraint",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   },
+   "fix": [
+    "src/container-host/inputs.ts",
+    "src/layout-types.ts"
+   ]
+  },
+  {
+   "id": "D108",
+   "claim": "A second pointer can clear the first pointer's layout input",
+   "where": "src/container-host/dom.ts:285 (observePointer)",
+   "severity": "low",
+   "scenario": "With a mouse parked over a pointer-aware container, tap the same container on a touchscreen laptop. The touch overwrites the mouse's coordinates. The touch's pointerleave after release clears the strategy input and stops tracking even though the mouse is still inside. The layout stays in its no-pointer state until the mouse moves again.",
+   "size": "function",
+   "cause": "active pointer coordinates and teardown are shared across pointer IDs",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "Max-content measurement can reverse the inline width cascade",
+   "where": "src/container-host/dom.ts:53 (maxContentWidth)",
+   "severity": "medium",
+   "scenario": "An observed horizontal element has inline declarations `inline-size: 300px; width: 180px` in that order. Temporary overrides leave both declarations present, and restoring physical then logical declarations can reorder them in the inline style declaration block. The logical declaration can then win, changing the observed box from 180px to 300px after a read intended to preserve it.",
+   "size": "function",
+   "cause": "CSS declarations restored without preserving cascade order",
+   "confidence": "likely",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "A reused split request leaves stale preview geometry after a nested config change",
+   "where": "src/container-host/inputs.ts:97 (setPreview)",
+   "severity": "low",
+   "scenario": "A custom strip strategy reads a nested `divider.gap` option passed through split config. Submit a split preview, read the layout, then update the gap in the same config bag and submit it again at the same point. The previous preview shares the nested bag, so the equality check treats the changed gap as already received and returns the old geometry.",
+   "size": "function",
+   "cause": "shallow snapshot of the split configuration",
+   "confidence": "sure",
+   "recurs": "D85",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "Editing the view returned by ContainerHost.view mutates a published layout without notifying subscribers",
+   "where": "src/container-host/host.ts:183 (ContainerHost.view)",
+   "severity": "medium",
+   "scenario": "A headless zoom control reads `const next = host.view()`, increments `next.scale`, and submits it with `setView(next)`. The return type permits the edit, but with the default view it throws because the identity object is frozen. After an explicit view has been set, it edits the host and the published layout snapshot in place, so `setView` sees equal fields, sends no notification, and can even miss a validation failure.",
+   "fix": [
+    "src/container-host/host.ts",
+    "src/container-host/types.ts",
+    "src/view.ts"
+   ],
+   "size": "design",
+   "cause": "mutable public type for shared view state",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Fast previews do not apply the active-item config that the drop applies to arriving panes",
+   "where": "src/container-host/compute.ts:173 (compute)",
+   "severity": "medium",
+   "scenario": "A strategy with a fast preview and an active-item layout, such as a stack wrapped with a forwarded custom fast hook, has show: 'dropped' and activeId set to its old tab. Preview a tab arriving from another root with an ordinary insertion request. The hook receives the old activeId and can preview the old tab or refuse the incoming tab because it has no placement. The full preview path gives the strategy the incoming tab as activeId.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "fast hook receives unprojected destination config",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "An arriving empty pane is sized from the destination's state before the arrival rather than after it",
+   "where": "src/container-host/compute.ts:119 (compute)",
+   "severity": "medium",
+   "scenario": "In a strip with a parent-aware collapse policy, an empty group should shrink to 24 px when the destination's projected childOrder contains it. Drag it from another zone into the strip. The host supplies an insertItem whose collapse was resolved against the live pre-drop order, so the canonical preview keeps the group open. Once the move commits, the policy sees the group in childOrder and shrinks it.",
+   "fix": [
+    "src/container-host/inputs.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "eager insertion item bypasses projected collapse resolution",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "A refused preview can keep stale collapse geometry that depends on the drag",
+   "where": "src/container-host/inputs.ts:121 (collapseKey)",
+   "severity": "medium",
+   "scenario": "A grid with maxItems: 1 has one empty child container. Its policy collapses that child only when it is the sole child, and opens it wider when drag.accepts(child) becomes true. A headless host sets an incoming preview, which the grid's capacity check refuses, so the fast hook draws the existing one-child layout. A subsequent setDrag changes whether the child would accept the drag. The key still examines the hypothetical two-child layout, where the policy gives no extent either time. The refused preview stays cached at the previous width even though the visible layout's policy answer changed.",
+   "fix": [
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "invalidation tracks hypothetical items when the preview draws incumbent items",
+   "confidence": "sure",
+   "recurs": "D86",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "Drop previews apply the destination filter to the source's pre-drop placement, which the drop then changes",
+   "where": "src/container-host/compute.ts:80 (compute)",
+   "severity": "medium",
+   "scenario": "A host draws only unpinned children. Drag a pinned pane from another parent into this host's container, which has allowsPinning disabled. The preview filter sees the source's old pinned placement and excludes it, although the committed move clears the pin and the pane is rendered. A same-parent cell drop likewise tests the old cell for a filter that draws only children without a cell, although commit writes the new cell.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "filter projection omits landed placement changes",
+   "confidence": "sure",
+   "recurs": "D84",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Max-content width measurement still lets a flex row stretch the measured box, so it reports the stretched width rather than the content width",
+   "where": "src/container-host/dom.ts:32 (maxContentWidth)",
+   "severity": "medium",
+   "scenario": "Use the documented observeNatural max-content option on an inner element with short text and flex: 1 in a wide horizontal flex wrapper. The temporary width and flex-shrink overrides leave flex-grow and flex-basis in effect, so the computed width includes the flex row’s available space. The host reports the allocated width instead of the unwrapped text width.",
+   "size": "line",
+   "cause": "width probe leaves flex allocation active",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "The host's layout result drops the rectangle channel definitions the strategy returned",
+   "where": "src/container-host/compute.ts:195 (compute)",
+   "severity": "low",
+   "scenario": "A headless host renders a stack, which publishes its band and tab rectangles through channels plus channelRects. The host receives the component numbers but loses the strategy’s rectangle definitions, so a generic binding cannot identify and map those coordinates as rectangles. Both the normal return and the fast preview return discard the definitions.",
+   "fix": [
+    "src/container-host/types.ts"
+   ],
+   "size": "line",
+   "cause": "partial projection of strategy results",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2885,13 +3434,19 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "fc48b73ee783fde45ce94bd35c430f1d7bbbe650",
+ "reviewAt": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
  "drifts": [
   {
    "after": 0,
    "from": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
    "to": "5cfc7bec31a15ef37badd0d6f7e11eb3249dd6ac",
    "kept": 0.999
+  },
+  {
+   "after": 5,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+   "kept": 1
   }
  ],
  "lines": 997,
@@ -2902,6 +3457,24 @@
    "from": "5cfc7bec31a15ef37badd0d6f7e11eb3249dd6ac",
    "to": "fc48b73ee783fde45ce94bd35c430f1d7bbbe650",
    "changed": true
+  },
+  {
+   "run": 265,
+   "after": 5,
+   "from": "fc48b73ee783fde45ce94bd35c430f1d7bbbe650",
+   "to": "6e11f3e6a315b3782a3ed421056c2f1db7a1ce35",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D85",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "6e11f3e6a315b3782a3ed421056c2f1db7a1ce35",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
   }
  ]
 }
