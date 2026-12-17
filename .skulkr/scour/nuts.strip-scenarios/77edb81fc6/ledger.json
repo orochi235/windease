@@ -73,6 +73,83 @@
    "at": "2026-12-15T06:47:14.363Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.41767590000000004,
+   "minutes": 1.8351333333333333,
+   "at": "2026-12-17T04:43:02.001Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.35416169999999997,
+   "minutes": 1.44285,
+   "at": "2026-12-17T04:44:28.944Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.3407018,
+   "minutes": 1.4081833333333333,
+   "at": "2026-12-17T04:45:53.762Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.3529258,
+   "minutes": 1.3873333333333333,
+   "at": "2026-12-17T04:47:17.327Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3530903,
+   "minutes": 1.4706,
+   "at": "2026-12-17T04:48:46.206Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.37228940000000005,
+   "minutes": 1.7819,
+   "at": "2026-12-17T04:50:34.440Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.34688,
+   "minutes": 1.5725,
+   "at": "2026-12-17T04:52:12.378Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
   }
  ],
  "defects": [
@@ -356,6 +433,282 @@
      4
     ]
    }
+  },
+  {
+   "id": "D14",
+   "claim": "Sticky pinned Firefox tabs can cover the focused tab",
+   "where": "src/nuts/strip-scenarios/presets/firefox.ts:38 (FIREFOX_CSS)",
+   "severity": "medium",
+   "scenario": "Open the 100-tab preset, press End to select the last tab, then hold ArrowLeft until selection reaches the leading edge of the scrolled frame. The story focuses each new tab with the browser's default scrolling, which accounts for the frame edge but reserves no space for the 120px overlay. The focused ordinary tab can sit wholly under the pinned group, where its focus and selection are invisible. Keep the focused ordinary tab in the unobscured part of the frame.",
+   "size": "function",
+   "cause": "sticky overlay absent from scroll padding",
+   "confidence": "likely",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     9
+    ]
+   },
+   "fix": [
+    "src/react/stories/ExoticStrip.stories.tsx",
+    "src/nuts/strip-scenarios/presets/firefox.ts"
+   ]
+  },
+  {
+   "id": "D15",
+   "claim": "All three pinned Firefox tabs look the same, so they cannot be told apart",
+   "where": "src/nuts/strip-scenarios/presets/firefox.ts:39 (FIREFOX_CSS)",
+   "severity": "low",
+   "scenario": "Open the 100-tab preset and look for Pinned 2, then reorder the pinned tabs. Each button hides its distinct title at zero font size, draws the same glyph, and has no hover title. A sighted user cannot tell which of the identical icons moved or which to click after reordering. Give each pinned tab a distinct visible icon or show its title on hover.",
+   "size": "function",
+   "cause": "one shared glyph replaces all visible labels",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Resize hit areas cover the drag handles of collapsed acme windows, so those windows cannot be dragged",
+   "where": "src/nuts/strip-scenarios/presets/acme.ts:48 (ACME_PRESETS)",
+   "severity": "medium",
+   "scenario": "Open acme-column and try to reorder dat.h or fns.h by dragging its tag. Each window is 2px high, while the full-width resize hit areas above and below extend 6px from their seams. A press anywhere on either tag hits an affordance, so the story never starts the advertised reorder gesture. Leave a pointer target on the tag even when its window is a sliver.",
+   "size": "function",
+   "cause": "full-width resize targets overlap the tag handles",
+   "confidence": "sure",
+   "recurs": "D10",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    12
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     12
+    ]
+   },
+   "fix": [
+    "src/react/stories/ExoticStrip.stories.tsx",
+    "src/react/stories/exotic-strip.css"
+   ]
+  },
+  {
+   "id": "D17",
+   "claim": "The Obsidian note can grow larger than its own layout slot",
+   "where": "src/nuts/strip-scenarios/presets/obsidian.ts:9 (OBSIDIAN_CSS)",
+   "severity": "low",
+   "scenario": "In obsidian-readable-line, move the note's right seam left until the note's slot is 40px wide. The note has no layout floor, but its fixed 32px padding on both sides gives its border box a minimum of 64px even with border-box sizing. Its title has no content width and the box extends 24px into the outline's slot. Let the padding shrink with the slot or stop the seam at a width that accommodates the note.",
+   "size": "line",
+   "cause": "fixed horizontal padding with no minimum slot width",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9,
+     11
+    ]
+   },
+   "fix": [
+    "src/nuts/strip-scenarios/presets/obsidian.ts"
+   ]
+  },
+  {
+   "id": "D18",
+   "claim": "Dragging the outer VS Code seam can hide the protected editor by shrinking its parent",
+   "where": "src/nuts/strip-scenarios/presets/vscode.ts:60 (VSCODE_PRESETS)",
+   "severity": "medium",
+   "scenario": "Mount vscode-every-sidebar's preset tree in a resizable host and widen the root to 1600px. Drag the Explorer seam right until vs-center reaches 220px, continue past the bury threshold, and release. The outer seam checks the hide lock on vs-center, which has none, and hides the full editor and panel subtree. The editor's own hide lock protects it only on the nested seam. Protect the center group on the outer seam as well.",
+   "size": "line",
+   "cause": "hide lock attached only to the nested editor",
+   "confidence": "sure",
+   "recurs": "D7",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    11
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     11
+    ]
+   },
+   "fix": [
+    "src/nuts/strip-scenarios/presets/vscode.ts"
+   ]
+  },
+  {
+   "id": "D19",
+   "claim": "Zooming Firefox's pinned strip removes the tablist's keyboard entry point",
+   "where": "src/nuts/strip-scenarios/presets/firefox.ts:66 (FIREFOX_PRESETS)",
+   "severity": "medium",
+   "scenario": "In firefox-100-tabs, select firefox-pinned in the story's Zoomed control. Strip shows the group and withholds the ordinary tabs. The story uses the zoom target as the selected tab id, but the group renders a Container and its three buttons have different ids. All three get aria-selected=false and tabIndex=-1, and clicking one cannot change the rendered selection while zoomed. The visible pinned tabs should retain a selected, tabbable button.",
+   "fix": [
+    "src/react/stories/ExoticStrip.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "the zoom target can be a container rather than a tab",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Blender's main seam can shrink the right column below the space its two headers need",
+   "where": "src/nuts/strip-scenarios/presets/blender.ts:84 (BLENDER_PRESETS)",
+   "severity": "medium",
+   "scenario": "Open Blender Layout Workspace and drag the Timeline's top seam upward while Outliner and Properties are both present. The outer strip can shrink bl-main to 26px. Its horizontal strip gives bl-right that same height, but bl-right needs 54px for two 26px headers and its 2px gap. The inner strip overflows its assigned region during an ordinary resize. The outer seam should stop while both right-column headers still fit.",
+   "size": "line",
+   "cause": "the main area's height floor accounts for only one header",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "src/nuts/strip-scenarios/presets/blender.ts"
+   ]
+  },
+  {
+   "id": "D21",
+   "claim": "Acme's normal-height tags clip their own header",
+   "where": "src/nuts/strip-scenarios/presets/acme.ts:23 (ACME_CSS)",
+   "severity": "low",
+   "scenario": "Open Acme Column and inspect an 18px tag such as mkfile. The inherited header padding uses 6px vertically and the border uses another pixel, leaving only 11px of the pane for the 12px font's line box. The pane clips the header's bottom. A normal-height tag should show the complete tag line, with clipping reserved for the deliberately undersized slivers.",
+   "size": "line",
+   "cause": "the tag height and header box metrics disagree",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Firefox's hover color hides the selected-tab indicator right after a tab is clicked",
+   "where": "src/nuts/strip-scenarios/presets/firefox.ts:34 (FIREFOX_CSS)",
+   "severity": "low",
+   "scenario": "Open either Firefox strip, click another tab, and leave the pointer on it. The button changes to aria-selected=\"true\", but the later hover rule has the same specificity as the selected rule and overrides its white background with the same gray used for hovering an inactive tab. The new selection should remain visually distinct while the pointer is over it.",
+   "size": "line",
+   "cause": "the hover rule overrides the selected rule",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "The negative stored-size fixture collapses both panes when the invalid size is ignored",
+   "where": "src/nuts/strip-scenarios/pathological.ts:87 (PATHOLOGICAL)",
+   "severity": "low",
+   "scenario": "Run negative-explicit at 300×50. Strip ignores the negative width, leaving a hint-sized row. With fill off and no default size, both panes receive a 0px request. The fixture should isolate the bad write and show the affected pane returning to the same visible allocation as its sibling.",
+   "size": "line",
+   "cause": "fixture relies on leftover allocation after the only explicit size is discarded",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Merging at a recursive Blender divider can destroy every editor on the subdivided side",
+   "where": "src/nuts/strip-scenarios/presets/blender.ts:24 (blenderSplits)",
+   "severity": "medium",
+   "scenario": "Drag the outermost divider toward the right through its clamp and release after it arms. The neighbor is split-1, so the destroy gesture cascades through it and removes areas 1 through 10 at once. A join should require an adjacent editor that shares the edge, leaving a subdivided neighbor intact.",
+   "size": "function",
+   "cause": "destructive overshoot applies to layout groups as well as editor leaves",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Scrolling right in a narrow tmux preview hides the status text",
+   "where": "src/nuts/strip-scenarios/presets/tmux.ts:9 (TMUX_CSS), src/nuts/strip-scenarios/presets/tmux.ts:24 (TMUX_ZOOMED_CSS)",
+   "severity": "low",
+   "scenario": "Open the zoomed preset in a 768px-wide preview and scroll the fixed 1366px layout to the right edge. The generated status line scrolls with the panes, carrying its left-aligned Z indicator out of view even though the editor remains zoomed. The terminal status should remain readable across the horizontal scroll range.",
+   "size": "line",
+   "cause": "status pseudo-element shares the horizontally scrolling frame without a sticky inset",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -400,7 +753,7 @@
   "lines": 1244
  },
  "lines": 990,
- "reviewAt": "0837f22383065a40e4e65fa70bbd57bc6d242dd5",
+ "reviewAt": "20ccbabbefe5157369ccb54f9751e420abd84ccc",
  "fixMoves": [
   {
    "run": 26,
@@ -408,6 +761,21 @@
    "from": "77edb81fc61138432414a376b43f93d82123aabf",
    "to": "0837f22383065a40e4e65fa70bbd57bc6d242dd5",
    "changed": true
+  },
+  {
+   "run": 192,
+   "after": 5,
+   "from": "0837f22383065a40e4e65fa70bbd57bc6d242dd5",
+   "to": "abab534b87ffc2a14c5129cf6a2bcf4fccfbe978",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 5,
+   "from": "abab534b87ffc2a14c5129cf6a2bcf4fccfbe978",
+   "to": "20ccbabbefe5157369ccb54f9751e420abd84ccc",
+   "kept": 0.998
   }
  ]
 }

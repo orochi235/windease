@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.gesture-binding` (9 files, 1280 lines)
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D190 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.14. `skulkr scour report react.gesture-binding` rewrites this file from the ledger.
+Stopped: D195 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.14. `skulkr scour report react.gesture-binding` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -66,7 +66,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       27 |       57.1 |   30.1 |    31.7% |       – |
 | all sources | Chao2     |        43 |      216 |       43.0 |  184.7 |    33.9% |       – |
 
 ## Defects

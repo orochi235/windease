@@ -1,0 +1,136 @@
+{
+ "run": 286,
+ "areas": [
+  {
+   "area": "react.stories.board-cards",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 7,
+   "batches": [
+    {
+     "n": 1,
+     "on": "63fc7aba40840bb782c73430209d414e1a9d3e85",
+     "defects": [
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/themes/things.ts",
+        "src/react/stories/board-cards/themes/people.ts"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/themes/things.ts"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/themes/people.ts",
+        "src/react/stories/board-cards/themes/things.ts"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/themes/things.ts"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/themes/things.ts"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/card.ts"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/pool.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] (scour): fixed f2fe060e49 (guided)",
+       "sha": "f2fe060e49"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] (scour): fixed f2fe060e49 (guided)",
+       "sha": "f2fe060e49"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] (scour): fixed f2fe060e49 (guided)",
+       "sha": "f2fe060e49"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] (scour): fixed f2fe060e49 (guided)",
+       "sha": "f2fe060e49"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] (scour): fixed f2fe060e49 (guided)",
+       "sha": "f2fe060e49"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] (scour): fixed f2fe060e49 (guided)",
+       "sha": "f2fe060e49"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] (scour): fixed f2fe060e49 (guided)",
+       "sha": "f2fe060e49"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour286-react.stories.board-cards-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "testFiles": {
+       "failed": 0,
+       "passed": 1,
+       "total": 1
+      },
+      "tip": "f2fe060e49e266276c48abe12c60d8f9c895eb8c"
+     },
+     "repairs": 0,
+     "costUsd": 0.8716295000000001,
+     "minutes": 4.485666666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "63fc7aba40840bb782c73430209d414e1a9d3e85",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-17T13:46:25.393Z"
+}
