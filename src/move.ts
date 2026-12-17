@@ -3,7 +3,7 @@ import {
   controlsDeparture,
   settleInsertOrder,
 } from './dnd/controlledOrder.js';
-import { checkReparentPolicy } from './dnd/DragEngine/accept/check.js';
+import { checkReparentPolicy, reparentChecks } from './dnd/DragEngine/accept/check.js';
 import { applyDrop } from './dnd/DragEngine/commit/apply.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
 import { projectDeparture } from './drop-departure.js';
@@ -113,25 +113,33 @@ function moveTargetIsShown(store: Store, id: NodeId): boolean {
   return isFocusable(store, id) && isShownInAncestors(store, id);
 }
 
+function policyWorld(
+  store: Store,
+  parentId: NodeId,
+  { strategies, naturalSizeOf }: MoveAcceptance,
+) {
+  return {
+    store,
+    getStrategy: (strategyId: string) =>
+      strategies?.get(strategyId) ?? focusHost(store, parentId)?.registry.get(strategyId),
+    naturalSizeOf: (container: NodeId, child: NodeId) =>
+      naturalSizeOf?.(container, child) ?? focusHost(store, container)?.natural().get(child),
+  };
+}
+
 function admitsMove(
   store: Store,
   id: NodeId,
   parentId: NodeId,
   at: number,
-  { strategies, acceptPolicyFor, naturalSizeOf }: MoveAcceptance,
+  acceptance: MoveAcceptance,
 ): boolean {
   return checkReparentPolicy(
-    {
-      store,
-      getStrategy: (strategyId) =>
-        strategies?.get(strategyId) ?? focusHost(store, parentId)?.registry.get(strategyId),
-      naturalSizeOf: (container, child) =>
-        naturalSizeOf?.(container, child) ?? focusHost(store, container)?.natural().get(child),
-    },
+    policyWorld(store, parentId, acceptance),
     id,
     parentId,
     at,
-    acceptPolicyFor?.(parentId),
+    acceptance.acceptPolicyFor?.(parentId),
   );
 }
 
@@ -264,7 +272,12 @@ export function applyMove(
         orderControlFor: orderControlFor ?? (() => undefined),
       },
       { kind: 'insert', draggingId: plan.id, targetId: plan.parentId, index, clearCell },
-      () => admitsMove(store, plan.id, plan.parentId, index, acceptance),
+      reparentChecks(
+        policyWorld(store, plan.parentId, acceptance),
+        plan.id,
+        plan.parentId,
+        acceptPolicyFor?.(plan.parentId),
+      ),
     );
   if (plan.kind === 'reorder') {
     const movable = () => {
