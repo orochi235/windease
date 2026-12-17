@@ -3,7 +3,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { DuplicateNodeError, InvariantViolationError, WindeaseError } from './errors.js';
 import { HistoryController } from './history.js';
-import { stackStrategy } from './layout/stack/index.js';
+import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { asNodeId, type NodeHints } from './node.js';
 import {
@@ -242,13 +242,19 @@ describe('serialize / deserialize — v4 round-trip', () => {
     const root = asNodeId('z');
     const source = new Store();
     const incoming = asNodeId('incoming');
-    source.registerNode(createNode({ id: incoming, container: { strategyId: 'strip' } }));
-    source.registerNode(createNode({ id: asNodeId('nested'), parentId: incoming }));
+    source.registerNode(
+      createNode({ id: incoming, container: { strategyId: 'strip', config: {} } }),
+    );
+    const nested = asNodeId('nested');
+    source.registerNode(createNode({ id: nested, parentId: incoming }));
+    source.showNode(incoming);
+    source.showNode(nested);
 
     const host = new ContainerHost(target, root, new Map([['stack', stackStrategy as never]]), {
       includeChild: (node) => !node.container || node.container.childOrder.length > 0,
     });
     target.updateContainerConfig(root, { show: 'dropped' });
+    target.showNode(asNodeId('p1'));
     target.setActiveChild(root, asNodeId('p1'));
 
     graft(target, serialize(source, { root: incoming }), root);
@@ -1478,8 +1484,10 @@ describe('v4 → v5 split migration', () => {
     container.childOrder.unshift('hidden');
     snap.nodes.push({
       id: 'hidden',
+      kind: 'panel',
       lifecycle: 'hidden',
       membership: { parentId: 'z', placement: { pinned: 0 } },
+      focus: 'blurred',
     });
     const store = deserialize(snap);
     const hidden = asNodeId('hidden');
@@ -1493,13 +1501,14 @@ describe('v4 → v5 split migration', () => {
     container.childOrder = ['a', 'b'];
     Object.assign(container.state, { b: { kind: 'leaf', id: 'b' } });
     snap.nodes = snap.nodes.filter(({ id }) => id !== 'c');
-    for (const pane of snap.nodes.slice(1)) pane.membership!.placement.size = { w: 240, h: 80 };
+    for (const pane of snap.nodes.slice(1))
+      Object.assign(pane.membership!.placement, { size: { w: 240, h: 80 } });
     const store = deserialize(snap);
     const root = asNodeId('z');
     const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
     host.setViewport({ w: 800, h: 100 });
-    expect(host.layout().placements.get('a')?.w).toBe(240);
-    expect(host.layout().placements.get('b')?.w).toBe(556);
+    expect(host.layout().placements.get(asNodeId('a'))?.w).toBe(240);
+    expect(host.layout().placements.get(asNodeId('b'))?.w).toBe(556);
     expect(store.getNodeTruth(asNodeId('b'))?.membership?.placement.size).toEqual({ h: 80 });
     host.destroy();
   });
