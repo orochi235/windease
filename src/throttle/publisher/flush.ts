@@ -1,7 +1,14 @@
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { eligibleAt, emitPending, emitPublished, isEligible, publishedRecord } from './gate.js';
-import { linkedEntries, pendingParent, publishGlobals, withheldOrders } from './globals.js';
+import {
+  eligibleAt,
+  emitPending,
+  emitPublished,
+  forcedAt,
+  isEligible,
+  publishedRecord,
+} from './gate.js';
+import { linkedEntries, pendingParentsOf, publishGlobals, withheldOrders } from './globals.js';
 import type { DirtyEntry, PublisherState, ScheduledFlush } from './state.js';
 
 /** Original pin when a published order temporarily compresses its slot. */
@@ -99,8 +106,9 @@ function pendingParents(s: PublisherState, group: [NodeId, DirtyEntry][]): NodeI
   const members = new Set(group.map(([id]) => id));
   const parents = new Set<NodeId>();
   for (const [id] of group) {
-    const parent = pendingParent(s, id);
-    if (parent !== undefined && !members.has(parent)) parents.add(parent);
+    for (const parent of pendingParentsOf(s, id)) {
+      if (!members.has(parent)) parents.add(parent);
+    }
   }
   return [...parents];
 }
@@ -188,7 +196,19 @@ function publishWave(
   // deterministic and reproducible across runs.
   const snapshot = new Map(dirty);
   const rank = (id: NodeId) => s.registrationOrder?.get(id) ?? Infinity;
-  const entries = [...snapshot].sort(([x, a], [y, b]) => a.since - b.since || rank(x) - rank(y));
+  const compare = (a: DirtyEntry, b: DirtyEntry) => a.since - b.since || rank(a.id) - rank(b.id);
+  const entries = [...snapshot.values()].sort(compare);
+  const retries: DirtyEntry[] = [];
+  let cursor = 0;
+  const peek = (): DirtyEntry | undefined => {
+    const next = entries[cursor];
+    const retry = retries.at(-1);
+    return retry && (!next || compare(retry, next) <= 0) ? retry : next;
+  };
+  const shift = (entry: DirtyEntry) => {
+    if (entry === retries.at(-1)) retries.pop();
+    else cursor++;
+  };
   const batch = full ? Infinity : (s.policy?.stagger?.batch ?? Infinity);
   const readyAtStart = Number.isFinite(batch)
     ? new Set(
@@ -201,61 +221,95 @@ function publishWave(
   const checked = new Set<DirtyEntry>();
   const waiting = new Map<NodeId, Set<DirtyEntry>>();
 
-  entriesLoop: for (const [id, entry] of entries) {
-    if (publishedCount >= batch) break;
-    // A listener earlier in this wave may have re-entered flushNow/reset and
-    // already drained this episode.
-    if (dirty.get(id) !== entry || checked.has(entry)) continue;
-    let group: [NodeId, DirtyEntry][];
-    for (;;) {
-      if (dirty.get(id) !== entry) continue entriesLoop;
-      group = full ? linkedEntries(s, id, entry, dirty, true) : readyGroup(s, id, entry, dirty);
-      if (
-        !full &&
-        group.some(
-          ([memberId, member]) =>
-            snapshot.get(memberId) !== member ||
-            now < member.notifyAt ||
-            !isEligible(s, member, now),
-        )
-      ) {
-        for (const [, member] of group) checked.add(member);
-        continue entriesLoop;
-      }
-      const parents = full ? [] : pendingParents(s, group);
-      if (parents.length) {
-        for (const parent of parents) {
-          const waiters = waiting.get(parent) ?? new Set<DirtyEntry>();
-          waiters.add(entry);
-          waiting.set(parent, waiters);
+  const ready = (member: DirtyEntry) =>
+    snapshot.get(member.id) === member && now >= member.notifyAt && isEligible(s, member, now);
+
+  try {
+    entriesLoop: while (publishedCount < batch) {
+      const entry = peek();
+      if (!entry) break;
+      shift(entry);
+      const { id } = entry;
+      // A listener earlier in this wave may have drained this episode.
+      if (dirty.get(id) !== entry || checked.has(entry)) continue;
+      let group: [NodeId, DirtyEntry][];
+      for (;;) {
+        if (dirty.get(id) !== entry) continue entriesLoop;
+        group = full ? linkedEntries(s, id, entry, dirty, true) : readyGroup(s, id, entry, dirty);
+        if (!full && group.some(([, member]) => !ready(member))) {
+          for (const [, member] of group) checked.add(member);
+          continue entriesLoop;
         }
-        continue entriesLoop;
+        const parents = full ? [] : pendingParents(s, group);
+        if (parents.length) {
+          for (const parent of parents) {
+            const waiters = waiting.get(parent) ?? new Set<DirtyEntry>();
+            waiters.add(entry);
+            waiting.set(parent, waiters);
+          }
+          continue entriesLoop;
+        }
+        const unannounced = group.find(([, member]) => !member.pendingAnnounced);
+        if (!unannounced) break;
+        // A pending listener can alter or drain this whole group.
+        emitPending(s, unannounced[1]);
       }
-      const unannounced = group.find(([, member]) => !member.pendingAnnounced);
-      if (!unannounced) break;
-      // A pending listener can alter or drain this whole group.
-      emitPending(s, unannounced[1]);
-    }
 
-    publishGroup(s, published, dirty, group);
-    publishedCount += group.length;
-    for (const [key] of group) {
-      const waiters = waiting.get(key);
-      if (!waiters) continue;
-      waiting.delete(key);
-      for (const member of waiters) entries.push([member.id, member]);
-    }
-  }
+      // New siblings and roots share one projection. Keep wave priority:
+      // a ready independent group ahead of the next registration still goes first.
+      const node = s.truth.get(id);
+      if (group.length === 1 && node && !published.has(id)) {
+        const parent = node.membership?.parentId;
+        while (publishedCount + group.length < batch) {
+          const sibling = peek();
+          if (!sibling) break;
+          if (dirty.get(sibling.id) !== sibling || checked.has(sibling)) {
+            shift(sibling);
+            continue;
+          }
+          const related = s.truth.get(sibling.id);
+          if (
+            !related ||
+            published.has(sibling.id) ||
+            related.membership?.parentId !== parent ||
+            !ready(sibling) ||
+            !sibling.pendingAnnounced ||
+            linkedEntries(s, sibling.id, sibling, dirty).length !== 1 ||
+            pendingParentsOf(s, sibling.id).length !== 0
+          )
+            break;
+          shift(sibling);
+          group.push([sibling.id, sibling]);
+        }
+      }
 
-  publishGlobals(s);
-  // If an announcement triggered a nested drain of this wave, that drain
-  // already notified subscribers. An explicitly empty flush still notifies.
-  if (publishedCount > 0 || (entries.length === 0 && dirty.size === 0)) {
-    trace('throttle', `flush: published ${publishedCount}, still held ${dirty.size}`);
-    notify(s);
-  }
-  if (dirty.size > 0) {
-    scheduleNextWave(s, snapshot, publishedCount >= batch ? readyAtStart : undefined, now);
+      // Records install before their announcements can throw.
+      publishedCount += group.length;
+      publishGroup(s, published, dirty, group);
+      let unblocked = false;
+      for (const [key] of group) {
+        const waiters = waiting.get(key);
+        if (!waiters) continue;
+        waiting.delete(key);
+        for (const member of waiters) retries.push(member);
+        unblocked = true;
+      }
+      if (unblocked) retries.sort((a, b) => compare(b, a));
+    }
+  } finally {
+    publishGlobals(s);
+    try {
+      // A nested drain may have already notified subscribers. An explicitly
+      // empty flush still notifies.
+      if (publishedCount > 0 || (entries.length === 0 && dirty.size === 0)) {
+        trace('throttle', `flush: published ${publishedCount}, still held ${dirty.size}`);
+        notify(s);
+      }
+    } finally {
+      if (dirty.size > 0) {
+        scheduleNextWave(s, snapshot, publishedCount >= batch ? readyAtStart : undefined, now);
+      }
+    }
   }
 }
 
@@ -268,7 +322,13 @@ export function publishGroup(
 ): void {
   const publishedAt = s.clock.now();
   const affectedOrders = new Set<NodeId>();
-  const notices = group.map(([id, entry]) => {
+  const notices = group.map(([id, entry]) => ({
+    id,
+    entry,
+    forced: forcedAt(s, entry, publishedAt),
+    removed: !s.truth.has(id),
+  }));
+  for (const [id] of group) {
     const node = s.truth.get(id);
     syncPublishedRecord(published, id, node, affectedOrders);
     if (node) s.publishedLifecycles?.set(id, node.lifecycle);
@@ -277,12 +337,13 @@ export function publishGroup(
       s.registrationOrder?.delete(id);
     }
     dirty.delete(id);
-    return { id, entry, removed: node === undefined };
-  });
+  }
   projectPublishedOrders(published, affectedOrders);
   publishGlobals(s);
   s.batchEpisodeEvents(() => {
-    for (const { id, entry, removed } of notices) emitPublished(s, id, entry, publishedAt, removed);
+    for (const { id, entry, removed, forced } of notices) {
+      emitPublished(s, id, entry, publishedAt, removed, forced);
+    }
   });
 }
 
@@ -307,14 +368,15 @@ function readyGroup(
   }
   const dependents = new Map<NodeId, NodeId[]>();
   for (const [key] of closure) {
-    const parent = pendingParent(s, key);
-    const parentGroup = parent === undefined ? undefined : components.get(parent);
     const childGroup = components.get(key);
-    if (parentGroup === undefined || childGroup === undefined || parentGroup === childGroup)
-      continue;
-    const children = dependents.get(parentGroup) ?? [];
-    if (children.length === 0) dependents.set(parentGroup, children);
-    children.push(childGroup);
+    if (childGroup === undefined) continue;
+    for (const parent of pendingParentsOf(s, key)) {
+      const parentGroup = components.get(parent);
+      if (parentGroup === undefined || parentGroup === childGroup) continue;
+      const children = dependents.get(parentGroup) ?? [];
+      if (children.length === 0) dependents.set(parentGroup, children);
+      children.push(childGroup);
+    }
   }
   // Every group in the closure is reachable from the initial group.
   // Walking back from it singles out the ones that also depend on it.

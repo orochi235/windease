@@ -37,14 +37,30 @@ export function emitPublished(
   entry: DirtyEntry,
   now: number,
   removed: boolean,
+  forced: boolean,
 ): void {
   const heldMs = now - entry.since;
-  const forced = entry.dwellMs > 0 && !entry.bypass && now - entry.touched < entry.dwellMs;
+  if (forced && s.maxWaitMs > 0 && heldMs >= s.maxWaitMs) {
+    trace('throttle', `maxWait forced publish after ${heldMs}ms (${entry.coalesced} coalesced)`);
+  }
   trace(
     'throttle',
     `published: ${id} held ${heldMs}ms, ${entry.coalesced} coalesced${forced ? ' (forced)' : ''}${removed ? ' (removed)' : ''}`,
   );
   s.onPublished?.({ id, heldMs, coalesced: entry.coalesced, forced });
+}
+
+/** A structural link shares its dwell bypass, unlike focus and parent dependencies. */
+export function bypassesDwell(s: PublisherState, entry: DirtyEntry): boolean {
+  if (entry.bypass) return true;
+  for (const member of entry.group ?? []) {
+    if (member.bypass && s.dirty?.get(member.id) === member) return true;
+  }
+  return false;
+}
+
+export function forcedAt(s: PublisherState, entry: DirtyEntry, now: number): boolean {
+  return now - entry.touched < entry.dwellMs && !bypassesDwell(s, entry);
 }
 
 /**
@@ -59,7 +75,7 @@ export function emitPublished(
  * descriptor; do not re-inline this expression at a call site.
  */
 export function eligibleAt(s: PublisherState, entry: DirtyEntry): number {
-  if (entry.bypass || entry.dwellMs === 0) return entry.since;
+  if (entry.dwellMs === 0 || bypassesDwell(s, entry)) return entry.since;
   const byDwell = entry.touched + entry.dwellMs;
   const byMaxWait = s.maxWaitMs > 0 ? entry.since + s.maxWaitMs : Number.POSITIVE_INFINITY;
   return Math.min(byDwell, byMaxWait);
@@ -71,21 +87,5 @@ export function eligibleAt(s: PublisherState, entry: DirtyEntry): number {
  * that stops a permanently-noisy node from never updating.
  */
 export function isEligible(s: PublisherState, entry: DirtyEntry, now: number): boolean {
-  // `eligibleAt` already special-cases these, so this guard is not what
-  // makes the boolean correct — it keeps a fresh un-gated entry from
-  // falling into the maxWait trace below and being mislabeled. A node
-  // marked `{ machine, bypass: true }` has a real `dwellMs` it never
-  // waited on; without this it would log a starvation publish that
-  // never happened.
-  if (entry.bypass || entry.dwellMs === 0) return true;
-  if (now < eligibleAt(s, entry)) return false;
-  // The gate opened. If the dwell debounce isn't what opened it, the
-  // starvation cap did — that's the interesting case to log.
-  if (now - entry.touched < entry.dwellMs) {
-    trace(
-      'throttle',
-      `maxWait forced publish after ${now - entry.since}ms (${entry.coalesced} coalesced)`,
-    );
-  }
-  return true;
+  return now >= eligibleAt(s, entry);
 }

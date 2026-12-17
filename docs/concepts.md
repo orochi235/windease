@@ -394,8 +394,8 @@ store.
 `eligibleAt` is when the gate *opens*, not when the node will publish:
 `notifyMs` coalescing and stagger waves can both defer the actual flush
 past it. Two paired events on `store.events` mark the episode's edges:
-`throttle.pending` (`{ id, since }`, fired when the entry is created,
-before the dwell gate has settled — no `dwellMs`/`eligibleAt` yet) and
+`throttle.pending` (`{ id, since }`, fired when the entry is created;
+read its current dwell and deadline with `getPending(id)`) and
 `throttle.published` (`{ id, heldMs, coalesced, forced }`). Exactly one
 `throttle.published` follows each `throttle.pending` for the same id,
 including a node unregistered while pending or dropped by `deserialize`.

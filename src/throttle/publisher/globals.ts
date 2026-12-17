@@ -3,6 +3,39 @@ import type { DirtyEntry, PublisherState } from './state.js';
 
 /** Full intended orders in published containers with withheld children. */
 export const withheldOrders = new WeakMap<Node, readonly NodeId[]>();
+const orderMembers = new WeakMap<readonly NodeId[], Set<NodeId>>();
+
+function containsChild(order: readonly NodeId[] | undefined, id: NodeId): boolean {
+  if (!order) return false;
+  let members = orderMembers.get(order);
+  if (!members) {
+    members = new Set(order);
+    orderMembers.set(order, members);
+  }
+  return members.has(id);
+}
+
+function focusLinks(s: PublisherState, dirty: ReadonlyMap<NodeId, DirtyEntry>): Set<NodeId> {
+  const oldFocus = s.publishedFocusedId;
+  const nextFocus = s.readGlobals().focusedId;
+  const links = new Set<NodeId>();
+  if (oldFocus === nextFocus) return links;
+  for (const [id, tree] of [
+    [oldFocus, s.publishedNodes],
+    [nextFocus, s.truth],
+  ] as const) {
+    if (id === null || !tree) continue;
+    if (dirty.has(id)) links.add(id);
+    let parent = tree.get(id)?.membership?.parentId;
+    while (parent !== undefined) {
+      const before = s.publishedNodes?.get(parent)?.lifecycle.state === 'visible';
+      const after = s.truth.get(parent)?.lifecycle.state === 'visible';
+      if (before !== after && dirty.has(parent)) links.add(parent);
+      parent = tree.get(parent)?.membership?.parentId;
+    }
+  }
+  return links;
+}
 
 /**
  * `entry` with every dirty entry that must publish beside it: the rest of its
@@ -25,8 +58,8 @@ export function linkedEntries(
     seen.add(key);
     linked.push([key, member]);
   };
-  const oldFocus = s.publishedFocusedId;
-  const nextFocus = s.readGlobals().focusedId;
+  const focus = focusLinks(s, dirty);
+  let includedFocus = false;
   for (const [key, member] of linked) {
     if (member.group && !expanded.has(member.group)) {
       expanded.add(member.group);
@@ -35,38 +68,58 @@ export function linkedEntries(
       }
     }
     if (includeParents) {
-      const parent = pendingParent(s, key);
-      if (parent !== undefined) add(parent, dirty.get(parent));
+      for (const parent of pendingParentsOf(s, key)) add(parent, dirty.get(parent));
     }
-    if (oldFocus !== null && nextFocus !== null && oldFocus !== nextFocus) {
-      if (key === oldFocus) add(nextFocus, dirty.get(nextFocus));
-      if (key === nextFocus) add(oldFocus, dirty.get(oldFocus));
+    if (!includedFocus && focus.has(key)) {
+      includedFocus = true;
+      for (const related of focus) add(related, dirty.get(related));
     }
   }
   return linked;
 }
 
 /**
- * An unpublished membership needs its parent's new order before it can be
- * observed. Existing children can publish independent edits while it dwells.
+ * A new membership needs the destination's order. A reparenting also
+ * needs any earlier move that takes the destination out of its own subtree.
  */
-export function pendingParent(s: PublisherState, id: NodeId): NodeId | undefined {
+export function pendingParentsOf(s: PublisherState, id: NodeId): NodeId[] {
   const parent = s.truth.get(id)?.membership?.parentId;
-  if (
-    parent === undefined ||
-    s.publishedNodes?.get(id)?.membership?.parentId === parent ||
-    !s.dirty?.has(parent)
-  ) {
-    return undefined;
-  }
+  const prior = s.publishedNodes?.get(id);
+  if (parent === undefined || prior?.membership?.parentId === parent) return [];
+  const dependencies: NodeId[] = [];
   const publishedParent = s.publishedNodes?.get(parent);
   if (
-    publishedParent &&
-    s.publishedLifecycles?.get(parent) === s.truth.get(parent)?.lifecycle &&
-    (withheldOrders.get(publishedParent) ?? publishedParent.container?.childOrder)?.includes(id)
-  )
-    return undefined;
-  return parent;
+    s.dirty?.has(parent) &&
+    !(
+      publishedParent &&
+      s.publishedLifecycles?.get(parent) === s.truth.get(parent)?.lifecycle &&
+      containsChild(
+        withheldOrders.get(publishedParent) ?? publishedParent.container?.childOrder,
+        id,
+      )
+    )
+  ) {
+    dependencies.push(parent);
+  }
+  if (prior) {
+    let moved: NodeId | undefined;
+    let cursor: NodeId | undefined = parent;
+    while (cursor !== undefined) {
+      if (cursor === id) {
+        if (moved !== undefined && !dependencies.includes(moved)) dependencies.push(moved);
+        break;
+      }
+      const ancestor = s.publishedNodes?.get(cursor)?.membership?.parentId;
+      if (
+        moved === undefined &&
+        s.dirty?.has(cursor) &&
+        ancestor !== s.truth.get(cursor)?.membership?.parentId
+      )
+        moved = cursor;
+      cursor = ancestor;
+    }
+  }
+  return dependencies;
 }
 
 /**
