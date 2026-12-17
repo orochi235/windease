@@ -16,6 +16,8 @@ export class AcceptVerdicts {
     private readonly inOperation: () => boolean,
     /** Answer `drag.accepts` for a target, keeping the answer. */
     private readonly fill: (id: NodeId) => void,
+    /** A kept answer changed: what a trial read through `drag.accepts` is now different. */
+    private readonly onKept: () => void = () => {},
   ) {}
 
   /** The answer for `targetId`: the kept one inside an operation, else `ask`'s, kept when `keep`. */
@@ -28,7 +30,10 @@ export class AcceptVerdicts {
     this.#asking.add(targetId);
     try {
       const verdict = this.settle(ask);
-      if (keep) this.#kept.set(targetId, verdict);
+      if (keep) {
+        if (this.#kept.get(targetId) !== verdict) this.onKept();
+        this.#kept.set(targetId, verdict);
+      }
       return verdict;
     } finally {
       this.#asking.delete(targetId);

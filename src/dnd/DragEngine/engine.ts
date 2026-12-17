@@ -56,6 +56,7 @@ export class DragEngine {
     (id) => {
       this.inFlight?.accepts(id);
     },
+    () => this.trials.clear(),
   );
   private autoScrolling = false;
   private lastSample: Point | null = null;
