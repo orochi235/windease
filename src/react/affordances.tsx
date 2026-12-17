@@ -1,10 +1,12 @@
 import {
   type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useCallback,
   useInsertionEffect,
   useLayoutEffect,
   useRef,
+  useState,
   useSyncExternalStore,
 } from 'react';
 import {
@@ -71,6 +73,14 @@ function affordanceLabel(store: Store, aff: Affordance): string | undefined {
 }
 
 const noBuryArmChange = () => {};
+const bindingIds = new WeakMap<object, number>();
+let nextBindingId = 0;
+function bindingId(binding: object | undefined): number | undefined {
+  if (!binding) return undefined;
+  const id = bindingIds.get(binding) ?? ++nextBindingId;
+  bindingIds.set(binding, id);
+  return id;
+}
 
 export interface AffordanceLayerProps {
   /** `true` for the built-in handle, or a renderer that fully replaces it. */
@@ -169,34 +179,55 @@ function CustomAffordance({
   onActive,
   ...args
 }: AffordanceRenderArgs & { render: AffordanceRenderer }) {
-  const mounted = useRef(false);
+  const [binding, setBinding] = useState(() => ({ live: false, retired: false }));
   const latest = useRef({ dispatch, reveal, onArm, onActive });
+  const active = useRef(false);
+  const armed = useRef<NodeId | null>(null);
   useInsertionEffect(() => {
     latest.current = { dispatch, reveal, onArm, onActive };
   }, [dispatch, reveal, onArm, onActive]);
-  useInsertionEffect(() => {
-    mounted.current = true;
+  useLayoutEffect(() => {
+    // Suspense reconnects layout effects. A callback held before the hide
+    // must not become live again when a new press becomes possible.
+    if (binding.retired) {
+      setBinding({ live: false, retired: false });
+      return;
+    }
+    binding.live = true;
     return () => {
-      mounted.current = false;
+      binding.live = false;
+      binding.retired = true;
+      if (active.current) {
+        active.current = false;
+        latest.current.onActive(false);
+      }
+      if (armed.current !== null) {
+        armed.current = null;
+        latest.current.onArm(null);
+      }
     };
-  }, []);
+  }, [binding]);
   return render({
     ...args,
     dispatch: (...event) => {
-      if (mounted.current) return latest.current.dispatch(...event);
+      if (binding.live) return latest.current.dispatch(...event);
     },
     ...(reveal
       ? {
           reveal: () => {
-            if (mounted.current) latest.current.reveal?.();
+            if (binding.live) latest.current.reveal?.();
           },
         }
       : {}),
     onArm: (id) => {
-      if (mounted.current) latest.current.onArm(id);
+      if (!binding.live) return;
+      armed.current = id;
+      latest.current.onArm(id);
     },
-    onActive: (active, finalResize) => {
-      if (mounted.current) latest.current.onActive(active, finalResize);
+    onActive: (on, finalResize) => {
+      if (!binding.live) return;
+      active.current = on;
+      latest.current.onActive(on, finalResize);
     },
   });
 }
@@ -256,11 +287,46 @@ export function AffordanceLayer({
     onActiveChange([...handles.values()].at(-1) ?? null, finalResize);
   };
   const reportArm = (handle: string, victim: NodeId | null) => {
+    if (victim === null && !armedVictims.current.has(handle)) return;
     armedVictims.current.delete(handle);
     if (victim !== null) armedVictims.current.set(handle, victim);
     publishBuryArm([...armedVictims.current.values()].at(-1) ?? null);
   };
   const renderMode = typeof render === 'function' ? 'custom' : render ? 'default' : 'off';
+  const parent = parentId === undefined ? undefined : store.getNodeTruth(parentId);
+  const customBinding =
+    renderMode === 'custom'
+      ? JSON.stringify([
+          bindingId(store),
+          parentId,
+          bindingId(parent?.lifecycle),
+          parent?.container?.strategyId,
+        ])
+      : undefined;
+  const keyFor = useCallback(
+    (aff: Affordance) => {
+      const key = gestureIdentity?.(aff) ?? aff.id;
+      return customBinding ? JSON.stringify([customBinding, key]) : key;
+    },
+    [customBinding, gestureIdentity],
+  );
+  const reports = useRef({ onActiveChange, publishBuryArm });
+  useLayoutEffect(() => {
+    reports.current = { onActiveChange, publishBuryArm };
+  }, [onActiveChange, publishBuryArm]);
+  useLayoutEffect(
+    () => () => {
+      if (activeIds.current.size > 0) {
+        activeIds.current.clear();
+        reports.current.onActiveChange(null);
+      }
+      if (armedVictims.current.size > 0) {
+        armedVictims.current.clear();
+        reports.current.publishBuryArm(null);
+      }
+    },
+    [],
+  );
   const previousMode = useRef(renderMode);
   useLayoutEffect(() => {
     const victims = armedVictims.current;
@@ -268,7 +334,7 @@ export function AffordanceLayer({
     previousMode.current = renderMode;
     const active = activeIds.current;
     const mounted = renderMode === 'off' ? [] : affordances;
-    const keys = new Set(mounted.map((aff) => gestureIdentity?.(aff) ?? aff.id));
+    const keys = new Set(mounted.map(keyFor));
     let released = false;
     for (const key of active.keys()) {
       if (changedMode || !keys.has(key)) released = active.delete(key) || released;
@@ -282,7 +348,7 @@ export function AffordanceLayer({
       }
     }
     if (changed) publishBuryArm([...victims.values()].at(-1) ?? null);
-  }, [affordances, gestureIdentity, onActiveChange, publishBuryArm, renderMode]);
+  }, [affordances, keyFor, onActiveChange, publishBuryArm, renderMode]);
   if (!render) return null;
   const titleBands = new Map<string, Rect>();
   for (const aff of ordered) {
@@ -331,7 +397,7 @@ export function AffordanceLayer({
           (parentId === undefined ||
             store.getNodeTruth(reveal.id as NodeId)?.membership?.parentId === parentId) &&
           (permitsReveal?.(aff) ?? true);
-        const key = gestureIdentity?.(aff) ?? aff.id;
+        const key = keyFor(aff);
         // A frozen handle shifts on screen; its strategy still sees the unscrolled track.
         const offsetX = rect.x - placed.rect.x;
         const offsetY = rect.y - placed.rect.y;
@@ -344,8 +410,17 @@ export function AffordanceLayer({
             !unscopedAffordanceId(aff.id).startsWith(DESKTOP_DEPTH_PREFIX)
           ) {
             const [written, held, permits, onDispatched] = rest;
+            const id = aff.childId as NodeId;
+            const lifecycle = store.getNodeTruth(id)?.lifecycle;
             return dispatch(event, written, held, permits, (live) => {
-              if (live.kind === 'click') raiseOnPress(store, live, parentId);
+              if (
+                live.kind === 'click' &&
+                live.childId === id &&
+                lifecycle &&
+                store.getNodeTruth(id)?.lifecycle === lifecycle
+              ) {
+                raiseOnPress(store, live, parentId);
+              }
               onDispatched?.(live);
             });
           }
@@ -444,6 +519,8 @@ export function AffordanceLayer({
             key={key}
             affordance={aff}
             dispatch={dispatchAtTrack}
+            store={store}
+            parentId={parentId}
             tabStop={canTab}
             label={affordanceLabel(store, aff)}
           />
@@ -488,16 +565,42 @@ export function AffordanceLayer({
 interface ClickAffordanceProps {
   affordance: Affordance;
   dispatch: ContainerLayout['dispatchAffordance'];
+  store: Store;
+  parentId: NodeId | undefined;
   tabStop: boolean;
   label: string | undefined;
 }
 
 /** A `click` affordance: an empty native button, which sends one `'click'` event
  *  per press from the pointer, Enter or Space. The chrome beneath draws it. */
-function ClickAffordance({ affordance, dispatch, tabStop, label }: ClickAffordanceProps) {
-  const press = useCallback(() => {
+function ClickAffordance({
+  affordance,
+  dispatch,
+  store,
+  parentId,
+  tabStop,
+  label,
+}: ClickAffordanceProps) {
+  const owner = () =>
+    affordance.childId === undefined
+      ? undefined
+      : store.getNodeTruth(affordance.childId as NodeId)?.lifecycle;
+  const pressed = useRef<{
+    store: Store;
+    parentId: NodeId | undefined;
+    lifecycle: ReturnType<typeof owner>;
+  } | null>(null);
+  const press = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    const held = pressed.current;
+    pressed.current = null;
+    if (
+      event.detail > 0 &&
+      affordance.childId !== undefined &&
+      (!held || held.store !== store || held.parentId !== parentId || held.lifecycle !== owner())
+    )
+      return;
     dispatch({ affordanceId: affordance.id, kind: 'click', payload: {} });
-  }, [dispatch, affordance]);
+  };
   const { rect } = affordance;
   const style: CSSProperties = {
     ...AFFORDANCE_BASE,
@@ -520,6 +623,12 @@ function ClickAffordance({ affordance, dispatch, tabStop, label }: ClickAffordan
       data-affordance-hit={affordance.id}
       data-affordance={affordance.id}
       data-affordance-kind={affordance.kind}
+      onPointerDown={(event) => {
+        if (event.button === 0) pressed.current = { store, parentId, lifecycle: owner() };
+      }}
+      onPointerCancel={() => {
+        pressed.current = null;
+      }}
       onClick={press}
       draggable={false}
       onDragStart={preventNativeDrag}
