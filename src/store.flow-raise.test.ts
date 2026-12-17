@@ -39,7 +39,15 @@ function seeded(
     }),
   );
   for (const p of ['a', 'b', 'c']) {
-    s.registerNode(createNode({ kind: 'panel', focus: true, id: id(p), parentId: Z }));
+    s.registerNode(
+      createNode({
+        kind: 'panel',
+        focus: true,
+        id: id(p),
+        parentId: Z,
+        ...(render === 'placed' ? { hints: { preferredSize: { w: 80, h: 60 } } } : {}),
+      }),
+    );
     s.showNode(id(p));
   }
   return s;
@@ -190,6 +198,7 @@ describe('raise in a placed container', () => {
 
 it('preserves implicit desktop positions on a forced raise under an arrange lock', () => {
   const store = seeded({}, 'placed');
+  store.showNode(Z);
   const host = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy() as never]]));
   host.setViewport({ w: 500, h: 400 });
   const before = host.layout().placements.get(id('a'))!;
@@ -218,7 +227,14 @@ it('rechecks the outer arrange lock after an inner desktop raise calls a placeme
     }),
   );
   for (const pane of [id('a'), id('b')]) {
-    store.registerNode(createNode({ id: pane, parentId: Z, focus: true }));
+    store.registerNode(
+      createNode({
+        id: pane,
+        parentId: Z,
+        focus: true,
+        hints: { preferredSize: { w: 80, h: 60 } },
+      }),
+    );
     store.showNode(pane);
   }
   store.registerNode(createNode({ id: last, parentId: outer }));
