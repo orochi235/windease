@@ -6,7 +6,7 @@ import {
   LockedError,
   NodeNotFoundError,
 } from '../errors.js';
-import { observeTransitions, ownMachine } from '../fsm.js';
+import { assertMachineOwner, observeTransitions, ownMachine } from '../fsm.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
@@ -65,6 +65,11 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
       },
     );
   }
+  const { id, lifecycle, focus } = node;
+  const transit = node.membership?.transit;
+  assertMachineOwner(lifecycle, c.machineOwner);
+  if (focus) assertMachineOwner(focus, c.machineOwner);
+  if (transit) assertMachineOwner(transit, c.machineOwner);
   if (node.membership) {
     const parent = c.nodes.get(node.membership.parentId);
     if (!parent) throw new NodeNotFoundError(node.membership.parentId);
@@ -100,8 +105,6 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
     writeRoots(c, [...c.rootIds, node.id]);
   }
   if (node.container) markPopulating(c, node.id);
-  const { id, lifecycle, focus } = node;
-  const transit = node.membership?.transit;
   writeSubscription(c, id, () => {
     const attached = [observeLifecycle(c, id, lifecycle), ownMachine(lifecycle, c.machineOwner)];
     if (focus) attached.push(observeFocus(c, id, focus), ownMachine(focus, c.machineOwner));

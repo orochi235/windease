@@ -864,6 +864,38 @@ describe('Publisher — getPending', () => {
     });
   });
 
+  it('holds a new child while its parent is linked to another entry with dwell', () => {
+    const h = throttledHarness({ notifyMs: 10, dwell: { lifecycle: 100 } });
+    const root = nid('root');
+    const dwelling = nid('dwelling');
+    const added = nid('added');
+    const parent = createNode({ id: root, container: { strategyId: 'strip', config: {} } });
+    const initial = { ...parent, container: { ...parent.container!, childOrder: [dwelling] } };
+    h.truth.set(root, initial);
+    h.truth.set(dwelling, createNode({ id: dwelling, parentId: root }));
+    h.pub.reset();
+
+    h.truth.set(root, {
+      ...initial,
+      container: { ...initial.container, childOrder: [dwelling, added] },
+    });
+    h.truth.set(added, createNode({ id: added, parentId: root }));
+    h.pub.commitChanges(
+      [
+        { id: root, machines: [], bypass: false },
+        { id: dwelling, machines: ['lifecycle'], bypass: false },
+        { id: added, machines: [], bypass: false },
+      ],
+      [{ ids: [root, dwelling] }],
+      false,
+    );
+    h.clock.advance(10);
+    expect(h.pub.nodes.has(added)).toBe(false);
+    expect(h.pub.getPending(added)?.eligibleAt).toBe(100);
+    h.clock.advance(90);
+    expect(h.pub.nodes.get(root)?.container?.childOrder).toEqual([dwelling, added]);
+  });
+
   it('reports eligibleAt as since for a bypassing node', () => {
     const h = throttledHarness({ notifyMs: 32, dwell: { lifecycle: 150 } });
     h.truth.set(nid('a'), makeNode('a'));

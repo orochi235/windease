@@ -1,3 +1,4 @@
+import { InvariantViolationError } from './errors.js';
 import { trace } from './trace.js';
 
 function catchRejection(result: unknown, report: (error: unknown) => void): void {
@@ -23,6 +24,7 @@ export type MachineSubscriber<S extends string, E extends string> = (
 ) => void;
 
 interface Transition<S extends string, E extends string> {
+  identity: symbol;
   next: S;
   prev: S;
   event: E;
@@ -32,6 +34,7 @@ interface Transition<S extends string, E extends string> {
 const OBSERVE_TRANSITIONS = Symbol('observeTransitions');
 const RESTORE_STATE = Symbol('restoreState');
 const CAPTURE_STATE = Symbol('captureState');
+const ASSERT_OWNER = Symbol('assertMachineOwner');
 const OWN = Symbol('ownMachine');
 
 /** The store a registered machine belongs to, which runs its transitions. */
@@ -40,6 +43,14 @@ export interface MachineOwner {
   around<S extends string, E extends string>(machine: Machine<S, E>, advance: () => void): void;
   /** Tell the machine's entry callback and subscribers once the mutation commits. */
   defer(deliver: () => void): void;
+}
+
+/** Refuse to register a machine another store already owns. */
+export function assertMachineOwner<S extends string, E extends string>(
+  machine: Machine<S, E>,
+  owner: MachineOwner,
+): void {
+  machine[ASSERT_OWNER](owner);
 }
 
 /** Make a store the one that runs a machine's transitions, so a raw `send` is a mutation of it. */
@@ -88,7 +99,7 @@ export class Machine<S extends string, E extends string = string> {
   private readonly pending: Transition<S, E>[] = [];
   private delivering = false;
   private ownedPending: Transition<S, E>[] | undefined;
-  private latest: Transition<S, E> | undefined;
+  private latest: symbol | undefined;
   private owners: Set<{ owner: MachineOwner }> | undefined;
   private owner: MachineOwner | undefined;
 
@@ -115,8 +126,8 @@ export class Machine<S extends string, E extends string = string> {
     }
     const prev = this.state;
     this.#state = next;
-    const transition = { next, prev, event, subscribers: [...this.subs] };
-    this.latest = transition;
+    const transition = { identity: Symbol(), next, prev, event, subscribers: [...this.subs] };
+    this.latest = transition.identity;
     this.pending.push(transition);
     const outermost = !this.delivering;
     this.delivering = true;
@@ -131,7 +142,7 @@ export class Machine<S extends string, E extends string = string> {
         }
       }
       if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
-        if (this.latest !== transition) {
+        if (this.latest !== transition.identity) {
           trace('store', `machine skipped stale entry callback after ${prev} → ${next}`);
           return true;
         }
@@ -150,8 +161,8 @@ export class Machine<S extends string, E extends string = string> {
     this.ownedPending ??= [];
     const pending = this.ownedPending;
     this.#state = next;
-    const transition = { next, prev, event, subscribers: [...this.subs] };
-    this.latest = transition;
+    const transition = { identity: Symbol(), next, prev, event, subscribers: [...this.subs] };
+    this.latest = transition.identity;
     pending.push(transition);
     try {
       for (const observer of [...this.observers]) observer(next, prev, event);
@@ -169,7 +180,7 @@ export class Machine<S extends string, E extends string = string> {
     for (const transition of transitions) {
       const { next, prev } = transition;
       if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
-        if (transition === this.latest) this.enter(next, prev);
+        if (transition.identity === this.latest) this.enter(next, prev);
         else trace('store', `machine skipped stale entry callback after ${prev} → ${next}`);
       }
       this.tell(transition);
@@ -199,7 +210,18 @@ export class Machine<S extends string, E extends string = string> {
     }
   }
 
+  [ASSERT_OWNER](owner: MachineOwner): void {
+    if (this.owner !== undefined && this.owner !== owner) {
+      throw new InvariantViolationError(
+        'machine-already-owned',
+        'The node machine already belongs to another store',
+        {},
+      );
+    }
+  }
+
   [OWN](owner: MachineOwner): () => void {
+    this[ASSERT_OWNER](owner);
     this.owners ??= new Set();
     const owners = this.owners;
     const binding = { owner };
@@ -278,6 +300,10 @@ class MachineView<S extends string, E extends string> extends Machine<S, E> {
 
   override send(event: E): boolean {
     return this.#live.send(event);
+  }
+
+  override [ASSERT_OWNER](owner: MachineOwner): void {
+    this.#live[ASSERT_OWNER](owner);
   }
 
   override [OWN](owner: MachineOwner): () => void {

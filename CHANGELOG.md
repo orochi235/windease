@@ -45,6 +45,11 @@ section below.
 - `HostPreview` describes host requests, and `LayoutPreview` describes strategy
   input. Split previews preserve sticky offsets and visual channels. Landing
   trials refresh when the measurements their hooks read change.
+- Throttled updates publish focus with its visible ancestry, preserve stable
+  order across moves and registrations, and recover after a listener loop.
+- Nested strip resizes respect the visible descendants' live locks. Gesture
+  release cancels if the final operation declines or its undo label changes.
+  Registering a machine that belongs to another store throws before writing.
 
 - A drop preview in the destination container lays out the tree the drop
   would leave, so collapse extents, a `show: 'dropped'` stack's active tab, an

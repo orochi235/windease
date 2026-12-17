@@ -308,7 +308,8 @@ export class DragEngine {
           this.store.getNodeTruth(sourceId)?.lifecycle === node?.lifecycle &&
           this.offeredTarget === this.dropTargets.get(c.targetId)
         )
-          this.commitDrop(c);
+          return this.commitDrop(c);
+        return false;
       },
       undo: {
         transact: (fn, label) => {
@@ -570,8 +571,8 @@ export class DragEngine {
     }
   }
 
-  private commitDrop(hover: DropCandidate): void {
-    if (!this.active) return;
+  private commitDrop(hover: DropCandidate): boolean {
+    if (!this.active) return false;
     const gesture = this.gesture;
     const offered = this.offeredTarget;
     const cursor = this.lastSample;
@@ -617,7 +618,7 @@ export class DragEngine {
       (hitTargetAt(this.world, cursor.x, cursor.y, (id, bounds) => this.shut(id, bounds))?.id ===
         hover.targetId &&
         sameRelease());
-    commitDrop(this.world, this.makers, source, hover, live, stillUnderPointer);
+    return commitDrop(this.world, this.makers, source, hover, live, stillUnderPointer);
   }
 
   cancel(reason: DragCancelReason = 'outside'): void {

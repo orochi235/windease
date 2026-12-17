@@ -1,6 +1,10 @@
 import { type CollapseAnswer, type CollapseDrag, resolveCollapse } from './collapse.js';
 import type { DepartureReplacement } from './drop-departure.js';
-import { focusHost, layoutStrategyFor } from './focus/strategy-visibility.js';
+import {
+  focusHost,
+  focusLayoutInputs,
+  wrappedSelectionConfig,
+} from './focus/strategy-visibility.js';
 import { placementOf } from './layout/placement-of.js';
 import { type LayoutTree, publishedTree } from './layout-tree.js';
 import type {
@@ -97,8 +101,8 @@ export function layoutItemFor(
     parent &&
     !item.lock?.resize &&
     coreOf(tree.store).locksSuspended === 0 &&
-    isLayoutStrip(tree.store, parent, registry) &&
-    hasLockedStripDescendant(tree, child, registry)
+    stripSelection(tree.store, parent, registry) &&
+    hasLockedStripDescendant(tree, child, registry, collapse, drag)
   )
     item.lock = { ...item.lock, resize: true };
   const held = collapse({
@@ -117,25 +121,41 @@ export function layoutItemFor(
   return item;
 }
 
-function isLayoutStrip(store: Store, node: Node, fallback?: StrategyRegistry): boolean {
-  const registry = focusHost(store, node.id)?.registry ?? fallback;
-  return (
-    node.hints?.render !== 'flow' && layoutStrategyFor(store, node, registry)?.name === 'strip'
-  );
+function stripSelection(store: Store, node: Node, fallback?: StrategyRegistry) {
+  if (!node.container || node.hints?.render === 'flow') return undefined;
+  const { strategy } = focusLayoutInputs(store, node, fallback);
+  if (!strategy) return undefined;
+  const selection = wrappedSelectionConfig(store, node, node.container.config, strategy);
+  return selection?.stack === false ? selection : undefined;
 }
 
 function hasLockedStripDescendant(
   tree: LayoutTree,
   root: Node,
-  registry?: StrategyRegistry,
+  registry: StrategyRegistry | undefined,
+  collapse: CollapseOf,
+  drag: CollapseDrag | undefined,
 ): boolean {
   const pending = [root];
   while (pending.length) {
     const node = pending.pop()!;
-    // Resizing a strip also changes the cross-axis extent of its children.
-    if (!isLayoutStrip(tree.store, node, registry)) continue;
-    for (const child of tree.getChildren(node.id)) {
-      if (tree.stateOf(child) !== 'visible') continue;
+    // Resizing a strip also changes the cross-axis extent of its drawn children.
+    const selection = stripSelection(tree.store, node, registry);
+    if (!selection) continue;
+    const children = tree.getChildren(node.id).filter((child) => tree.stateOf(child) === 'visible');
+    const members = selection.members(children);
+    const drawn = children.filter((child) => members.has(child.id));
+    const zoomed = drawn.find((child) => child.id === selection.options.zoom);
+    const zoom =
+      zoomed &&
+      !collapse({
+        store: tree.store,
+        id: zoomed.id,
+        parentId: node.id,
+        ...(drag ? { drag } : {}),
+      });
+    for (const child of drawn) {
+      if (zoom && child !== zoomed) continue;
       if (child.lock?.resize) return true;
       pending.push(child);
     }
@@ -147,14 +167,14 @@ function hasLockedStripDescendant(
 export function stripResizeDependency(store: Store, stripId: NodeId, descendant: NodeId): boolean {
   const strip = store.getNodeTruth(stripId);
   const registry = focusHost(store, stripId)?.registry;
-  if (!strip || !isLayoutStrip(store, strip, registry)) return false;
+  if (!strip || !stripSelection(store, strip, registry)) return false;
   for (
     let parent = store.getParentTruth(descendant);
     parent;
     parent = store.getParentTruth(parent.id)
   ) {
     if (parent.id === stripId) return true;
-    if (!isLayoutStrip(store, parent, registry)) return false;
+    if (!stripSelection(store, parent, registry)) return false;
   }
   return false;
 }
@@ -277,12 +297,12 @@ function landedPreview(
   const at = items.findIndex((item) => item.id === preview.insertId);
   if (at < 0) return undefined;
   const cell = placementOf(items[at]!).cell as LayoutCell | undefined;
-  const local = drawnParentOf(tree, preview.insertId as NodeId) === parentId;
+  const from = tree.store.getNodeTruth(preview.insertId as NodeId)?.membership?.parentId;
   return {
     insertId: preview.insertId,
     cursor: preview.cursor,
     insertIndex: at,
-    ...(local ? { reorder: true } : {}),
+    ...(from !== undefined ? { reorder: from === parentId } : {}),
     ...(cell ? { cell } : {}),
   };
 }

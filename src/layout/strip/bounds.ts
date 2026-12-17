@@ -96,6 +96,9 @@ export function neighborRange(
   baseB: number,
   axis: 'x' | 'y',
 ): { lo: number; hi: number; reachesFloorA: boolean; reachesFloorB: boolean } {
+  if (a.lock?.resize || b.lock?.resize) {
+    return { lo: 0, hi: 0, reachesFloorA: false, reachesFloorB: false };
+  }
   const maxA = effectiveMaxAxis(a, axis);
   const maxB = effectiveMaxAxis(b, axis);
   const floorA = Math.min(0, effectiveMinAxis(a, axis) - baseA);

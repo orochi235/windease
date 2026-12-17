@@ -43,6 +43,17 @@ export function publishedTree(store: Store): LayoutTree {
   };
 }
 
+/** @internal Live permission checks use truth even while a view is withheld. */
+export function liveLayoutTree(store: Store): LayoutTree {
+  return {
+    store,
+    getNode: (id) => store.getNodeTruth(id),
+    getChildren: (id) => store.getChildrenTruth(id),
+    getPinnedIndex: (id) => store.getPinnedIndex(id),
+    stateOf: (node) => node.lifecycle.state,
+  };
+}
+
 /** The store as a trial left it. */
 export function outcomeTree(store: Store, reader: TruthReader): LayoutTree {
   return {

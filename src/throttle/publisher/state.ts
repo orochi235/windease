@@ -107,14 +107,27 @@ export interface PublisherState {
   readonly maxWaitMs: number;
 }
 
+function copyPolicy(input: ThrottlePolicy | undefined): ThrottlePolicy | undefined {
+  if (!input) return undefined;
+  const { notifyMs, maxWaitMs, dwell, stagger } = input;
+  const policy: ThrottlePolicy = {};
+  if (notifyMs !== undefined) policy.notifyMs = notifyMs;
+  if (maxWaitMs !== undefined) policy.maxWaitMs = maxWaitMs;
+  if (dwell) {
+    const copy: NonNullable<ThrottlePolicy['dwell']> = {};
+    for (const key of THROTTLE_MACHINES) {
+      const ms = dwell[key];
+      if (ms !== undefined) copy[key] = ms;
+    }
+    policy.dwell = copy;
+  }
+  if (stagger) policy.stagger = { batch: stagger.batch, ms: stagger.ms };
+  return policy;
+}
+
 /** Validates `deps.policy` and builds the state a Publisher starts from. */
 export function createPublisherState(deps: PublisherDeps): PublisherState {
-  const input = deps.policy;
-  const policy = input && {
-    ...input,
-    ...(input.dwell ? { dwell: { ...input.dwell } } : {}),
-    ...(input.stagger ? { stagger: { ...input.stagger } } : {}),
-  };
+  const policy = copyPolicy(deps.policy);
   if (policy) validateThrottlePolicy(policy);
 
   const passthrough = policy === undefined;
