@@ -56,6 +56,7 @@ export interface StoreCore {
   /** Turns `turnTo` registered and `tick` has not finished. Transient: never
    *  snapshotted, because a half-finished turn is not state worth restoring. */
   readonly turning: ReadonlyMap<NodeId, PendingTurn>;
+  readonly turnRanks: NodeRanks;
   /** A nested tick supersedes the timestamp of its enclosing tick. */
   turnTickGeneration: number;
   /** Containers still in their initial microtask build window whose `activeId`

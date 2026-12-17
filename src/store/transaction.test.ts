@@ -275,6 +275,48 @@ describe('listeners', () => {
     });
     expect(locked).toEqual([true]);
   });
+
+  it('keeps locks in force for subscribers after a deferred flush', () => {
+    const store = build({ throttle: { notifyMs: 100 }, clock: new FakeClock() });
+    store.setLock(B, { hide: true });
+    store.flushNow();
+    const seen: boolean[] = [];
+    const refused: unknown[] = [];
+    const off = store.subscribe(() => {
+      seen.push(store.isLocked(B, 'hide'));
+      try {
+        store.hideNode(B);
+      } catch (error) {
+        refused.push(error);
+      }
+    });
+    store.withLocksSuspended(() => {
+      store.transact(() => {
+        store.setMeta(A, { title: 'flush' });
+        store.flushNow();
+      });
+      expect(store.isLocked(B, 'hide')).toBe(false);
+    });
+    off();
+    expect(seen).toEqual([true]);
+    expect(refused).toHaveLength(1);
+    expect(store.getNodeTruth(B)?.lifecycle.state).toBe('visible');
+  });
+
+  it('announces a turn frame’s pending episode before the listener’s own change', () => {
+    const store = build({ throttle: { notifyMs: 100 }, clock: new FakeClock() });
+    const seen: string[] = [];
+    store.events.on('turn.frame', ({ id }) => {
+      seen.push(`frame:${id}`);
+      store.setMeta(B, { title: 'response' });
+    });
+    store.events.on('node.metaChanged', ({ id }) => seen.push(`meta:${id}`));
+    store.events.on('throttle.pending', ({ id }) => seen.push(`pending:${id}`));
+    store.turnTo(A, 90, { ms: 100 });
+    store.tick(0);
+    store.tick(50);
+    expect(seen).toEqual(['frame:a', 'pending:a', 'meta:b', 'pending:b']);
+  });
 });
 
 describe('a loop of listeners', () => {
@@ -314,7 +356,7 @@ describe('a loop of listeners', () => {
       store.transact(() => store.setMeta(A, { n: n++ }));
     });
     expect(() => store.transact(() => {})).toThrow(expect.objectContaining({ code: 'event-loop' }));
-    expect(ended.mock.calls.length).toBeGreaterThanOrEqual(begun.mock.calls.length);
+    expect(ended.mock.calls).toHaveLength(begun.mock.calls.length);
   });
 
   it('does not count bulk work', () => {
