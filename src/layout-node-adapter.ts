@@ -787,7 +787,33 @@ export function runStrategyForContainer<TState>(
   );
 }
 
-/** @internal A mounted host can supply the option bag cached for its strategy. */
+/**
+ * The preview a strategy is handed over a tree that already holds the drop:
+ * the cursor, at the dragged child's index, as a reorder already in place so
+ * it splices nothing. A grid reapplies a preview's cell, so it gets the cell
+ * the child holds. None when the child is not among `items`.
+ */
+function landedPreview(
+  items: readonly LayoutItem[],
+  preview: LayoutPreview,
+): LayoutPreview | undefined {
+  const at = items.findIndex((item) => item.id === preview.insertId);
+  if (at < 0) return undefined;
+  const cell = placementOf(items[at]!).cell as LayoutCell | undefined;
+  return {
+    insertId: preview.insertId,
+    cursor: preview.cursor,
+    insertIndex: at,
+    reorder: true,
+    ...(cell ? { cell } : {}),
+  };
+}
+
+/**
+ * @internal A mounted host can supply the option bag cached for its strategy.
+ * `settled` says `tree` already holds the drop `preview` describes, so the
+ * preview carries only the cursor.
+ */
 export function runStrategyWithOptions<TState>(
   tree: LayoutTree,
   parentId: NodeId,
@@ -801,14 +827,18 @@ export function runStrategyWithOptions<TState>(
   drag?: CollapseDrag,
   splitStrategy?: LayoutStrategy<unknown, string, unknown>,
   includeChild?: (node: Node) => boolean,
+  settled = false,
 ): LayoutResult<NodeId, unknown> {
   const parent = tree.getNode(parentId);
   let config = options;
   const split = preview?.split;
   const sourceId = preview?.insertId as NodeId | undefined;
   const source = sourceId === undefined ? undefined : tree.store.getNodeTruth(sourceId);
-  let resolvedPreview = preview;
-  if (preview && !isAvailablePreview(tree, parentId, preview, !!splitStrategy, includeChild))
+  let resolvedPreview = settled ? undefined : preview;
+  if (
+    resolvedPreview &&
+    !isAvailablePreview(tree, parentId, resolvedPreview, !!splitStrategy, includeChild)
+  )
     resolvedPreview = undefined;
   if (resolvedPreview)
     resolvedPreview = withPreviewNaturalSize(tree, parentId, resolvedPreview, natural);
@@ -820,6 +850,7 @@ export function runStrategyWithOptions<TState>(
     : undefined;
   let items = drop?.items ?? ordinary?.items ?? [];
   let hidden = drop?.hidden ?? ordinary?.hidden ?? [];
+  if (settled && preview) resolvedPreview = landedPreview(items, preview);
   let incoming = false;
   let inspectSameParent = false;
   const stackSelection = parent && effectiveStack(tree.store, parent, config, strategy);
@@ -966,6 +997,7 @@ export function runStrategyWithOptions<TState>(
   if (resolvedPreview) input.preview = resolvedPreview;
   if (pointer) input.pointer = pointer;
   const result = strategy.layout(input) as LayoutResult<NodeId, unknown>;
+  if (settled) return result;
   if (!preview?.split) {
     if (preview && !resolvedPreview) return { ...result, isPreview: false };
     if (resolvedPreview && result.isPreview === undefined) {

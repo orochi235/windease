@@ -1,122 +1,19 @@
 import { resolveLiveCollapse } from '../../../collapse.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
-import type { PreviewOutcome } from '../../../layout-types.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
-import { runTrial, type TrialOutcome } from '../../../store/trial.js';
-import type { FloatInput } from '../../../tear.js';
+import { runTrial } from '../../../store/trial.js';
 import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
-import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
 import { applyDrop, type DropApplyWorld, type DropChecks } from '../commit/apply.js';
-import { planDrop } from '../commit/plan.js';
-import { dockingFromFor, dropBranchVisible, isWithin, splitDockingFrom, wraps } from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
-import { checkIntent } from './intent.js';
+import { type DropSite, siteFor } from './site.js';
 
 type PolicyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf' | 'readCollapseDrag'> &
   Partial<Pick<DropWorld, 'rejectTraces'>>;
-
-/** Where a drop lands, read from the tree before it. */
-interface DropSite {
-  /** The container the source joins, or whose child it wraps. */
-  readonly targetId: NodeId;
-  /** The container the pointer is over: `targetId` or an ancestor of it. */
-  readonly hoveredId: NodeId;
-  /** The source's parent before the drop, where its natural size is measured. */
-  readonly sourceParentId: NodeId;
-  /** The source already sits in the target. */
-  readonly withinParent: boolean;
-  /** The drop wraps the onto-child in a new group. */
-  readonly structural: boolean;
-}
-
-/**
- * Whether `draggingId` may drop on `drop.targetId`: the source and target
- * checks on the tree as it is, then a trial of the drop, asking the target's
- * `config.accepts`, `acceptPolicy` and `strategy.canAccept` about the tree the
- * drop leaves. Runs on every hover sample.
- */
-export function checkAccept(
-  world: DropWorld,
-  draggingId: NodeId | undefined,
-  drop: DropCandidate,
-  preparedTear?: FloatInput,
-): boolean {
-  if (draggingId === undefined) return false;
-  const tried = trialFor(world, draggingId, drop, preparedTear);
-  if (!tried) return false;
-  const { site, outcome } = tried;
-  if (!outcome.ok) {
-    traceReject(world.rejectTraces, site.targetId, String(outcome.refusal));
-    return false;
-  }
-  return outcome.result;
-}
-
-/**
- * @internal The tree an accepted drop of `draggingId` leaves, from the trial
- * `checkAccept` cached, for the hosts on the destination side to lay out.
- * Undefined for a tear, whose float point moves every sample, and for a drop
- * the checks refuse.
- */
-export function dropOutcomeFor(
-  world: DropWorld,
-  draggingId: NodeId,
-  drop: DropCandidate,
-): PreviewOutcome | undefined {
-  if (drop.tear) return undefined;
-  const tried = trialFor(world, draggingId, drop);
-  if (!tried?.outcome.ok || !tried.outcome.result) return undefined;
-  const { outcome, site } = tried;
-  return {
-    reader: outcome.reader,
-    touched: outcome.touched,
-    targetId: site.targetId,
-    hoveredId: site.hoveredId,
-  };
-}
-
-/** Where `drop` lands and its trial, reused from `world.trials` while its plan holds. */
-function trialFor(
-  world: DropWorld,
-  draggingId: NodeId,
-  drop: DropCandidate,
-  preparedTear?: FloatInput,
-): { site: DropSite; outcome: TrialOutcome<boolean> } | undefined {
-  const site = siteFor(world, draggingId, drop);
-  if (!site) return undefined;
-  const plan = planDrop(world, draggingId, drop, preparedTear ? { tear: preparedTear } : {});
-  if (!plan) return undefined;
-  // A host's policy or strategy that throws is a fault to report, not a refusal.
-  let hostError: { readonly error: unknown } | undefined;
-  const run = () =>
-    runTrial(world.store, () =>
-      applyDrop(applyWorldOf(world), plan, {
-        admits: () => {
-          try {
-            return admitsOutcome(world, draggingId, drop, site);
-          } catch (error) {
-            hostError = { error };
-            throw error;
-          }
-        },
-      }),
-    );
-  const outcome = (
-    world.trials?.reuseOrRun(
-      plan,
-      `${drop.targetId}|${drop.asked}`,
-      run,
-      () => hostError === undefined,
-    ) ?? { outcome: run() }
-  ).outcome;
-  if (hostError) throw hostError.error;
-  return { site, outcome };
-}
 
 /** The checks a committed drop runs: `ready` before it writes, `admits` on what it wrote. */
 export function acceptChecks(
@@ -134,104 +31,12 @@ export function acceptChecks(
   };
 }
 
-function applyWorldOf(world: DropWorld): DropApplyWorld {
+export function applyWorldOf(world: DropWorld): DropApplyWorld {
   return { ...world, orderControlFor: (id) => world.orderControls.get(id) };
 }
 
-/** The checks that read the tree before the drop. `undefined` refuses it. */
-function siteFor(world: DropWorld, draggingId: NodeId, drop: DropCandidate): DropSite | undefined {
-  const { intent, tear = false } = drop;
-  const hoveredId = drop.targetId;
-  let targetId = hoveredId;
-  const { store, orderControls } = world;
-  const source = store.getNodeTruth(draggingId);
-  const parentId = source?.membership?.parentId;
-  if (
-    parentId === undefined ||
-    !dropBranchVisible(store, draggingId) ||
-    store.isLocked(draggingId, 'move') ||
-    store.isLocked(parentId, 'dragOut')
-  ) {
-    return undefined;
-  }
-  const specialized = tear || (intent !== undefined && intent.kind !== 'insert');
-  if (specialized && intent?.kind !== 'cell' && orderControls.has(parentId)) return undefined;
-  if (intent?.kind === 'stack' || intent?.kind === 'split') {
-    const parent = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
-    if (parent === undefined || (parent !== hoveredId && !isWithin(world, parent, hoveredId))) {
-      traceReject(world.rejectTraces, hoveredId, 'structural drop target left the hovered branch');
-      return undefined;
-    }
-    targetId = parent;
-  }
-  if (intent && !checkIntent(world, targetId, draggingId, intent)) return undefined;
-  if (
-    orderControls.size > 0 &&
-    controlsDeparture(store, draggingId, targetId, (id) => orderControls.has(id))
-  ) {
-    traceReject(world.rejectTraces, targetId, 'departure rewrites a controlled ancestor');
-    return undefined;
-  }
-  if (tear && store.isLocked(targetId, 'arrange')) {
-    traceReject(world.rejectTraces, targetId, `tear into lock.arrange`);
-    return undefined;
-  }
-  if (tear && orderControls.has(targetId)) {
-    traceReject(world.rejectTraces, targetId, `tear into a controlled parent`);
-    return undefined;
-  }
-  const container = store.getNodeTruth(targetId)?.container;
-  if (!container || targetId === draggingId || isWithin(world, targetId, draggingId)) {
-    traceReject(world.rejectTraces, targetId, `missing container or cyclic drop`);
-    return undefined;
-  }
-  if (!dropBranchVisible(store, targetId)) {
-    traceReject(world.rejectTraces, targetId, 'destination is hidden or destroyed');
-    return undefined;
-  }
-  if (store.isLocked(targetId, 'accept')) {
-    traceReject(world.rejectTraces, targetId, `lock.accept`);
-    return undefined;
-  }
-  if (tear && strategyOptions(container.config).accepts === false) {
-    traceReject(world.rejectTraces, targetId, 'accepts: false');
-    return undefined;
-  }
-  if (
-    hoveredId !== targetId &&
-    (!store.getNodeTruth(hoveredId)?.container ||
-      !dropBranchVisible(store, hoveredId) ||
-      store.isLocked(hoveredId, 'accept'))
-  ) {
-    traceReject(world.rejectTraces, hoveredId, 'hovered container missing or locked');
-    return undefined;
-  }
-  if (!tear && intent?.kind !== 'cell') {
-    const newStack = intent?.kind === 'stack' && wraps(world, intent);
-    const from =
-      intent?.kind === 'split'
-        ? splitDockingFrom(world, draggingId, targetId)
-        : dockingFromFor(world, draggingId, targetId, newStack);
-    if (from && orderControls.has(parentId)) {
-      traceReject(world.rejectTraces, targetId, `dock from a controlled parent`);
-      return undefined;
-    }
-    if (from && orderControls.has(targetId)) {
-      traceReject(world.rejectTraces, targetId, `dock into a controlled parent`);
-      return undefined;
-    }
-  }
-  return {
-    targetId,
-    hoveredId,
-    sourceParentId: parentId,
-    withinParent: parentId === targetId,
-    structural: intent !== undefined && wraps(world, intent),
-  };
-}
-
 /** Ask the target's policies, and the hovered ancestor's, about the tree the drop left. */
-function admitsOutcome(
+export function admitsOutcome(
   world: DropWorld,
   draggingId: NodeId,
   drop: DropCandidate,

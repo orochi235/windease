@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, type LayoutStrategy, Store } from '../index.js';
-import { checkAccept } from './DragEngine/accept/check.js';
 import { DropTrials } from './DragEngine/accept/outcomes.js';
+import { checkAccept } from './DragEngine/accept/trial.js';
 import { DragEngine } from './DragEngine/index.js';
 import type { DropTarget, DropWorld } from './DragEngine/types.js';
 

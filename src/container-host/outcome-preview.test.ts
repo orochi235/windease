@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CollapsePolicy } from '../collapse.js';
 import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
 import type { DropPlan } from '../dnd/DragEngine/commit/plan.js';
@@ -10,7 +10,7 @@ import type { LayoutPreview, LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { runTrial } from '../store/trial.js';
 import { ContainerHost } from './host.js';
-import { layoutOutcome, previewPlacements } from './outcome-preview.js';
+import { layoutOutcome, previewLayout } from './outcome-preview.js';
 
 const viewport = { w: 400, h: 100 };
 const registry = new Map<string, LayoutStrategy<unknown, string, unknown>>([
@@ -99,7 +99,7 @@ describe('layoutOutcome', () => {
   });
 });
 
-describe('previewPlacements', () => {
+describe('previewLayout', () => {
   function sideBySide() {
     const store = new Store();
     const [z, o, a, b, p] = ids('z', 'o', 'a', 'b', 'p');
@@ -142,7 +142,7 @@ describe('previewPlacements', () => {
       config: { fill: true },
     } as const;
     const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
-    const preview = previewPlacements(store, trial, { ...inputs, sourceId: p, parentId: z });
+    const preview = previewLayout(store, trial, { ...inputs, sourceId: p, parentId: z }).placements;
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
     const inside = insideWrapper(store, z);
@@ -163,7 +163,7 @@ describe('previewPlacements', () => {
       config: { headerSize: 20 },
     } as const;
     const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
-    const preview = previewPlacements(store, trial, { ...inputs, sourceId: p, parentId: z });
+    const preview = previewLayout(store, trial, { ...inputs, sourceId: p, parentId: z }).placements;
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
     const [placed, ...rest] = insideWrapper(store, z);
@@ -200,7 +200,7 @@ describe('previewPlacements', () => {
       clearCell: false,
     } as const;
     const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
-    const preview = previewPlacements(store, trial, { ...inputs, sourceId: p, parentId: z });
+    const preview = previewLayout(store, trial, { ...inputs, sourceId: p, parentId: z }).placements;
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
     const after = layoutOutcome(publishedTree(store), z, inputs).placements;
@@ -221,7 +221,7 @@ describe('previewPlacements', () => {
       clearCell: false,
     } as const;
     const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
-    const preview = previewPlacements(store, trial, { ...inputs, sourceId: p, parentId: z });
+    const preview = previewLayout(store, trial, { ...inputs, sourceId: p, parentId: z }).placements;
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
     const after = layoutOutcome(publishedTree(store), z, inputs).placements;
@@ -272,7 +272,7 @@ describe('a host previewing a drop from its trial outcome', () => {
     const targetId = plan.kind === 'stack' || plan.kind === 'split' ? plan.parentId : plan.targetId;
     host.setPreview({
       ...request,
-      outcome: { reader: trial.reader, touched: trial.touched, targetId, hoveredId: targetId },
+      outcome: { ...trial, targetId, hoveredId: targetId },
     });
     const preview = host.layout();
     expect(applyDrop(world(store), plan, admits)).toBe(true);
@@ -380,5 +380,114 @@ describe('a host previewing a drop from its trial outcome', () => {
     const { preview, after } = await hostPreviewAndCommit(store, plan, request, z, host);
     expect(after.placements.has(p)).toBe(false);
     expect([...preview.placements]).toEqual([...after.placements]);
+  });
+});
+
+describe('which hosts lay out a trial outcome', () => {
+  /** Strip `z` holding `a`, and `o` holding the dragged `p`. */
+  function scene() {
+    const store = new Store();
+    const [z, o, a, p] = ids('z', 'o', 'a', 'p');
+    container(store, z);
+    container(store, o);
+    pane(store, a, z);
+    pane(store, p, o);
+    return { store, z, o, a, p };
+  }
+
+  /** A copy of `strategy` that records what each layout is handed. */
+  function spied(strategy: LayoutStrategy<unknown, string, unknown>) {
+    const layout = vi.fn(strategy.layout);
+    return { strategy: { ...strategy, layout }, layout };
+  }
+
+  function outcomeOf(store: Store, plan: DropPlan, targetId: NodeId) {
+    const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
+    return { ...trial, targetId, hoveredId: targetId };
+  }
+
+  const cursor = { x: 0, y: 0 };
+
+  it('projects again once a write leaves the outcome behind the store', () => {
+    const { store, z, a, p } = scene();
+    const plan = {
+      kind: 'insert',
+      draggingId: p,
+      targetId: z,
+      index: 1,
+      clearCell: false,
+    } as const;
+    const host = new ContainerHost(store, z, registry);
+    host.setViewport(viewport);
+    host.setPreview({ insertId: p, insertIndex: 1, cursor, outcome: outcomeOf(store, plan, z) });
+    expect([...host.layout().placements.keys()]).toEqual([a, p]);
+    const n = asNodeId('n');
+    pane(store, n, z);
+    expect([...host.layout().placements.keys()].sort()).toEqual([a, n, p]);
+    host.destroy();
+  });
+
+  it('leaves a host off the destination side as it was', () => {
+    const { store, z, o, p } = scene();
+    const plan = {
+      kind: 'insert',
+      draggingId: p,
+      targetId: z,
+      index: 1,
+      clearCell: false,
+    } as const;
+    const request = { insertId: p, insertIndex: 1, cursor };
+    const host = new ContainerHost(store, o, registry);
+    host.setViewport(viewport);
+    host.setPreview(request);
+    const without = host.layout();
+    host.setPreview({ ...request, outcome: outcomeOf(store, plan, z) });
+    expect(host.layout()).toEqual(without);
+    host.destroy();
+  });
+
+  it('hands a strategy no trial when it falls back to projecting', () => {
+    const { store, z, p } = scene();
+    const plan = {
+      kind: 'insert',
+      draggingId: p,
+      targetId: z,
+      index: 1,
+      clearCell: false,
+    } as const;
+    const { strategy, layout } = spied(stripStrategy as never);
+    store.setStrategy(z, 'spy');
+    const host = new ContainerHost(store, z, new Map([['spy', strategy]]));
+    host.setViewport(viewport);
+    host.setPreview({ insertId: p, insertIndex: 1, cursor, outcome: outcomeOf(store, plan, z) });
+    // A write leaves the outcome stale, so the host projects the request.
+    store.setHints(p, { preferredSize: { w: 50, h: 50 } });
+    layout.mockClear();
+    expect(host.layout().placements.has(p)).toBe(true);
+    const previews = layout.mock.calls.flatMap(([input]) => (input.preview ? [input.preview] : []));
+    expect(previews.length).toBeGreaterThan(0);
+    for (const preview of previews) expect(preview).not.toHaveProperty('outcome');
+    host.destroy();
+  });
+
+  it('withholds the marker when the host filters the dragged child out', () => {
+    const { store, z, a, p } = scene();
+    const plan = {
+      kind: 'insert',
+      draggingId: p,
+      targetId: z,
+      index: 1,
+      clearCell: false,
+    } as const;
+    const { strategy, layout } = spied(stripStrategy as never);
+    store.setStrategy(z, 'spy');
+    const host = new ContainerHost(store, z, new Map([['spy', strategy]]), {
+      includeChild: (node) => node.id !== p,
+    });
+    host.setViewport(viewport);
+    host.setPreview({ insertId: p, insertIndex: 1, cursor, outcome: outcomeOf(store, plan, z) });
+    expect([...host.layout().placements.keys()]).toEqual([a]);
+    expect(layout.mock.lastCall?.[0].preview).toBeUndefined();
+    host.destroy();
   });
 });

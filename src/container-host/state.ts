@@ -1,18 +1,18 @@
 import { type CollapseDrag, type resolveCollapse, resolveLiveCollapse } from '../collapse.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import { guardChildFilter, layoutItemFor, runStrategyWithOptions } from '../layout-node-adapter.js';
-import { publishedTree } from '../layout-tree.js';
+import { type PreviewOutcome, publishedTree } from '../layout-tree.js';
 import type {
   LayoutItem,
   LayoutPreview,
   LayoutResult,
   LayoutStrategy,
-  PreviewOutcome,
   Size,
   StrategyRegistry,
 } from '../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
+import { coreOf } from '../store/core.js';
 import { SPLIT_STRATEGY_ID, type Store } from '../store/index.js';
 import { containerStateFor } from '../tear.js';
 import { trace } from '../trace.js';
@@ -194,13 +194,18 @@ export function hostOptions(
 /**
  * The trial this host lays its preview out from: on the drop's destination
  * side, its container is the target, the hovered container, or one between.
- * A drop that creates a container with no registered strategy has nothing to
- * lay its children out with, so the host keeps its projection.
+ * The host keeps its projection for an outcome the store has moved past, and
+ * for a drop that creates a container with no registered strategy to lay its
+ * children out with.
  */
 export function previewOutcomeOf(s: HostState): PreviewOutcome | undefined {
   const outcome = s.preview?.outcome;
   if (!outcome) return undefined;
-  const { targetId, hoveredId, reader } = outcome;
+  const { targetId, hoveredId, reader, version } = outcome;
+  if (version !== coreOf(s.store).version) {
+    trace('layout', `preview: ${s.parentId} projects, outcome of version ${version} is stale`);
+    return undefined;
+  }
   if (s.parentId !== targetId && s.parentId !== hoveredId) {
     // Root first, ending at the target.
     const path = reader.getAncestors(targetId);

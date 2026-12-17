@@ -1,0 +1,117 @@
+import type { NodeId } from '../../../node.js';
+import { strategyOptions } from '../../../same-config.js';
+import { controlsDeparture } from '../../controlledOrder.js';
+import { traceReject } from '../../reject-trace.js';
+import { dockingFromFor, dropBranchVisible, isWithin, splitDockingFrom, wraps } from '../tree.js';
+import type { DropCandidate, DropWorld } from '../types.js';
+import { checkIntent } from './intent.js';
+
+/** Where a drop lands, read from the tree before it. */
+export interface DropSite {
+  /** The container the source joins, or whose child it wraps. */
+  readonly targetId: NodeId;
+  /** The container the pointer is over: `targetId` or an ancestor of it. */
+  readonly hoveredId: NodeId;
+  /** The source's parent before the drop, where its natural size is measured. */
+  readonly sourceParentId: NodeId;
+  /** The source already sits in the target. */
+  readonly withinParent: boolean;
+  /** The drop wraps the onto-child in a new group. */
+  readonly structural: boolean;
+}
+
+/** The checks that read the tree before the drop. `undefined` refuses it. */
+export function siteFor(
+  world: DropWorld,
+  draggingId: NodeId,
+  drop: DropCandidate,
+): DropSite | undefined {
+  const { intent, tear = false } = drop;
+  const hoveredId = drop.targetId;
+  let targetId = hoveredId;
+  const { store, orderControls } = world;
+  const source = store.getNodeTruth(draggingId);
+  const parentId = source?.membership?.parentId;
+  if (
+    parentId === undefined ||
+    !dropBranchVisible(store, draggingId) ||
+    store.isLocked(draggingId, 'move') ||
+    store.isLocked(parentId, 'dragOut')
+  ) {
+    return undefined;
+  }
+  const specialized = tear || (intent !== undefined && intent.kind !== 'insert');
+  if (specialized && intent?.kind !== 'cell' && orderControls.has(parentId)) return undefined;
+  if (intent?.kind === 'stack' || intent?.kind === 'split') {
+    const parent = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
+    if (parent === undefined || (parent !== hoveredId && !isWithin(world, parent, hoveredId))) {
+      traceReject(world.rejectTraces, hoveredId, 'structural drop target left the hovered branch');
+      return undefined;
+    }
+    targetId = parent;
+  }
+  if (intent && !checkIntent(world, targetId, draggingId, intent)) return undefined;
+  if (
+    orderControls.size > 0 &&
+    controlsDeparture(store, draggingId, targetId, (id) => orderControls.has(id))
+  ) {
+    traceReject(world.rejectTraces, targetId, 'departure rewrites a controlled ancestor');
+    return undefined;
+  }
+  if (tear && store.isLocked(targetId, 'arrange')) {
+    traceReject(world.rejectTraces, targetId, `tear into lock.arrange`);
+    return undefined;
+  }
+  if (tear && orderControls.has(targetId)) {
+    traceReject(world.rejectTraces, targetId, `tear into a controlled parent`);
+    return undefined;
+  }
+  const container = store.getNodeTruth(targetId)?.container;
+  if (!container || targetId === draggingId || isWithin(world, targetId, draggingId)) {
+    traceReject(world.rejectTraces, targetId, `missing container or cyclic drop`);
+    return undefined;
+  }
+  if (!dropBranchVisible(store, targetId)) {
+    traceReject(world.rejectTraces, targetId, 'destination is hidden or destroyed');
+    return undefined;
+  }
+  if (store.isLocked(targetId, 'accept')) {
+    traceReject(world.rejectTraces, targetId, `lock.accept`);
+    return undefined;
+  }
+  if (tear && strategyOptions(container.config).accepts === false) {
+    traceReject(world.rejectTraces, targetId, 'accepts: false');
+    return undefined;
+  }
+  if (
+    hoveredId !== targetId &&
+    (!store.getNodeTruth(hoveredId)?.container ||
+      !dropBranchVisible(store, hoveredId) ||
+      store.isLocked(hoveredId, 'accept'))
+  ) {
+    traceReject(world.rejectTraces, hoveredId, 'hovered container missing or locked');
+    return undefined;
+  }
+  if (!tear && intent?.kind !== 'cell') {
+    const newStack = intent?.kind === 'stack' && wraps(world, intent);
+    const from =
+      intent?.kind === 'split'
+        ? splitDockingFrom(world, draggingId, targetId)
+        : dockingFromFor(world, draggingId, targetId, newStack);
+    if (from && orderControls.has(parentId)) {
+      traceReject(world.rejectTraces, targetId, `dock from a controlled parent`);
+      return undefined;
+    }
+    if (from && orderControls.has(targetId)) {
+      traceReject(world.rejectTraces, targetId, `dock into a controlled parent`);
+      return undefined;
+    }
+  }
+  return {
+    targetId,
+    hoveredId,
+    sourceParentId: parentId,
+    withinParent: parentId === targetId,
+    structural: intent !== undefined && wraps(world, intent),
+  };
+}

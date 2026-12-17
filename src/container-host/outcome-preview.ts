@@ -1,9 +1,8 @@
 import type { CollapseDrag } from '../collapse.js';
-import { placementOf } from '../layout/placement-of.js';
-import { projectContainerChildren } from '../layout-node-adapter.js';
+import { projectContainerChildren, runStrategyWithOptions } from '../layout-node-adapter.js';
 import { type LayoutTree, outcomeTree } from '../layout-tree.js';
 import type {
-  LayoutCell,
+  Affordance,
   LayoutPreview,
   LayoutResult,
   LayoutStrategy,
@@ -27,11 +26,7 @@ export interface OutcomeLayoutInputs {
   /** The drag in flight, for the collapse policy. */
   readonly drag?: CollapseDrag;
   readonly pointer?: { x: number; y: number };
-  /**
-   * The sample's cursor, so a strategy can still draw its marker. Handed to
-   * the strategy only when the dragged child is among the laid-out items, as
-   * a reorder already in place, so it splices nothing.
-   */
+  /** The sample's cursor, handed on only while the dragged child is laid out here. */
   readonly preview?: Pick<LayoutPreview, 'insertId' | 'cursor'>;
 }
 
@@ -51,35 +46,25 @@ export function layoutOutcome(
     return { placements: new Map(), affordances: [] };
   }
   const options = strategyOptions(container.config);
-  const { items, hidden } = projectContainerChildren(tree, parentId, natural, drag, includeChild);
-  const landed = preview ? items.findIndex((item) => item.id === preview.insertId) : -1;
-  // A grid reapplies a preview's cell to the dragged item, so hand it the cell it holds.
-  const cell =
-    landed < 0 ? undefined : (placementOf(items[landed]!).cell as LayoutCell | undefined);
-  const result = strategy.layout({
-    items,
-    container: viewport,
-    state: strategyStateFor(container, strategy, items, options),
+  const { items } = projectContainerChildren(tree, parentId, natural, drag, includeChild);
+  return runStrategyWithOptions(
+    tree,
+    parentId,
+    viewport,
+    strategy,
+    strategyStateFor(container, strategy, items, options),
     options,
-    ...(hidden.length > 0 ? { hidden } : {}),
-    ...(pointer ? { pointer } : {}),
-    ...(preview && landed >= 0
-      ? {
-          preview: {
-            insertId: preview.insertId,
-            cursor: preview.cursor,
-            insertIndex: landed,
-            reorder: true,
-            ...(cell ? { cell } : {}),
-          },
-        }
-      : {}),
-  }) as LayoutResult<NodeId, unknown>;
-  if (preview) trace('layout', `outcome: ${parentId} lays out ${preview.insertId}@${landed}`);
-  return result;
+    preview && { insertId: preview.insertId, cursor: preview.cursor },
+    natural,
+    pointer,
+    drag,
+    undefined,
+    includeChild,
+    true,
+  );
 }
 
-/** What {@link previewPlacements} lays out: `parentId` as the drop of `sourceId` leaves it. */
+/** What {@link previewLayout} lays out: `parentId` as the drop of `sourceId` leaves it. */
 export interface PreviewPlacementInputs extends OutcomeLayoutInputs {
   readonly sourceId: NodeId;
   readonly parentId: NodeId;
@@ -88,10 +73,10 @@ export interface PreviewPlacementInputs extends OutcomeLayoutInputs {
 /**
  * A drop's trial laid out for `parentId`'s host, keyed by the elements it
  * already renders. A wrapper the drop creates has no element, so its children
- * are placed in its rect, in `parentId`'s coordinates. A survivor still
- * renders inside the group the drop dissolves, so its rect goes to the group.
- * `sourceId`, the dragged node, keeps its own id: the host renders it
- * wherever it lands.
+ * are placed in its rect, in `parentId`'s coordinates, and whatever else names
+ * it is dropped. A survivor still renders inside the group the drop
+ * dissolves, so it goes by the group's id. `sourceId`, the dragged node, keeps
+ * its own id: the host renders it wherever it lands.
  */
 export function previewLayout(
   store: Store,
@@ -100,9 +85,18 @@ export function previewLayout(
 ): LayoutResult<NodeId, unknown> {
   const { sourceId, parentId, registry, natural } = inputs;
   const tree = outcomeTree(store, trial.reader);
-  const out = new Map<NodeId, PlacedRect>();
+  const created = (id: NodeId) => trial.touched.has(id) && !store.getNodeTruth(id);
+  /** The id the host draws `id` as, or undefined for a wrapper the drop creates. */
+  const drawnAs = (id: NodeId): NodeId | undefined => {
+    if (created(id)) return undefined;
+    // The host renders the published tree, which a throttle can hold behind truth.
+    const mounted = id === sourceId ? undefined : store.getParent(id);
+    const dissolved = mounted && mounted.id !== parentId && !trial.reader.getNode(mounted.id);
+    return dissolved ? mounted.id : id;
+  };
+  const placements = new Map<NodeId, PlacedRect>();
   const place = (id: NodeId, rect: PlacedRect) => {
-    if (trial.touched.has(id) && !store.getNodeTruth(id)) {
+    if (created(id)) {
       // `includeChild` filters the host's own children, and these are the wrapper's.
       const inner = layoutOutcome(tree, id, {
         viewport: { w: rect.w, h: rect.h },
@@ -115,22 +109,40 @@ export function previewLayout(
       }
       return;
     }
-    // The host renders the published tree, which a throttle can hold behind truth.
-    const mounted = id === sourceId ? undefined : store.getParent(id);
-    const dissolved = mounted && mounted.id !== parentId && !trial.reader.getNode(mounted.id);
-    if (dissolved) trace('layout', `preview: survivor ${id} drawn as ${mounted.id}`);
-    out.set(dissolved ? mounted.id : id, rect);
+    const drawn = drawnAs(id)!;
+    if (drawn !== id) trace('layout', `preview: survivor ${id} drawn as ${drawn}`);
+    placements.set(drawn, rect);
   };
   const result = layoutOutcome(tree, parentId, inputs);
   for (const [id, rect] of result.placements) place(id, rect);
-  return { ...result, placements: out };
-}
-
-/** The placements of {@link previewLayout}. */
-export function previewPlacements(
-  store: Store,
-  trial: Pick<TrialOutcome<unknown>, 'reader' | 'touched'>,
-  inputs: PreviewPlacementInputs,
-): Map<NodeId, PlacedRect> {
-  return previewLayout(store, trial, inputs).placements;
+  const keyed = <V>(map: ReadonlyMap<NodeId, V> | undefined) => {
+    if (!map) return undefined;
+    const out = new Map<NodeId, V>();
+    for (const [id, value] of map) {
+      const drawn = drawnAs(id);
+      if (drawn !== undefined) out.set(drawn, value);
+    }
+    return out;
+  };
+  // A handle acts on the ids it names, so one naming a trial-only id has nothing to act on.
+  const acts = (a: Affordance) =>
+    [a.childId, ...(a.affects ?? [])].every(
+      (id) => id === undefined || drawnAs(id as NodeId) === id,
+    );
+  const out: LayoutResult<NodeId, unknown> = {
+    ...result,
+    placements,
+    affordances: result.affordances.filter(acts),
+  };
+  if (result.unplaced) {
+    out.unplaced = result.unplaced.flatMap((id) => {
+      const drawn = drawnAs(id);
+      return drawn === undefined ? [] : [drawn];
+    });
+  }
+  const channels = keyed(result.channels);
+  if (channels) out.channels = channels;
+  const sticky = keyed(result.sticky);
+  if (sticky) out.sticky = sticky;
+  return out;
 }

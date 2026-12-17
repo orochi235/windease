@@ -1,8 +1,8 @@
 import type { ConfigConflict, ConfigSpec } from './layout/config-check.js';
+import type { PreviewOutcome } from './layout-tree.js';
 import type { LockSet } from './lock.js';
 import type { NodeHints, NodeId } from './node.js';
 import type { Store } from './store/index.js';
-import type { TruthReader } from './store/trial.js';
 
 /** A layout item's identifier. Plain `string`, not `NodeId`: strategies run
  *  over items that need not come from a store. */
@@ -383,17 +383,6 @@ export interface LayoutPreview {
   };
   /** @internal The hover's trial of the drop, for a host on the destination side. */
   outcome?: PreviewOutcome;
-}
-
-/**
- * @internal What a drop's trial left: the tree to lay out, the ids it wrote,
- * the container the source joins or wraps a child of, and the hovered one.
- */
-export interface PreviewOutcome {
-  readonly reader: TruthReader;
-  readonly touched: ReadonlySet<NodeId>;
-  readonly targetId: NodeId;
-  readonly hoveredId: NodeId;
 }
 
 /**

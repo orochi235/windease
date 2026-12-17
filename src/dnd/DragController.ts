@@ -1,6 +1,7 @@
 import type { CollapseDrag } from '../collapse.js';
 import { cancelOnEscape, watchRelease } from '../gesture-dom.js';
-import type { PreviewOutcome, Size } from '../layout-types.js';
+import type { PreviewOutcome } from '../layout-tree.js';
+import type { Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { sameConfig } from '../same-config.js';
 import type { Store } from '../store/index.js';

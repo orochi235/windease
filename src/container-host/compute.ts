@@ -6,12 +6,12 @@ import {
   projectContainerChildren,
   withPreviewNaturalSize,
 } from '../layout-node-adapter.js';
-import { publishedTree } from '../layout-tree.js';
+import { type PreviewOutcome, publishedTree } from '../layout-tree.js';
 import type {
   Affordance,
+  LayoutPreview,
   LayoutResult,
   PlacedRect,
-  PreviewOutcome,
   Size,
   StickyInset,
 } from '../layout-types.js';
@@ -82,7 +82,8 @@ export function compute(s: HostState): ContainerLayout {
   const options = hostOptions(s, strategy, container.config);
   const tree = publishedTree(s.store);
 
-  const request = s.preview;
+  // A consumer strategy is never handed the trial.
+  const request = s.preview && withoutOutcome(s.preview);
   const sourceId = request?.insertId as NodeId | undefined;
   const source = sourceId === undefined ? undefined : s.store.getNodeTruth(sourceId);
   const projected =
@@ -219,6 +220,10 @@ export function compute(s: HostState): ContainerLayout {
   return layoutOf(s, result, viewport, result.isPreview ?? false);
 }
 
+function withoutOutcome({ outcome: _outcome, ...preview }: LayoutPreview): LayoutPreview {
+  return preview;
+}
+
 /** The layout a drop's trial leaves this host, with the sample's cursor for its marker. */
 function fromOutcome(s: HostState, outcome: PreviewOutcome, viewport: Size): ContainerLayout {
   const { insertId, cursor } = s.preview!;
@@ -234,7 +239,9 @@ function fromOutcome(s: HostState, outcome: PreviewOutcome, viewport: Size): Con
     ...(s.drag ? { drag: s.drag } : {}),
     ...(s.pointer ? { pointer: s.pointer } : {}),
   });
-  return layoutOf(s, result, viewport, true);
+  // A strategy handed no preview has no verdict; the drop shows here when the source is drawn.
+  const shown = result.isPreview ?? result.placements.has(insertId as NodeId);
+  return layoutOf(s, result, viewport, shown);
 }
 
 function layoutOf(

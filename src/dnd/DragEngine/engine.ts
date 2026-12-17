@@ -1,14 +1,15 @@
 import { type CollapseDrag, resolveCollapse } from '../../collapse.js';
 import { Gesture } from '../../gesture.js';
-import type { PreviewOutcome, Size } from '../../layout-types.js';
+import type { PreviewOutcome } from '../../layout-tree.js';
+import type { Size } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
 import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
 import { trace } from '../../trace.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
 import { forgetTargetRejections } from '../reject-trace.js';
-import { checkAccept, dropOutcomeFor } from './accept/check.js';
 import { DropTrials } from './accept/outcomes.js';
+import { checkAccept, hoverOutcome } from './accept/trial.js';
 import { AcceptVerdicts } from './accept/verdicts.js';
 import { commitDrop, createIdMaker, type GroupMakers } from './commit/drop.js';
 import { tearSizeReader } from './commit/tear.js';
@@ -145,22 +146,10 @@ export class DragEngine {
     return this.wrapperIds.get('split');
   }
 
-  /**
-   * @internal The tree the accepted hover's drop leaves, from its cached
-   * trial, for the destination's hosts to lay out. Undefined for a tear.
-   */
+  /** @internal The accepted hover's trial outcome, for the destination's hosts. */
   get previewOutcome(): PreviewOutcome | undefined {
-    const hover = this.active?.hover;
-    const candidate = this.collapseCandidate;
-    if (!this.active || !hover?.accepted || hover.tear) return undefined;
-    if (!candidate || !sameCandidate(candidate, hover)) return undefined;
-    const { draggingId } = this.active;
-    try {
-      return this.verdicts.settle(() => dropOutcomeFor(this.world, draggingId, candidate));
-    } catch (error) {
-      trace('dnd', `preview outcome for ${hover.targetId} failed: ${error}`);
-      return undefined;
-    }
+    const { active, world, collapseCandidate, verdicts } = this;
+    return active ? hoverOutcome(world, active, collapseCandidate, verdicts) : undefined;
   }
 
   state(): DragState | null {

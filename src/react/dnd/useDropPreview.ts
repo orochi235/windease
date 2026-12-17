@@ -1,8 +1,10 @@
 import { type CSSProperties, useCallback, useContext, useSyncExternalStore } from 'react';
-import type { LayoutPreview, NodeId, Rect } from '../../index.js';
+import type { DragState, LayoutPreview, NodeId, Rect, Store } from '../../index.js';
 import { stuckRect } from '../../index.js';
+import { coreOf } from '../../store/core.js';
 import { layoutContentPointIn } from '../../view-dom.js';
 import type { LayoutInfo } from '../LayoutContext.js';
+import { useStore } from '../Provider.js';
 import { DragContext } from './DragProvider.js';
 
 /** What a prospective split draws. See `<Container splitPreview>`. */
@@ -56,16 +58,24 @@ const NOTHING: DropPreviewState = {
  */
 export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPreviewState {
   const controller = useContext(DragContext);
+  const store = useStore();
   const dragState = useSyncExternalStore(
     useCallback((cb) => (controller ? controller.subscribe(cb) : () => {}), [controller]),
     useCallback(() => (controller ? controller.state() : null), [controller]),
     useCallback(() => null, []),
   );
-
-  const hover =
-    dragState?.hover?.targetId === parentId && dragState.hover.accepted ? dragState.hover : null;
   // A tear lands at the cursor, free of the layout, so there is no slot to open.
-  if (!hover || !dragState || hover.tear) return NOTHING;
+  const hover = dragState?.hover?.accepted && !dragState.hover.tear ? dragState.hover : null;
+  const role = hover ? roleIn(store, hover, parentId) : undefined;
+  // A store write leaves the hover's trial behind it. Render again so the host
+  // is handed the trial of the tree as it now is.
+  const watching = role !== undefined;
+  useSyncExternalStore(
+    useCallback((cb) => (watching ? store.subscribe(cb) : () => {}), [store, watching]),
+    () => (watching ? coreOf(store).version : 0),
+    () => 0,
+  );
+  if (!hover || !dragState || role === undefined) return NOTHING;
 
   const intent = hover.intent?.kind === 'split' ? hover.intent : null;
   const split: SplitBag | null = intent
@@ -81,6 +91,17 @@ export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPr
   const previewLayout = hover.intent?.kind !== 'stack' && (split === null || laidOut);
   // The cached trial keeps its reader while the plan holds, so the host can tell it is unchanged.
   const outcome = previewLayout ? controller?.previewOutcome : undefined;
+  if (role === 'between') {
+    return outcome
+      ? {
+          ...NOTHING,
+          preview: {
+            screen: { insertId: dragState.draggingId, cursor: dragState.cursor, outcome },
+          },
+        }
+      : NOTHING;
+  }
+  if (role === 'target' && !outcome) return NOTHING;
 
   return {
     preview: previewLayout
@@ -100,6 +121,26 @@ export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPr
     drawSplit: mode === 'none' ? null : split,
     laidOut,
   };
+}
+
+/**
+ * Where `parentId` sits on a hover's destination side: the hovered container;
+ * the target of a split onto a child of a container nested inside it; or one
+ * of the containers between the two. Undefined anywhere else.
+ */
+function roleIn(
+  store: Store,
+  hover: NonNullable<DragState['hover']>,
+  parentId: NodeId,
+): 'hovered' | 'target' | 'between' | undefined {
+  if (hover.targetId === parentId) return 'hovered';
+  if (hover.intent?.kind !== 'split') return undefined;
+  const targetId = store.getNodeTruth(hover.intent.ontoId as NodeId)?.membership?.parentId;
+  for (let id = targetId; id !== undefined && id !== hover.targetId; ) {
+    if (id === parentId) return id === targetId ? 'target' : 'between';
+    id = store.getNodeTruth(id)?.membership?.parentId;
+  }
+  return undefined;
 }
 
 /** The pane whose layer the split shade shares. */

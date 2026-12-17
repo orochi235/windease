@@ -129,6 +129,8 @@ export function wire(s: HostState): void {
   };
 
   const changed = (change: StoreChange) => {
+    // Any write leaves a trial's outcome behind the store, wherever it lands.
+    if (s.preview?.outcome && change.name !== 'throttle.published') invalidate(s);
     switch (change.name) {
       case 'throttle.published': {
         // A truth event may have invalidated a layout that was read again while
