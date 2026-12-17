@@ -12,6 +12,8 @@ section below.
   parent membership. Reentrant updates honor pending publication deadlines.
 - Tilted layouts preserve floating grab points and keep frozen grid tracks
   spaced at each depth.
+- Grid fit sizes cells using the packed rows. Compact grids can accept a pane
+  beside a span that was already unplaced.
 - Hidden and duplicate renderers no longer replace the active view's focus
   geometry or leave stale placement exclusions. New shadow scrollers refresh
   that geometry.

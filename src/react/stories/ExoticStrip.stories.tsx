@@ -50,6 +50,7 @@ function Pane({ node }: { node: Node }) {
         className={className}
         data-testid={testId}
         aria-label={titleOf(node)}
+        title={node.kind === 'pinned-tab' ? titleOf(node) : undefined}
         data-firefox-tab={node.id}
         role="tab"
         tabIndex={tabs.selected === node.id ? 0 : -1}
@@ -136,6 +137,16 @@ function PresetView({ preset }: { preset: Preset }) {
         ([, node]) => node.className === 'ff-initial',
       )?.[0],
   );
+  const activeTab = useSyncExternalStore(
+    (cb) => store.subscribe(cb),
+    () => {
+      if (selected === undefined || !zoomed) return selected;
+      const target = store.getNode(asNodeId(zoomed));
+      if (!target?.container) return zoomed;
+      const tabs = store.getChildren(target.id).filter((tab) => tab.lifecycle.state === 'visible');
+      return tabs.find(({ id }) => id === selected)?.id ?? tabs[0]?.id;
+    },
+  );
   const navigate = (id: string, event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const tabs = [
@@ -158,9 +169,12 @@ function PresetView({ preset }: { preset: Preset }) {
     if (!button || !nextId) return;
     event.preventDefault();
     select(nextId);
-    button.focus();
+    button.focus({ preventScroll: true });
+    if (!button.closest('[data-node="firefox-pinned"]')) {
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
   };
-  const tabs = selected === undefined ? null : { selected: zoomed || selected, select, navigate };
+  const tabs = selected === undefined ? null : { selected: activeTab, select, navigate };
   return (
     <Provider store={store}>
       <PresetStyle preset={preset} />
