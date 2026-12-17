@@ -95,7 +95,7 @@ export function requestedArea(
     clipCells && colLimit !== undefined && rowCap !== undefined ? colLimit * rowCap : Infinity;
   const claimed =
     clipCells === true && colLimit !== undefined && rowCap !== undefined
-      ? ([] as ReservedCell[])
+      ? { spans: [] as ReservedCell[], units: new Map<number, Set<number>>() }
       : undefined;
   for (const item of items) {
     const span = placementOf(item).span;
@@ -109,15 +109,37 @@ export function requestedArea(
     const cols = wholeSpan(span?.cols, width, item.id, 'cols');
     const rows = wholeSpan(span?.rows, height, item.id, 'rows');
     if (claimed && at) {
-      const overlaps = claimed.some(
+      const right = at.col + cols;
+      const bottom = at.row + rows;
+      const spansOverlap = claimed.spans.some(
         (cell) =>
           at.col < cell.col + cell.cols &&
-          cell.col < at.col + cols &&
+          cell.col < right &&
           at.row < cell.row + cell.rows &&
-          cell.row < at.row + rows,
+          cell.row < bottom,
       );
-      if (overlaps) continue;
-      claimed.push({ ...at, cols, rows });
+      if (spansOverlap) continue;
+      if (cols === 1 && rows === 1) {
+        const row = claimed.units.get(at.row) ?? new Set<number>();
+        if (row.has(at.col)) continue;
+        row.add(at.col);
+        claimed.units.set(at.row, row);
+      } else {
+        // Visit only previously claimed units, however tall or wide this span is.
+        let unitsOverlap = false;
+        for (const [y, row] of claimed.units) {
+          if (y < at.row || y >= bottom) continue;
+          for (const x of row) {
+            if (x >= at.col && x < right) {
+              unitsOverlap = true;
+              break;
+            }
+          }
+          if (unitsOverlap) break;
+        }
+        if (unitsOverlap) continue;
+        claimed.spans.push({ ...at, cols, rows });
+      }
     }
     sum += cols * rows;
     if (sum > capacity) return sum;

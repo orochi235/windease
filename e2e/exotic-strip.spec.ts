@@ -86,6 +86,7 @@ test.describe('blender layout workspace', () => {
   }) => {
     await openPreset(page, 'blender-layout-workspace');
     const at = await dragSeam(page, 'resize-y-bl-main', 70, 'y', false);
+    await expect.poll(async () => (await boxOf(pane(page, 'bl-timeline'))).h).toBeCloseTo(26);
     await page.mouse.move(at.x, at.y + 40, { steps: 5 });
     await expect(pane(page, 'bl-timeline')).toHaveAttribute('data-bury-armed', 'true');
     await page.mouse.move(at.x, at.y + 10, { steps: 3 });
@@ -422,13 +423,14 @@ test.describe('firefox pinned tabs', () => {
   test('a zoomed pinned strip still has one selectable and tabbable tab', async ({ page }) => {
     await openPreset(page, 'firefox-100-tabs');
     await page.getByTestId('xs-zoom').selectOption('firefox-pinned');
-    const pinned = page.getByRole('tab', { name: 'Pinned 2' });
+    const strip = page.getByRole('tablist', { name: 'Firefox tabs' });
+    const pinned = strip.getByRole('tab', { name: 'Pinned 2' });
     await expect(pinned).toHaveAttribute('title', 'Pinned 2');
-    await expect(page.getByRole('tab', { selected: true })).toHaveCount(1);
+    await expect(strip.getByRole('tab', { selected: true })).toHaveCount(1);
     await pinned.click();
     await expect(pinned).toHaveAttribute('aria-selected', 'true');
     await expect(pinned).toHaveAttribute('tabindex', '0');
-    await expect(page.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
+    await expect(strip.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
   });
 
   test('an ordinary tab cannot take a pinned position', async ({ page }) => {
