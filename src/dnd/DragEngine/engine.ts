@@ -411,7 +411,7 @@ export class DragEngine {
     if (hit) {
       const target = this.dropTargets.get(hit.id);
       const resolver = target?.getDropIntent ?? target?.getInsertionIndex;
-      const candidate = candidateFor(this.world, source, hit, target, cursor);
+      const candidate = candidateFor(this.world, source, hit, target, cursor, current);
       if (current()) {
         this.offeredTarget = target;
         this.offeredResolver = resolver;

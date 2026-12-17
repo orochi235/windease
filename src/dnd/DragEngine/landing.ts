@@ -1,10 +1,8 @@
 import type { NodeId } from '../../node.js';
-import { runTrial } from '../../store/trial.js';
+import type { TrialOutcome } from '../../store/trial.js';
 import { trace } from '../../trace.js';
 import { orderIndexOfSeam } from '../seamIndex.js';
-import { applyWorldOf } from './accept/check.js';
-import { applyDrop } from './commit/apply.js';
-import { planDrop } from './commit/plan.js';
+import { acceptTrialOf } from './accept/trial.js';
 import type { DropWorld } from './types.js';
 
 /**
@@ -49,29 +47,32 @@ export function landingPreviewFor(
   };
 }
 
-/** `targetId`'s `childOrder` once the insert at `seam` commits, from a trial of it. */
+/**
+ * `targetId`'s `childOrder` once the insert at `seam` commits, read from the
+ * accept check's trial of the same drop, which that check then reuses. A drop
+ * the checks refuse leaves the tree as it was and lands nowhere, so it keeps
+ * the seam it asked for.
+ */
 function landedOrder(
   world: DropWorld,
   dragging: NodeId,
   targetId: NodeId,
   seam: number | undefined,
 ): readonly NodeId[] | undefined {
-  const plan = planDrop(world, dragging, {
-    targetId,
-    ...(seam !== undefined ? { asked: seam } : {}),
-  });
-  if (plan?.kind !== 'insert') return undefined;
-  // The order is the same whatever the policies answer, so this trial asks none.
-  const run = () =>
-    runTrial(world.store, () => applyDrop(applyWorldOf(world), plan, { admits: () => true }));
+  const drop = { targetId, ...(seam !== undefined ? { asked: seam } : {}) };
   try {
-    const { outcome } = world.trials?.reuseOrRun(plan, 'landing', run) ?? { outcome: run() };
-    if (!outcome.ok || !outcome.result) return undefined;
-    return outcome.reader.getNode(targetId)?.container?.childOrder;
+    const outcome = acceptTrialOf(world, dragging, drop);
+    if (outcome?.ok && outcome.result) return orderIn(outcome, targetId);
+    trace('dnd', `hover ${targetId}: refused, keeps seam ${seam ?? 'append'}`);
+    return undefined;
   } catch (error) {
     trace('dnd', `hover ${targetId}: landing trial failed: ${error}`);
     return undefined;
   }
+}
+
+function orderIn(outcome: TrialOutcome<boolean>, targetId: NodeId): readonly NodeId[] | undefined {
+  return outcome.reader.getNode(targetId)?.container?.childOrder;
 }
 
 /**

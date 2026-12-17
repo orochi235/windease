@@ -80,6 +80,19 @@ export function hoverOutcome(
   }
 }
 
+/**
+ * @internal The trial `checkAccept` runs for `drop`, run now or reused while
+ * its plan holds, so a caller reading the tree it leaves shares one trial
+ * with the accept check that follows.
+ */
+export function acceptTrialOf(
+  world: DropWorld,
+  draggingId: NodeId,
+  drop: DropCandidate,
+): TrialOutcome<boolean> | undefined {
+  return trialFor(world, draggingId, drop)?.outcome;
+}
+
 /** Where `drop` lands and its trial, reused from `world.trials` while its plan holds. */
 function trialFor(
   world: DropWorld,

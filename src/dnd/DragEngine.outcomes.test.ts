@@ -1,4 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+const trialRuns = vi.hoisted(() => ({ count: 0 }));
+vi.mock('../store/trial.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../store/trial.js')>();
+  return {
+    ...actual,
+    runTrial: ((...args: Parameters<typeof actual.runTrial>) => {
+      trialRuns.count += 1;
+      return actual.runTrial(...args);
+    }) as typeof actual.runTrial,
+  };
+});
+
 import { asNodeId, createNode, type LayoutStrategy, Store } from '../index.js';
 import { DropTrials } from './DragEngine/accept/outcomes.js';
 import { checkAccept } from './DragEngine/accept/trial.js';
@@ -61,6 +74,33 @@ describe('trial outcomes', () => {
     expect(after).toBeGreaterThan(0);
     engine.updateHoverByPoint(60, 50);
     expect(trials()).toBe(after);
+  });
+
+  it.each([
+    ['accepted', true, 1],
+    ['refused', false, 1],
+  ])('tries a %s insert once for its landing and its verdict', (_, accepts, expected) => {
+    const store = new Store();
+    for (const id of ['z1', 'z2']) {
+      store.registerNode(
+        createNode({ kind: 'zone', id: asNodeId(id), container: { strategyId: 's', config: {} } }),
+      );
+    }
+    store.registerNode(createNode({ kind: 'panel', id: asNodeId('p'), parentId: asNodeId('z1') }));
+    store.showNode(asNodeId('p'));
+    const strategy: LayoutStrategy<unknown, string, unknown> = {
+      name: 's',
+      canAccept: () => accepts,
+      layout: () => ({ placements: new Map(), affordances: [] }),
+    };
+    const engine = new DragEngine(store, { getStrategy: () => strategy });
+    engine.addDropTarget(asNodeId('z2'), { bounds: () => BOUNDS, getInsertionIndex: () => 0 });
+    engine.tryBegin(asNodeId('p'));
+    trialRuns.count = 0;
+    engine.updateHoverByPoint(50, 50);
+    expect(trialRuns.count).toBe(expected);
+    engine.updateHoverByPoint(60, 50);
+    expect(trialRuns.count).toBe(expected);
   });
 
   it('runs a fresh trial once the store changes', () => {

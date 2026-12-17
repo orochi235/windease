@@ -186,13 +186,16 @@ export function hitTargetAt(
 
 /** Where a drop on `hit` at `point` would land: a tear, or the intent and
  *  seam `target` (the hit's registration, read before any auto-scroll)
- *  reports, the seam moved past any pinned children. */
+ *  reports, the seam moved past any pinned children. `live` says whether the
+ *  gesture asking is still current once the target has answered; a stale one
+ *  is not tried. */
 export function candidateFor(
   world: DropWorld,
   draggingId: NodeId | undefined,
   hit: Hit,
   target: DropTarget | undefined,
   point: Point,
+  live: () => boolean = () => true,
 ): DropCandidate {
   const resolved = hit.resolution ? hit.resolution.intent : target?.getDropIntent?.(point);
   if (resolved?.kind !== 'reject' && tearStrategyFor(world, draggingId, hit.id)) {
@@ -214,7 +217,7 @@ export function candidateFor(
         ? intent.index
         : undefined;
   const landing =
-    intent === undefined || intent.kind === 'insert'
+    (intent === undefined || intent.kind === 'insert') && live()
       ? landingPreviewFor(world, draggingId, hit.id, asked)
       : {};
   const candidate: DropCandidate = { targetId: hit.id, ...landing };
