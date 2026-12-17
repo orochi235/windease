@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.gesture-binding` (9 files, 1280 lines)
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.14. `skulkr scour report react.gesture-binding` rewrites this file from the ledger.
+Stopped: D217 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.16. `skulkr scour report react.gesture-binding` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -58,6 +58,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  41 | codex  |        7 |   3 |      208 | 125 |  42 |      389.5 |  181.5 |    34.5% | $0.57 |    $0.12 |     2.5 |
 |  42 | codex  |        8 |   5 |      213 | 129 |  42 |      406.4 |  193.4 |    34.9% | $0.71 |    $0.12 |     3.5 |
 |  43 | codex  |       11 |   3 |      216 | 129 |  44 |      400.7 |  184.7 |    33.9% | $0.69 |    $0.12 |     4.3 |
+|  44 | codex  |        7 |   7 |      223 | 136 |  44 |      428.4 |  205.4 |    35.1% | $0.66 |    $0.12 |     3.2 |
+|  45 | codex  |        7 |   4 |      227 | 137 |  47 |      422.2 |  195.2 |    34.7% | $0.69 |    $0.12 |     4.0 |
+|  46 | codex  |        6 |   3 |      230 | 138 |  48 |      424.1 |  194.1 |    34.4% | $0.78 |    $0.12 |     4.4 |
+|  47 | codex  |        8 |   4 |      234 | 142 |  45 |      453.3 |  219.3 |    34.8% | $0.78 |    $0.12 |     4.2 |
+|  48 | codex  |        8 |   3 |      237 | 144 |  45 |      462.6 |  225.6 |    34.6% | $0.61 |    $0.12 |     2.9 |
 
 ## Estimates
 
@@ -66,7 +71,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        43 |      216 |       43.0 |  184.7 |    33.9% |       – |
+| codex       | Chao2     |         5 |       21 |       63.0 |   42.0 |    40.3% |       – |
+| all sources | Chao2     |        48 |      237 |       48.0 |  225.6 |    34.6% |       – |
 
 ## Defects
 
@@ -290,3 +296,24 @@ Each source's column counts the occasions that found the defect.
 | D214 | A pane with no layout box can still hold the roving tab stop                                                                                   | src/react/focus/domFocusAdapter.ts:96 (isVisibleFocusTarget)          |    43 |     1 | medium   |
 | D215 | Fixed placement frames pick up scroll offsets from ancestors they do not scroll with                                                           | src/react/focus/placement-scroll.ts:4 (placementScroll)               |    43 |     1 | low      |
 | D216 | Unmounting a second flow renderer erases the reorder policy of the renderer that survives                                                      | src/react/focus/useGeometrySource.ts:89 (createRegistry)              |    43 |     1 | low      |
+| D217 | Revealing a pane with no focusable descendants leaves a focus retry installed                                                                  | src/react/RevealHandle.tsx:125 (revealAndFocus)                       |    44 |     5 | medium   |
+| D218 | A close control can raise a replacement window that its listener created                                                                       | src/react/affordances.tsx:348 (dispatchAtTrack)                       |    44 |     1 | low      |
+| D219 | Flow panes placed through an open shadow root disappear from keyboard navigation                                                               | src/react/focus/useFlowGeometry.ts:96 (useFlowGeometry)               |    44 |     4 | medium   |
+| D220 | Changing workspace padding can leave the zoomed root too small                                                                                 | src/react/Workspace.tsx:574 (Workspace)                               |    44 |     1 | low      |
+| D221 | A visibility change in an intermediate shadow root does not trigger a tab stop recompute, so the layout's tab stop can be stranded             | src/react/focus/FocusProvider.tsx:135 (observeScope)                  |    44 |     1 | medium   |
+| D222 | Workspace's custom seam dispatcher drops the completion callback                                                                               | src/react/Workspace.tsx:583 (Workspace dispatch)                      |    44 |     3 | medium   |
+| D223 | Keyboard reveal misses a delayed presentation in a sibling shadow root                                                                         | src/react/RevealHandle.tsx:174 (revealAndFocus)                       |    44 |     3 | medium   |
+| D224 | Switching a container to flow while a custom seam is held leaves the container marked as resizing                                              | src/react/affordances.tsx:265 (AffordanceLayer)                       |    45 |     1 | medium   |
+| D225 | A custom seam held across a container replacement writes its resize to the replacement container                                               | src/react/affordances.tsx:334 (AffordanceLayer)                       |    45 |     1 | medium   |
+| D226 | With a modal dialog open, keyboard navigation can select a pane outside it that the browser cannot focus                                       | src/react/focus/domFocusAdapter.ts:96 (isVisibleFocusTarget)          |    45 |     4 | medium   |
+| D227 | On a throttled move, placement status changes before the matching layout is published                                                          | src/react/focus/useGeometrySource.ts:163 (isPlaced)                   |    45 |     1 | low      |
+| D228 | A custom resize gesture held across a store swap writes its resize to the replacement store                                                    | src/react/affordances.tsx:186 (CustomAffordance)                      |    46 |     1 | medium   |
+| D229 | Replacing a window during a click sends the close request to the replacement window                                                            | src/react/affordances.tsx:497 (ClickAffordance)                       |    46 |     2 | medium   |
+| D230 | Re-slotting a workspace root leaves its seam's scroll listener on the old scroller, so the seam goes stale                                     | src/react/Workspace.tsx:550 (Workspace)                               |    46 |     1 | low      |
+| D231 | Workspace zoom applies a workspace-sized frame in the root's zoomed CSS pixels, so a scaled zoomed root gets the wrong size                    | src/react/Workspace.tsx:716 (WorkspaceRoot)                           |    47 |     1 | medium   |
+| D232 | A responsive visibility change is not followed by a tab stop recompute, so the layout can be left with no Tab entry                            | src/react/focus/FocusProvider.tsx:353 (recompute)                     |    47 |     1 | medium   |
+| D233 | Placed geometry subtracts scroll offsets for a slot held by a CSS sticky frame, so its placement is offset                                     | src/react/focus/placement-scroll.ts:26 (placementScroll)              |    47 |     1 | low      |
+| D234 | A custom handle hidden by Suspense can keep dispatching after its binding is hidden                                                            | src/react/affordances.tsx:178 (CustomAffordance)                      |    47 |     1 | low      |
+| D235 | The default gutter's hit area grabs presses outside its documented hit width                                                                   | src/react/affordance-hit.ts:99 (hitArea)                              |    48 |     1 | low      |
+| D236 | A change to workspace overflow is not remeasured, so a seam stays clickable over content that is now clipped                                   | src/react/Workspace.tsx:554 (Workspace measurement effect)            |    48 |     1 | medium   |
+| D237 | A focused flow pane that shrinks to zero size keeps the only pane tab stop                                                                     | src/react/focus/FocusProvider.tsx:357 (FocusProvider recompute)       |    48 |     1 | medium   |
