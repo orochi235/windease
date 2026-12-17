@@ -229,7 +229,6 @@ export type {
   AffordanceBury,
   AffordanceReveal,
   BuiltinAffordanceKind,
-  DropPreview,
   FloatHook,
   HiddenItem,
   ItemId,

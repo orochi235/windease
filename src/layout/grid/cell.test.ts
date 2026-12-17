@@ -179,17 +179,6 @@ describe('grid cell drop policy', () => {
     ).toBeUndefined();
     const cell = gridStrategy.cellAt?.({ ...input, options: drop });
     expect(cell).toEqual({ col: 1, row: 0, priority: 4 });
-    const preview = gridStrategy.getDropPreview?.({
-      items: [occupant],
-      container,
-      options: drop,
-      insertId: moved.id,
-      insertIndex: undefined,
-      insertItem: moved,
-      reorder: true,
-      cursor: input.point,
-      cell: cell!,
-    });
     const committed = gridStrategy.layout({
       items: [occupant, { ...moved, placement: { ...moved.placement, cell: cell! } }],
       container,
@@ -198,7 +187,6 @@ describe('grid cell drop policy', () => {
     });
     expect(committed.placements.get('moved')).toMatchObject({ x: 100, y: 0 });
     expect(committed.placements.get('occupant')).toMatchObject({ x: 0, y: 100 });
-    expect(preview?.placements).toEqual(committed.placements);
   });
 
   it('displaces the occupied visual row when two occupants share a stored row', () => {
@@ -223,16 +211,6 @@ describe('grid cell drop policy', () => {
       sourceId: source.id,
     });
     expect(cell).toMatchObject({ col: 0, row: 0, before: 'second' });
-    const preview = gridStrategy.getDropPreview?.({
-      items,
-      container,
-      options,
-      insertItem: source,
-      insertId: source.id,
-      insertIndex: undefined,
-      cursor: point,
-      cell: cell!,
-    });
     const actual = gridStrategy.layout({
       items: [...items, { ...source, placement: { cell: cell! } }],
       container,
@@ -242,7 +220,6 @@ describe('grid cell drop policy', () => {
     expect(actual.placements.get('first')?.y).toBe(0);
     expect(actual.placements.get('drop')?.y).toBe(100);
     expect(actual.placements.get('second')?.y).toBe(200);
-    expect(preview?.placements).toEqual(actual.placements);
   });
 
   it.each([{ cols: 3 }, { rows: 3 }])(
@@ -543,36 +520,6 @@ describe('gridStrategy — placement.cell', () => {
       expect(result.placements.get('arrival')?.x).toBe(0);
       expect(result.placements.get('incumbent')?.x).toBe(100);
     });
-
-    it('clears a flow reorder cell supplied through legacy metadata', () => {
-      const items: LayoutItem[] = [{ id: 'a', placement: { cell: { col: 0, row: 0 } } }, flow('b')];
-      const result = gridStrategy.getDropPreview?.({
-        items,
-        container: { w: 200, h: 100 },
-        options: { cols: 2 },
-        insertId: 'a',
-        insertIndex: 1,
-        cursor: { x: 130, y: 10 },
-      });
-      expect(result?.placements.get('a')?.x).toBe(100);
-      expect(result?.placements.get('b')?.x).toBe(0);
-    });
-
-    it('previews a celled item reordered in its own grid as flow at the index', () => {
-      const items = [at('a', { col: 3, row: 0 }), flow('b'), flow('c')];
-      const p = gridStrategy.getDropPreview?.({
-        items,
-        container: { w: 400, h: 100 },
-        options: { cols: 4 },
-        insertId: 'a',
-        insertIndex: 1,
-        cursor: { x: 0, y: 0 },
-      });
-      expect(p?.accepted).toBe(true);
-      // b, a, c flow into columns 0, 1, 2.
-      expect(p?.placements.get('a')).toMatchObject({ x: 100, y: 0 });
-      expect(p?.placements.get('c')).toMatchObject({ x: 200, y: 0 });
-    });
   });
 
   it('canAccept over 10k celled children stays O(items)', () => {
@@ -690,6 +637,64 @@ describe('placement.cell under a ContainerHost drop preview', () => {
     expect(preview.isPreview).toBe(true);
     expect(preview.placements.get(asNodeId('c'))).toMatchObject({ x: 0, y: 0 });
     expect(preview.placements.get(asNodeId('a'))).toMatchObject({ x: 300, y: 100 });
+  });
+
+  /** The host's preview of reordering `insertId` to `insertIndex` among celled or flowing children. */
+  function reorderPreview(
+    cols: number,
+    viewport: { w: number; h: number },
+    children: [string, { col: number; row: number }?][],
+    insertId: string,
+    insertIndex: number,
+  ) {
+    const s = new Store();
+    const z = asNodeId('z');
+    s.registerNode(
+      createNode({ kind: 'zone', container: { strategyId: 'grid', config: { cols } }, id: z }),
+    );
+    for (const [id, cell] of children) {
+      s.registerNode(
+        createNode({
+          kind: 'panel',
+          id: asNodeId(id),
+          parentId: z,
+          ...(cell ? { placement: { cell } } : {}),
+        }),
+      );
+      s.showNode(asNodeId(id));
+    }
+    const registry = new Map([['grid', gridStrategy as never]]);
+    const host = new ContainerHost(s, z, registry);
+    host.setViewport(viewport);
+    const request = { insertId, insertIndex, cursor: { x: 0, y: 0 } };
+    host.setPreview(withDropOutcome(s, z, request, registry));
+    return host.layout();
+  }
+
+  it('clears the cell of a celled child reordered among flowing ones', () => {
+    const preview = reorderPreview(
+      2,
+      { w: 200, h: 100 },
+      [['a', { col: 0, row: 0 }], ['b']],
+      'a',
+      1,
+    );
+    expect(preview.placements.get(asNodeId('a'))?.x).toBe(100);
+    expect(preview.placements.get(asNodeId('b'))?.x).toBe(0);
+  });
+
+  it('flows a celled child reordered in its own grid at the index', () => {
+    const preview = reorderPreview(
+      4,
+      { w: 400, h: 100 },
+      [['a', { col: 3, row: 0 }], ['b'], ['c']],
+      'a',
+      1,
+    );
+    expect(preview.isPreview).toBe(true);
+    // b, a, c flow into columns 0, 1, 2.
+    expect(preview.placements.get(asNodeId('a'))).toMatchObject({ x: 100, y: 0 });
+    expect(preview.placements.get(asNodeId('c'))).toMatchObject({ x: 200, y: 0 });
   });
 });
 

@@ -347,8 +347,7 @@ export interface Affordance<TMeta = unknown> {
  *
  * For a reorder preview, the host passes `layout()` the children already in
  * the prospective order. Direct callers of `layout()` must also splice the
- * reorder into `items` before passing the preview. `getDropPreview()`
- * takes the current children and computes the prospective order.
+ * reorder into `items` before passing the preview.
  */
 export interface LayoutPreview {
   insertId: string;
@@ -453,16 +452,6 @@ export interface LayoutResult<TId extends string = string, TMeta = unknown> {
    */
   isPreview?: boolean;
 }
-
-/**
- * What `getDropPreview` answers: the preview's placements, whether the drop
- * would be taken, and whichever of `layout`'s other outputs the strategy has,
- * affordances included: a host shows them during the drag as it would `layout`'s.
- */
-export type DropPreview<TId extends string = string, TMeta = unknown> = Pick<
-  LayoutResult<TId, TMeta>,
-  'placements' | 'unplaced' | 'overflow' | 'channels' | 'channelRects' | 'sticky'
-> & { accepted: boolean; affordances?: Affordance<TMeta>[] };
 
 /**
  * A gesture on an affordance, fed back to the strategy through `reduce` and
@@ -708,33 +697,6 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     /** The container's persisted state, or its strategy's initial state. */
     state?: TState | undefined;
   }): LayoutCell | null | undefined;
-  /**
-   * Optional fast-path preview. When defined and returns non-null, the host
-   * uses this instead of calling `.layout({ preview })`. Useful when preview
-   * placements are cheap to compute directly (e.g. grid cells given an index).
-   * Return null to delegate to the canonical `.layout()` path.
-   *
-   * `items` are the current children, without the dragged one spliced in.
-   * `state` and `pointer` are what `layout` would be handed; the host always
-   * passes `state`. The optional result fields carry through to the host as
-   * `layout`'s do, so a wrapping strategy's preview keeps its deformation.
-   */
-  getDropPreview?(input: {
-    items: LayoutItem[];
-    /** Hidden children in child order, with slots indexed against `items`
-     * before the candidate is inserted. Absent when none are hidden. */
-    hidden?: HiddenItem[];
-    container: Size;
-    options: Record<string, unknown>;
-    insertId: TId;
-    insertIndex: number | undefined;
-    insertItem?: LayoutItem;
-    reorder?: boolean;
-    cursor: { x: number; y: number };
-    cell?: LayoutCell;
-    state?: TState | undefined;
-    pointer?: { x: number; y: number };
-  }): DropPreview<TId, TMeta> | null;
   /**
    * Present on a strategy that places children free of any tiling — floating,
    * desktop. A stack's `tear: 'float'` looks for it on an ancestor, and

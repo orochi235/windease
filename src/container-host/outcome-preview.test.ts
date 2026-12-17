@@ -4,7 +4,6 @@ import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
 import type { DropPlan } from '../dnd/DragEngine/commit/plan.js';
 import { asNodeId, createNode, type Node, Store, stackStrategy, stripStrategy } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
-import { withPreviewItem } from '../layout/preview-items.js';
 import { outcomeTree, publishedTree } from '../layout-tree.js';
 import type { LayoutPreview, LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
@@ -252,25 +251,6 @@ describe('previewLayout', () => {
   });
 });
 
-/** A stack whose fast hook lays out the spliced items with the options it is handed. */
-const fastStack: LayoutStrategy<unknown, string, unknown> = {
-  ...(stackStrategy as LayoutStrategy<unknown, string, unknown>),
-  getDropPreview({ items, container, options, state, insertId, insertIndex, insertItem }) {
-    const spliced = withPreviewItem(items, {
-      insertId,
-      ...(insertIndex !== undefined ? { insertIndex } : {}),
-      ...(insertItem ? { insertItem } : {}),
-    });
-    const { placements } = stackStrategy.layout({
-      items: spliced,
-      container,
-      options,
-      state: state as void,
-    });
-    return { placements, affordances: [], accepted: true };
-  },
-};
-
 describe('a host previewing a drop from its trial outcome', () => {
   /**
    * The host's layout of `request` with `plan`'s trial attached, and its layout
@@ -342,7 +322,6 @@ describe('a host previewing a drop from its trial outcome', () => {
     container(store, o);
     pane(store, a, z);
     pane(store, p, o);
-    const host = new ContainerHost(store, z, new Map([...registry, ['stack', fastStack]]));
     const plan = {
       kind: 'insert',
       draggingId: p,
@@ -351,7 +330,7 @@ describe('a host previewing a drop from its trial outcome', () => {
       clearCell: false,
     } as const;
     const request = { insertId: p, insertIndex: 1, cursor: { x: 0, y: 0 } };
-    const { preview, after } = await hostPreviewAndCommit(store, plan, request, z, host);
+    const { preview, after } = await hostPreviewAndCommit(store, plan, request, z);
     expect([...after.placements.keys()]).toEqual([p]);
     expect([...preview.placements]).toEqual([...after.placements]);
   });

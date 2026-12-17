@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { createNode } from '../../constructors.js';
+import { layoutOutcome } from '../../container-host/outcome-preview.js';
+import { outcomeTree } from '../../layout-tree.js';
 import type { LayoutItem } from '../../layout-types.js';
+import { asNodeId } from '../../node.js';
+import { Store } from '../../store/index.js';
+import { withDropOutcome } from '../../test-utils/drop-outcome.js';
 import { gridStrategy } from './index.js';
 
 /** A grid of 100x50 cells, 3 across, with a 10px gap and no padding. A grid
@@ -62,16 +68,14 @@ describe('gridStrategy.cellAt', () => {
   });
 
   it('previews the full span of a child from another container', () => {
-    const out = gridStrategy.getDropPreview?.({
-      items: [],
+    const out = gridStrategy.layout({
+      items: [{ id: 'drag', placement: { span: { cols: 2 } } }],
       container: CONTAINER,
       options: OPTIONS,
-      insertId: 'drag',
-      insertIndex: undefined,
-      insertItem: { id: 'drag', placement: { span: { cols: 2 } } },
-      cursor: { x: 20, y: 20 },
+      state: undefined,
+      preview: { insertId: 'drag', cursor: { x: 20, y: 20 }, reorder: false },
     });
-    expect(out?.placements.get('drag')?.w).toBe(210);
+    expect(out.placements.get('drag')?.w).toBe(210);
   });
 
   it('refuses an incoming span that would cross the pixel row cutoff', () => {
@@ -115,7 +119,7 @@ describe('gridStrategy.cellAt', () => {
     expect(hit([])).toEqual({ col: 0, row: 1 });
   });
 
-  it('agrees on a cell move when an unrelated overlapping pane is already unplaced', () => {
+  it('previews a cell move when an unrelated overlapping pane is already unplaced', () => {
     const items: LayoutItem[] = [
       { id: 'a', placement: { cell: { col: 0, row: 0 }, span: { cols: 2 } } },
       { id: 'b', placement: { cell: { col: 1, row: 0 }, span: { cols: 2 } } },
@@ -129,19 +133,10 @@ describe('gridStrategy.cellAt', () => {
       cursor: { x: 350, y: 40 },
       cell: { col: 3, row: 0 },
     };
-    const fast = gridStrategy.getDropPreview?.({
-      items,
-      container,
-      options,
-      insertIndex: undefined,
-      ...preview,
-    });
     const normal = gridStrategy.layout({ items, container, options, state: undefined, preview });
-    expect(fast?.accepted).toBe(true);
     expect(normal.isPreview).toBe(true);
-    expect(fast?.placements).toEqual(normal.placements);
-    expect(fast?.placements.get('c')).toMatchObject({ x: 300 });
-    expect(fast?.unplaced).toEqual(['b']);
+    expect(normal.placements.get('c')).toMatchObject({ x: 300 });
+    expect(normal.unplaced).toEqual(['b']);
   });
 
   it('refuses a fragmented incoming preview even when its area would fit', () => {
@@ -157,12 +152,15 @@ describe('gridStrategy.cellAt', () => {
       insertItem: { id: 'incoming', placement: { span: { cols: 2, rows: 2 } } },
       cursor: { x: 50, y: 50 },
     };
-    const fast = gridStrategy.getDropPreview?.({ items, container, options, ...preview });
-    const normal = gridStrategy.layout({ items, container, options, state: undefined, preview });
-    expect(fast?.accepted).toBe(false);
+    const normal = gridStrategy.layout({
+      items: [...items, preview.insertItem],
+      container,
+      options,
+      state: undefined,
+      preview,
+    });
     expect(normal.isPreview).toBe(false);
-    expect(fast?.placements).toEqual(normal.placements);
-    expect(fast?.placements.has('incoming')).toBe(false);
+    expect(normal.placements.has('incoming')).toBe(false);
   });
 
   it('refuses a cell when the incoming pane’s height floor culls its row', () => {
@@ -178,23 +176,38 @@ describe('gridStrategy.cellAt', () => {
   });
 
   it('keeps a same-grid cell preview in the child order used by the commit', () => {
-    const items: LayoutItem[] = [
-      { id: 'a', placement: { cell: { col: 0, row: 0 }, span: { cols: 2 } } },
-      { id: 'b', placement: { cell: { col: 1, row: 0 }, span: { cols: 2 } } },
-    ];
-    const opts = { cols: 3 };
-    const out = gridStrategy.getDropPreview?.({
-      items,
-      container: { w: 300, h: 100 },
-      options: opts,
+    const store = new Store();
+    const z = asNodeId('z');
+    store.registerNode(
+      createNode({ id: z, container: { strategyId: 'grid', config: { cols: 3 } } }),
+    );
+    for (const [id, col] of [
+      ['a', 0],
+      ['b', 1],
+    ] as const) {
+      store.registerNode(
+        createNode({
+          id: asNodeId(id),
+          parentId: z,
+          placement: { cell: { col, row: 0 }, span: { cols: 2 } },
+        }),
+      );
+      store.showNode(asNodeId(id));
+    }
+    const registry = new Map([['grid', gridStrategy as never]]);
+    const request = {
       insertId: 'a',
       insertIndex: 2,
       cursor: { x: 250, y: 30 },
       cell: { col: 2, row: 0 },
+    };
+    const { outcome } = withDropOutcome(store, z, request, registry);
+    const out = layoutOutcome(outcomeTree(store, outcome!.reader), z, {
+      viewport: { w: 300, h: 100 },
+      registry,
     });
-    expect(out?.accepted).toBe(true);
-    expect(out?.placements.get('a')).toMatchObject({ x: 200, w: 100 });
-    expect(out?.unplaced).toEqual(['b']);
+    expect(out.placements.get(asNodeId('a'))).toMatchObject({ x: 200, w: 100 });
+    expect(out.unplaced).toEqual(['b']);
   });
 
   it('counts a gap as the cell before it', () => {

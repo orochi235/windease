@@ -276,7 +276,6 @@ function probe() {
     canAccept: log('canAccept', false),
     navigate: log('navigate', 'n1'),
     cellAt: log('cellAt', { col: 7, row: 7 }),
-    getDropPreview: log('getDropPreview', null),
   };
   return { strategy, calls };
 }
@@ -305,8 +304,7 @@ describe('every wrapper forwards every hook its inner strategy has', () => {
   for (const [name, wrap, withheld] of wrappers) {
     it(name, () => {
       const strategy = wrap(probe().strategy);
-      const hooks = [...FORWARDED_HOOKS, 'getDropPreview'] as const;
-      const missing = hooks.filter((h) => !withheld.includes(h as ForwardedHook) && !strategy[h]);
+      const missing = FORWARDED_HOOKS.filter((h) => !withheld.includes(h) && !strategy[h]);
       expect(missing).toEqual([]);
     });
   }
@@ -452,17 +450,15 @@ describe('forwarding preserves effects and geometry in the inner frame', () => {
     expect(
       strategy.canAccept?.([...items, { id: 'otherTile' }], options, { sourceId: 'otherTile' }),
     ).toBe(false);
-    const preview = strategy.getDropPreview?.({
-      items,
+    const preview = strategy.layout({
+      items: [...items, float],
       container: viewport,
       options,
-      insertId: float.id,
-      insertIndex: undefined,
-      insertItem: float,
-      cursor: { x: 100, y: 50 },
+      state: strategy.initialState([...items, float], options),
+      preview: { insertId: float.id, cursor: { x: 100, y: 50 }, reorder: false },
     });
-    expect(preview?.accepted).toBe(true);
-    expect(preview?.placements.get(float.id)).toMatchObject({ w: 60, h: 40 });
+    expect(preview.isPreview).not.toBe(false);
+    expect(preview.placements.get(float.id)).toMatchObject({ w: 60, h: 40 });
   });
 
   it('leaves a floating arrival’s carried page alone while assigning a tiled arrival', () => {
@@ -496,20 +492,17 @@ describe('forwarding preserves effects and geometry in the inner frame', () => {
     const items = [{ id: 'tile' }];
     const options = { bar: 20, inner: { maxItems: 1 } };
     const state = strategy.initialState(items, options);
-    const result = strategy.getDropPreview?.({
-      items,
+    const result = strategy.layout({
+      items: [...items, { id: 'incoming', placement: { page: 3 } }],
       container: viewport,
       options,
       state,
-      insertId: 'incoming',
-      insertIndex: undefined,
-      insertItem: { id: 'incoming', placement: { page: 3 } },
-      cursor: { x: 60, y: 70 },
+      preview: { insertId: 'incoming', cursor: { x: 60, y: 70 }, reorder: false },
     });
     const incumbent = strategy.layout({ items, container: viewport, options, state });
-    expect(result?.accepted).toBe(false);
-    expect(result?.affordances).toEqual(incumbent.affordances);
-    expect(result?.channels).toEqual(incumbent.channels);
+    expect(result.isPreview).toBe(false);
+    expect(result.affordances).toEqual(incumbent.affordances);
+    expect(result.channels).toEqual(incumbent.channels);
   });
 
   it('takes a paged float’s layout hover point into the same space as its drag', () => {

@@ -38,7 +38,6 @@ import {
 } from './floating.js';
 import {
   forwardInner,
-  forwardPreview,
   type LayoutInput,
   mapLayoutViewport,
   type RunInner,
@@ -1631,11 +1630,6 @@ export function warp<TState, TMeta = unknown>(
         string,
         TMeta
       >,
-    ...(forwardPreview(
-      strategy,
-      compose,
-      (items, options) => strategy.initialState?.(items, options) as TState,
-    ) as Pick<LayoutStrategyHooks<TState, string, TMeta>, 'getDropPreview'>),
   };
 
   if (strategy.initialState) {

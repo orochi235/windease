@@ -1,8 +1,6 @@
 import type {
   Affordance,
-  DropPreview,
   HiddenItem,
-  LayoutCell,
   LayoutEvent,
   LayoutItem,
   LayoutPreview,
@@ -14,9 +12,6 @@ import type {
 import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
-import { trace } from '../trace.js';
-import { placementOf } from './placement-of.js';
-import { withPreviewCell, withPreviewItem } from './preview-items.js';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
 type Point = { x: number; y: number };
@@ -93,8 +88,7 @@ export interface InnerView<TState, TInner> {
 }
 
 /** The hooks `forwardInner` can forward. `layout`, `initialState` and `float` answer
- *  about the wrapper's own output, so each wrapper writes its own; `getDropPreview`
- *  goes through `forwardPreview`, since only the wrapper's layout can reshape it. */
+ *  about the wrapper's own output, so each wrapper writes its own. */
 export const FORWARDED_HOOKS = [
   'reduce',
   'dispatchAffordance',
@@ -378,148 +372,5 @@ export interface LayoutInput<TState> {
   hidden?: HiddenItem[];
 }
 
-/** How a wrapper's layout runs its inner strategy: `inner.layout`, or the
- *  inner preview's fast path when the wrapper is answering `getDropPreview`. */
+/** How a wrapper's layout runs its inner strategy: `inner.layout`. */
 export type RunInner<TInner> = (input: LayoutInput<TInner>) => LayoutResult<string>;
-
-/** Project the hidden slots along the same splice as the visible children. */
-function hiddenAfterSplice(
-  hidden: HiddenItem[],
-  from: number,
-  to: number,
-  visibleCount: number,
-  indexed: boolean,
-): HiddenItem[] {
-  const remaining = visibleCount - Number(from >= 0);
-  return hidden.map((item) => {
-    let before = item.before - Number(from >= 0 && from < item.before);
-    // An interior seam inserts just before its visible anchor. The final
-    // indexed seam inserts just after the final visible child.
-    if (to < before || (indexed && to === before && to === remaining)) before++;
-    return before === item.before ? item : { ...item, before };
-  });
-}
-
-/**
- * `getDropPreview` for a wrapper whose `layout` is `compose` over `inner`, when
- * `inner` has one. The wrapper's own layout runs unchanged; only its call into
- * `inner` takes the inner fast path, so the answer is reshaped exactly as
- * `layout({ preview })` reshapes it. An inner call whose children do not hold
- * the dragged one — a child the wrapper keeps for itself — runs `inner.layout`.
- */
-export function forwardPreview<TState, TInner>(
-  inner: LayoutStrategy<TInner, string, unknown> | undefined,
-  compose: (input: LayoutInput<TState>, run: RunInner<TInner>) => LayoutResult<string>,
-  seed: (items: LayoutItem[], options: Record<string, unknown>) => TState,
-): Partial<Pick<LayoutStrategyHooks<TState, string, unknown>, 'getDropPreview'>> {
-  const fast = inner?.getDropPreview;
-  if (!inner || !fast) return {};
-  return {
-    getDropPreview(input) {
-      const preview: LayoutPreview = {
-        insertId: input.insertId,
-        cursor: input.cursor,
-        ...(input.insertIndex !== undefined ? { insertIndex: input.insertIndex } : {}),
-        ...(input.cell ? { cell: input.cell } : {}),
-        ...(input.insertItem ? { insertItem: input.insertItem } : {}),
-        reorder: input.reorder ?? input.items.some((item) => item.id === input.insertId),
-      };
-      const current = {
-        items: input.items,
-        ...(input.hidden ? { hidden: input.hidden } : {}),
-        container: input.container,
-        state: input.state === undefined ? seed(input.items, input.options) : input.state,
-        options: input.options,
-        ...(input.pointer ? { pointer: input.pointer } : {}),
-      };
-      const order = new Map(current.items.map((item, index) => [item.id, index]));
-      const incumbentIndex = order.get(preview.insertId);
-      const incumbent = incumbentIndex === undefined ? undefined : input.items[incumbentIndex];
-      const originalCell = incumbent && placementOf(incumbent).cell;
-      const hiddenSlots = new Map(input.hidden?.map((item) => [item.id, item.before]));
-      const indexed = input.insertIndex !== undefined;
-      const run: RunInner<TInner> = (local) => {
-        const { preview } = local;
-        const at = preview ? local.items.findIndex((item) => item.id === preview.insertId) : -1;
-        if (!preview || at < 0) return inner.layout(local);
-        const incoming = preview.reorder === false ? local.items[at] : undefined;
-        const items = incoming
-          ? local.items.filter((_, index) => index !== at)
-          : [...local.items].sort(
-              (a, b) => (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size),
-            );
-        if (!incoming && (originalCell || preview.cell)) {
-          // A fast hook receives the incumbent before the reorder.
-          const source = items.findIndex((item) => item.id === preview.insertId);
-          const item = items[source];
-          if (item)
-            items[source] = withPreviewCell(item, (originalCell as LayoutCell | undefined) ?? null);
-        }
-        // The fast hook has incumbent items, while the fallback layout uses
-        // the projected items and their corresponding hidden slots.
-        const shown = new Set(items.map((item) => item.id));
-        const preceding = [0];
-        for (const item of current.items) {
-          preceding.push(preceding.at(-1)! + Number(shown.has(item.id)));
-        }
-        const hidden = local.hidden?.map((item) => ({
-          ...item,
-          before: preceding[hiddenSlots.get(item.id) ?? -1] ?? item.before,
-        }));
-        const answer = fast.call(inner, {
-          items,
-          ...(hidden ? { hidden } : {}),
-          container: local.container,
-          options: local.options,
-          state: local.state,
-          insertId: preview.insertId,
-          insertIndex: indexed ? at : undefined,
-          cursor: preview.cursor,
-          ...(incoming ? { insertItem: incoming } : {}),
-          ...(preview.cell ? { cell: preview.cell } : {}),
-          ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
-          ...(local.pointer ? { pointer: local.pointer } : {}),
-        });
-        if (!answer) return inner.layout(local);
-        const { accepted, affordances = [], ...rest } = answer;
-        return { ...rest, affordances, isPreview: accepted };
-      };
-      const items = withPreviewItem(current.items, preview);
-      const at = items.findIndex((item) => item.id === preview.insertId);
-      const hidden =
-        input.hidden && !preview.cell
-          ? hiddenAfterSplice(input.hidden, incumbentIndex ?? -1, at, current.items.length, indexed)
-          : input.hidden;
-      const draftPreview =
-        preview.cell && incumbent
-          ? { ...preview, originalCell: (originalCell as LayoutCell | undefined) ?? null }
-          : preview;
-      const draft = compose(
-        { ...current, items, ...(hidden ? { hidden } : {}), preview: draftPreview },
-        run,
-      );
-      // When a reordered draft leaves the verdict up to the host, use the
-      // canonical projection and its baseline comparison.
-      if (draft.isPreview === undefined && preview.reorder) return null;
-      const accepted =
-        draft.isPreview ?? (preview.reorder === false && draft.placements.has(preview.insertId));
-      const result =
-        draft.isPreview === false ? compose(current, (input) => inner.layout(input)) : draft;
-      trace(
-        'layout',
-        `preview: ${input.insertId}@${input.insertIndex ?? 'end'} through ${inner.name}`,
-      );
-      const out: DropPreview = {
-        placements: result.placements,
-        affordances: result.affordances,
-        accepted,
-      };
-      if (result.unplaced) out.unplaced = result.unplaced;
-      if (result.overflow) out.overflow = result.overflow;
-      if (result.channels) out.channels = result.channels;
-      if (result.channelRects) out.channelRects = result.channelRects;
-      if (result.sticky) out.sticky = result.sticky;
-      return out;
-    },
-  };
-}

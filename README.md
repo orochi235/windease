@@ -2864,6 +2864,7 @@ tree it left.
 | A preview set by hand on `ContainerHost.setPreview`, `useContainerLayout`'s `preview`, or `runStrategyForContainer` projecting the drop over the store | It runs a trial of the drop it names and lays out the tree that leaves, as a drag's preview does. Accept policies are not asked; a drop the store refuses lays out the children as they are |
 | `runStrategyForContainer`'s split strategy argument | Removed. Pass a `registry` as its last argument; a split preview lays the new wrapper out with the strategy registered for it |
 | `CollapseInput.splitWith` in a split preview | Removed. `parentId` and `parent` describe the new wrapper the pane lands in |
+| `getDropPreview` on a custom strategy | Removed; the preview is the strategy's ordinary `layout` over the tree the drop leaves. The `DropPreview` type goes with it |
 
 ### 3.0.0 — deprecated names removed
 

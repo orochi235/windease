@@ -18,7 +18,6 @@ import { mapChannelRects } from './channel-rects.js';
 import { isPlainObject, optionBagSpec } from './config-check.js';
 import {
   forwardInner,
-  forwardPreview,
   innerHidden,
   type LayoutInput,
   type RunInner,
@@ -676,8 +675,6 @@ export function pageStrategy<TInner>(
     },
 
     layout: (input) => compose(input, (i) => inner.layout(i)),
-
-    ...forwardPreview(inner, compose, initialState),
 
     ...fwd,
 

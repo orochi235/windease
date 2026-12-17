@@ -13,7 +13,6 @@ import { RAISE_MODES } from '../policies.js';
 import { trace } from '../trace.js';
 import {
   forwardInner,
-  forwardPreview,
   innerHidden,
   type LayoutInput,
   type RunInner,
@@ -557,8 +556,6 @@ export function floatingStrategy<TInner>(
     },
 
     layout: (input) => compose(input, (i) => inner!.layout(i)),
-
-    ...forwardPreview(inner, compose, initialState),
 
     ...fwd,
     canAccept(items, options, context) {

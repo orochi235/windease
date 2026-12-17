@@ -454,31 +454,16 @@ describe('gridStrategy — preview', () => {
     expect(result.placements.get('ghost')).toBeDefined();
   });
 
-  it('getDropPreview returns placements that include the insertId', () => {
-    const out = gridStrategy.getDropPreview!({
-      items: [{ id: 'a' }, { id: 'b' }],
-      container: { w: 200, h: 200 },
-      options: { cols: 2 },
-      insertId: 'ghost',
-      insertIndex: 1,
-      cursor: { x: 100, y: 50 },
-    });
-    expect(out).not.toBeNull();
-    expect(out!.accepted).toBe(true);
-    expect(out!.placements.has('ghost')).toBe(true);
-  });
-
-  it('getDropPreview returns accepted=false when it would overflow maxItems', () => {
-    const out = gridStrategy.getDropPreview!({
-      items: [{ id: 'a' }, { id: 'b' }],
+  it('refuses a preview that would overflow maxItems', () => {
+    const out = gridStrategy.layout({
+      items: [{ id: 'a' }, { id: 'b' }, { id: 'ghost' }],
       container: { w: 200, h: 200 },
       options: { maxItems: 2 },
-      insertId: 'ghost',
-      insertIndex: 2,
-      cursor: { x: 100, y: 50 },
+      state: undefined,
+      preview: { insertId: 'ghost', insertIndex: 2, cursor: { x: 100, y: 50 }, reorder: false },
     });
-    expect(out).not.toBeNull();
-    expect(out!.accepted).toBe(false);
+    expect(out.isPreview).toBe(false);
+    expect(out.placements.has('ghost')).toBe(false);
   });
 });
 

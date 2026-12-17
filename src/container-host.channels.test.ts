@@ -18,7 +18,6 @@ const tagging: LayoutStrategy<void, string> = {
     const channels = new Map(items.map((i, n) => [i.id, { opacity: n / items.length }]));
     return { placements, affordances: [], channels, channelRects: RECT_CHANNELS };
   },
-  getDropPreview: () => ({ accepted: true, placements: new Map(), channelRects: RECT_CHANNELS }),
 };
 
 const bare: LayoutStrategy<void, string> = {

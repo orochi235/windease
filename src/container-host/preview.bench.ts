@@ -1,12 +1,12 @@
 /**
- * What a drop preview costs on a 200-item grid, before and after the preview became the layout of a trial:
- * - fast path: the items projected and `gridStrategy.getDropPreview` for the insert, once per pointer sample;
+ * What a drop preview costs on a 200-item grid, against a 2 ms p95 budget:
  * - plan change: a trial of the insert (`runTrial` over `applyDrop`) and `previewLayout` over it, once per new plan;
  * - plan holds: `previewLayout` over the cached trial, once per pointer sample while the plan holds.
- * The design's budget is 2 ms at p95 (docs/superpowers/plans/2026-12-17-drop-projection-step4.md, task 7).
+ * The `getDropPreview` fast path these replaced, and its figures, are in the drop-projection design
+ * (docs/superpowers/specs/2026-12-16-drop-projection-design.md, "Caching and cost").
  *
  * Run as `npx vitest bench --run --project 'node (bench)' src/container-host/preview.bench.ts` through
- * `onto do --kind bench --quiet --max-cores 1`. The cases interleave, one round of each per sample. Every sample
+ * `onto do --kind bench --solo --max-cores 1`. The cases interleave, one round of each per sample. Every sample
  * of every case, with the machine's conditions, goes to the JSON file it prints (PREVIEW_BENCH_OUT, else
  * `windease-preview-bench.json` in the temp directory, overwritten by each run).
  */
@@ -19,8 +19,6 @@ import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
 import type { DropPlan } from '../dnd/DragEngine/commit/plan.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { stripStrategy } from '../layout/strip/index.js';
-import { projectContainerChildren } from '../layout-node-adapter.js';
-import { publishedTree } from '../layout-tree.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
@@ -78,7 +76,6 @@ test('a drop preview on a 200-item grid', () => {
     newStackConfig: undefined,
     orderControlFor: () => undefined,
   };
-  const cursor = { x: viewport.w / 2, y: viewport.h / 2 };
   const inputs = { sourceId: PANE, parentId: GRID, viewport, registry };
   const trialOf = () => {
     const trial = runTrial(store, () => applyDrop(world, plan, { admits: () => true }));
@@ -92,19 +89,6 @@ test('a drop preview on a 200-item grid', () => {
     if (!result?.placements.has(PANE)) throw new Error('the preview does not place the insert');
   };
   const cases = {
-    'fast path: getDropPreview': () => {
-      const { items } = projectContainerChildren(publishedTree(store), GRID);
-      const out = gridStrategy.getDropPreview!({
-        items,
-        container: viewport,
-        options: OPTIONS,
-        insertId: PANE,
-        insertIndex: index,
-        insertItem: { id: PANE },
-        cursor,
-      });
-      if (!out?.accepted || !out.placements.has(PANE)) throw new Error('the fast path refuses');
-    },
     'plan change: trial + layout': () => laidOut(trialOf()),
     'plan holds: layout of a cached trial': () => laidOut(held),
   };

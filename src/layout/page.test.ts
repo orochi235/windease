@@ -435,41 +435,29 @@ describe('page layout and preview use matching geometry', () => {
     const context = { items, container, options };
     const state = strategy.command?.(initial, { type: 'next' }, context) ?? initial;
     const cursor = { x: 75, y: 30 };
-    const result = strategy.getDropPreview?.({
+    const reordered = [...items].reverse();
+    const result = strategy.layout({
       ...context,
+      items: reordered,
       state,
-      cursor,
-      insertId: 'dragged',
-      insertIndex: 1,
-      reorder: true,
+      preview: { insertId: 'dragged', insertIndex: 1, cursor, reorder: true },
     });
-    const final = strategy.layout({ ...context, items: [...items].reverse(), state });
-    expect(result?.accepted).toBe(true);
-    expect(result?.placements).toEqual(final.placements);
-    expect(result?.channels?.get('dragged')).toEqual({ page: 0 });
-    expect([...result!.placements.keys()]).toEqual(['shown']);
+    const final = strategy.layout({ ...context, items: reordered, state });
+    expect(result.isPreview).toBe(true);
+    expect(result.placements).toEqual(final.placements);
+    expect(result.channels?.get('dragged')).toEqual({ page: 0 });
+    expect([...result.placements.keys()]).toEqual(['shown']);
   });
 
   it('accepts an oversized flowed arrival from any shown page', () => {
     const items = ['before', 'after'].map((id) => ({ id, natural: { w: 80, h: 80 } }));
     const insertItem = { id: 'oversized', natural: { w: 120, h: 60 } };
     const options = { mode: 'flowed' };
-    const strategy = pageStrategy({
-      ...shelfStrategy,
-      getDropPreview: () => ({ accepted: false, placements: new Map() }),
-    });
+    const strategy = pageStrategy(shelfStrategy);
     const cursor = { x: 50, y: 50 };
     for (const page of [0, 1, 2]) {
       const state = { ...strategy.initialState(items, options), page };
       const input = { container, options, state };
-      const fast = strategy.getDropPreview?.({
-        ...input,
-        items,
-        insertId: insertItem.id,
-        insertIndex: 1,
-        insertItem,
-        cursor,
-      });
       const draft = [items[0]!, insertItem, items[1]!];
       const slow = strategy.layout({
         ...input,
@@ -477,59 +465,19 @@ describe('page layout and preview use matching geometry', () => {
         preview: { insertId: insertItem.id, insertIndex: 1, cursor, reorder: false },
       });
       const committed = strategy.layout({ ...input, items: draft });
-      expect(fast?.accepted).toBe(true);
       expect(slow.isPreview).toBe(true);
-      expect(fast?.placements).toEqual(committed.placements);
       expect(slow.placements).toEqual(committed.placements);
-      expect(fast?.channels?.get('oversized')).toEqual({ page: 1 });
-      expect(fast?.channels?.get('after')).toEqual({ page: 2 });
+      expect(slow.channels?.get('oversized')).toEqual({ page: 1 });
+      expect(slow.channels?.get('after')).toEqual({ page: 2 });
     }
   });
 
-  it('uses the inner fast preview for a draft that fits the shown flowed page', () => {
-    const rect = { x: 0, y: 0, z: 0, w: 40, h: 40 };
-    const inner: LayoutStrategy = {
-      name: 'highlight',
-      layout: ({ items }) => ({
-        placements: new Map(items.map(({ id }) => [id, rect])),
-        affordances: [],
-      }),
-      getDropPreview: ({ insertId, cursor }) => ({
-        accepted: true,
-        placements: new Map([[insertId, rect]]),
-        channels: new Map([[insertId, { highlight: cursor.x }]]),
-      }),
-    };
-    const strategy = pageStrategy(inner);
-    const preview = strategy.getDropPreview?.({
-      items: [],
-      container,
-      options: { mode: 'flowed' },
-      insertId: 'new',
-      insertIndex: 0,
-      insertItem: win('new'),
-      cursor: { x: 20, y: 10 },
-    });
-    expect(preview?.accepted).toBe(true);
-    expect(preview?.channels?.get('new')).toEqual({ page: 0, highlight: 20 });
-  });
-
-  it('rejects an unplaced arrival through both assigned preview paths', () => {
+  it('rejects an unplaced arrival', () => {
     const strategy = pageStrategy(gridStrategy);
     const options = { inner: { cols: 1, maxItems: 1 } };
     const items = [win('incumbent')];
     const state = strategy.initialState(items, options);
     const cursor = { x: 50, y: 50 };
-    const fast = strategy.getDropPreview?.({
-      items,
-      container,
-      state,
-      options,
-      cursor,
-      insertId: 'new',
-      insertIndex: 1,
-      insertItem: win('new'),
-    });
     const slow = strategy.layout({
       items: [...items, win('new')],
       container,
@@ -537,9 +485,8 @@ describe('page layout and preview use matching geometry', () => {
       options,
       preview: { insertId: 'new', insertIndex: 1, cursor, reorder: false },
     });
-    expect(fast?.accepted).toBe(false);
     expect(slow.isPreview).toBe(false);
-    expect(slow.placements).toEqual(fast?.placements);
+    expect([...slow.placements.keys()]).toEqual(['incumbent']);
     expect(slow.channels?.has('new')).toBe(false);
   });
 
@@ -548,20 +495,17 @@ describe('page layout and preview use matching geometry', () => {
     const items = [win('first', 0), win('shown', 1)];
     const options = { bar: 20, inner: { cols: 2 } };
     const state = { ...strategy.initialState(items, options), page: 4 };
-    const preview = strategy.getDropPreview?.({
-      items,
+    const preview = strategy.layout({
+      items: [...items, win('incoming', 4)],
       container,
       state,
       options,
-      insertId: 'incoming',
-      insertIndex: undefined,
-      insertItem: win('incoming', 4),
-      cursor: { x: 80, y: 50 },
+      preview: { insertId: 'incoming', cursor: { x: 80, y: 50 }, reorder: false },
     });
-    expect(preview?.accepted).toBe(true);
-    expect([...preview!.placements.keys()]).toEqual(['shown', 'incoming']);
-    expect(preview?.channels?.get('incoming')).toMatchObject({ page: 1 });
-    expect(preview?.affordances?.filter((a) => a.id.startsWith('page:'))).toHaveLength(2);
+    expect(preview.isPreview).toBe(true);
+    expect([...preview.placements.keys()]).toEqual(['shown', 'incoming']);
+    expect(preview.channels?.get('incoming')).toMatchObject({ page: 1 });
+    expect(preview.affordances.filter((a) => a.id.startsWith('page:'))).toHaveLength(2);
   });
 
   it('keeps the first fitting shelf group together when a later tall item sorts first', () => {

@@ -132,6 +132,10 @@ section below.
   A strategy's `land` hook also runs while a drag tries a drop, and those writes
   are taken back. See
   [the migration note](README.md#300--accept-policies-see-the-drops-result).
+- The `getDropPreview` strategy hook and its `DropPreview` type are removed. A
+  drop preview is the strategy's ordinary `layout` over the tree the drop
+  leaves, so a custom strategy's preview needs no hook of its own. See
+  [the migration note](README.md#300--accept-policies-see-the-drops-result).
 
 - `Store.setHints` accepts a typed `NodeHintsPatch`. Pass a `NodeHints` object
   directly, or set an individual hint to `undefined` to remove it.

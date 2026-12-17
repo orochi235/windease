@@ -927,18 +927,6 @@ describe('projected desktop icons', () => {
     expect(preview.isPreview).toBeUndefined();
     expect(preview.placements.has('window')).toBe(true);
     expect(preview.unplaced).toBeUndefined();
-    const drop = strategy.getDropPreview?.({
-      items: [icon],
-      insertId: window.id,
-      insertIndex: 1,
-      insertItem: window,
-      cursor: { x: 270, y: 20 },
-      options,
-      state,
-      container: CONTAINER,
-    });
-    expect(drop?.accepted).toBe(true);
-    expect(drop?.placements.get(window.id)).toEqual(preview.placements.get(window.id));
   });
 
   it('accepts a typed raise option alongside title dragging', () => {
@@ -1081,7 +1069,7 @@ describe('projected desktop icons', () => {
     expect(layoutOf(s).placements.get('a')?.h).toBe(80);
   });
 
-  it('forwards the mirrored pointer to both inner layout paths', () => {
+  it('forwards the mirrored pointer to the inner layout', () => {
     const seen: unknown[] = [];
     const strategy = desktopStrategy({
       name: 'pointer',
@@ -1089,25 +1077,12 @@ describe('projected desktop icons', () => {
         seen.push(pointer);
         return { placements: new Map(), affordances: [] };
       },
-      getDropPreview: ({ pointer }) => {
-        seen.push(pointer);
-        return { accepted: true, placements: new Map() };
-      },
     });
     const items: LayoutItem[] = [{ id: 'icon', placement: { icon: true } }];
     const options = { iconFrom: 'top-right' };
     const input = { items, options, container: CONTAINER, pointer: { x: 20, y: 42 } };
     strategy.layout({ ...input, state: strategy.initialState(items, options) });
-    strategy.getDropPreview?.({
-      ...input,
-      insertId: 'icon',
-      insertIndex: 0,
-      cursor: { x: 20, y: 42 },
-    });
-    expect(seen).toEqual([
-      { x: 380, y: 42 },
-      { x: 380, y: 42 },
-    ]);
+    expect(seen).toEqual([{ x: 380, y: 42 }]);
   });
 
   it('skips hidden windows and reverses the reveal direction of a mirrored icon', () => {

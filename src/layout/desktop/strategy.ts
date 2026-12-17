@@ -8,13 +8,7 @@ import {
   parseControl,
   withControlConflicts,
 } from '../desktop-controls.js';
-import {
-  forwardInner,
-  forwardPreview,
-  innerHidden,
-  type LayoutInput,
-  type RunInner,
-} from '../forward.js';
+import { forwardInner, innerHidden, type LayoutInput, type RunInner } from '../forward.js';
 import {
   compositeSpec,
   innerConfig,
@@ -117,8 +111,6 @@ export function desktopStrategy<TInner>(
     initialState,
 
     layout: (input) => compose(input, (i) => inner!.layout(i)),
-
-    ...forwardPreview(inner, compose, initialState),
 
     ...fwd,
 
