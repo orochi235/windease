@@ -475,7 +475,7 @@ function flowDropIntent(
   const backwards =
     first !== last && first !== undefined && last !== undefined
       ? first > last
-      : crossReverse !== (css?.flexWrap === 'wrap-reverse');
+      : crossReverse !== (flex && css.flexWrap === 'wrap-reverse');
   if (flex && !singleTrack && tracks.length)
     stretchedFlexTracks(tracks, el, box, scale, css, across, backwards);
   const active = singleTrack

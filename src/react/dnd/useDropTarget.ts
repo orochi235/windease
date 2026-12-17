@@ -79,7 +79,7 @@ export function useDropRegistration(
       for (const root of roots) root.removeEventListener('slotchange', onSlotChange);
       roots.clear();
     };
-    const update = () => {
+    const update = (changes: MutationRecord[] = []) => {
       const current = binding.current;
       if (!current) return;
       const raw = latest.current.ref.current;
@@ -90,7 +90,12 @@ export function useDropRegistration(
         if ('host' in root) next.add(root);
         if (node.shadowRoot) next.add(node.shadowRoot);
       }
-      const moved = next.size !== ancestry.size || [...next].some((node) => !ancestry.has(node));
+      const moved =
+        next.size !== ancestry.size ||
+        [...next].some((node) => !ancestry.has(node)) ||
+        changes.some(({ removedNodes }) =>
+          Array.from(removedNodes).some((node) => ancestry.has(node)),
+        );
       const rendered = eligibleElement(raw, true);
       if (rendered !== painted || moved) {
         painted = rendered;

@@ -7,6 +7,7 @@ import {
   createNode,
   type DragController,
   type DropIntent,
+  floatingStrategy,
   IDENTITY_VIEW,
   pageStrategy,
   resolveDropIntent,
@@ -1638,7 +1639,7 @@ it('reports the screen direction and seams of a quarter-turned strip to a custom
     </Provider>,
   );
   const target = getByTestId('target');
-  target.style.transform = 'matrix(0, 1, -1, 0, 0, 0)';
+  target.style.rotate = '90deg';
   bounds(getByTestId('inner'), 0, 100, 200);
   bounds(target, 0, 100, 200);
   bounds(getByTestId('header'), 0, 100, 100);
@@ -1701,3 +1702,71 @@ it('refreshes a stationary flow offer after the committed CSS order changes', as
     expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 }),
   );
 });
+
+it.each([false, true])(
+  'keeps the wrapped stack target above a floating pane, displaced=%s',
+  async (displaced) => {
+    const store = storeWithNodes();
+    const root = asNodeId('stack');
+    const floatingStack = floatingStrategy(stackStrategy);
+    store.registerNode(
+      createNode({
+        id: root,
+        parentId: Z,
+        container: { strategyId: 'floating-stack', config: {} },
+      }),
+    );
+    store.showNode(root);
+    store.moveNode(BODY, root);
+    store.patchPlacement(BODY, { floating: true });
+    let controller!: DragController;
+    function Nested() {
+      const outerRef = useRef<HTMLDivElement>(null);
+      const innerRef = useRef<HTMLDivElement>(null);
+      useDropTarget(Z, outerRef, {
+        getDropIntent: () => ({
+          kind: 'split',
+          ontoId: root,
+          axis: 'x',
+          edge: 'start',
+        }),
+      });
+      useDropIntentTarget(root, innerRef, {
+        strategyId: 'floating-stack',
+        readBaseLayout: () => ({
+          placements: new Map([[BODY, { x: 0, y: 0, w: 100, h: 100, z: 0 }]]),
+          affordances: [],
+          unplaced: [],
+          isPreview: false,
+          mode: 'placed',
+          viewport: { w: 100, h: 100 },
+          scroll: { x: 0, y: 0 },
+          view: IDENTITY_VIEW,
+        }),
+      });
+      controller = useDragController();
+      return (
+        <div ref={outerRef} data-testid="outside">
+          <div ref={innerRef} data-testid="stack" data-preview={displaced || undefined}>
+            <div data-testid="pane" data-node={BODY} />
+          </div>
+        </div>
+      );
+    }
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ 'floating-stack': floatingStack as never }}>
+          <DragProvider dragOverlay={null}>
+            <Nested />
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    for (const id of ['outside', 'stack', 'pane']) bounds(getByTestId(id), 0, 100, 100);
+    act(() => {
+      expect(controller.tryBegin(SOURCE)).toBe(true);
+    });
+    await sample(controller, 20, 20);
+    expect(controller.state()?.hover).toMatchObject({ targetId: root });
+  },
+);
