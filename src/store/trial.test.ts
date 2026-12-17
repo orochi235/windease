@@ -9,6 +9,7 @@ import { watchStoreChanges } from './changes.js';
 import { coreOf } from './core.js';
 import { tapStoreEmissions } from './events.js';
 import { Store } from './store.js';
+import { askPolicy } from './transaction.js';
 import { runTrial, type TruthReader } from './trial.js';
 import { writeIdentity } from './write.js';
 
@@ -189,10 +190,31 @@ describe('a trial', () => {
     expect(coreOf(store).version).toBeGreaterThan(version);
   });
 
-  it('refuses to run inside an operation', () => {
+  it('runs inside an operation on a savepoint, keeping the writes before it', () => {
     const store = build();
-    expect(() => store.transact(() => runTrial(store, () => store.moveNode(A, Z, 0)))).toThrow(
-      /trial runs on its own/,
+    let outcome: ReturnType<typeof runTrial> | undefined;
+    store.transact(() => {
+      store.patchPlacement(C, { tag: 1 });
+      outcome = runTrial(store, () => store.moveNode(A, Z, 0));
+    });
+    expect(store.getPlacement(C)).toMatchObject({ tag: 1 });
+    expect(store.getParentTruth(A)?.id).toBe(G);
+    expect(outcome?.touched.has(C)).toBe(false);
+    expect(outcome?.reader.getPlacement(C)).toMatchObject({ tag: 1 });
+    expect(outcome?.reader.getParent(A)?.id).toBe(Z);
+  });
+
+  it('may run while a policy is asked, since it changes nothing', () => {
+    const store = build();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const answer = askPolicy(
+      store,
+      () => runTrial(store, () => store.moveNode(A, Z, 0)).ok,
+      () => false,
     );
+    expect(answer).toBe(true);
+    expect(error).not.toHaveBeenCalled();
+    expect(store.getParentTruth(A)?.id).toBe(G);
+    error.mockRestore();
   });
 });

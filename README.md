@@ -2850,6 +2850,19 @@ all, and listeners run only after it commits.
 Calling `undo` or `redo` from a store listener needs `HistoryController`'s
 `equals` option, because the restore's events arrive after it returns.
 
+### 3.0.0 — accept policies see the drop's result
+
+A drag decides whether a target accepts by trying the drop and taking it back,
+then asking `config.accepts`, `acceptPolicy`, and `strategy.canAccept` about the
+tree it left.
+
+| You relied on | Now |
+| --- | --- |
+| The onto-child standing in for a new stack or split wrapper in `items` | The wrapper is in `items`, with its own id (from `makeStackId` / `makeSplitId`), its inherited hints, and its placement |
+| `canAccept`'s `state` from before the drop | The state the drop leaves, including the wrapper's entry in a floating strategy |
+| A drop that unsplits its target being judged by that target | The hovered ancestor's policy is asked about the tree after the unsplit |
+| `land` running only when a drop commits | It also runs while a drop is tried during hover. Its store writes are taken back; keep it free of other effects |
+
 ### 3.0.0 — deprecated names removed
 
 All but `hints.order` were renamed in an earlier 2.x release and kept working

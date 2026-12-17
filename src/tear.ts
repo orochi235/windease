@@ -353,24 +353,6 @@ export function floatNode(
   );
 }
 
-/** The placement and state the floating hook would write, without mutation. */
-export function floatPlacementFor(
-  store: Store,
-  strategy: AnyStrategy,
-  id: NodeId,
-  parentId: NodeId,
-  input: FloatInput,
-): { patch: Record<string, unknown>; state?: unknown } {
-  const projected = projectFloatDestination(
-    store,
-    strategy,
-    parentId,
-    store.getChildrenTruth(parentId),
-    input,
-  );
-  return evaluateFloatPlacement(store, strategy, id, parentId, input, projected);
-}
-
 function projectFloatDestination(
   store: Store,
   strategy: AnyStrategy,
