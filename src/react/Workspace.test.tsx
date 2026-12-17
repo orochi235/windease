@@ -281,18 +281,23 @@ describe('<Workspace>', () => {
     expect(getByRole('separator', { name: 'resize Explorer and Main' })).toBe(seam);
   });
 
-  it('drops held custom dispatch when the workspace store is replaced', () => {
+  it('clears held custom dispatch and resize mode when the workspace store is replaced', () => {
     const first = build();
     const second = build();
     let move!: () => void;
+    let start!: () => void;
     stubRects();
     const view = (store: Store) => (
       <Context.Provider value={store}>
         <Workspace
           seams={SEAMS}
-          affordances={({ affordance, dispatch }) => {
+          affordances={({ affordance, dispatch, onActive, onArm }) => {
             move = () =>
               dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx: 10 } });
+            start = () => {
+              onActive(true);
+              onArm(SIDE);
+            };
             return null;
           }}
         >
@@ -301,10 +306,17 @@ describe('<Workspace>', () => {
         </Workspace>
       </Context.Provider>
     );
-    const { rerender } = render(view(first));
+    const { container, rerender } = render(view(first));
     const held = move;
+    const resize = () => container.querySelector('[data-workspace-dragging]');
+    const armed = () => container.querySelector('[data-workspace-root="side"][data-bury-armed]');
+    act(start);
+    expect(resize()).not.toBeNull();
+    expect(armed()).not.toBeNull();
     rerender(view(second));
     act(held);
+    expect(resize()).toBeNull();
+    expect(armed()).toBeNull();
     expect(second.getNodeTruth(SIDE)?.hints?.size).toBeUndefined();
     act(move);
     expect(second.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 210 });
