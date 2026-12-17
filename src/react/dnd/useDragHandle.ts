@@ -7,13 +7,19 @@ import {
   useRef,
 } from 'react';
 import type { TouchScrollMode } from '../../container-config.js';
-import { retainGripTouchGuard } from '../../dnd/touchHold-dom.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
-import { insideGrip, pressElement, type TrackedPress, trackPress } from './pointerDrag.js';
+import {
+  claimPointerDown,
+  currentGripPath,
+  gripEventPath,
+  type TrackedPress,
+  trackPress,
+} from './pointerDrag.js';
+import { bindHoldGrip } from './useReorderSources.js';
 
 /**
  * Props to spread onto the drag grip. After pointerdown the gesture is
@@ -21,7 +27,7 @@ import { insideGrip, pressElement, type TrackedPress, trackPress } from './point
  */
 export interface DragHandleHandlers {
   /** Retains the hold gesture's touch listener on the grip's owning window. */
-  ref?: typeof retainGripTouchGuard;
+  ref?: typeof bindHoldGrip;
   onPointerDown: (e: ReactPointerEvent<Element>) => void;
   onPointerMove: (e: ReactPointerEvent<Element>) => void;
   onPointerUp: (e: ReactPointerEvent<Element>) => void;
@@ -51,16 +57,12 @@ const NOOP_HANDLERS: DragHandleHandlers = {
   onPointerCancel: noop,
 };
 
-function ownsPress(target: Element | null, wrapper: Element, id: NodeId): boolean {
+function ownsPress(path: readonly Element[], wrapper: Element, id: NodeId): boolean {
   if (wrapper.getAttribute('data-windease-drag-handle') !== id) return false;
-  const path = insideGrip(target, wrapper);
-  return (
-    path !== null &&
-    !path.some((element) =>
-      element.matches(
-        '[data-windease-drag-handle], [data-windease-reorder], [data-affordance], [data-affordance-hit]',
-      ),
-    )
+  return !path.some((element) =>
+    element.matches(
+      '[data-windease-drag-handle], [data-windease-reorder], [data-affordance], [data-affordance-hit]',
+    ),
   );
 }
 
@@ -94,21 +96,22 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
       press.current?.dispose();
       press.current = null;
     },
-    [controller, nodeId, enabled, holds, leavesTouch],
+    [controller, nodeId, enabled, holds, leavesTouch, threshold, touchHold],
   );
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<Element>) => {
+      if (!controller || e.button > 0) return;
+      const grip = e.currentTarget;
+      const path = gripEventPath(e.nativeEvent, grip);
+      if (!path || !ownsPress(path, grip, nodeId) || !claimPointerDown(e.nativeEvent)) return;
       if (
-        !controller ||
-        e.button > 0 ||
         (leavesTouch && e.pointerType === 'touch') ||
-        controller.state()
+        controller.state() ||
+        press.current?.blocksTouch(e)
       )
         return;
-      const grip = e.currentTarget;
-      const target = pressElement(e.nativeEvent, grip);
-      if (!ownsPress(target, grip, nodeId) || press.current?.blocksTouch(e)) return;
+      const target = path[0] ?? grip;
       const source = store.getNodeTruth(nodeId);
       const pressParent = source?.membership?.parentId;
       if (
@@ -123,15 +126,15 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
       press.current = trackPress(
         controller,
         nodeId,
-        { ...e, currentTarget: grip, target },
+        { ...e, currentTarget: grip, target, path },
         threshold,
         {
           ...(holds ? { touchHold } : {}),
           canBegin: () => {
             const child = store.getNodeTruth(nodeId);
             return (
-              grip.isConnected &&
-              ownsPress(target, grip, nodeId) &&
+              currentGripPath(path, grip) &&
+              ownsPress(path, grip, nodeId) &&
               child?.lifecycle === source.lifecycle &&
               child.lifecycle.state === 'visible' &&
               child.membership?.parentId === pressParent &&
@@ -152,13 +155,15 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
     !store.isLocked(nodeId, 'move') &&
     !store.isLocked(parentId, 'dragOut');
   if (!available) {
-    return enabled ? { ...NOOP_HANDLERS, 'data-windease-drag-handle': nodeId } : NOOP_HANDLERS;
+    return enabled
+      ? { ...NOOP_HANDLERS, onPointerDown, 'data-windease-drag-handle': nodeId }
+      : NOOP_HANDLERS;
   }
   return {
     ...NOOP_HANDLERS,
     onPointerDown,
     draggable: false,
     'data-windease-drag-handle': nodeId,
-    ...(holds ? { ref: retainGripTouchGuard, 'data-windease-touch-scroll': 'hold' } : {}),
+    ...(holds ? { ref: bindHoldGrip, 'data-windease-touch-scroll': 'hold' } : {}),
   };
 }

@@ -102,7 +102,10 @@ export interface PlacedMeasureWidth {
 export function unplacedMeasureWidth(
   last: PlacedMeasureWidth | undefined,
   viewportWidth: number | undefined,
+  strategyWidth?: number,
 ): number | undefined {
+  if (strategyWidth !== undefined && Number.isFinite(strategyWidth) && strategyWidth >= 0)
+    return strategyWidth;
   if (!last || viewportWidth === undefined || last.viewportWidth === undefined) {
     return viewportWidth ?? last?.width;
   }

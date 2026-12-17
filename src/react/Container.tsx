@@ -651,6 +651,7 @@ function StoreContainer({
   const previewSourceId = layout.isPreview ? dropPreview.sourceId : undefined;
   if (previewSourceId !== undefined) layoutInfo.previewSourceId = previewSourceId;
   if (layout.channels) layoutInfo.channels = layout.channels;
+  if (layout.unplacedMeasureWidths) layoutInfo.unplacedMeasureWidths = layout.unplacedMeasureWidths;
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
     layoutInfo.scroll = layoutScroll;
@@ -836,7 +837,11 @@ function StoreContainer({
             unplacedMeasureStyle(
               sizing?.w === 'content'
                 ? 'auto'
-                : unplacedMeasureWidth(priorWidth, layout.viewport?.w),
+                : unplacedMeasureWidth(
+                    priorWidth,
+                    layout.viewport?.w,
+                    layout.unplacedMeasureWidths?.get(id),
+                  ),
             ),
             { transition: undefined },
           );
