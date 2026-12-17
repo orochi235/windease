@@ -1,0 +1,293 @@
+{
+ "run": 272,
+ "areas": [
+  {
+   "area": "react.workspace-focus",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 18,
+   "batches": [
+    {
+     "n": 1,
+     "on": "22d4c855d1cf8c2ba120fb34681c7900b71c2b3f",
+     "defects": [
+      {
+       "id": "D114",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D118",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D126",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D122",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D123",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D112",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D125",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D127",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/react/useGesture.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/react/useGesture.ts"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/container-host/host.ts"
+       ]
+      },
+      {
+       "id": "D129",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] (scour): fixed dba617cec2 (guided)",
+       "sha": "dba617cec2"
+      },
+      {
+       "id": "D118",
+       "verdict": "fixed",
+       "line": "[D118] (scour): fixed dba617cec2 (guided)",
+       "sha": "dba617cec2"
+      },
+      {
+       "id": "D121",
+       "verdict": "fixed",
+       "line": "[D121] (scour): fixed dba617cec2 (guided)",
+       "sha": "dba617cec2"
+      },
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] (scour): fixed dba617cec2 (guided)",
+       "sha": "dba617cec2"
+      },
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "[D126] (scour): fixed dba617cec2 (guided)",
+       "sha": "dba617cec2"
+      },
+      {
+       "id": "D122",
+       "verdict": "fixed",
+       "line": "[D122] (scour): fixed dba617cec2 (guided)",
+       "sha": "dba617cec2"
+      },
+      {
+       "id": "D123",
+       "verdict": "fixed",
+       "line": "[D123] (scour): fixed dba617cec2 (guided)",
+       "sha": "dba617cec2"
+      },
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] (scour): fixed dba617cec2 (guided)",
+       "sha": "dba617cec2"
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "[D128] (scour): fixed fd2df7881c (guided)",
+       "sha": "fd2df7881c"
+      },
+      {
+       "id": "D125",
+       "verdict": "fixed",
+       "line": "[D125] (scour): fixed fd2df7881c (guided)",
+       "sha": "fd2df7881c"
+      },
+      {
+       "id": "D127",
+       "verdict": "fixed",
+       "line": "[D127] (scour): fixed fd2df7881c (guided)",
+       "sha": "fd2df7881c"
+      },
+      {
+       "id": "D116",
+       "verdict": "fixed",
+       "line": "[D116] (scour): fixed fd2df7881c (guided)",
+       "sha": "fd2df7881c"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] (scour): fixed 3c9ff0bffd (guided)",
+       "sha": "3c9ff0bffd"
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] (scour): fixed 3c9ff0bffd (guided)",
+       "sha": "3c9ff0bffd"
+      },
+      {
+       "id": "D119",
+       "verdict": "fixed",
+       "line": "[D119] (scour): fixed dba617cec2 (guided)",
+       "sha": "dba617cec2"
+      },
+      {
+       "id": "D129",
+       "verdict": "fixed",
+       "line": "[D129] (scour): fixed fd2df7881c (guided)",
+       "sha": "fd2df7881c"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour272-react.workspace-focus-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 4.4702,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "3c9ff0bffd7b813f8660da903649beadddeb29ff",
+     "defects": [
+      {
+       "id": "D117",
+       "recurrent": false,
+       "files": [
+        "src/react/useSettle.ts"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": false,
+       "files": [
+        "src/react/resize-gesture.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D117",
+       "verdict": "fixed",
+       "line": "[D117] (scour): fixed c14423d411 (guided)",
+       "sha": "c14423d411"
+      },
+      {
+       "id": "D124",
+       "verdict": "fixed",
+       "line": "[D124] (scour): fixed c14423d411 (guided)",
+       "sha": "c14423d411"
+      }
+     ],
+     "commits": 48,
+     "branch": "scour272-react.workspace-focus-b2",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "testFiles": {
+       "failed": 0,
+       "passed": 219,
+       "total": 219
+      },
+      "tip": "df2c87469978633468784f3ae997d896d90fb453"
+     },
+     "repairs": 0,
+     "costUsd": 1.5709187,
+     "minutes": 6.2869,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "22d4c855d1cf8c2ba120fb34681c7900b71c2b3f",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-17T03:39:34.020Z"
+ },
+ "started": "2026-12-17T03:35:05.768Z"
+}
