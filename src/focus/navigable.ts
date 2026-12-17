@@ -12,7 +12,7 @@ import type { GeometrySource } from './types.js';
 /** One navigation resolution uses the same drag and sibling projection throughout. */
 export interface NavigationCheck {
   drag: CollapseDrag | null | undefined;
-  shown: Map<NodeId, ReadonlySet<NodeId> | undefined>;
+  shown: Map<NodeId, { ids: ReadonlySet<NodeId> | undefined; authoritative: boolean }>;
 }
 
 export function navigationCheck(geometry: GeometrySource): NavigationCheck {
@@ -57,18 +57,20 @@ function isOpenPane(
     check.drag === undefined && parent ? focusHost(store, parent.id)?.drag() : check.drag;
   let shown: ReadonlySet<NodeId> | undefined;
   if (parent && !projectionAlreadyChecked) {
-    if (!check.shown.has(parent.id)) {
-      check.shown.set(
-        parent.id,
-        shownChildren(store, parent, {
+    let visible = check.shown.get(parent.id);
+    if (!visible) {
+      visible = {
+        ids: shownChildren(store, parent, {
           published: true,
           ...(check.drag !== undefined ? { navigationDrag: check.drag } : {}),
         }),
-      );
+        authoritative: hasCurrentFocusLayout(store, parent),
+      };
+      check.shown.set(parent.id, visible);
     }
-    shown = check.shown.get(parent.id);
+    shown = visible.ids;
+    if (visible.authoritative && shown && !shown.has(id)) return false;
   }
-  if (parent && shown && !shown.has(id) && hasCurrentFocusLayout(store, parent)) return false;
   if (collapsed === false) return true;
 
   const held = resolveCollapse({ store, id, ...(drag ? { drag } : {}) });

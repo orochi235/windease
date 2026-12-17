@@ -12,7 +12,11 @@ import { trace } from '../trace.js';
 import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
 import { announcementName } from './name.js';
 import { hasReachableRect } from './navigable.js';
-import { focusHost, shownChildren, type VisibilityProjection } from './strategy-visibility.js';
+import {
+  hasCurrentFocusLayout,
+  shownChildren,
+  type VisibilityProjection,
+} from './strategy-visibility.js';
 import { isShownInAncestors, isWithin } from './successor.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
 
@@ -60,7 +64,7 @@ function shownBranch(
   return (
     isShownInAncestors(store, id) &&
     (!geometry ||
-      [id, ...store.getAncestorsTruth(id).map((node) => node.id)].every((node) => {
+      store.getAncestorsTruth(id).every(({ id: node }) => {
         const rect = geometry.rectOf(node);
         const collapsed = (geometry.isCollapsed?.(node) ?? rect?.collapsed) === true;
         if (
@@ -165,13 +169,13 @@ export function bindAnnouncer(
             // Arrival handlers have now committed placement and active tab.
             const projected = visibleOrder(store, parent);
             const fresh = (id: NodeId) => incoming.get(id) === parent.id;
+            const trustsProjection = hasCurrentFocusLayout(store, parent);
             const order = geometry
               ? projected.ids.filter(
                   (id) =>
                     (fresh(id) &&
                       projected.shown?.has(id) &&
-                      (geometry.isPlaced?.(id) !== false ||
-                        focusHost(store, parent.id) !== undefined) &&
+                      (geometry.isPlaced?.(id) !== false || trustsProjection) &&
                       (id !== child || parent.id !== origin.parent)) ||
                     (id === child &&
                       parent.id !== origin.parent &&
