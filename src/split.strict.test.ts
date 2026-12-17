@@ -1031,7 +1031,7 @@ describe('strict splitInto', () => {
         strict: { size: { w: 240, h: 100 }, minSize: { w: 80, h: 0 } },
       }),
     );
-    expect(error).toMatchObject({ code: 'no-space', axis: 'x', needed: 80, available: 24 });
+    expect(error).toMatchObject({ code: 'no-space', axis: 'x', needed: 80, available: extent });
     expect(order(s, id('b'))).toEqual([id('a')]);
     expect(s.getNodeTruth(id('g'))).toBeUndefined();
   });
@@ -1125,27 +1125,39 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
     ).toBe(60);
   });
 
-  it('keeps the effective aspect of a quarter-turned pane in its centered slot', () => {
-    const s = seeded({ axis: 'x', fill: false, crossAlign: 'center', gap: 0 });
-    s.setHints(id('b'), { preferredSize: { w: 200, h: 100 }, aspect: 2, turn: 90 });
-    const before = runStrategyForContainer(
-      s,
-      id('z'),
-      { w: 500, h: 300 },
-      stripStrategy,
-      undefined,
-    ).placements.get(id('b'))!;
-    s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
-    const after = runStrategyForContainer(
-      s,
-      id('z'),
-      { w: 500, h: 300 },
-      stripStrategy,
-      undefined,
-    ).placements.get(id('g'));
-    expect(before).toMatchObject({ w: 100, h: 200 });
-    expect(after).toMatchObject({ w: before.w, h: before.h });
-  });
+  it.each([
+    { aspect: 2, minWidth: 0, expected: 100 },
+    { aspect: undefined, minWidth: 0, expected: 100 },
+    { aspect: undefined, minWidth: 140, expected: 140 },
+  ])(
+    'keeps the centered turned footprint with aspect $aspect and floor $minWidth',
+    ({ aspect, minWidth, expected }) => {
+      const s = seeded({ axis: 'x', fill: false, crossAlign: 'center', gap: 0 });
+      s.setHints(id('b'), {
+        preferredSize: { w: 200, h: 100 },
+        minSize: { w: minWidth, h: 0 },
+        ...(aspect === undefined ? {} : { aspect }),
+        turn: 90,
+      });
+      const before = runStrategyForContainer(
+        s,
+        id('z'),
+        { w: 500, h: 300 },
+        stripStrategy,
+        undefined,
+      ).placements.get(id('b'))!;
+      s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
+      const after = runStrategyForContainer(
+        s,
+        id('z'),
+        { w: 500, h: 300 },
+        stripStrategy,
+        undefined,
+      ).placements.get(id('g'));
+      expect(before).toMatchObject({ w: expected, h: 200 });
+      expect(after).toMatchObject({ w: before.w, h: before.h, y: before.y });
+    },
+  );
 
   it('checks a turned pane’s own floors in its drawing coordinates', () => {
     const s = seeded({ axis: 'x' });
@@ -1167,29 +1179,142 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
     });
   });
 
-  it('uses the prospective wrapper description when resolving collapse', () => {
+  it('separates a turned pane’s drawing floor from its layout-width cap', () => {
+    const s = seeded();
+    s.setStrategy(id('z'), 'stack');
+    s.setHints(id('b'), {
+      preferredSize: { w: 120, h: 60 },
+      minSize: { w: 120, h: 60 },
+      maxSize: { w: 60, h: 200 },
+      turn: 90,
+    });
+    const size = { w: 200, h: 200 };
+    s.split(id('b'), {
+      direction: 'x',
+      groupId: id('g'),
+      newIds: [id('n')],
+      strict: { size },
+    });
+    const pane = runStrategyForContainer(s, id('g'), size, stripStrategy, undefined).placements.get(
+      id('b'),
+    );
+    expect(pane).toMatchObject({ w: 60, turn: { w: 120, h: 60 } });
+  });
+
+  it.each([0, 24])(
+    'uses the prospective wrapper description when collapse holds %ipx',
+    (extent) => {
+      const s = seeded(
+        {},
+        new Store({
+          collapsePolicy: ({ parentId, parent }) =>
+            parentId === id('g') &&
+            parent?.strategyId === 'strip' &&
+            (parent.config as { axis?: string }).axis === 'x'
+              ? { extent }
+              : null,
+        }),
+      );
+      s.setStrategy(id('z'), 'stack');
+      s.ensureContainer(id('b'), 'strip', {});
+      const error = catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          groupId: id('g'),
+          newIds: [id('n')],
+          strict: { size: { w: 220, h: 100 }, minSize: { w: 80, h: 0 } },
+        }),
+      );
+      expect(error).toMatchObject({ code: 'no-space', axis: 'x', needed: 80, available: extent });
+      expect(s.getNodeTruth(id('g'))).toBeUndefined();
+    },
+  );
+
+  it('omits the old grid cap from the strict collapse policy’s prospective config', () => {
+    const observed: boolean[] = [];
     const s = seeded(
       {},
       new Store({
-        collapsePolicy: ({ parentId, parent }) =>
-          parentId === id('g') &&
-          parent?.strategyId === 'strip' &&
-          (parent.config as { axis?: string }).axis === 'x'
-            ? { extent: 24 }
-            : null,
+        collapsePolicy: ({ parent }) => {
+          if (parent?.strategyId === 'grid')
+            observed.push(Object.hasOwn(parent.config as object, 'maxRows'));
+          return null;
+        },
       }),
     );
-    s.setStrategy(id('z'), 'stack');
+    s.setStrategy(id('z'), 'grid');
+    s.updateContainerConfig(id('z'), { maxRows: 2 });
     s.ensureContainer(id('b'), 'strip', {});
-    const error = catchIt(() =>
-      s.split(id('b'), {
-        direction: 'x',
-        groupId: id('g'),
-        newIds: [id('n')],
-        strict: { size: { w: 220, h: 100 }, minSize: { w: 80, h: 0 } },
+    s.split(id('z'), {
+      direction: 'grid',
+      cols: 2,
+      into: 3,
+      newIds: [id('n')],
+      config: { maxItems: 3 },
+      strict: { size: { w: 200, h: 100 } },
+    });
+    expect(observed.length).toBeGreaterThan(0);
+    expect(observed.every((hasCap) => !hasCap)).toBe(true);
+    expect(s.getContainerView(id('z'))?.config).not.toHaveProperty('maxRows');
+  });
+
+  it('refuses a strict flatten that the mounted full row would withhold', () => {
+    const s = seeded({ axis: 'x', gap: 0, overflowMode: 'unplaced' });
+    const root = id('z');
+    s.registerNode(createNode({ id: id('c'), parentId: root, placement: { size: { w: 100 } } }));
+    s.patchPlacement(id('a'), { size: { w: 100 } });
+    s.patchPlacement(id('b'), { size: { w: 100 } });
+    s.showNode(id('c'));
+    s.setPinned(id('a'));
+    s.setPinned(id('c'));
+    const host = new ContainerHost(s, root, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 200, h: 100 });
+    const oldSlot = host.layout().placements.get(id('b'))!;
+    expect(oldSlot.w).toBe(100);
+    s.hideNode(id('b'));
+    expect([...host.layout().placements.keys()]).toEqual([id('a'), id('c')]);
+
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          newIds: [id('n')],
+          strict: { size: oldSlot, minSize: { w: 50, h: 0 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'x', needed: 1, available: 0, unit: 'panes' });
+    expect(s.getNodeTruth(id('n'))).toBeUndefined();
+    host.destroy();
+  });
+
+  it('checks whether promoting a hidden survivor collapses the splitInto target', () => {
+    const s = seeded({}, new Store({ collapsePolicy: collapse({ to: 24 }) }));
+    s.ensureContainer(id('b'), 'strip', {});
+    s.registerNode(
+      createNode({
+        id: id('nested'),
+        parentId: id('b'),
+        container: { strategyId: 'strip', config: {}, autoUnsplit: true },
       }),
     );
-    expect(error).toMatchObject({ code: 'no-space', axis: 'x', needed: 80, available: 24 });
+    s.showNode(id('nested'));
+    s.registerNode(createNode({ id: id('source'), parentId: id('nested') }));
+    s.registerNode(createNode({ id: id('hidden'), parentId: id('nested') }));
+    s.showNode(id('source'));
+    s.showNode(id('hidden'));
+    s.hideNode(id('hidden'));
+
+    expect(
+      catchIt(() =>
+        s.splitInto(id('source'), id('b'), {
+          id: id('g'),
+          axis: 'x',
+          edge: 'end',
+          strict: { size: { w: 200, h: 100 }, minSize: { w: 80, h: 0 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'x', needed: 80, available: 24 });
+    expect(order(s, id('b'))).toEqual([id('nested')]);
     expect(s.getNodeTruth(id('g'))).toBeUndefined();
   });
 

@@ -3,9 +3,10 @@
  *
  * Medians in µs of three runs before any transaction work, at 8c3f18fc, alone on msb-uai with node 26.8.1:
  *
- *   setMeta 0.79 0.75 0.75 · moveNode 65.54 65.58 64.54 · tick 18.54 18.54 18.00 · seam drag 283 325 298
+ *   setMeta 0.79 0.75 0.75 · moveNode 65.54 65.58 64.54 · tick 18.54 18.54 18.00
  *
  * Run as `npx vitest bench --run --project 'node (bench)' src/store.bench.ts` through `onto do --solo --node msb-uai`.
+ * The seam fixture now gives both panes space to resize. Its former timings used a zero-width row.
  * Vitest's module runner adds overhead to each imported call, so compare only runs made this way.
  */
 import { test } from 'vitest';
@@ -30,7 +31,10 @@ function build(): Store {
       createNode({
         kind: 'zone',
         id: zone(z),
-        container: { strategyId: 'strip', config: { axis: 'x', resizeMode: 'neighbor' } },
+        container: {
+          strategyId: 'strip',
+          config: { axis: 'x', fill: true, resizeMode: 'neighbor' },
+        },
       }),
     );
     for (let p = 0; p < PANELS; p++) {
@@ -86,6 +90,11 @@ test('a seam drag through a host', async ({ bench }) => {
   const host = new ContainerHost(store, zone(5), REGISTRY);
   host.setViewport({ w: 20_000, h: 400 });
   const seam = host.layout().affordances[0]!;
+  const first = panel(5, 0);
+  const before = host.layout().placements.get(first)?.w;
+  host.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dx: 1 } });
+  if (host.layout().placements.get(first)?.w === before)
+    throw new Error('Benchmark seam did not resize');
   let dx = 1;
   const result = await bench('seam drag', () => {
     dx = -dx;

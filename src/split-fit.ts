@@ -1,8 +1,10 @@
-import { drawnBox } from './layout/strip/extent.js';
+import { wrappedSelectionConfig } from './focus/strategy-visibility.js';
+import { drawnBox, explicitAxis } from './layout/strip/extent.js';
 import { turnedExtent } from './layout/turn.js';
 import type { LayoutItem, LayoutResult, Size } from './layout-types.js';
 import type { Node, NodeHints } from './node.js';
 import type { SplitStrict } from './split-types.js';
+import type { Store } from './store/index.js';
 
 /** The larger of each axis. */
 export function floorOf(...sizes: (Partial<Size> | undefined)[]): Size {
@@ -14,10 +16,18 @@ export function floorOf(...sizes: (Partial<Size> | undefined)[]): Size {
 
 /** The sizing hints that describe a replacement's outer slot. */
 export function replacementSizingHints(
+  store: Store,
   node: Node | undefined,
   strict?: SplitStrict,
 ): NodeHints | undefined {
-  const { preferredSize, minSize, maxSize, aspect, sizing, turn } = node?.hints ?? {};
+  const { preferredSize, minSize, maxSize, aspect, sizing } = node?.hints ?? {};
+  const parent = node?.membership && store.getNodeTruth(node.membership.parentId);
+  const selection =
+    parent && parent.hints?.render !== 'flow' && wrappedSelectionConfig(store, parent);
+  const strip =
+    selection && !selection.stack && node && selection.includes(node) ? selection : undefined;
+  const declaredTurn = node?.hints?.turn;
+  const turn = strip && Number.isFinite(declaredTurn) ? declaredTurn : undefined;
   const measured = node && strict?.naturalSizes?.get(node.id);
   const outerMin = strict?.minSize ? floorOf(minSize, strict.minSize) : minSize;
   const outerPreferred =
@@ -35,11 +45,35 @@ export function replacementSizingHints(
     aspect !== undefined && aspect > 0 && Number.isFinite(aspect)
       ? footprint({ w: aspect, h: 1 })
       : undefined;
+  const intrinsic =
+    turn !== undefined &&
+    node &&
+    strip?.options.crossAlign &&
+    strip.options.crossAlign !== 'stretch'
+      ? drawnBox({ id: node.id, hints: node.hints!, ...(measured ? { natural: measured } : {}) })
+      : undefined;
+  const crossShape = intrinsic && footprint(intrinsic);
+  if (crossShape && node && strip) {
+    const axis = strip.options.axis === 'y' ? 'y' : 'x';
+    const key = axis === 'x' ? 'w' : 'h';
+    const fixed = explicitAxis({ id: node.id, placement: node.membership?.placement ?? {} }, axis);
+    const reserved = Math.max(
+      crossShape[key],
+      fixed ??
+        Math.min(maxSize?.[key] ?? Infinity, Math.max(crossShape[key], outerMin?.[key] ?? 0)),
+    );
+    crossShape[key] = reserved;
+  }
+  const effectiveAspect = crossShape
+    ? crossShape.w / crossShape.h
+    : aspectBox
+      ? aspectBox.w / aspectBox.h
+      : aspect;
   const outerHints: NodeHints = {
     ...(outerPreferred ? { preferredSize: footprint(outerPreferred) } : {}),
-    ...(outerMin ? { minSize: footprint(outerMin) } : {}),
+    ...(outerMin ? { minSize: outerMin } : {}),
     ...(maxSize ? { maxSize } : {}),
-    ...(aspect === undefined ? {} : { aspect: aspectBox ? aspectBox.w / aspectBox.h : aspect }),
+    ...(effectiveAspect === undefined ? {} : { aspect: effectiveAspect }),
     ...(sizing ? { sizing } : {}),
   };
 
