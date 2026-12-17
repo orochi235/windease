@@ -43,9 +43,16 @@ import {
 import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
 
 function visibleGeometry(root: HTMLElement, geometry: GeometrySource): GeometrySource {
+  const visible = new Map<NodeId, ReturnType<GeometrySource['rectOf']>>();
   return {
     ...geometry,
-    rectOf: (id) => (visibleFocusWrapper(root, id) ? geometry.rectOf(id) : null),
+    rectOf: (id) => {
+      if (visible.has(id)) return visible.get(id) ?? null;
+      const rect = geometry.rectOf(id);
+      const positioned = rect && visibleFocusWrapper(root, id) ? rect : null;
+      visible.set(id, positioned);
+      return positioned;
+    },
   };
 }
 

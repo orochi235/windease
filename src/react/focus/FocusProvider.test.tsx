@@ -255,7 +255,7 @@ function FlowGeometryFixture({ children }: { children?: ReactNode }) {
   return <div ref={element}>{children}</div>;
 }
 
-it('replaces the entry when a pane becomes inert and restores its flow geometry on unlock', async () => {
+it('removes and restores a flow pane’s geometry as its inert state changes', async () => {
   const store = makeStore();
   let registry!: ReturnType<typeof useGeometryRegistry>;
   function Capture() {
@@ -607,7 +607,7 @@ describe('FocusProvider', () => {
   it('gives a parent the entry stop when its placed children are concealed', async () => {
     const store = makeStore();
     const a = asNodeId('a');
-    store.ensureContainer(a, 'strip', {});
+    store.ensureContainer(a, 'strip', { fill: true });
     const inner = asNodeId('inner');
     store.registerNode(createNode({ id: inner, parentId: a, focus: true }));
     store.showNode(inner);

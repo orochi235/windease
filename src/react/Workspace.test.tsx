@@ -1070,6 +1070,7 @@ describe('<Workspace>', () => {
 
   it('skips a CSS-concealed child when keyboard reveal enters a nested focus binding', async () => {
     const store = build();
+    store.updateContainerConfig(SIDE, { fill: true });
     const hidden = asNodeId('hidden-during-reveal');
     const visible = asNodeId('visible-after-reveal');
     for (const id of [hidden, visible]) {

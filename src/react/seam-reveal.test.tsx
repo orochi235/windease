@@ -431,7 +431,7 @@ describe('reveal handle — keyboard', () => {
       use(load);
       return <div data-node={child} tabIndex={-1} data-testid="late" />;
     }
-    const { getByRole, getByTestId } = render(
+    const tree = (
       <Provider store={store}>
         <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
           <FocusProvider>
@@ -455,16 +455,22 @@ describe('reveal handle — keyboard', () => {
         </StrategyRegistryProvider>
       </Provider>,
     );
-    const button = getByRole('button', { name: 'Reveal sidebar' });
+    let view!: ReturnType<typeof render>;
+    await act(async () => {
+      view = render(tree);
+    });
+    const button = view.getByRole('button', { name: 'Reveal sidebar' });
     button.focus();
-    fireEvent.keyDown(button, { key: 'Enter' });
+    await act(async () => {
+      fireEvent.keyDown(button, { key: 'Enter' });
+    });
     expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('visible');
     for (let i = 0; i < 12; i++) {
       await new Promise<number>(requestAnimationFrame);
     }
     expect(store.focusedIdTruth).toBeNull();
     await act(async () => mount());
-    await waitFor(() => expect(document.activeElement).toBe(getByTestId('late')));
+    await waitFor(() => expect(document.activeElement).toBe(view.getByTestId('late')));
     expect(store.focusedIdTruth).toBe(child);
   });
 
