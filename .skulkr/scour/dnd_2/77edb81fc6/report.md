@@ -1,11 +1,11 @@
 # dnd_2: saturation
 
-Repeated blind reviews of the area `dnd_2` (16 files, 1131 lines) at the frozen commit
+Repeated blind reviews of the area `dnd_2` (18 files, 1131 lines) at the frozen commit
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.28. `skulkr scour report dnd_2` rewrites this file from the ledger.
+Stopped: D116 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr scour report dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -53,6 +53,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  36 | codex  |        8 |   1 |      101 |  51 |  18 |      171.2 |   70.2 |    21.5% | $0.62 |    $0.19 |     2.8 |
 |  37 | codex  |        8 |   6 |      107 |  57 |  18 |      194.8 |   87.8 |    23.3% | $0.52 |    $0.18 |     3.1 |
 |  38 | codex  |        8 |   1 |      108 |  53 |  23 |      167.5 |   59.5 |    20.9% | $0.51 |    $0.19 |     2.4 |
+|  39 | codex  |        8 |   6 |      114 |  59 |  23 |      187.7 |   73.7 |    22.6% | $0.74 |    $0.18 |     3.8 |
+|  40 | codex  |        7 |   3 |      117 |  60 |  25 |      187.2 |   70.2 |    22.3% | $0.67 |    $0.19 |     3.5 |
+|  41 | codex  |        7 |   4 |      121 |  64 |  24 |      204.3 |   83.3 |    23.3% | $0.63 |    $0.18 |     3.0 |
+|  42 | codex  |        9 |   2 |      123 |  62 |  28 |      190.0 |   67.0 |    21.7% | $0.65 |    $0.19 |     3.0 |
+|  43 | codex  |        9 |   2 |      125 |  63 |  26 |      199.6 |   74.6 |    21.5% | $0.82 |    $0.19 |     4.0 |
 
 ## Estimates
 
@@ -61,8 +66,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         2 |        9 |        9.1 |    0.1 |     1.6% |       – |
-| all sources | Chao2     |        41 |      115 |       38.0 |   56.8 |    20.2% |       – |
+| codex       | Chao2     |         5 |       20 |       32.1 |   12.1 |    23.3% |       – |
+| all sources | Chao2     |        46 |      132 |       43.0 |   71.3 |    20.8% |       – |
 
 ## Defects
 
@@ -70,7 +75,7 @@ Each source's column counts the occasions that found the defect.
 
 | id   | defect                                                                                                                                             | where                                                                 | first | codex | severity |
 |------|----------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|------:|------:|----------|
-| D1   | Child rectangle measurement runs from a core module                                                                                                | src/dnd/insertionIndex.ts:38 (childRectsForContainer)                 |     1 |    38 | medium   |
+| D1   | Child rectangle measurement runs from a core module                                                                                                | src/dnd/insertionIndex.ts:38 (childRectsForContainer)                 |     1 |    43 | medium   |
 | D2   | A wrapping split can fail after the split has already committed                                                                                    | src/dnd/structuralDrop.ts:65 (dropSplit)                              |     6 |     1 | medium   |
 | D3   | An armed touch hold blocks independent touches from scrolling                                                                                      | src/dnd/touchHold-dom.ts:4 (onTouchMove)                              |     4 |     1 | low      |
 | D4   | Mutating a zero edge-scroll result changes future calls                                                                                            | src/dnd/edgeScroll.ts:20 (ZERO)                                       |     – |     0 | low      |
@@ -169,7 +174,7 @@ Each source's column counts the occasions that found the defect.
 | D97  | Rejection-trace entries are not cleared at drag teardown and carry over into later drags                                                           | src/dnd/reject-trace.ts:8 (traceReject)                               |    32 |     1 | low      |
 | D98  | Checking a nested target's branch visibility rebuilds its ancestor list each time, so the work grows quadratically with nesting depth              | src/dnd/DragEngine/tree.ts:17 (dropBranchVisible)                     |    33 |     1 | low      |
 | D99  | Geometry harvesting picks up children from nested stores that reuse the same container ID                                                          | src/dnd/insertionIndex.ts:57 (childElementsForContainer)              |    33 |     1 | low      |
-| D100 | Paint-stack hit testing reads the DOM outside a DOM adapter                                                                                        | src/dnd/paint-stack.ts:12 (topmostAt)                                 |    34 |     5 | medium   |
+| D100 | Paint-stack hit testing reads the DOM outside a DOM adapter                                                                                        | src/dnd/paint-stack.ts:12 (topmostAt)                                 |    34 |    10 | medium   |
 | D101 | A pane that starts floating during stack-drop admission keeps its old floating placement after the drop                                            | src/dnd/structuralDrop.ts:59 (dropStack)                              |    34 |     2 | medium   |
 | D102 | Equal-depth targets in mixed shadow roots lose their paint order in hit testing                                                                    | src/dnd/paint-stack.ts:26 (topmostAt)                                 |    34 |     3 | medium   |
 | D103 | A tear ignores the target resolver's explicit rejection                                                                                            | src/dnd/DragEngine/targets.ts:196 (candidateFor)                      |    34 |     1 | medium   |
@@ -179,9 +184,26 @@ Each source's column counts the occasions that found the defect.
 | D107 | A split can wrap a source that already has the requested strategy                                                                                  | src/dnd/structuralDrop.ts:156 (dropSplit)                             |    35 |     1 | low      |
 | D108 | Insertion hover counts a visible group that the drop will dissolve even though its promoted survivor is hidden, so the previewed seam is wrong     | src/dnd/DragEngine/tree.ts:156 (landingPreviewFor)                    |    36 |     1 | medium   |
 | D109 | Controlled drop callbacks can commit only half of a cross-parent transfer                                                                          | src/dnd/controlledOrder.ts:143 (commitControlled)                     |    37 |     2 | medium   |
-| D110 | The controlled-drop replay example treats a settled index as a pre-removal index                                                                   | src/dnd/controlledOrder.ts:141 (commitControlled)                     |    37 |     2 | medium   |
+| D110 | The controlled-drop replay example treats a settled index as a pre-removal index                                                                   | src/dnd/controlledOrder.ts:141 (commitControlled)                     |    37 |     3 | medium   |
 | D111 | Tear and dock read the outer container's config for a wrapped stack instead of the stack's own                                                     | src/dnd/DragEngine/tree.ts:57 (tearStrategyFor)                       |    37 |     2 | medium   |
 | D112 | Paint-order hit testing falls through a closed shadow root even when the target supplies its element                                               | src/dnd/paint-stack.ts:45 (topmostAt)                                 |    37 |     2 | low      |
 | D113 | A split uses docking metadata from a wrapper configuration it no longer uses                                                                       | src/dnd/structuralDrop.ts:117 (dropSplit)                             |    37 |     2 | medium   |
 | D114 | Split wrapper selection keeps the source strategy from before the ID callback                                                                      | src/dnd/structuralDrop.ts:92 (dropSplit)                              |    37 |     1 | medium   |
 | D115 | An accept policy can change the live configuration through options that are typed readonly                                                         | src/dnd/DragEngine/types.ts:71 (AcceptContext.options)                |    38 |     1 | medium   |
+| D116 | A window already floating above a wrapped stack is treated as a tab tear                                                                           | src/dnd/DragEngine/tree.ts:65 (tearStrategyFor)                       |    39 |     5 | medium   |
+| D117 | Desktop icons entering a tear-enabled stack are classified as floating windows                                                                     | src/dnd/DragEngine/tree.ts:123 (sourceFloatStrategy)                  |    39 |     1 | medium   |
+| D118 | A controlled transfer reports a destination that the checked move would dissolve                                                                   | src/dnd/controlledOrder.ts:138 (commitControlled)                     |    39 |     2 | medium   |
+| D119 | A hand-set insertion preview that has only a cursor position always appends the pane instead of placing it at the cursor                           | src/dnd/hand-preview.ts:45 (hoverFor)                                 |    39 |     2 | medium   |
+| D120 | DropTarget lets a target declare an insertion callback that its resolver makes unreachable                                                         | src/dnd/DragEngine/types.ts:115 (DropTarget)                          |    39 |     1 | low      |
+| D121 | A split into a stack registered under an alias skips docking cleanup                                                                               | src/dnd/DragEngine/tree.ts:98 (splitDockingFrom)                      |    39 |     3 | medium   |
+| D122 | A hand-set preview keeps every distinct split configuration it has seen until reset, so its retained state grows without bound                     | src/dnd/hand-preview.ts:85 (tryHandPreview)                           |    40 |     2 | medium   |
+| D123 | Split-drop wrapper hints discard the pane's content sizing                                                                                         | src/dnd/structuralDrop.ts:60 (splitWrapperHints)                      |    40 |     1 | medium   |
+| D124 | A headless stack drop can wrap a tab that already belongs to a stack in another stack                                                              | src/dnd/DragEngine/tree.ts:129 (wraps)                                |    40 |     1 | medium   |
+| D125 | A tab hidden by layout can still claim headless drops because the branch visibility check does not account for it                                  | src/dnd/DragEngine/tree.ts:23 (dropBranchVisible)                     |    41 |     1 | medium   |
+| D126 | The controlled drop callback can receive a child order that differs from the one the accepted trial checked                                        | src/dnd/controlledOrder.ts:130 (commitControlled)                     |    41 |     3 | medium   |
+| D127 | A hand-set preview discards the incoming layout item it was given                                                                                  | src/dnd/hand-preview.ts:67 (tryHandPreview)                           |    41 |     2 | low      |
+| D128 | An inactive stack configuration left on a flow container makes a transfer get treated as a tear                                                    | src/dnd/DragEngine/tree.ts:43 (dropStackSelection)                    |    41 |     1 | medium   |
+| D129 | Two drop targets that share a painted element break the paint-order tie in reverse registration order, so the wrong target wins the hit test       | src/dnd/paint-stack.ts:25 (topmostAt)                                 |    42 |     1 | low      |
+| D130 | A hand-set preview reuses the landing result it computed before a resize, so the preview shows stale geometry                                      | src/dnd/hand-preview.ts:85 (tryHandPreview)                           |    42 |     1 | medium   |
+| D131 | A hand-set split preview can follow its onto-child after that child leaves the previewed branch, so the preview no longer matches that branch      | src/dnd/hand-preview.ts:73 (tryHandPreview)                           |    43 |     1 | medium   |
+| D132 | Docking looks up the floating parent in the wrong registry, so the source's floating strategy is resolved incorrectly                              | src/dnd/DragEngine/tree.ts:119 (sourceFloatStrategy)                  |    43 |     1 | medium   |
