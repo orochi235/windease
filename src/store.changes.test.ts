@@ -42,6 +42,30 @@ describe('watchStoreChanges', () => {
     expect(heard).not.toHaveBeenCalled();
   });
 
+  it('settles a change only for the watch generations notified before the event', () => {
+    const store = build();
+    const changed = vi.fn();
+    const settled = vi.fn();
+    const newSettled = vi.fn();
+    const handler = { changed, settled };
+    const detach = watchStoreChanges(store, handler);
+    const stop = store.events.on('node.metaChanged', () => {
+      stop();
+      detach();
+      watchStoreChanges(store, handler);
+      watchStoreChanges(store, { changed: vi.fn(), settled: newSettled });
+    });
+
+    store.setMeta(P, { title: 'first' });
+    expect(changed).toHaveBeenCalledOnce();
+    expect(settled).not.toHaveBeenCalled();
+    expect(newSettled).not.toHaveBeenCalled();
+
+    store.setMeta(P, { title: 'second' });
+    expect(settled).toHaveBeenCalledOnce();
+    expect(newSettled).toHaveBeenCalledOnce();
+  });
+
   it('logs a throwing handler, and the other handlers and the change stand', () => {
     const store = build();
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
