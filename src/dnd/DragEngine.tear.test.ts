@@ -6,6 +6,7 @@ import {
   desktopStrategy,
   type FloatingState,
   floatingStrategy,
+  floatNode,
   type LayoutStrategy,
   type NodeId,
   type Rect,
@@ -20,6 +21,7 @@ const STRATEGIES: Record<string, unknown> = {
   'floating-strip': floatingStrategy(stripStrategy),
   desktop: desktopStrategy(),
   stack: stackStrategy,
+  'editor-tabs': stackStrategy,
   'floating-stack': floatingStrategy(stackStrategy),
   strip: stripStrategy,
 };
@@ -106,6 +108,128 @@ function transactions(s: Store): () => number {
 }
 
 describe('DragEngine — tear: float', () => {
+  it.each(['flow', 'floating child'] as const)('keeps a %s transfer ordinary', (mode) => {
+    const { s, e } = setup({
+      root: 'desktop',
+      stackStrategyId: 'floating-stack',
+      stackConfig: { inner: { tear: 'float', tearSize: { w: 240, h: 160 } } },
+    });
+    const a = id('a');
+    if (mode === 'flow') s.setHints(STACK, { render: 'flow' });
+    else s.patchPlacement(a, { floating: true });
+
+    expect(e.tryBegin(a)).toBe(true);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover).toMatchObject({ targetId: ROOT, accepted: true });
+    expect(e.state()?.hover?.tear).toBeFalsy();
+    e.drop();
+    expect(s.getParentTruth(a)?.id).toBe(ROOT);
+    expect(s.getNodeTruth(a)?.hints?.preferredSize).toBeUndefined();
+  });
+
+  it('resolves docking against the floating registry of the mounted source parent', () => {
+    const { s, e } = setup({ root: 'stack' });
+    const a = id('a');
+    const mounted = floatingStrategy(stackStrategy);
+    const host = new ContainerHost(s, ROOT, new Map([['stack', mounted as never]]));
+    host.setViewport({ w: 600, h: 400 });
+    s.setHints(a, { preferredSize: { w: 80, h: 50 } });
+    floatNode(s, mounted as never, a, ROOT, { at: { x: 360, y: 150 }, size: { w: 240, h: 160 } });
+    expect(s.getPlacement(a).floating).toBe(true);
+
+    expect(e.tryBegin(a)).toBe(true);
+    e.updateHoverByPoint(150, 110);
+    expect(e.state()?.hover).toMatchObject({ targetId: STACK, accepted: true });
+    e.drop();
+    expect(s.getParentTruth(a)?.id).toBe(STACK);
+    expect(s.getPlacement(a).floating).toBeUndefined();
+    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
+    host.destroy();
+  });
+
+  it('hands a desktop icon to a controlled stack as an ordinary insert', () => {
+    const { s, e } = setup({ root: 'desktop' });
+    const icon = id('icon');
+    s.registerNode(
+      createNode({ id: icon, parentId: ROOT, placement: { icon: true, x: 60, y: 70 } }),
+    );
+    s.showNode(icon);
+    const accept = vi.fn();
+    e.registerOrderControl(STACK, accept);
+
+    expect(e.tryBegin(icon)).toBe(true);
+    e.updateHoverByPoint(150, 110);
+    expect(e.state()?.hover).toMatchObject({ targetId: STACK, accepted: true });
+    e.drop();
+    expect(accept).toHaveBeenCalledWith(
+      [icon, id('a'), id('b')],
+      expect.objectContaining({ movedId: icon }),
+    );
+    expect(s.getPlacement(icon)).toEqual({ icon: true, x: 60, y: 70 });
+  });
+
+  it.each([false, true])(
+    'handles a headless wrapped stack with an onto-child floating=%s',
+    (floating) => {
+      const { s, e } = setup({
+        stackStrategyId: 'floating-stack',
+        stackConfig: { inner: { show: 'dropped' } },
+      });
+      const onto = id('a');
+      const moving = id('moving');
+      if (floating) s.patchPlacement(onto, { floating: true });
+      s.registerNode(createNode({ id: moving, parentId: ROOT }));
+      s.showNode(moving);
+      e.addDropTarget(STACK, {
+        bounds: () => STACK_BOX,
+        depth: () => 2,
+        getDropIntent: () => ({ kind: 'stack', ontoId: onto }),
+      });
+
+      expect(e.tryBegin(moving)).toBe(true);
+      e.updateHoverByPoint(150, 110);
+      expect(e.state()?.hover).toMatchObject({ targetId: STACK, accepted: true });
+      e.drop();
+      const parent = s.getParentTruth(moving);
+      if (floating) {
+        expect(parent?.id).not.toBe(STACK);
+        expect(parent?.container?.childOrder).toEqual([onto, moving]);
+      } else {
+        expect(parent?.id).toBe(STACK);
+        expect(parent?.container?.childOrder).toEqual([onto, id('b'), moving]);
+        expect(parent?.container?.config).toMatchObject({ inner: { activeId: moving } });
+      }
+    },
+  );
+
+  it('ignores registered descendants of the inactive tab in a headless stack', () => {
+    const { s, e } = setup();
+    const first = id('a');
+    const second = id('b');
+    const moving = id('moving');
+    s.setActiveChild(STACK, first);
+    const targets = [id('first-drop'), id('second-drop')];
+    for (const [tab, target, depth] of [
+      [first, targets[0], 3],
+      [second, targets[1], 4],
+    ] as const) {
+      if (target === undefined) continue;
+      s.ensureContainer(tab, 'strip', {});
+      s.registerNode(createNode({ id: target, parentId: tab, container: { strategyId: 'strip' } }));
+      s.showNode(target);
+      e.addDropTarget(target, { bounds: () => STACK_BOX, depth: () => depth });
+    }
+    s.registerNode(createNode({ id: moving, parentId: ROOT }));
+    s.showNode(moving);
+
+    expect(e.tryBegin(moving)).toBe(true);
+    e.updateHoverByPoint(150, 110);
+    expect(e.state()?.hover).toMatchObject({ targetId: targets[0], accepted: true });
+    s.setActiveChild(STACK, second);
+    e.updateHoverByPoint(151, 110);
+    expect(e.state()?.hover).toMatchObject({ targetId: targets[1], accepted: true });
+  });
+
   it('tears and docks with the wrapped stack config in the engine registry', () => {
     const size = { w: 240, h: 160 };
     const { s, e } = setup({
@@ -895,40 +1019,47 @@ describe('DragEngine — docking back', () => {
     expect(s.isLocked(source, 'resize')).toBe(true);
   });
 
-  it('clears a floating pane when splitting it into a tear-enabled wrap stack', () => {
-    const { s, e, onto } = ontoWindow();
-    const source = id('a');
-    s.updateContainerConfig(ROOT, {
-      drop: { wrap: { strategyId: 'stack', config: { tear: 'float' } } },
-    });
-    e.addDropTarget(ROOT, {
-      bounds: () => ROOT_BOX,
-      getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'y', edge: 'end' }),
-    });
-    s.setLock(source, { resize: true });
-    expect(e.tryBegin(source)).toBe(true);
-    e.updateHoverByPoint(500, 200);
-    expect(e.state()?.hover?.accepted).toBe(false);
-    e.drop();
-    expect(s.getParent(source)?.id).toBe(ROOT);
+  it.each(['stack', 'editor-tabs'])(
+    'clears a floating pane when splitting it into a tear-enabled %s',
+    (strategyId) => {
+      const { s, e, onto } = ontoWindow();
+      const source = id('a');
+      s.setHints(source, { sizing: { w: 'content' } });
+      s.updateContainerConfig(ROOT, {
+        drop: { wrap: { strategyId, config: { tear: 'float' } } },
+      });
+      e.addDropTarget(ROOT, {
+        bounds: () => ROOT_BOX,
+        getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'y', edge: 'end' }),
+      });
+      s.setLock(source, { resize: true });
+      expect(e.tryBegin(source)).toBe(true);
+      e.updateHoverByPoint(500, 200);
+      expect(e.state()?.hover?.accepted).toBe(false);
+      e.drop();
+      expect(s.getParent(source)?.id).toBe(ROOT);
 
-    s.setLock(source, { resize: false });
-    expect(e.tryBegin(source)).toBe(true);
-    e.updateHoverByPoint(500, 200);
-    expect(e.state()?.hover?.accepted).toBe(true);
-    e.drop();
+      s.setLock(source, { resize: false });
+      expect(e.tryBegin(source)).toBe(true);
+      e.updateHoverByPoint(500, 200);
+      expect(e.state()?.hover?.accepted).toBe(true);
+      e.drop();
 
-    const tabStack = s.getParent(source);
-    expect(tabStack?.container).toMatchObject({
-      strategyId: 'stack',
-      childOrder: [source],
-      config: { tear: 'float', activeId: source },
-    });
-    expect(s.getParent(onto)?.container?.childOrder).toEqual([onto, tabStack?.id]);
-    expect(tabStack?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
-    expect(s.getPlacement(source)).toEqual({ size: { w: 90 } });
-    expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
-  });
+      const tabStack = s.getParent(source);
+      expect(tabStack?.container).toMatchObject({
+        strategyId,
+        childOrder: [source],
+        config: { tear: 'float' },
+      });
+      if (strategyId === 'stack')
+        expect(tabStack?.container?.config).toMatchObject({ activeId: source });
+      expect(s.getParent(onto)?.container?.childOrder).toEqual([onto, tabStack?.id]);
+      expect(tabStack?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
+      expect(tabStack?.hints?.sizing).toEqual({ w: 'content' });
+      expect(s.getPlacement(source)).toEqual({ size: { w: 90 } });
+      expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
+    },
+  );
 
   it('refuses creating the tear stack when docking cannot restore the saved size', () => {
     const { s, e, onto } = ontoWindow();

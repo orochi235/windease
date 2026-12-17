@@ -136,7 +136,7 @@ export function hitTargetAt(
       continue;
     }
     const r = target.bounds();
-    if (!r || !contains(r, x, y) || !dropBranchVisible(world.store, id)) continue;
+    if (!r || !contains(r, x, y) || !dropBranchVisible(world.store, id, world)) continue;
     if (shut(id, r)) continue;
     under.push({ id, depth: target.depth?.() ?? 0, target });
   }

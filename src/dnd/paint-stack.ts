@@ -22,7 +22,7 @@ export function topmostAt(
   for (const id of ids) {
     const element = elementOf(id);
     if (!element) continue;
-    owners.set(element, id);
+    if (!owners.has(element)) owners.set(element, id);
     for (let parent: Element | null = element; parent; parent = composedParent(parent)) {
       const root = parent.getRootNode?.();
       if (root && 'host' in root) {

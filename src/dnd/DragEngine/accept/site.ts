@@ -20,6 +20,18 @@ export interface DropSite {
   readonly structural: boolean;
 }
 
+/** The structural target must still belong to the branch the request names. */
+export function structuralTarget(
+  world: Pick<DropWorld, 'store'>,
+  onto: NodeId,
+  hovered: NodeId,
+): NodeId | undefined {
+  const parent = world.store.getNodeTruth(onto)?.membership?.parentId;
+  return parent !== undefined && (parent === hovered || isWithin(world, parent, hovered))
+    ? parent
+    : undefined;
+}
+
 /** The checks that read the tree before the drop. `undefined` refuses it. */
 export function siteFor(
   world: DropWorld,
@@ -43,8 +55,8 @@ export function siteFor(
   const specialized = tear || (intent !== undefined && intent.kind !== 'insert');
   if (specialized && intent?.kind !== 'cell' && orderControls.has(parentId)) return undefined;
   if (intent?.kind === 'stack' || intent?.kind === 'split') {
-    const parent = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
-    if (parent === undefined || (parent !== hoveredId && !isWithin(world, parent, hoveredId))) {
+    const parent = structuralTarget(world, intent.ontoId as NodeId, hoveredId);
+    if (parent === undefined) {
       traceReject(world.rejectTraces, hoveredId, 'structural drop target left the hovered branch');
       return undefined;
     }
@@ -71,7 +83,7 @@ export function siteFor(
     traceReject(world.rejectTraces, targetId, `missing container or cyclic drop`);
     return undefined;
   }
-  if (!dropBranchVisible(store, targetId)) {
+  if (!dropBranchVisible(store, targetId, world)) {
     traceReject(world.rejectTraces, targetId, 'destination is hidden or destroyed');
     return undefined;
   }
@@ -86,7 +98,7 @@ export function siteFor(
   if (
     hoveredId !== targetId &&
     (!store.getNodeTruth(hoveredId)?.container ||
-      !dropBranchVisible(store, hoveredId) ||
+      !dropBranchVisible(store, hoveredId, world) ||
       store.isLocked(hoveredId, 'accept'))
   ) {
     traceReject(world.rejectTraces, hoveredId, 'hovered container missing or locked');

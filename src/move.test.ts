@@ -84,6 +84,7 @@ describe('controlled directional moves', () => {
       movedId: id('a'),
       fromParentId: id('z'),
       toParentId: id('z'),
+      insertIndex: 1,
     });
     expect(store.getContainerView(id('z'))?.childOrder).toEqual([id('a'), id('b'), id('c')]);
   });
@@ -128,6 +129,7 @@ describe('controlled directional moves', () => {
           movedId: id('b'),
           fromParentId: id('z1'),
           toParentId: id('z2'),
+          insertIndex: 0,
           toOrder: [id('b'), id('c'), id('d')],
         },
       );

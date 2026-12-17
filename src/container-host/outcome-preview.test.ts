@@ -461,3 +461,86 @@ describe('which hosts lay out a trial outcome', () => {
     host.destroy();
   });
 });
+
+describe('hand-set drop previews', () => {
+  it('appends an insert with no index even when the cursor is at the first edge', () => {
+    const store = new Store();
+    const [target, source, a, b, moving] = ids('target', 'source', 'a', 'b', 'moving');
+    container(store, target);
+    container(store, source);
+    pane(store, a, target);
+    pane(store, b, target);
+    pane(store, moving, source);
+    const host = new ContainerHost(store, target, registry);
+    host.setViewport(viewport);
+    host.setPreview({ insertId: moving, cursor: { x: 0, y: 0 } });
+
+    const result = host.layout();
+    expect(result.isPreview).toBe(true);
+    expect(result.placements.get(moving)?.x).toBeGreaterThan(result.placements.get(b)?.x ?? 0);
+    expect(store.getParentTruth(moving)?.id).toBe(source);
+    host.destroy();
+  });
+
+  it('stops previewing a split when its onto-child leaves the host branch', () => {
+    const store = new Store();
+    const [target, other, onto, moving] = ids('target', 'other', 'onto', 'moving');
+    container(store, target);
+    container(store, other);
+    pane(store, onto, target);
+    pane(store, moving, target);
+    const host = new ContainerHost(store, target, registry);
+    host.setViewport(viewport);
+    host.setPreview({
+      insertId: moving,
+      cursor: { x: 0, y: 0 },
+      split: { ontoId: onto, edge: 'start', axis: 'x' },
+    });
+
+    expect(host.layout().isPreview).toBe(true);
+    store.moveNode(onto, other);
+    const result = host.layout();
+    expect(result.isPreview).toBeFalsy();
+    expect(result.placements.has(moving)).toBe(true);
+    expect(store.getParentTruth(moving)?.id).toBe(target);
+    host.destroy();
+  });
+
+  it('reruns a dimension-dependent landing after the preview host resizes', () => {
+    const store = new Store();
+    const [target, source, moving] = ids('target', 'source', 'moving');
+    container(store, target);
+    container(store, source);
+    pane(store, moving, source);
+    const widths: number[] = [];
+    const strategy: LayoutStrategy<undefined> = {
+      name: 'measured',
+      land: ({ ids, store, container, state }) => {
+        const width = (container?.w ?? 0) < 400 ? 45 : 95;
+        const child = ids[0];
+        if (child !== undefined) store.patchPlacement(child, { size: { w: width } });
+        widths.push(width);
+        return state;
+      },
+      layout: ({ items }) => ({
+        placements: new Map(
+          items.map((item) => [
+            item.id,
+            { x: 0, y: 0, z: 0, w: item.placement?.size?.w ?? 0, h: 50 },
+          ]),
+        ),
+        affordances: [],
+      }),
+    };
+    const host = new ContainerHost(store, target, new Map([['strip', strategy as never]]));
+    host.setViewport({ w: 350, h: 100 });
+    host.setPreview({ insertId: moving, cursor: { x: 0, y: 0 } });
+    expect(host.layout().placements.get(moving)?.w).toBe(45);
+
+    host.setViewport({ w: 450, h: 100 });
+    expect(host.layout().placements.get(moving)?.w).toBe(95);
+    expect(widths).toEqual([45, 95]);
+    expect(store.getParentTruth(moving)?.id).toBe(source);
+    host.destroy();
+  });
+});
