@@ -586,7 +586,7 @@ describe('hand-set drop previews', () => {
       };
       const host = new ContainerHost(store, target, new Map([['strip', strategy as never]]));
       const engine = new DragEngine(store, { getStrategy: () => strategy });
-      engine.addDropTarget(target, { bounds: () => ({ x: 0, y: 0, w: 500, h: 100 }) });
+      engine.addDropTarget(target, { bounds: () => ({ x: 0, y: 0, w: 500, h: 100, z: 0 }) });
       if (mode === 'drag') engine.tryBegin(moving);
       const sample = (x: number) => {
         const cursor = { x, y: 10 };
