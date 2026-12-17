@@ -36,7 +36,7 @@ export function presetPlacedPaint(
     if (layer) layer.push(id);
     else layers.set(z, [id]);
   }
-  if ([...layers.values()].every((layer) => layer.length === 1)) return undefined;
+  if (layers.size === 0) return undefined;
   const depths = new Map<NodeId, number>();
   const offsets = new Map<number, number>();
   let offset = 0;
@@ -51,6 +51,17 @@ export function presetPlacedPaint(
     depths,
     affordanceDepth(value: number) {
       const z = Math.round(value);
+      const bucket = layers.get(z);
+      if (bucket) {
+        // Controls draw later, so sharing the lower pane's CSS depth puts a
+        // fractional seam over that pane and under the next higher pane.
+        let depth = depths.get(bucket[0]!)! - 1;
+        for (const id of bucket) {
+          if (placements.get(id)!.z > value) break;
+          depth = depths.get(id)!;
+        }
+        return depth;
+      }
       let extra = 0;
       for (const [layer, offset] of offsets) {
         if (layer > z) break;
@@ -85,10 +96,11 @@ export function presetAffordances(
   return affordances.flatMap((a) => {
     const owner = childAffordanceOwner(a);
     if (owner !== undefined && (!drawn.has(owner) || owner === previewSourceId)) return [];
+    const ownerRect = owner === undefined ? undefined : drawn.get(owner);
     const depth =
-      owner !== undefined
-        ? (paint?.depths.get(owner) ?? drawn.get(owner)?.z)
+      owner !== undefined && !a.sharedPaint && ownerRect?.z === a.rect.z
+        ? paint?.depths.get(owner)
         : paint?.affordanceDepth(a.rect.z);
-    return [depth === undefined ? a : { ...a, rect: { ...a.rect, z: depth } }];
+    return [depth === undefined ? a : { ...a, rect: { ...a.rect, z: depth }, paintDepth: depth }];
   });
 }

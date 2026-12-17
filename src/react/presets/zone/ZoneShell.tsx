@@ -65,11 +65,11 @@ export function ZoneShell(props: ZoneShellProps) {
       registry?.has(initialStrategy) === true);
   const ref = props.elementRef;
   const frameRef = useRef<HTMLDivElement | null>(null);
-  const measuresOwnBox = props.scrollRef === undefined && props.viewport === undefined;
+  const measuresOwnBox = props.scrollRef == null && props.viewport === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');
   const { layout, readBaseLayout, permitsBuryCommit, permitsReveal } = useDropContainerLayout(
     props.id,
-    props.scrollRef === undefined ? ref : props.scrollRef,
+    props.scrollRef ?? ref,
     props.viewport,
     dropPreview.preview,
     undefined,
@@ -123,7 +123,7 @@ export function ZoneShell(props: ZoneShellProps) {
     extent,
     ref,
     props.style,
-    placesChildren && props.scrollRef !== undefined && !props.fit && layout.mode === 'placed',
+    placesChildren && props.scrollRef != null && !props.fit && layout.mode === 'placed',
   );
   const boxExtent = scrollFrame
     ? {
@@ -177,7 +177,18 @@ export function ZoneShell(props: ZoneShellProps) {
     layout.isPreview,
   );
   if (shade) layoutInfo.splitShade = shade;
-  const geometryOwner = usePublishGeometry(props.id, ref, renderedLayout, props.scrollRef);
+  const undrawn = allChildren
+    .filter((node) => !childrenRegistry.entry(node.id) && !imperative.has(node.id))
+    .map(({ id }) => id);
+  const geometryOwner = usePublishGeometry(
+    props.id,
+    ref,
+    {
+      ...renderedLayout,
+      unplaced: [...new Set([...renderedLayout.unplaced, ...layoutInfo.unplaced, ...undrawn])],
+    },
+    props.scrollRef,
+  );
   const imperativeRenders = useImperativeChildren(
     props.id,
     allChildren,

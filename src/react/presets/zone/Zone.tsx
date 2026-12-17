@@ -1,7 +1,12 @@
 import { type ReactNode, useRef } from 'react';
 import type { ChildSort } from '../../../child-sort.js';
 import type { FitMode, Node, NodeHints, NodeId, View } from '../../../index.js';
-import { createNode, reconcileContainerConfig, reconcileContainerState } from '../../../index.js';
+import {
+  createNode,
+  InvariantViolationError,
+  reconcileContainerConfig,
+  reconcileContainerState,
+} from '../../../index.js';
 import { assertPlacementProp, reconciliationOptionsFor } from '../../../reconcile.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
@@ -105,6 +110,13 @@ export function Zone({ fit, ...props }: ZoneProps) {
     factory: (id, parentId) => {
       validateStrategy(id);
       assertPlacementProp(id, props.placement);
+      if (parentId === null && props.placement !== undefined) {
+        throw new InvariantViolationError(
+          'root-placement',
+          `createNode: placement on ${id} requires a parentId`,
+          { id },
+        );
+      }
       const input = {
         id,
         kind: props.kind ?? 'zone',
@@ -141,7 +153,9 @@ export function Zone({ fit, ...props }: ZoneProps) {
         id,
         props.config ?? {},
         declaredConfig.current,
-        reconciliationOptionsFor(registry?.get(declaredStrategy.current)),
+        reconciliationOptionsFor(
+          registry?.get(store.getNodeTruth(id)?.container?.strategyId ?? declaredStrategy.current),
+        ),
       );
       if (!store.isLocked(id, 'arrange')) {
         const previous = declaredPolicies.current;

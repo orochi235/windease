@@ -196,6 +196,74 @@ describe('scroll-mode extent', () => {
     expect(box(c).style.height).toBe('500px');
   });
 
+  it('measures the Zone itself while a direct scroll element is null', () => {
+    class Observer {
+      constructor(private cb: ResizeObserverCallback) {}
+      observe(target: Element) {
+        this.cb(
+          [{ target, contentRect: new DOMRect(0, 0, 200, 150) } as ResizeObserverEntry],
+          this as unknown as ResizeObserver,
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', Observer);
+    const { getByTestId } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Zone strategyId="strip" scrollRef={null}>
+            <Panel id={asNodeId('viewport-probe')} data-testid="viewport-probe" />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(getByTestId('viewport-probe').parentElement?.style.position).toBe('absolute');
+  });
+
+  it('uses the current flow rank on a zoomed frame without authored z-index', () => {
+    const computedStyle = window.getComputedStyle;
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+      const css = computedStyle(element);
+      if (element.getAttribute('data-testid') === 'zoomed') {
+        Object.defineProperty(css, 'zIndex', { value: 'auto' });
+      }
+      return css;
+    });
+    function Scrolled() {
+      const scrollRef = useRef<HTMLDivElement>(null);
+      return (
+        <div ref={scrollRef} style={{ overflow: 'auto' }}>
+          <Zone hints={{ render: 'flow' }} config={{ raise: 'click' }}>
+            <Zone
+              id={asNodeId('zoomed')}
+              strategyId="strip"
+              scrollRef={scrollRef}
+              viewport={{ w: 200, h: 100 }}
+              view={{ x: 0, y: 0, scale: 0.5 }}
+              data-testid="zoomed"
+            />
+            <Panel id={asNodeId('neighbor')} data-testid="neighbor" />
+          </Zone>
+        </div>
+      );
+    }
+    const { getByTestId } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Scrolled />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const pane = getByTestId('zoomed');
+    const frame = pane.parentElement!;
+    const neighbor = getByTestId('neighbor');
+    expect(frame.style.overflow).toBe('clip');
+    act(() => pane.click());
+    expect(Number(frame.style.zIndex)).toBeGreaterThan(Number(neighbor.style.zIndex));
+    spy.mockRestore();
+  });
+
   it.each(['container', 'zone'] as const)(
     'keeps authored margins outside the zoomed clip for a %s',
     (kind) => {

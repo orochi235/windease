@@ -296,9 +296,17 @@ export function usePublishGeometry(
         written.current = null;
       }
       const ownsRoot = isRoot ? owner.owns() : inheritedOwner?.owns() !== false;
-      const unplaced = ownsRoot ? layout.unplaced : undefined;
+      let unplaced = ownsRoot ? layout.unplaced : undefined;
       if (ownsRoot) {
         const previous = registry.unplaced.get(nodeId);
+        if (
+          previous &&
+          previous === unplacedWritten.current &&
+          unplaced?.length === previous.length &&
+          unplaced.every((id, index) => id === previous[index])
+        ) {
+          unplaced = previous;
+        }
         if (unplaced && unplaced !== previous) {
           registry.unplaced.set(nodeId, unplaced);
           changed = true;

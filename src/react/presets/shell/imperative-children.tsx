@@ -1,4 +1,5 @@
 import { type ReactNode, useLayoutEffect, useMemo, useRef } from 'react';
+import { machineIdentity } from '../../../fsm.js';
 import type { Node, NodeId } from '../../../index.js';
 import { accessibleName } from '../../../index.js';
 import { clickRaiseHandler } from '../../affordance-hit.js';
@@ -11,6 +12,18 @@ import { useStore } from '../../Provider.js';
 import type { ContainerLayout } from '../../useContainerLayout.js';
 import { hasJSXOwner } from '../../useNodeBinding.js';
 import { AbsoluteWrapper } from './AbsoluteWrapper.js';
+
+const registrationKeys = new WeakMap<object, number>();
+let nextRegistrationKey = 0;
+
+function registrationKey(node: Node): number {
+  const identity = machineIdentity(node.lifecycle);
+  const key = registrationKeys.get(identity);
+  if (key !== undefined) return key;
+  const registered = nextRegistrationKey++;
+  registrationKeys.set(identity, registered);
+  return registered;
+}
 
 export function useImperativeChildren(
   id: NodeId,
@@ -26,7 +39,7 @@ export function useImperativeChildren(
   // Raising changes paint depth. Keep the DOM order the panes last committed
   // so focus during a pointer press cannot move the pressed pane's element.
   const imperativeOrder = useRef(new Map<NodeId, number>());
-  const renderedImperative = useRef(new Set<NodeId>());
+  const renderedImperative = useRef(new Set<number>());
   const mayPlaceImperative = placesChildren && layout.mode === 'placed';
   const flow = layout.mode === 'flow';
   const stableDOMOrder = !flow || flowLayout.flowOrder !== undefined;
@@ -45,11 +58,11 @@ export function useImperativeChildren(
         ? imperativeChildren
             .filter(
               (node) =>
-                renderedImperative.current.has(node.id) ||
+                renderedImperative.current.has(registrationKey(node)) ||
                 layout.placements.has(node.id) ||
                 (node.lifecycle.state === 'visible' && (flow || node.hints?.sizing !== undefined)),
             )
-            .map((node) => node.id)
+            .map(registrationKey)
         : [],
     );
   }, [flow, imperativeChildren, layout.placements, mayPlaceImperative, renderImperative]);
@@ -65,10 +78,11 @@ export function useImperativeChildren(
       const visible = node.lifecycle.state === 'visible';
       const measureUnplaced = !flow && !rect && sizing !== undefined && visible;
       const hidden = flow ? !visible : !rect && !measureUnplaced;
-      if (hidden && !renderedImperative.current.has(node.id)) continue;
+      const key = registrationKey(node);
+      if (hidden && !renderedImperative.current.has(key)) continue;
       out.push(
         <AbsoluteWrapper
-          key={`imp-${node.id}`}
+          key={key}
           rect={rect}
           selfId={node.id}
           parentId={id}

@@ -9,6 +9,7 @@ import {
   type GeometrySource,
   graft,
   gridStrategy,
+  pageStrategy,
   Store,
   serialize,
   stripStrategy,
@@ -16,6 +17,7 @@ import {
 import { DragProvider } from './dnd/DragProvider.js';
 import { GeometryProvider, useGeometrySource } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
+import { LayoutScope } from './LayoutContext.js';
 import { Context, Provider } from './Provider.js';
 import { dropBag } from './presets/drop-bag.js';
 import { Panel, Zone } from './presets/index.js';
@@ -25,6 +27,153 @@ import { StrategyRegistryProvider } from './strategies.js';
 afterEach(cleanup);
 
 describe('declarative presets', () => {
+  it('rejects a placement on a root Zone', () => {
+    expect(() =>
+      render(
+        <Provider store={new Store()}>
+          <Zone
+            id={asNodeId('root-placement')}
+            strategyId="strip"
+            placement={{ size: { w: 240 } }}
+          />
+        </Provider>,
+      ),
+    ).toThrow('placement on root-placement requires a parentId');
+  });
+
+  it('preserves a nested editor when a layout scope belongs to its ancestor', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const owner = asNodeId('owner');
+    store.registerNode(createNode({ id: root, container: { strategyId: 'flow', config: {} } }));
+    store.registerNode(
+      createNode({ id: owner, parentId: root, container: { strategyId: 'flow', config: {} } }),
+    );
+    const tree = (mode: 'placed' | 'flow') => (
+      <Provider store={store}>
+        <LayoutScope
+          value={{ containerId: root, mode, placements: new Map(), unplaced: [], settleMs: 0 }}
+        >
+          <Zone parentId={owner} hints={{ render: 'flow' }}>
+            <input data-testid="editor" defaultValue="initial" />
+          </Zone>
+        </LayoutScope>
+      </Provider>
+    );
+    const { getByTestId, rerender } = render(tree('placed'));
+    const editor = getByTestId('editor') as HTMLInputElement;
+    editor.value = 'draft';
+    rerender(tree('flow'));
+    expect(getByTestId('editor')).toBe(editor);
+    expect(editor.value).toBe('draft');
+  });
+
+  it('follows child reorder after a custom layout scope replaces the preset shell', async () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const nested = asNodeId('nested');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const StablePane = memo(({ id }: { id: typeof a }) => <Panel id={id} data-testid={id} />);
+    store.registerNode(createNode({ id: root, container: { strategyId: 'flow', config: {} } }));
+    const tree = (mode: 'placed' | 'flow') => (
+      <Provider store={store}>
+        <LayoutScope
+          value={{ containerId: root, mode, placements: new Map(), unplaced: [], settleMs: 0 }}
+        >
+          <Zone id={nested} parentId={root} data-testid={nested} hints={{ render: 'flow' }}>
+            <StablePane id={a} />
+            <StablePane id={b} />
+          </Zone>
+        </LayoutScope>
+      </Provider>
+    );
+    const { getByTestId, rerender } = render(tree('placed'));
+    const shellBefore = getByTestId(nested);
+    rerender(tree('flow'));
+    expect(getByTestId(nested)).not.toBe(shellBefore);
+    expect(store.getContainerViewTruth(nested)?.childOrder).toEqual([a, b]);
+    const shell = getByTestId(nested);
+    const aBox = getByTestId(a).closest('[data-node-container="nested"]');
+    const bBox = getByTestId(b).closest('[data-node-container="nested"]');
+    expect(aBox?.parentNode).toBe(shell);
+    act(() => shell.insertBefore(bBox!, aBox!));
+    await waitFor(() => expect(store.getContainerViewTruth(nested)?.childOrder).toEqual([b, a]));
+  });
+
+  it('rebinds natural content after a store move back to its declared layout host', () => {
+    const store = new Store();
+    const root = asNodeId('measure-source');
+    const other = asNodeId('measure-other');
+    const pane = asNodeId('measure-pane');
+    for (const id of [root, other]) {
+      store.registerNode(createNode({ id, container: { strategyId: 'flow', config: {} } }));
+    }
+    const off = vi.fn();
+    const observe = vi.fn(() => off);
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <LayoutScope
+          value={{
+            containerId: root,
+            placements: new Map(),
+            unplaced: [],
+            settleMs: 0,
+            observeNatural: observe,
+            preserveChildBoxes: true,
+          }}
+        >
+          <Panel parentId={root} id={pane} hints={{ sizing: { h: 'content' } }}>
+            <input data-testid="editor" />
+          </Panel>
+        </LayoutScope>
+      </Provider>,
+    );
+    const editor = getByTestId('editor');
+    expect(observe).toHaveBeenCalledTimes(1);
+    act(() => store.moveNode(pane, other));
+    expect(off).toHaveBeenCalledTimes(1);
+    act(() => store.moveNode(pane, root));
+    expect(observe).toHaveBeenCalledTimes(2);
+    expect(getByTestId('editor')).toBe(editor);
+  });
+
+  it('remounts only a replaced imperative pane when its ID is reused', () => {
+    const store = new Store();
+    const root = asNodeId('flow');
+    const child = asNodeId('editor');
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <Zone
+          id={root}
+          hints={{ render: 'flow' }}
+          renderImperative={(node) => (
+            <input data-testid="editor" defaultValue={String(node.meta?.value)} />
+          )}
+        />
+      </Provider>,
+    );
+    const register = (value: string) => {
+      store.registerNode(createNode({ id: child, parentId: root, meta: { value } }));
+      store.showNode(child);
+    };
+    act(() => register('first document'));
+    const original = getByTestId('editor') as HTMLInputElement;
+    original.value = 'draft';
+    act(() => store.setMeta(child, { value: 'updated default' }));
+    expect(getByTestId('editor')).toBe(original);
+    expect(original.value).toBe('draft');
+    act(() => {
+      store.transact(() => {
+        store.unregisterNode(child);
+        register('second document');
+      });
+    });
+    const replacement = getByTestId('editor') as HTMLInputElement;
+    expect(replacement).not.toBe(original);
+    expect(replacement.value).toBe('second document');
+  });
+
   it('positions flow children from committed order props and pinned slots', () => {
     const store = new Store();
     const root = asNodeId('flow-slots');
@@ -97,16 +246,25 @@ describe('declarative presets', () => {
         affordances: [],
       }),
     };
+    let geometry!: GeometrySource;
+    function Capture() {
+      geometry = useGeometrySource();
+      return null;
+    }
     const { getByTestId } = render(
       <Provider store={store}>
-        <StrategyRegistryProvider strategies={{ sample: strategy as never }}>
-          <Zone strategyId="sample" viewport={{ w: 80, h: 90 }}>
-            <Panel id={first} data-testid="placed" />
-            <Panel id={drop} data-testid="omitted" />
-          </Zone>
-        </StrategyRegistryProvider>
+        <GeometryProvider>
+          <Capture />
+          <StrategyRegistryProvider strategies={{ sample: strategy as never }}>
+            <Zone strategyId="sample" viewport={{ w: 80, h: 90 }}>
+              <Panel id={first} data-testid="placed" />
+              <Panel id={drop} data-testid="omitted" />
+            </Zone>
+          </StrategyRegistryProvider>
+        </GeometryProvider>
       </Provider>,
     );
+    expect(geometry.isPlaced?.(drop)).toBe(false);
     expect(getByTestId('placed').parentElement?.style.position).toBe('absolute');
     expect(getByTestId('omitted').parentElement?.style.display).toBe('none');
     expect(getByTestId('omitted').hasAttribute('data-node')).toBe(false);
@@ -539,34 +697,43 @@ describe('declarative presets', () => {
     expect(store.getNodeTruth(pane)).toBeUndefined();
   });
 
-  it('marks an undrawn imperative child of a CSS-flow Panel unavailable to focus', async () => {
-    const store = new Store();
-    const pane = asNodeId('flow-tray');
-    const imperative = asNodeId('missing-chrome');
-    let geometry!: GeometrySource;
-    function Capture() {
-      geometry = useGeometrySource();
-      return null;
-    }
-    render(
-      <Provider store={store}>
-        <GeometryProvider>
-          <Capture />
-          <Zone hints={{ render: 'flow' }}>
-            <Panel id={pane} container={{ strategyId: 'flow' }}>
-              <Panel id={asNodeId('jsx-pane')} />
-            </Panel>
-          </Zone>
-        </GeometryProvider>
-      </Provider>,
-    );
-    act(() => {
-      store.registerNode(createNode({ id: imperative, parentId: pane, focus: true }));
-      store.showNode(imperative);
-      store.flushNow();
-    });
-    await waitFor(() => expect(geometry.isPlaced?.(imperative)).toBe(false));
-  });
+  it.each(['Panel', 'Zone'] as const)(
+    'marks an undrawn imperative child of a CSS-flow %s unavailable to focus',
+    async (kind) => {
+      const store = new Store();
+      const pane = asNodeId('flow-tray');
+      const imperative = asNodeId('missing-chrome');
+      let geometry!: GeometrySource;
+      function Capture() {
+        geometry = useGeometrySource();
+        return null;
+      }
+      render(
+        <Provider store={store}>
+          <GeometryProvider>
+            <Capture />
+            <Zone hints={{ render: 'flow' }}>
+              {kind === 'Panel' ? (
+                <Panel id={pane} container={{ strategyId: 'flow' }}>
+                  <Panel id={asNodeId('jsx-pane')} />
+                </Panel>
+              ) : (
+                <Zone id={pane} hints={{ render: 'flow' }}>
+                  <Panel id={asNodeId('jsx-pane')} />
+                </Zone>
+              )}
+            </Zone>
+          </GeometryProvider>
+        </Provider>,
+      );
+      act(() => {
+        store.registerNode(createNode({ id: imperative, parentId: pane, focus: true }));
+        store.showNode(imperative);
+        store.flushNow();
+      });
+      await waitFor(() => expect(geometry.isPlaced?.(imperative)).toBe(false));
+    },
+  );
 
   it.each(['jsx', 'store'] as const)(
     'waits for grandchildren until a deferred promotion through %s',
@@ -1405,6 +1572,28 @@ describe('declarative presets', () => {
     expect(store.getNode(asNodeId('z'))?.container?.config).toMatchObject({ cols: 1 });
     rerender(<Tree cols={3} />);
     expect(store.getNode(asNodeId('z'))?.container?.config).toMatchObject({ cols: 3 });
+  });
+
+  it('keeps pager options nested after the strategy changes in the store', () => {
+    const store = new Store();
+    const id = asNodeId('live-pager');
+    const pager = pageStrategy(gridStrategy);
+    const tree = (config?: object) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider
+          strategies={{ strip: stripStrategy as never, pager: pager as never }}
+        >
+          <Zone id={id} strategyId="strip" config={config} />
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { rerender } = render(tree({ inner: { gap: 8 } }));
+    act(() => {
+      store.setStrategy(id, 'pager');
+      store.updateContainerConfig(id, { inner: { gap: 8, tracks: [100, 200] } });
+    });
+    rerender(tree());
+    expect(store.getNodeTruth(id)?.container?.config).toEqual({ inner: { tracks: [100, 200] } });
   });
 
   it('deletes a config key the prop stops declaring', () => {
