@@ -42,15 +42,18 @@ function travelKeys(travel: NonNullable<Affordance['travel']>): string {
     .join(' ');
 }
 
-interface AffordancePress {
-  id: number;
-  target: HTMLDivElement;
+interface ResizeParticipants {
   store: Store;
   kind: Affordance['kind'];
   affordanceId: string;
   parentId: NodeId | undefined;
   strategyId: string | undefined;
   affected: readonly AffectedPane[];
+}
+
+interface AffordancePress extends ResizeParticipants {
+  id: number;
+  target: HTMLDivElement;
 }
 
 function affectedPanes(store: Store, affordance: Affordance) {
@@ -74,8 +77,23 @@ function strategyOf(store: Store, parentId: NodeId | undefined): string | undefi
   return parentId === undefined ? undefined : store.getNodeTruth(parentId)?.container?.strategyId;
 }
 
+function resizeParticipants(
+  store: Store,
+  affordance: Affordance,
+  parentId: NodeId | undefined,
+): ResizeParticipants {
+  return {
+    store,
+    kind: affordance.kind,
+    affordanceId: affordance.id,
+    parentId,
+    strategyId: strategyOf(store, parentId),
+    affected: affectedPanes(store, affordance),
+  };
+}
+
 function samePress(
-  held: AffordancePress,
+  held: ResizeParticipants,
   store: Store,
   affordance: Affordance,
   parentId: NodeId | undefined,
@@ -168,6 +186,7 @@ export function AffordanceHandle({
     id: NodeId;
     lifecycle: AffectedPane['lifecycle'];
   } | null>(null);
+  const keyboardPress = useRef<ResizeParticipants | null>(null);
   const isCurrentKeyboardArm = useCallback(
     (id: NodeId) => {
       const armed = keyboardArm.current;
@@ -198,9 +217,9 @@ export function AffordanceHandle({
       const written = captured.current?.written;
       const retreat = delta * (overshoot.current ?? 0) < 0;
       const applied = retreat || trackWrite ? new Set<NodeId>() : written;
-      const configChanged =
+      const strategyChanged =
         dispatchAffordance(event, applied, captured.current?.held, permits) === true;
-      const resized = configChanged || Boolean(applied?.size);
+      const resized = strategyChanged || Boolean(applied?.size);
       if (retreat && resized) {
         // Once a reverse move resizes a pane, the seam has left the clamp.
         // A stepped move that writes nothing still unwinds overshoot normally.
@@ -261,6 +280,7 @@ export function AffordanceHandle({
       captured.current = null;
       buryAction.current = null;
       keyboardArm.current = null;
+      keyboardPress.current = null;
     },
   });
   // A keyboard gesture begins on its first step; a pointer one on the press.
@@ -275,6 +295,19 @@ export function AffordanceHandle({
     },
     [gesture],
   );
+
+  const revalidateKeyboardPress = useCallback(() => {
+    if (!keyboardPress.current || samePress(keyboardPress.current, store, affordance, parentId)) {
+      return true;
+    }
+    endGesture(false, 'resize participants changed');
+    return false;
+  }, [store, affordance, parentId, endGesture]);
+  const beginKeyboardPress = useCallback(() => {
+    ensureBegun();
+    keyboardPress.current ??= resizeParticipants(store, affordance, parentId);
+    capture();
+  }, [ensureBegun, store, affordance, parentId, capture]);
 
   const advanceBury = useCallback(
     (delta: number, pointer = false, wrote = false) => {
@@ -356,7 +389,7 @@ export function AffordanceHandle({
   }, [store, parentId, affordance, finish]);
 
   useLayoutEffect(() => {
-    if (armedId === null || pointer.current) return;
+    if (pointer.current || !revalidateKeyboardPress() || armedId === null) return;
     const { atMin, atMax } = affordance.bounds ?? {};
     if (
       !isCurrentKeyboardArm(armedId) ||
@@ -365,7 +398,7 @@ export function AffordanceHandle({
     ) {
       gesture.cancel('resize endpoint changed');
     }
-  }, [armedId, affordance.bounds, bury, gesture, isCurrentKeyboardArm]);
+  }, [armedId, affordance.bounds, bury, gesture, isCurrentKeyboardArm, revalidateKeyboardPress]);
 
   const movePointer = useCallback(
     (
@@ -403,30 +436,35 @@ export function AffordanceHandle({
       const grabAlong =
         bounds?.orientation === 'vertical' ? grabOffset.current.y : grabOffset.current.x;
       const along = bounds?.orientation === 'vertical' ? dy : dx;
-      const wrote = dispatch(
-        {
-          affordanceId: affordance.id,
-          kind: 'drag',
-          payload: {
-            dx,
-            dy,
-            point,
-            ...(bounds?.step !== undefined || (bounds && grabAlong !== 0)
-              ? { grabOffset: grabOffset.current }
-              : {}),
-            ...(grabRatio.current ? { grabRatio: grabRatio.current } : {}),
+      try {
+        const wrote = dispatch(
+          {
+            affordanceId: affordance.id,
+            kind: 'drag',
+            payload: {
+              dx,
+              dy,
+              point,
+              ...(bounds?.step !== undefined || (bounds && grabAlong !== 0)
+                ? { grabOffset: grabOffset.current }
+                : {}),
+              ...(grabRatio.current ? { grabRatio: grabRatio.current } : {}),
+            },
           },
-        },
-        along,
-        (live) => {
-          if (live && samePress(grab, store, live, parentId)) return true;
-          finish(pointerId, false, 'resize participants changed');
-          return false;
-        },
-        tracksWorkspaceTravel || trackFinalResize,
-      );
-      if (pointer.current === grab) advanceBury(along, true, wrote);
-      return wrote;
+          along,
+          (live) => {
+            if (live && samePress(grab, store, live, parentId)) return true;
+            finish(pointerId, false, 'resize participants changed');
+            return false;
+          },
+          tracksWorkspaceTravel || trackFinalResize,
+        );
+        if (pointer.current === grab) advanceBury(along, true, wrote);
+        return wrote;
+      } catch (error) {
+        finish(pointerId, false, 'resize dispatch failed');
+        throw error;
+      }
     },
     [dispatch, store, parentId, affordance, finish, advanceBury, tracksWorkspaceTravel],
   );
@@ -453,12 +491,7 @@ export function AffordanceHandle({
       pointer.current = {
         id: e.pointerId,
         target: e.currentTarget,
-        store,
-        kind: affordance.kind,
-        affordanceId: affordance.id,
-        parentId,
-        strategyId: strategyOf(store, parentId),
-        affected: affectedPanes(store, affordance),
+        ...resizeParticipants(store, affordance, parentId),
       };
       last.current = { x: e.clientX, y: e.clientY };
       scale.current = elementScale(e.currentTarget);
@@ -545,22 +578,12 @@ export function AffordanceHandle({
 
   // Unmounted mid-drag — the seam left the layout, or the host stopped
   // rendering it — the owner would otherwise stay marked as resizing.
-  const latestActive = useRef(onActiveChange);
-  latestActive.current = onActiveChange;
-  useEffect(
+  const latestFinish = useRef(finish);
+  latestFinish.current = finish;
+  useLayoutEffect(
     () => () => {
       const drag = pointer.current;
-      if (drag === null) return;
-      pointer.current = null;
-      last.current = null;
-      stopReleaseWatch.current?.();
-      stopReleaseWatch.current = null;
-      try {
-        drag.target.releasePointerCapture(drag.id);
-      } catch {
-        // The browser may have released capture when it detached the handle.
-      }
-      latestActive.current(false);
+      if (drag) latestFinish.current(drag.id, false, 'resize handle detached');
     },
     [],
   );
@@ -583,6 +606,10 @@ export function AffordanceHandle({
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
       if (pointer.current) return;
+      if (!revalidateKeyboardPress() && e.key === 'Enter') {
+        e.preventDefault();
+        return;
+      }
       if (travel) {
         const step = travel.step ?? keyStep;
         const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
@@ -591,8 +618,7 @@ export function AffordanceHandle({
         // perpendicular arrows do on a seam.
         if ((dx === 0 || !travel.x) && (dy === 0 || !travel.y)) return;
         e.preventDefault();
-        ensureBegun();
-        capture();
+        beginKeyboardPress();
         dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy } });
         setMoved(true);
         return;
@@ -630,8 +656,7 @@ export function AffordanceHandle({
       else return;
       e.preventDefault();
       if (delta === 0) return;
-      ensureBegun();
-      capture();
+      beginKeyboardPress();
       // The same event the pointer sends: the strategy clamps once, where it
       // already clamps.
       dispatch(
@@ -652,8 +677,8 @@ export function AffordanceHandle({
       keyStep,
       advanceBury,
       endGesture,
-      capture,
-      ensureBegun,
+      beginKeyboardPress,
+      revalidateKeyboardPress,
       gesture,
       isCurrentKeyboardArm,
     ],

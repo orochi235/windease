@@ -1,5 +1,5 @@
 import type { NodeId } from '../node.js';
-import { composedParent, layoutContentPointIn } from '../view-dom.js';
+import { borderBoxSize, clientInsets, composedParent, layoutPointIn } from '../view-dom.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, NO_SCROLL } from './state.js';
 import type { NaturalOptions } from './types.js';
@@ -23,16 +23,13 @@ function maxContentWidth(el: Element): number | undefined {
   if (!box.style || !view) return undefined;
   const writing = view.getComputedStyle(box).writingMode;
   const logical = /^(vertical|sideways)-/.test(writing) ? 'block-size' : 'inline-size';
-  const properties = ['width', 'max-width', logical, `max-${logical}`, 'flex-shrink'];
-  const prior = properties.map((key) => ({
-    key,
-    value: box.style.getPropertyValue(key),
-    priority: box.style.getPropertyPriority(key),
-  }));
+  const prior = box.getAttribute('style');
   try {
     box.style.setProperty('width', 'max-content', 'important');
     box.style.setProperty('max-width', 'none', 'important');
     box.style.setProperty('flex-shrink', '0', 'important');
+    box.style.setProperty('flex-grow', '0', 'important');
+    box.style.setProperty('flex-basis', 'auto', 'important');
     box.style.setProperty(logical, 'max-content', 'important');
     box.style.setProperty(`max-${logical}`, 'none', 'important');
     const style = view.getComputedStyle(box);
@@ -50,9 +47,8 @@ function maxContentWidth(el: Element): number | undefined {
         : 0;
     return Math.max(0, w - decorations);
   } finally {
-    for (const { key, value, priority } of prior) {
-      box.style.setProperty(key, value, priority);
-    }
+    if (prior === null) box.removeAttribute('style');
+    else box.setAttribute('style', prior);
   }
 }
 
@@ -137,9 +133,12 @@ export function observeNatural(
   // must render the fallback size rather than throw.
   if (typeof ResizeObserver === 'undefined') return () => {};
   dom.naturalObserver ??= new ResizeObserver((entries) => {
-    for (const entry of entries) {
-      const owner = dom.naturalTargets.get(entry.target);
-      if (owner === undefined) continue;
+    const observed = entries.map((entry) => ({
+      entry,
+      owner: dom.naturalTargets.get(entry.target),
+    }));
+    for (const { entry, owner } of observed) {
+      if (owner === undefined || dom.naturalTargets.get(entry.target) !== owner) continue;
       const w = owner.measureWidth?.() ?? entry.contentRect.width;
       owner.content = { w, h: entry.contentRect.height };
       reportNatural(s, owner);
@@ -208,6 +207,9 @@ export function observeNatural(
       }
     };
     content?.observe(el, { childList: true, characterData: true, attributes: true, subtree: true });
+    for (let ancestor = composedParent(el); ancestor; ancestor = composedParent(ancestor)) {
+      content?.observe(ancestor, { attributes: true, attributeFilter: ['class', 'style'] });
+    }
     const fonts = el.ownerDocument?.fonts;
     fonts?.addEventListener('loadingdone', remeasure);
     fonts?.addEventListener('loadingerror', remeasure);
@@ -254,24 +256,35 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   dom.pointerTeardown = null;
   dom.readPointer = null;
   previous?.();
-  let pointer: { x: number; y: number } | null = null;
+  const pointers = new Map<number, { x: number; y: number }>();
   const read = () => {
-    if (pointer === null) return false;
+    if (pointers.size === 0) return false;
     const bounds = el.getBoundingClientRect();
-    const inside =
-      pointInBounds(pointer.x, bounds.left, bounds.left + bounds.width) &&
-      pointInBounds(pointer.y, bounds.top, bounds.top + bounds.height);
-    return setPointer(s, inside ? layoutContentPointIn(pointer, el) : null);
+    const { w, h } = borderBoxSize(el);
+    const inset = clientInsets(el);
+    let point: { x: number; y: number } | null = null;
+    for (const pointer of pointers.values()) {
+      if (
+        !pointInBounds(pointer.x, bounds.left, bounds.left + bounds.width) ||
+        !pointInBounds(pointer.y, bounds.top, bounds.top + bounds.height)
+      )
+        continue;
+      const local = layoutPointIn(pointer, el);
+      if (w > 0 && !pointInBounds(local.x + inset.x, 0, w)) continue;
+      if (h > 0 && !pointInBounds(local.y + inset.y, 0, h)) continue;
+      point = { x: local.x + (el.scrollLeft ?? 0), y: local.y + (el.scrollTop ?? 0) };
+    }
+    return setPointer(s, point);
   };
   const doc = el.ownerDocument;
   const win = doc?.defaultView;
   let frame: number | undefined;
   const trackPosition = () => {
     frame = undefined;
-    if (pointer === null) return;
+    if (pointers.size === 0) return;
     // A transform can change orientation without changing the bounding box.
     read();
-    if (pointer !== null) frame = win?.requestAnimationFrame?.(trackPosition);
+    if (pointers.size > 0) frame = win?.requestAnimationFrame?.(trackPosition);
   };
   const scrollRoots = new Set<Document | ShadowRoot>();
   const ancestors = new Set<Element>();
@@ -283,7 +296,7 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   const Observer = doc?.defaultView?.MutationObserver ?? globalThis.MutationObserver;
   const viewChange = Observer ? new Observer(read) : null;
   const move = (e: Event) => {
-    if (pointer === null) {
+    if (pointers.size === 0) {
       frame = win?.requestAnimationFrame?.(trackPosition);
       win?.addEventListener('resize', read);
       if (doc) scrollRoots.add(doc);
@@ -298,11 +311,12 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
       }
     }
     const ev = e as PointerEvent;
-    pointer = { x: ev.clientX, y: ev.clientY };
+    pointers.delete(ev.pointerId);
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     read();
   };
   const stopWatching = () => {
-    pointer = null;
+    pointers.clear();
     if (frame !== undefined) win?.cancelAnimationFrame(frame);
     frame = undefined;
     win?.removeEventListener('resize', read);
@@ -311,7 +325,12 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
     ancestors.clear();
     viewChange?.disconnect();
   };
-  const leave = () => {
+  const leave = (event: Event) => {
+    if (!pointers.delete((event as PointerEvent).pointerId)) return;
+    if (pointers.size > 0) {
+      read();
+      return;
+    }
     stopWatching();
     setPointer(s, null);
   };

@@ -1,4 +1,4 @@
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
@@ -493,6 +493,43 @@ describe('<Container> drop intent', () => {
 
     expect(seen.length).toBeGreaterThan(1);
     expect(seen.at(-1)).toEqual(['b']);
+    act(() => controller.cancel());
+  });
+
+  it('keeps a raised pane above its sibling in displaced preview hit rectangles', async () => {
+    const store = makeStore({ raise: 'click' });
+    const outside = asNodeId('outside');
+    const source = asNodeId('incoming');
+    store.registerNode(
+      createNode({
+        id: outside,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.registerNode(createNode({ id: source, parentId: outside }));
+    store.showNode(source);
+    let controller!: DragController;
+    const depths: Record<string, number>[] = [];
+    const { container } = render(
+      tree({
+        store,
+        splitOnDrop: true,
+        capture: (c) => (controller = c),
+        dropIntent: ({ rects }) => {
+          depths.push(Object.fromEntries(rects.map(({ id, rect }) => [id, rect.z])));
+          return { kind: 'insert', index: 0 };
+        },
+      }),
+    );
+    fireEvent.click(container.querySelector('[data-node="a"]')!);
+    await act(async () => hover(controller, container, { x: 30, y: 25 }, source));
+    await waitFor(() => expect(container.querySelector('[data-preview="true"]')).not.toBeNull());
+    await act(async () => {
+      controller.updateHoverByPoint(33, 25);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+    expect(depths.length).toBeGreaterThan(1);
+    expect(depths.at(-1)!.a).toBeGreaterThan(depths.at(-1)!.b!);
     act(() => controller.cancel());
   });
 

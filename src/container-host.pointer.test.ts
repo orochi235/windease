@@ -67,6 +67,49 @@ describe('ContainerHost pointer input', () => {
     h.destroy();
   });
 
+  it('rejects an AABB corner outside a rotated box during capture', () => {
+    const { host: h } = host();
+    const extent = Math.sqrt(2) * 100;
+    const el = Object.assign(new EventTarget(), {
+      offsetWidth: 100,
+      offsetHeight: 100,
+      ownerDocument: Object.assign(new EventTarget(), {
+        defaultView: Object.assign(new EventTarget(), {
+          getComputedStyle: () => ({ width: '', height: '', rotate: '45deg' }),
+        }),
+      }),
+      getBoundingClientRect: () => ({ x: 0, y: 0, left: 0, top: 0, width: extent, height: extent }),
+    });
+    h.observePointer(el as unknown as Element);
+    el.dispatchEvent(
+      Object.assign(new Event('pointermove'), { clientX: extent / 2, clientY: extent / 2 }),
+    );
+    expect(seen(h).x).toBeCloseTo(50);
+    el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 3, clientY: 3 }));
+    expect(seen(h)).toMatchObject({ x: -1, y: -1 });
+    h.destroy();
+  });
+
+  it('restores the mouse point after a later touch has left', () => {
+    const { host: h } = host();
+    const el = Object.assign(new EventTarget(), {
+      offsetWidth: 200,
+      offsetHeight: 100,
+      getBoundingClientRect: () => ({ left: 30, top: 20, width: 200, height: 100 }),
+    });
+    h.observePointer(el as unknown as Element);
+    el.dispatchEvent(
+      Object.assign(new Event('pointerenter'), { pointerId: 1, clientX: 50, clientY: 40 }),
+    );
+    el.dispatchEvent(
+      Object.assign(new Event('pointerenter'), { pointerId: 2, clientX: 60, clientY: 50 }),
+    );
+    expect(seen(h)).toMatchObject({ x: 30, y: 30 });
+    el.dispatchEvent(Object.assign(new Event('pointerleave'), { pointerId: 2 }));
+    expect(seen(h)).toMatchObject({ x: 20, y: 20 });
+    h.destroy();
+  });
+
   it('reprojects a stationary pointer through same-bounds reflected transforms', () => {
     const { host: h } = host();
     let frame: FrameRequestCallback | undefined;
