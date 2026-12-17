@@ -78,6 +78,31 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     expect(dragStart()).toBe(true);
   });
 
+  it('gives an inline child of a contents grip a touch-action box', () => {
+    const store = new Store();
+    const id = asNodeId('p');
+    store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+    store.showNode(id);
+    const { getByTestId, unmount } = render(
+      <Provider store={store}>
+        <DragProvider>
+          <DragHandle nodeId={id} style={{ display: 'contents' }}>
+            <span style={{ display: 'contents' }}>
+              <span data-testid="label" style={{ display: 'inline' }}>
+                Grip
+              </span>
+            </span>
+          </DragHandle>
+        </DragProvider>
+      </Provider>,
+    );
+    const label = getByTestId('label');
+    expect(label.hasAttribute('data-windease-inline-grip-content')).toBe(true);
+    unmount();
+    expect(label.hasAttribute('data-windease-inline-grip-content')).toBe(false);
+  });
+
   it('keeps a waiting touch hold when a mouse also presses the grip', () => {
     const store = new Store();
     const id = asNodeId('p');
@@ -88,7 +113,7 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     function Grip() {
       controller = useDragController();
       return (
-        <DragHandle nodeId={id} touchScroll="hold" style={{ display: 'contents' }}>
+        <DragHandle nodeId={id} touchScroll="hold">
           <span data-testid="label" style={{ display: 'inline' }}>
             Grip
           </span>
@@ -105,7 +130,6 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
         </Provider>,
       );
       const label = getByTestId('label');
-      expect(label.hasAttribute('data-windease-inline-grip-content')).toBe(true);
       const touch = { pointerType: 'touch', pointerId: 1, button: 0, buttons: 1 };
       const mouse = { ...touch, pointerType: 'mouse', pointerId: 2 };
       fireEvent.pointerDown(label, touch);
