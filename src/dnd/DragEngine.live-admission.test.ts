@@ -7,6 +7,7 @@ import {
   floatingStrategy,
   gridStrategy,
   Store,
+  stackStrategy,
   stripStrategy,
 } from '../index.js';
 import { readFloatSizeRecord } from '../layout/float-size-record.js';
@@ -143,14 +144,20 @@ describe('live drop admission', () => {
     expect(store.getPlacement(pane)).toEqual({ floating: true });
   });
 
-  it.each(['tear', 'cell'] as const)(
+  it.each(['tear', 'wrapped tear', 'cell'] as const)(
     'refuses a %s that would dissolve its destination after pruning the source stack',
     (kind) => {
       const store = new Store();
       const root = asNodeId('root');
       const stack = asNodeId('stack');
-      const strategyId = kind === 'tear' ? 'desktop' : 'grid';
-      const desktop = desktopStrategy();
+      const tears = kind !== 'cell';
+      const wrapped = kind === 'wrapped tear';
+      const strategyId = tears ? 'desktop' : 'grid';
+      const strategies = {
+        desktop: desktopStrategy(),
+        grid: gridStrategy,
+        stack: wrapped ? floatingStrategy(stackStrategy) : stackStrategy,
+      };
       store.registerNode(createNode({ id: root, container: { strategyId: 'strip', config: {} } }));
       store.registerNode(
         createNode({
@@ -165,7 +172,7 @@ describe('live drop admission', () => {
           parentId: zone,
           container: {
             strategyId: 'stack',
-            config: kind === 'tear' ? { tear: 'float' } : {},
+            config: wrapped ? { inner: { tear: 'float' } } : tears ? { tear: 'float' } : {},
             autoPrune: true,
           },
         }),
@@ -173,7 +180,7 @@ describe('live drop admission', () => {
       store.registerNode(createNode({ id: pane, parentId: stack }));
       for (const id of [root, zone, stack, pane]) store.showNode(id);
       const engine = new DragEngine(store, {
-        getStrategy: (id) => (id === 'desktop' ? (desktop as never) : (gridStrategy as never)),
+        getStrategy: (id) => strategies[id as keyof typeof strategies] as never,
       });
       engine.addDropTarget(zone, {
         bounds: () => bounds,
@@ -184,7 +191,11 @@ describe('live drop admission', () => {
 
       engine.tryBegin(pane);
       engine.updateHoverByPoint(100, 50);
-      expect(engine.state()?.hover).toMatchObject({ targetId: zone, accepted: false });
+      expect(engine.state()?.hover).toMatchObject({
+        targetId: zone,
+        accepted: false,
+        ...(tears ? { tear: true } : { intent: { kind: 'cell' } }),
+      });
       engine.drop();
 
       expect(store.getParentTruth(pane)?.id).toBe(stack);

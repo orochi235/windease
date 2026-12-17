@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { effectiveStack } from '../../focus/strategy-visibility.js';
+import { effectiveStack, noteHeadlessStrategy } from '../../focus/strategy-visibility.js';
 import { accessibleName, type NodeId, type Rect } from '../../index.js';
 import { stackStrategy } from '../../layout/stack.js';
 import { projectLayoutChildren } from '../../layout-node-adapter.js';
@@ -107,11 +107,13 @@ export function useStack(containerId: NodeId): StackModel {
 
   const activate = useCallback(
     (id: NodeId) => {
-      const view = store.getContainerViewTruth(containerId);
-      if (!view?.childOrder.includes(id)) return;
+      const node = store.getNodeTruth(containerId);
+      if (!node?.container?.childOrder.includes(id)) return;
+      const strategy = registry?.get(node.container.strategyId);
+      if (strategy) noteHeadlessStrategy(store, node, strategy);
       store.setActiveChild(containerId, id);
     },
-    [store, containerId],
+    [store, containerId, registry],
   );
 
   return band ? { tabs, activeId, activate, band } : { tabs, activeId, activate };
