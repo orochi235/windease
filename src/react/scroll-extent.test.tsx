@@ -222,6 +222,7 @@ describe('scroll-mode extent', () => {
   });
 
   it('uses the current flow rank on a zoomed frame without authored z-index', () => {
+    const store = new Store();
     const computedStyle = window.getComputedStyle;
     const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
       const css = computedStyle(element);
@@ -249,7 +250,7 @@ describe('scroll-mode extent', () => {
       );
     }
     const { getByTestId } = render(
-      <Provider store={new Store()}>
+      <Provider store={store}>
         <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
           <Scrolled />
         </StrategyRegistryProvider>
@@ -259,7 +260,10 @@ describe('scroll-mode extent', () => {
     const frame = pane.parentElement!;
     const neighbor = getByTestId('neighbor');
     expect(frame.style.overflow).toBe('clip');
-    act(() => pane.click());
+    act(() => {
+      pane.click();
+      store.flushNow();
+    });
     expect(Number(frame.style.zIndex)).toBeGreaterThan(Number(neighbor.style.zIndex));
     spy.mockRestore();
   });

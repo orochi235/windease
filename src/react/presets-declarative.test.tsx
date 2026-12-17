@@ -131,9 +131,15 @@ describe('declarative presets', () => {
     );
     const editor = getByTestId('editor');
     expect(observe).toHaveBeenCalledTimes(1);
-    act(() => store.moveNode(pane, other));
+    act(() => {
+      store.moveNode(pane, other);
+      store.flushNow();
+    });
     expect(off).toHaveBeenCalledTimes(1);
-    act(() => store.moveNode(pane, root));
+    act(() => {
+      store.moveNode(pane, root);
+      store.flushNow();
+    });
     expect(observe).toHaveBeenCalledTimes(2);
     expect(getByTestId('editor')).toBe(editor);
   });
@@ -157,10 +163,16 @@ describe('declarative presets', () => {
       store.registerNode(createNode({ id: child, parentId: root, meta: { value } }));
       store.showNode(child);
     };
-    act(() => register('first document'));
+    act(() => {
+      register('first document');
+      store.flushNow();
+    });
     const original = getByTestId('editor') as HTMLInputElement;
     original.value = 'draft';
-    act(() => store.setMeta(child, { value: 'updated default' }));
+    act(() => {
+      store.setMeta(child, { value: 'updated default' });
+      store.flushNow();
+    });
     expect(getByTestId('editor')).toBe(original);
     expect(original.value).toBe('draft');
     act(() => {
@@ -168,6 +180,7 @@ describe('declarative presets', () => {
         store.unregisterNode(child);
         register('second document');
       });
+      store.flushNow();
     });
     const replacement = getByTestId('editor') as HTMLInputElement;
     expect(replacement).not.toBe(original);
