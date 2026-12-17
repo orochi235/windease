@@ -135,6 +135,11 @@ describe('<Workspace>', () => {
     );
     let outerWidth = FRAME.w;
     let scroll = 0;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('nested-frame') ? outerWidth : 0;
+    });
     const host = document.createElement('div');
     const shadow = host.attachShadow({ mode: 'open' });
     const scroller = shadow.appendChild(document.createElement('div'));
@@ -146,7 +151,7 @@ describe('<Workspace>', () => {
     const { getByRole, getByTestId, queryByRole } = render(
       <Provider store={store}>
         <Workspace seams={SEAMS}>
-          <div className="nested-frame" data-testid="outer" style={{ overflow: 'hidden' }}>
+          <div className="nested-frame" data-testid="outer" style={{ overflowX: 'hidden' }}>
             <div
               ref={(element) => {
                 element?.append(host);
