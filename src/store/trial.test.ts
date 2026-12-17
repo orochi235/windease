@@ -189,10 +189,17 @@ describe('a trial', () => {
     expect(coreOf(store).version).toBeGreaterThan(version);
   });
 
-  it('refuses to run inside an operation', () => {
+  it('runs inside an operation on a savepoint, keeping the writes before it', () => {
     const store = build();
-    expect(() => store.transact(() => runTrial(store, () => store.moveNode(A, Z, 0)))).toThrow(
-      /trial runs on its own/,
-    );
+    let outcome: ReturnType<typeof runTrial> | undefined;
+    store.transact(() => {
+      store.patchPlacement(C, { tag: 1 });
+      outcome = runTrial(store, () => store.moveNode(A, Z, 0));
+    });
+    expect(store.getPlacement(C)).toMatchObject({ tag: 1 });
+    expect(store.getParentTruth(A)?.id).toBe(G);
+    expect(outcome?.touched.has(C)).toBe(false);
+    expect(outcome?.reader.getPlacement(C)).toMatchObject({ tag: 1 });
+    expect(outcome?.reader.getParent(A)?.id).toBe(Z);
   });
 });

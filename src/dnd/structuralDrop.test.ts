@@ -222,16 +222,18 @@ describe('dropSplit under drop.wrap', () => {
     const store = buildStore(wrap);
     store.updateContainerConfig(id('other'), { accepts: false });
     store.moveNode(id('sa'), id('other'));
-    dropSplit(store, {
-      draggingId: id('p'),
-      targetId: id('z'),
-      ontoId: id('sa'),
-      axis: 'y',
-      edge: 'end',
-      id: id('split'),
-      wrapperId: id('wrapper'),
-      splitConfig: undefined,
-    });
+    expect(() =>
+      dropSplit(store, {
+        draggingId: id('p'),
+        targetId: id('z'),
+        ontoId: id('sa'),
+        axis: 'y',
+        edge: 'end',
+        id: id('split'),
+        wrapperId: id('wrapper'),
+        splitConfig: undefined,
+      }),
+    ).toThrow(/left destination/);
 
     expect(store.getParentTruth(id('sa'))?.id).toBe(id('other'));
     expect(store.getParentTruth(id('p'))?.id).toBe(id('other'));

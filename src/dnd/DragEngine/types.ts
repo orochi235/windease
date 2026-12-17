@@ -199,6 +199,8 @@ export interface DropWorld {
   readonly dropTargets: ReadonlyMap<NodeId, DropTarget>;
   readonly orderControls: ReadonlyMap<NodeId, ChildOrderCommit>;
   readonly newStackConfig: Record<string, unknown> | undefined;
+  /** Config a split drop gives the group it creates. */
+  readonly newSplitConfig?: Record<string, unknown> | undefined;
   readonly readTearSize: () => Size | undefined;
   readonly readCollapseDrag?: () => CollapseDrag | null;
   /** Reserve the wrapper id for a floating slot policy and reuse it at commit. */

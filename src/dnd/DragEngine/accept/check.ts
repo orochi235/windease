@@ -1,44 +1,92 @@
-import { insertionDissolvesTarget } from '../../../drop-departure.js';
+import { resolveLiveCollapse } from '../../../collapse.js';
+import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
-import {
-  dockPlacementFor,
-  dockPreferredSize,
-  type FloatInput,
-  floatPlacementFor,
-} from '../../../tear.js';
+import { runTrial } from '../../../store/trial.js';
+import type { FloatInput } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
-import { tearInputAt } from '../commit/tear.js';
-import {
-  dockingFromFor,
-  dropBranchVisible,
-  isWithin,
-  splitDockingFrom,
-  tearStrategyFor,
-  wraps,
-} from '../tree.js';
+import { applyDrop, type DropApplyWorld, type DropChecks } from '../commit/apply.js';
+import { planDrop } from '../commit/plan.js';
+import { dockingFromFor, dropBranchVisible, isWithin, splitDockingFrom, wraps } from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { checkIntent } from './intent.js';
-import { type PlacementProjection, prospectiveItems } from './prospective.js';
 
-/** Whether `draggingId` may drop on `targetId` with `intent`: locks, the
- *  intent's own rules, `config.accepts`, the target's `acceptPolicy`, then
- *  `strategy.canAccept`. Runs on every hover sample. */
+type PolicyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf' | 'readCollapseDrag'> &
+  Partial<Pick<DropWorld, 'rejectTraces'>>;
+
+/** Where a drop lands, read from the tree before it. */
+interface DropSite {
+  /** The container the source joins, or whose child it wraps. */
+  readonly targetId: NodeId;
+  /** The container the pointer is over: `targetId` or an ancestor of it. */
+  readonly hoveredId: NodeId;
+  /** The source's parent before the drop, where its natural size is measured. */
+  readonly sourceParentId: NodeId;
+  /** The source already sits in the target. */
+  readonly withinParent: boolean;
+  /** The drop wraps the onto-child in a new group. */
+  readonly structural: boolean;
+}
+
+/**
+ * Whether `draggingId` may drop on `drop.targetId`: the source and target
+ * checks on the tree as it is, then a trial of the drop, asking the target's
+ * `config.accepts`, `acceptPolicy` and `strategy.canAccept` about the tree the
+ * drop leaves. Runs on every hover sample.
+ */
 export function checkAccept(
   world: DropWorld,
   draggingId: NodeId | undefined,
   drop: DropCandidate,
   preparedTear?: FloatInput,
 ): boolean {
+  if (draggingId === undefined) return false;
+  const site = siteFor(world, draggingId, drop);
+  if (!site) return false;
+  const plan = planDrop(world, draggingId, drop, preparedTear ? { tear: preparedTear } : {});
+  if (!plan) return false;
+  const outcome = runTrial(world.store, () =>
+    applyDrop(applyWorldOf(world), plan, {
+      admits: () => admitsOutcome(world, draggingId, drop, site),
+    }),
+  );
+  if (!outcome.ok) {
+    traceReject(world.rejectTraces, site.targetId, String(outcome.refusal));
+    return false;
+  }
+  return outcome.result;
+}
+
+/** The checks a committed drop runs: `ready` before it writes, `admits` on what it wrote. */
+export function acceptChecks(
+  world: DropWorld,
+  draggingId: NodeId,
+  drop: DropCandidate,
+): Required<DropChecks> {
+  let site: DropSite | undefined;
+  return {
+    ready: () => {
+      site = siteFor(world, draggingId, drop);
+      return site !== undefined;
+    },
+    admits: () => site !== undefined && admitsOutcome(world, draggingId, drop, site),
+  };
+}
+
+function applyWorldOf(world: DropWorld): DropApplyWorld {
+  return { ...world, orderControlFor: (id) => world.orderControls.get(id) };
+}
+
+/** The checks that read the tree before the drop. `undefined` refuses it. */
+function siteFor(world: DropWorld, draggingId: NodeId, drop: DropCandidate): DropSite | undefined {
   const { intent, tear = false } = drop;
   const hoveredId = drop.targetId;
   let targetId = hoveredId;
-  if (draggingId === undefined) return false;
   const { store, orderControls } = world;
   const source = store.getNodeTruth(draggingId);
   const parentId = source?.membership?.parentId;
@@ -48,190 +96,248 @@ export function checkAccept(
     store.isLocked(draggingId, 'move') ||
     store.isLocked(parentId, 'dragOut')
   ) {
-    return false;
+    return undefined;
   }
   const specialized = tear || (intent !== undefined && intent.kind !== 'insert');
-  if (specialized && intent?.kind !== 'cell' && orderControls.has(parentId)) return false;
+  if (specialized && intent?.kind !== 'cell' && orderControls.has(parentId)) return undefined;
   if (intent?.kind === 'stack' || intent?.kind === 'split') {
     const parent = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
     if (parent === undefined || (parent !== hoveredId && !isWithin(world, parent, hoveredId))) {
       traceReject(world.rejectTraces, hoveredId, 'structural drop target left the hovered branch');
-      return false;
+      return undefined;
     }
     targetId = parent;
   }
-  if (intent && !checkIntent(world, targetId, draggingId, intent)) return false;
-  if ((tear || intent?.kind === 'cell') && insertionDissolvesTarget(store, targetId, draggingId)) {
-    traceReject(world.rejectTraces, targetId, 'departure would dissolve the destination');
-    return false;
-  }
+  if (intent && !checkIntent(world, targetId, draggingId, intent)) return undefined;
   if (
     orderControls.size > 0 &&
     controlsDeparture(store, draggingId, targetId, (id) => orderControls.has(id))
   ) {
     traceReject(world.rejectTraces, targetId, 'departure rewrites a controlled ancestor');
-    return false;
+    return undefined;
   }
   if (tear && store.isLocked(targetId, 'arrange')) {
     traceReject(world.rejectTraces, targetId, `tear into lock.arrange`);
-    return false;
+    return undefined;
   }
   if (tear && orderControls.has(targetId)) {
     traceReject(world.rejectTraces, targetId, `tear into a controlled parent`);
-    return false;
+    return undefined;
   }
-  const target = store.getNodeTruth(targetId);
-  const container = target?.container;
+  const container = store.getNodeTruth(targetId)?.container;
   if (!container || targetId === draggingId || isWithin(world, targetId, draggingId)) {
     traceReject(world.rejectTraces, targetId, `missing container or cyclic drop`);
-    return false;
+    return undefined;
   }
   if (!dropBranchVisible(store, targetId)) {
     traceReject(world.rejectTraces, targetId, 'destination is hidden or destroyed');
-    return false;
+    return undefined;
   }
-
   if (store.isLocked(targetId, 'accept')) {
     traceReject(world.rejectTraces, targetId, `lock.accept`);
-    return false;
+    return undefined;
   }
   if (tear && strategyOptions(container.config).accepts === false) {
     traceReject(world.rejectTraces, targetId, 'accepts: false');
-    return false;
+    return undefined;
   }
-  const hoveredContainer =
-    hoveredId === targetId ? undefined : store.getNodeTruth(hoveredId)?.container;
   if (
     hoveredId !== targetId &&
-    (!hoveredContainer ||
+    (!store.getNodeTruth(hoveredId)?.container ||
       !dropBranchVisible(store, hoveredId) ||
       store.isLocked(hoveredId, 'accept'))
   ) {
     traceReject(world.rejectTraces, hoveredId, 'hovered container missing or locked');
-    return false;
+    return undefined;
   }
-
-  let projection: PlacementProjection | undefined;
-  try {
-    if (tear) {
-      const strategy = tearStrategyFor(world, draggingId, targetId);
-      const input = preparedTear ?? tearInputAt(world, draggingId, targetId, drop.cursor);
-      if (!strategy || !input) return false;
-      const { patch, state } = floatPlacementFor(store, strategy, draggingId, targetId, input);
-      projection = { patch, state, ...(input.size ? { preferredSize: input.size } : {}) };
-    } else if (intent?.kind !== 'cell') {
-      const newStack = intent?.kind === 'stack' && wraps(world, intent);
-      const from =
-        intent?.kind === 'split'
-          ? splitDockingFrom(world, draggingId, targetId)
-          : dockingFromFor(world, draggingId, targetId, newStack);
-      if (from) {
-        if (orderControls.has(parentId)) {
-          traceReject(world.rejectTraces, targetId, `dock from a controlled parent`);
-          return false;
-        }
-        if (orderControls.has(targetId)) {
-          traceReject(world.rejectTraces, targetId, `dock into a controlled parent`);
-          return false;
-        }
-        const { patch, record } = dockPlacementFor(store, draggingId, from);
-        const preferredSize = dockPreferredSize(store, draggingId, record);
-        projection = { patch, ...(preferredSize !== undefined ? { preferredSize } : {}) };
-      }
+  if (!tear && intent?.kind !== 'cell') {
+    const newStack = intent?.kind === 'stack' && wraps(world, intent);
+    const from =
+      intent?.kind === 'split'
+        ? splitDockingFrom(world, draggingId, targetId)
+        : dockingFromFor(world, draggingId, targetId, newStack);
+    if (from && orderControls.has(parentId)) {
+      traceReject(world.rejectTraces, targetId, `dock from a controlled parent`);
+      return undefined;
     }
-    if (projection) store.assertPlacementPatch(draggingId, projection.patch);
-  } catch (error) {
-    traceReject(world.rejectTraces, targetId, `${error}`);
+    if (from && orderControls.has(targetId)) {
+      traceReject(world.rejectTraces, targetId, `dock into a controlled parent`);
+      return undefined;
+    }
+  }
+  return {
+    targetId,
+    hoveredId,
+    sourceParentId: parentId,
+    withinParent: parentId === targetId,
+    structural: intent !== undefined && wraps(world, intent),
+  };
+}
+
+/** Ask the target's policies, and the hovered ancestor's, about the tree the drop left. */
+function admitsOutcome(
+  world: DropWorld,
+  draggingId: NodeId,
+  drop: DropCandidate,
+  site: DropSite,
+): boolean {
+  const { store } = world;
+  const { targetId, hoveredId } = site;
+  const container = store.getNodeTruth(targetId)?.container;
+  if (!container) {
+    traceReject(world.rejectTraces, targetId, 'the drop dissolves its destination');
     return false;
   }
-
-  const redirectedVerdict = hoveredContainer
-    ? () => {
-        const options = strategyOptions(hoveredContainer.config);
-        let items: AcceptItem[] | undefined;
-        const prospective = () =>
-          (items ??= prospectiveItems(world, hoveredId, draggingId, drop, projection, targetId));
-        if (
-          !acceptsConfigAdmits({
-            traced: world.rejectTraces,
-            store,
-            targetId: hoveredId,
-            draggingId,
-            accepts: options.accepts,
-            withinParent: parentId === hoveredId && !(drop?.intent && wraps(world, drop.intent)),
-            prospectiveCount: () => prospective().length,
-            tear,
-          })
-        )
-          return false;
-        const policy = world.dropTargets.get(hoveredId)?.acceptPolicy;
-        return (
-          policy &&
-          policyVerdict(world.store, policy, hoveredId, {
-            items: prospective(),
-            options,
-            sourceId: draggingId,
-          })
-        );
-      }
-    : undefined;
-
-  return checkTargetPolicy(
+  const tear = drop.tear === true;
+  const redirectedVerdict =
+    hoveredId === targetId
+      ? undefined
+      : () => {
+          const hovered = store.getNodeTruth(hoveredId)?.container;
+          if (!hovered) return false;
+          const options = strategyOptions(hovered.config);
+          let items: AcceptItem[] | undefined;
+          const prospective = () =>
+            (items ??= itemsIn(world, hoveredId, draggingId, site.sourceParentId, tear));
+          if (
+            !acceptsConfigAdmits({
+              traced: world.rejectTraces,
+              store,
+              targetId: hoveredId,
+              draggingId,
+              accepts: options.accepts,
+              withinParent: site.sourceParentId === hoveredId && !site.structural,
+              prospectiveCount: () => prospective().length,
+              tear,
+            })
+          )
+            return false;
+          const policy = world.dropTargets.get(hoveredId)?.acceptPolicy;
+          return (
+            policy &&
+            policyVerdict(store, policy, hoveredId, {
+              items: prospective(),
+              options,
+              sourceId: draggingId,
+            })
+          );
+        };
+  return admitsTarget(
     world,
     draggingId,
     targetId,
     container,
-    parentId === targetId,
+    site,
     world.dropTargets.get(targetId)?.acceptPolicy,
     drop,
-    projection,
     redirectedVerdict,
   );
 }
 
-/** Check the same destination policy for a normal cross-container keyboard move. */
+/**
+ * Whether a keyboard move of `source` to `at` in `parent` passes the
+ * destination's policies, tried on the tree the move would leave.
+ */
 export function checkReparentPolicy(
-  world: Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf'>,
+  world: PolicyWorld,
   source: NodeId,
   parent: NodeId,
   at: number,
   acceptPolicy: AcceptPolicy | undefined,
 ): boolean {
-  const container = world.store.getNodeTruth(parent)?.container;
-  const withinParent = world.store.getNodeTruth(source)?.membership?.parentId === parent;
-  return (
-    container !== undefined &&
-    checkTargetPolicy(world, source, parent, container, withinParent, acceptPolicy, {
-      targetId: parent,
-      orderIndex: at,
-    })
+  const { store } = world;
+  if (!store.getNodeTruth(parent)?.container) return false;
+  const withinParent = store.getNodeTruth(source)?.membership?.parentId === parent;
+  const outcome = runTrial(store, () =>
+    applyDrop(
+      {
+        store,
+        getStrategy: world.getStrategy,
+        newStackConfig: undefined,
+        orderControlFor: () => undefined,
+      },
+      { kind: 'insert', draggingId: source, targetId: parent, index: at, clearCell: withinParent },
+      reparentChecks(world, source, parent, acceptPolicy),
+    ),
   );
+  return outcome.ok && outcome.result;
 }
 
-function checkTargetPolicy(
-  world: Pick<
-    DropWorld,
-    'store' | 'getStrategy' | 'naturalSizeOf' | 'readWrapperId' | 'readCollapseDrag'
-  > &
-    Partial<Pick<DropWorld, 'rejectTraces' | 'newStackConfig'>>,
+/** The checks a keyboard move of `source` into `parent` commits behind. */
+export function reparentChecks(
+  world: PolicyWorld,
+  source: NodeId,
+  parent: NodeId,
+  acceptPolicy: AcceptPolicy | undefined,
+): DropChecks {
+  const sourceParentId = world.store.getNodeTruth(source)?.membership?.parentId;
+  return {
+    admits: () => {
+      const container = world.store.getNodeTruth(parent)?.container;
+      if (!container || sourceParentId === undefined) return false;
+      return admitsTarget(
+        world,
+        source,
+        parent,
+        container,
+        {
+          targetId: parent,
+          hoveredId: parent,
+          sourceParentId,
+          withinParent: sourceParentId === parent,
+          structural: false,
+        },
+        acceptPolicy,
+        { targetId: parent },
+      );
+    },
+  };
+}
+
+/** The target's visible children as the drop left them, measured where each was mounted. */
+function itemsIn(
+  world: PolicyWorld,
+  parentId: NodeId,
+  draggingId: NodeId,
+  sourceParentId: NodeId,
+  tear: boolean,
+): AcceptItem[] {
+  const { store } = world;
+  const drag = world.readCollapseDrag?.();
+  const items: AcceptItem[] = [];
+  for (const child of store.getChildrenTruth(parentId)) {
+    if (child.lifecycle.state !== 'visible') continue;
+    const item = nodeToLayoutItem(child) as AcceptItem;
+    const held = resolveLiveCollapse({ store, id: child.id, parentId, ...(drag ? { drag } : {}) });
+    if (held) item.collapse = held;
+    const arriving = child.id === draggingId;
+    if (item.hints?.sizing && !(arriving && tear)) {
+      const natural = world.naturalSizeOf?.(arriving ? sourceParentId : parentId, child.id);
+      if (natural) item.natural = natural;
+    }
+    items.push(item);
+  }
+  return items;
+}
+
+function admitsTarget(
+  world: PolicyWorld,
   draggingId: NodeId,
   targetId: NodeId,
   container: ContainerCap,
-  withinParent: boolean,
+  site: DropSite,
   acceptPolicy: AcceptPolicy | undefined,
-  drop?: DropCandidate,
-  projection?: PlacementProjection,
+  drop: DropCandidate,
   redirectedVerdict?: () => boolean | undefined,
 ): boolean {
   const { store } = world;
+  const { withinParent, structural } = site;
   const options = strategyOptions(container.config);
-  const structural = drop?.intent && wraps(world, drop.intent);
-  // Build the prospective child list at most once, only when a policy needs it.
+  const tear = drop.tear === true;
+  // Build the child list at most once, only when a policy needs it.
   let items: AcceptItem[] | undefined;
-  const prospective = (): AcceptItem[] => {
-    items ??= prospectiveItems(world, targetId, draggingId, drop, projection);
-    return items;
-  };
+  const prospective = (): AcceptItem[] =>
+    (items ??= itemsIn(world, targetId, draggingId, site.sourceParentId, tear));
 
   if (
     !acceptsConfigAdmits({
@@ -242,12 +348,11 @@ function checkTargetPolicy(
       accepts: options.accepts,
       withinParent: withinParent && !structural,
       prospectiveCount: () => prospective().length,
-      tear: drop?.tear === true,
+      tear,
     })
   ) {
     return false;
   }
-
   const hovered = redirectedVerdict?.();
   const verdict =
     hovered === false || !acceptPolicy
@@ -269,18 +374,18 @@ function checkTargetPolicy(
   if (
     !override &&
     (!withinParent ||
-      drop?.intent?.kind === 'cell' ||
-      drop?.intent?.kind === 'stack' ||
-      (drop !== undefined && (drop.intent === undefined || drop.intent.kind === 'insert')) ||
-      drop?.asked !== undefined ||
+      drop.intent?.kind === 'cell' ||
+      drop.intent?.kind === 'stack' ||
+      drop.intent === undefined ||
+      drop.intent.kind === 'insert' ||
+      drop.asked !== undefined ||
       structural) &&
     strategy?.canAccept
   ) {
     const items = prospective();
     if (
       !strategy.canAccept(items, options, {
-        state:
-          projection?.state !== undefined ? projection.state : store.getContainerState(targetId),
+        state: store.getContainerState(targetId),
         sourceId: draggingId,
         reorder: withinParent && !structural,
       })

@@ -65,9 +65,12 @@ export class Journal {
     return this.#entries.length;
   }
 
-  /** The collection and key of each write kept, oldest first. */
-  *written(): Iterable<readonly [group: object, key: unknown]> {
-    for (const { group, key } of this.#entries) yield [group, key];
+  /** The collection and key of each write kept from entry `from` on, oldest first. */
+  *written(from = 0): Iterable<readonly [group: object, key: unknown]> {
+    for (let i = from; i < this.#entries.length; i++) {
+      const { group, key } = this.#entries[i]!;
+      yield [group, key];
+    }
   }
 
   mark(): number {

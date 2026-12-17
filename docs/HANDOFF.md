@@ -5,6 +5,44 @@ For the next session in this repo. Branch: `main`, which carries 3.0.0 unrelease
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
+## Drop projection step 3, in progress on `drop-step3` (2026-12-17)
+
+Mike said go on step 3 of the [drop projection design](superpowers/specs/2026-12-16-drop-projection-design.md):
+accept from the trial. Steps 1 and 2 are on `main`. The branch holds one work-in-progress commit; it is not finished,
+and the unit suite fails 22 tests across 8 files (fleet log: `onto do --task drop-step3-unit`).
+
+What the branch does:
+- `checkAccept` (`src/dnd/DragEngine/accept/check.ts`) runs the source and target checks on the tree before the drop
+  (`siteFor`), then `runTrial` of `applyDrop`, asking `config.accepts`, `acceptPolicy` and `strategy.canAccept` about
+  the tree the drop leaves (`admitsOutcome`, `itemsIn`). `accept/prospective.ts`, `floatPlacementFor` and
+  `liveCollapseProjection` are deleted.
+- `applyDrop(world, plan, { ready, admits })` asks `ready` before writing and `admits` after, throwing a sentinel to
+  roll back a refusal. A controlled parent's drop is tried, then handed to the host. `dropStack` and `dropSplit` now
+  throw what the store refuses. Keyboard moves (`move.ts`) use `checkReparentPolicy` (a trial) and `reparentChecks`.
+- `runTrial` nests on a savepoint inside an open operation (the gesture wraps its commit in `store.transact`), and
+  `TrialOutcome.touched` counts only the trial's writes. The engine's `drag.accepts` reuses its last answer while an
+  operation is open, since a collapse policy inside a trial would otherwise start another trial of the same drag.
+- `planDrop(world, draggingId, hover, { makers?, tear? })` names wrappers through `readWrapperId` during hover too;
+  `DropWorld.newSplitConfig` carries the split config.
+
+The failures:
+- Most of them pin the old contract that the onto-child stands in for a new wrapper in a policy's `items`. The
+  design changes that: the wrapper is in the list, with its real placement and state. Update the tests and the
+  `AcceptContext` doc comment in `types.ts`, and add a CHANGELOG line. "offers the %s wrapper's real floating slot to
+  admission" (`DragEngine.intent.test.ts`) becomes D223's scenario: `canAccept` also sees the wrapper's state entry.
+- "clears a drag when a strategy throws during move sampling": the trial turns a host's `canAccept` throw into a
+  refusal. Re-throw errors from `admits` after the trial.
+- "settles a dissolving destination with none control": `admitsOutcome` refuses when the target is gone after the
+  drop; before, only tear and cell drops were refused for that. Refuse only those.
+- "gives the arrival hook the destination cell": the arrival hook now runs in every hover trial too. Assert on the
+  commit's call.
+- "opens a shut group for the length of a drag it would take" (`src/react/collapse-policy.test.tsx`) and the two
+  collapse tests in `DragEngine.collapse.test.ts` and `live-admission`: not yet diagnosed; suspect the
+  `drag.accepts` reuse or the collapse answer inside `itemsIn`.
+- Still to write: D69's scenario (an unsplit survivor in a floating parent is admitted with the float size
+  `unsplitNode` gives it as `preferredSize`). Then run the full `onto test`, record step 3 in the design, and re-rule
+  D223 and D69 `fixed --in <commit>`.
+
 ## Store transactions: merged into 3.0.0, unreleased (2026-12-16)
 
 Mike, 2026-12-15 evening: "can we look through the list of windease defects and see if patterns emerge that suggest we
