@@ -683,7 +683,7 @@ describe('nested strip resize permissions', () => {
   it('protects a descendant of a Warp-wrapped strip', () => {
     const store = nested();
     store.setLock(locked, { resize: true });
-    const strategies: StrategyRegistry = new Map(registry);
+    const strategies = new Map(registry);
     strategies.set('inner-strip', warp(stripStrategy, [bow()]) as never);
     const host = outerHost(store, strategies);
     expect(host.dispatchAffordance(seam)).toBe(false);
