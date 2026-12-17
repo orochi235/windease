@@ -2,6 +2,7 @@ import type { CollapseDrag } from '../collapse.js';
 import { previewCollapseItems, projectContainerChildren } from '../layout-node-adapter.js';
 import type { LayoutPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { sameConfig, snapshotConfig } from '../same-config.js';
 import { SPLIT_STRATEGY_ID } from '../store/index.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
@@ -86,7 +87,7 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
       a.split?.wrapperId === p.split?.wrapperId &&
       a.split?.edge === p.split?.edge &&
       a.split?.axis === p.split?.axis &&
-      placementEqual(a.split?.config ?? {}, p.split?.config ?? {}));
+      sameConfig(a.split?.config ?? {}, p.split?.config ?? {}));
   if (same) return;
   s.preview = p && {
     ...p,
@@ -98,7 +99,7 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
       ? {
           split: {
             ...p.split,
-            ...(p.split.config ? { config: structuredClone(p.split.config) } : {}),
+            ...(p.split.config ? { config: snapshotConfig(p.split.config) } : {}),
           },
         }
       : {}),

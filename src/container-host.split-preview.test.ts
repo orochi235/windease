@@ -78,7 +78,7 @@ describe('ContainerHost split preview', () => {
   });
 
   it('refreshes a reused split preview when a nested divider option changes', () => {
-    const divider = { gap: 10 };
+    const divider = { gap: 10, adjust: (gap: number) => gap };
     const config = { divider };
     const h = host(
       build(),
@@ -88,9 +88,11 @@ describe('ContainerHost split preview', () => {
           {
             ...stripStrategy,
             layout: (input: Parameters<typeof stripStrategy.layout>[0]) => {
-              const nested = (input.options as { divider?: { gap: number } }).divider;
+              const nested = (input.options as { divider?: typeof divider }).divider;
               return stripStrategy.layout(
-                nested ? { ...input, options: { ...input.options, gap: nested.gap } } : input,
+                nested
+                  ? { ...input, options: { ...input.options, gap: nested.adjust(nested.gap) } }
+                  : input,
               );
             },
           } as never,

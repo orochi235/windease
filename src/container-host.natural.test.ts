@@ -333,10 +333,11 @@ describe('ContainerHost content sizing', () => {
     );
     const h = host(build());
     const fonts = new EventTarget();
-    const declarations = new Map([
+    const saved = new Map([
       ['width', { value: '100px', priority: 'important' }],
       ['inline-size', { value: '180px', priority: 'important' }],
     ]);
+    const declarations = new Map(saved);
     const style = {
       getPropertyValue: (key: string) => declarations.get(key)?.value ?? '',
       getPropertyPriority: (key: string) => declarations.get(key)?.priority ?? '',
@@ -347,6 +348,11 @@ describe('ContainerHost content sizing', () => {
     let width = 120;
     const content = Object.assign(new EventTarget(), {
       style,
+      getAttribute: () => 'width: 100px !important; inline-size: 180px !important',
+      setAttribute: () => {
+        declarations.clear();
+        for (const [key, value] of saved) declarations.set(key, value);
+      },
       ownerDocument: {
         fonts,
         defaultView: {
