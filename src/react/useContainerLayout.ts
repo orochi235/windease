@@ -11,7 +11,12 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { layoutBeforePreview, permitsLiveBury, permitsLiveReveal } from '../container-host/host.js';
+import {
+  detachLayoutHost,
+  layoutBeforePreview,
+  permitsLiveBury,
+  permitsLiveReveal,
+} from '../container-host/host.js';
 import type {
   Affordance,
   FitMode,
@@ -251,7 +256,7 @@ export function useDropContainerLayout(
     );
     return () => {
       unregister();
-      host.destroy();
+      host[detachLayoutHost]();
     };
   }, [host, store, parentId]);
 
@@ -318,12 +323,24 @@ export function useDropContainerLayout(
   const readLayout = host?.layout ?? readInactiveLayout;
   const layout = useSyncExternalStore(subscribe, readLayout, readLayout);
 
-  // On a view change the render still sees the previous DOM transform. Map
-  // the drag sample against the committed box before publishing its preview.
+  // Map the sample against the committed pointer surface and its new transform.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the view changes the DOM coordinate mapping.
+  const bindPreview = useMemo(
+    () =>
+      host && preview && 'screen' in preview
+        ? (surface: Element) => {
+            host.setPreview(previewInLayout(preview, surface));
+            return noBinding();
+          }
+        : null,
+    [host, preview, layout.view],
+  );
+  useElementBinding(pointerRef, bindPreview);
   useLayoutEffect(() => {
-    host?.setPreview(preview ? previewInLayout(preview, bindingElement(pointerRef)) : null);
-  }, [host, preview, pointerRef, layout.view]);
+    if (!bindPreview || !bindingElement(pointerRef)) {
+      host?.setPreview(preview ? previewInLayout(preview, null) : null);
+    }
+  });
 
   const dispatchAffordance = useCallback(
     (...args: Parameters<ContainerLayout['dispatchAffordance']>) =>
@@ -563,6 +580,20 @@ export function scrollExtentStyle(
   return out;
 }
 
+function observeComputedStyles(el: Element, read: () => void): () => void {
+  const view = el.ownerDocument.defaultView;
+  const Observer = view?.MutationObserver;
+  const observer = Observer && new Observer(read);
+  for (let node: Element | null = el; node; node = composedParent(node)) {
+    observer?.observe(node, { attributes: true, attributeFilter: ['dir', 'class', 'style'] });
+  }
+  view?.addEventListener('resize', read);
+  return () => {
+    observer?.disconnect();
+    view?.removeEventListener('resize', read);
+  };
+}
+
 /** Resolve authored logical margins to the physical sides that the layout owns. */
 export function useOverflowExtent(
   layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
@@ -589,14 +620,7 @@ export function useOverflowExtent(
     );
   }, []);
   const observeAxes = useCallback(
-    (el: Element) => {
-      const Observer = el.ownerDocument.defaultView?.MutationObserver;
-      const observer = Observer && new Observer(() => readAxes(el));
-      for (let node: Element | null = el; node; node = composedParent(node)) {
-        observer?.observe(node, { attributes: true, attributeFilter: ['dir', 'class', 'style'] });
-      }
-      return () => observer?.disconnect();
-    },
+    (el: Element) => observeComputedStyles(el, () => readAxes(el)),
     [readAxes],
   );
   useElementBinding(ref, hasLogicalMargins ? observeAxes : null);
@@ -663,6 +687,8 @@ interface ScrollFrameMeasurement {
   y: number;
   marginLeft: number;
   marginTop: number;
+  direction: CSSProperties['direction'];
+  writingMode: CSSProperties['writingMode'];
   frameItems: CSSProperties;
 }
 
@@ -726,10 +752,13 @@ export function zoomedScrollFrame(
       height: frameHeight,
       minWidth: frameWidth,
       minHeight: frameHeight,
-      direction: style?.direction,
-      writingMode: style?.writingMode,
+      direction: style?.direction ?? measured?.direction,
+      writingMode: style?.writingMode ?? measured?.writingMode,
       ...itemStyles,
       ...frameItems,
+      // The layout measures this frame in screen pixels. Its authored flex
+      // basis measured the unscaled content; use the scaled width or height.
+      flexBasis: 'auto',
     },
     boxStyle,
   };
@@ -751,14 +780,17 @@ export function useZoomedScrollFrame(
     const style = el.ownerDocument.defaultView?.getComputedStyle(el);
     const marginLeft = Number.parseFloat(style?.marginLeft ?? '') || 0;
     const marginTop = Number.parseFloat(style?.marginTop ?? '') || 0;
-    const frameItems = style
+    const direction = style?.direction as CSSProperties['direction'];
+    const writingMode = style?.writingMode as CSSProperties['writingMode'];
+    const frameItems: CSSProperties = style
       ? {
+          marginRight: style.marginRight,
+          marginBottom: style.marginBottom,
           order: style.order,
           alignSelf: style.alignSelf,
           justifySelf: style.justifySelf,
           flexGrow: style.flexGrow,
           flexShrink: style.flexShrink,
-          flexBasis: style.flexBasis,
           gridRowStart: style.gridRowStart,
           gridRowEnd: style.gridRowEnd,
           gridColumnStart: style.gridColumnStart,
@@ -773,16 +805,19 @@ export function useZoomedScrollFrame(
       previous.y === inset.y &&
       previous.marginLeft === marginLeft &&
       previous.marginTop === marginTop &&
+      previous.direction === direction &&
+      previous.writingMode === writingMode &&
       sameConfig(previous.frameItems, frameItems)
         ? previous
-        : { ...size, ...inset, marginLeft, marginTop, frameItems },
+        : { ...size, ...inset, marginLeft, marginTop, direction, writingMode, frameItems },
     );
   }, []);
   const observeBox = useMemo(() => {
     if (!clipping) return null;
     return (el: Element) => {
+      const offStyles = observeComputedStyles(el, () => readBox(el));
       const Observer = el.ownerDocument.defaultView?.ResizeObserver;
-      if (!Observer) return noBinding();
+      if (!Observer) return offStyles;
       // A new border can shrink a border-box element's content without moving
       // its outer edge. Conversely, a content-box border can grow the border box alone.
       const border = new Observer(() => readBox(el));
@@ -790,6 +825,7 @@ export function useZoomedScrollFrame(
       border.observe(el, { box: 'border-box' });
       content.observe(el, { box: 'content-box' });
       return () => {
+        offStyles();
         border.disconnect();
         content.disconnect();
       };
@@ -841,36 +877,13 @@ export function useOverflowOrigin(
   // read it, so the read alone would compensate twice.
   const known = useRef<{ el: Element; left: number; top: number } | null>(null);
 
-  const trackScroll = useCallback((el: Element) => {
-    const note = () => {
-      known.current = { el, left: el.scrollLeft, top: el.scrollTop };
-    };
-    note();
-    el.addEventListener('scroll', note, { passive: true });
-    const Observer = el.ownerDocument.defaultView?.ResizeObserver;
-    const observer =
-      Observer &&
-      new Observer(() => {
-        if (applied.current?.el === el) {
-          applied.current.rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
-          applied.current.rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
-        }
-      });
-    observer?.observe(el);
-    return () => {
-      observer?.disconnect();
-      el.removeEventListener('scroll', note);
-      if (known.current?.el === el) known.current = null;
-    };
-  }, []);
-  useElementBinding(scrollRef ?? null, trackScroll);
-
+  const margins = useRef({ left, top });
   useLayoutEffect(() => {
-    const el = bindingElement(scrollRef);
-    if (!el) {
-      applied.current = null;
-      return;
-    }
+    margins.current = { left, top };
+  }, [left, top]);
+
+  const compensate = useCallback((el: Element) => {
+    const { left, top } = margins.current;
     const previous = applied.current?.el === el ? applied.current : null;
     const dx = left - (previous?.left ?? 0);
     const dy = top - (previous?.top ?? 0);
@@ -914,6 +927,59 @@ export function useOverflowOrigin(
       'zone',
       `overflow origin: margin Δ(${dx}, ${dy}) → scroll (${known.current.left}, ${known.current.top})`,
     );
+  }, []);
+
+  const trackScroll = useCallback(
+    (el: Element) => {
+      const note = () => {
+        known.current = { el, left: el.scrollLeft, top: el.scrollTop };
+        const previous = applied.current;
+        if (previous?.el === el) {
+          previous.rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
+          previous.rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
+        }
+      };
+      note();
+      compensate(el);
+      el.addEventListener('scroll', note, { passive: true });
+      // A resource can grow overflow without changing the scroller's own size.
+      el.addEventListener('load', note, true);
+      const view = el.ownerDocument.defaultView;
+      const Observer = view?.ResizeObserver;
+      const observer = Observer && new Observer(note);
+      observer?.observe(el);
+      const children = new Set<Element>();
+      const observeChildren = () => {
+        const current = new Set(el.children);
+        for (const child of children) if (!current.has(child)) observer?.unobserve(child);
+        for (const child of current) if (!children.has(child)) observer?.observe(child);
+        children.clear();
+        for (const child of current) children.add(child);
+      };
+      observeChildren();
+      const Mutation = view?.MutationObserver;
+      const changes =
+        Mutation &&
+        new Mutation(() => {
+          observeChildren();
+          note();
+        });
+      changes?.observe(el, { childList: true, subtree: true });
+      return () => {
+        observer?.disconnect();
+        changes?.disconnect();
+        el.removeEventListener('scroll', note);
+        el.removeEventListener('load', note, true);
+        if (known.current?.el === el) known.current = null;
+        if (applied.current?.el === el) applied.current = null;
+      };
+    },
+    [compensate],
+  );
+  useElementBinding(scrollRef ?? null, trackScroll);
+  useLayoutEffect(() => {
+    const el = bindingElement(scrollRef);
+    if (el) compensate(el);
   });
 }
 
