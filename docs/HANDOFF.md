@@ -5,46 +5,24 @@ For the next session in this repo. Branch: `main`, which carries 3.0.0 unrelease
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
-## Drop projection step 4: built on `drop-step4`, landing next (2026-12-17)
+## Drop projection step 4: merged into 3.0.0, unreleased (2026-12-17)
 
-Mike, 2026-12-17, in a fresh session whose handoff said step 4 waited for his go: "resume with step 4". Read as go to
-build the [plan](superpowers/plans/2026-12-17-drop-projection-step4.md) and land it (its task 9 merges and records).
+Mike, 2026-12-17: "resume with step 4". Built on `drop-step4` and fast-forwarded onto `main` at `cf10dadf` (`main` had
+not moved since the branch point). A destination host previews a drop by laying out its trial outcome, and the
+`getDropPreview` hook and the preview's tree projections are deleted. The
+[design](superpowers/specs/2026-12-16-drop-projection-design.md)'s build order records it, with the decisions made
+while building, the hand-set preview decision, and the known gaps. The plan is deleted. container-host_1 D103, D112,
+D113, and D115 are re-ruled `fixed --in 2a617f3d`, so container-host_1 and core.containers delve again.
+core.split-snapshot D109 stays paused until step 5.
 
-Where: branch `drop-step4`, worktree `.worktrees/drop-step4` (its `node_modules` is a symlink to the main checkout's).
-Built off `main` at `4ac15c74`; skulkr batches have merged into `main` since. `git log --oneline main..drop-step4`.
+Open:
 
-Done (tasks 1–8, each reviewed): trial cache per plan; `LayoutTree`; `outcome-preview.ts`; destination hosts preview
-from the trial outcome; tree projections and `getDropPreview` deleted; benchmark p95 268 µs per plan change, 210 µs per
-held plan, against a 2 ms budget (recorded in the design's "Caching and cost"); e2e preview-equals-commit checks in
-`e2e/drop-on-edge.spec.ts` and `e2e/drag.spec.ts`; exotic sweep `src/dnd/drop-outcome.exotic.test.ts` (2,000 seeds,
-0 failures). On the fleet, at the branch tip's code: lint, typecheck, unit suite, and the whole e2e suite passed.
-
-Decisions made in conversation, not yet in the design:
-- **Hand-set previews run their own trial** (Mike, 2026-12-17, answering whether a preview set by hand with no windease
-  drag should still show the drop: chose "Host runs its own trial"). `ContainerHost.setPreview`, `useContainerLayout`'s
-  `preview`, and `runStrategyForContainer` plan the named drop and lay out its trial without asking accept policies.
-  `runStrategyForContainer` gained an optional trailing `registry` (public addition). Story `HandPreview`, spec
-  `e2e/hand-preview.spec.ts`.
-- My calls, open to Mike's overrule: a refused hover reports the seam it asked for (no landing trial for a refused
-  drop); accept policies for an insert run while the hover candidate is computed (cached); the split guard in
-  `previewLayout` keeps its `SPLIT_STRATEGY_ID` test because a stack lists inactive tabs as unplaced; `reorder` keeps
-  its public meaning (true only for a move within the container).
-- Known gaps, not bugs: the source's container doesn't preview the gap a departing pane leaves (the plan's
-  destination-only decision); a collapse policy reading `lifecycle.state` off `CollapseInput` records sees the live
-  machine, not the trial's.
-
-Next — plan task 9:
-1. Merge `main` into `drop-step4` (resolve conflicts; read both sides), then the unit tests covering the merge's
-   conflicted files, then fast-forward or merge into `main` and start the full `onto test` in the background per
-   `~/.claude/FLEET.md`.
-2. Record step 4 as done in the [design](superpowers/specs/2026-12-16-drop-projection-design.md), with the decisions
-   above dated, and delete the plan.
-3. Re-rule container-host_1 D103, D112, D113, D115 `fixed --in <sha of "preview a drop by laying out its trial
-   outcome">` (`$S scour --config .skulkr/config.mjs rule container-host_1 D103 fixed --why "…" --in <sha>`).
-4. Remove the worktree and branch after the merge; update this section.
-
-Fleet note: `onto do --quiet` sat queued over 10 minutes with every node "unknown (it runs quiet…)"; the bench ran with
-`--solo --max-cores 1` instead. Not investigated.
+- **The post-merge `onto test`** was started on `main` at `cf10dadf`. Before the merge the branch's lint, typecheck,
+  unit suite, and e2e suite had all passed on the fleet. If the post-merge run's result isn't recorded here, run
+  `onto jobs` to find it.
+- **Steps 5–7** of the design are not planned yet. 3.0.0 stays held until they land.
+- Fleet note: `onto do --quiet` sat queued over 10 minutes with every node "unknown (it runs quiet…)"; the step-4
+  bench ran with `--solo --max-cores 1` instead. Not investigated.
 
 ## Store transactions: merged into 3.0.0, unreleased (2026-12-16)
 
@@ -87,7 +65,7 @@ Decided while building, not in the plan:
 - Two leftovers that look removable: `includePotential` in `focus.ts` opens a `raise` pair when nothing raises (kept, to
   keep today's events), and the second `moveSlot` in `tear.ts`'s `replaceSlot`.
 
-**After transactions,** two more patterns from the same defect read, filed in `TODO.md`. The first is approved and part-built ([drop projection](superpowers/specs/2026-12-16-drop-projection-design.md), 2026-12-16): steps 1 (store trials, `src/store/trial.ts`, within budget) and 2 (`planDrop` / `applyDrop` in `src/dnd/DragEngine/commit/`) landed 2026-12-17; step 3 merged 2026-12-17 and step 4 is planned (above). **3.0.0 is held until it lands** (Mike: "hold the release so everything goes out at once"). Ten queued fixes in the code it deletes were ruled `fixed` against the design, which pauses three areas' delves until the build re-rules them with its commit: previews, accept checks, focus
+**After transactions,** two more patterns from the same defect read, filed in `TODO.md`. The first is approved and part-built ([drop projection](superpowers/specs/2026-12-16-drop-projection-design.md), 2026-12-16): steps 1 (store trials, `src/store/trial.ts`, within budget) and 2 (`planDrop` / `applyDrop` in `src/dnd/DragEngine/commit/`) landed 2026-12-17; steps 3 and 4 merged 2026-12-17 (above). **3.0.0 is held until it lands** (Mike: "hold the release so everything goes out at once"). Ten queued fixes in the code it deletes were ruled `fixed` against the design, which pauses three areas' delves until the build re-rules them with its commit: previews, accept checks, focus
 succession and the commit each project a drop separately (about 18% of library defects by keyword; dry runs on the
 journal would answer it, if a `moveNode` benchmark allows), and nothing gives one answer to whether a pane is showing
 (about 9%).

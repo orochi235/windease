@@ -1,6 +1,6 @@
 # One prediction of a drop, made by the commit itself
 
-**Status: approved** (2026-12-16); steps 1 and 2 of the build are done (2026-12-17), steps 3–7 are not built. It ships in
+**Status: approved** (2026-12-16); steps 1–4 of the build are done (2026-12-17), steps 5–7 are not built. It ships in
 3.0.0, which is held until it lands (decisions at the end).
 
 For Mike, and for whoever plans and builds it. It answers how a drop's preview, its accept check, and its commit
@@ -198,8 +198,25 @@ Each step lands green on its own and deletes what it replaces.
    hovered ancestor; a trial may run inside `askPolicy`, since it writes nothing; and `drag.accepts`, asked inside a
    trial, answers from `AcceptVerdicts` (`accept/verdicts.ts`), which fills a missing answer after the trial and
    checks again. Strategies' `land` now runs during hover trials too.
-4. **Preview from the outcome.** Delete the preview projections and the `getDropPreview` hook, from
-   `LayoutStrategy` and from every built-in strategy (grid, page, and the rest).
+4. **Done (2026-12-17).** A destination host previews a drop by laying out its trial outcome
+   (`src/container-host/outcome-preview.ts`, `2a617f3d`), reading layout input through a `LayoutTree` that is either
+   the store or a trial's reader. A drop's trial is cached per plan and reused while the plan and the store hold. The
+   tree projections in `layout-node-adapter.ts` and the `getDropPreview` hook are deleted, from `LayoutStrategy` and
+   every built-in strategy. Cost is under "Caching and cost". Checked by preview-equals-commit assertions in
+   `e2e/drop-on-edge.spec.ts` and `e2e/drag.spec.ts`, and by `src/dnd/drop-outcome.exotic.test.ts` (2,000 random
+   drops, none failing).
+   - **A preview set by hand runs its own trial** (Mike, 2026-12-17, asked whether a preview set with no windease
+     drag should still show the drop). `ContainerHost.setPreview`, `useContainerLayout`'s `preview`, and
+     `runStrategyForContainer` plan the named drop and lay out its trial without asking accept policies.
+     `runStrategyForContainer` gained an optional trailing `registry` argument. Story `HandPreview`, spec
+     `e2e/hand-preview.spec.ts`.
+   - Decided while building, open to Mike's overrule: a refused hover reports the seam it asked for, with no landing
+     trial; accept policies for an insert run while the hover candidate is computed, and their answer is cached;
+     `previewLayout`'s split guard keeps its `SPLIT_STRATEGY_ID` test, because a stack lists its inactive tabs as
+     unplaced; and `reorder` keeps its public meaning, true only for a move within the container.
+   - Known gaps, not bugs: the source's container doesn't preview the gap a departing pane leaves, since only the
+     destination previews; and a collapse policy reading `lifecycle.state` off a `CollapseInput` record sees the live
+     machine, not the trial's.
 5. **Strict split fit from a trial.** `assertSplitIntoFits` runs `splitInto` as a trial and lays out the outcome, so
    collapse policies see the real wrapper. This deletes `proposedPane`.
 6. **Tear, split in two.** Delete `floatPlacementFor`'s accept role and `floatWrapProjection`.
