@@ -657,6 +657,7 @@ export function dispatchWorkspaceSeam(
   event: LayoutEvent,
   written?: Set<NodeId>,
   permits?: (live: Affordance | undefined) => boolean,
+  onDispatched?: (live: Affordance) => void,
 ): void {
   const read: Read = (id) => input.store.getNodeTruth(id);
   if (event.kind !== 'drag') {
@@ -683,9 +684,13 @@ export function dispatchWorkspaceSeam(
     return;
   }
   const next = Math.min(g.max, Math.max(g.min, g.pos + delta));
+  const live = onDispatched && seamAffordance(input, g, read);
   // A stale measurement can put the seam outside its new range. An outward
   // drag must stall until the user moves it toward the attainable range.
-  if (next === g.pos || delta === 0 || next > g.pos !== delta > 0) return;
+  if (next === g.pos || delta === 0 || next > g.pos !== delta > 0) {
+    if (live) onDispatched?.(live);
+    return;
+  }
   const id = sizedOf(seam);
   const key = dim(seam.axis);
   const size = seam.sizes === 'after' ? g.total - next : next;
@@ -693,4 +698,5 @@ export function dispatchWorkspaceSeam(
   trace('workspace', `seam: ${event.affordanceId} ${id}.${key} ${prev?.[key] ?? 'auto'} → ${size}`);
   input.store.setHints(id, { size: { ...prev, [key]: size } });
   written?.add(id);
+  if (live) onDispatched?.(live);
 }

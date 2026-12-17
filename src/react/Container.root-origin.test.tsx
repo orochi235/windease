@@ -1096,6 +1096,74 @@ it('publishes the on-screen source pane during a throttled cross-container move'
   expect(geometry!.rectOf(pane)).toEqual(destination);
 });
 
+it('keeps a rendered exclusion until the parent change is published', () => {
+  const source = asNodeId('source');
+  const target = asNodeId('target');
+  const pane = asNodeId('source-a');
+  const store = makeStore([source, target], new Store({ throttle: { notifyMs: 100 } }));
+  store.flushNow();
+  let geometry!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={source} child={pane} unplaced={[pane]} />
+        <Probe
+          onSource={(value) => {
+            geometry = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(geometry.isPlaced?.(pane)).toBe(false);
+  act(() => store.moveNode(pane, target));
+  expect(store.getNodeTruth(pane)?.membership?.parentId).toBe(target);
+  expect(geometry.isPlaced?.(pane)).toBe(false);
+  act(() => store.flushNow());
+  expect(geometry.isPlaced?.(pane)).toBeUndefined();
+});
+
+it('keeps a placed slot at its actual position as its CSS sticky frame holds', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({ root: { x: 50, y: 50, w: 200, h: 200 } });
+  let geometry!: GeometrySource;
+  let slotY = 170;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={pane} place={{ x: 0, y: 120, z: 0, w: 50, h: 50 }}>
+          <div data-testid="scroller">
+            <div style={{ position: 'sticky', top: 0 }}>
+              <div
+                data-placement-box={pane}
+                ref={(el) => {
+                  if (el) el.getBoundingClientRect = () => new DOMRect(50, slotY, 50, 50);
+                }}
+              />
+            </div>
+          </div>
+        </PublishFixture>
+        <Probe
+          onSource={(value) => {
+            geometry = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(geometry.rectOf(pane)?.y).toBe(170);
+  const scroller = getByTestId('scroller');
+  slotY = 80;
+  scroller.scrollTop = 140;
+  await inFrame(() => scroller.dispatchEvent(new Event('scroll')));
+  expect(geometry.rectOf(pane)?.y).toBe(80);
+  scroller.scrollTop = 190;
+  await inFrame(() => scroller.dispatchEvent(new Event('scroll')));
+  expect(geometry.rectOf(pane)?.y).toBe(80);
+});
+
 it.each([false, true])('tracks a descendant shadow scroller added after mount=%s', async (late) => {
   const root = asNodeId('root');
   const pane = asNodeId('root-a');

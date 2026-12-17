@@ -99,6 +99,7 @@ const ZOOM_BOX_STYLES = new Set([
   'translate',
   'rotate',
   'scale',
+  'zoom',
 ]);
 
 function withSizeContainment(contain: string | undefined): string {
@@ -555,33 +556,81 @@ export function Workspace({
   useEffect(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
-    const frames = new Set<Element>([wrapper]);
-    for (const el of els.values()) {
-      for (
-        let frame = composedParent(el);
-        frame && frame !== wrapper;
-        frame = composedParent(frame)
-      ) {
-        frames.add(frame);
+    const doc = wrapper.ownerDocument;
+    const view = doc.defaultView;
+    let frames = new Set<Element>();
+    let shadows = new Set<ShadowRoot>();
+    const refresh = () => {
+      observeAncestry();
+      remeasure();
+    };
+    const ro = view?.ResizeObserver && new view.ResizeObserver(refresh);
+    const changes = view?.MutationObserver && new view.MutationObserver(refresh);
+    const borderBoxes = new Set<Element>([wrapper, ...els.values()]);
+    const options = {
+      attributes: true,
+      attributeFilter: ['class', 'style', 'slot', 'name', 'hidden'],
+    };
+    const same = <T,>(a: Set<T>, b: Set<T>) => a.size === b.size && [...a].every((el) => b.has(el));
+    const observeAncestry = () => {
+      const next = new Set<Element>();
+      const scopes = new Set<ShadowRoot>();
+      const add = (start: Element) => {
+        for (let el: Element | null = start; el && !next.has(el); el = composedParent(el)) {
+          next.add(el);
+          const root = el.getRootNode();
+          if ('host' in root) scopes.add(root as ShadowRoot);
+        }
+      };
+      add(wrapper);
+      for (const el of els.values()) add(el);
+      const containing = zoomId === undefined ? undefined : els.get(zoomId)?.offsetParent;
+      if (containing) add(containing);
+      if (same(frames, next) && same(shadows, scopes)) return;
+      for (const frame of frames) {
+        if (next.has(frame)) continue;
+        frame.removeEventListener('scroll', refresh);
+        ro?.unobserve?.(frame);
       }
-    }
-    for (const frame of frames) frame.addEventListener('scroll', remeasure);
-    const Observer = wrapper.ownerDocument.defaultView?.ResizeObserver;
-    const ro = Observer && new Observer(remeasure);
-    for (const el of els.values()) ro?.observe(el, { box: 'border-box' });
-    const containing = zoomId === undefined ? undefined : els.get(zoomId)?.offsetParent;
-    if (containing) frames.add(containing);
-    for (const frame of frames) ro?.observe(frame);
+      const added = [...next].filter((frame) => !frames.has(frame));
+      for (const tree of shadows)
+        if (!scopes.has(tree)) tree.removeEventListener('slotchange', refresh);
+      for (const tree of scopes)
+        if (!shadows.has(tree)) tree.addEventListener('slotchange', refresh);
+      frames = next;
+      shadows = scopes;
+      for (const frame of added) {
+        frame.addEventListener('scroll', refresh, { passive: true });
+        ro?.observe(frame, borderBoxes.has(frame) ? { box: 'border-box' } : undefined);
+      }
+      changes?.disconnect();
+      for (const frame of next) changes?.observe(frame, options);
+      for (const tree of scopes) changes?.observe(tree, { childList: true, subtree: true });
+      if (doc.head)
+        changes?.observe(doc.head, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+        });
+    };
+    observeAncestry();
+    view?.addEventListener('resize', refresh);
+    doc.head?.addEventListener('load', refresh, true);
     return () => {
-      for (const frame of frames) frame.removeEventListener('scroll', remeasure);
+      for (const frame of frames) frame.removeEventListener('scroll', refresh);
+      for (const tree of shadows) tree.removeEventListener('slotchange', refresh);
       ro?.disconnect();
+      changes?.disconnect();
+      view?.removeEventListener('resize', refresh);
+      doc.head?.removeEventListener('load', refresh, true);
     };
   }, [els, remeasure, zoomId]);
 
   const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
-    (event, written, _held, permits) => {
+    (event, written, _held, permits, onDispatched) => {
       if (latest.current.owner === owner) {
-        dispatchWorkspaceSeam(latest.current.input, event, written, permits);
+        dispatchWorkspaceSeam(latest.current.input, event, written, permits, onDispatched);
       }
     },
     [owner],
@@ -723,6 +772,7 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
           translate: 'none',
           rotate: 'none',
           scale: 'none',
+          zoom: 1,
           minInlineSize: 0,
           minBlockSize: 0,
           maxInlineSize: 'none',

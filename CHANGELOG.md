@@ -16,6 +16,10 @@ section below.
   changes.
 - Paged stacks expose tabs for the current page, and split shading follows
   the projected drop.
+- Controls release stale gestures when hidden or replaced. Workspace seams
+  track clipping, scroll reassignment, and zoom.
+- Keyboard focus follows modal dialogs and visible panes across responsive
+  layouts and shadow roots.
 
 - A drop preview in the destination container lays out the tree the drop
   would leave, so collapse extents, a `show: 'dropped'` stack's active tab, an
