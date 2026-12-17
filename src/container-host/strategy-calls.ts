@@ -16,6 +16,7 @@ import type {
 } from '../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import { captureContainerStrategy } from '../store/container.js';
+import { readTrialSize } from '../store/trial.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import { toLayoutScroll } from '../view.js';
@@ -412,7 +413,9 @@ export function land(
   const isCurrent = captureHostStrategy(s, container, strategy);
   const arriving = new Set(ids);
   const residents = s.store.getChildrenTruth(s.parentId).filter((child) => !arriving.has(child.id));
-  const items = visibleItems(s, residents, resolveLiveCollapse, includes);
+  const items = visibleItems(s, residents, resolveLiveCollapse, includes, (read) =>
+    readTrialSize(s.store, read),
+  );
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
   const next = strategy.land({
@@ -421,7 +424,7 @@ export function land(
     state: current as never,
     store: s.store,
     parentId: s.parentId,
-    container: s.viewport,
+    container: readTrialSize(s.store, () => (s.destroyed ? undefined : s.viewport)) ?? null,
     options,
     items,
   });

@@ -147,12 +147,13 @@ export function visibleItems(
   children?: readonly Node[],
   collapse?: CollapseOf,
   includeChild = s.includeChild,
+  readNatural?: (read: () => Size | undefined) => Size | undefined,
 ): LayoutItem[] {
   const tree = publishedTree(s.store);
   return (children ?? tree.getChildren(s.parentId))
     .filter((child) => tree.stateOf(child) === 'visible' && (includeChild?.(child) ?? true))
     .map((child) =>
-      layoutItemFor(tree, child, s.drag ?? undefined, s.natural, undefined, collapse),
+      layoutItemFor(tree, child, s.drag ?? undefined, s.natural, undefined, collapse, readNatural),
     );
 }
 

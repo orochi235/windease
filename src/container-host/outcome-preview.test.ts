@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CollapsePolicy } from '../collapse.js';
 import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
 import type { DropPlan } from '../dnd/DragEngine/commit/plan.js';
+import { DragEngine } from '../dnd/DragEngine/index.js';
 import { asNodeId, createNode, type Node, Store, stackStrategy, stripStrategy } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { outcomeTree, publishedTree } from '../layout-tree.js';
@@ -551,41 +552,63 @@ describe('hand-set drop previews', () => {
     host.destroy();
   });
 
-  it('reruns a dimension-dependent landing after the preview host resizes', () => {
-    const store = new Store();
-    const [target, source, moving] = ids('target', 'source', 'moving');
-    container(store, target);
-    container(store, source);
-    pane(store, moving, source);
-    const widths: number[] = [];
-    const strategy: LayoutStrategy<undefined> = {
-      name: 'measured',
-      land: ({ ids, store, container, state }) => {
-        const width = (container?.w ?? 0) < 400 ? 45 : 95;
-        const child = ids[0];
-        if (child !== undefined) store.patchPlacement(child, { size: { w: width } });
-        widths.push(width);
-        return state;
-      },
-      layout: ({ items }) => ({
-        placements: new Map(
-          items.map((item) => [
-            item.id,
-            { x: 0, y: 0, z: 0, w: item.placement?.size?.w ?? 0, h: 50 },
-          ]),
-        ),
-        affordances: [],
-      }),
-    };
-    const host = new ContainerHost(store, target, new Map([['strip', strategy as never]]));
-    host.setViewport({ w: 350, h: 100 });
-    host.setPreview({ insertId: moving, cursor: { x: 0, y: 0 } });
-    expect(host.layout().placements.get(moving)?.w).toBe(45);
-
-    host.setViewport({ w: 450, h: 100 });
-    expect(host.layout().placements.get(moving)?.w).toBe(95);
-    expect(widths).toEqual([45, 95]);
-    expect(store.getParentTruth(moving)?.id).toBe(source);
-    host.destroy();
-  });
+  it.each(['hand', 'drag'] as const)(
+    'retries a %s preview when the landing hook’s measurements change',
+    (mode) => {
+      const store = new Store();
+      const [target, source, moving, resident] = ids('target', 'source', 'moving', 'resident');
+      container(store, target);
+      container(store, source);
+      pane(store, moving, source);
+      pane(store, resident, target);
+      store.setHints(resident, { sizing: { w: 'content' } });
+      const widths: number[] = [];
+      const strategy: LayoutStrategy<undefined> = {
+        name: 'measured',
+        land: ({ ids, items, store, container, state }) => {
+          const width =
+            ((container?.w ?? 0) < 400 ? 45 : 95) +
+            (items.find(({ id }) => id === resident)?.natural?.w ?? 0);
+          const child = ids[0];
+          if (child !== undefined) store.patchPlacement(child, { size: { w: width } });
+          widths.push(width);
+          return state;
+        },
+        layout: ({ items }) => ({
+          placements: new Map(
+            items.map((item) => [
+              item.id,
+              { x: 0, y: 0, z: 0, w: item.placement?.size?.w ?? 0, h: 50 },
+            ]),
+          ),
+          affordances: [],
+        }),
+      };
+      const host = new ContainerHost(store, target, new Map([['strip', strategy as never]]));
+      const engine = new DragEngine(store, { getStrategy: () => strategy });
+      engine.addDropTarget(target, { bounds: () => ({ x: 0, y: 0, w: 500, h: 100 }) });
+      if (mode === 'drag') engine.tryBegin(moving);
+      const sample = (x: number) => {
+        const cursor = { x, y: 10 };
+        if (mode === 'drag') {
+          engine.updateHoverByPoint(cursor.x, cursor.y);
+          const outcome = engine.previewOutcome;
+          expect(outcome).toBeDefined();
+          host.setPreview({ insertId: moving, cursor, outcome: outcome! });
+        } else host.setPreview({ insertId: moving, cursor });
+        return host.layout().placements.get(moving)?.w;
+      };
+      host.setViewport({ w: 350, h: 100 });
+      expect(sample(10)).toBe(45);
+      expect(sample(11)).toBe(45);
+      host.setViewport({ w: 450, h: 100 });
+      expect(sample(12)).toBe(95);
+      host.setNaturalSize(resident, { w: 17, h: 50 });
+      expect(sample(13)).toBe(112);
+      expect(widths).toEqual([45, 95, 112]);
+      expect(store.getParentTruth(moving)?.id).toBe(source);
+      engine.cancel();
+      host.destroy();
+    },
+  );
 });

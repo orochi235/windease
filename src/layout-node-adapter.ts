@@ -88,6 +88,7 @@ export function layoutItemFor(
   natural?: ReadonlyMap<string, Size>,
   parentId = child.membership?.parentId,
   collapse: CollapseOf = (input) => resolveCollapse(input, undefined, undefined, tree),
+  readNatural?: (read: () => Size | undefined) => Size | undefined,
 ): LayoutItem {
   const item = nodeToLayoutItem(child);
   const parent = parentId === undefined ? undefined : tree.getNode(parentId);
@@ -108,7 +109,9 @@ export function layoutItemFor(
   });
   if (held) item.collapse = held;
   if (item.hints?.sizing) {
-    const measured = measuredPreviewSize(tree, child, parentId, natural);
+    const measured = readNatural
+      ? readNatural(() => measuredPreviewSize(tree, child, parentId, natural))
+      : measuredPreviewSize(tree, child, parentId, natural);
     if (measured) item.natural = measured;
   }
   return item;
