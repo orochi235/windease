@@ -4,6 +4,7 @@ import {
   contentRectMapper,
   elementScale,
   elementTransform,
+  establishesPositionedBlock,
   layoutPointIn,
   observeFit,
   transformedBounds,
@@ -21,6 +22,15 @@ class Matrix {
 }
 
 describe('DOM view measurements', () => {
+  it('uses only effective CSS transforms when locating fixed containing blocks', () => {
+    const block = document.createElement('div');
+    block.style.transformStyle = 'preserve-3d';
+    const span = document.createElement('span');
+    span.style.cssText = 'display: inline; transform: scale(2); transform-style: preserve-3d';
+    expect(establishesPositionedBlock(block, block.style)).toBe(true);
+    expect(establishesPositionedBlock(span, span.style)).toBe(false);
+  });
+
   it('keeps fractional widths when comparing rendered and CSS dimensions', () => {
     const bar = document.createElement('div');
     bar.style.width = '4.5px';
@@ -126,6 +136,48 @@ describe('DOM view measurements', () => {
     expect(layoutPointIn({ x: 60, y: 70 }, group)).toEqual({ x: 20, y: 20 });
   });
 
+  it('maps native SVG viewport coordinates without subtracting the CSS border again', () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.style.border = '5px solid';
+    Object.defineProperty(svg, 'getScreenCTM', {
+      value: () => ({ a: 2, b: 0, c: 0, d: 2, e: 15, f: 25 }),
+    });
+
+    expect(layoutPointIn({ x: 15, y: 25 }, svg)).toEqual({ x: 0, y: 0 });
+    expect(contentRectMapper(svg)(new DOMRect(15, 25, 20, 10))).toEqual({
+      x: 0,
+      y: 0,
+      w: 10,
+      h: 5,
+    });
+  });
+
+  it('maps pointer coordinates from the SVG shape’s own bounding box', () => {
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    Object.defineProperty(rect, 'getBBox', { value: () => new DOMRect(40, 30, 100, 60) });
+    Object.defineProperty(rect, 'getScreenCTM', {
+      value: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    });
+
+    expect(layoutPointIn({ x: 50, y: 40 }, rect)).toEqual({ x: 10, y: 10 });
+  });
+
+  it('measures a rotated SVG viewport in CSS pixels irrespective of its viewBox', () => {
+    const frame = document.createElement('div');
+    frame.style.cssText = 'width: 300px; height: 200px; rotate: 90deg';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.style.cssText = 'width: 100px; height: 100px';
+    svg.setAttribute('viewBox', '0 0 50 50');
+    frame.append(svg);
+    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 300));
+    vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue(new DOMRect(80, 20, 100, 100));
+    Object.defineProperty(svg, 'getScreenCTM', {
+      value: () => ({ a: 0, b: 2, c: -2, d: 0, e: 180, f: 20 }),
+    });
+
+    expect(contentRectMapper(frame).mapElement(svg)).toEqual({ x: 20, y: 20, w: 100, h: 100 });
+  });
+
   it('maps a rotated child from its center and untransformed size', () => {
     const frame = document.createElement('div');
     const child = document.createElement('div');
@@ -168,6 +220,18 @@ describe('DOM view measurements', () => {
     vi.spyOn(child, 'offsetHeight', 'get').mockReturnValue(30);
     vi.spyOn(child, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 0, 60));
 
+    expect(layoutPointIn({ x: 30, y: 40 }, child)).toEqual({ x: 10, y: 10 });
+  });
+
+  it('inherits transform gain with both axes collapsed', () => {
+    const frame = document.createElement('div');
+    const child = document.createElement('div');
+    frame.style.scale = '2';
+    child.style.cssText = 'width: 0px; height: 0px';
+    frame.append(child);
+    vi.spyOn(child, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 0, 0));
+
+    expect(elementScale(child)).toEqual({ x: 2, y: 2 });
     expect(layoutPointIn({ x: 30, y: 40 }, child)).toEqual({ x: 10, y: 10 });
   });
 
@@ -370,6 +434,29 @@ describe('DOM view measurements', () => {
     frame.style.cssText = 'display: none; width: 300.25px';
     const seen = vi.fn();
     const stop = observeFit(frame, { w: 300, h: 200 }, 'width', seen);
+
+    expect(seen).toHaveBeenCalledExactlyOnceWith({ x: 0, y: 0, scale: 1 });
+    stop();
+  });
+
+  it('fits SVG graphics to their initial bounding box', () => {
+    const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    Object.defineProperty(group, 'getBBox', { value: () => new DOMRect(0, 0, 300, 200) });
+    const seen = vi.fn();
+    const stop = observeFit(group, { w: 150, h: 100 }, 'contain', seen);
+
+    expect(seen).toHaveBeenCalledExactlyOnceWith({ x: 0, y: 0, scale: 2 });
+    stop();
+  });
+
+  it('ignores CSS fit dimensions on ordinary inline boxes', () => {
+    const inline = document.createElement('span');
+    inline.style.cssText = 'display: inline; width: 300.25px; height: 200px';
+    vi.spyOn(inline, 'getClientRects').mockReturnValue([
+      new DOMRect(0, 0, 40, 20),
+    ] as unknown as DOMRectList);
+    const seen = vi.fn();
+    const stop = observeFit(inline, { w: 100, h: 100 }, 'width', seen);
 
     expect(seen).toHaveBeenCalledExactlyOnceWith({ x: 0, y: 0, scale: 1 });
     stop();
