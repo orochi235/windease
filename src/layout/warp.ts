@@ -40,7 +40,6 @@ import {
   forwardInner,
   type LayoutInput,
   mapLayoutViewport,
-  type RunInner,
   unscopedAffordanceId,
 } from './forward.js';
 import type { GridConfig } from './grid/config.js';
@@ -1354,7 +1353,6 @@ export function warp<TState, TMeta = unknown>(
 
   const compose = (
     input: LayoutInput<TState>,
-    run: RunInner<TState>,
     seeFrame?: (placements: ReadonlyMap<string, PlacedRect>) => void,
     projectTravel = true,
   ): LayoutResult<string> => {
@@ -1368,13 +1366,13 @@ export function warp<TState, TMeta = unknown>(
     const pointers = pointersFor(passes, input.pointer, args);
     const { pointer: _screen, preview, ...rest } = input;
     const inner = pointers[0];
-    let result = run({
+    let result = strategy.layout({
       ...rest,
       ...(inner ? { pointer: inner } : {}),
       ...(preview
         ? { preview: { ...preview, cursor: invertPoint(passes, preview.cursor, args) } }
         : {}),
-    });
+    }) as LayoutResult<string>;
     const base = result;
     const inherited = (base as WarpContent)[WARP_CONTENT];
     const inheritedContent =
@@ -1532,12 +1530,7 @@ export function warp<TState, TMeta = unknown>(
       return patch ? withPlacement(item, patch) : item;
     });
     const state = (input.state ?? strategy.initialState?.(items, input.options)) as TState;
-    const result = compose(
-      { ...input, items, state },
-      (args) => strategy.layout(args) as LayoutResult<string>,
-      undefined,
-      false,
-    );
+    const result = compose({ ...input, items, state }, undefined, false);
     return result.affordances.find(({ id }) => id === drawnId);
   };
 
@@ -1625,11 +1618,7 @@ export function warp<TState, TMeta = unknown>(
     name,
     ...(configSpec ? { configSpec } : {}),
     ...(strategy.configConflicts ? { configConflicts: strategy.configConflicts } : {}),
-    layout: (input) =>
-      compose(input, (i) => strategy.layout(i) as LayoutResult<string>) as LayoutResult<
-        string,
-        TMeta
-      >,
+    layout: (input) => compose(input) as LayoutResult<string, TMeta>,
   };
 
   if (strategy.initialState) {
@@ -1711,7 +1700,6 @@ export function warp<TState, TMeta = unknown>(
         options: args.options,
         ...(args.pointer ? { pointer: args.pointer } : {}),
       },
-      (input) => strategy.layout(input) as LayoutResult<string>,
       (placements) => frames.push(placements),
     );
     let hit: { id: string; z: number } | undefined;

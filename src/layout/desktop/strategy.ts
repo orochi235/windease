@@ -1,4 +1,4 @@
-import type { LayoutItem, LayoutResult, LayoutStrategy } from '../../layout-types.js';
+import type { LayoutItem, LayoutStrategy } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import { RAISE_MODES } from '../../policies.js';
 import { booleanOrList, listOf } from '../config-check.js';
@@ -8,7 +8,7 @@ import {
   parseControl,
   withControlConflicts,
 } from '../desktop-controls.js';
-import { forwardInner, innerHidden, type LayoutInput, type RunInner } from '../forward.js';
+import { forwardInner, innerHidden } from '../forward.js';
 import {
   compositeSpec,
   innerConfig,
@@ -75,11 +75,6 @@ export function desktopStrategy<TInner>(
     return { inner: inner?.initialState?.(icons, innerConfig(options, true)) };
   };
 
-  const compose = (
-    input: LayoutInput<DesktopState<TInner | undefined>>,
-    run: RunInner<TInner>,
-  ): LayoutResult<string> => composeDesktop(inner, input, run);
-
   const strategy: LayoutStrategy<DesktopState<TInner | undefined>, string> = {
     name: inner ? `desktop(${inner.name})` : 'desktop',
 
@@ -110,7 +105,7 @@ export function desktopStrategy<TInner>(
 
     initialState,
 
-    layout: (input) => compose(input, (i) => inner!.layout(i)),
+    layout: (input) => composeDesktop(inner, input),
 
     ...fwd,
 
@@ -147,18 +142,14 @@ export function desktopStrategy<TInner>(
           : ordered;
         const state = ctx.state ?? initialState(items, options);
         const pointer = ctx.event.layoutPointer;
-        return desktopGeometry(
-          inner,
-          {
-            items,
-            options,
-            container,
-            state,
-            ...(hidden ? { hidden } : {}),
-            ...(pointer ? { pointer } : {}),
-          },
-          (input) => inner!.layout(input),
-        );
+        return desktopGeometry(inner, {
+          items,
+          options,
+          container,
+          state,
+          ...(hidden ? { hidden } : {}),
+          ...(pointer ? { pointer } : {}),
+        });
       });
     },
 

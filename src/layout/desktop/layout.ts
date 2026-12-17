@@ -9,7 +9,6 @@ import {
 import {
   innerHidden,
   type LayoutInput,
-  type RunInner,
   scopedAffordance,
   unscopedAffordanceId,
 } from '../forward.js';
@@ -49,7 +48,6 @@ export function desktopGeometry<TInner>(
     hidden,
     pointer,
   }: LayoutInput<DesktopState<TInner | undefined>>,
-  run: RunInner<TInner>,
 ) {
   const hasInner = inner !== undefined;
   const cfg = options as DesktopConfig;
@@ -73,7 +71,7 @@ export function desktopGeometry<TInner>(
       : undefined;
   const result: LayoutResult<string> = inner
     ? flipResult(
-        run(innerPreview ? { ...innerInput, preview: innerPreview } : innerInput),
+        inner.layout(innerPreview ? { ...innerInput, preview: innerPreview } : innerInput),
         mirror,
         container,
       )
@@ -109,16 +107,11 @@ export function desktopGeometry<TInner>(
 export function composeDesktop<TInner>(
   inner: LayoutStrategy<TInner, string, unknown> | undefined,
   input: LayoutInput<DesktopState<TInner | undefined>>,
-  run: RunInner<TInner>,
 ): LayoutResult<string> {
   const { container, options } = input;
   const cfg = options as DesktopConfig;
   const handleSize = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
-  const { icons, result, projected, shaded, placed, windowPreview } = desktopGeometry(
-    inner,
-    input,
-    run,
-  );
+  const { icons, result, projected, shaded, placed, windowPreview } = desktopGeometry(inner, input);
   const placements = new Map(result.placements);
   const restorations = new Map<string, LayoutResult<string>['affordances'][number]>();
   for (const icon of icons) {

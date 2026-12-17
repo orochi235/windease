@@ -16,13 +16,7 @@ import { trace } from '../trace.js';
 import { readCount } from './capacity.js';
 import { mapChannelRects } from './channel-rects.js';
 import { isPlainObject, optionBagSpec } from './config-check.js';
-import {
-  forwardInner,
-  innerHidden,
-  type LayoutInput,
-  type RunInner,
-  scopedAffordance,
-} from './forward.js';
+import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from './forward.js';
 import {
   innerConfig,
   innerConfigPatch,
@@ -222,7 +216,6 @@ function paginate<TInner>(
   size: Size,
   state: PageState<TInner>,
   options: Record<string, unknown>,
-  run: RunInner<TInner> = (input) => inner.layout(input),
   preview?: LayoutPreview,
   pointer?: { x: number; y: number },
   hidden?: HiddenItem[],
@@ -285,7 +278,7 @@ function paginate<TInner>(
       ...(pointer ? { pointer } : {}),
       ...(localHidden?.length ? { hidden: localHidden } : {}),
     };
-    const result = run(flowPreview ? { ...flowInput, preview: flowPreview } : flowInput);
+    const result = inner.layout(flowPreview ? { ...flowInput, preview: flowPreview } : flowInput);
     if (preview && !preview.split) {
       // Flowed drops add to the ordered page sequence, including items that
       // need a singleton page. An inner refusal only describes that page.
@@ -324,7 +317,7 @@ function paginate<TInner>(
     ...(localHidden?.length ? { hidden: localHidden } : {}),
   };
   const localIndex = input.items.findIndex((item) => item.id === ghost);
-  const result = run(
+  const result = inner.layout(
     preview && localIndex >= 0
       ? { ...input, preview: { ...preview, insertIndex: localIndex } }
       : input,
@@ -544,10 +537,7 @@ export function pageStrategy<TInner>(
     options: Record<string, unknown> = {},
   ): PageState<TInner> => ({ page: 0, inner: initialInner(items, options) });
 
-  const compose = (
-    input: LayoutInput<PageState<TInner>>,
-    run: RunInner<TInner>,
-  ): LayoutResult<string> => {
+  const compose = (input: LayoutInput<PageState<TInner>>): LayoutResult<string> => {
     const { items, container, state, options, preview, pointer, hidden } = input;
     const cfg = options as PageConfig;
     const { size, dy } = areaOf(container, cfg);
@@ -561,7 +551,6 @@ export function pageStrategy<TInner>(
       size,
       safe,
       options,
-      run,
       localPreview,
       pointer && localPoint(pointer),
       hidden,
@@ -581,10 +570,7 @@ export function pageStrategy<TInner>(
     ) {
       const { preview: _rejected, ...current } = input;
       return {
-        ...compose(
-          { ...current, items: items.filter((item) => item.id !== preview.insertId) },
-          run,
-        ),
+        ...compose({ ...current, items: items.filter((item) => item.id !== preview.insertId) }),
         isPreview: false,
       };
     }
@@ -674,7 +660,7 @@ export function pageStrategy<TInner>(
         : ids;
     },
 
-    layout: (input) => compose(input, (i) => inner.layout(i)),
+    layout: compose,
 
     ...fwd,
 

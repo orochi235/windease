@@ -11,13 +11,7 @@ import type {
 } from '../layout-types.js';
 import { RAISE_MODES } from '../policies.js';
 import { trace } from '../trace.js';
-import {
-  forwardInner,
-  innerHidden,
-  type LayoutInput,
-  type RunInner,
-  scopedAffordance,
-} from './forward.js';
+import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from './forward.js';
 import { compositeSpec, innerConfig, innerConfigPatch, withInnerStrategy } from './inner-config.js';
 import { dragDelta, tearSizeOf } from './item-place.js';
 import { onTopLayer } from './layer.js';
@@ -416,18 +410,15 @@ export function floatingStrategy<TInner>(
     return { ...state, at };
   };
 
-  const compose = (
-    {
-      items,
-      container,
-      state: savedState,
-      options,
-      preview,
-      pointer,
-      hidden,
-    }: LayoutInput<FloatingState<TInner | undefined>>,
-    run: RunInner<TInner>,
-  ): LayoutResult<string> => {
+  const compose = ({
+    items,
+    container,
+    state: savedState,
+    options,
+    preview,
+    pointer,
+    hidden,
+  }: LayoutInput<FloatingState<TInner | undefined>>): LayoutResult<string> => {
     const state = savedState ?? initialState(items, options);
     const cfg = options as FloatingConfig;
     const inset = cfg.inset ?? DEFAULT_INSET;
@@ -456,7 +447,7 @@ export function floatingStrategy<TInner>(
       ...(localHidden?.length ? { hidden: localHidden } : {}),
     };
     const result: LayoutResult<string> = inner
-      ? run(innerInput)
+      ? inner.layout(innerInput)
       : { placements: new Map(), affordances: [] };
 
     const placements = new Map(result.placements);
@@ -555,7 +546,7 @@ export function floatingStrategy<TInner>(
       return shown === undefined ? undefined : [...shown, ...floatingIds];
     },
 
-    layout: (input) => compose(input, (i) => inner!.layout(i)),
+    layout: compose,
 
     ...fwd,
     canAccept(items, options, context) {

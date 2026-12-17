@@ -4,7 +4,6 @@ import type {
   LayoutEvent,
   LayoutItem,
   LayoutPreview,
-  LayoutResult,
   LayoutStrategy,
   LayoutStrategyHooks,
   Size,
@@ -371,6 +370,3 @@ export interface LayoutInput<TState> {
   pointer?: Point;
   hidden?: HiddenItem[];
 }
-
-/** How a wrapper's layout runs its inner strategy: `inner.layout`. */
-export type RunInner<TInner> = (input: LayoutInput<TInner>) => LayoutResult<string>;
