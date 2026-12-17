@@ -80,12 +80,3 @@ function projectPromotion(store: Store, group: Node, survivor: Node | undefined)
     },
   };
 }
-
-/** Whether an insertion into a source ancestor leaves the destination to unsplit. */
-export function insertionDissolvesTarget(
-  store: Store,
-  parentId: NodeId,
-  sourceId: NodeId,
-): boolean {
-  return projectDeparture(store, sourceId, parentId).replacement?.group.id === parentId;
-}

@@ -13,7 +13,7 @@ import type {
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { coreOf } from '../store/core.js';
-import { SPLIT_STRATEGY_ID, type Store } from '../store/index.js';
+import type { Store } from '../store/index.js';
 import { containerStateFor } from '../tear.js';
 import { trace } from '../trace.js';
 import { IDENTITY_VIEW, type View } from '../view.js';
@@ -49,8 +49,6 @@ export interface HostState {
   collapsed: string;
   cache: ContainerLayout | null;
   cachedChildren: ReadonlySet<NodeId>;
-  departureAncestors: readonly Node[];
-  promotedPreviewChild: NodeId | undefined;
   dirty: boolean;
   /** A store change is being handled, so listeners are told when it settles. */
   holdingNotices: boolean;
@@ -87,8 +85,6 @@ export function createHostState(
     collapsed: '',
     cache: null,
     cachedChildren: new Set(),
-    departureAncestors: [],
-    promotedPreviewChild: undefined,
     dirty: false,
     holdingNotices: false,
     noticeOwed: false,
@@ -194,16 +190,20 @@ export function hostOptions(
 /**
  * The trial this host lays its preview out from: on the drop's destination
  * side, its container is the target, the hovered container, or one between.
- * The host keeps its projection for an outcome the store has moved past, and
- * for a drop that creates a container with no registered strategy to lay its
- * children out with.
+ * The host lays out as it is for an outcome the store has moved past, one
+ * that dissolves its container, and a drop that creates a container with no
+ * registered strategy to lay its children out with.
  */
 export function previewOutcomeOf(s: HostState): PreviewOutcome | undefined {
   const outcome = s.preview?.outcome;
   if (!outcome) return undefined;
   const { targetId, hoveredId, reader, version } = outcome;
   if (version !== coreOf(s.store).version) {
-    trace('layout', `preview: ${s.parentId} projects, outcome of version ${version} is stale`);
+    trace('layout', `preview: ${s.parentId} unchanged, outcome of version ${version} is stale`);
+    return undefined;
+  }
+  if (!reader.getNode(s.parentId)?.container) {
+    trace('layout', `preview: ${s.parentId} unchanged, the drop dissolves it`);
     return undefined;
   }
   if (s.parentId !== targetId && s.parentId !== hoveredId) {
@@ -216,19 +216,10 @@ export function previewOutcomeOf(s: HostState): PreviewOutcome | undefined {
     const strategyId = reader.getNode(id)?.container?.strategyId;
     if (strategyId === undefined || s.store.getNodeTruth(id) || s.registry.has(strategyId))
       continue;
-    trace('layout', `preview: ${s.parentId} projects, new ${id} has no strategy ${strategyId}`);
+    trace('layout', `preview: ${s.parentId} unchanged, new ${id} has no strategy ${strategyId}`);
     return undefined;
   }
   return outcome;
-}
-
-/** The source's ancestor records that can change what departure settles. */
-export function previewDepartureAncestors(s: HostState): readonly Node[] {
-  const id = s.preview?.insertId as NodeId | undefined;
-  if (id === undefined) return [];
-  const ancestors = s.store.getAncestorsTruth(id);
-  const stop = ancestors.findIndex((node) => node.id === s.parentId);
-  return stop < 0 ? ancestors : ancestors.slice(stop + 1);
 }
 
 export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undefined {
@@ -254,7 +245,6 @@ export function runStrategy(
   strategy: LayoutStrategy<unknown>,
   state: unknown,
   options: Record<string, unknown>,
-  preview?: LayoutPreview,
 ): LayoutResult<NodeId, unknown> {
   return runStrategyWithOptions(
     publishedTree(s.store),
@@ -263,11 +253,10 @@ export function runStrategy(
     strategy,
     state,
     options,
-    preview,
+    undefined,
     s.natural,
     s.pointer ?? undefined,
     s.drag ?? undefined,
-    s.registry.get(SPLIT_STRATEGY_ID),
     s.includeChild,
   );
 }

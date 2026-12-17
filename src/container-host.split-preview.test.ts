@@ -3,12 +3,12 @@ import type { CollapseInput } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { floatingStrategy } from './layout/floating.js';
-import { splitPreviewPlacements } from './layout/split-preview.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutPreview, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
 import { Store } from './store/index.js';
+import { withDropOutcome } from './test-utils/drop-outcome.js';
 
 const Z = asNodeId('z');
 const A = asNodeId('a');
@@ -29,14 +29,19 @@ function build(strategyId = 'strip', s = new Store()): Store {
   return s;
 }
 
-function host(store: Store, registry?: StrategyRegistry): ContainerHost {
-  const h = new ContainerHost(
-    store,
-    Z,
-    registry ?? (new Map([['strip', stripStrategy as never]]) as StrategyRegistry),
-  );
+const STRIP: StrategyRegistry = new Map([['strip', stripStrategy as never]]);
+
+function host(store: Store, registry = STRIP): ContainerHost {
+  const h = new ContainerHost(store, Z, registry);
   h.setViewport({ w: 200, h: 100 });
   return h;
+}
+
+/** Preview `request` on `h`, with the outcome of a trial of its drop. */
+function previewOn(h: ContainerHost, store: Store, request: LayoutPreview, registry = STRIP) {
+  const preview = withDropOutcome(store, Z, request, registry);
+  h.setPreview(preview);
+  return preview;
 }
 
 const splitOntoB: LayoutPreview = {
@@ -47,8 +52,9 @@ const splitOntoB: LayoutPreview = {
 
 describe('ContainerHost split preview', () => {
   it('gives the group the slot the onto-child held, with the source gone from the parent', () => {
-    const h = host(build());
-    h.setPreview(splitOntoB);
+    const store = build();
+    const h = host(store);
+    previewOn(h, store, splitOntoB);
     const { placements, isPreview } = h.layout();
     // `a` leaves the parent on drop, so `b`'s slot is the whole container —
     // halved on the split axis, source first because the edge is 'start'.
@@ -63,7 +69,7 @@ describe('ContainerHost split preview', () => {
     store.registerNode(createNode({ kind: 'panel', focus: true, id: C, parentId: Z }));
     store.showNode(C);
     const h = host(store);
-    h.setPreview(splitOntoB);
+    previewOn(h, store, splitOntoB);
     const { placements } = h.layout();
     // Parent lays out `b` and `c` at 100 each; the split subdivides `b`'s.
     expect(placements.get(C)).toEqual({ x: 100, y: 0, z: 0, w: 100, h: 100 });
@@ -72,51 +78,10 @@ describe('ContainerHost split preview', () => {
   });
 
   it('honors the prospective group config', () => {
-    const h = host(build());
-    h.setPreview({ ...splitOntoB, split: { ...splitOntoB.split!, config: { gap: 10 } } });
+    const store = build();
+    const h = host(store);
+    previewOn(h, store, { ...splitOntoB, split: { ...splitOntoB.split!, config: { gap: 10 } } });
     expect(h.layout().placements.get(A)).toEqual({ x: 0, y: 0, z: 0, w: 200, h: 45 });
-  });
-
-  it('refreshes a reused split preview when a nested divider option changes', () => {
-    const url = new URL('https://example.test/');
-    const divider = {
-      gap: 10,
-      url,
-      adjust: (gap: number, source: URL) => gap + Number(source.searchParams.get('gap')),
-    };
-    const config = { divider };
-    const h = host(
-      build(),
-      new Map([
-        [
-          'strip',
-          {
-            ...stripStrategy,
-            layout: (input: Parameters<typeof stripStrategy.layout>[0]) => {
-              const nested = (input.options as { divider?: typeof divider }).divider;
-              return stripStrategy.layout(
-                nested
-                  ? {
-                      ...input,
-                      options: { ...input.options, gap: nested.adjust(nested.gap, nested.url) },
-                    }
-                  : input,
-              );
-            },
-          } as never,
-        ],
-      ]),
-    );
-    const preview = { ...splitOntoB, split: { ...splitOntoB.split!, config } };
-    h.setPreview(preview);
-    expect(h.layout().placements.get(A)?.h).toBe(45);
-    divider.gap = 30;
-    h.setPreview(preview);
-    expect(h.layout().placements.get(A)?.h).toBe(35);
-    url.searchParams.set('gap', '20');
-    h.setPreview(preview);
-    expect(h.layout().placements.get(A)?.h).toBe(25);
-    h.destroy();
   });
 
   it('uses persistent child hints and leaves parent-local sizing behind', () => {
@@ -126,55 +91,10 @@ describe('ContainerHost split preview', () => {
     store.setHints(A, { preferredSize: { w: 100, h: 65 } });
     store.setHints(B, { preferredSize: { w: 100, h: 35 } });
     const h = host(store);
-    h.setPreview(splitOntoB);
+    previewOn(h, store, splitOntoB);
 
     expect(h.layout().placements.get(A)?.h).toBe(65);
     expect(h.layout().placements.get(B)?.h).toBe(35);
-  });
-
-  it('honors a supplied minimum before the incoming pane is registered', () => {
-    const incoming = asNodeId('incoming');
-    const h = host(build());
-    h.setViewport({ w: 200, h: 200 });
-    h.setPreview({
-      ...splitOntoB,
-      insertId: incoming,
-      insertItem: { id: incoming, hints: { minSize: { w: 0, h: 150 } } },
-    });
-
-    expect(h.layout().placements.get(incoming)?.h).toBe(150);
-    expect(h.layout().placements.get(B)?.h).toBe(50);
-  });
-
-  it('keeps borrowed placements intact when clearing a split preview', () => {
-    const incoming = asNodeId('incoming');
-    const rect = { x: 100, y: 0, z: 0, w: 100, h: 100 };
-    const shared = new Map([[B, rect]]);
-    const parent = { name: 'other', layout: () => ({ placements: shared, affordances: [] }) };
-    const h = host(
-      build('other'),
-      new Map([
-        ['other', parent as never],
-        ['strip', stripStrategy as never],
-      ]),
-    );
-
-    h.setPreview({ ...splitOntoB, insertId: incoming, insertItem: { id: incoming } });
-    expect(h.layout().placements.get(incoming)?.h).toBe(50);
-    h.setPreview(null);
-
-    expect(h.layout().placements).toEqual(new Map([[B, rect]]));
-  });
-
-  it('keeps both preview panes at the original slot stacking level', () => {
-    const panes = splitPreviewPlacements(
-      { x: 10, y: 20, w: 200, h: 100, z: 13 },
-      A,
-      splitOntoB.split!,
-      stripStrategy as never,
-    );
-    expect(panes?.get(A)).toEqual({ x: 10, y: 20, w: 200, h: 50, z: 13 });
-    expect(panes?.get(B)).toEqual({ x: 10, y: 70, w: 200, h: 50, z: 13 });
   });
 
   it('keeps the original layout when the split cannot place both children', () => {
@@ -187,22 +107,22 @@ describe('ContainerHost split preview', () => {
   });
 
   it('updates the geometry when split config changes at a stationary pointer', () => {
-    const h = host(build());
-    h.setPreview(splitOntoB);
+    const store = build();
+    const h = host(store);
+    previewOn(h, store, splitOntoB);
     expect(h.layout().placements.get(A)?.h).toBe(50);
-    h.setPreview({ ...splitOntoB, split: { ...splitOntoB.split!, config: { gap: 20 } } });
+    previewOn(h, store, { ...splitOntoB, split: { ...splitOntoB.split!, config: { gap: 20 } } });
     expect(h.layout().placements.get(A)?.h).toBe(40);
   });
 
   it('shows the un-split layout when no split strategy is registered', () => {
     // The container lays out fine; it is the strategy the *group* would get
     // that is missing, which is the only reason this reaches the fallback.
-    const h = host(
-      build('other'),
-      new Map([['other', stripStrategy as never]]) as StrategyRegistry,
-    );
+    const store = build('other');
+    const registry: StrategyRegistry = new Map([['other', stripStrategy as never]]);
+    const h = host(store, registry);
     const normal = h.layout().placements;
-    h.setPreview(splitOntoB);
+    previewOn(h, store, splitOntoB, registry);
     const { placements, isPreview } = h.layout();
     expect(placements).toEqual(normal);
     expect(isPreview).toBe(false);
@@ -218,18 +138,20 @@ describe('ContainerHost split preview', () => {
   });
 
   it('invalidates when the edge flips, so the preview does not stick mid-drag', () => {
-    const h = host(build());
-    h.setPreview(splitOntoB);
+    const store = build();
+    const h = host(store);
+    previewOn(h, store, splitOntoB);
     expect(h.layout().placements.get(A)?.y).toBe(0);
-    h.setPreview({ ...splitOntoB, split: { ...splitOntoB.split!, edge: 'end' } });
+    previewOn(h, store, { ...splitOntoB, split: { ...splitOntoB.split!, edge: 'end' } });
     expect(h.layout().placements.get(A)?.y).toBe(50);
   });
 
   it('holds the same layout object when nothing about the split changed', () => {
-    const h = host(build());
-    h.setPreview(splitOntoB);
+    const store = build();
+    const h = host(store);
+    const preview = previewOn(h, store, splitOntoB);
     const first = h.layout();
-    h.setPreview({ ...splitOntoB, split: { ...splitOntoB.split! } });
+    h.setPreview({ ...preview, split: { ...splitOntoB.split! } });
     expect(h.layout()).toBe(first);
   });
 
@@ -238,32 +160,16 @@ describe('ContainerHost split preview', () => {
     // into the geometry the panes would jitter under the pointer for the whole
     // hover, so this is the property that makes recomputing per pointermove
     // harmless rather than merely cheap.
-    const h = host(build());
+    const store = build();
+    const h = host(store);
+    const preview = withDropOutcome(store, Z, splitOntoB, STRIP);
     const seen = new Set<string>();
     for (let i = 0; i < 5; i++) {
-      h.setPreview({ ...splitOntoB, cursor: { x: 150 + i, y: 5 + i } });
+      h.setPreview({ ...preview, cursor: { x: 150 + i, y: 5 + i } });
       const r = h.layout().placements.get(B)!;
       seen.add(`${r.x},${r.y},${r.w},${r.h}`);
     }
     expect([...seen]).toEqual(['0,50,200,50']);
-  });
-
-  it('still splices the source in for an ordinary insert preview', () => {
-    const h = host(build());
-    h.setPreview({
-      insertId: 'd',
-      insertItem: { id: 'd' },
-      insertIndex: 0,
-      cursor: { x: 0, y: 0 },
-    });
-    const { placements } = h.layout();
-    expect(placements.get(asNodeId('d'))).toEqual({
-      x: 0,
-      y: 0,
-      z: 0,
-      w: 66.66666666666667,
-      h: 100,
-    });
   });
 });
 
@@ -277,7 +183,7 @@ it('tiles a formerly floating target in the prospective inner group', () => {
     ['strip', floating as never],
   ]);
   const h = host(store, registry);
-  h.setPreview(splitOntoB);
+  previewOn(h, store, splitOntoB, registry);
   const predicted = h.layout();
   expect(predicted.isPreview).toBe(true);
   const group = asNodeId('split-float');
@@ -314,13 +220,12 @@ it('asks collapse about the prospective inner split and matches the committed ch
   store.ensureContainer(B, 'strip', {});
   const h = host(store);
   expect(h.layout().placements.get(B)?.w).toBe(40);
-  h.setPreview(splitOntoB);
+  previewOn(h, store, splitOntoB);
   const projected = h.layout().placements;
   expect(seen).toContainEqual(
     expect.objectContaining({
-      parentId: Z,
-      parent: { strategyId: 'strip', config: { fill: true, axis: 'y' } },
-      splitWith: A,
+      parentId: 'split-1',
+      parent: { strategyId: 'strip', config: { axis: 'y', fill: true } },
     }),
   );
   const group = asNodeId('group');

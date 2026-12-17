@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { asNodeId, createNode, DuplicateNodeError, desktopStrategy, Store } from '../index.js';
+import { previewLayout } from '../container-host/outcome-preview.js';
+import {
+  asNodeId,
+  createNode,
+  DuplicateNodeError,
+  desktopStrategy,
+  type Size,
+  Store,
+  stackStrategy,
+} from '../index.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { runStrategyForContainer } from '../layout-node-adapter.js';
+import { withDropOutcome } from '../test-utils/drop-outcome.js';
 import { splitDockingFrom } from './DragEngine/tree.js';
 import { dropSplit } from './structuralDrop.js';
 
@@ -143,47 +153,46 @@ describe('dropSplit under drop.wrap', () => {
     expect(store.getPlacement(source)).toMatchObject(placement);
   });
 
-  it('previews the incoming wrapper rather than the rotated pane inside it', () => {
+  it('previews the rotated pane where the commit puts it inside its wrapper', () => {
     const store = buildStore(wrap);
     const source = id('p');
     const hints = { preferredSize: { w: 100, h: 50 }, turn: 90, sizing: { h: 'content' as const } };
     store.setHints(source, hints);
     const viewport = { w: 300, h: 300 };
-    const proposed = runStrategyForContainer(
-      store,
-      id('z'),
+    const registry = new Map([
+      ['strip', stripStrategy as never],
+      ['stack', stackStrategy as never],
+    ]);
+    const request = {
+      insertId: source,
+      cursor: { x: 0, y: 200 },
+      split: { ontoId: id('sa'), wrapperId: id('g1'), axis: 'y' as const, edge: 'end' as const },
+    };
+    const { outcome } = withDropOutcome(store, id('z'), request, registry, id('w1'));
+    const proposed = previewLayout(store, outcome!, {
+      sourceId: source,
+      parentId: id('z'),
       viewport,
-      stripStrategy,
-      undefined,
-      {
-        insertId: source,
-        insertItem: { id: source, hints, natural: { w: 200, h: 125 } },
-        cursor: { x: 0, y: 200 },
-        split: { ontoId: id('sa'), axis: 'y', edge: 'end' },
-      },
-      undefined,
-      undefined,
-      undefined,
-      stripStrategy,
-    );
+      registry,
+    });
 
     split(store, source);
 
-    const outer = runStrategyForContainer(store, id('z'), viewport, stripStrategy, undefined);
-    const slot = outer.placements.get(id('g1'))!;
-    const committed = runStrategyForContainer(
-      store,
-      id('g1'),
-      { w: slot.w, h: slot.h },
-      stripStrategy,
-      undefined,
-    );
-    const wrapper = committed.placements.get(id('w1'))!;
-    expect(proposed.isPreview).toBe(true);
+    const at = (parentId: string, box: Size) =>
+      runStrategyForContainer(
+        store,
+        id(parentId),
+        box,
+        registry.get(store.getNodeTruth(id(parentId))!.container!.strategyId)!,
+        undefined,
+      ).placements;
+    const slot = at('z', viewport).get(id('g1'))!;
+    const wrapper = at('g1', slot).get(id('w1'))!;
+    const pane = at('w1', wrapper).get(source)!;
     expect(proposed.placements.get(source)).toEqual({
-      ...wrapper,
-      x: wrapper.x + slot.x,
-      y: wrapper.y + slot.y,
+      ...pane,
+      x: pane.x + wrapper.x + slot.x,
+      y: pane.y + wrapper.y + slot.y,
     });
     expect(wrapper.h).toBe(50);
     expect(store.getNodeTruth(source)?.hints?.turn).toBe(90);

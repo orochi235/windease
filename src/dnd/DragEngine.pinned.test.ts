@@ -123,6 +123,7 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
       insertIndex: hover?.insertIndex ?? 3,
       insertOrder: hover?.insertOrder ?? [],
       cursor: { x: 550, y: 50 },
+      outcome: engine.previewOutcome!,
     });
     const layoutOrder = () =>
       [...host.layout().placements].sort(([, a], [, b]) => a.x - b.x).map(([id]) => id);
@@ -207,7 +208,12 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
     const host = new ContainerHost(store, Z2, new Map([['strip', stripStrategy as never]]));
     host.setViewport({ w: 300, h: 100 });
     try {
-      host.setPreview({ insertId: source, ...hover, cursor: { x: 150, y: 50 } });
+      host.setPreview({
+        insertId: source,
+        ...hover,
+        cursor: { x: 150, y: 50 },
+        outcome: engine.previewOutcome!,
+      });
       expect([...host.layout().placements.keys()]).toEqual(['a', 'x', 'b']);
       engine.drop();
       host.setPreview(null);

@@ -58,9 +58,7 @@ export function layoutOutcome(
     natural,
     pointer,
     drag,
-    undefined,
     includeChild,
-    true,
   );
 }
 
@@ -94,6 +92,23 @@ export function previewLayout(
     const dissolved = mounted && mounted.id !== parentId && !trial.reader.getNode(mounted.id);
     return dissolved ? mounted.id : id;
   };
+  /**
+   * A content-sized wrapper the drop creates has no element to measure yet,
+   * so it borrows the measurement of the pane it takes the slot of.
+   */
+  const withWrapperSizes = () => {
+    if (!natural) return natural;
+    let out: Map<string, Size> | undefined;
+    for (const child of tree.getChildren(parentId)) {
+      if (!created(child.id) || !child.hints?.sizing || natural.has(child.id)) continue;
+      const held = tree.getChildren(child.id).find(({ id }) => natural.has(id));
+      if (!held) continue;
+      trace('layout', `preview: new wrapper ${child.id} measured as ${held.id}`);
+      out ??= new Map(natural);
+      out.set(child.id, natural.get(held.id)!);
+    }
+    return out ?? natural;
+  };
   const placements = new Map<NodeId, PlacedRect>();
   const place = (id: NodeId, rect: PlacedRect) => {
     if (created(id)) {
@@ -105,7 +120,8 @@ export function previewLayout(
       });
       trace('layout', `preview: new wrapper ${id} places ${inner.placements.size}`);
       for (const [child, r] of inner.placements) {
-        place(child, { ...r, x: rect.x + r.x, y: rect.y + r.y });
+        // Drawn in this host, a wrapper's child stacks where the wrapper would.
+        place(child, { ...r, x: rect.x + r.x, y: rect.y + r.y, z: rect.z });
       }
       return;
     }
@@ -113,7 +129,12 @@ export function previewLayout(
     if (drawn !== id) trace('layout', `preview: survivor ${id} drawn as ${drawn}`);
     placements.set(drawn, rect);
   };
-  const result = layoutOutcome(tree, parentId, inputs);
+  const measured = withWrapperSizes();
+  const result = layoutOutcome(
+    tree,
+    parentId,
+    measured ? { ...inputs, natural: measured } : inputs,
+  );
   for (const [id, rect] of result.placements) place(id, rect);
   const keyed = <V>(map: ReadonlyMap<NodeId, V> | undefined) => {
     if (!map) return undefined;
@@ -126,9 +147,7 @@ export function previewLayout(
   };
   // A handle acts on the ids it names, so one naming a trial-only id has nothing to act on.
   const acts = (a: Affordance) =>
-    [a.childId, ...(a.affects ?? [])].every(
-      (id) => id === undefined || drawnAs(id as NodeId) === id,
-    );
+    [a.childId, ...(a.affects ?? [])].every((id) => id === undefined || !created(id as NodeId));
   const out: LayoutResult<NodeId, unknown> = {
     ...result,
     placements,

@@ -6,6 +6,7 @@ import type { LayoutItem } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import { Store } from '../../store/index.js';
 import { dispatchStrategyAffordance } from '../../test-utils/dispatch-strategy-affordance.js';
+import { withDropOutcome } from '../../test-utils/drop-outcome.js';
 import { configureTrace } from '../../trace.js';
 import { gridStrategy, gridTiling } from './index.js';
 
@@ -680,10 +681,15 @@ describe('placement.cell under a ContainerHost drop preview', () => {
       s.showNode(asNodeId(id));
     }
     s.patchPlacement(asNodeId('a'), { cell: { col: 3, row: 1 } });
-    const host = new ContainerHost(s, z, new Map([['grid', gridStrategy as never]]));
+    const registry = new Map([['grid', gridStrategy as never]]);
+    const host = new ContainerHost(s, z, registry);
     host.setViewport({ w: 400, h: 200 });
-    host.setPreview({ insertId: 'c', insertIndex: 0, cursor: { x: 0, y: 0 } });
-    expect(host.layout().placements.get(asNodeId('a'))).toMatchObject({ x: 300, y: 100 });
+    const request = { insertId: 'c', insertIndex: 0, cursor: { x: 0, y: 0 } };
+    host.setPreview(withDropOutcome(s, z, request, registry));
+    const preview = host.layout();
+    expect(preview.isPreview).toBe(true);
+    expect(preview.placements.get(asNodeId('c'))).toMatchObject({ x: 0, y: 0 });
+    expect(preview.placements.get(asNodeId('a'))).toMatchObject({ x: 300, y: 100 });
   });
 });
 

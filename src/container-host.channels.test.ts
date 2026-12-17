@@ -62,14 +62,6 @@ describe('ContainerHost carries channels', () => {
     h.destroy();
   });
 
-  it('keeps the channel definitions supplied by a fast preview', () => {
-    const h = host(build('tagging'));
-    h.setPreview({ insertId: 'arrival', insertItem: { id: 'arrival' }, cursor: { x: 0, y: 0 } });
-    expect(h.layout().isPreview).toBe(true);
-    expect(h.layout().channelRects).toEqual(RECT_CHANNELS);
-    h.destroy();
-  });
-
   it('leaves the field absent when a strategy emits none', () => {
     const h = host(build('bare'));
     expect(h.layout().channels).toBeUndefined();

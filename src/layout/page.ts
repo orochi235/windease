@@ -165,35 +165,6 @@ export function assignedArrivalPage(
   return clampPage(page, assignedPageCount(staying, cfg));
 }
 
-/** Resolve the pager and its slot from the options, state and layer the land hook sees. */
-export function projectedArrivalPage(
-  strategy: object,
-  arrival: LayoutItem,
-  items: LayoutItem[],
-  options: Record<string, unknown>,
-  readState: () => unknown,
-): number | undefined {
-  if (isPageStrategy(strategy)) return assignedArrivalPage(items, options, readState());
-  const wrapper = wrappedStrategy(strategy);
-  if (!wrapper) return undefined;
-  const forwarded = wrapper.items?.([...items, arrival], options);
-  const innerArrival = forwarded ? forwarded.find(({ id }) => id === arrival.id) : arrival;
-  if (!innerArrival) return undefined;
-  const shared = wrapper.options === 'shared';
-  return projectedArrivalPage(
-    wrapper.inner,
-    innerArrival,
-    forwarded?.filter(({ id }) => id !== arrival.id) ?? items,
-    shared ? options : innerConfig(options, true),
-    shared
-      ? readState
-      : () => {
-          const state = readState();
-          return isPlainObject(state) ? state.inner : undefined;
-        },
-  );
-}
-
 /** Each page's items under `mode: 'assigned'`, with no layout run. */
 function assignedPages(items: LayoutItem[], cfg: PageConfig): LayoutItem[][] {
   const pages: LayoutItem[][] = [];

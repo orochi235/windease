@@ -6,6 +6,7 @@ import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
+import { withDropOutcome } from './test-utils/drop-outcome.js';
 
 const ROOT = asNodeId('root');
 const SIDE = asNodeId('side');
@@ -51,7 +52,7 @@ const widths = (host: ContainerHost) => [
 const dragging = (taken: boolean): CollapseDrag => ({ ids: [DOC], accepts: () => taken });
 
 describe('ContainerHost with a collapse policy', () => {
-  it('recalculates incumbent collapse geometry while the cached fast preview is refused', () => {
+  it('recalculates incumbent collapse geometry under a preview with no outcome', () => {
     const store = new Store({
       collapsePolicy: ({ id, parentId, getNode, drag }) => {
         if (id !== SIDE || !parentId || getNode(parentId)?.container?.childOrder.length !== 1)
@@ -88,7 +89,9 @@ describe('ContainerHost with a collapse policy', () => {
     const { store, host } = scene(collapse({ to: 24, dragTo: 140 }));
     store.moveNode(TOOL, MAIN);
     host.setDrag(dragging(true));
-    host.setPreview({ insertId: DOC, insertIndex: 1, cursor: { x: 100, y: 20 } });
+    host.setPreview(
+      withDropOutcome(store, ROOT, { insertId: DOC, insertIndex: 1, cursor: { x: 100, y: 20 } }),
+    );
     expect(host.layout().placements.has(DOC)).toBe(true);
     expect(widths(host)[0]).toBe(140);
 
@@ -107,7 +110,9 @@ describe('ContainerHost with a collapse policy', () => {
     store.registerNode(createNode({ id: other, container: { strategyId: 'strip', config: {} } }));
     store.moveNode(TOOL, MAIN);
     store.moveNode(SIDE, other);
-    host.setPreview({ insertId: SIDE, insertIndex: 0, cursor: { x: 1, y: 1 } });
+    host.setPreview(
+      withDropOutcome(store, ROOT, { insertId: SIDE, insertIndex: 0, cursor: { x: 1, y: 1 } }),
+    );
     expect(host.layout().placements.get(SIDE)?.w).toBe(24);
 
     store.moveNode(SIDE, ROOT, 0);
@@ -127,7 +132,9 @@ describe('ContainerHost with a collapse policy', () => {
       }),
     );
     store.showNode(sideTool);
-    host.setPreview({ insertId: sideTool, insertIndex: 0, cursor: { x: 1, y: 1 } });
+    host.setPreview(
+      withDropOutcome(store, ROOT, { insertId: sideTool, insertIndex: 0, cursor: { x: 1, y: 1 } }),
+    );
     host.setDrag(dragging(false));
     expect(host.layout().placements.get(sideTool)?.w).toBe(0);
     host.setDrag(dragging(true));
@@ -159,7 +166,9 @@ describe('ContainerHost with a collapse policy', () => {
       );
       store.showNode(survivor);
       store.setAutoUnsplit(SIDE, true);
-      host.setPreview({ insertId: TOOL, insertIndex: 1, cursor: { x: 500, y: 1 } });
+      host.setPreview(
+        withDropOutcome(store, ROOT, { insertId: TOOL, insertIndex: 1, cursor: { x: 500, y: 1 } }),
+      );
       const drag = (accepted: boolean) => ({
         ids: [TOOL],
         accepts: (id: typeof survivor) => id === survivor && accepted,
@@ -173,16 +182,18 @@ describe('ContainerHost with a collapse policy', () => {
     },
   );
 
-  it('invalidates a stationary preview when its promoted survivor changes hints', () => {
+  it('draws a promoted survivor’s new hints from the next outcome', () => {
     const { store, host } = scene();
     const survivor = asNodeId('survivor');
     store.registerNode(createNode({ id: survivor, parentId: SIDE }));
     store.showNode(survivor);
     store.setAutoUnsplit(SIDE, true);
-    host.setPreview({ insertId: TOOL, insertIndex: 1, cursor: { x: 500, y: 1 } });
+    const request = { insertId: TOOL, insertIndex: 1, cursor: { x: 500, y: 1 } };
+    host.setPreview(withDropOutcome(store, ROOT, request));
 
     expect(host.layout().placements.get(SIDE)?.turn).toBeUndefined();
     store.setHints(survivor, { turn: 90 });
+    host.setPreview(withDropOutcome(store, ROOT, request));
 
     expect(host.layout().placements.get(SIDE)?.turn?.deg).toBe(90);
     host.destroy();

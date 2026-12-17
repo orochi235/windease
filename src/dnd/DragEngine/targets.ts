@@ -3,7 +3,8 @@ import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import type { DropIntent } from '../dropIntent.js';
 import { edgeScrollDelta } from '../edgeScroll.js';
-import { dropBranchVisible, landingPreviewFor, tearStrategyFor } from './tree.js';
+import { landingPreviewFor } from './landing.js';
+import { dropBranchVisible, tearStrategyFor } from './tree.js';
 import type { DropCandidate, DropTarget, DropWorld, Point } from './types.js';
 
 /**

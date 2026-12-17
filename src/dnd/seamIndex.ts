@@ -1,4 +1,3 @@
-import type { DepartureReplacement } from '../drop-departure.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 
@@ -61,12 +60,8 @@ export function seamOfOrderIndex(
   sourceId: NodeId,
   index: number,
   order = store.getNodeTruth(parentId)?.container?.childOrder ?? [],
-  replacement?: DepartureReplacement,
 ): number {
   const visible = new Set(publishedVisibleOrder(store, parentId, sourceId));
-  if (replacement && visible.delete(replacement.group.id)) {
-    if (replacement.survivor.lifecycle.state === 'visible') visible.add(replacement.survivor.id);
-  }
   let seam = 0;
   let others = 0;
   for (const id of order) {

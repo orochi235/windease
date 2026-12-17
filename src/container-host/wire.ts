@@ -5,13 +5,7 @@ import { type StoreChange, watchStoreChanges } from '../store/changes.js';
 import { type Participant, registerParticipant } from '../store/participants.js';
 import { registerFloatHost } from '../tear.js';
 import { forgetNatural, recollapse } from './inputs.js';
-import {
-  type HostState,
-  holdNotices,
-  invalidate,
-  payNotice,
-  previewDepartureAncestors,
-} from './state.js';
+import { type HostState, holdNotices, invalidate, payNotice } from './state.js';
 import { depart, holdRaisedPlacement, land } from './strategy-calls.js';
 
 /** The host's part in a move or raise of its container's children. */
@@ -53,8 +47,7 @@ export function wire(s: HostState): void {
       natural: () => s.natural,
       includeChild: s.includeChild,
       naturalChanged: (key) => {
-        if (s.preview?.insertId === key || (s.preview && s.promotedPreviewChild === key))
-          invalidate(s);
+        if (s.preview?.insertId === key) invalidate(s);
       },
     }),
   );
@@ -68,17 +61,6 @@ export function wire(s: HostState): void {
     wired = false;
     s.noticeOwed = false;
   });
-
-  const invalidateDeparture = () => {
-    if (!s.preview || s.dirty) return;
-    const next = previewDepartureAncestors(s);
-    if (
-      next.length !== s.departureAncestors.length ||
-      next.some((ancestor, index) => ancestor !== s.departureAncestors[index])
-    ) {
-      invalidate(s);
-    }
-  };
 
   // A synchronous read may have cached the prior published inputs after a
   // truth event. Invalidate again when the new inputs actually publish.
@@ -101,7 +83,6 @@ export function wire(s: HostState): void {
         publishedChild = false;
         invalidate(s);
       }
-      invalidateDeparture();
       recollapse(s);
     }),
   );
@@ -114,19 +95,14 @@ export function wire(s: HostState): void {
   const resizeDependency = (id: NodeId | null) =>
     id !== null && stripResizeDependency(store, s.parentId, id);
   const child = (id: NodeId) => store.getChildrenTruth(s.parentId).some((c) => c.id === id);
-  // An unregistered child has already left `childOrder` when its event fires.
-  const previewParticipant = (id: NodeId) =>
-    id === s.preview?.insertId || (s.preview !== null && id === s.promotedPreviewChild);
   const filterChild = (parentId: NodeId | null) =>
     s.includeChild !== undefined && parentId !== null && child(parentId);
+  // An unregistered child has already left `childOrder` when its event fires.
   const formerChild = (id: NodeId) => s.cachedChildren.has(id);
-  const concerns = (id: NodeId) => self(id) || child(id) || previewParticipant(id);
+  const concerns = (id: NodeId) => self(id) || child(id);
   // A child empties or fills through its own children, which the checks on
   // this container and its children miss.
-  const occupancyChanged = () => {
-    invalidateDeparture();
-    recollapse(s);
-  };
+  const occupancyChanged = () => recollapse(s);
 
   const changed = (change: StoreChange) => {
     // Any write leaves a trial's outcome behind the store, wherever it lands.
@@ -136,7 +112,8 @@ export function wire(s: HostState): void {
         // A truth event may have invalidated a layout that was read again while
         // publication was still held. Invalidate when that child actually lands.
         const { id } = change.payload;
-        if (child(id) || formerChild(id) || previewParticipant(id) || resizeDependency(id))
+        // The outcome's survivor and dragged pane are drawn as the published tree has them.
+        if (child(id) || formerChild(id) || id === s.preview?.insertId || resizeDependency(id))
           publishedChild = true;
         return;
       }
@@ -147,18 +124,13 @@ export function wire(s: HostState): void {
       case 'container.configChanged':
       case 'container.strategyChanged': {
         const { id } = change.payload;
-        if (
-          self(id) ||
-          resizeDependency(id) ||
-          (s.includeChild && (child(id) || previewParticipant(id)))
-        )
-          invalidate(s);
+        if (self(id) || resizeDependency(id) || (s.includeChild && child(id))) invalidate(s);
         return;
       }
       case 'node.unregistered': {
         const { id } = change.payload;
         occupancyChanged();
-        if (self(id) || formerChild(id) || previewParticipant(id)) invalidate(s);
+        if (self(id) || formerChild(id)) invalidate(s);
         return;
       }
       case 'node.registered':
@@ -179,7 +151,7 @@ export function wire(s: HostState): void {
       }
       case 'node.activityChanged': {
         const { id } = change.payload;
-        if (s.includeChild && (child(id) || previewParticipant(id))) invalidate(s);
+        if (s.includeChild && child(id)) invalidate(s);
         return;
       }
       case 'node.transitioned': {
@@ -187,8 +159,7 @@ export function wire(s: HostState): void {
         occupancyChanged();
         // Lifecycle decides which children are visible, so it changes the item set.
         if (machine === 'lifecycle' && (concerns(id) || resizeDependency(id))) invalidate(s);
-        if (machine === 'focus' && s.includeChild && (child(id) || previewParticipant(id)))
-          invalidate(s);
+        if (machine === 'focus' && s.includeChild && child(id)) invalidate(s);
         return;
       }
       case 'node.reordered': {
@@ -230,17 +201,7 @@ export function wire(s: HostState): void {
         // untouched — without the child clause the layout goes stale holding
         // affordances the lock forbids.
         const { id, from, to } = change.payload;
-        invalidateDeparture();
-        const previewAncestorChanged =
-          s.preview &&
-          from.arrange !== to.arrange &&
-          store.getAncestorsTruth(s.parentId).some((ancestor) => ancestor.id === id);
-        if (
-          concerns(id) ||
-          previewAncestorChanged ||
-          (from.resize !== to.resize && resizeDependency(id))
-        )
-          invalidate(s);
+        if (concerns(id) || (from.resize !== to.resize && resizeDependency(id))) invalidate(s);
         return;
       }
     }

@@ -1,21 +1,11 @@
 import type { CollapseDrag } from '../collapse.js';
-import { previewCollapseItems, projectContainerChildren } from '../layout-node-adapter.js';
+import { projectContainerChildren } from '../layout-node-adapter.js';
 import { outcomeTree, publishedTree } from '../layout-tree.js';
 import type { LayoutPreview } from '../layout-types.js';
-import type { NodeId } from '../node.js';
-import { sameConfig, snapshotConfig } from '../same-config.js';
-import { SPLIT_STRATEGY_ID } from '../store/index.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
-import { placementEqual } from './placement.js';
-import {
-  type HostState,
-  incomingLayoutItem,
-  invalidate,
-  previewOutcomeOf,
-  republish,
-} from './state.js';
+import { type HostState, invalidate, previewOutcomeOf, republish } from './state.js';
 
 export function writeNatural(
   s: HostState,
@@ -73,45 +63,17 @@ export function setView(s: HostState, v: View): void {
 
 export function setPreview(s: HostState, p: LayoutPreview | null): void {
   const a = s.preview;
+  // A host lays out only the outcome, at the cursor; the rest of the request is the outcome's to settle.
   const same =
     (a === null && p === null) ||
     (a !== null &&
       p !== null &&
       a.insertId === p.insertId &&
-      a.insertIndex === p.insertIndex &&
       a.outcome?.reader === p.outcome?.reader &&
-      (a.insertOrder === p.insertOrder ||
-        (a.insertOrder?.length === p.insertOrder?.length &&
-          a.insertOrder?.every((id, i) => p.insertOrder?.[i] === id) === true)) &&
-      a.reorder === p.reorder &&
-      placementEqual({ ...a.insertItem }, { ...p.insertItem }) &&
       a.cursor.x === p.cursor.x &&
-      a.cursor.y === p.cursor.y &&
-      a.cell?.col === p.cell?.col &&
-      a.cell?.row === p.cell?.row &&
-      a.cell?.priority === p.cell?.priority &&
-      a.cell?.before === p.cell?.before &&
-      a.split?.ontoId === p.split?.ontoId &&
-      a.split?.wrapperId === p.split?.wrapperId &&
-      a.split?.edge === p.split?.edge &&
-      a.split?.axis === p.split?.axis &&
-      sameConfig(a.split?.config ?? {}, p.split?.config ?? {}));
+      a.cursor.y === p.cursor.y);
   if (same) return;
-  s.preview = p && {
-    ...p,
-    cursor: { ...p.cursor },
-    ...(p.insertOrder ? { insertOrder: [...p.insertOrder] } : {}),
-    ...(p.insertItem ? { insertItem: structuredClone(p.insertItem) } : {}),
-    ...(p.cell ? { cell: { ...p.cell } } : {}),
-    ...(p.split
-      ? {
-          split: {
-            ...p.split,
-            ...(p.split.config ? { config: snapshotConfig(p.split.config) } : {}),
-          },
-        }
-      : {}),
-  };
+  s.preview = p && { ...p, cursor: { ...p.cursor } };
   invalidate(s);
 }
 
@@ -131,7 +93,7 @@ export function setDrag(s: HostState, drag: CollapseDrag | null): void {
 
 /** Which drawn preview panes the collapse policy holds, and at what extent. */
 export function collapseKey(s: HostState): string {
-  const { store, parentId, preview, includeChild, drag } = s;
+  const { store, parentId, includeChild, drag } = s;
   if (!store.collapsePolicy) return '';
   const tree = publishedTree(store);
   const base = projectContainerChildren(
@@ -142,24 +104,15 @@ export function collapseKey(s: HostState): string {
     includeChild,
   ).items;
   const outcome = previewOutcomeOf(s);
-  const proposed = outcome
-    ? projectContainerChildren(
-        outcomeTree(store, outcome.reader),
-        parentId,
-        undefined,
-        drag ?? undefined,
-        includeChild,
-      ).items
-    : preview &&
-      previewCollapseItems(
-        tree,
-        parentId,
-        preview,
-        drag ?? undefined,
-        includeChild,
-        s.registry.has(SPLIT_STRATEGY_ID),
-        () => incomingLayoutItem(s, preview.insertId as NodeId),
-      );
+  const proposed =
+    outcome &&
+    projectContainerChildren(
+      outcomeTree(store, outcome.reader),
+      parentId,
+      undefined,
+      drag ?? undefined,
+      includeChild,
+    ).items;
   return JSON.stringify(
     [base, proposed ?? []].map((items) =>
       items.flatMap(({ id, collapse }) => (collapse ? [[id, collapse.extent]] : [])),

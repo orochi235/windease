@@ -311,27 +311,6 @@ describe('ContainerHost', () => {
     expect(store.getContainerState(Z)).toBe(2);
   });
 
-  it('rebuilds a cell preview when only its displacement priority changes', () => {
-    const store = build();
-    const source = asNodeId('p1');
-    const strategy: LayoutStrategy<void> = {
-      name: 'cell priority',
-      layout: () => ({ placements: new Map(), affordances: [] }),
-      getDropPreview: ({ cell }) => ({
-        accepted: true,
-        placements: new Map([[source, { x: cell?.priority ?? 0, y: 0, z: 0, w: 10, h: 10 }]]),
-      }),
-    };
-    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
-    h.setViewport({ w: 100, h: 100 });
-    const base = { insertId: source, cursor: { x: 20, y: 20 } };
-    h.setPreview({ ...base, cell: { col: 0, row: 0, priority: 1 } });
-    expect(h.layout().placements.get(source)?.x).toBe(1);
-    h.setPreview({ ...base, cell: { col: 0, row: 0, priority: 3 } });
-    expect(h.layout().placements.get(source)?.x).toBe(3);
-    h.destroy();
-  });
-
   it('hands a strategy one landing context for a group move', () => {
     const s = build();
     const source = asNodeId('source');
@@ -438,32 +417,6 @@ describe('ContainerHost', () => {
     expect(store.getPlacement(a)).toEqual({ x: before.get(a)?.x, y: before.get(a)?.y });
     expect(store.getPlacement(b)).toEqual({ x: before.get(b)?.x, y: before.get(b)?.y });
     removeListener();
-  });
-
-  it('invalidates a stationary incoming preview on a source lock change', () => {
-    const s = build();
-    const source = asNodeId('source');
-    const other = asNodeId('other');
-    s.registerNode(createNode({ id: other, container: { strategyId: 'stack', config: {} } }));
-    s.registerNode(createNode({ id: source, parentId: other }));
-    s.showNode(source);
-    const strategy: LayoutStrategy<undefined> = {
-      name: 'incoming lock',
-      layout: ({ preview }) => ({
-        placements: new Map([
-          [source, { x: 0, y: 0, z: 0, w: 200, h: preview?.insertItem?.lock?.resize ? 40 : 80 }],
-        ]),
-        affordances: [],
-      }),
-    };
-    const h = new ContainerHost(s, Z, new Map([['stack', strategy as never]]));
-    h.setViewport({ w: 200, h: 400 });
-    h.setPreview({ insertId: source, insertIndex: 0, cursor: { x: 10, y: 10 } });
-
-    expect(h.layout().placements.get(source)?.h).toBe(80);
-    s.setLock(source, { resize: true });
-    expect(h.layout().placements.get(source)?.h).toBe(40);
-    h.destroy();
   });
 
   it('lays out a newly promoted container before publication notifies subscribers', () => {

@@ -6,6 +6,7 @@ import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { serialize } from './snapshot/index.js';
 import { Store } from './store/index.js';
+import { withDropOutcome } from './test-utils/drop-outcome.js';
 
 const REGISTRY: StrategyRegistry = new Map([['stack', stripStrategy as never]]);
 const Z = asNodeId('z');
@@ -517,77 +518,31 @@ describe('ContainerHost content sizing', () => {
 });
 
 describe('ContainerHost content sizing in a drop preview', () => {
-  it('fills a partial incoming item from its source host measurement', () => {
+  it('lays out an arrival with its source host measurement', () => {
     const store = build();
     const target = asNodeId('target');
     store.registerNode(createNode({ id: target, container: { strategyId: 'probe', config: {} } }));
+    store.setHints(P1, { sizing: { h: 'content' } });
     const sourceHost = host(store);
     sourceHost.setNaturalSize(P1, { w: 162, h: 120 });
-    const fast = vi.fn<NonNullable<LayoutStrategy['getDropPreview']>>(() => null);
     const layout = vi.fn<LayoutStrategy['layout']>(() => ({
       placements: new Map(),
       affordances: [],
     }));
-    const targetHost = new ContainerHost(
-      store,
-      target,
-      new Map([['probe', { name: 'probe', layout, getDropPreview: fast } as never]]),
-    );
+    const registry = new Map([['probe', { name: 'probe', layout } as never]]);
+    const targetHost = new ContainerHost(store, target, registry);
     targetHost.setViewport({ w: 200, h: 400 });
-    targetHost.setPreview({
-      insertId: P1,
-      insertItem: { id: P1, hints: { sizing: { h: 'content' } } },
-      insertIndex: 0,
-      cursor: { x: 0, y: 0 },
-    });
-    targetHost.layout();
-    const natural = { w: 162, h: 120 };
-    expect(fast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        insertItem: expect.objectContaining({ id: P1, natural }),
-      }),
-    );
-    expect(layout).toHaveBeenCalledWith(
-      expect.objectContaining({
-        items: [expect.objectContaining({ id: P1, natural })],
-      }),
-    );
-    fast.mockClear();
-    sourceHost.setNaturalSize(P1, { w: 162, h: 180 });
-    targetHost.layout();
-    expect(fast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        insertItem: expect.objectContaining({ natural: { w: 162, h: 180 } }),
-      }),
-    );
-    fast.mockClear();
-    sourceHost.destroy();
-    targetHost.layout();
-    expect(fast).toHaveBeenCalledWith(
-      expect.objectContaining({ insertItem: { id: P1, hints: { sizing: { h: 'content' } } } }),
-    );
-    targetHost.destroy();
-  });
-
-  it('hands the fast preview path the same measurements as the committed layout', () => {
-    const seen: (number | undefined)[] = [];
-    const previewing: LayoutStrategy = {
-      ...(stripStrategy as never as LayoutStrategy),
-      getDropPreview: ({ items }) => {
-        for (const it of items) if (it.id === P1) seen.push(it.natural?.h);
-        return { placements: new Map(), accepted: true };
-      },
+    const preview = { insertId: P1, insertIndex: 0, cursor: { x: 0, y: 0 } };
+    const naturalOf = () => {
+      targetHost.setPreview(withDropOutcome(store, target, preview, registry));
+      targetHost.layout();
+      return layout.mock.lastCall?.[0].items.find((item) => item.id === P1)?.natural;
     };
-    const h = new ContainerHost(build(), Z, new Map([['stack', previewing as never]]));
-    h.setViewport({ w: 200, h: 400 });
-    h.setNaturalSize(P1, { w: 200, h: 120 });
-    h.setPreview({
-      insertId: asNodeId('ghost'),
-      insertItem: { id: 'ghost' },
-      insertIndex: 0,
-      cursor: { x: 0, y: 0 },
-    });
-    h.layout();
-    expect(seen).toEqual([120]);
+    expect(naturalOf()).toEqual({ w: 162, h: 120 });
+    sourceHost.setNaturalSize(P1, { w: 162, h: 180 });
+    expect(naturalOf()).toEqual({ w: 162, h: 180 });
+    sourceHost.destroy();
+    expect(naturalOf()).toBeUndefined();
+    targetHost.destroy();
   });
 });

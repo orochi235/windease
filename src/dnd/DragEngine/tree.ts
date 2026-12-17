@@ -1,16 +1,13 @@
 import { readDropConfig } from '../../container-config.js';
-import { projectDeparture } from '../../drop-departure.js';
 import { effectiveStack, focusHost, stackIncludes } from '../../focus/strategy-visibility.js';
 import { nodeToLayoutItem } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { Node, NodeId } from '../../node.js';
-import { placeRespectingPins } from '../../pinning.js';
 import { STACK_STRATEGY_ID, type Store } from '../../store/index.js';
 import { floatAncestor } from '../../tear.js';
 import { trace } from '../../trace.js';
-import { settleInsertOrder } from '../controlledOrder.js';
 import type { DropIntent } from '../dropIntent.js';
-import { orderIndexOfSeam, seamOfOrderIndex } from '../seamIndex.js';
+import { orderIndexOfSeam } from '../seamIndex.js';
 import type { DropWorld } from './types.js';
 
 /** A registered destination cannot receive drops inside a closed subtree. */
@@ -137,77 +134,6 @@ export function wraps(world: Pick<DropWorld, 'store'>, intent: DropIntent): bool
   const parentId = onto?.membership?.parentId;
   const parent = parentId === undefined ? undefined : store.getNodeTruth(parentId);
   return !parent || !onto || !stackIncludes(store, parent, onto);
-}
-
-/**
- * The seam a drop asked for at `seam` in `targetId` will land at once the
- * pinned children there have kept their slots. Reported on the hover, so the
- * insertion preview shows the slot the drop takes, not one a pin refuses.
- * Pins hold `childOrder` slots, so the check runs there and the answer is
- * counted back in rendered children.
- */
-export function landingPreviewFor(
-  world: DropWorld,
-  dragging: NodeId | undefined,
-  targetId: NodeId,
-  seam: number | undefined,
-): { insertIndex?: number; insertOrder?: readonly NodeId[] } {
-  const { store } = world;
-  const container = store.getNodeTruth(targetId)?.container;
-  const order = container?.childOrder;
-  const ordinary = seam === undefined ? {} : { insertIndex: seam };
-  if (dragging === undefined || !order) return ordinary;
-  const pinnedIndexOf = (id: NodeId) =>
-    container?.allowsPinning ? store.getPinnedIndex(id) : null;
-  const hasPins =
-    pinnedIndexOf(dragging) !== null || order.some((id) => pinnedIndexOf(id) !== null);
-  const departure =
-    store.getNodeTruth(dragging)?.membership?.parentId === targetId
-      ? undefined
-      : projectDeparture(store, dragging, targetId);
-  const replacement = departure?.replacement;
-  const promotesHere =
-    replacement?.group.membership?.parentId === targetId ? replacement : undefined;
-  if (
-    !hasPins &&
-    !promotesHere &&
-    !order.some((id) => id !== dragging && departure?.removed.has(id))
-  )
-    return ordinary;
-  const incumbents = order.filter((id) => id !== dragging);
-  const asked =
-    seam === undefined ? incumbents.length : orderIndexOfSeam(store, targetId, dragging, seam);
-  const at = Math.max(0, Math.min(asked, incumbents.length));
-  const spliced = [...incumbents];
-  spliced.splice(at, 0, dragging);
-  const routed = hasPins ? placeRespectingPins(spliced, dragging, at, pinnedIndexOf) : spliced;
-  const settled = departure
-    ? settleInsertOrder(routed, dragging, departure.removed, pinnedIndexOf)
-    : routed;
-  const insertOrder = promotesHere
-    ? settled.map((id) => (id === promotesHere.group.id ? promotesHere.survivor.id : id))
-    : settled;
-  const landed = insertOrder.indexOf(dragging);
-  const removed = insertOrder.length !== routed.length;
-  const insertIndex =
-    landed === at && !removed && !promotesHere
-      ? seam
-      : seamOfOrderIndex(
-          store,
-          targetId,
-          dragging,
-          landed,
-          removed || promotesHere ? insertOrder : order,
-          promotesHere,
-        );
-  if (insertIndex !== seam)
-    trace('dnd', `hover ${targetId}: ${seam ?? 'append'} → ${insertIndex} (settled)`);
-  const reordered =
-    removed || insertOrder.filter((id) => id !== dragging).some((id, i) => id !== incumbents[i]);
-  return {
-    ...(insertIndex !== undefined ? { insertIndex } : {}),
-    ...(reordered ? { insertOrder } : {}),
-  };
 }
 
 /** Where in `targetId`'s `childOrder` a drop at `seam` inserts. The one

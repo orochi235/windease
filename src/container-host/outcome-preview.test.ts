@@ -408,7 +408,7 @@ describe('which hosts lay out a trial outcome', () => {
 
   const cursor = { x: 0, y: 0 };
 
-  it('projects again once a write leaves the outcome behind the store', () => {
+  it('lays out plainly once a write leaves the outcome behind the store', () => {
     const { store, z, a, p } = scene();
     const plan = {
       kind: 'insert',
@@ -423,7 +423,7 @@ describe('which hosts lay out a trial outcome', () => {
     expect([...host.layout().placements.keys()]).toEqual([a, p]);
     const n = asNodeId('n');
     pane(store, n, z);
-    expect([...host.layout().placements.keys()].sort()).toEqual([a, n, p]);
+    expect([...host.layout().placements.keys()]).toEqual([a, n]);
     host.destroy();
   });
 
@@ -443,30 +443,6 @@ describe('which hosts lay out a trial outcome', () => {
     const without = host.layout();
     host.setPreview({ ...request, outcome: outcomeOf(store, plan, z) });
     expect(host.layout()).toEqual(without);
-    host.destroy();
-  });
-
-  it('hands a strategy no trial when it falls back to projecting', () => {
-    const { store, z, p } = scene();
-    const plan = {
-      kind: 'insert',
-      draggingId: p,
-      targetId: z,
-      index: 1,
-      clearCell: false,
-    } as const;
-    const { strategy, layout } = spied(stripStrategy as never);
-    store.setStrategy(z, 'spy');
-    const host = new ContainerHost(store, z, new Map([['spy', strategy]]));
-    host.setViewport(viewport);
-    host.setPreview({ insertId: p, insertIndex: 1, cursor, outcome: outcomeOf(store, plan, z) });
-    // A write leaves the outcome stale, so the host projects the request.
-    store.setHints(p, { preferredSize: { w: 50, h: 50 } });
-    layout.mockClear();
-    expect(host.layout().placements.has(p)).toBe(true);
-    const previews = layout.mock.calls.flatMap(([input]) => (input.preview ? [input.preview] : []));
-    expect(previews.length).toBeGreaterThan(0);
-    for (const preview of previews) expect(preview).not.toHaveProperty('outcome');
     host.destroy();
   });
 

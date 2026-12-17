@@ -33,8 +33,6 @@ export interface CollapseInput {
   parentId?: NodeId;
   /** Strategy and config of the parent this layout is evaluating. */
   parent?: Pick<NonNullable<Node['container']>, 'strategyId' | 'config'>;
-  /** The existing pane this child would share a new split group with. */
-  splitWith?: NodeId;
   /** Read a node from the same record view used to decide whether the container is empty. */
   getNode(id: NodeId): Node | undefined;
   drag?: CollapseDrag;
