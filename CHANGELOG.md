@@ -46,6 +46,10 @@ section below.
 - SVG pointer coordinates account for borders and the target's own bounds.
   Fit uses the rendered graphics box and ignores size declarations on
   ordinary inline elements.
+- Drop offers use the current target geometry, wrapped layout settings, and
+  paint order. A stationary offer refreshes when its options or target change.
+- Reordering preserves text editing and nested touch scrolling. Controlled
+  transfers commit the source and destination order callbacks together.
 
 ## 3.0.0
 

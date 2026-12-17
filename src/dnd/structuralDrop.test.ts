@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { asNodeId, createNode, DuplicateNodeError, Store } from '../index.js';
+import { asNodeId, createNode, DuplicateNodeError, desktopStrategy, Store } from '../index.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { runStrategyForContainer } from '../layout-node-adapter.js';
+import { splitDockingFrom } from './DragEngine/tree.js';
 import { dropSplit } from './structuralDrop.js';
 
 const id = asNodeId;
@@ -91,6 +92,60 @@ describe('dropSplit under drop.wrap', () => {
       preferredSize: { w: 160, h: 260 },
     });
     expect(order(s, 'other')).toEqual([id('sq')]);
+  });
+
+  it('does not wrap a source that acquires the requested strategy while the host names its wrapper', () => {
+    const store = buildStore(wrap);
+    const source = id('p');
+    dropSplit(store, {
+      draggingId: source,
+      targetId: id('z'),
+      ontoId: id('sa'),
+      axis: 'y',
+      edge: 'end',
+      id: id('g1'),
+      wrapId: () => {
+        store.ensureContainer(source, 'stack', STACK);
+        return id('wrapper');
+      },
+      splitConfig: undefined,
+    });
+
+    expect(order(store, 'g1')).toEqual([id('sa'), source]);
+    expect(store.getNodeTruth(id('wrapper'))).toBeUndefined();
+  });
+
+  it('keeps floating metadata when the host disables tear docking before the split commits', () => {
+    const store = buildStore({ ...wrap, config: { ...STACK, tear: 'float' } });
+    const source = id('p');
+    const target = id('z');
+    store.setStrategy(id('other'), 'desktop');
+    const placement = { x: 20, y: 30 };
+    store.patchPlacement(source, placement);
+    const desktop = desktopStrategy();
+    const world = {
+      store,
+      getStrategy: (name: string) => (name === 'desktop' ? desktop : undefined),
+    };
+    const dockingFrom = () => splitDockingFrom(world, source, target);
+    expect(dockingFrom()).toBe(desktop);
+    dropSplit(store, {
+      draggingId: source,
+      targetId: target,
+      ontoId: id('sa'),
+      axis: 'y',
+      edge: 'end',
+      id: id('g1'),
+      wrapId: () => {
+        store.updateContainerConfig(target, { drop: { split: true, wrap } });
+        return id('wrapper');
+      },
+      splitConfig: undefined,
+      dockingFrom,
+    });
+
+    expect(order(store, 'wrapper')).toEqual([source]);
+    expect(store.getPlacement(source)).toMatchObject(placement);
   });
 
   it('previews the incoming wrapper rather than the rotated pane inside it', () => {

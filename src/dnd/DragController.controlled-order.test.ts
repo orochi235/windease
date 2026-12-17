@@ -147,6 +147,40 @@ describe('controlled child order', () => {
     expect(orderOf(s, Z2)).toEqual([]);
   });
 
+  it('rolls back destination writes when a controlled transfer callback throws', async () => {
+    const s = buildStore();
+    const c = new DragController(s);
+    const moved = asNodeId('b');
+    const from = vi.fn();
+    c.registerOrderControl(Z1, from);
+    c.registerOrderControl(Z2, () => {
+      s.moveNode(moved, Z2);
+      throw new Error('refused controlled drop');
+    });
+
+    await dropOnto(c, moved, Z2, 0);
+
+    expect(from).not.toHaveBeenCalled();
+    expect(orderOf(s, Z1)).toEqual(['a', 'b', 'c']);
+    expect(orderOf(s, Z2)).toEqual([]);
+  });
+
+  it('publishes destination and source callback writes together', async () => {
+    const s = buildStore();
+    const c = new DragController(s);
+    const moved = asNodeId('b');
+    let observed: unknown;
+    s.events.on('node.moved', ({ id }) => {
+      if (id === moved) observed = s.getContainerState(Z1);
+    });
+    c.registerOrderControl(Z1, () => s.setContainerState(Z1, { departed: moved }));
+    c.registerOrderControl(Z2, () => s.moveNode(moved, Z2));
+
+    await dropOnto(c, moved, Z2, 0);
+
+    expect(observed).toEqual({ departed: moved });
+  });
+
   it('suppresses the write when only the source side is controlled', async () => {
     // Committing the move here and asking the host to commit it too would
     // apply one gesture twice; the uncontrolled counterpart is the host's.

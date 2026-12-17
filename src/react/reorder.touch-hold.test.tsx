@@ -111,6 +111,9 @@ describe("touchScroll: 'hold'", () => {
     const view = tree('hold', { delay: 50 });
     act(() => view.store.setLock(asNodeId('a'), { move: true }));
     const row = view.getByTestId('row-a');
+    expect(row.closest('[data-windease-reorder]')?.hasAttribute('data-windease-touch-scroll')).toBe(
+      false,
+    );
     down(row, 'touch');
     expect(
       fireEvent(

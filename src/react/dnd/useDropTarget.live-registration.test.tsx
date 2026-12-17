@@ -87,6 +87,10 @@ describe('live drop target registrations', () => {
       fireEvent.click(view.getByRole('button', { name: 'Replace' }));
       expect(parentRenders).toHaveBeenCalledTimes(renders);
       const second = view.getByTestId('second');
+      await waitFor(() => {
+        expect(controller.state()?.hover).toBeNull();
+        expect(first.hasAttribute('data-drop-target')).toBe(false);
+      });
       act(() => controller.updateHoverByPoint(150, 50));
       await waitFor(() => expect(second.getAttribute('data-drop-target')).toBe('true'));
       expect(first.hasAttribute('data-drop-target')).toBe(false);
@@ -94,6 +98,40 @@ describe('live drop target registrations', () => {
       expect(store.getParentTruth(source)?.id).toBe(target);
     },
   );
+
+  it('clears a stationary offer when an ancestor becomes inert', async () => {
+    const store = fixture();
+    let controller!: ReturnType<typeof useDragController>;
+    function Target() {
+      const ref = useRef<HTMLDivElement>(null);
+      controller = useDragController();
+      useDropTarget(target, ref);
+      return (
+        <section data-testid="region">
+          <div
+            ref={(element) => {
+              ref.current = element;
+              box(element);
+            }}
+          />
+        </section>
+      );
+    }
+    const view = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Target />
+        </DragProvider>
+      </Provider>,
+    );
+    act(() => {
+      expect(controller.tryBegin(source)).toBe(true);
+      controller.updateHoverByPoint(50, 50);
+    });
+    await waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
+    view.getByTestId('region').setAttribute('inert', '');
+    await waitFor(() => expect(controller.state()?.hover).toBeNull());
+  });
 
   it('keeps the rejecting upper layer when removing only a lower layer index', async () => {
     const store = fixture();
