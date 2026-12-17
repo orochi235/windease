@@ -326,6 +326,39 @@ test.describe('scrolling containers', () => {
     }
   });
 
+  test('zoomed frames preserve CSS margins, take a scaled flex basis and track responsive order', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await openStory(page, 'scrolling--zoomed-out-overflow');
+    const scroller = page.getByTestId('store-desktop');
+    const frame = scroller.locator(':scope > div');
+    await scroller.evaluate((element) => {
+      element.style.display = 'flex';
+    });
+    await page.addStyleTag({
+      content: `
+        [data-node-container="store-desktop"] {
+          direction: rtl;
+          margin-right: 24px;
+          margin-bottom: 12px;
+          flex: 0 0 600px;
+          order: 1;
+        }
+        @media (max-width: 1000px) {
+          [data-node-container="store-desktop"] { order: -1; }
+        }
+      `,
+    });
+    await expect(frame).toHaveCSS('direction', 'rtl');
+    await expect(frame).toHaveCSS('width', '400px');
+    await expect(frame).toHaveCSS('margin-right', '24px');
+    await expect(frame).toHaveCSS('margin-bottom', '12px');
+    await expect(frame).toHaveCSS('order', '1');
+    await page.setViewportSize({ width: 900, height: 800 });
+    await expect(frame).toHaveCSS('order', '-1');
+  });
+
   /** Press a pane and hold the cursor `inset` px above the scroller's bottom
    *  edge, then wait for the overlay that proves the drag is live. Never hold
    *  nearer than ~10px: on Chromium the browser's own selection autoscroll takes

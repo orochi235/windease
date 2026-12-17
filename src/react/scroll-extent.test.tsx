@@ -1,5 +1,5 @@
-import { act, cleanup, render } from '@testing-library/react';
-import { type CSSProperties, useRef } from 'react';
+import { act, cleanup, render, renderHook } from '@testing-library/react';
+import { type CSSProperties, type RefObject, useRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
@@ -14,6 +14,7 @@ import { ScrollExtent } from './measure.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
+import { useOverflowExtent, useOverflowOrigin } from './useContainerLayout.js';
 
 afterEach(() => {
   cleanup();
@@ -55,6 +56,84 @@ function container(store: Store) {
 }
 
 const box = (c: HTMLElement) => c.querySelector<HTMLElement>(`[data-node-container="${Z}"]`)!;
+
+it('updates logical overflow margins on a responsive writing-direction change', () => {
+  const element = document.createElement('div');
+  const ref = { current: element };
+  const layout = {
+    overflow: { w: 0, h: 0, left: 60 },
+    viewport: { w: 200, h: 100 },
+    view: { x: 0, y: 0, scale: 1 },
+  };
+  const { result, unmount } = renderHook(() =>
+    useOverflowExtent(layout, ref, undefined, { marginInlineStart: 12 }),
+  );
+  expect(result.current?.marginLeft).toBeUndefined();
+  element.style.direction = 'rtl';
+  act(() => window.dispatchEvent(new Event('resize')));
+  expect(result.current?.marginLeft).toBe(60);
+  unmount();
+});
+
+it('keeps an RTL origin still after content independently extends the scroll range', () => {
+  const element = document.createElement('div');
+  const image = element.appendChild(document.createElement('img'));
+  element.style.direction = 'rtl';
+  let range = 200;
+  Object.defineProperties(element, {
+    clientWidth: { get: () => 100 },
+    scrollWidth: { get: () => 100 + range },
+  });
+  const { rerender } = renderHook(
+    (marginLeft: number) => useOverflowOrigin(element, { marginLeft }),
+    { initialProps: 0 },
+  );
+  element.scrollLeft = -50;
+  element.dispatchEvent(new Event('scroll'));
+  range = 300;
+  image.dispatchEvent(new Event('load'));
+  range = 320;
+  rerender(20);
+  expect(element.scrollLeft).toBe(-50);
+});
+
+it('compensates a ref-backed scroller replaced by a child-only update', () => {
+  const readers = new Map<Element, Set<() => void>>();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly read: () => void) {}
+      observe(element: Element) {
+        const set = readers.get(element) ?? new Set();
+        set.add(this.read);
+        readers.set(element, set);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  let replace!: () => void;
+  function Scroller({ scroller }: { scroller: RefObject<HTMLDivElement | null> }) {
+    const [revision, setRevision] = useState(0);
+    replace = () => setRevision(1);
+    return <div key={revision} ref={scroller} data-testid="scroller" />;
+  }
+  function Owner() {
+    const scroller = useRef<HTMLDivElement>(null);
+    useOverflowOrigin(scroller, { marginLeft: 60 });
+    return <Scroller scroller={scroller} />;
+  }
+  const { getByTestId } = render(<Owner />);
+  const original = getByTestId('scroller');
+  expect(original.scrollLeft).toBe(60);
+  act(replace);
+  const replacement = getByTestId('scroller');
+  expect(replacement).not.toBe(original);
+  act(() => {
+    for (const read of readers.get(original) ?? []) read();
+  });
+  expect(replacement.scrollLeft).toBe(60);
+});
 
 describe('scroll-mode extent', () => {
   it('grows the box to the intrinsic extent so a wrapper can scroll it', () => {
