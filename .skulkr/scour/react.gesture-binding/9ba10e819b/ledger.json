@@ -418,6 +418,72 @@
    "at": "2026-12-16T03:31:45.195Z",
    "matcher": "claude-opus-5-5",
    "findings": 10
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.7109907,
+   "minutes": 3.5950166666666665,
+   "at": "2026-12-16T20:47:28.461Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.6346114,
+   "minutes": 3.1717166666666667,
+   "at": "2026-12-16T20:50:39.788Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.5372423,
+   "minutes": 2.37185,
+   "at": "2026-12-16T20:53:03.021Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 41,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/41-codex.md",
+   "costUsd": 0.5687179,
+   "minutes": 2.4850333333333334,
+   "at": "2026-12-16T20:55:33.085Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 42,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/42-codex.md",
+   "costUsd": 0.7142166000000001,
+   "minutes": 3.50235,
+   "at": "2026-12-16T20:59:04.080Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 43,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/43-codex.md",
+   "costUsd": 0.6937587000000001,
+   "minutes": 4.3276666666666666,
+   "at": "2026-12-16T21:03:24.578Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
   }
  ],
  "defects": [
@@ -4783,12 +4849,598 @@
      37
     ]
    }
+  },
+  {
+   "id": "D190",
+   "claim": "Workspace seams stay at their old position when a frame inside an open shadow root scrolls",
+   "where": "src/react/Workspace.tsx:542 (Workspace)",
+   "severity": "medium",
+   "scenario": "Render two workspace roots through a React portal into an open shadow root on a workspace descendant and scroll an overflow frame inside that shadow root. The measured seam and its clip stay at their old positions until another update, because element scroll events do not cross the shadow boundary and scrolling changes no observed box size. The seam should follow the roots on scroll.",
+   "size": "function",
+   "cause": "scroll listener only on the workspace element",
+   "confidence": "sure",
+   "recurs": "D58",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    39,
+    41,
+    42,
+    43
+   ],
+   "sources": {
+    "codex": [
+     38,
+     39,
+     41,
+     42,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D191",
+   "claim": "Replacing the store can leave the workspace in resize mode with its bury marks still set",
+   "where": "src/react/Workspace.tsx:613 (Workspace)",
+   "severity": "medium",
+   "scenario": "While a custom workspace handle has called onActive(true) and onArm(rootId), swap the Provider store to another store with the same root IDs. The keyed layer unmounts, its custom wrapper disables the old callbacks, and the workspace retains dragging and armedId across the swap. The new roots can inherit the old bury mark and children can remain in resize mode with no gesture held.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "gesture owner remount leaves workspace state intact",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    40,
+    41,
+    43
+   ],
+   "sources": {
+    "codex": [
+     38,
+     40,
+     41,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D192",
+   "claim": "Keyboard reveal can pick a CSS-hidden child as its focus target",
+   "where": "src/react/RevealHandle.tsx:46 (focusRevealed)",
+   "severity": "medium",
+   "scenario": "Render a workspace with a FocusProvider inside the root being revealed and the seam outside that provider. After Enter reveals the root, the unbound fallback focuses its workspace box and calls focusRevealed without a binding. With a CSS-hidden first child and a visible second child, the first child can get model focus while the DOM stays on the workspace box. Keyboard reveal should focus an available pane.",
+   "size": "function",
+   "cause": "unbound workspace fallback skips pane DOM eligibility",
+   "confidence": "likely",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D193",
+   "claim": "The layout can lose its Tab entry when the only rendered pane has CSS-hidden children",
+   "where": "src/react/focus/FocusProvider.tsx:338 (FocusProvider)",
+   "severity": "medium",
+   "scenario": "Render one focusable container pane and give all of its placed child wrappers display:none through CSS while leaving the children visible in the store. With no selection, navigableLeaves finds the children from the published layout and leaves out their focusable parent. The later DOM filter eliminates those children and gives every wrapper tabIndex -1. The visible parent should carry the entry tab stop.",
+   "size": "function",
+   "cause": "DOM eligibility is checked after choosing leaves",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D194",
+   "claim": "Focus lookup counts unslotted light-DOM wrappers as visible",
+   "where": "src/react/focus/domFocusAdapter.ts:57 (findInDomScope)",
+   "severity": "medium",
+   "scenario": "Attach an open shadow root to a host inside FocusProvider and omit the slot for a light-DOM pane under it. The pane remains in querySelectorAll and can pass the display, visibility and scope tests, although it is absent from the rendered tree. It can take the sole roving tab stop or be chosen for an F6 move that cannot place DOM focus.",
+   "size": "function",
+   "cause": "light-DOM search accepts elements outside the flattened tree",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    41,
+    42
+   ],
+   "sources": {
+    "codex": [
+     38,
+     41,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D195",
+   "claim": "Flow measurement can publish child geometry from a duplicate renderer",
+   "where": "src/react/focus/useFlowGeometry.ts:76 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "Render the same flow root twice, as supported by the duplicate-root geometry path. Put a nested flow container inside each copy. Resize or scroll the copy that lost ownership of the root rect. Its flow hook can overwrite the winning renderer's descendant rects, so directional navigation scores panes at the wrong positions.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/shell/PresetShell.tsx",
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx"
+   ],
+   "size": "design",
+   "cause": "flow publishing ignores geometry ownership",
+   "confidence": "sure",
+   "recurs": "D187",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    39,
+    40,
+    41,
+    43
+   ],
+   "sources": {
+    "codex": [
+     38,
+     39,
+     40,
+     41,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D196",
+   "claim": "Custom drag listeners keep using an outdated sticky-track offset after a scroll",
+   "where": "src/react/affordances.tsx:332 (AffordanceLayer)",
+   "severity": "medium",
+   "scenario": "A custom renderer captures dispatch in a window pointermove listener on pointerdown, then an enclosing scroller moves while the drag is held on a sticky grid seam. The mounted guard still passes, but that callback subtracts the sticky displacement from the render at pointerdown. Point-based resize can jump or land at the wrong track position. The event should use the latest committed sticky displacement.",
+   "size": "function",
+   "cause": "retained dispatch closes over render-time offsets",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    39,
+    40,
+    43
+   ],
+   "sources": {
+    "codex": [
+     38,
+     39,
+     40,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D197",
+   "claim": "A pane inside a closed details element can take the roving tab stop",
+   "where": "src/react/focus/domFocusAdapter.ts:96 (isVisibleFocusTarget)",
+   "severity": "medium",
+   "scenario": "Keep a placed pane mounted in the content of a native details element and close the element. The pane and its ancestors can still have visible visibility and non-none display in computed styles, even though the browser suppresses the details content. FocusProvider can preserve the pane's tab stop or navigate to its retained rect, leaving the caret where it was. The summary and visible panes should remain reachable.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "function",
+   "cause": "native concealment is absent from visibility and mutation checks",
+   "confidence": "sure",
+   "recurs": "D171",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D198",
+   "claim": "A reveal pointer press keeps its window listeners while Suspense hides the workspace",
+   "where": "src/react/RevealHandle.tsx:298 (RevealHandle)",
+   "severity": "medium",
+   "scenario": "Press a reveal handle, then let an enclosing Suspense boundary show its fallback while keeping the workspace mounted. useGesture cancels on layout-effect disconnect, but the handle's passive cleanup does not run then. Its window listeners and press record survive while hidden, and the workspace still reports a resize in progress until another pointer event ends the old press.",
+   "size": "function",
+   "cause": "pointer teardown uses a passive effect",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    42,
+    43
+   ],
+   "sources": {
+    "codex": [
+     38,
+     42,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D199",
+   "claim": "Keyboard reveal overwrites the focus that a show listener selected",
+   "where": "src/react/RevealHandle.tsx:74 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "Press Enter on a hidden pane's reveal and have a store listener focus a different pane when the reveal commits. The immediate path calls focusRevealed without checking that selection. The deferred path takes its selected baseline after the listener's focus change. In either case the reveal can supersede the listener's explicit selection.",
+   "size": "function",
+   "cause": "focus ownership captured after showing the pane",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39,
+    40
+   ],
+   "sources": {
+    "codex": [
+     39,
+     40
+    ]
+   }
+  },
+  {
+   "id": "D200",
+   "claim": "Removing a custom affordance layer can leave its host stuck in the active resize state",
+   "where": "src/react/affordances.tsx:173 (CustomAffordance)",
+   "severity": "medium",
+   "scenario": "Start a custom Workspace resize and call onActive(true), then replace the Workspace store while keeping the Workspace component mounted. The owner key replaces the entire layer, and its cleanup disables the custom renderer's callbacks. The old active map disappears before its layout reconciler can report a release, so the surviving Workspace keeps data-workspace-dragging and its resize context active.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "active state lives beyond the keyed layer that owns it",
+   "confidence": "sure",
+   "recurs": "D121",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D201",
+   "claim": "Workspace misses size changes in a frame that sits across a shadow boundary, so seams go stale",
+   "where": "src/react/Workspace.tsx:555 (Workspace)",
+   "severity": "medium",
+   "scenario": "Put an open-shadow WorkspaceRoot inside a light-DOM overflow frame whose size changes independently, with the root itself fixed-size. Measurement follows composed ancestry and clips against that frame, but the ResizeObserver stops at the shadow root. A CSS-driven resize of the outer frame can leave the seam's visible and clickable bounds stale.",
+   "size": "line",
+   "cause": "resize observation walks light-DOM parents",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D202",
+   "claim": "Removing inert from a flow pane can leave it out of the tab ring",
+   "where": "src/react/focus/useFlowGeometry.ts:129 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "Mount an inert flow pane, then remove inert imperatively without resizing it. Its initial measurement is rejected by isVisibleFocusTarget. FocusProvider observes the inert change but only recomputes against the existing geometry, and the flow observer ignores inert. The now-visible pane still has no geometry and cannot become the tab entry until an unrelated measurement.",
+   "size": "line",
+   "cause": "mutation filter omits an attribute used by measurement",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39,
+    43
+   ],
+   "sources": {
+    "codex": [
+     39,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D203",
+   "claim": "Releasing a reveal drag can show a replacement node that took the hidden pane's ID",
+   "where": "src/react/RevealHandle.tsx:313 (RevealHandle)",
+   "severity": "medium",
+   "scenario": "Arm a reveal drag, then have the host replace the hidden pane with a new hidden node of the same ID in one store transaction. The same affordance stays mounted with the same kind, pane ID and direction. Releasing the old drag shows the replacement, even though no gesture began on that node.",
+   "size": "function",
+   "cause": "pointer press records the pane ID without its lifecycle identity",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D204",
+   "claim": "A shadow-root focus binding can miss focus that lands on its slotted content",
+   "where": "src/react/focus/domFocusAdapter.ts:115 (activeElementFor)",
+   "severity": "medium",
+   "scenario": "Mount a FocusProvider inside an open shadow root and render a pane's editable content through a slot. When a light-DOM input assigned to that slot has focus, the document reports the input as active, while the shadow root's activeElement is null because the input belongs to the document tree. The adapter reads only the shadow root and can replace the input caret with wrapper focus when presenting the pane's current selection.",
+   "size": "function",
+   "cause": "active element lookup stops at the containing shadow root",
+   "confidence": "likely",
+   "firstOccasion": 39,
+   "sightings": [
+    39,
+    43
+   ],
+   "sources": {
+    "codex": [
+     39,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D205",
+   "claim": "Focus navigation can select a pane that content-visibility suppresses, because the visibility check does not detect it",
+   "where": "src/react/focus/domFocusAdapter.ts:101 (isVisibleFocusTarget)",
+   "severity": "medium",
+   "scenario": "A host applies content-visibility: hidden to an ancestor of a placed pane while retaining its layout box and model node. The pane can retain its strategy rect. The DOM candidate filter still accepts the descendant because its visibility and display are unchanged, so navigation can select it and assign it the roving tab stop even though the browser skips the ancestor's contents and cannot focus that wrapper.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "function",
+   "cause": "visibility checks omit skipped ancestor contents",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
+  },
+  {
+   "id": "D206",
+   "claim": "A click affordance whose action is refused still raises its pane",
+   "where": "src/react/affordances.tsx:334 (AffordanceLayer)",
+   "severity": "medium",
+   "scenario": "In a desktop with raise set to click, press a window control whose action is invalid by release time, for example after the host removes that control from the window's placement while its old rendered button is still present. The binding raises the window before ContainerHost checks whether the affordance still exists. A rejected click should leave the stack order alone. The same ordering lets subscribers react to the raise before the click action is validated.",
+   "fix": [
+    "src/container-host/strategy-calls.ts",
+    "src/react/affordance-hit.ts"
+   ],
+   "size": "design",
+   "cause": "click raise runs outside live dispatch validation",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D207",
+   "claim": "Making an ancestor inert does not recompute the focus entry pane, so the entry stays on a pane that can no longer be reached",
+   "where": "src/react/focus/FocusProvider.tsx:387 (FocusProvider)",
+   "severity": "medium",
+   "scenario": "Mount an unfocused FocusProvider in an inert sidebar. Its initial entry computation finds no visible focus wrappers. Open the sidebar by removing the outer element's inert attribute while keeping its geometry and React subtree intact. That mutation is outside the observed subtree, so every pane can remain at tabindex=-1 until another update. Opening the sidebar should restore an entry pane immediately.",
+   "size": "function",
+   "cause": "visibility ancestry exceeds mutation observation scope",
+   "confidence": "likely",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D208",
+   "claim": "Keyboard reveal drops its focus request when the revealed pane mounts slowly, so the caret is lost",
+   "where": "src/react/RevealHandle.tsx:146 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "Press Enter on a strip's reveal button when the newly shown focusable pane is code-split and stays behind a Suspense fallback for longer than ten animation frames. The reveal button disappears, no target wrapper exists yet, and the retry gives up. When the pane mounts, its model focus was never requested, so the keyboard caret stays outside the pane. The handoff should survive the load while the user remains in the reveal interaction.",
+   "size": "function",
+   "cause": "focus handoff expires on a fixed frame count",
+   "confidence": "sure",
+   "recurs": "D143",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D209",
+   "claim": "A rotated workspace sizes its zoomed root from projected axis lengths instead of its real dimensions",
+   "where": "src/react/Workspace.tsx:163 (measureZoomFrame)",
+   "severity": "medium",
+   "scenario": "Put a workspace under a CSS rotation, with the zoomed root positioned against the workspace itself. The workspace's padding box and root share the same layout coordinate space, so the root should start at its padding-box origin. The code builds a screen point from the bounding box and independent axis scales, then inverts the full transform for that point. With a quarter turn the bounding-box top-left is a different corner of the padding box, so the root starts at the wrong local offset.",
+   "size": "function",
+   "cause": "axis-aligned origin used for a rotated box",
+   "confidence": "sure",
+   "firstOccasion": 42,
+   "sightings": [
+    42
+   ],
+   "sources": {
+    "codex": [
+     42
+    ]
+   }
+  },
+  {
+   "id": "D210",
+   "claim": "Making a flow pane inert leaves its published rectangle in the geometry registry",
+   "where": "src/react/focus/useFlowGeometry.ts:126 (useFlowGeometry)",
+   "severity": "low",
+   "scenario": "A host sets inert on a mounted flow child while a modal is open. Inert preserves the child's dimensions and the host can set it directly without re-rendering the measuring component. The measurement would reject the inert child, but the observer omits inert and no resize or scroll is required, so geometry consumers keep seeing it until an unrelated refresh. Removing inert can likewise leave its rectangle absent.",
+   "size": "line",
+   "cause": "incomplete mutation attribute filter",
+   "confidence": "sure",
+   "firstOccasion": 42,
+   "sightings": [
+    42
+   ],
+   "sources": {
+    "codex": [
+     42
+    ]
+   }
+  },
+  {
+   "id": "D211",
+   "claim": "The layout can lose its only pane tab stop when an ancestor outside the provider becomes visible again, because the tab stop is not recomputed",
+   "where": "src/react/focus/FocusProvider.tsx:377 (FocusProvider)",
+   "severity": "medium",
+   "scenario": "A host applies visibility:hidden to an ancestor outside FocusProvider, then changes model focus while the layout is hidden. The store notification recomputes the tab entry and finds no visible pane, so every pane gets tabIndex -1. Removing that visibility rule keeps the same geometry and changes only an ancestor outside the observed subtree. The tabs stay unreachable until some unrelated update triggers recomputation.",
+   "size": "function",
+   "cause": "visibility observer excludes ancestors of the provider",
+   "confidence": "sure",
+   "firstOccasion": 42,
+   "sightings": [
+    42
+   ],
+   "sources": {
+    "codex": [
+     42
+    ]
+   }
+  },
+  {
+   "id": "D212",
+   "claim": "A delayed keyboard reveal takes focus back after the user has pressed Tab to move focus within an open shadow root",
+   "where": "src/react/RevealHandle.tsx:162 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "Mount the layout inside an open shadow root and use a throttled store. Activate a reveal by keyboard, then Tab to an ordinary button in the same shadow root before the reveal publishes. That move does not change the store's focus and its focusin is not delivered to the document because both endpoints retarget to the same host. The reveal retry survives and transfers focus into the newly visible pane, overriding the later Tab.",
+   "size": "function",
+   "cause": "reveal cancellation observes focus only at the document",
+   "confidence": "sure",
+   "firstOccasion": 42,
+   "sightings": [
+    42,
+    43
+   ],
+   "sources": {
+    "codex": [
+     42,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D213",
+   "claim": "Keyboard reparenting refuses a visible destination because it finds a withheld copy of that destination first",
+   "where": "src/react/focus/FocusProvider.tsx:454 (FocusProvider)",
+   "severity": "low",
+   "scenario": "Render the same destination root in two workspace views under one focus binding, with the earlier copy withheld by workspace zoom and the later copy visible. A Shift+Arrow across to the visible destination can resolve using its published geometry. The final destination check takes the first matching wrapper or workspace root, sees the withheld marker and abandons the move. The guard should accept the visible destination that made the move eligible.",
+   "size": "function",
+   "cause": "first DOM match used for the destination visibility check",
+   "confidence": "sure",
+   "firstOccasion": 42,
+   "sightings": [
+    42
+   ],
+   "sources": {
+    "codex": [
+     42
+    ]
+   }
+  },
+  {
+   "id": "D214",
+   "claim": "A pane with no layout box can still hold the roving tab stop",
+   "where": "src/react/focus/domFocusAdapter.ts:96 (isVisibleFocusTarget)",
+   "severity": "medium",
+   "scenario": "Give a placed pane wrapper display: contents while leaving its children visible, for example through a preset's style prop. Its strategy still publishes its placement. The visibility predicate accepts the wrapper and FocusProvider can assign the entry stop to it or navigate to it. The browser cannot focus the boxless wrapper, leaving the tab stop or navigation target unusable even with a focusable sibling available.",
+   "size": "function",
+   "cause": "visibility predicate accepts wrappers without a focusable box",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D215",
+   "claim": "Fixed placement frames pick up scroll offsets from ancestors they do not scroll with",
+   "where": "src/react/focus/placement-scroll.ts:4 (placementScroll)",
+   "severity": "low",
+   "scenario": "Render a placed pane's absolute slot inside a viewport-fixed frame inside an overflowing shell, with the frame itself outside the shell's scroll translation. When the shell scrolls, the slot's offsetParent is the fixed frame. The shell contains that frame, so placementScroll includes the shell scroll even though the frame and slot stay fixed on screen. Published navigation geometry shifts the pane away from its actual location.",
+   "size": "function",
+   "cause": "scroll ancestry check ignores fixed ancestors of the slot",
+   "confidence": "likely",
+   "recurs": "D151",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D216",
+   "claim": "Unmounting a second flow renderer erases the reorder policy of the renderer that survives",
+   "where": "src/react/focus/useGeometrySource.ts:89 (createRegistry)",
+   "severity": "low",
+   "scenario": "Mount two renderers of the same flow container, both with children whose order comes from JSX. Both register false for sibling reordering. Unmount the last renderer to register while the first remains mounted. Its cleanup deletes the entry, and allowsSiblingReorder defaults to true. Shift+Arrow can now reorder the store's child IDs even though the surviving renderer still draws its JSX order.",
+   "size": "function",
+   "cause": "registration replacement discards the surviving binding",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1280,
- "reviewAt": "e6ad616f3bbf40f9088389a48a65f69d789b1dbd",
+ "reviewAt": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
  "fixMoves": [
   {
    "run": 2,
@@ -4900,6 +5552,13 @@
    "after": 32,
    "from": "7220fe723cb7dd970739ec597e79d694d3bc2454",
    "to": "fee8f2d4b9f925bcb84bb0c32a6697bf2c491a2a",
+   "changed": true
+  },
+  {
+   "run": 259,
+   "after": 37,
+   "from": "e6ad616f3bbf40f9088389a48a65f69d789b1dbd",
+   "to": "933417e02dfacef7d5c93e62e686dfcb0f94a582",
    "changed": true
   }
  ],
@@ -5020,6 +5679,15 @@
    "from": "fee8f2d4b9f925bcb84bb0c32a6697bf2c491a2a",
    "to": "2a94c62853228f1f5a760cca78f2d7e5a21f44e9",
    "changed": false
+  },
+  {
+   "id": "D171",
+   "run": null,
+   "verdict": "fixed",
+   "after": 37,
+   "from": "933417e02dfacef7d5c93e62e686dfcb0f94a582",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
   }
  ],
  "drifts": [
@@ -5034,6 +5702,12 @@
    "from": "2a94c62853228f1f5a760cca78f2d7e5a21f44e9",
    "to": "e6ad616f3bbf40f9088389a48a65f69d789b1dbd",
    "kept": 0.993
+  },
+  {
+   "after": 37,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+   "kept": 0.999
   }
  ]
 }
