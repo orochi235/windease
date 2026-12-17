@@ -59,14 +59,21 @@ export const SplitAndUnsplit: Story = () => {
   // The store has no id generator, so a consumer mints its own. A counter is
   // all it takes; the ids just have to be unique and stable.
   const counter = useRef(1);
-  const groups = useRef<NodeId[]>([]);
+  const [groups, setGroups] = useState<NodeId[]>([]);
+  const [autoUnsplit, setAutoUnsplit] = useState(false);
   const [strict, setStrict] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   /** Runs one split, showing a strict refusal instead of throwing it at React. */
-  const attempt = (groupId: NodeId, run: () => void) => {
+  const attempt = (candidates: NodeId[], run: () => void) => {
     try {
       run();
-      if (store.getNodeTruth(groupId)?.container) groups.current.push(groupId);
+      const created = candidates.filter((id) => store.getNodeTruth(id)?.container);
+      if (autoUnsplit && created.length > 0) {
+        store.transact(() => {
+          for (const id of created) store.setAutoUnsplit(id, true);
+        });
+      }
+      setGroups([...groups, ...created]);
       setRefused(null);
     } catch (e) {
       if (!(e instanceof NoSpaceError)) throw e;
@@ -80,16 +87,24 @@ export const SplitAndUnsplit: Story = () => {
   };
   const mintGroup = (): NodeId => asNodeId(`g${counter.current}`);
 
-  /** Split the last panel in the tree, so repeated clicks nest. */
-  const target = (): NodeId => {
-    const ids = [...store.nodes.values()].filter((n) => !n.container).map((n) => n.id);
-    return ids[ids.length - 1] ?? asNodeId('p1');
+  // Split the last panel in the tree, so repeated clicks nest.
+  const panels = [...store.nodesTruth.values()].filter((node) => !node.container);
+  const target = () => panels.at(-1)?.id ?? asNodeId('p1');
+  const lastGroup = groups.filter((id) => store.getNodeTruth(id)?.container).at(-1);
+
+  const updateAutoUnsplit = (enabled: boolean) => {
+    store.transact(() => {
+      for (const id of groups) {
+        if (store.getNodeTruth(id)?.container) store.setAutoUnsplit(id, enabled);
+      }
+    });
+    setAutoUnsplit(enabled);
   };
 
   const splitX = () => {
     const id = target();
     const groupId = mintGroup();
-    attempt(groupId, () =>
+    attempt([groupId], () =>
       store.split(id, {
         direction: 'x',
         groupId,
@@ -101,7 +116,7 @@ export const SplitAndUnsplit: Story = () => {
   const splitY = () => {
     const id = target();
     const groupId = mintGroup();
-    attempt(groupId, () =>
+    attempt([groupId], () =>
       store.split(id, { direction: 'y', groupId, newIds: [mintPanel()], ...strictOf(id) }),
     );
   };
@@ -109,7 +124,7 @@ export const SplitAndUnsplit: Story = () => {
     const id = target();
     const groupId = mintGroup();
     const cols = [asNodeId(`${groupId}-c0`), asNodeId(`${groupId}-c1`)];
-    attempt(groupId, () =>
+    attempt([...cols, groupId], () =>
       store.split(id, {
         direction: 'both',
         into: [2, 2],
@@ -122,7 +137,7 @@ export const SplitAndUnsplit: Story = () => {
   const splitGrid = () => {
     const id = target();
     const groupId = mintGroup();
-    attempt(groupId, () =>
+    attempt([groupId], () =>
       store.split(id, {
         direction: 'grid',
         into: 4,
@@ -133,13 +148,19 @@ export const SplitAndUnsplit: Story = () => {
       }),
     );
   };
+  const syncGroups = () => {
+    setGroups(groups.filter((id) => store.getNodeTruth(id)?.container));
+    setRefused(null);
+  };
   const unsplit = () => {
-    for (let id = groups.current.pop(); id !== undefined; id = groups.current.pop()) {
-      if (!store.getNodeTruth(id)?.container) continue;
-      store.unsplit(id);
-      setRefused(null);
-      break;
-    }
+    if (lastGroup === undefined) return;
+    store.unsplit(lastGroup);
+    syncGroups();
+  };
+  const removePane = () => {
+    if (panels.length < 2) return;
+    store.unregisterNode(target());
+    syncGroups();
   };
 
   const chrome: ChromeMap = useMemo(
@@ -180,9 +201,30 @@ export const SplitAndUnsplit: Story = () => {
           <button type="button" data-testid="split-grid" onClick={splitGrid}>
             split grid
           </button>
-          <button type="button" data-testid="unsplit" onClick={unsplit}>
+          <button
+            type="button"
+            data-testid="unsplit"
+            onClick={unsplit}
+            disabled={lastGroup === undefined}
+          >
             unsplit
           </button>
+          <button
+            type="button"
+            data-testid="remove-pane"
+            onClick={removePane}
+            disabled={panels.length < 2}
+          >
+            remove last pane
+          </button>
+          <label>
+            <input
+              type="checkbox"
+              checked={autoUnsplit}
+              onChange={(event) => updateAutoUnsplit(event.target.checked)}
+            />{' '}
+            auto-unsplit
+          </label>
           <label>
             <input
               type="checkbox"

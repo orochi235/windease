@@ -1,7 +1,7 @@
 export default { title: 'Scrolling' };
 
 import type { Story } from '@ladle/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   asNodeId,
   createNode,
@@ -97,6 +97,24 @@ export const ZoomedOutOverflow: Story = () => (
   </>
 );
 
+/** Keep the layout inside the scroller's content width, even with classic scrollbars. */
+function useScrollerWidth(ref: RefObject<HTMLDivElement | null>, initial: number) {
+  const [width, setWidth] = useState(initial);
+  useLayoutEffect(() => {
+    const scroller = ref.current;
+    if (!scroller) return;
+    const measure = () => {
+      if (scroller.clientWidth > 0) setWidth(scroller.clientWidth);
+    };
+    measure();
+    if (typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
+
 /** Eight panes with a 90px floor in a 360px box: the dock has to overflow. */
 function makeDock(): Store {
   const s = new Store();
@@ -145,7 +163,7 @@ function paneChrome(draggable: boolean): ChromeMap {
         </>
       );
       return draggable ? (
-        <DragHandle nodeId={node.id} className="cap-pane">
+        <DragHandle nodeId={node.id} className="cap-pane cap-pane--drag">
           {body}
         </DragHandle>
       ) : (
@@ -159,6 +177,7 @@ function paneChrome(draggable: boolean): ChromeMap {
 export const ScrollAwareNavigation: Story = () => {
   const store = useMemo(() => makeDock(), []);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const width = useScrollerWidth(scrollRef, 284);
   const [offset, setOffset] = useState(0);
   const chrome = useMemo(() => paneChrome(false), []);
 
@@ -178,7 +197,7 @@ export const ScrollAwareNavigation: Story = () => {
               <Container
                 parentId={DOCK}
                 chrome={chrome}
-                viewport={{ w: 284, h: 344 }}
+                viewport={{ w: width, h: 344 }}
                 className="windease-zone"
                 scrollRef={scrollRef}
               />
@@ -195,9 +214,7 @@ export const ScrollAwareNavigation: Story = () => {
   );
 };
 
-/** Named `edgeScroll` ramps. Module-level so the identity is stable: the prop
- *  is a drop-target registration dependency, and a fresh object each render
- *  would re-register the target on every one. */
+/** Named `edgeScroll` ramps. Mounted targets read the current ramp when scrolling. */
 const RAMPS: Record<string, EdgeScrollOptions | undefined> = {
   default: undefined,
   eager: { margin: 200, maxRate: 24 },
@@ -209,6 +226,7 @@ const RAMP_NAMES = ['default', 'eager', 'off'] as const;
 export const DragToTheEdgeToScroll: Story = () => {
   const store = useMemo(() => makeDock(), []);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const width = useScrollerWidth(scrollRef, 284);
   const chrome = useMemo(() => paneChrome(true), []);
   const [ramp, setRamp] = useState<(typeof RAMP_NAMES)[number]>('default');
   const edgeScroll = RAMPS[ramp];
@@ -237,7 +255,7 @@ export const DragToTheEdgeToScroll: Story = () => {
               <Container
                 parentId={DOCK}
                 chrome={chrome}
-                viewport={{ w: 284, h: 344 }}
+                viewport={{ w: width, h: 344 }}
                 className="windease-zone"
                 scrollRef={scrollRef}
                 {...(edgeScroll ? { edgeScroll } : {})}
@@ -269,6 +287,7 @@ export const DragToTheEdgeToScroll: Story = () => {
 export const PresetDragToTheEdgeToScroll: Story = () => {
   const store = useMemo(() => new Store(), []);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const width = useScrollerWidth(scrollRef, 284);
   const [ramp, setRamp] = useState<(typeof RAMP_NAMES)[number]>('default');
   const edgeScroll = RAMPS[ramp];
 
@@ -297,7 +316,7 @@ export const PresetDragToTheEdgeToScroll: Story = () => {
                 id={DOCK}
                 strategyId="strip"
                 config={{ axis: 'y', fill: true, gap: 8, padding: 8, overflowMode: 'scroll' }}
-                viewport={{ w: 284, h: 344 }}
+                viewport={{ w: width, h: 344 }}
                 className="windease-zone"
                 acceptsDrops
                 scrollRef={scrollRef}
@@ -307,7 +326,7 @@ export const PresetDragToTheEdgeToScroll: Story = () => {
                   <Panel
                     key={id}
                     id={asNodeId(id)}
-                    className="cap-pane"
+                    className="cap-pane cap-pane--drag"
                     hints={{ minSize: { w: 0, h: 90 } }}
                     meta={{ title: `Pane ${i + 1}` }}
                     draggable
@@ -371,6 +390,7 @@ function makeGrid(): Store {
 export const GridOverflowModes: Story = () => {
   const store = useMemo(() => makeGrid(), []);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const width = useScrollerWidth(scrollRef, 444);
   const [mode, setMode] = useState<(typeof MODES)[number]>('squeeze');
   const chrome = useMemo(() => paneChrome(false), []);
 
@@ -400,7 +420,7 @@ export const GridOverflowModes: Story = () => {
             <Container
               parentId={GRID}
               chrome={chrome}
-              viewport={{ w: 444, h: 284 }}
+              viewport={{ w: width, h: 284 }}
               className="windease-zone"
               scrollRef={scrollRef}
             />

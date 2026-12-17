@@ -151,7 +151,8 @@
 .cap-scroller {
   width: 300px;
   height: 360px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
 }
@@ -159,6 +160,10 @@
 .cap-scroller--wide {
   width: 460px;
   height: 300px;
+}
+
+.cap-pane--drag {
+  user-select: none;
 }
 
 .cap-grip {

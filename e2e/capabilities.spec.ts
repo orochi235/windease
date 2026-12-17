@@ -327,11 +327,7 @@ test.describe('scrolling containers', () => {
   });
 
   /** Press a pane and hold the cursor `inset` px above the scroller's bottom
-   *  edge, then wait for the overlay that proves the drag is live. Never hold
-   *  nearer than ~10px: on Chromium the browser's own selection autoscroll takes
-   *  over there and runs the box to the bottom whatever the library did.
-   *  Firefox and WebKit do not, so a test written at the edge is green on one
-   *  engine for a reason that has nothing to do with the library. */
+   *  edge, then wait for the overlay that proves the drag is live. */
   async function holdAbove(page: import('@playwright/test').Page, inset: number) {
     const box = await settledBox(page.locator(SCROLLER));
     const grip = await settledBox(page.locator('[data-node="pane-1"]'));
@@ -360,11 +356,21 @@ test.describe('scrolling containers', () => {
     await openStory(page, 'scrolling--drag-to-the-edge-to-scroll');
     await page.locator('[data-testid="ramp-off"]').check();
 
-    await holdAbove(page, 36);
+    await holdAbove(page, 3);
     await page.waitForTimeout(1000);
 
     expect(await scrollTop(page)).toBe(0);
     await page.mouse.up();
+  });
+
+  test('the vertical scroller lays out within a wide scrollbar gutter', async ({ page }) => {
+    await openStory(page, 'scrolling--drag-to-the-edge-to-scroll');
+    await page.addStyleTag({
+      content:
+        '.cap-scroller { scrollbar-gutter: stable; } .cap-scroller::-webkit-scrollbar { width: 32px; }',
+    });
+    const scroller = page.locator(SCROLLER);
+    await expect.poll(() => scroller.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   });
 
   test('a wide margin scrolls from a cursor the default ramp ignores', async ({ page }) => {
@@ -393,7 +399,7 @@ test.describe('scrolling containers', () => {
     await openStory(page, 'scrolling--preset-drag-to-the-edge-to-scroll');
     await page.locator('[data-testid="ramp-off"]').check();
 
-    await holdAbove(page, 36);
+    await holdAbove(page, 3);
     await page.waitForTimeout(1000);
 
     expect(await scrollTop(page)).toBe(0);
