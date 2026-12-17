@@ -257,7 +257,11 @@ describe('lock — useDragHandle', () => {
       () => ({ controller: useDragController(), handlers: useDragHandle(asNodeId('p')) }),
       { wrapper: wrapper(store) },
     );
-    const grip = render(<button type="button">Grip</button>).getByRole('button');
+    const grip = render(
+      <button type="button" {...result.current.handlers}>
+        Grip
+      </button>,
+    ).getByRole('button');
     act(() => {
       result.current.handlers.onPointerDown(fakeDown(grip));
     });
@@ -287,7 +291,11 @@ describe('lock — useDragHandle', () => {
       () => ({ controller: useDragController(), handlers: useDragHandle(asNodeId('p')) }),
       { wrapper: wrapper(store) },
     );
-    const grip = render(<button type="button">Grip</button>).getByRole('button');
+    const grip = render(
+      <button type="button" {...result.current.handlers}>
+        Grip
+      </button>,
+    ).getByRole('button');
     act(() => {
       result.current.handlers.onPointerDown(fakeDown(grip));
     });
