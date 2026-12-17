@@ -5,43 +5,18 @@ For the next session in this repo. Branch: `main`, which carries 3.0.0 unrelease
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
-## Drop projection step 3, in progress on `drop-step3` (2026-12-17)
+## Drop projection step 3, built on `drop-step3` (2026-12-17)
 
 Mike said go on step 3 of the [drop projection design](superpowers/specs/2026-12-16-drop-projection-design.md):
-accept from the trial. Steps 1 and 2 are on `main`. The branch holds one work-in-progress commit; it is not finished,
-and the unit suite fails 22 tests across 8 files (fleet log: `onto do --task drop-step3-unit`).
+accept from the trial. It is built on `drop-step3` (`0337d94c` on top of the work-in-progress commit); the design's
+step 3 entry says what changed and what was decided. **Step 4 waits for Mike's go.**
 
-What the branch does:
-- `checkAccept` (`src/dnd/DragEngine/accept/check.ts`) runs the source and target checks on the tree before the drop
-  (`siteFor`), then `runTrial` of `applyDrop`, asking `config.accepts`, `acceptPolicy` and `strategy.canAccept` about
-  the tree the drop leaves (`admitsOutcome`, `itemsIn`). `accept/prospective.ts`, `floatPlacementFor` and
-  `liveCollapseProjection` are deleted.
-- `applyDrop(world, plan, { ready, admits })` asks `ready` before writing and `admits` after, throwing a sentinel to
-  roll back a refusal. A controlled parent's drop is tried, then handed to the host. `dropStack` and `dropSplit` now
-  throw what the store refuses. Keyboard moves (`move.ts`) use `checkReparentPolicy` (a trial) and `reparentChecks`.
-- `runTrial` nests on a savepoint inside an open operation (the gesture wraps its commit in `store.transact`), and
-  `TrialOutcome.touched` counts only the trial's writes. The engine's `drag.accepts` reuses its last answer while an
-  operation is open, since a collapse policy inside a trial would otherwise start another trial of the same drag.
-- `planDrop(world, draggingId, hover, { makers?, tear? })` names wrappers through `readWrapperId` during hover too;
-  `DropWorld.newSplitConfig` carries the split config.
-
-The failures:
-- Most of them pin the old contract that the onto-child stands in for a new wrapper in a policy's `items`. The
-  design changes that: the wrapper is in the list, with its real placement and state. Update the tests and the
-  `AcceptContext` doc comment in `types.ts`, and add a CHANGELOG line. "offers the %s wrapper's real floating slot to
-  admission" (`DragEngine.intent.test.ts`) becomes D223's scenario: `canAccept` also sees the wrapper's state entry.
-- "clears a drag when a strategy throws during move sampling": the trial turns a host's `canAccept` throw into a
-  refusal. Re-throw errors from `admits` after the trial.
-- "settles a dissolving destination with none control": `admitsOutcome` refuses when the target is gone after the
-  drop; before, only tear and cell drops were refused for that. Refuse only those.
-- "gives the arrival hook the destination cell": the arrival hook now runs in every hover trial too. Assert on the
-  commit's call.
-- "opens a shut group for the length of a drag it would take" (`src/react/collapse-policy.test.tsx`) and the two
-  collapse tests in `DragEngine.collapse.test.ts` and `live-admission`: not yet diagnosed; suspect the
-  `drag.accepts` reuse or the collapse answer inside `itemsIn`.
-- Still to write: D69's scenario (an unsplit survivor in a floating parent is admitted with the float size
-  `unsplitNode` gives it as `preferredSize`). Then run the full `onto test`, record step 3 in the design, and re-rule
-  D223 and D69 `fixed --in <commit>`.
+Open:
+- **Merge to `main`, on Mike's say.** The full `onto test` passed at `0337d94c` (lint, typecheck, vitest, Playwright
+  in Chromium), so fast-forwarding `main` onto the branch tip needs no second run.
+- D223 (`dnd_1`) and D69 (`core.containers`) are re-ruled `fixed --in 0337d94c`; their delves stay paused until it
+  is on `main`. Their scenarios are in `DragEngine.intent.test.ts` ("floating slot and its state") and
+  `DragEngine.live-admission.test.ts` ("unsplit survivor").
 
 ## Store transactions: merged into 3.0.0, unreleased (2026-12-16)
 
@@ -84,7 +59,7 @@ Decided while building, not in the plan:
 - Two leftovers that look removable: `includePotential` in `focus.ts` opens a `raise` pair when nothing raises (kept, to
   keep today's events), and the second `moveSlot` in `tear.ts`'s `replaceSlot`.
 
-**After transactions,** two more patterns from the same defect read, filed in `TODO.md`. The first is approved and part-built ([drop projection](superpowers/specs/2026-12-16-drop-projection-design.md), 2026-12-16): steps 1 (store trials, `src/store/trial.ts`, within budget) and 2 (`planDrop` / `applyDrop` in `src/dnd/DragEngine/commit/`) landed 2026-12-17; step 3, accept from the trial, is next. **3.0.0 is held until it lands** (Mike: "hold the release so everything goes out at once"). Ten queued fixes in the code it deletes were ruled `fixed` against the design, which pauses three areas' delves until the build re-rules them with its commit: previews, accept checks, focus
+**After transactions,** two more patterns from the same defect read, filed in `TODO.md`. The first is approved and part-built ([drop projection](superpowers/specs/2026-12-16-drop-projection-design.md), 2026-12-16): steps 1 (store trials, `src/store/trial.ts`, within budget) and 2 (`planDrop` / `applyDrop` in `src/dnd/DragEngine/commit/`) landed 2026-12-17; step 3, accept from the trial, is built on `drop-step3` (above). **3.0.0 is held until it lands** (Mike: "hold the release so everything goes out at once"). Ten queued fixes in the code it deletes were ruled `fixed` against the design, which pauses three areas' delves until the build re-rules them with its commit: previews, accept checks, focus
 succession and the commit each project a drop separately (about 18% of library defects by keyword; dry runs on the
 journal would answer it, if a `moveNode` benchmark allows), and nothing gives one answer to whether a pane is showing
 (about 9%).
