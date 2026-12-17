@@ -84,7 +84,9 @@ test.describe("seam bury overshoot: 'hide'", () => {
     await expect(pane(page, 'sidebar')).toHaveCount(1);
   });
 
-  test('the keyboard arms with arrows and hides with Enter', async ({ page }) => {
+  test('the keyboard hides and restores the pane without losing the resize seam', async ({
+    page,
+  }) => {
     await openStory(page, STORY);
     await seam(page, 'sidebar').focus();
     // 80px to the floor at 8px a press, then past the 24px threshold.
@@ -93,5 +95,9 @@ test.describe("seam bury overshoot: 'hide'", () => {
     await expect(page.locator('[data-bury-live]').first()).toContainText('will hide');
     await page.keyboard.press('Enter');
     await expect(hidden(page)).toHaveText('hide-sidebar');
+
+    await page.getByTestId('sj-show-hide-sidebar').press('Enter');
+    await expect(pane(page, 'sidebar')).toBeVisible();
+    await expect(seam(page, 'sidebar')).toBeFocused();
   });
 });
