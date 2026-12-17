@@ -247,6 +247,10 @@ export function trackPress(
     e.preventDefault();
   };
 
+  const suppressShadowMenu = (event: Event) => {
+    if (event instanceof targetWindow.MouseEvent) suppressHoldMenu(event);
+  };
+
   const onTouchStart = (event: TouchEvent) => {
     // Pointer IDs and Touch identifiers are separate. The touch at the
     // initiating press coordinates is the one that may claim its moves.
@@ -334,7 +338,7 @@ export function trackPress(
     targetWindow.removeEventListener('dragstart', suppressNativeDrag, true);
     shadow?.removeEventListener('dragstart', suppressNativeDrag, true);
     targetWindow.removeEventListener('contextmenu', suppressHoldMenu, true);
-    shadow?.removeEventListener('contextmenu', suppressHoldMenu, true);
+    shadow?.removeEventListener('contextmenu', suppressShadowMenu, true);
     targetWindow.removeEventListener('blur', onBlur);
     unbindEscape();
     releaseClaim?.();
@@ -460,7 +464,7 @@ export function trackPress(
     targetWindow.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
     // A long press is the browser's context menu gesture too.
     targetWindow.addEventListener('contextmenu', suppressHoldMenu, true);
-    shadow?.addEventListener('contextmenu', suppressHoldMenu, true);
+    shadow?.addEventListener('contextmenu', suppressShadowMenu, true);
   } else if (threshold <= 0) {
     if (begin(start.clientX, start.clientY))
       controller.updateHoverByPoint(start.clientX, start.clientY);

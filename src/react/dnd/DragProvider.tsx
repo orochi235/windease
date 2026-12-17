@@ -273,7 +273,7 @@ function useOverlayMount(target: Document | null, controller: DragController): H
             if (popover) {
               if (dialogs.some((dialog) => dialog.open)) raise();
             } else if (dialogs.length) {
-              fallback(dialogs.findLast(isModal));
+              fallback(dialogs.filter(isModal).at(-1));
             }
           })
         : null;
