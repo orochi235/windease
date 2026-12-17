@@ -858,6 +858,31 @@ describe('DragEngine — drop intent', () => {
   });
 });
 
+it.each([false, true])(
+  'revalidates a layered intent disappearing during release, same=%s',
+  (same) => {
+    const store = buildStore();
+    const engine = engineWith(store);
+    const destination = asNodeId('z');
+    const source = asNodeId('p');
+    const stack = { kind: 'stack', ontoId: asNodeId('a') } as const;
+    let topPresent = true;
+    engine.addDropTarget(destination, target(same ? stack : { kind: 'insert', index: 0 }));
+    engine.addDropTarget(destination, target(stack, { present: () => topPresent }));
+    engine.subscribe((state) => {
+      if (state?.cursor?.x === 60 && state.hover?.intent?.kind === 'stack') topPresent = false;
+    });
+
+    engine.tryBegin(source);
+    engine.updateHoverByPoint(40, 50);
+    expect(engine.state()?.hover).toMatchObject({ intent: stack, accepted: true });
+    engine.drop({ x: 60, y: 50 });
+
+    expect(topPresent).toBe(false);
+    expect(store.getParentTruth(source)?.id).toBe(same ? 's1' : 'other');
+  },
+);
+
 it('inherits geometry and resolver fields only from the layers present for the pointer', () => {
   let portal = false;
   const localIntent = { kind: 'insert', index: 1 } as const;

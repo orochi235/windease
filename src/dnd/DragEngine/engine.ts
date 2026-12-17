@@ -39,6 +39,7 @@ export class DragEngine {
   private readonly listeners = new Set<Listener>();
   private readonly dropTargets = new Map<NodeId, DropTarget>();
   private offeredTarget: DropTarget | undefined;
+  private offeredResolver: DropTarget['getDropIntent'] | DropTarget['getInsertionIndex'];
   private collapseCandidate: DropCandidate | undefined;
   private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
@@ -381,14 +382,17 @@ export class DragEngine {
     }
     if (hit) {
       const target = this.dropTargets.get(hit.id);
+      const resolver = target?.getDropIntent ?? target?.getInsertionIndex;
       const candidate = candidateFor(this.world, source, hit, target, cursor);
       if (current()) {
         this.offeredTarget = target;
+        this.offeredResolver = resolver;
         this.collapseCandidate = candidate;
         this.offer(candidate, cursor);
       }
     } else {
       this.offeredTarget = undefined;
+      this.offeredResolver = undefined;
       this.collapseCandidate = undefined;
       gesture.offer(null);
       this.setHover(null, cursor);
@@ -526,8 +530,9 @@ export class DragEngine {
     const gesture = this.gesture;
     const offered = this.offeredTarget;
     const cursor = this.lastSample;
+    const resolver = this.offeredResolver;
     const { insertOrder: _order, ...release } = hover;
-    const live = () => {
+    const sameRelease = () => {
       if (
         this.gesture !== gesture ||
         this.active === null ||
@@ -545,7 +550,24 @@ export class DragEngine {
       const { insertOrder: _latestOrder, ...candidate } = this.collapseCandidate;
       return sameCandidate(candidate, release);
     };
-    commitDrop(this.world, this.makers, this.active.draggingId, hover, live);
+    const source = this.active.draggingId;
+    const live = () => {
+      if (!sameRelease() || !offered) return false;
+      const currentResolver = offered.getDropIntent ?? offered.getInsertionIndex;
+      if (currentResolver === resolver) return true;
+      if (!cursor) return false;
+      // A lower layer can keep the merged target alive after the layer
+      // that offered this intent disappears. It must offer the same drop.
+      const { insertOrder: _currentOrder, ...current } = candidateFor(
+        this.world,
+        source,
+        { id: hover.targetId },
+        offered,
+        cursor,
+      );
+      return sameCandidate(current, release) && sameRelease();
+    };
+    commitDrop(this.world, this.makers, source, hover, live);
   }
 
   cancel(reason: DragCancelReason = 'outside'): void {
@@ -564,6 +586,7 @@ export class DragEngine {
     this.active = null;
     this.lastSample = null;
     this.offeredTarget = undefined;
+    this.offeredResolver = undefined;
     this.collapseCandidate = undefined;
     this.inFlight = null;
     this.gesture = null;

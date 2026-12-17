@@ -272,50 +272,60 @@ describe('DragProvider overlay', () => {
     },
   );
 
-  it('raises the manual drag popover again when a dialog opens', async () => {
-    const { store, source } = dragScene();
-    let controller!: ReturnType<typeof useDragController>;
-    const show = vi.fn();
-    const hide = vi.fn();
-    const previousShow = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover');
-    const previousHide = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidePopover');
-    Object.defineProperty(HTMLElement.prototype, 'showPopover', {
-      configurable: true,
-      value: show,
-    });
-    Object.defineProperty(HTMLElement.prototype, 'hidePopover', {
-      configurable: true,
-      value: hide,
-    });
-    try {
-      const { getByTestId } = render(
-        <Provider store={store}>
-          <DragProvider>
-            <ControllerHandle
-              onReady={(value) => {
-                controller = value;
-              }}
-            />
-            <dialog data-testid="editor" />
-          </DragProvider>
-        </Provider>,
-      );
-      act(() => {
-        expect(controller.tryBegin(source)).toBe(true);
+  it.each(['document', 'closed shadow'] as const)(
+    'raises the manual drag popover after a dialog opens in the %s',
+    async (surface) => {
+      const { store, source } = dragScene();
+      let controller!: ReturnType<typeof useDragController>;
+      const show = vi.fn();
+      const hide = vi.fn();
+      const shadowHost = document.body.appendChild(document.createElement('div'));
+      const shadow = shadowHost.attachShadow({ mode: 'closed' });
+      const dialog = shadow.appendChild(document.createElement('dialog'));
+      const grip = shadow.appendChild(document.createElement('button'));
+      const previousShow = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover');
+      const previousHide = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidePopover');
+      Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+        configurable: true,
+        value: show,
       });
-      expect(show).toHaveBeenCalledOnce();
-      getByTestId('editor').setAttribute('open', '');
-      await waitFor(() => expect(show).toHaveBeenCalledTimes(2));
-      expect(hide).toHaveBeenCalledOnce();
-      expect(show.mock.contexts[0]).toBe(show.mock.contexts[1]);
-      act(() => controller.cancel());
-    } finally {
-      if (previousShow) Object.defineProperty(HTMLElement.prototype, 'showPopover', previousShow);
-      else Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
-      if (previousHide) Object.defineProperty(HTMLElement.prototype, 'hidePopover', previousHide);
-      else Reflect.deleteProperty(HTMLElement.prototype, 'hidePopover');
-    }
-  });
+      Object.defineProperty(HTMLElement.prototype, 'hidePopover', {
+        configurable: true,
+        value: hide,
+      });
+      try {
+        const { getByTestId } = render(
+          <Provider store={store}>
+            <DragProvider>
+              <ControllerHandle
+                onReady={(value) => {
+                  controller = value;
+                }}
+              />
+              <dialog data-testid="editor" />
+            </DragProvider>
+          </Provider>,
+        );
+        act(() => {
+          const options = surface === 'closed shadow' ? { [pointerDragSource]: grip } : undefined;
+          expect(controller.tryBegin(source, options)).toBe(true);
+        });
+        expect(show).toHaveBeenCalledOnce();
+        const modal = surface === 'closed shadow' ? dialog : getByTestId('editor');
+        modal.setAttribute('open', '');
+        await waitFor(() => expect(show).toHaveBeenCalledTimes(2));
+        expect(hide).toHaveBeenCalledOnce();
+        expect(show.mock.contexts[0]).toBe(show.mock.contexts[1]);
+        act(() => controller.cancel());
+      } finally {
+        shadowHost.remove();
+        if (previousShow) Object.defineProperty(HTMLElement.prototype, 'showPopover', previousShow);
+        else Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
+        if (previousHide) Object.defineProperty(HTMLElement.prototype, 'hidePopover', previousHide);
+        else Reflect.deleteProperty(HTMLElement.prototype, 'hidePopover');
+      }
+    },
+  );
 
   it('renders the default overlay during drag with the node title', async () => {
     const store = new Store();
