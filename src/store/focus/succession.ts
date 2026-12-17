@@ -73,14 +73,15 @@ function succeedFocus(
     trace('store', `successor policy returned unusable ${chosen}, using built-in`);
     chosen = undefined;
   }
-  const candidate =
-    chosen === undefined
-      ? chooseSuccessor(store, departure.departing, departure.removeSlot, accepts)
-      : chosen;
+  const builtIn = () => chooseSuccessor(store, departure.departing, departure.removeSlot, accepts);
+  const candidate = chosen === undefined ? builtIn() : chosen;
   // A successor can raise itself and change the old pane's ordinal name.
   const departedName = announcementName(store, from);
   store.blurAll();
-  if (candidate !== null && usable(candidate)) focusNode(c, candidate, departure);
+  if (c.focusedId === null && chosen !== null) {
+    const successor = candidate !== null && usable(candidate) ? candidate : builtIn();
+    if (successor !== null && usable(successor)) focusNode(c, successor, departure);
+  }
   const to = c.focusedId;
   const refused = chosen === null && to === null;
   emitSuccessor(

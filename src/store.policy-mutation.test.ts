@@ -183,3 +183,34 @@ it('lets a policy’s own error through to whoever asked', () => {
   expect(store.focusedIdTruth).toBe(B);
   expect(logged).not.toHaveBeenCalled();
 });
+
+it.each(['accept', 'successor'] as const)(
+  'blocks public event emission inside a %s policy',
+  (policy) => {
+    const listener = vi.fn();
+    function emit(store: Store) {
+      expect(() => store.events.emit('node.metaChanged', { id: B, changes: {} })).toThrow(
+        expect.objectContaining({ code: 'policy-mutation' }),
+      );
+      return null;
+    }
+    const store: Store = build(
+      policy === 'successor' ? { successorPolicy: () => emit(store) } : {},
+    );
+    store.events.on('node.metaChanged', listener);
+    if (policy === 'successor') {
+      store.focusNode(A);
+      store.hideNode(A);
+      expect(store.focusedIdTruth).toBe(B);
+    } else {
+      const world = { store, getStrategy: (id: string) => REGISTRY.get(id) };
+      expect(
+        checkReparentPolicy(world, A, Y, 0, () => {
+          emit(store);
+          return false;
+        }),
+      ).toBe(true);
+    }
+    expect(listener).not.toHaveBeenCalled();
+  },
+);
