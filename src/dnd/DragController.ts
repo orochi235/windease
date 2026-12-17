@@ -432,8 +432,7 @@ export class DragController {
         if (
           style?.visibility === 'hidden' ||
           style?.visibility === 'collapse' ||
-          style?.display === 'none' ||
-          el.getClientRects?.().length === 0
+          style?.display === 'none'
         )
           return null;
         return el;

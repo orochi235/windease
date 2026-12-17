@@ -328,10 +328,16 @@ function copyPolicyData<T>(value: T, seen = new WeakMap<object, unknown>()): T {
   if (value instanceof Map) {
     const copy = new Map();
     seen.set(value, copy);
-    for (const [key, entry] of value) copy.set(key, copyPolicyData(entry, seen));
+    for (const [key, entry] of value)
+      copy.set(copyPolicyData(key, seen), copyPolicyData(entry, seen));
     return copy as T;
   }
-  if (value instanceof Set) return new Set(value) as T;
+  if (value instanceof Set) {
+    const copy = new Set();
+    seen.set(value, copy);
+    for (const entry of value) copy.add(copyPolicyData(entry, seen));
+    return copy as T;
+  }
   const prototype: object | null = Object.getPrototypeOf(value);
   const copy = Array.isArray(value)
     ? new Array(value.length)

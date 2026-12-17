@@ -442,6 +442,7 @@ describe('DragController', () => {
     controller.tryBegin(asNodeId('p'));
     controller.drop({ x: 100, y: 340 });
     expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+    frames.length = 0;
     controller.tryBegin(asNodeId('p'));
     controller.updateHoverByPoint(100, 280);
     frames.shift()?.();
