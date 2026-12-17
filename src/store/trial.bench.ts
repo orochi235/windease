@@ -2,13 +2,13 @@
  * Whether a drop trial fits the pointer's frame: the drop-projection design's budget is 1 ms at p95 for the
  * 500-node trial on the fleet's slowest node (docs/superpowers/specs/2026-12-16-drop-projection-design.md).
  *
- * Run as `npx vitest bench --run src/store/trial.bench.ts` through `onto do --kind bench --quiet --max-cores 1`.
+ * Run as `npx vitest bench --run --project 'node (bench)' src/store/trial.bench.ts` through `onto do --kind bench --quiet --max-cores 1`.
  * Every sample of every case goes to the JSON file it prints (TRIAL_BENCH_OUT, else the temp directory), so a
  * digest can be recomputed from the raw times.
  */
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'vitest';
 import { createNode } from '../constructors.js';
 import { asNodeId, type NodeId } from '../node.js';
@@ -68,6 +68,7 @@ test('a drop trial', () => {
   const plan = [50, 500].flatMap((size) => Object.keys(CASES).map((name) => ({ size, name })));
   const out =
     process.env.TRIAL_BENCH_OUT ?? join(tmpdir(), `windease-trial-bench-${Date.now()}.json`);
+  mkdirSync(dirname(out), { recursive: true });
   for (const [at, { size, name }] of plan.entries()) {
     const { store, groups } = build(size);
     const mid = Math.floor(groups / 2);
