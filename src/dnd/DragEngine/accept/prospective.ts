@@ -231,7 +231,7 @@ function projectedWrapItems(
         else inherited[key] = value;
       }
       const measured = floating?.size;
-      const baseHints = replacementSizingHints(target);
+      const baseHints = replacementSizingHints(store, target);
       const hints = measured ? { ...baseHints, preferredSize: measured } : baseHints;
       const natural =
         hints?.sizing && !measured && parentId !== undefined

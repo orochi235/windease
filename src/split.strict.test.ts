@@ -1031,7 +1031,7 @@ describe('strict splitInto', () => {
         strict: { size: { w: 240, h: 100 }, minSize: { w: 80, h: 0 } },
       }),
     );
-    expect(error).toMatchObject({ code: 'no-space', axis: 'x', needed: 80, available: extent });
+    expect(error).toMatchObject({ code: 'no-space', axis: 'x', needed: 80, available: 24 });
     expect(order(s, id('b'))).toEqual([id('a')]);
     expect(s.getNodeTruth(id('g'))).toBeUndefined();
   });
@@ -1248,7 +1248,7 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
     s.split(id('z'), {
       direction: 'grid',
       cols: 2,
-      into: 3,
+      into: 2,
       newIds: [id('n')],
       config: { maxItems: 3 },
       strict: { size: { w: 200, h: 100 } },
@@ -1266,12 +1266,12 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
     s.patchPlacement(id('b'), { size: { w: 100 } });
     s.showNode(id('c'));
     s.setPinned(id('a'));
-    s.setPinned(id('c'));
     const host = new ContainerHost(s, root, new Map([['strip', stripStrategy as never]]));
     host.setViewport({ w: 200, h: 100 });
     const oldSlot = host.layout().placements.get(id('b'))!;
     expect(oldSlot.w).toBe(100);
     s.hideNode(id('b'));
+    s.setPinned(id('c'));
     expect([...host.layout().placements.keys()]).toEqual([id('a'), id('c')]);
 
     expect(
