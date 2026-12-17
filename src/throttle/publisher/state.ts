@@ -1,7 +1,12 @@
 import type { Node, NodeId } from '../../node.js';
 import type { Clock, TimerHandle } from '../clock.js';
 import type { ThrottlePendingPayload, ThrottlePublishedPayload } from '../payloads.js';
-import { type MachineName, type ThrottlePolicy, validateThrottlePolicy } from '../policy.js';
+import {
+  type MachineName,
+  THROTTLE_MACHINES,
+  type ThrottlePolicy,
+  validateThrottlePolicy,
+} from '../policy.js';
 
 export interface DirtyEntry {
   id: NodeId;
@@ -85,6 +90,7 @@ export interface PublisherState {
   readonly batchEpisodeEvents: (enqueue: () => void) => void;
 
   readonly publishedNodes: Map<NodeId, Node> | null;
+  readonly publishedLifecycles: Map<NodeId, Node['lifecycle']> | null;
   publishedRootIds: readonly NodeId[];
   publishedFocusedId: NodeId | null;
 
@@ -112,10 +118,9 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
   if (policy) validateThrottlePolicy(policy);
 
   const passthrough = policy === undefined;
-  const dwells = Object.values(policy?.dwell ?? {}).filter(
-    (v): v is number => typeof v === 'number',
+  const largestDwell = Math.max(
+    ...THROTTLE_MACHINES.map((machine) => policy?.dwell?.[machine] ?? 0),
   );
-  const largestDwell = dwells.length > 0 ? Math.max(...dwells) : 0;
   const episodeEvents: (() => void)[] = [];
   let deliveringEpisodes = false;
   const ownBatch = (enqueue: () => void): void => {
@@ -151,11 +156,17 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     clock: deps.clock,
     readGlobals: deps.readGlobals,
     notify: deps.notify,
-    afterEvents: deps.afterEvents ?? ((notify) => notify()),
+    afterEvents:
+      deps.afterEvents ??
+      ((notify) => {
+        if (deliveringEpisodes) episodeEvents.push(notify);
+        else notify();
+      }),
     onPending: onPending && ((payload) => emitEpisode(() => onPending(payload))),
     onPublished: onPublished && ((payload) => emitEpisode(() => onPublished(payload))),
     batchEpisodeEvents,
     publishedNodes: passthrough ? null : new Map(),
+    publishedLifecycles: passthrough ? null : new Map(),
     publishedRootIds: [],
     publishedFocusedId: null,
     dirty: passthrough ? null : new Map(),

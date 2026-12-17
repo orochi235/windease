@@ -8,6 +8,11 @@ section below.
 
 ## Unreleased
 
+- Hydration and staggered publication preserve visible focus, root order, and
+  parent membership. Reentrant updates honor pending publication deadlines.
+- Tilted layouts preserve floating grab points and keep frozen grid tracks
+  spaced at each depth.
+
 - Drag hit testing respects viewport clipping and hidden content. Edge scrolling
   stops when it cannot advance and releases listeners on detached shadow roots.
 - Drop and tear admission see the projected placement, measurements, and

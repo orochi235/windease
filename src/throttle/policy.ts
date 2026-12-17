@@ -5,7 +5,8 @@ import type { SuccessorPolicy } from '../focus/successor.js';
 import type { Clock } from './clock.js';
 
 /** The FSM machines a node can carry; dwell is configured per machine. */
-export type MachineName = 'lifecycle' | 'transit' | 'focus';
+export const THROTTLE_MACHINES = ['lifecycle', 'transit', 'focus'] as const;
+export type MachineName = (typeof THROTTLE_MACHINES)[number];
 
 /**
  * How the store paces what it publishes to subscribers. Purely presentational:
@@ -67,7 +68,8 @@ export function validateThrottlePolicy(policy: ThrottlePolicy): void {
   }
 
   if (policy.dwell) {
-    for (const [machine, ms] of Object.entries(policy.dwell)) {
+    for (const machine of THROTTLE_MACHINES) {
+      const ms = policy.dwell[machine];
       if (ms === undefined) continue;
       if (!Number.isFinite(ms) || ms < 0) {
         reject(`dwell.${machine}`, ms, 'a finite number >= 0');

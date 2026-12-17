@@ -29,7 +29,13 @@ import { trace } from '../trace.js';
 import { mapChannelRects } from './channel-rects.js';
 import { type ConfigSpec, inheritSharedFlatFields } from './config-check.js';
 import { DESKTOP_RESIZE_PREFIX } from './desktop/config.js';
-import { FLOAT_FILL_TARGET, FLOATING_DRAG_PREFIX, isFloating } from './floating.js';
+import {
+  FLOAT_FILL_TARGET,
+  FLOATING_DRAG_PREFIX,
+  type FloatingState,
+  sizeOf as floatingSize,
+  isFloating,
+} from './floating.js';
 import {
   forwardInner,
   forwardPreview,
@@ -249,8 +255,8 @@ function mapResult(
             (trailing ? pane[axis] + pane[extent] - to[axis] - to[extent] : to[axis] - pane[axis]);
           continue;
         }
-        for (const group of sticky?.groups[axis] ?? []) {
-          if (group.trailing !== trailing || group.start > start) continue;
+        const group = stickyGroupAt(sticky?.groups[axis] ?? [], start, from, axis, trailing);
+        if (group) {
           const center = start - group.start + from[extent] / 2;
           next[axis] = group.mappedStart + center * group.scale - to[extent] / 2;
         }
@@ -392,7 +398,36 @@ interface StickyGroup {
   start: number;
   mappedStart: number;
   scale: number;
+  shift: number;
   trailing: boolean;
+  crossStart: number;
+  crossEnd: number;
+}
+
+/** The latest sticky track in the same cross-axis lane as a pane or seam. */
+function stickyGroupAt(
+  groups: readonly StickyGroup[],
+  start: number,
+  rect: Rect,
+  axis: 'x' | 'y',
+  trailing: boolean,
+): StickyGroup | undefined {
+  const cross = axis === 'x' ? 'y' : 'x';
+  const extent = cross === 'x' ? 'w' : 'h';
+  let best: StickyGroup | undefined;
+  let bestOverlap = 0;
+  for (const group of groups) {
+    if (group.trailing !== trailing || group.start > start || (best && group.start < best.start))
+      continue;
+    const overlap =
+      Math.min(rect[cross] + rect[extent], group.crossEnd) -
+      Math.max(rect[cross], group.crossStart);
+    if (overlap > 0 && (!best || group.start > best.start || overlap > bestOverlap)) {
+      best = group;
+      bestOverlap = overlap;
+    }
+  }
+  return best;
 }
 
 function mappedSticky(
@@ -404,6 +439,8 @@ function mappedSticky(
   const groups: Record<'x' | 'y', StickyGroup[]> = { x: [], y: [] };
   for (const axis of ['x', 'y'] as const) {
     const extent = axis === 'x' ? 'w' : 'h';
+    const cross = axis === 'x' ? 'y' : 'x';
+    const crossExtent = cross === 'x' ? 'w' : 'h';
     const edge = axis === 'x' ? 'trailingX' : 'trailingY';
     for (const trailing of [false, true]) {
       const byStart = new Map<number, string[]>();
@@ -415,30 +452,42 @@ function mappedSticky(
         ids.push(id);
         byStart.set(start, ids);
       }
-      const ordered = [...byStart].sort(([a], [b]) => a - b);
-      let shift = 0;
-      for (const [index, [start, ids]] of ordered.entries()) {
-        const mappedStart = start + shift;
-        for (const id of ids) insets.get(id)![axis] = mappedStart;
-        const nextStart = ordered[index + 1]?.[0];
-        let shortest = ids[0]!;
+      const edges = new Set<number>();
+      for (const ids of byStart.values()) {
         for (const id of ids) {
-          const width = before.get(id)![extent];
-          if (nextStart !== undefined && Math.abs(start + width - nextStart) < 1e-9) {
-            shortest = id;
-            break;
-          }
-          if (width < before.get(shortest)![extent]) shortest = id;
+          const rect = before.get(id)!;
+          edges.add(rect[cross]);
+          edges.add(rect[cross] + rect[crossExtent]);
         }
-        const oldExtent = before.get(shortest)![extent];
-        const newExtent = after.get(shortest)![extent];
-        groups[axis].push({
-          start,
-          mappedStart,
-          scale: frameScale(oldExtent, newExtent),
-          trailing,
+      }
+      const lanes = new Map([...edges].sort((a, b) => a - b).map((edge, index) => [edge, index]));
+      const previousByLane: (StickyGroup | undefined)[] = [];
+      for (const [start, ids] of [...byStart].sort(([a], [b]) => a - b)) {
+        const mapped = ids.map((id) => {
+          const rect = before.get(id)!;
+          const oldExtent = rect[extent];
+          const newExtent = after.get(id)![extent];
+          const lane = lanes.get(rect[cross])!;
+          const shift = previousByLane[lane]?.shift ?? 0;
+          const mappedStart = start + shift;
+          insets.get(id)![axis] = mappedStart;
+          return {
+            start,
+            mappedStart,
+            scale: frameScale(oldExtent, newExtent),
+            shift: shift + newExtent - oldExtent,
+            trailing,
+            crossStart: rect[cross],
+            crossEnd: rect[cross] + rect[crossExtent],
+          };
         });
-        shift += newExtent - oldExtent;
+        for (const group of mapped) {
+          groups[axis].push(group);
+          const end = lanes.get(group.crossEnd)!;
+          for (let lane = lanes.get(group.crossStart)!; lane < end; lane++) {
+            previousByLane[lane] = group;
+          }
+        }
       }
     }
   }
@@ -1070,6 +1119,56 @@ function invertPoint(
   return at;
 }
 
+/** Reverse a point on a floating rect using the size each pass received. */
+function invertFloatPoint(
+  passes: readonly Pass[],
+  point: Point,
+  args: PassArgs,
+  size: Size | undefined,
+  id: string,
+  ratio: Point = { x: 0, y: 0 },
+): Point {
+  const pointers = pointersFor(passes, args.pointer, args);
+  const passArgs = passes.map((_, i) => ({ ...args, pointer: pointers[i] }));
+  const reverse = (extents?: readonly Size[]) => {
+    let at = point;
+    for (let i = passes.length - 1; i >= 0; i--) {
+      const pass = passes[i] as Partial<TiltPass>;
+      const extent = extents?.[i] ?? size;
+      at =
+        extent && pass[INVERT_FLOAT_ORIGIN]
+          ? pass[INVERT_FLOAT_ORIGIN](
+              at,
+              { w: extent.w, h: extent.h * (1 - ratio.y) },
+              passArgs[i]!,
+            )
+          : (pass.invert?.(at, passArgs[i]!) ?? at);
+    }
+    return at;
+  };
+  let at = reverse();
+  let outer = passes.length - 1;
+  while (outer > 0 && !(INVERT_FLOAT_ORIGIN in passes[outer]!)) outer--;
+  if (!size || outer < 1) return at;
+  // The inner passes can change the depth the outer pass saw. Reproject the
+  // candidate between inversions until its intermediate extents settle.
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const frame = { x: at.x - size.w * ratio.x, y: at.y - size.h * ratio.y, z: 0, ...size };
+    let result: LayoutResult<string> = { placements: new Map([[id, frame]]), affordances: [] };
+    const extents: Size[] = [size];
+    for (let i = 0; i < outer; i++) {
+      result = passes[i]!.apply(result, passArgs[i]!);
+      const next = result.placements.get(id);
+      if (!next) return at;
+      extents.push(next);
+    }
+    const next = reverse(extents);
+    if (Math.hypot(next.x - at.x, next.y - at.y) < 1e-7) return next;
+    at = next;
+  }
+  return at;
+}
+
 /**
  * A `LayoutEvent` with its screen-space coordinates carried back into table
  * space. `point` is inverted directly; a delta is inverted as the difference
@@ -1563,15 +1662,8 @@ export function warp<TState, TMeta = unknown>(
           options: input.options,
         };
         const item = input.incumbent ?? input.incoming;
-        const size = input.size ?? (item && itemSize(item));
-        let at = input.at;
-        for (let i = passes.length - 1; i >= 0; i--) {
-          const pass = passes[i] as Partial<TiltPass> | undefined;
-          at =
-            size && pass?.[INVERT_FLOAT_ORIGIN]
-              ? pass[INVERT_FLOAT_ORIGIN](at, size, args)
-              : (pass?.invert?.(at, args) ?? at);
-        }
+        const size = input.size ?? (item && itemSize(item)) ?? undefined;
+        const at = invertFloatPoint(passes, input.at, args, size, input.id);
         return float.place({ ...input, at });
       },
     };
@@ -1693,6 +1785,40 @@ export function warp<TState, TMeta = unknown>(
               }
             }
             const payload = { ...flat.payload, [FLOAT_FILL_TARGET]: target?.id ?? null };
+            const childId = mapped.original.childId;
+            const fill =
+              childId === undefined
+                ? undefined
+                : (state as Partial<FloatingState> | undefined)?.at?.[childId]?.fill;
+            if (
+              !target &&
+              options.snap === 'fill' &&
+              fill !== undefined &&
+              passes.some((pass) => INVERT_FLOAT_ORIGIN in pass)
+            ) {
+              const item = items.find(({ id }) => id === childId);
+              const frame = mapped.panes?.at(-1);
+              const previous = e.payload.point;
+              const ratio =
+                e.payload.grabRatio ??
+                (frame && previous && frame.w > 0 && frame.h > 0
+                  ? {
+                      x: (previous.x - (e.payload.dx ?? 0) - frame.x) / frame.w,
+                      y: (previous.y - (e.payload.dy ?? 0) - frame.y) / frame.h,
+                    }
+                  : undefined);
+              if (item && ratio) {
+                payload.grabRatio = ratio;
+                payload.rawPoint = invertFloatPoint(
+                  passes,
+                  point,
+                  input,
+                  floatingSize(item),
+                  item.id,
+                  ratio,
+                );
+              }
+            }
             return { ...flat, payload };
           }
           return correctStripResize(e, flat, input, affordance, mapped);

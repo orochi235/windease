@@ -1,8 +1,9 @@
+import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { cancelScheduled, flush, notify, publishGroup } from './flush.js';
 import { emitPending, publishedRecord } from './gate.js';
 import { linkedEntries } from './globals.js';
-import { nodesOf, type PublisherState } from './state.js';
+import { type DirtyEntry, nodesOf, type PublisherState } from './state.js';
 
 /** Publish everything pending right now, bypassing every gate. */
 export function flushNow(s: PublisherState): void {
@@ -49,9 +50,11 @@ export function reset(s: PublisherState): void {
   s.globalsDirty = false;
   if (s.publishedNodes) {
     s.publishedNodes.clear();
+    s.publishedLifecycles?.clear();
     s.registrationOrder?.clear();
     for (const [id, node] of s.truth) {
       s.publishedNodes.set(id, publishedRecord(node));
+      s.publishedLifecycles?.set(id, node.lifecycle);
       s.registrationOrder?.set(id, s.nextRegistration++);
     }
     const g = s.readGlobals();
@@ -63,18 +66,19 @@ export function reset(s: PublisherState): void {
   const published = s.publishedNodes;
   if (dirty && published) {
     const snapshot = new Map(dirty);
-    // Keep registrations made by observers on their ordinary notify window.
-    // Existing records changed by those observers can be linked to the drain.
+    const registrations = new Map(s.registrationOrder ?? []);
+    const canDrain = (key: NodeId, member: DirtyEntry) => {
+      const live = s.truth.get(key);
+      return live
+        ? registrations.get(key) === s.registrationOrder?.get(key) && published.has(key)
+        : snapshot.get(key) === member || published.has(key);
+    };
     for (const [id, entry] of snapshot) {
       while (dirty.get(id) === entry) {
-        const group = linkedEntries(
-          s,
-          id,
-          entry,
-          dirty,
-          true,
-          (key, member) => snapshot.get(key) === member || published.has(key),
-        );
+        const group = linkedEntries(s, id, entry, dirty, true);
+        // An observer's new registration stays on the ordinary notify window,
+        // along with any move or focus handoff that needs that record.
+        if (group.some(([key, member]) => !canDrain(key, member))) break;
         const unannounced = group.find(([, member]) => !member.pendingAnnounced);
         if (unannounced) emitPending(s, unannounced[1]);
         else {
@@ -83,6 +87,10 @@ export function reset(s: PublisherState): void {
         }
       }
     }
+  }
+  if (!dirty?.size && !s.globalsDirty) {
+    cancelScheduled(s);
+    s.notifyAt = undefined;
   }
 
   trace('throttle', `reset: published resynced to truth (${nodesOf(s).size} node(s))`);
