@@ -46,7 +46,7 @@ Decided while building, not in the plan:
 - Two leftovers that look removable: `includePotential` in `focus.ts` opens a `raise` pair when nothing raises (kept, to
   keep today's events), and the second `moveSlot` in `tear.ts`'s `replaceSlot`.
 
-**After transactions,** two more patterns from the same defect read, neither designed: previews, accept checks, focus
+**After transactions,** two more patterns from the same defect read, filed in `TODO.md`. The first is designed, not built ([drop projection](superpowers/specs/2026-12-16-drop-projection-design.md), 2026-12-16), and waits on Mike's answers to its three questions: previews, accept checks, focus
 succession and the commit each project a drop separately (about 18% of library defects by keyword; dry runs on the
 journal would answer it, if a `moveNode` benchmark allows), and nothing gives one answer to whether a pane is showing
 (about 9%).
