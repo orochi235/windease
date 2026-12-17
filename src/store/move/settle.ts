@@ -203,15 +203,14 @@ export function fallback(
       : active !== id
   )
     return;
+  const children = container.childOrder.flatMap((cid) => {
+    const child = c.nodes.get(cid);
+    return child?.lifecycle.state === 'visible' ? [child] : [];
+  });
+  const members = stack?.members(children);
+  const departing = new Set(c.focusDepartures.map(({ departing }) => departing));
   const visible = new Set(
-    container.childOrder.filter((cid) => {
-      const child = c.nodes.get(cid);
-      return (
-        !c.focusDepartures.some(({ departing }) => departing === cid) &&
-        child?.lifecycle.state === 'visible' &&
-        (!stack || stack.includes(child))
-      );
-    }),
+    children.flatMap(({ id }) => (!departing.has(id) && (!members || members.has(id)) ? [id] : [])),
   );
   const beforeActive = stack
     ? effectiveStackActive(config, siblings, (sibling) => sibling === id || visible.has(sibling))

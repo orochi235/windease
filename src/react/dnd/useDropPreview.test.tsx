@@ -6,7 +6,12 @@ import { asNodeId, createNode, type NodeId, Store, stripStrategy } from '../../i
 import { coreOf } from '../../store/core.js';
 import { Provider } from '../Provider.js';
 import { DragContext } from './DragProvider.js';
-import { type DropPreviewState, previewInLayout, useDropPreview } from './useDropPreview.js';
+import {
+  type DropPreviewState,
+  previewInLayout,
+  type SplitPreviewMode,
+  useDropPreview,
+} from './useDropPreview.js';
 
 afterEach(() => {
   cleanup();
@@ -28,15 +33,23 @@ function element(w: number, h: number): Element {
   return el;
 }
 
-function Probe({ id, seen }: { id: NodeId; seen: Map<NodeId, DropPreviewState> }) {
-  seen.set(id, useDropPreview(id, 'layout'));
+function Probe({
+  id,
+  seen,
+  mode = 'layout',
+}: {
+  id: NodeId;
+  seen: Map<NodeId, DropPreviewState>;
+  mode?: SplitPreviewMode;
+}) {
+  seen.set(id, useDropPreview(id, mode));
   return null;
 }
 
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
 /** `h` › `m` › `t` › [`a`, `b`], with `p` dragged from `o` and `h` resolving a split onto `a`. */
-async function nestedSplit() {
+async function nestedSplit(mode: SplitPreviewMode = 'layout', hovered = H) {
   const store = new Store();
   const container = (id: NodeId, parentId?: NodeId) => {
     store.registerNode(
@@ -60,7 +73,7 @@ async function nestedSplit() {
   pane(B, T);
   pane(P, O);
   const controller = new DragController(store, () => stripStrategy as never);
-  controller.registerDropTarget(H, element(400, 100), {
+  controller.registerDropTarget(hovered, element(400, 100), {
     splits: true,
     getDropIntent: () => ({ kind: 'split', ontoId: A, edge: 'start', axis: 'x' }),
   });
@@ -69,7 +82,7 @@ async function nestedSplit() {
     <Provider store={store}>
       <DragContext.Provider value={controller}>
         {[H, M, T, O].map((id) => (
-          <Probe key={id} id={id} seen={seen} />
+          <Probe key={id} id={id} seen={seen} mode={id === T ? mode : 'layout'} />
         ))}
       </DragContext.Provider>
     </Provider>,
@@ -91,6 +104,29 @@ it('hands the trial to every host from a nested split target up to the hovered o
   expect(seen.get(M)).toMatchObject({ sourceId: undefined, drawSplit: null });
   expect(seen.get(O)?.preview).toBeUndefined();
 });
+
+it('draws an element split preview in the nested pane’s own host', async () => {
+  const { seen } = await nestedSplit('element');
+  expect(seen.get(T)).toMatchObject({
+    sourceId: P,
+    drawSplit: { ontoId: A },
+    laidOut: false,
+    preview: undefined,
+  });
+});
+
+it.each(['layout', 'element'] as const)(
+  'removes a %s split shade after a stationary trial refuses',
+  async (mode) => {
+    const { store, controller, seen } = await nestedSplit(mode, T);
+    expect(seen.get(T)?.drawSplit).toMatchObject({ ontoId: A });
+    await act(async () => store.setLock(A, { move: true }));
+    await settle();
+    expect(seen.get(T)).toMatchObject({ drawSplit: null, preview: undefined, laidOut: false });
+    act(() => controller.drop());
+    expect(store.getParentTruth(P)?.id).toBe(O);
+  },
+);
 
 it('hands a fresh trial once the store moves under a still pointer', async () => {
   const { store, seen, pane } = await nestedSplit();
