@@ -226,7 +226,10 @@ describe('lock — useDragHandle', () => {
     return {
       currentTarget: target,
       target,
+      nativeEvent: { composedPath: () => [target] },
       pointerId: 1,
+      pointerType: 'mouse',
+      button: 0,
       clientX: 0,
       clientY: 0,
     } as unknown as Parameters<ReturnType<typeof useDragHandle>['onPointerDown']>[0];
