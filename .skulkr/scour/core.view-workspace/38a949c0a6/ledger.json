@@ -449,6 +449,17 @@
    "at": "2026-12-16T20:43:47.513Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 41,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/41-codex.md",
+   "costUsd": 0.45044490000000004,
+   "minutes": 2.1950333333333334,
+   "at": "2026-12-17T04:43:03.666Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -1375,7 +1386,8 @@
     37,
     38,
     39,
-    40
+    40,
+    41
    ],
    "sources": {
     "codex": [
@@ -1411,7 +1423,8 @@
      37,
      38,
      39,
-     40
+     40,
+     41
     ]
    },
    "fix": [
@@ -2154,7 +2167,8 @@
     33,
     34,
     38,
-    39
+    39,
+    41
    ],
    "sources": {
     "codex": [
@@ -2169,7 +2183,8 @@
      33,
      34,
      38,
-     39
+     39,
+     41
     ]
    },
    "fix": [
@@ -2395,7 +2410,8 @@
     37,
     38,
     39,
-    40
+    40,
+    41
    ],
    "sources": {
     "codex": [
@@ -2415,7 +2431,8 @@
      37,
      38,
      39,
-     40
+     40,
+     41
     ]
    },
    "fix": [
@@ -3220,12 +3237,79 @@
      40
     ]
    }
+  },
+  {
+   "id": "D111",
+   "claim": "A seam handle vanishes when its two visible clip rects meet exactly at the shared edge",
+   "where": "src/workspace.ts:406 (workspaceAffordanceClip)",
+   "severity": "medium",
+   "scenario": "Put two 200px roots edge to edge in adjacent overflow-hidden frames, each exposing its entire root. Their clips meet at x=200 → the zero-gap branch returns a zero-width intersection, so the 4px resize handle disappears. Both facing edges are exposed and the handle should straddle them.",
+   "fix": [
+    "src/workspace.test.ts"
+   ],
+   "size": "line",
+   "cause": "the clip bridge excludes touching nonzero panes",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Rendered sidebar sizes can together use up a shared center pane's minimum",
+   "where": "src/workspace.ts:631 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "Measure three horizontal roots at widths 200/400/200, with each outer root sized by its seam and a 200px minimum on the flexible center. Apply saved widths of 350 to both sidebars before remeasurement → arrange returns both at 350 because each independently sees 200px of spare center space. The two writes have only 200px of spare space between them, so the center gets 100px if the host lets it take the remainder.",
+   "fix": [
+    "src/workspace.test.ts"
+   ],
+   "size": "design",
+   "cause": "arrangement clamps sidebars against independent pair budgets",
+   "confidence": "sure",
+   "recurs": "D106",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "Capturing store state throws on valid runtime metadata",
+   "where": "src/test-utils/store-state.ts:27 (captureStoreState)",
+   "severity": "low",
+   "scenario": "Use `store.setMeta(id, { onOpen: () => openEditor(id) })` in an in-memory store and capture its state before a rollback assertion → capture calls `serialize`, whose structured clone throws on the callback. The store API accepts arbitrary metadata for runtime use, and the comparison helper should capture it without requiring that the store be persistable.",
+   "fix": [
+    "src/test-utils/store-state.test.ts"
+   ],
+   "size": "function",
+   "cause": "internal state comparison depends on snapshot serialization",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1450,
- "reviewAt": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+ "reviewAt": "20ccbabbefe5157369ccb54f9751e420abd84ccc",
  "fixMoves": [
   {
    "run": 14,
@@ -3323,6 +3407,13 @@
    "after": 31,
    "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "to": "f5df5b4d619c477878ece4c741ddde6a18170365",
+   "changed": true
+  },
+  {
+   "run": 276,
+   "after": 40,
+   "from": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+   "to": "d05e10a5686b31eb097f0f70e34bfa8f6b66237e",
    "changed": true
   }
  ],
@@ -3461,6 +3552,15 @@
    "from": "f5df5b4d619c477878ece4c741ddde6a18170365",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "changed": false
+  },
+  {
+   "id": "D93",
+   "run": null,
+   "verdict": "fixed",
+   "after": 41,
+   "from": "20ccbabbefe5157369ccb54f9751e420abd84ccc",
+   "to": "20ccbabbefe5157369ccb54f9751e420abd84ccc",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3482,6 +3582,12 @@
    "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "kept": 0.972,
    "gained": 1
+  },
+  {
+   "after": 40,
+   "from": "d05e10a5686b31eb097f0f70e34bfa8f6b66237e",
+   "to": "20ccbabbefe5157369ccb54f9751e420abd84ccc",
+   "kept": 1
   }
  ]
 }
