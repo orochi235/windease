@@ -34,20 +34,25 @@ export function composedContains(parent: Element, child: Element): boolean {
 const POSITIONED_CONTAINING_PROPERTIES = [
   'transform',
   'perspective',
-  'filter',
-  'backdrop-filter',
   'rotate',
   'scale',
   'translate',
 ] as const;
 
-export function establishesPositionedBlock(style: CSSStyleDeclaration): boolean {
+export function establishesPositionedBlock(el: Element, style: CSSStyleDeclaration): boolean {
+  if (style.display === 'contents') return false;
   const changed = style.willChange?.split(',').map((value) => value.trim()) ?? [];
+  const applies = (property: string) => {
+    const value = style.getPropertyValue?.(property);
+    return Boolean((value && value !== 'none') || changed.includes(property));
+  };
   return (
-    POSITIONED_CONTAINING_PROPERTIES.some((property) => {
-      const value = style.getPropertyValue?.(property);
-      return (value && value !== 'none') || changed.includes(property);
-    }) ||
+    (!isOrdinaryInline(el, style) &&
+      (POSITIONED_CONTAINING_PROPERTIES.some(applies) ||
+        style.transformStyle === 'preserve-3d' ||
+        changed.includes('transform-style'))) ||
+    applies('filter') ||
+    applies('backdrop-filter') ||
     /\b(?:layout|paint|strict|content)\b/.test(style.contain ?? '') ||
     changed.includes('contain') ||
     style.contentVisibility === 'auto' ||
@@ -65,6 +70,18 @@ export function isOrdinaryInline(el: Element, style: CSSStyleDeclaration): boole
   );
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svgBounds(el: Element): DOMRect | undefined {
+  if (el.namespaceURI !== SVG_NS) return undefined;
+  try {
+    return (el as SVGGraphicsElement).getBBox?.();
+  } catch {
+    // Some engines cannot measure SVG graphics outside the rendered tree.
+    return undefined;
+  }
+}
+
 /** The untransformed border box at CSS precision where the DOM exposes it. */
 export function borderBoxSize(box: Element): { w: number; h: number } {
   const html = box as HTMLElement;
@@ -73,17 +90,12 @@ export function borderBoxSize(box: Element): { w: number; h: number } {
   const style = box.ownerDocument?.defaultView?.getComputedStyle(box);
   if (!style || isOrdinaryInline(box, style)) return { w, h };
   if (
-    box.namespaceURI === 'http://www.w3.org/2000/svg' &&
+    box.namespaceURI === SVG_NS &&
     (!Number.isFinite(pixels(style.width)) || !Number.isFinite(pixels(style.height)))
   ) {
     // Groups and paths may report auto CSS dimensions and have no HTML offsets.
-    const graphics = box as SVGGraphicsElement;
-    try {
-      const bounds = graphics.getBBox?.();
-      if (bounds) ({ width: w, height: h } = bounds);
-    } catch {
-      // Some engines cannot measure SVG graphics outside the rendered tree.
-    }
+    const bounds = svgBounds(box);
+    if (bounds) ({ width: w, height: h } = bounds);
   }
   const length = (measure: string, fallback: number, sides: string[]): number => {
     const cssSize = pixels(measure);
@@ -119,19 +131,18 @@ function measuredScale(el: Element, matrix?: LinearTransform): AxisScale {
   // A headless binding may supply box metrics without a document view.
   const box = target as HTMLElement;
   const { w: ow, h: oh } = borderBoxSize(box);
-  if (!(ow > 0) && !(oh > 0)) return { x: 1, y: 1 };
-  if (
-    !(box.offsetWidth > 0) &&
-    !(box.offsetHeight > 0) &&
-    (Math.round(ow) !== 0 || Math.round(oh) !== 0)
-  ) {
-    // Computed widths can exist when there is no CSS layout box. Use them
-    // with zero offsets only if the dimensions really round to zero.
-    return { x: 1, y: 1 };
-  }
-  const r = box.getBoundingClientRect();
   const transform = matrix ?? linearTransform(box);
   const aligned = transform.b === 0 && transform.c === 0;
+  if (
+    (!(ow > 0) && !(oh > 0)) ||
+    (!(box.offsetWidth > 0) &&
+      !(box.offsetHeight > 0) &&
+      (Math.round(ow) !== 0 || Math.round(oh) !== 0))
+  ) {
+    // A collapsed box still inherits any available transform gain.
+    return aligned ? { x: transform.a || 1, y: transform.d || 1 } : { x: 1, y: 1 };
+  }
+  const r = box.getBoundingClientRect();
   const scale = (layout: number, screen: number, gain: number) =>
     layout > 0 && screen > 0
       ? ((aligned && gain < 0 ? -1 : 1) * screen) / layout
@@ -267,24 +278,38 @@ function linearTransform(el: Element): LinearTransform {
   return matrix;
 }
 
-/** A box's CSS transforms composed into viewport space. The rect supplies
- * its translation, including transform origins, scroll, and margins. */
-export function elementTransform(
-  el: Element,
-  rect = el.getBoundingClientRect(),
-): LinearTransform & { x: number; y: number } {
-  if (el.namespaceURI === 'http://www.w3.org/2000/svg') {
-    const native = (el as SVGGraphicsElement).getScreenCTM?.();
-    if (native) {
-      const { a, b, c, d, e: x, f: y } = native;
-      return { a, b, c, d, x, y };
-    }
-  }
+type ElementTransform = LinearTransform & { x: number; y: number };
+
+function svgTransform(el: Element): ElementTransform | undefined {
+  if (el.namespaceURI !== SVG_NS) return undefined;
+  const native = (el as SVGGraphicsElement).getScreenCTM?.();
+  if (!native) return undefined;
+  const { a, b, c, d, e, f } = native;
+  // A viewport uses its viewBox coordinates. A graphics target uses the
+  // origin of its own bounds in those coordinates.
+  const bounds = el.localName === 'svg' ? undefined : svgBounds(el);
+  const x = bounds?.x ?? 0;
+  const y = bounds?.y ?? 0;
+  return { a, b, c, d, x: e + a * x + c * y, y: f + b * x + d * y };
+}
+
+/** A box's transform from its layout coordinates into viewport space. */
+export function elementTransform(el: Element, rect = el.getBoundingClientRect()): ElementTransform {
+  return svgTransform(el) ?? cssBoxTransform(el, rect);
+}
+
+function cssBoxTransform(el: Element, rect: DOMRectReadOnly): ElementTransform {
   const matrix = linearTransform(el);
   if (matrix.b === 0 && matrix.c === 0 && matrix.a >= 0 && matrix.d >= 0) {
     // The axis-aligned path also accounts for CSS zoom and headless DOMs
     // whose computed style does not expose transform matrices.
-    const scale = measuredScale(el, matrix);
+    const size = el.namespaceURI === SVG_NS ? borderBoxSize(el) : undefined;
+    const scale = size
+      ? {
+          x: size.w > 0 && rect.width > 0 ? rect.width / size.w : matrix.a,
+          y: size.h > 0 && rect.height > 0 ? rect.height / size.h : matrix.d,
+        }
+      : measuredScale(el, matrix);
     return {
       a: matrix.a === 0 ? 0 : scale.x,
       b: 0,
@@ -332,7 +357,7 @@ export function clientInsets(el: Element): { x: number; y: number } {
   };
 }
 
-function inverseFrame({ a, b, c, d, x, y }: LinearTransform & { x: number; y: number }) {
+function inverseFrame({ a, b, c, d, x, y }: ElementTransform) {
   const determinant = a * d - b * c;
   if (
     determinant === 0 ||
@@ -354,7 +379,8 @@ export function layoutPointIn(
   el: Element,
 ): { x: number; y: number } {
   const r = el.getBoundingClientRect();
-  const frame = elementTransform(el, r);
+  const svg = svgTransform(el);
+  const frame = svg ?? cssBoxTransform(el, r);
   const inverse = inverseFrame(frame);
   let local: { x: number; y: number };
   if (inverse) {
@@ -365,6 +391,7 @@ export function layoutPointIn(
     const scale = elementScale(el);
     local = toLocalPoint(point, layoutOrigin(r, scale), scale);
   }
+  if (svg) return local;
   const inset = clientInsets(el);
   return { x: local.x - inset.x, y: local.y - inset.y };
 }
@@ -380,8 +407,13 @@ export function layoutContentPointIn(
 
 /** The untransformed content extent, excluding padding, borders and scrollbars. */
 export function contentBoxSize(el: Element): { w: number; h: number } {
-  if (!el.clientWidth && !el.clientHeight && !el.getClientRects().length) return { w: 0, h: 0 };
   const style = el.ownerDocument?.defaultView?.getComputedStyle(el);
+  if (style?.display === 'none' || (style && isOrdinaryInline(el, style))) return { w: 0, h: 0 };
+  if (el.localName !== 'svg') {
+    const bounds = svgBounds(el);
+    if (bounds) return { w: bounds.width, h: bounds.height };
+  }
+  if (!el.clientWidth && !el.clientHeight && !el.getClientRects().length) return { w: 0, h: 0 };
   const content = (client: number, declared: string, padding: string[], border: string[]) => {
     const pad = padding.reduce((sum, side) => sum + (pixels(side) || 0), 0);
     const size = pixels(declared);
@@ -441,9 +473,10 @@ export function observeFit(
 /** Reuse one layout-element measurement to map screen rectangles to its content. */
 export function contentRectMapper(el: Element) {
   const outer = el.getBoundingClientRect();
-  const frame = elementTransform(el, outer);
+  const svg = svgTransform(el);
+  const frame = svg ?? cssBoxTransform(el, outer);
   const inverse = inverseFrame(frame);
-  const inset = clientInsets(el);
+  const inset = svg ? { x: 0, y: 0 } : clientInsets(el);
   const offset = { x: (el.scrollLeft ?? 0) - inset.x, y: (el.scrollTop ?? 0) - inset.y };
   const mapRect = inverse
     ? (rect: DOMRectReadOnly) => {
@@ -481,8 +514,11 @@ export function contentRectMapper(el: Element) {
       // The outer bounds retain the center of the affine-transformed box.
       const dx = rect.x + rect.width / 2 - frame.x;
       const dy = rect.y + rect.height / 2 - frame.y;
-      const size = borderBoxSize(child);
-      const node = elementTransform(child, rect);
+      const viewport = child.namespaceURI === SVG_NS && child.localName === 'svg';
+      const native = viewport ? undefined : svgTransform(child);
+      const bounds = native ? svgBounds(child) : undefined;
+      const size = bounds ? { w: bounds.width, h: bounds.height } : borderBoxSize(child);
+      const node = bounds && native ? native : cssBoxTransform(child, rect);
       const { w, h } = transformedBounds(
         {
           a: inverse.a * node.a + inverse.c * node.b,

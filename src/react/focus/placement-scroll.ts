@@ -19,7 +19,7 @@ export function placementScroll(slot: Element, shell: Element, layoutScroller?: 
       seekingFixedBlock &&
       style?.display !== 'contents' &&
       style &&
-      establishesPositionedBlock(style)
+      establishesPositionedBlock(ancestor, style)
     ) {
       seekingFixedBlock = false;
     }

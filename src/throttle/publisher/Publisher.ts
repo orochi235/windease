@@ -54,6 +54,16 @@ export class Publisher {
     return pendingOf(this.state, id);
   }
 
+  /** @internal Include deletion episodes that no longer have truth records. */
+  pendingEntries(): [NodeId, PendingPublish][] {
+    const pending: [NodeId, PendingPublish][] = [];
+    for (const id of this.state.dirty?.keys() ?? []) {
+      const episode = this.getPending(id);
+      if (episode) pending.push([id, episode]);
+    }
+    return pending;
+  }
+
   // ===== Dirty marking =====
 
   /** Marks `id` for the next publish; see `mark.ts` for when the debounce restarts. */

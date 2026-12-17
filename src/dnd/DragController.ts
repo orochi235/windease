@@ -169,7 +169,7 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
     // A positioned pane can escape overflow clips below its containing block.
     if (
       (position === 'fixed' || position === 'absolute') &&
-      !establishesPositionedBlock(style) &&
+      !establishesPositionedBlock(parent, style) &&
       !(position === 'absolute' && style.position && style.position !== 'static')
     ) {
       continue;

@@ -57,6 +57,29 @@ const drag = (id: string, dx: number, dy = 0) =>
   ({ affordanceId: id, kind: 'drag', payload: { dx, dy } }) as const;
 
 describe('workspace seam visibility', () => {
+  it('keeps the handle over an exposed gap even when the nearby frame clips overlap', () => {
+    const workspace = input(build(), {
+      rects: new Map([
+        [SIDE, rect(0, 0, 100, 70)],
+        [MAIN, rect(120, 0, 100, 70)],
+      ]),
+      clips: new Map([
+        [SIDE, rect(0, 0, 130, 70)],
+        [MAIN, rect(120, 10, 100, 60)],
+      ]),
+    });
+    expect(arrangeWorkspace(workspace).affordances[0]?.rect).toEqual(rect(108, 10, 4, 60));
+  });
+
+  it('stops drawing a root whose registered lifecycle was destroyed', () => {
+    const store = build();
+    store.getNodeTruth(SIDE)?.lifecycle.send('destroy');
+    const layout = arrangeWorkspace(input(store, { zoom: SIDE }));
+    expect(layout.roots.get(SIDE)?.state).toBe('hidden');
+    expect(layout.roots.get(MAIN)?.state).toBe('placed');
+    expect(layout.affordances).toEqual([]);
+  });
+
   it('clips a visible seam but rejects a fully clipped drag and armed hide', () => {
     const store = build({ side: { minSize: { w: 200, h: 0 }, size: { w: 200 } } });
     const seam = { ...SIDE_SEAM, overshoot: 'hide' } as const;
@@ -328,6 +351,34 @@ describe('arrangeWorkspace — seams', () => {
 });
 
 describe('dispatchWorkspaceSeam', () => {
+  it('leaves one flexible center’s minimum available across two unmeasured sidebar writes', () => {
+    const store = build({ main: { minSize: { w: 200, h: 0 } } });
+    const workspace = input(store, {
+      seams: [SIDE_SEAM, { before: MAIN, after: DOCK, axis: 'x', sizes: 'after' }],
+      rects: new Map([
+        [SIDE, rect(0, 0, 200, 100)],
+        [MAIN, rect(200, 0, 400, 100)],
+        [DOCK, rect(600, 0, 200, 100)],
+      ]),
+    });
+    dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', 150));
+    dispatchWorkspaceSeam(workspace, drag('workspace-seam-main-dock', -150));
+    dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', 50));
+    expect(store.getNodeTruth(SIDE)?.hints?.size?.w).toBe(350);
+    expect(store.getNodeTruth(DOCK)?.hints?.size?.w).toBe(250);
+  });
+
+  it('honors a resize lock acquired during the dispatch guard', () => {
+    const store = build();
+    const written = new Set<NodeId>();
+    dispatchWorkspaceSeam(input(store), drag('workspace-seam-side-main', 30), written, () => {
+      store.setLock(MAIN, { resize: true });
+      return true;
+    });
+    expect(store.getNodeTruth(SIDE)?.hints?.size).toBeUndefined();
+    expect(written.size).toBe(0);
+  });
+
   it('honors a zero ceiling on the sized pane', () => {
     const store = build({ side: { maxSize: { w: 0, h: 0 } } });
     const workspace = input(store);
@@ -564,21 +615,39 @@ describe('arrangeWorkspace — hiding a root', () => {
     expect(canCommitWorkspaceReveal(workspace, dockSeam, SIDE)).toBe(true);
   });
 
-  it('can reopen or finish hiding a zero-width pane after remeasurement', () => {
-    const store = build({ side: { minSize: { w: 0, h: 0 }, size: { w: 0 } } });
-    const workspace = input(store, {
-      seams: [HIDE],
-      rects: new Map([
+  it.each([false, true])(
+    'can reopen a zero-width pane after remeasurement with clips=%s',
+    (withClips) => {
+      const store = build({ side: { minSize: { w: 0, h: 0 }, size: { w: 0 } } });
+      const rects = new Map([
         [SIDE, rect(0, 0, 0, 400)],
         [MAIN, rect(0, 0, 800, 400)],
-      ]),
-    });
+      ]);
+      const workspace = input(store, {
+        seams: [HIDE],
+        rects,
+        ...(withClips ? { clips: rects } : {}),
+      });
 
-    const handle = arrangeWorkspace(workspace).affordances[0]!;
-    expect(handle.id).toBe('workspace-seam-side-main');
-    expect(canCommitWorkspaceBury(workspace, handle.id, SIDE)).toBe(true);
-    dispatchWorkspaceSeam(workspace, drag(handle.id, 45));
-    expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 45 });
+      const handle = arrangeWorkspace(workspace).affordances[0]!;
+      expect(handle.id).toBe('workspace-seam-side-main');
+      expect(canCommitWorkspaceBury(workspace, handle.id, SIDE)).toBe(true);
+      dispatchWorkspaceSeam(workspace, drag(handle.id, 45));
+      expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 45 });
+    },
+  );
+
+  it('keeps an oversized reveal handle inside the anchor rail', () => {
+    const store = build();
+    store.hideNode(MAIN);
+    const layout = arrangeWorkspace(
+      input(store, {
+        seams: [HIDE],
+        rects: new Map([[SIDE, rect(25, 0, 12, 90)]]),
+        seamSize: 20,
+      }),
+    );
+    expect(layout.affordances[0]?.rect).toEqual(rect(25, 0, 12, 90));
   });
 
   it('rejects a stale reveal after its visible anchor goes into a hidden dwell', () => {
