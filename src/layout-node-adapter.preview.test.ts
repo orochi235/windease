@@ -166,7 +166,7 @@ describe('runStrategyForContainer — preview', () => {
       const first = mode === 'filtered' ? add('first', root) : undefined;
       add(group, root, { ...strip, autoPrune: true });
       const next = add('next', root);
-      add('extra', root);
+      const extra = add('extra', root);
       const source = add('source', group);
       if (!first) store.setPinned(next, 1);
       const result = runStrategyForContainer(
@@ -183,7 +183,7 @@ describe('runStrategyForContainer — preview', () => {
         mode === 'filtered' ? ({ id }) => id !== next : undefined,
       );
 
-      expect([...result.placements.keys()]).toEqual([first ?? next]);
+      expect([...result.placements.keys()]).toEqual([mode === 'filtered' ? extra : next]);
     },
   );
 

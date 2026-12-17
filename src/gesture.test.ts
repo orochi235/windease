@@ -88,7 +88,7 @@ describe('Gesture — arming', () => {
     g.begin();
 
     expect(g.offer('a')).toBe(false);
-    expect(onArm.mock.calls).toEqual([[null]]);
+    expect(onArm).not.toHaveBeenCalled();
   });
 
   it('honors cancellation by the undo wrapper before committing', () => {
