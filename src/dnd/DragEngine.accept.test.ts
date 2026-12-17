@@ -1109,7 +1109,7 @@ describe('DragEngine — wrap drops', () => {
 
   it.each([
     { accepts: false, verdict: true, accepted: false, consulted: false },
-    { accepts: undefined, verdict: true, accepted: false, consulted: true },
+    { accepts: undefined, verdict: true, accepted: true, consulted: true },
     { accepts: undefined, verdict: undefined, accepted: false, consulted: true },
   ])(
     'checks the nested hard rule before honoring the hovered verdict (%j)',
@@ -1199,7 +1199,7 @@ describe('DragEngine — wrap drops', () => {
     expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
   });
 
-  it('runs the destination strategy even when a redirecting hover policy accepts', () => {
+  it('lets the redirecting hover policy override the destination strategy', () => {
     const store = fullStore();
     const outer = asNodeId('z2');
     const inner = asNodeId('inner');
@@ -1231,8 +1231,9 @@ describe('DragEngine — wrap drops', () => {
     engine.tryBegin(asNodeId('p'));
     engine.drop({ x: 50, y: 50 });
 
-    expect(canAccept).toHaveBeenCalled();
-    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+    expect(canAccept).not.toHaveBeenCalled();
+    const wrapper = store.getParentTruth(asNodeId('p'));
+    expect(wrapper?.membership?.parentId).toBe(inner);
   });
 
   it('keeps the nested wrapper parent in the hovered policy’s projected children', () => {

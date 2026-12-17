@@ -94,8 +94,9 @@ export class DragEngine {
       readWrapperId: (kind) => {
         const reserved = this.wrapperIds.get(kind);
         if (reserved !== undefined && !store.getNodeTruth(reserved)) return reserved;
+        const gesture = this.gesture;
         const id = kind === 'stack' ? this.makers.makeStackId() : this.makers.makeSplitId();
-        this.wrapperIds.set(kind, id);
+        if (this.gesture === gesture) this.wrapperIds.set(kind, id);
         return id;
       },
       topmost: options.topmost,
@@ -295,7 +296,12 @@ export class DragEngine {
     this.readTearSize = readTearSize;
     this.gesture = gesture;
     this.unbindSource = this.store.events.on('node.unregistered', ({ id }) => {
-      if (id === sourceId && this.gesture === gesture) this.cancel('unregistered');
+      if (
+        id === sourceId &&
+        this.gesture === gesture &&
+        this.store.getNodeTruth(sourceId)?.lifecycle !== node?.lifecycle
+      )
+        this.cancel('unregistered');
     });
     this.lastSample = cursor ? { ...cursor } : null;
     this.active = {
@@ -410,34 +416,45 @@ export class DragEngine {
   /** Take one scroll step and report whether fresh geometry is needed. */
   private autoScroll(hit: NodeId | undefined, point: Point, current: () => boolean): boolean {
     if (this.autoScrolling) return false;
-    const first = hit ?? this.scrollTargetId;
-    this.scrollTargetId = undefined;
-    if (first === undefined || !dropBranchVisible(this.store, first)) return false;
-    for (
-      let id: NodeId | undefined = first;
-      id !== undefined && current();
-      id = this.store.getNodeTruth(id)?.membership?.parentId
-    ) {
-      const lifecycle = this.store.getNodeTruth(id)?.lifecycle.state;
-      const registered = this.dropTargets.get(id);
-      if (!lifecycle || lifecycle === 'hidden' || lifecycle === 'destroyed') continue;
-      const target = registered?.present?.() === false || this.shut(id) ? undefined : registered;
-      const step = scrollStepFor(target, point, hit === undefined);
-      if (!current()) return false;
-      if (this.scrollTargetId === undefined && (step || target?.scroll?.bounds()) && current()) {
-        this.scrollTargetId = id;
+    const previous = this.scrollTargetId;
+    const previousScroll =
+      previous === undefined ? undefined : this.dropTargets.get(previous)?.scroll;
+    const first = hit ?? previous;
+    let continued: NodeId | undefined;
+    try {
+      this.scrollTargetId = undefined;
+      if (first === undefined || !dropBranchVisible(this.store, first)) return false;
+      for (
+        let id: NodeId | undefined = first;
+        id !== undefined && current();
+        id = this.store.getNodeTruth(id)?.membership?.parentId
+      ) {
+        const lifecycle = this.store.getNodeTruth(id)?.lifecycle.state;
+        const registered = this.dropTargets.get(id);
+        if (!lifecycle || lifecycle === 'hidden' || lifecycle === 'destroyed') continue;
+        const target = registered?.present?.() === false || this.shut(id) ? undefined : registered;
+        const step = scrollStepFor(target, point, hit === undefined);
+        if (!current()) return false;
+        if (this.scrollTargetId === undefined && (step || target?.scroll?.bounds()) && current()) {
+          this.scrollTargetId = id;
+        }
+        if (!step || !current()) continue;
+        this.autoScrolling = true;
+        try {
+          if (step.scroll.by(step.dx, step.dy) === false) continue;
+          if (current()) {
+            continued = id;
+            this.scrollTargetId = id;
+          }
+          return true;
+        } finally {
+          this.autoScrolling = false;
+        }
       }
-      if (!step || !current()) continue;
-      this.autoScrolling = true;
-      try {
-        if (step.scroll.by(step.dx, step.dy) === false) continue;
-        if (current()) this.scrollTargetId = id;
-        return true;
-      } finally {
-        this.autoScrolling = false;
-      }
+      return false;
+    } finally {
+      if (previous !== continued) previousScroll?.reset?.();
     }
-    return false;
   }
 
   private checkAccept(drop: DropCandidate): boolean {
@@ -471,7 +488,7 @@ export class DragEngine {
       return;
     }
     if (!this.active || this.gesture !== gesture) return;
-    if (release && this.lastSample !== release) {
+    if (release && (this.lastSample?.x !== release.x || this.lastSample?.y !== release.y)) {
       this.cancel('rejected');
       return;
     }

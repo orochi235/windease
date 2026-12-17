@@ -57,7 +57,6 @@ export function commitDrop(
     const parent = store.getNodeTruth(ontoId)?.membership?.parentId;
     if (parent === undefined) return;
     const newStack = wraps(world, hover.intent);
-    const from = dockingFromFor(world, draggingId, parent, newStack);
     if (!newStack) {
       if (!admit()) {
         trace('dnd', 'drop refused at commit');
@@ -65,6 +64,7 @@ export function commitDrop(
       }
       try {
         assertStackKept(store, draggingId, ontoId, parent);
+        const from = dockingFromFor(world, draggingId, parent);
         const arrival: WrapperMoveOptions = { [STACK_ARRIVAL]: true };
         store.transact(
           () => {
@@ -80,6 +80,9 @@ export function commitDrop(
     }
     wrapperId = world.readWrapperId?.('stack') ?? makers.makeStackId();
     if (!admit()) return;
+    const destination = store.getNodeTruth(ontoId)?.membership?.parentId;
+    if (destination === undefined) return;
+    const from = dockingFromFor(world, draggingId, destination, wraps(world, hover.intent));
     dropStack(store, draggingId, ontoId, wrapperId, world.newStackConfig, from);
     return;
   }
@@ -97,7 +100,7 @@ export function commitDrop(
       id: wrapperId,
       wrapId: () => makers.makeStackId(),
       splitConfig: makers.splitConfig,
-      from: splitDockingFrom(world, draggingId, parent),
+      dockingFrom: () => splitDockingFrom(world, draggingId, parent),
       admit,
     });
     return;
@@ -107,15 +110,11 @@ export function commitDrop(
     const { cell } = hover.intent;
     const targetId = hover.targetId;
     try {
+      if (!admit()) return;
       if (store.getNodeTruth(draggingId)?.membership?.parentId === targetId) {
         store.patchPlacement(draggingId, { cell });
       } else {
-        if (!admit()) return;
-        if (
-          lookupControl(targetId) &&
-          commitControlled(store, lookupControl, draggingId, targetId, undefined, cell)
-        )
-          return;
+        if (commitControlled(store, lookupControl, draggingId, targetId, undefined, cell)) return;
         store.moveNode(draggingId, targetId, undefined, { arrivalPlacement: { cell } });
       }
       trace('dnd', `drop: ${draggingId} → ${targetId} cell ${cell.col},${cell.row}`);
@@ -132,13 +131,16 @@ export function commitDrop(
   try {
     if (controlled(initialSource)) {
       if (initialDock) return;
-      commitControlled(
-        store,
-        lookupControl,
-        draggingId,
-        target,
-        orderIndexFor(world, draggingId, target, hover.asked),
-      );
+      store.transact(() => {
+        if (!admit() || dockingFromFor(world, draggingId, target)) return;
+        commitControlled(
+          store,
+          lookupControl,
+          draggingId,
+          target,
+          orderIndexFor(world, draggingId, target, hover.asked),
+        );
+      }, 'controlledDrop');
       return;
     }
     if (!admit()) return;

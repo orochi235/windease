@@ -123,3 +123,20 @@ describe('DragEngine with a collapse policy', () => {
     expect(engine.state()?.hover?.targetId).toBe(SIDE);
   });
 });
+
+it('offers the active collapse drag when a neighboring tray affects capacity', () => {
+  const { engine } = scene(collapse({ dragTo: 80 }));
+  let seen: number | undefined;
+  engine.addDropTarget(ROOT, {
+    depth: () => 2,
+    bounds: () => MAIN_RECT,
+    acceptPolicy: ({ items }) => {
+      seen = items.find(({ id }) => id === SIDE)?.collapse?.extent;
+      return seen !== 80;
+    },
+  });
+  engine.tryBegin(DOC);
+  engine.updateHoverByPoint(200, 100);
+  expect(seen).toBe(80);
+  expect(engine.state()?.hover).toMatchObject({ targetId: ROOT, accepted: false });
+});

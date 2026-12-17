@@ -1,8 +1,14 @@
 import { insertionDissolvesTarget } from '../../../drop-departure.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
+import { strategyOptions } from '../../../same-config.js';
 import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
-import { dockPlacementFor, dockPreferredSize, floatPlacementFor } from '../../../tear.js';
+import {
+  dockPlacementFor,
+  dockPreferredSize,
+  type FloatInput,
+  floatPlacementFor,
+} from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
 import { controlsDeparture } from '../../controlledOrder.js';
@@ -27,6 +33,7 @@ export function checkAccept(
   world: DropWorld,
   draggingId: NodeId | undefined,
   drop: DropCandidate,
+  preparedTear?: FloatInput,
 ): boolean {
   const { intent, tear = false } = drop;
   const hoveredId = drop.targetId;
@@ -44,8 +51,7 @@ export function checkAccept(
     return false;
   }
   const specialized = tear || (intent !== undefined && intent.kind !== 'insert');
-  const sameParentCell = intent?.kind === 'cell' && parentId === targetId;
-  if (specialized && !sameParentCell && orderControls.has(parentId)) return false;
+  if (specialized && intent?.kind !== 'cell' && orderControls.has(parentId)) return false;
   if (intent?.kind === 'stack' || intent?.kind === 'split') {
     const parent = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
     if (parent === undefined || (parent !== hoveredId && !isWithin(world, parent, hoveredId))) {
@@ -89,7 +95,7 @@ export function checkAccept(
     traceReject(world.rejectTraces, targetId, `lock.accept`);
     return false;
   }
-  if (tear && (container.config as { accepts?: unknown } | undefined)?.accepts === false) {
+  if (tear && strategyOptions(container.config).accepts === false) {
     traceReject(world.rejectTraces, targetId, 'accepts: false');
     return false;
   }
@@ -109,7 +115,7 @@ export function checkAccept(
   try {
     if (tear) {
       const strategy = tearStrategyFor(world, draggingId, targetId);
-      const input = tearInputAt(world, draggingId, targetId, drop.cursor);
+      const input = preparedTear ?? tearInputAt(world, draggingId, targetId, drop.cursor);
       if (!strategy || !input) return false;
       const { patch, state } = floatPlacementFor(store, strategy, draggingId, targetId, input);
       projection = { patch, state, ...(input.size ? { preferredSize: input.size } : {}) };
@@ -141,7 +147,7 @@ export function checkAccept(
 
   const redirectedVerdict = hoveredContainer
     ? () => {
-        const options = (hoveredContainer.config ?? {}) as Record<string, unknown>;
+        const options = strategyOptions(hoveredContainer.config);
         let items: AcceptItem[] | undefined;
         const prospective = () =>
           (items ??= prospectiveItems(world, hoveredId, draggingId, drop, projection, targetId));
@@ -203,8 +209,11 @@ export function checkReparentPolicy(
 }
 
 function checkTargetPolicy(
-  world: Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf' | 'readWrapperId'> &
-    Partial<Pick<DropWorld, 'rejectTraces'>>,
+  world: Pick<
+    DropWorld,
+    'store' | 'getStrategy' | 'naturalSizeOf' | 'readWrapperId' | 'readCollapseDrag'
+  > &
+    Partial<Pick<DropWorld, 'rejectTraces' | 'newStackConfig'>>,
   draggingId: NodeId,
   targetId: NodeId,
   container: ContainerCap,
@@ -215,7 +224,7 @@ function checkTargetPolicy(
   redirectedVerdict?: () => boolean | undefined,
 ): boolean {
   const { store } = world;
-  const options = (container.config ?? {}) as Record<string, unknown>;
+  const options = strategyOptions(container.config);
   const structural = drop?.intent && wraps(world, drop.intent);
   // Build the prospective child list at most once, only when a policy needs it.
   let items: AcceptItem[] | undefined;
@@ -252,12 +261,13 @@ function checkTargetPolicy(
     traceReject(world.rejectTraces, targetId, 'acceptPolicy said no');
     return false;
   }
+  const override = hovered === true || verdict === true;
   const strategy =
     store.getNodeTruth(targetId)?.hints?.render === 'flow'
       ? undefined
       : world.getStrategy?.(container.strategyId);
   if (
-    verdict !== true &&
+    !override &&
     (!withinParent ||
       drop?.intent?.kind === 'cell' ||
       drop?.intent?.kind === 'stack' ||
@@ -283,7 +293,7 @@ function checkTargetPolicy(
       return false;
     }
   }
-  if (verdict === true && strategy?.canAccept) {
+  if (override && strategy?.canAccept) {
     trace('dnd', `checkAccept ${targetId}: acceptPolicy overrode ${strategy.name}.canAccept`);
   }
 
@@ -299,11 +309,51 @@ function policyVerdict(
   try {
     return askPolicy(
       store,
-      () => policy(context),
+      () => policy({ ...context, options: copyPolicyData(context.options) }),
       () => undefined,
     );
   } catch (err) {
     trace('dnd', `checkAccept ${targetId}: acceptPolicy threw, deferring: ${err}`);
     return undefined;
   }
+}
+
+/** Copy configuration data without stripping callbacks or changing opaque objects. */
+function copyPolicyData<T>(value: T, seen = new WeakMap<object, unknown>()): T {
+  if (value === null || typeof value !== 'object') return value;
+  const prior = seen.get(value);
+  if (prior !== undefined) return prior as T;
+  if (value instanceof Date) return new Date(value.getTime()) as T;
+  if (value instanceof RegExp) return new RegExp(value) as T;
+  if (value instanceof Map) {
+    const copy = new Map();
+    seen.set(value, copy);
+    for (const [key, entry] of value)
+      copy.set(copyPolicyData(key, seen), copyPolicyData(entry, seen));
+    return copy as T;
+  }
+  if (value instanceof Set) {
+    const copy = new Set();
+    seen.set(value, copy);
+    for (const entry of value) copy.add(copyPolicyData(entry, seen));
+    return copy as T;
+  }
+  const prototype: object | null = Object.getPrototypeOf(value);
+  const copy = Array.isArray(value)
+    ? new Array(value.length)
+    : prototype === Object.prototype || prototype === null
+      ? Object.create(prototype)
+      : undefined;
+  if (copy === undefined) return value;
+  seen.set(value, copy);
+  for (const key of Reflect.ownKeys(value)) {
+    if (!Object.prototype.propertyIsEnumerable.call(value, key)) continue;
+    Object.defineProperty(copy, key, {
+      value: copyPolicyData(Reflect.get(value, key), seen),
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+  }
+  return copy as T;
 }
