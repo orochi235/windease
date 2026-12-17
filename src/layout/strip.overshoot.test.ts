@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
-import { nodeToLayoutItem, runStrategyForContainer } from '../layout-node-adapter.js';
+import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { Affordance, HiddenItem, LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
+import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { captureSeam, commitBury, commitReveal } from './seam-bury.js';

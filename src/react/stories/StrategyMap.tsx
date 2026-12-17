@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { projectContainerChildren, runStrategyForContainer } from '../../layout-node-adapter.js';
+import { projectContainerChildren } from '../../layout-node-adapter.js';
 import { publishedTree } from '../../layout-tree.js';
 import type { Rect, Size } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
+import { runStrategyForContainer } from '../../run-strategy.js';
 import { strategyOptions } from '../../same-config.js';
 import type { Store } from '../../store/index.js';
 import { useStore } from '../Provider.js';

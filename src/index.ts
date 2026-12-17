@@ -223,7 +223,6 @@ export {
   getLayoutNodes,
   nodeToLayoutItem,
   nodeToLayoutNode,
-  runStrategyForContainer,
 } from './layout-node-adapter.js';
 export type {
   Affordance,
@@ -311,6 +310,7 @@ export {
   reconcilePinned,
   reconcilePlacement,
 } from './reconcile.js';
+export { runStrategyForContainer } from './run-strategy.js';
 export {
   deserialize,
   type GraftOptions,

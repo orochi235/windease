@@ -1,6 +1,6 @@
 import { type CollapseAnswer, type CollapseDrag, resolveCollapse } from './collapse.js';
 import type { DepartureReplacement } from './drop-departure.js';
-import { focusHost, layoutStrategyFor, noteHeadlessStrategy } from './focus/strategy-visibility.js';
+import { focusHost, layoutStrategyFor } from './focus/strategy-visibility.js';
 import { placementOf } from './layout/placement-of.js';
 import { type LayoutTree, publishedTree } from './layout-tree.js';
 import type {
@@ -15,7 +15,6 @@ import type {
   StrategyRegistry,
 } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
-import { strategyOptions } from './same-config.js';
 import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
 import { askPolicy } from './store/transaction.js';
@@ -257,58 +256,6 @@ export function projectLayoutChildren(
     items.push(layoutItemFor(tree, child, drag, natural, undefined, collapse));
   }
   return { items, hidden };
-}
-
-/**
- * Run a LayoutStrategy against the visible children of `parentId`.
- * Returns a LayoutResult keyed by NodeId. State is opaque to this helper;
- * callers manage it (typically via a per-container state slot).
- *
- * `natural` carries measured content extents keyed by child id, and reaches
- * only children that asked for them via `hints.sizing`. Supplying nothing is
- * the headless path and behaves as it did before content sizing existed.
- *
- * `drag` describes a drag in flight to the store's collapse policy, which the
- * store cannot know about by itself. A `preview` hands the strategy the
- * cursor over a store that already holds the drop; one whose dragged child is
- * not laid out here is ignored.
- */
-export function runStrategyForContainer<TState>(
-  store: Store,
-  parentId: NodeId,
-  viewport: Size,
-  strategy: LayoutStrategy<TState, string, unknown>,
-  state: TState,
-  preview?: LayoutPreview,
-  natural?: ReadonlyMap<string, Size>,
-  pointer?: { x: number; y: number },
-  drag?: CollapseDrag,
-  includeChild?: (node: Node) => boolean,
-): LayoutResult<NodeId, unknown> {
-  const tree = publishedTree(store);
-  const parent = tree.getNode(parentId);
-  const live = store.getNodeTruth(parentId);
-  if (parent?.container && live?.container?.strategyId === parent.container.strategyId) {
-    noteHeadlessStrategy(
-      store,
-      live,
-      strategy as LayoutStrategy<unknown, string, unknown>,
-      viewport,
-    );
-  }
-  return runStrategyWithOptions(
-    tree,
-    parentId,
-    viewport,
-    strategy,
-    state,
-    strategyOptions(parent?.container?.config),
-    preview,
-    natural,
-    pointer,
-    drag,
-    guardChildFilter(store, includeChild),
-  );
 }
 
 /**

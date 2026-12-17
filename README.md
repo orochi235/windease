@@ -2861,8 +2861,8 @@ tree it left.
 | `canAccept`'s `state` from before the drop | The state the drop leaves, including the wrapper's entry in a floating strategy |
 | A drop that unsplits its target being judged by that target | The hovered ancestor's policy is asked about the tree after the unsplit |
 | `land` running only when a drop commits | It also runs while a drop is tried during hover. Its store writes are taken back; keep it free of other effects |
-| A preview set by hand on `ContainerHost.setPreview`, `useContainerLayout`'s `preview`, or `runStrategyForContainer` showing the drop | Only a windease drag's preview shows the drop, laid out over the tree its trial left. One set by hand lays out the children as they are |
-| `runStrategyForContainer`'s split strategy argument | Removed. A split preview lays the new wrapper out with its own registered strategy |
+| A preview set by hand on `ContainerHost.setPreview`, `useContainerLayout`'s `preview`, or `runStrategyForContainer` projecting the drop over the store | It runs a trial of the drop it names and lays out the tree that leaves, as a drag's preview does. Accept policies are not asked; a drop the store refuses lays out the children as they are |
+| `runStrategyForContainer`'s split strategy argument | Removed. Pass a `registry` as its last argument; a split preview lays the new wrapper out with the strategy registered for it |
 | `CollapseInput.splitWith` in a split preview | Removed. `parentId` and `parent` describe the new wrapper the pane lands in |
 
 ### 3.0.0 — deprecated names removed

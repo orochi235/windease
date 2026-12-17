@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { DragEngine } from '../dnd/DragEngine/index.js';
-import { runStrategyForContainer } from '../layout-node-adapter.js';
 import type {
   LayoutEvent,
   LayoutItem,
@@ -25,6 +24,7 @@ import {
   PRESETS,
 } from '../nuts/overlap-scenarios/index.js';
 import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
+import { runStrategyForContainer } from '../run-strategy.js';
 import type { Store } from '../store/index.js';
 import { type FloatingState, floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid/index.js';

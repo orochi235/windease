@@ -47,7 +47,7 @@ export function wire(s: HostState): void {
   const previewParticipant = (id: string) => {
     if (!s.preview) return false;
     if (id === s.preview.insertId) return true;
-    const outcome = s.preview.outcome;
+    const outcome = s.preview.outcome ?? s.handOutcome;
     return (
       outcome !== undefined &&
       (outcome.touched.has(id as NodeId) ||
@@ -120,7 +120,7 @@ export function wire(s: HostState): void {
 
   const changed = (change: StoreChange) => {
     // Any write leaves a trial's outcome behind the store, wherever it lands.
-    if (s.preview?.outcome && change.name !== 'throttle.published') invalidate(s);
+    if (s.preview && change.name !== 'throttle.published') invalidate(s);
     switch (change.name) {
       case 'throttle.published': {
         // A truth event may have invalidated a layout that was read again while

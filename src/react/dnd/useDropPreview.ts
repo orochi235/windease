@@ -104,19 +104,21 @@ export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPr
   if (role === 'target' && !outcome) return NOTHING;
 
   return {
-    preview: previewLayout
-      ? {
-          screen: {
-            insertId: dragState.draggingId,
-            ...(hover.insertIndex !== undefined ? { insertIndex: hover.insertIndex } : {}),
-            ...(hover.insertOrder ? { insertOrder: hover.insertOrder } : {}),
-            cursor: dragState.cursor,
-            ...(hover.intent?.kind === 'cell' ? { cell: hover.intent.cell } : {}),
-            ...(laidOut && split ? { split } : {}),
-            ...(outcome ? { outcome } : {}),
-          },
-        }
-      : undefined,
+    // A preview with no outcome would be run as one set by hand, without the drag's accept policies.
+    preview:
+      previewLayout && outcome
+        ? {
+            screen: {
+              insertId: dragState.draggingId,
+              ...(hover.insertIndex !== undefined ? { insertIndex: hover.insertIndex } : {}),
+              ...(hover.insertOrder ? { insertOrder: hover.insertOrder } : {}),
+              cursor: dragState.cursor,
+              ...(hover.intent?.kind === 'cell' ? { cell: hover.intent.cell } : {}),
+              ...(laidOut && split ? { split } : {}),
+              outcome,
+            },
+          }
+        : undefined,
     sourceId: dragState.draggingId,
     drawSplit: mode === 'none' ? null : split,
     laidOut,

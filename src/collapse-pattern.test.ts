@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { stripStrategy } from './layout/strip/index.js';
-import { runStrategyForContainer } from './layout-node-adapter.js';
 import { asNodeId, type NodeId } from './node.js';
+import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
 
 /**

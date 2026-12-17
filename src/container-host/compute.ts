@@ -53,7 +53,8 @@ export function compute(s: HostState): ContainerLayout {
     };
   }
   const outcome = previewOutcomeOf(s);
-  if (outcome) return fromOutcome(s, outcome, viewport);
+  const previewed = outcome && fromOutcome(s, outcome, viewport);
+  if (previewed) return previewed;
   const options = hostOptions(s, strategy, container.config);
   const { items } = projectContainerChildren(
     publishedTree(s.store),
@@ -67,8 +68,15 @@ export function compute(s: HostState): ContainerLayout {
   return layoutOf(s, runStrategy(s, viewport, strategy, state, options), viewport, false);
 }
 
-/** The layout a drop's trial leaves this host, with the sample's cursor for its marker. */
-function fromOutcome(s: HostState, outcome: PreviewOutcome, viewport: Size): ContainerLayout {
+/**
+ * The layout a drop's trial leaves this host, with the sample's cursor for its
+ * marker. Undefined when the trial cannot be laid out whole.
+ */
+function fromOutcome(
+  s: HostState,
+  outcome: PreviewOutcome,
+  viewport: Size,
+): ContainerLayout | undefined {
   const { insertId, cursor } = s.preview!;
   trace('layout', `preview: ${s.parentId} from the outcome of ${insertId} → ${outcome.targetId}`);
   const result = previewLayout(s.store, outcome, {
@@ -82,6 +90,7 @@ function fromOutcome(s: HostState, outcome: PreviewOutcome, viewport: Size): Con
     ...(s.drag ? { drag: s.drag } : {}),
     ...(s.pointer ? { pointer: s.pointer } : {}),
   });
+  if (!result) return undefined;
   // A strategy handed no preview has no verdict; the drop shows here when the source is drawn.
   const shown = result.isPreview ?? result.placements.has(insertId as NodeId);
   return layoutOf(s, result, viewport, shown);

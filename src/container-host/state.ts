@@ -1,4 +1,6 @@
 import { type CollapseDrag, resolveLiveCollapse } from '../collapse.js';
+import { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
+import { tryHandPreview } from '../dnd/hand-preview.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import {
   type CollapseOf,
@@ -17,11 +19,11 @@ import type {
 } from '../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
-import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
 import { containerStateFor } from '../tear.js';
 import { trace } from '../trace.js';
 import { IDENTITY_VIEW, type View } from '../view.js';
+import { usableOutcomeFor } from './outcome-preview.js';
 import type { ContainerLayout, PlacementCommit } from './types.js';
 
 export const NO_SCROLL = Object.freeze({ x: 0, y: 0 });
@@ -49,6 +51,10 @@ export interface HostState {
     | { strategy: LayoutStrategy<unknown>; config: unknown; options: Record<string, unknown> }
     | undefined;
   preview: LayoutPreview | null;
+  /** Trials of a hand-set preview's drop, made on first use. */
+  handTrials: DropTrials | undefined;
+  /** The last trial of a hand-set preview, for reads that must not run one. */
+  handOutcome: PreviewOutcome | undefined;
   pointer: { x: number; y: number } | null;
   drag: CollapseDrag | null;
   collapsed: string;
@@ -85,6 +91,8 @@ export function createHostState(
     view: IDENTITY_VIEW,
     checkedConfig: undefined,
     preview: null,
+    handTrials: undefined,
+    handOutcome: undefined,
     pointer: null,
     drag: null,
     collapsed: '',
@@ -184,38 +192,22 @@ export function hostOptions(
 }
 
 /**
- * The trial this host lays its preview out from: on the drop's destination
- * side, its container is the target, the hovered container, or one between.
- * The host lays out as it is for an outcome the store has moved past, one
- * that dissolves its container, and a drop that creates a container with no
- * registered strategy to lay its children out with.
+ * The trial behind this host's preview: the drag's, or for a preview set by
+ * hand, which names a drop but carries no trial, one this host runs itself.
  */
+export function previewTrialOf(s: HostState): PreviewOutcome | undefined {
+  const { preview } = s;
+  if (!preview) return undefined;
+  if (preview.outcome) return preview.outcome;
+  s.handTrials ??= new DropTrials(s.store);
+  s.handOutcome = tryHandPreview(s.store, s.parentId, preview, s.registry, s.handTrials);
+  return s.handOutcome;
+}
+
+/** The trial this host lays its preview out from, when it can. See {@link usableOutcomeFor}. */
 export function previewOutcomeOf(s: HostState): PreviewOutcome | undefined {
-  const outcome = s.preview?.outcome;
-  if (!outcome) return undefined;
-  const { targetId, hoveredId, reader, version } = outcome;
-  if (version !== coreOf(s.store).version) {
-    trace('layout', `preview: ${s.parentId} unchanged, outcome of version ${version} is stale`);
-    return undefined;
-  }
-  if (!reader.getNode(s.parentId)?.container) {
-    trace('layout', `preview: ${s.parentId} unchanged, the drop dissolves it`);
-    return undefined;
-  }
-  if (s.parentId !== targetId && s.parentId !== hoveredId) {
-    // Root first, ending at the target.
-    const path = reader.getAncestors(targetId);
-    const top = path.findIndex((node) => node.id === hoveredId);
-    if (top < 0 || !path.slice(top + 1).some((node) => node.id === s.parentId)) return undefined;
-  }
-  for (const id of outcome.touched) {
-    const strategyId = reader.getNode(id)?.container?.strategyId;
-    if (strategyId === undefined || s.store.getNodeTruth(id) || s.registry.has(strategyId))
-      continue;
-    trace('layout', `preview: ${s.parentId} unchanged, new ${id} has no strategy ${strategyId}`);
-    return undefined;
-  }
-  return outcome;
+  const outcome = previewTrialOf(s);
+  return outcome && usableOutcomeFor(s.store, s.parentId, s.registry, outcome);
 }
 
 export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undefined {

@@ -1,0 +1,165 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
+import { gridStrategy } from './layout/grid/index.js';
+import { stripStrategy } from './layout/strip/index.js';
+import type { LayoutPreview, StrategyRegistry } from './layout-types.js';
+import { asNodeId, type NodeId } from './node.js';
+import { runStrategyForContainer } from './run-strategy.js';
+import { Store } from './store/index.js';
+import { commitDrop } from './test-utils/drop-outcome.js';
+
+const Z = asNodeId('z');
+const OUT = asNodeId('out');
+const P = asNodeId('p');
+const A = asNodeId('a');
+const B = asNodeId('b');
+const C = asNodeId('c');
+const VIEWPORT = { w: 400, h: 100 };
+const cursor = { x: 10, y: 10 };
+const REGISTRY: StrategyRegistry = new Map([
+  ['strip', stripStrategy as never],
+  ['grid', gridStrategy as never],
+]);
+
+function pane(store: Store, id: NodeId, parentId: NodeId, w = 60) {
+  store.registerNode(createNode({ id, parentId, hints: { preferredSize: { w, h: 50 } } }));
+  store.showNode(id);
+}
+
+/** `z` holding `a`, `b` and `c`, and `p` waiting outside it. */
+function scene(strategyId = 'strip', config: Record<string, unknown> = { axis: 'x' }): Store {
+  const store = new Store();
+  store.registerNode(createNode({ id: Z, container: { strategyId, config } }));
+  store.registerNode(createNode({ id: OUT, container: { strategyId: 'strip', config: {} } }));
+  for (const id of [A, B, C]) pane(store, id, Z);
+  pane(store, P, OUT, 90);
+  return store;
+}
+
+function hostOn(store: Store, id = Z): ContainerHost {
+  const host = new ContainerHost(store, id, REGISTRY);
+  host.setViewport(VIEWPORT);
+  return host;
+}
+
+/** What `host` lays out once `preview`'s drop commits. */
+function committed(store: Store, host: ContainerHost, preview: LayoutPreview) {
+  commitDrop(store, Z, preview, REGISTRY);
+  host.setPreview(null);
+  return host.layout().placements;
+}
+
+describe('a preview set by hand', () => {
+  it('lays out an insert among pins as the commit does', () => {
+    const store = scene();
+    store.setPinned(B, 1);
+    const host = hostOn(store);
+    const plain = host.layout().placements;
+    const preview = { insertId: P, insertIndex: 1, cursor };
+    host.setPreview(preview);
+    const shown = host.layout();
+    expect(shown.isPreview).toBe(true);
+    expect(shown.placements).not.toEqual(plain);
+    expect(shown.placements).toEqual(committed(store, host, preview));
+    host.destroy();
+  });
+
+  it('lays out a cell drop as the commit does', () => {
+    const store = scene('grid', { cols: 2 });
+    const host = hostOn(store);
+    const plain = host.layout().placements;
+    const preview = { insertId: P, cursor, cell: { col: 1, row: 1 } };
+    host.setPreview(preview);
+    const shown = host.layout();
+    expect(shown.isPreview).toBe(true);
+    expect(shown.placements).not.toEqual(plain);
+    expect(shown.placements.get(P)).toEqual(committed(store, host, preview).get(P));
+    host.destroy();
+  });
+
+  it('lays out a split as the commit does', () => {
+    const store = scene();
+    const host = hostOn(store);
+    const plain = host.layout().placements;
+    const preview: LayoutPreview = {
+      insertId: P,
+      cursor,
+      split: { ontoId: B, edge: 'start', axis: 'y' },
+    };
+    host.setPreview(preview);
+    const shown = host.layout();
+    expect(shown.isPreview).toBe(true);
+    expect(shown.placements).not.toEqual(plain);
+    const outer = committed(store, host, preview);
+    const group = asNodeId('split-1');
+    const slot = outer.get(group)!;
+    const inner = hostOn(store, group);
+    inner.setViewport({ w: slot.w, h: slot.h });
+    for (const id of [P, B]) {
+      const rect = inner.layout().placements.get(id)!;
+      expect(shown.placements.get(id)).toEqual({
+        ...rect,
+        x: slot.x + rect.x,
+        y: slot.y + rect.y,
+        z: slot.z,
+      });
+    }
+    inner.destroy();
+    host.destroy();
+  });
+
+  it('runs its trial again after a store write, and not before', () => {
+    const store = scene();
+    const host = hostOn(store);
+    host.setPreview({ insertId: P, insertIndex: 0, cursor });
+    const moves = vi.spyOn(store, 'moveNode');
+    const before = host.layout().placements;
+    host.setViewport({ w: 500, h: 100 });
+    host.layout();
+    host.setViewport(VIEWPORT);
+    expect(host.layout().placements).toEqual(before);
+    expect(moves).toHaveBeenCalledTimes(1);
+    // `p` is not yet a child here, so only the trial sees the write.
+    store.setHints(P, { preferredSize: { w: 150, h: 50 } });
+    const after = host.layout().placements;
+    expect(moves).toHaveBeenCalledTimes(2);
+    expect(after.get(P)?.w).not.toBe(before.get(P)?.w);
+    host.destroy();
+  });
+
+  it('follows a new drop with the same source and cursor', () => {
+    const store = scene();
+    const host = hostOn(store);
+    host.setPreview({ insertId: P, insertIndex: 0, cursor });
+    const first = host.layout().placements.get(P)!;
+    host.setPreview({ insertId: P, insertIndex: 3, cursor });
+    expect(host.layout().placements.get(P)!.x).toBeGreaterThan(first.x);
+    host.destroy();
+  });
+
+  it('lays out the children as they are when the store refuses the drop', () => {
+    const store = scene();
+    store.setLock(P, { move: true });
+    const host = hostOn(store);
+    const plain = host.layout();
+    host.setPreview({ insertId: P, insertIndex: 1, cursor });
+    const shown = host.layout();
+    expect(shown.isPreview).toBe(false);
+    expect(shown.placements).toEqual(plain.placements);
+    host.destroy();
+  });
+
+  it('lays out through runStrategyForContainer as the commit does', () => {
+    const store = scene();
+    const preview = { insertId: P, insertIndex: 2, cursor };
+    const run = (p?: LayoutPreview) =>
+      runStrategyForContainer(store, Z, VIEWPORT, stripStrategy, undefined, p).placements;
+    const plain = run();
+    const shown = run(preview);
+    expect(shown).not.toEqual(plain);
+    expect(shown.has(P)).toBe(true);
+    commitDrop(store, Z, preview, REGISTRY);
+    expect(shown).toEqual(run());
+  });
+});

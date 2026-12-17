@@ -10,7 +10,7 @@ import {
   stackStrategy,
 } from '../index.js';
 import { stripStrategy } from '../layout/strip/index.js';
-import { runStrategyForContainer } from '../layout-node-adapter.js';
+import { runStrategyForContainer } from '../run-strategy.js';
 import { withDropOutcome } from '../test-utils/drop-outcome.js';
 import { splitDockingFrom } from './DragEngine/tree.js';
 import { dropSplit } from './structuralDrop.js';
@@ -189,7 +189,7 @@ describe('dropSplit under drop.wrap', () => {
     const slot = at('z', viewport).get(id('g1'))!;
     const wrapper = at('g1', slot).get(id('w1'))!;
     const pane = at('w1', wrapper).get(source)!;
-    expect(proposed.placements.get(source)).toEqual({
+    expect(proposed!.placements.get(source)).toEqual({
       ...pane,
       x: pane.x + wrapper.x + slot.x,
       y: pane.y + wrapper.y + slot.y,

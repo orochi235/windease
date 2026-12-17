@@ -168,11 +168,12 @@ section below.
   to apply. Controlled placement proposals never appear in store events.
 - Machine subscribers receive nested transitions in the order they were
   accepted. A nested `send` returns before its subscribers run.
-- A drop preview lays out the tree the drop would leave, as the drag's trial
-  of it left it. A preview set by hand on `ContainerHost.setPreview`,
-  `useContainerLayout`, or `runStrategyForContainer` no longer projects the
-  drop, `runStrategyForContainer` takes no split strategy, and
-  `CollapseInput.splitWith` is gone. See
+- A drop preview lays out the tree the drop would leave, as a trial of it
+  left it. A preview set by hand on `ContainerHost.setPreview`,
+  `useContainerLayout`, or `runStrategyForContainer` runs that trial itself,
+  without asking accept policies. `runStrategyForContainer` takes a strategy
+  registry in place of its split strategy, and `CollapseInput.splitWith` is
+  gone. See
   [the migration note](README.md#300--accept-policies-see-the-drops-result).
 
 ### Added

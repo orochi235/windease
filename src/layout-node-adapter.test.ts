@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { stripStrategy } from './layout/strip/index.js';
-import {
-  getLayoutNodes,
-  nodeToLayoutItem,
-  nodeToLayoutNode,
-  runStrategyForContainer,
-} from './layout-node-adapter.js';
+import { getLayoutNodes, nodeToLayoutItem, nodeToLayoutNode } from './layout-node-adapter.js';
 import { asNodeId } from './node.js';
+import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
 
 function withPin(node: ReturnType<typeof createNode>, pinned: number | boolean) {

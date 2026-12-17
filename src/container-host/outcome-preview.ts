@@ -1,6 +1,6 @@
 import type { CollapseDrag } from '../collapse.js';
 import { projectContainerChildren, runStrategyWithOptions } from '../layout-node-adapter.js';
-import { type LayoutTree, outcomeTree } from '../layout-tree.js';
+import { type LayoutTree, outcomeTree, type PreviewOutcome } from '../layout-tree.js';
 import type {
   Affordance,
   LayoutPreview,
@@ -11,7 +11,9 @@ import type {
 } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
+import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
+import { SPLIT_STRATEGY_ID } from '../store/options.js';
 import type { TrialOutcome } from '../store/trial.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
@@ -62,6 +64,43 @@ export function layoutOutcome(
   );
 }
 
+/**
+ * `outcome`, when `parentId` can lay its preview out from it: on the drop's
+ * destination side, `parentId` is the target, the hovered container, or one
+ * between. Undefined, so `parentId` lays out as it is, for an outcome the
+ * store has moved past, one that dissolves `parentId`, and a drop that
+ * creates a container with no strategy in `registry` to lay it out with.
+ */
+export function usableOutcomeFor(
+  store: Store,
+  parentId: NodeId,
+  registry: ReadonlyMap<string, unknown>,
+  outcome: PreviewOutcome,
+): PreviewOutcome | undefined {
+  const { targetId, hoveredId, reader, version } = outcome;
+  if (version !== coreOf(store).version) {
+    trace('layout', `preview: ${parentId} unchanged, outcome of version ${version} is stale`);
+    return undefined;
+  }
+  if (!reader.getNode(parentId)?.container) {
+    trace('layout', `preview: ${parentId} unchanged, the drop dissolves it`);
+    return undefined;
+  }
+  if (parentId !== targetId && parentId !== hoveredId) {
+    // Root first, ending at the target.
+    const path = reader.getAncestors(targetId);
+    const top = path.findIndex((node) => node.id === hoveredId);
+    if (top < 0 || !path.slice(top + 1).some((node) => node.id === parentId)) return undefined;
+  }
+  for (const id of outcome.touched) {
+    const strategyId = reader.getNode(id)?.container?.strategyId;
+    if (strategyId === undefined || store.getNodeTruth(id) || registry.has(strategyId)) continue;
+    trace('layout', `preview: ${parentId} unchanged, new ${id} has no strategy ${strategyId}`);
+    return undefined;
+  }
+  return outcome;
+}
+
 /** What {@link previewLayout} lays out: `parentId` as the drop of `sourceId` leaves it. */
 export interface PreviewPlacementInputs extends OutcomeLayoutInputs {
   readonly sourceId: NodeId;
@@ -74,13 +113,14 @@ export interface PreviewPlacementInputs extends OutcomeLayoutInputs {
  * are placed in its rect, in `parentId`'s coordinates, and whatever else names
  * it is dropped. A survivor still renders inside the group the drop
  * dissolves, so it goes by the group's id. `sourceId`, the dragged node, keeps
- * its own id: the host renders it wherever it lands.
+ * its own id: the host renders it wherever it lands. Undefined when a split's
+ * new group cannot place every pane, which the preview would silently drop.
  */
 export function previewLayout(
   store: Store,
   trial: Pick<TrialOutcome<unknown>, 'reader' | 'touched'>,
   inputs: PreviewPlacementInputs,
-): LayoutResult<NodeId, unknown> {
+): LayoutResult<NodeId, unknown> | undefined {
   const { sourceId, parentId, registry, natural } = inputs;
   const tree = outcomeTree(store, trial.reader);
   const created = (id: NodeId) => trial.touched.has(id) && !store.getNodeTruth(id);
@@ -110,6 +150,7 @@ export function previewLayout(
     return out ?? natural;
   };
   const placements = new Map<NodeId, PlacedRect>();
+  let dropsChild = false;
   const place = (id: NodeId, rect: PlacedRect) => {
     if (created(id)) {
       // `includeChild` filters the host's own children, and these are the wrapper's.
@@ -119,6 +160,11 @@ export function previewLayout(
         ...(natural ? { natural } : {}),
       });
       trace('layout', `preview: new wrapper ${id} places ${inner.placements.size}`);
+      // A split's group shows both panes; a stack withholds its other tabs by design.
+      if (tree.getNode(id)?.container?.strategyId === SPLIT_STRATEGY_ID && inner.unplaced?.length) {
+        trace('layout', `preview: new wrapper ${id} leaves ${inner.unplaced.join(', ')} unplaced`);
+        dropsChild = true;
+      }
       for (const [child, r] of inner.placements) {
         // Drawn in this host, a wrapper's child stacks where the wrapper would.
         place(child, { ...r, x: rect.x + r.x, y: rect.y + r.y, z: rect.z });
@@ -136,6 +182,7 @@ export function previewLayout(
     measured ? { ...inputs, natural: measured } : inputs,
   );
   for (const [id, rect] of result.placements) place(id, rect);
+  if (dropsChild) return undefined;
   const keyed = <V>(map: ReadonlyMap<NodeId, V> | undefined) => {
     if (!map) return undefined;
     const out = new Map<NodeId, V>();

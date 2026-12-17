@@ -2,6 +2,7 @@ import type { CollapseDrag } from '../collapse.js';
 import { projectContainerChildren } from '../layout-node-adapter.js';
 import { outcomeTree, publishedTree } from '../layout-tree.js';
 import type { LayoutPreview } from '../layout-types.js';
+import { sameConfig, snapshotConfig } from '../same-config.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
@@ -70,11 +71,41 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
       p !== null &&
       a.insertId === p.insertId &&
       a.outcome?.reader === p.outcome?.reader &&
+      (p.outcome !== undefined || sameHandDrop(a, p)) &&
       a.cursor.x === p.cursor.x &&
       a.cursor.y === p.cursor.y);
   if (same) return;
-  s.preview = p && { ...p, cursor: { ...p.cursor } };
+  s.preview = p && {
+    ...p,
+    cursor: { ...p.cursor },
+    ...(p.cell ? { cell: { ...p.cell } } : {}),
+    ...(p.split
+      ? {
+          split: {
+            ...p.split,
+            ...(p.split.config ? { config: snapshotConfig(p.split.config) } : {}),
+          },
+        }
+      : {}),
+  };
+  if (!p) s.handOutcome = undefined;
   invalidate(s);
+}
+
+/** Whether two previews set by hand name the same drop: what the host plans its trial from. */
+function sameHandDrop(a: LayoutPreview, p: LayoutPreview): boolean {
+  return (
+    a.insertIndex === p.insertIndex &&
+    a.cell?.col === p.cell?.col &&
+    a.cell?.row === p.cell?.row &&
+    a.cell?.priority === p.cell?.priority &&
+    a.cell?.before === p.cell?.before &&
+    a.split?.ontoId === p.split?.ontoId &&
+    a.split?.wrapperId === p.split?.wrapperId &&
+    a.split?.edge === p.split?.edge &&
+    a.split?.axis === p.split?.axis &&
+    sameConfig(a.split?.config ?? {}, p.split?.config ?? {})
+  );
 }
 
 export function setPointer(s: HostState, p: { x: number; y: number } | null): boolean {

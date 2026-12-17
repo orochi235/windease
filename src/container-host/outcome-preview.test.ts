@@ -142,7 +142,11 @@ describe('previewLayout', () => {
       config: { fill: true },
     } as const;
     const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
-    const preview = previewLayout(store, trial, { ...inputs, sourceId: p, parentId: z }).placements;
+    const preview = previewLayout(store, trial, {
+      ...inputs,
+      sourceId: p,
+      parentId: z,
+    })!.placements;
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
     const inside = insideWrapper(store, z);
@@ -163,7 +167,11 @@ describe('previewLayout', () => {
       config: { headerSize: 20 },
     } as const;
     const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
-    const preview = previewLayout(store, trial, { ...inputs, sourceId: p, parentId: z }).placements;
+    const preview = previewLayout(store, trial, {
+      ...inputs,
+      sourceId: p,
+      parentId: z,
+    })!.placements;
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
     const [placed, ...rest] = insideWrapper(store, z);
@@ -200,7 +208,11 @@ describe('previewLayout', () => {
       clearCell: false,
     } as const;
     const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
-    const preview = previewLayout(store, trial, { ...inputs, sourceId: p, parentId: z }).placements;
+    const preview = previewLayout(store, trial, {
+      ...inputs,
+      sourceId: p,
+      parentId: z,
+    })!.placements;
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
     const after = layoutOutcome(publishedTree(store), z, inputs).placements;
@@ -221,7 +233,11 @@ describe('previewLayout', () => {
       clearCell: false,
     } as const;
     const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
-    const preview = previewLayout(store, trial, { ...inputs, sourceId: p, parentId: z }).placements;
+    const preview = previewLayout(store, trial, {
+      ...inputs,
+      sourceId: p,
+      parentId: z,
+    })!.placements;
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
     const after = layoutOutcome(publishedTree(store), z, inputs).placements;
@@ -439,7 +455,6 @@ describe('which hosts lay out a trial outcome', () => {
     const request = { insertId: p, insertIndex: 1, cursor };
     const host = new ContainerHost(store, o, registry);
     host.setViewport(viewport);
-    host.setPreview(request);
     const without = host.layout();
     host.setPreview({ ...request, outcome: outcomeOf(store, plan, z) });
     expect(host.layout()).toEqual(without);

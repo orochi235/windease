@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
-import { nodeToLayoutItem, runStrategyForContainer } from '../layout-node-adapter.js';
+import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutEvent, LayoutResult, Rect } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
 import {
@@ -25,6 +25,7 @@ import {
   WIN31_ICONS,
 } from '../nuts/overlap-scenarios/index.js';
 import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
+import { runStrategyForContainer } from '../run-strategy.js';
 import type { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 

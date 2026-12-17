@@ -333,6 +333,7 @@ export class ContainerHost {
     const s = this.#s;
     s.destroyed = true;
     s.preview = null;
+    s.handOutcome = undefined;
     s.drag = null;
     s.pointer = null;
     destroyDom(this.#dom);
