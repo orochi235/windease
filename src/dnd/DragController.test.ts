@@ -430,7 +430,10 @@ describe('DragController', () => {
     const document = {
       documentElement: root,
       scrollingElement: root,
-      defaultView: { HTMLElement: Object, getComputedStyle: () => ({}) },
+      defaultView: {
+        HTMLElement: Object,
+        getComputedStyle: () => ({ width: 'auto', height: 'auto' }),
+      },
     };
     Object.assign(root, { ownerDocument: document });
     const target = Object.assign(makeFakeElement(0, 200, 400, 200), {

@@ -82,6 +82,7 @@ describe('DragEngine — drop intent', () => {
             {
               id: onto,
               hints,
+              natural: { w: 10, h: 20 },
               placement: { cell: { col: 2, row: 1 } },
             },
             ...(trailing ? [expect.objectContaining({ id: 'd' })] : []),
