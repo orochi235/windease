@@ -48,20 +48,24 @@ export function useFlowGeometry(
   const viewY = view?.y ?? 0;
   const viewScale = view?.scale ?? 1;
 
-  const clear = useCallback(() => {
-    if (!registry) return;
-    let removed = false;
-    for (const [id, rect] of published.current) {
-      if (registry.rects.get(id) !== rect) continue;
-      registry.rects.delete(id);
-      removed = true;
-    }
-    published.current.clear();
-    if (removed) {
-      registry.commit();
-      queueMicrotask(() => registry.refreshFlowGeometry());
-    }
-  }, [registry]);
+  const clear = useCallback(
+    (restoreNow = false) => {
+      if (!registry) return;
+      let removed = false;
+      for (const [id, rect] of published.current) {
+        if (registry.rects.get(id) !== rect) continue;
+        registry.rects.delete(id);
+        removed = true;
+      }
+      published.current.clear();
+      if (removed) {
+        if (restoreNow) registry.refreshFlowGeometry();
+        registry.commit();
+        if (!restoreNow) queueMicrotask(() => registry.refreshFlowGeometry());
+      }
+    },
+    [registry],
+  );
 
   const measure = useCallback(() => {
     const el = elementRef.current;
@@ -182,7 +186,7 @@ export function useFlowGeometry(
         win?.removeEventListener('resize', measure);
         win?.removeEventListener('scroll', measure);
         for (const ancestor of ancestors) ancestor.removeEventListener('scroll', measure);
-        clear();
+        clear(true);
       };
     };
   }, [publishes, registry, measure, clear]);

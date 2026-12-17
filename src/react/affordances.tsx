@@ -335,24 +335,22 @@ export function AffordanceLayer({
         // A frozen handle shifts on screen; its strategy still sees the unscrolled track.
         const offsetX = rect.x - placed.rect.x;
         const offsetY = rect.y - placed.rect.y;
-        const dispatchAtTrack: ContainerLayout['dispatchAffordance'] = (
-          event,
-          written,
-          held,
-          permits,
-        ) => {
+        const dispatchAtTrack: ContainerLayout['dispatchAffordance'] = (event, ...rest) => {
           if (
             event.kind === 'click' &&
             aff.kind === 'click' &&
+            aff.childId !== undefined &&
             event.affordanceId === aff.id &&
             !unscopedAffordanceId(aff.id).startsWith(DESKTOP_DEPTH_PREFIX)
           ) {
+            const [written, held, permits, onDispatched] = rest;
             return dispatch(event, written, held, permits, (live) => {
               if (live.kind === 'click') raiseOnPress(store, live, parentId);
+              onDispatched?.(live);
             });
           }
           if (event.kind !== 'drag' || !event.payload.point || (offsetX === 0 && offsetY === 0)) {
-            return dispatch(event, written, held, permits);
+            return dispatch(event, ...rest);
           }
           const point = event.payload.point;
           return dispatch(
@@ -364,9 +362,7 @@ export function AffordanceLayer({
                 point: { x: point.x - offsetX, y: point.y - offsetY },
               },
             },
-            written,
-            held,
-            permits,
+            ...rest,
           );
         };
         let clipHitArea: AffordanceRenderArgs['clipHitArea'];
