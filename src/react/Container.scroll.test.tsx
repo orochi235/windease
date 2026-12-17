@@ -1,7 +1,7 @@
-import { render, waitFor } from '@testing-library/react';
-import { useRef } from 'react';
-import { describe, expect, it } from 'vitest';
-import { asNodeId, createNode, Store, stripStrategy } from '../index.js';
+import { act, render, waitFor } from '@testing-library/react';
+import { Suspense, useRef } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { asNodeId, ContainerHost, createNode, Store, stripStrategy } from '../index.js';
 import { Container } from './Container.js';
 import {
   GeometryProvider,
@@ -10,8 +10,68 @@ import {
 } from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
+import { useDropContainerLayout } from './useContainerLayout.js';
 
 const Z = asNodeId('z');
+
+it('remaps a held preview through a replaced pointer surface without a new sample', () => {
+  const store = makeStore();
+  const preview = { screen: { insertId: 'a', cursor: { x: 140, y: 12 } } };
+  const set = vi.spyOn(ContainerHost.prototype, 'setPreview');
+  const rect = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(Number(this.dataset.offset), 0, 200, 100);
+    });
+  function Surface({ offset }: { offset: number }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useDropContainerLayout(Z, ref, { w: 200, h: 100 }, preview);
+    return <div key={offset} ref={ref} data-offset={offset} />;
+  }
+  const tree = (offset: number) => (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <Surface offset={offset} />
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+  try {
+    const { rerender } = render(tree(10));
+    expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 130, y: 12 } }));
+    rerender(tree(40));
+    expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 100, y: 12 } }));
+  } finally {
+    set.mockRestore();
+    rect.mockRestore();
+  }
+});
+
+it('receives later layout updates after a Suspense hide and reveal', () => {
+  const store = makeStore();
+  const pending = new Promise<never>(() => {});
+  function Blocker({ suspend }: { suspend: boolean }) {
+    if (suspend) throw pending;
+    return null;
+  }
+  const tree = (suspend: boolean) => (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <Suspense fallback="loading">
+          <Container parentId={Z} viewport={{ w: 200, h: 100 }} chrome={() => null} />
+          <Blocker suspend={suspend} />
+        </Suspense>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+  const { container, rerender, getByText } = render(tree(false));
+  const top = () => container.querySelector<HTMLElement>('[data-node="b"]')?.style.top;
+  expect(top()).toBe('50px');
+  rerender(tree(true));
+  expect(getByText('loading')).toBeDefined();
+  rerender(tree(false));
+  act(() => store.updateContainerConfig(Z, { gap: 20 }));
+  expect(top()).toBe('60px');
+});
 
 function makeStore(): Store {
   const s = new Store();

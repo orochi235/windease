@@ -63,8 +63,10 @@ describe('useGesture', () => {
     const began: boolean[] = [];
     const pending = new Promise<void>(() => {});
     type TestGesture = ReturnType<typeof useGesture<string>>[0];
+    let saved!: TestGesture;
     function Child({ gesture, suspend }: { gesture: TestGesture; suspend: boolean }) {
       useLayoutEffect(() => {
+        saved = gesture;
         began.push(gesture.begin());
       }, [gesture]);
       if (suspend) throw pending;
@@ -84,8 +86,29 @@ describe('useGesture', () => {
     const { rerender, getByText } = render(<Tree suspend={false} />);
     rerender(<Tree suspend />);
     expect(getByText('loading')).not.toBeNull();
+    expect(saved.begin()).toBe(false);
     rerender(<Tree suspend={false} />);
     expect(began).toEqual([true, true]);
+  });
+
+  it('lets an interruptible commit cancel the release through committed options', () => {
+    const onEnd = vi.fn();
+    const { result, rerender } = renderHook(
+      (current: GestureOptions<string>) => useGesture(current),
+      {
+        initialProps: options({ onEnd }),
+      },
+    );
+    const [gesture] = result.current;
+    rerender(
+      options({ onEnd, interruptibleCommit: true, commit: () => gesture.cancel('refused') }),
+    );
+    act(() => {
+      gesture.begin();
+      gesture.offer('pane');
+      expect(gesture.release()).toBe(false);
+    });
+    expect(onEnd).toHaveBeenCalledWith('cancel');
   });
 
   it('keeps one gesture across renders and draws its state', () => {

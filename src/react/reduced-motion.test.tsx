@@ -6,6 +6,7 @@ import { Container } from './Container.js';
 import { useLayoutContext } from './LayoutContext.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
+import { ResizeGestureContext } from './resize-gesture.js';
 import { StrategyRegistryProvider } from './strategies.js';
 import { useSettle } from './useSettle.js';
 
@@ -180,7 +181,7 @@ it('suppresses settle movement until the final resize has painted', () => {
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
   try {
     const viewport = { w: 200, h: 100 };
-    const { result, rerender } = renderHook(() => useSettle(200, viewport));
+    const { result } = renderHook(() => useSettle(200, viewport));
     act(() => result.current.setDraggingAffordanceId('resize'));
     expect(result.current.settleMs).toBe(0);
 
@@ -188,11 +189,46 @@ it('suppresses settle movement until the final resize has painted', () => {
     expect(result.current.draggingAffordanceId).toBeNull();
     expect(result.current.settleMs).toBe(0);
     act(() => frames.shift()?.(16));
-    rerender();
     expect(result.current.settleMs).toBe(0);
     act(() => frames.shift()?.(32));
-    rerender();
     expect(result.current.settleMs).toBe(200);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('holds a nested layout’s settle time through its ancestor’s final resize paint', () => {
+  stubReducedMotion(false);
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  const viewport = { w: 200, h: 100 };
+  let report!: ReturnType<typeof useSettle>['setDraggingAffordanceId'];
+  function Nested() {
+    const { settleMs } = useSettle(250, viewport);
+    return <output data-testid="nested">{settleMs}</output>;
+  }
+  function Outer() {
+    const { resizing, setDraggingAffordanceId } = useSettle(200, viewport);
+    report = setDraggingAffordanceId;
+    return (
+      <ResizeGestureContext.Provider value={resizing}>
+        <Nested />
+      </ResizeGestureContext.Provider>
+    );
+  }
+  try {
+    const { getByTestId } = render(<Outer />);
+    const settle = () => getByTestId('nested').textContent;
+    expect(settle()).toBe('250');
+    act(() => report('gutter'));
+    expect(settle()).toBe('0');
+    act(() => report(null, true));
+    expect(settle()).toBe('0');
+    act(() => frames.shift()?.(16));
+    expect(settle()).toBe('0');
+    act(() => frames.shift()?.(32));
+    expect(settle()).toBe('250');
   } finally {
     vi.unstubAllGlobals();
   }

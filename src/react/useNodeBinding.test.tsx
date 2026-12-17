@@ -46,6 +46,63 @@ function setupStore(): Store {
 }
 
 describe('useNodeBinding', () => {
+  it.each([false, true])(
+    'stops reconciling after a registration listener removes the pane (replacement=%s)',
+    (replace) => {
+      const store = setupStore();
+      const pane = asNodeId('a');
+      let displaced = false;
+      store.events.on('node.registered', ({ id }) => {
+        if (id !== pane || displaced) return;
+        displaced = true;
+        store.unregisterNode(pane);
+        if (replace) {
+          store.registerNode(
+            createNode({
+              id: pane,
+              parentId: asNodeId('root'),
+              meta: { title: 'Host replacement' },
+            }),
+          );
+        }
+      });
+      const { unmount } = render(
+        <Provider store={store}>
+          <TestPanel id="a" parentId="root" meta={{ title: 'JSX' }} />
+        </Provider>,
+      );
+      expect(store.getNodeTruth(pane)?.meta?.title).toBe(replace ? 'Host replacement' : undefined);
+      unmount();
+      expect(store.getNodeTruth(pane)?.meta?.title).toBe(replace ? 'Host replacement' : undefined);
+    },
+  );
+
+  it.each([false, true])(
+    'recovers with the retained JSX pane’s new visibility and parent (retarget=%s)',
+    (retarget) => {
+      const store = new Store();
+      const previous = asNodeId('previous');
+      const next = asNodeId('next');
+      const pane = asNodeId('retained');
+      const view = (revision: number) => (
+        <Provider store={store}>
+          <Zone key={revision} id={previous} strategyId="strip" />
+          <Zone id={next} strategyId="strip" />
+          <Panel
+            id={pane}
+            parentId={revision && retarget ? next : previous}
+            {...(revision === 0 ? { hidden: true } : {})}
+          />
+        </Provider>
+      );
+      const { rerender } = render(view(0));
+      expect(store.getNodeTruth(pane)?.lifecycle.state).toBe('hidden');
+      rerender(view(1));
+      expect(store.getNodeTruth(pane)?.lifecycle.state).toBe('visible');
+      expect(store.getNodeTruth(pane)?.membership?.parentId).toBe(retarget ? next : previous);
+    },
+  );
+
   it('registers on mount, unregisters on unmount', () => {
     const store = setupStore();
     const { unmount } = render(

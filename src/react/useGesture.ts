@@ -20,20 +20,18 @@ export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureS
   const mounted = useRef(false);
   useInsertionEffect(() => {
     latest.current = options;
-  }, [options]);
-  // Suspense disconnects layout effects while preserving the mounted
-  // subtree. Its descendants can start a fresh gesture as they reappear.
-  useInsertionEffect(() => {
+    // A descendant can begin in its layout effect before this hook's own
+    // layout effect runs, including when Suspense reveals a new commit.
     mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  });
   const [gesture] = useState(
     () =>
       new Gesture<T>({
         get name() {
           return latest.current.name;
+        },
+        get interruptibleCommit() {
+          return latest.current.interruptibleCommit ?? false;
         },
         refuse: () => {
           if (!mounted.current) return 'unmounted';
@@ -59,11 +57,13 @@ export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureS
   const subscribe = useCallback((fn: () => void) => gesture.subscribe(fn), [gesture]);
   const read = useCallback(() => gesture.state(), [gesture]);
   const state = useSyncExternalStore(subscribe, read, read);
-  useLayoutEffect(
-    () => () => {
+  // Suspense disconnects layout effects while preserving the subtree.
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       gesture.cancel('unmount');
-    },
-    [gesture],
-  );
+    };
+  }, [gesture]);
   return [gesture, state];
 }
