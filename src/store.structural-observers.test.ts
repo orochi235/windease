@@ -40,7 +40,7 @@ describe('Store structural observers', () => {
     const owner = new Store();
     const other = new Store();
     const owned = panel(owner, 'owned');
-    const node = { ...createNode({ id: id('other') }), focus: owned.focus };
+    const node = { ...createNode({ id: id('other') }), focus: owned.focus! };
     const registered = vi.fn();
     other.events.on('node.registered', registered);
 

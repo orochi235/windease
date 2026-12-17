@@ -261,7 +261,7 @@ export function AffordanceHandle({
         ? coordinatedSeamWriter((id, patch, opts) => writePlacement(id, patch, affordance.id, opts))
         : undefined;
       const capture = captured.current;
-      commitBury(
+      return commitBury(
         store,
         affordance,
         victim,
