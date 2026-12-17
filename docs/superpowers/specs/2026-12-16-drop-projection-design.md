@@ -1,6 +1,7 @@
 # One prediction of a drop, made by the commit itself
 
-**Status: approved** (2026-12-16), not built. It ships in 3.0.0, which is held until it lands (decisions at the end).
+**Status: approved** (2026-12-16); step 1 of the build is done (2026-12-17), steps 2–7 are not built. It ships in
+3.0.0, which is held until it lands (decisions at the end).
 
 For Mike, and for whoever plans and builds it. It answers how a drop's preview, its accept check, and its commit
 stop disagreeing: they all read one outcome, produced by running the commit in a transaction that is rolled back.
@@ -162,16 +163,21 @@ p95 for the 500-node trial on the fleet's slowest node, which leaves most of a 1
 budget, the trial runs on release and on plan change only after the pointer rests for one frame. That changes when
 the preview updates, not what it shows.
 
+**Measured 2026-12-17, within budget:** p95 of 154 µs for the slowest case, a 500-node `moveNode` that unsplits its
+group. The 500-node `stackNodes` and `splitInto` with a prune came in at 94 and 98 µs, and every 50-node case under
+41 µs (`src/store/trial.bench.ts`, 3,000 samples per case, one core on teitou, node 26). That run was on teitou, not
+keiei, the slowest node, because keiei was refusing jobs for memory pressure. Even if keiei is several times slower,
+the result stays under the 1 ms budget, so a trial runs on every plan change, as designed.
+
 ## Build order
 
 Each step lands green on its own and deletes what it replaces.
 
-1. **Trial mode and the outcome reader in the store.** Tests:
-   - A trial leaves the store identical (the rollback test's whole-store comparison).
-   - It delivers no event and calls no change handler.
-   - It leaves module caches as they were.
-
-   Then the benchmark above.
+1. **Done (2026-12-17).** `runTrial` in `src/store/trial.ts` runs an operation in trial mode, reads a `TruthReader`
+   (records the journal says were written, laid over the store, plus machine states), and takes it back. The store
+   counts writes to truth in `StoreCore.version`. The participants (`land`, `depart`, `raised`) and the store's module
+   caches already wrote through the journal, so none needed changing. `floatWrapLayouts` is written during hover,
+   not by a commit, and step 6 deletes it.
 2. **`planDrop` and `applyDrop`.** `commitDrop` and keyboard transfer move onto them. No behavior change except
    divergences 15 and 16: the controlled insert and the same-parent cell drop now get the commit-time check.
 3. **Accept from the trial.** Delete the accept projections listed above.

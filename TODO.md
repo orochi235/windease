@@ -89,7 +89,7 @@ fixed the first (merged into 3.0.0). These two remain:
 - **Drops are projected in several places.** Previews, accept checks, focus
   succession, and the commit each work out separately what a drop will do, so they
   disagree. This accounts for about 18% of library defects, by keyword. One
-  Designed, not built: [drop projection](docs/superpowers/specs/2026-12-16-drop-projection-design.md)
+  Designed; step 1 of 7 built (2026-12-17): [drop projection](docs/superpowers/specs/2026-12-16-drop-projection-design.md)
   runs the commit as a trial on the transaction journal and reads every answer from it.
 - **Nothing gives one answer to whether a pane is showing.** About 9% of defects.
 
