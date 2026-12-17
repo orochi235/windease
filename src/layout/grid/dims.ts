@@ -76,6 +76,21 @@ export function readDims(cfg: GridConfig): GridDims {
   return dims;
 }
 
+function areaClaimed(
+  claimed: Set<number>,
+  stride: number,
+  at: { col: number; row: number },
+  cols: number,
+  rows: number,
+): boolean {
+  for (let row = at.row; row < at.row + rows; row++) {
+    for (let col = at.col; col < at.col + cols; col++) {
+      if (claimed.has(row * stride + col)) return true;
+    }
+  }
+  return false;
+}
+
 /** Cells `items` ask for, with spans clamped to whichever bounds are known. */
 export function requestedArea(
   items: LayoutItem[],
@@ -88,7 +103,7 @@ export function requestedArea(
     clipCells && colLimit !== undefined && rowCap !== undefined ? colLimit * rowCap : Infinity;
   const claimed =
     clipCells === true && colLimit !== undefined && rowCap !== undefined
-      ? new Set<string>()
+      ? new Set<number>()
       : undefined;
   for (const item of items) {
     const span = placementOf(item).span;
@@ -102,20 +117,11 @@ export function requestedArea(
     const cols = wholeSpan(span?.cols, width, item.id, 'cols');
     const rows = wholeSpan(span?.rows, height, item.id, 'rows');
     if (claimed && at) {
-      const keys = [];
-      let overlaps = false;
-      for (let row = at.row; row < at.row + rows && !overlaps; row++) {
-        for (let col = at.col; col < at.col + cols; col++) {
-          const key = `${col},${row}`;
-          if (claimed.has(key)) {
-            overlaps = true;
-            break;
-          }
-          keys.push(key);
-        }
+      const stride = colLimit!;
+      if (areaClaimed(claimed, stride, at, cols, rows)) continue;
+      for (let row = at.row; row < at.row + rows; row++) {
+        for (let col = at.col; col < at.col + cols; col++) claimed.add(row * stride + col);
       }
-      if (overlaps) continue;
-      for (const key of keys) claimed.add(key);
     }
     sum += cols * rows;
     if (sum > capacity) return sum;
