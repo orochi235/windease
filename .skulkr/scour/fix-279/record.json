@@ -282,5 +282,25 @@
  },
  "started": "2026-12-17T13:24:13.683Z",
  "verifyRefused": "2026-12-17T13:34:34.031Z",
- "relanded": "2026-12-17T13:34:58.964Z"
+ "relanded": "2026-12-17T13:34:58.964Z",
+ "landing": "left out: scour279-group-b1 is not in main; red: batch/2026-12-17-scour279 and its branches kept; worktree /Users/mike/src/windease/.worktrees/batch-2026-12-17-scour279; logs in /Users/mike/.local/state/skulkr/windease/scour/fix-279",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 1,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 40,
+    "testFiles": {
+     "failed": 0,
+     "passed": 234,
+     "total": 234
+    }
+   },
+   "costUsd": 0.4651386,
+   "at": "2026-12-17T14:00:44.296Z"
+  }
+ ]
 }
