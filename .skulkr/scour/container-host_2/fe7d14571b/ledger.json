@@ -1920,6 +1920,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "container-host_1",
+    "id": "D100"
    }
   },
   {
@@ -2021,6 +2025,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "container-host_1",
+    "id": "D101"
    }
   },
   {
@@ -2053,6 +2061,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "container-host_1",
+    "id": "D102"
    }
   },
   {
@@ -2666,6 +2678,76 @@
      6
     ]
    }
+  },
+  {
+   "id": "D106",
+   "claim": "Split previews ignore the panes' size hints",
+   "where": "src/container-host.ts:933 (#applySplitPreview)",
+   "severity": "medium",
+   "scenario": "Show a laid-out split preview in a 400px-wide slot for a pane with hints.minSize.w of 300px and an unconstrained pane. The preview runs the new strip with two bare IDs and shows 200px per half. The committed strip receives the original hints and honors the 300px floor, so the divider jumps when dropped.",
+   "fix": [
+    "src/layout/split-preview.ts"
+   ],
+   "size": "function",
+   "cause": "projected split children lack layout hints",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host_1",
+    "commit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+    "id": "D46",
+    "sightings": [],
+    "from": {
+     "area": "container-host",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D74",
+     "sightings": [],
+     "from": {
+      "area": "core.containers",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D39",
+      "sightings": [
+       5
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "The split preview can use a different axis than the group it commits",
+   "where": "src/container-host.ts:933 (#applySplitPreview)",
+   "severity": "low",
+   "scenario": "Use a DragProvider splitConfig with axis: 'x' and drag onto a split edge that resolves to axis 'y'. The layout preview spreads splitConfig last and draws side-by-side panes. Store.splitInto writes the resolved axis last and commits vertically stacked panes.",
+   "fix": [
+    "src/layout/split-preview.ts"
+   ],
+   "size": "line",
+   "cause": "preview and commit give split configuration different precedence",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "container-host_1",
+    "commit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+    "id": "D47",
+    "sightings": [],
+    "from": {
+     "area": "container-host",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D75",
+     "sightings": [],
+     "from": {
+      "area": "core.containers",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D40",
+      "sightings": [
+       5
+      ]
+     }
+    }
+   }
   }
  ],
  "target": 1600,
@@ -2921,7 +3003,7 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "fee8f2d4b9f925bcb84bb0c32a6697bf2c491a2a",
+ "reviewAt": "764ce4c981f7d2429df51704984ba90c8f9a282e",
  "drifts": [
   {
    "after": 0,
@@ -2930,5 +3012,25 @@
    "kept": 1
   }
  ],
- "lines": 1113
+ "lines": 1113,
+ "fixMoves": [
+  {
+   "run": 249,
+   "after": 6,
+   "from": "fee8f2d4b9f925bcb84bb0c32a6697bf2c491a2a",
+   "to": "a0058e73b5089a0bab470446606673639f3af23c",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D85",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "a0058e73b5089a0bab470446606673639f3af23c",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": true
+  }
+ ]
 }

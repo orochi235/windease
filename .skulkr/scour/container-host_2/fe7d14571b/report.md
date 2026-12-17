@@ -5,7 +5,7 @@ Repeated blind reviews of the area `container-host_2` (5 files, 1113 lines) at t
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D85 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.21. `skulkr scour report container-host_2` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.21. `skulkr scour report container-host_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -29,7 +29,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        28 |       97 |      147.3 |   50.3 |    26.2% |       – |
 | all sources | Chao2     |        28 |       97 |        6.0 |   50.3 |    26.2% |       – |
 
 ## Defects
@@ -143,3 +142,5 @@ Each source's column counts the occasions that found the defect.
 | D103 | Two views can reassign a newly landed pane to different pages                                                              | src/container-host/strategy-calls.ts:337 (land)                |     5 |     1 | medium   |
 | D104 | A proposal combining pane sizes and strategy state can leave half the gesture applied                                      | src/container-host/placement.ts:172 (applyPlacements)          |     6 |     1 | medium   |
 | D105 | Resizing two uncontrolled panes can resize a third pane that is both controlled and locked                                 | src/container-host/placement.ts:149 (applyPlacements)          |     6 |     1 | medium   |
+| D106 | Split previews ignore the panes' size hints                                                                                | src/container-host.ts:933 (#applySplitPreview)                 |     – |     0 | medium   |
+| D107 | The split preview can use a different axis than the group it commits                                                       | src/container-host.ts:933 (#applySplitPreview)                 |     – |     0 | low      |

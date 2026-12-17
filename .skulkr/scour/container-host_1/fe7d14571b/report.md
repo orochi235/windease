@@ -1,11 +1,11 @@
 # container-host_1: saturation
 
-Repeated blind reviews of the area `container-host_1` (5 files, 997 lines) at the frozen commit
+Repeated blind reviews of the area `container-host_1` (6 files, 997 lines) at the frozen commit
 `fe7d14571b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D103 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.20. `skulkr scour report container-host_1` rewrites this file from the ledger.
+Stopped: D119 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.24. `skulkr scour report container-host_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -25,6 +25,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   8 | codex  |        9 |   3 |       31 |  14 |   9 |       40.5 |    9.5 |    20.0% | $0.52 |    $0.12 |     2.8 |
 |   9 | codex  |        7 |   1 |       32 |  14 |   8 |       42.9 |   10.9 |    18.6% | $0.43 |    $0.13 |     2.5 |
 |  10 | codex  |        8 |   2 |       34 |  16 |   7 |       50.5 |   16.5 |    19.7% | $0.43 |    $0.13 |     2.3 |
+|  11 | codex  |        6 |   6 |       40 |  22 |   7 |       71.4 |   31.4 |    25.9% | $0.57 |    $0.13 |     3.0 |
+|  12 | codex  |        5 |   2 |       42 |  21 |  10 |       62.2 |   20.2 |    22.7% | $0.51 |    $0.13 |     2.9 |
+|  13 | codex  |        9 |   2 |       44 |  19 |  11 |       59.1 |   15.1 |    18.4% | $0.51 |    $0.14 |     2.7 |
+|  14 | codex  |        7 |   1 |       45 |  20 |   8 |       68.2 |   23.2 |    18.7% | $0.55 |    $0.15 |     2.7 |
+|  15 | codex  |        6 |   2 |       47 |  22 |   7 |       79.3 |   32.3 |    19.7% | $0.58 |    $0.16 |     3.1 |
 
 ## Estimates
 
@@ -33,8 +38,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       15 |       24.8 |    9.8 |    16.6% |       – |
-| all sources | Chao2     |        32 |       87 |       10.0 |   50.9 |    21.5% |       – |
+| codex       | Chao2     |         5 |       13 |       25.0 |   12.0 |    16.5% |       – |
+| all sources | Chao2     |        37 |      100 |       15.0 |   67.2 |    21.1% |       – |
 
 ## Defects
 
@@ -159,3 +164,16 @@ Each source's column counts the occasions that found the defect.
 | D115 | Drop previews apply the destination filter to the source's pre-drop placement, which the drop then changes                                    | src/container-host/compute.ts:80 (compute)                 |     9 |     1 | medium   |
 | D116 | Max-content width measurement still lets a flex row stretch the measured box, so it reports the stretched width rather than the content width | src/container-host/dom.ts:32 (maxContentWidth)             |    10 |     1 | medium   |
 | D117 | The host's layout result drops the rectangle channel definitions the strategy returned                                                        | src/container-host/compute.ts:195 (compute)                |    10 |     1 | low      |
+| D118 | Hand-set previews keep every distinct drop plan they have seen until the preview is cleared, so retained plans grow without bound             | src/container-host/compute.ts:93 (runHostPreview)          |    11 |     3 | medium   |
+| D119 | A split preview lays out the panes inside its new wrapper without the current drag input                                                      | src/container-host/outcome-preview.ts:195 (previewLayout)  |    11 |     5 | medium   |
+| D120 | Nested content-width observers can keep re-triggering each other without end                                                                  | src/container-host/dom.ts:200 (observeNatural)             |    11 |     5 | high     |
+| D121 | Split previews drop the sticky inset of the wrapper's slot                                                                                    | src/container-host/outcome-preview.ts:255 (previewLayout)  |    11 |     5 | medium   |
+| D122 | Natural size goes stale when the measured element is also its own chrome element                                                              | src/container-host/dom.ts:173 (observeNatural)             |    11 |     3 | medium   |
+| D123 | A host with a child filter drops split previews that target children it normally draws                                                        | src/container-host/outcome-preview.ts:218 (previewLayout)  |    11 |     1 | medium   |
+| D124 | A hand-set drop preview reuses landing state that was calculated for an earlier viewport                                                      | src/container-host/outcome-preview.ts:126 (runPreview)     |    12 |     3 | medium   |
+| D125 | An outer strategy can hide the source of a split preview that was laid out successfully                                                       | src/container-host/compute.ts:61 (compute)                 |    12 |     3 | medium   |
+| D126 | An observed pointer stays active as a layout input after the browser window loses focus                                                       | src/container-host/dom.ts:281 (observePointer)             |    13 |     1 | medium   |
+| D127 | A split preview drops the rotation angle of its wrapper's slot                                                                                | src/container-host/outcome-preview.ts:204 (previewLayout)  |    13 |     1 | medium   |
+| D128 | Flattening a split preview drops the wrapper slot's visual channel definitions from the preview layout                                        | src/container-host/outcome-preview.ts:253 (previewLayout)  |    14 |     1 | low      |
+| D129 | setPreview accepts preview fields meant for the strategy and then silently ignores them                                                       | src/container-host/host.ts:193 (setPreview)                |    15 |     1 | low      |
+| D130 | When the source wrapper cannot place the source, the split preview keeps the displaced layout instead of falling back                         | src/container-host/outcome-preview.ts:202 (previewLayout)  |    15 |     1 | medium   |

@@ -6,7 +6,8 @@
   "src/container-host/dom.ts",
   "src/container-host/host.ts",
   "src/container-host/index.ts",
-  "src/container-host/inputs.ts"
+  "src/container-host/inputs.ts",
+  "src/container-host/outcome-preview.ts"
  ],
  "occasions": [
   {
@@ -118,6 +119,61 @@
    "at": "2026-12-16T21:21:53.348Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5702785,
+   "minutes": 2.988483333333333,
+   "at": "2026-12-17T20:58:28.412Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5052985000000001,
+   "minutes": 2.922433333333333,
+   "at": "2026-12-17T21:01:26.824Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.5061304,
+   "minutes": 2.6598333333333333,
+   "at": "2026-12-17T21:04:07.304Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.5521664000000001,
+   "minutes": 2.712083333333333,
+   "at": "2026-12-17T21:06:51.757Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5760746,
+   "minutes": 3.0652166666666667,
+   "at": "2026-12-17T21:09:56.564Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -1429,6 +1485,10 @@
       5
      ]
     }
+   },
+   "movedTo": {
+    "area": "container-host_2",
+    "id": "D106"
    }
   },
   {
@@ -1458,6 +1518,10 @@
       5
      ]
     }
+   },
+   "movedTo": {
+    "area": "container-host_2",
+    "id": "D107"
    }
   },
   {
@@ -3179,6 +3243,337 @@
      10
     ]
    }
+  },
+  {
+   "id": "D118",
+   "claim": "Hand-set previews keep every distinct drop plan they have seen until the preview is cleared, so retained plans grow without bound",
+   "where": "src/container-host/compute.ts:93 (runHostPreview)",
+   "severity": "medium",
+   "scenario": "A live tabletop uses setPreview to follow a pane across an open-ended grid without clearing the preview between cells. Each new cell retains another DropTrials entry and its trial reader at the same store version. The host needs bounded reuse across successive requests.",
+   "fix": [
+    "src/container-host/inputs.ts",
+    "src/dnd/DragEngine/accept/outcomes.ts",
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "unbounded hand-preview trial cache",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "A split preview lays out the panes inside its new wrapper without the current drag input",
+   "where": "src/container-host/outcome-preview.ts:195 (previewLayout)",
+   "severity": "medium",
+   "scenario": "Drag a pane onto an empty tool group using a collapse policy whose extent changes when that drag can land inside the tool group. The new split's inner layout asks the policy with no drag, so the preview draws the tool group at its default collapsed extent even though the host was given the active drag and uses it for other panes.",
+   "fix": [
+    "src/container-host/inputs.ts",
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "function",
+   "cause": "drag context dropped at the wrapper boundary",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "Nested content-width observers can keep re-triggering each other without end",
+   "where": "src/container-host/dom.ts:200 (observeNatural)",
+   "severity": "high",
+   "scenario": "Give a recursive panel and a pane it contains hints.sizing.w = 'content', so both React measurement boxes use max-content observation. Measuring the outer box edits its style and queues the inner box's ancestor observer. Measuring the inner box edits its style and queues the outer box's subtree observer. Each measurement drains only its own observer, so once both have content measurements, one reading can start a mutation microtask loop even when the measured widths are stable.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "design",
+   "cause": "temporary measurement mutations escape to other measurement observers",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "Split previews drop the sticky inset of the wrapper's slot",
+   "where": "src/container-host/outcome-preview.ts:255 (previewLayout)",
+   "severity": "medium",
+   "scenario": "Split onto a sticky pane in a scrolled grid. When the prospective wrapper occupies the sticky slot, its panes get flattened into the preview placements, but the sticky map discards the wrapper id and never gives the drawn panes the slot's scroll correction. The preview scrolls away from the pinned position the split will occupy.",
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "design",
+   "cause": "wrapper flattening remaps geometry without remapping sticky offsets",
+   "confidence": "sure",
+   "recurs": "D35",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "Natural size goes stale when the measured element is also its own chrome element",
+   "where": "src/container-host/dom.ts:173 (observeNatural)",
+   "severity": "medium",
+   "scenario": "A DOM binding passes the same auto-sized inner element as content and chrome to include its padding. With fixed content dimensions, adding 8px of padding increases the border box while leaving the content box unchanged. The initial report includes padding, but the binding skips the border-box and attribute observers for this element, so the reported size retains the old padding.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "chrome observation skipped for a shared element",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "A host with a child filter drops split previews that target children it normally draws",
+   "where": "src/container-host/outcome-preview.ts:218 (previewLayout)",
+   "severity": "medium",
+   "scenario": "A consumer constructs a ContainerHost with an includeChild filter that selects panes by an ID allowlist. A split targeting an allowed pane replaces that pane with a generated wrapper in the trial tree. Applying the allowlist to the generated ID removes the slot before the flattening code can draw either pane, so the allowed target disappears during preview.",
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "function",
+   "cause": "filter applied to generated wrapper identity",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "A hand-set drop preview reuses landing state that was calculated for an earlier viewport",
+   "where": "src/container-host/outcome-preview.ts:126 (runPreview)",
+   "severity": "medium",
+   "scenario": "Attach a custom strategy with a documented land hook that chooses an arriving pane's slot or extent from the viewport. Set a hand preview, read it, and resize the host while keeping the same drop request. The host reruns layout at the new viewport, but the cached trial still contains the state or placement that land wrote at the old viewport. A real move at the new viewport runs land again and yields different geometry.",
+   "fix": [
+    "src/container-host/inputs.ts",
+    "src/container-host/wire.ts",
+    "src/container-host/compute.ts",
+    "src/dnd/hand-preview.ts",
+    "src/dnd/DragEngine/accept/outcomes.ts"
+   ],
+   "size": "design",
+   "cause": "trial identity omits the host inputs read by landing hooks",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "An outer strategy can hide the source of a split preview that was laid out successfully",
+   "where": "src/container-host/compute.ts:61 (compute)",
+   "severity": "medium",
+   "scenario": "Use a custom outer layout strategy that reports isPreview as Boolean(preview), and drag a pane from another container to split a child of that outer container. The outcome layout hands the outer strategy a new wrapper and no direct preview input. The flattened result contains the incoming pane's rect, but the outer strategy's false flag wins over that placement. React omits the incoming pane from the preview, leaving the existing pane shrunken beside an empty slot.",
+   "fix": [
+    "src/container-host/outcome-preview.ts",
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "a verdict from a strategy that received no preview overrides the flattened source placement",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "An observed pointer stays active as a layout input after the browser window loses focus",
+   "where": "src/container-host/dom.ts:281 (observePointer)",
+   "severity": "medium",
+   "scenario": "Hover a pointer-sensitive surface with a mouse, then switch applications with the keyboard while leaving the pointer in place. This can blur the window without a pointerleave or pointercancel on the element. The saved pointer continues feeding the strategy and the frame loop stays armed. Clear the pointer and stop tracking when the window loses focus.",
+   "size": "function",
+   "cause": "pointer cleanup only on element boundary and cancellation events",
+   "confidence": "likely",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "A split preview drops the rotation angle of its wrapper's slot",
+   "where": "src/container-host/outcome-preview.ts:204 (previewLayout)",
+   "severity": "medium",
+   "scenario": "Use a bowed strip with a host that applies the angle channel as shown in the README, then split onto an off-center pane. The outer strategy attaches an angle to the prospective wrapper. Flattening adds only x and y offsets and drops the wrapper's channels, so the preview shows axis-aligned panes in different screen positions from the two panes inside the rotated wrapper after commit.",
+   "size": "design",
+   "cause": "wrapper flattening omits the rendered transform",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "Flattening a split preview drops the wrapper slot's visual channel definitions from the preview layout",
+   "where": "src/container-host/outcome-preview.ts:253 (previewLayout)",
+   "severity": "low",
+   "scenario": "Use a channel-driven dimming strategy like the one in Channels.stories.tsx and split a pane in a dimmed slot. The strategy assigns opacity to the prospective wrapper, but the preview discards that entry when it replaces the wrapper with its children. A host drawing from the returned channels shows the two preview panes without the slot's dimming, which returns when the committed wrapper is drawn.",
+   "size": "design",
+   "cause": "channel remapping drops values attached to flattened wrappers",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "setPreview accepts preview fields meant for the strategy and then silently ignores them",
+   "where": "src/container-host/host.ts:193 (setPreview)",
+   "severity": "low",
+   "scenario": "A caller following LayoutPreview's insertItem description passes incoming layout data when asking the host to preview a registered pane, for example an explicit preferred size or span. The trial uses the pane's store record instead. Passing insertItem for an item without a store record gives no preview at all. LayoutPreview also accepts insertOrder although the host settles order itself. The host's request type should only accept fields that affect its trial.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/container-host/inputs.ts",
+    "src/dnd/hand-preview.ts",
+    "src/react/dnd/useDropPreview.ts",
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "design",
+   "cause": "one type serves both host requests and strategy layout inputs",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "When the source wrapper cannot place the source, the split preview keeps the displaced layout instead of falling back",
+   "where": "src/container-host/outcome-preview.ts:202 (previewLayout)",
+   "severity": "medium",
+   "scenario": "Configure drop.wrap to put the source in a shelf with overflowMode 'unplaced'. Split a pane with preferred height 200px into a 160px-high slot shared with the target. The inner strip can allocate both panes, then the shelf rejects the 200px item in its smaller box. The recursive projection discards that rejection because the shelf is not the split strategy. The host publishes the target's displaced rectangle with no source rectangle and isPreview=false. The incomplete split should fall back to the current layout, as it does when the strip itself rejects a pane.",
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "function",
+   "cause": "split completeness check stops at strip wrappers",
+   "confidence": "sure",
+   "recurs": "D19",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3434,7 +3829,7 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+ "reviewAt": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
  "drifts": [
   {
    "after": 0,
@@ -3447,6 +3842,13 @@
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "kept": 1
+  },
+  {
+   "after": 10,
+   "from": "7b85b448c14c2740b7136c84d4ea3eaf90f3661f",
+   "to": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
+   "kept": 1,
+   "gained": 1
   }
  ],
  "lines": 997,
@@ -3464,6 +3866,13 @@
    "from": "fc48b73ee783fde45ce94bd35c430f1d7bbbe650",
    "to": "6e11f3e6a315b3782a3ed421056c2f1db7a1ce35",
    "changed": true
+  },
+  {
+   "run": 283,
+   "after": 10,
+   "from": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+   "to": "ac6abbd5b730f5a187d5fa8a1102386e62f71f5c",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -3474,6 +3883,33 @@
    "after": 5,
    "from": "6e11f3e6a315b3782a3ed421056c2f1db7a1ce35",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
+  },
+  {
+   "id": "D103",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "ac6abbd5b730f5a187d5fa8a1102386e62f71f5c",
+   "to": "7b85b448c14c2740b7136c84d4ea3eaf90f3661f",
+   "changed": true
+  },
+  {
+   "id": "D104",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "7b85b448c14c2740b7136c84d4ea3eaf90f3661f",
+   "to": "7b85b448c14c2740b7136c84d4ea3eaf90f3661f",
+   "changed": false
+  },
+  {
+   "id": "D106",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "7b85b448c14c2740b7136c84d4ea3eaf90f3661f",
+   "to": "7b85b448c14c2740b7136c84d4ea3eaf90f3661f",
    "changed": false
   }
  ]
