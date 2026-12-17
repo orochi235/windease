@@ -5,7 +5,7 @@ import type { StripConfig } from '../layout/strip/config.js';
 import { placedOf } from '../layout/strip/placed.js';
 import { unwarpedPlacement } from '../layout/warp.js';
 import { layoutItemFor, nodeToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
-import { publishedTree } from '../layout-tree.js';
+import { liveLayoutTree, publishedTree } from '../layout-tree.js';
 import type {
   Affordance,
   LayoutCell,
@@ -168,7 +168,7 @@ function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affo
   if (!strategy) return undefined;
   const isCurrent = captureHostStrategy(s, container, strategy);
   const { items, hidden } = projectLayoutChildren(
-    publishedTree(s.store),
+    liveLayoutTree(s.store),
     renderedChildren(s),
     s.natural,
     s.drag ?? undefined,
@@ -198,7 +198,7 @@ function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affo
       row.splice(
         slot.before,
         0,
-        layoutItemFor(publishedTree(s.store), victim, s.drag ?? undefined, s.natural),
+        layoutItemFor(liveLayoutTree(s.store), victim, s.drag ?? undefined, s.natural),
       );
       const axis = cfg.axis ?? 'x';
       if (
@@ -296,7 +296,7 @@ export function dispatchAffordance(
     return false;
   }
   const { items, hidden } = projectLayoutChildren(
-    publishedTree(s.store),
+    liveLayoutTree(s.store),
     renderedChildren(s),
     s.natural,
     s.drag ?? undefined,

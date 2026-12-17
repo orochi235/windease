@@ -137,7 +137,7 @@ describe('a drop preview laid out from its outcome', () => {
       cursor,
     });
     expect(result.isPreview).toBe(true);
-    expect(seen).toEqual([local ? true : undefined]);
+    expect(seen).toEqual([local]);
   });
 
   it.each([

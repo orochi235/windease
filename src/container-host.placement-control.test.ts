@@ -4,10 +4,12 @@ import { ContainerHost } from './container-host/index.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { captureSeam, commitBury, coordinatedSeamWriter } from './layout/seam-bury.js';
 import { stripStrategy } from './layout/strip/index.js';
-import { tilt, warp } from './layout/warp.js';
+import { bow, tilt, warp } from './layout/warp.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
+import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 const REGISTRY: StrategyRegistry = new Map([['stack', stripStrategy as never]]);
 const Z = asNodeId('z');
@@ -631,5 +633,109 @@ describe('placement transaction inputs', () => {
       ]);
     }
     h.destroy();
+  });
+});
+
+describe('nested strip resize permissions', () => {
+  const root = asNodeId('outer');
+  const group = asNodeId('inner');
+  const locked = asNodeId('locked');
+  const other = asNodeId('other');
+  const clear = asNodeId('clear');
+  const viewport = { w: 400, h: 300 };
+  const seam = {
+    affordanceId: 'resize-x-inner',
+    kind: 'drag',
+    payload: { dx: 35, dy: 0 },
+  } as const;
+  const outer = { axis: 'x', fill: true, resizeMode: 'neighbor' };
+  function nested(store = new Store(), extra: Record<string, unknown> = {}) {
+    store.registerNode(
+      createNode({ id: root, container: { strategyId: 'outer-strip', config: outer } }),
+    );
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: root,
+        container: { strategyId: 'inner-strip', config: { axis: 'y', fill: true, ...extra } },
+      }),
+    );
+    for (const [id, parentId] of [
+      [other, root],
+      [locked, group],
+      [clear, group],
+    ] as const) {
+      store.registerNode(createNode({ id, parentId }));
+      store.showNode(id);
+    }
+    store.showNode(group);
+    return store;
+  }
+  const registry: StrategyRegistry = new Map([
+    ['outer-strip', stripStrategy as never],
+    ['inner-strip', stripStrategy as never],
+  ]);
+  function outerHost(store: Store, strategies = registry) {
+    const host = new ContainerHost(store, root, strategies);
+    host.setViewport(viewport);
+    return host;
+  }
+  it('protects a descendant of a Warp-wrapped strip', () => {
+    const store = nested();
+    store.setLock(locked, { resize: true });
+    const strategies: StrategyRegistry = new Map(registry);
+    strategies.set('inner-strip', warp(stripStrategy, [bow()]) as never);
+    const host = outerHost(store, strategies);
+    expect(host.dispatchAffordance(seam)).toBe(false);
+    expect(store.getPlacement(group).size).toBeUndefined();
+    host.destroy();
+  });
+
+  it.each(['zoom', 'filter'] as const)(
+    'allows the outer seam when %s withholds the locked leaf',
+    (reason) => {
+      const store = nested(new Store(), reason === 'zoom' ? { zoom: clear } : {});
+      store.setLock(locked, { resize: true });
+      const inner = new ContainerHost(
+        store,
+        group,
+        registry,
+        reason === 'filter' ? { includeChild: (node) => node.id !== locked } : undefined,
+      );
+      inner.setViewport(viewport);
+      expect(inner.layout().placements.has(locked)).toBe(false);
+      const host = outerHost(store);
+      expect(host.dispatchAffordance(seam)).toBe(true);
+      expect(store.getPlacement(group).size).toMatchObject({ w: 235 });
+      host.destroy();
+      inner.destroy();
+    },
+  );
+
+  it('uses the new truth lock before the descendant publishes', () => {
+    const clock = new FakeClock();
+    const store = nested(new Store({ clock, throttle: { notifyMs: 120 } }));
+    store.flushNow();
+    const host = outerHost(store);
+    expect(host.layout().affordances.some(({ id }) => id === seam.affordanceId)).toBe(true);
+    store.setLock(locked, { resize: true });
+    expect(store.getNode(locked)?.lock?.resize).toBeFalsy();
+    expect(host.dispatchAffordance(seam)).toBe(false);
+    expect(store.getPlacement(group).size).toBeUndefined();
+    host.destroy();
+  });
+
+  it('recognizes previously drawn headless strip aliases through throttled machine views', () => {
+    const clock = new FakeClock();
+    const store = nested(new Store({ clock, throttle: { notifyMs: 120 } }));
+    store.setLock(locked, { resize: true });
+    store.flushNow();
+    runStrategyForContainer(store, group, viewport, stripStrategy, undefined);
+    const guarded = runStrategyForContainer(store, root, viewport, stripStrategy, undefined);
+    store.setLock(locked, { resize: false });
+    store.flushNow();
+    const unlocked = runStrategyForContainer(store, root, viewport, stripStrategy, undefined);
+    expect(guarded.affordances.some(({ id }) => id === seam.affordanceId)).toBe(false);
+    expect(unlocked.affordances.some(({ id }) => id === seam.affordanceId)).toBe(true);
   });
 });
