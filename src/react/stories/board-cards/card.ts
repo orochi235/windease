@@ -58,8 +58,8 @@ export const MANA = {
   hush: { label: 'Hush', glyph: '◐', frame: '#5d5f72', panel: '#dfe0e6', ink: '#3b3d4d' },
   bees: { label: 'Bees', glyph: '⬣', frame: '#8a6a1c', panel: '#f0e4c2', ink: '#3b2c08' },
   love: { label: 'Love', glyph: '♥', frame: '#8c2f4a', panel: '#f2dde3', ink: '#5e1a2e' },
-  /** Not a color at all. A Hole card is printed with one punched through it,
-   *  and you pay for it with what you can see of the table underneath. */
+  /** A Hole card is printed with one punched through it. Its cost uses total
+   *  mana, just like every other card. */
   hole: { label: 'Hole', glyph: '○', frame: '#6e6a63', panel: '#e2e0da', ink: '#3a3833' },
 } as const;
 

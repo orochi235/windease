@@ -771,13 +771,41 @@ describe("seam bury — overshoot: 'hide'", () => {
     expect(store.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
     expect(widthOf(store, 'a')).toBe(200);
   });
+
+  it('captures a replacement sibling’s own size before keyboard hide', () => {
+    const store = seedHide();
+    const { seam } = mount(store);
+    const a = asNodeId('a');
+    const root = asNodeId('root');
+    press(seam, 'ArrowRight');
+    act(() => {
+      store.transact(() => {
+        store.unregisterNode(a);
+        store.registerNode(
+          createNode({
+            id: a,
+            kind: 'panel',
+            parentId: root,
+            placement: { size: { w: 240 } },
+            hints: { minSize: { w: 80, h: 0 } },
+          }),
+        );
+        store.showNode(a);
+        store.setChildOrder(root, ['a', 'b', 'c'].map(asNodeId));
+      });
+    });
+    press(seam, 'ArrowRight', KEYS_TO_ARM);
+    press(seam, 'Enter');
+    expect(store.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
+    expect(widthOf(store, 'a')).toBe(240);
+  });
 });
 
 describe("seam bury — overshoot: 'hide' under controlled placement", () => {
   const CONFIG = { ...STRIP_CONFIG, overshoot: 'hide' };
   const HINTS = { minSize: { w: 80, h: 0 } };
 
-  function mountControlled() {
+  function mountControlled(onResize?: () => void) {
     const store = new Store();
     const host: { sizes: Record<string, number> } = { sizes: { a: 200, b: 200, c: 200 } };
     function Host() {
@@ -798,6 +826,7 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
               hints={HINTS}
               placement={{ size: { w: sizes[id] } }}
               onPlacementChange={(next) => {
+                onResize?.();
                 const w = (next.size as { w?: number } | undefined)?.w;
                 if (w !== undefined) setSizes((prev) => ({ ...prev, [id]: w }));
               }}
@@ -826,6 +855,36 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
     expect(store.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
     expect(host.sizes).toEqual({ a: 200, b: 200, c: 200 });
     expect(widthOf(store, 'a')).toBe(200);
+  });
+
+  it('ends a press when its controlled resize callback throws', () => {
+    const failure = new Error('controlled resize failed');
+    let calls = 0;
+    const { store, seam } = mountControlled(() => {
+      if (++calls === 1) throw failure;
+    });
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => {
+      if (event.error !== failure) return;
+      errors.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener('error', onError);
+    try {
+      down(seam);
+      move(seam, 10);
+      move(seam, 40, 10);
+      up(seam, 70);
+      expect(errors).toEqual([failure]);
+      expect(calls).toBe(1);
+      expect(store.getNode(asNodeId('b'))?.lifecycle.state).toBe('visible');
+      down(seam);
+      move(seam, 20);
+      up(seam, 20);
+      expect(calls).toBeGreaterThan(1);
+    } finally {
+      window.removeEventListener('error', onError);
+    }
   });
 });
 

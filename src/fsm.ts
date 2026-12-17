@@ -303,5 +303,16 @@ class MachineView<S extends string, E extends string> extends Machine<S, E> {
 
 /** `live`'s state now, frozen; see {@link MachineView}. */
 export function viewOf<S extends string, E extends string>(live: Machine<S, E>): Machine<S, E> {
-  return new MachineView(live);
+  const view = new MachineView(live);
+  identities.set(view, machineIdentity(live));
+  return view;
+}
+
+const identities = new WeakMap<object, object>();
+
+/** @internal Identify the same live machine across frozen publications. */
+export function machineIdentity<S extends string, E extends string>(
+  machine: Machine<S, E>,
+): object {
+  return identities.get(machine) ?? machine;
 }

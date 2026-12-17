@@ -7,7 +7,7 @@ import {
   DuplicateNodeError,
   InvariantViolationError,
 } from '../errors.js';
-import { usesStackStrategy, wrappedSelectionConfig } from '../focus/strategy-visibility.js';
+import { stackIncludes, wrappedSelectionConfig } from '../focus/strategy-visibility.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
 import { placeReplacementInSlot } from '../pinning.js';
 import { applyStrictFloor, assertSplitIntoFits } from '../split.js';
@@ -15,6 +15,7 @@ import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
 import { assertFloatWrapPlacement, prepareFloatWrap } from '../tear.js';
 import { trace } from '../trace.js';
+import { captureArrivalSelection } from './container.js';
 import { assertUnlocked, isDescendantOf, requireNode, type StoreCore } from './core.js';
 import { effectiveStackActive } from './fallback.js';
 import { registerVisibleWrapper } from './lifecycle.js';
@@ -157,7 +158,7 @@ export function stackNodes(
   const { parentId } = t;
   const store = c.store;
 
-  if (usesStackStrategy(store, t.parent)) {
+  if (stackIncludes(store, t.parent, t.onto)) {
     assertStackKept(store, sourceId, ontoId, parentId);
     assertMoveUnlocked(c, sourceId, t.sourceParentId, parentId, operation, opts);
     const arrival: WrapperMoveOptions = { ...opts, [STACK_ARRIVAL]: true };
@@ -188,7 +189,7 @@ export function stackNodes(
       false,
       opts[APPLY_DOCK_METADATA] !== undefined,
     );
-    const hints = replacementSizingHints(t.onto);
+    const hints = replacementSizingHints(store, t.onto);
     floating.applyWrapperRecord(placement);
     const activateWrapper = registerVisibleWrapper(
       c,
@@ -205,6 +206,7 @@ export function stackNodes(
         },
       }),
     );
+    const keepsSelection = captureArrivalSelection(c, opts.id);
     floating.replaceSlot?.();
     if (pinned === null) reorderInParent(c, opts.id, at, force, true);
     transferWrappedSelection(store, parentId, ontoId, opts.id);
@@ -216,7 +218,7 @@ export function stackNodes(
       },
     });
     floating.release();
-    if (!selected) showArrival(c, opts.id, sourceId, 'moved', true);
+    if (!selected && keepsSelection()) showArrival(c, opts.id, sourceId, 'moved', true);
     restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned, promoted);
     activateWrapper();
     trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${at}`);
@@ -328,7 +330,7 @@ export function splitInto(
       true,
       sourceWrapper?.applyMetadata !== undefined,
     );
-    const hints = replacementSizingHints(t.onto, opts.strict);
+    const hints = replacementSizingHints(store, t.onto, opts.strict);
     floating.applyWrapperRecord(placement);
     const activateWrapper = registerVisibleWrapper(
       c,

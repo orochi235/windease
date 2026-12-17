@@ -1,35 +1,15 @@
 import type { LayoutItem, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
-import { isPinned } from '../capacity.js';
 import type { ReservedCell } from '../cell-packer.js';
-import { placementOf } from '../placement-of.js';
-import { clampSpan, explicitCell, reserveCells, wholeSpan } from './cells.js';
+import {
+  byCapacityPriority,
+  clampSpan,
+  explicitCell,
+  explicitReach,
+  reserveCells,
+} from './cells.js';
 import type { GridConfig } from './config.js';
 import { fitCols, readDims, requestedArea, resolveDims } from './dims.js';
-
-/** Pinned items win the capacity race, in childOrder; unpinned fill what's
- *  left, also in childOrder. Mirrors `selectByCapacity`'s priority, but
- *  drives cell reservation instead of a flat count. */
-function byCapacityPriority(items: LayoutItem[]): LayoutItem[] {
-  const pinned = items.filter(isPinned);
-  if (pinned.length === 0) return items;
-  const unpinned = items.filter((it) => !isPinned(it));
-  return [...pinned, ...unpinned];
-}
-
-/** One past the rightmost column the explicit cells reach, spans included. */
-function explicitReach(items: LayoutItem[], rowCap: number | undefined): number {
-  let reach = 0;
-  for (const item of items) {
-    const at = explicitCell(item);
-    if (at && (rowCap === undefined || at.row < rowCap))
-      reach = Math.max(
-        reach,
-        at.col + wholeSpan(placementOf(item).span?.cols, undefined, item.id, 'cols'),
-      );
-  }
-  return reach;
-}
 
 /**
  * Cols, rows and cell reservations — the whole tiling, which grid derives from

@@ -1,6 +1,6 @@
 import { readDropConfig } from '../../container-config.js';
 import { projectDeparture } from '../../drop-departure.js';
-import { effectiveStack, focusHost, usesStackStrategy } from '../../focus/strategy-visibility.js';
+import { effectiveStack, focusHost, stackIncludes } from '../../focus/strategy-visibility.js';
 import { nodeToLayoutItem } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { Node, NodeId } from '../../node.js';
@@ -133,9 +133,10 @@ export function wraps(world: Pick<DropWorld, 'store'>, intent: DropIntent): bool
   if (intent.kind === 'insert' || intent.kind === 'cell' || intent.kind === 'reject') return false;
   if (intent.kind === 'split') return true;
   const { store } = world;
-  const parentId = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
+  const onto = store.getNodeTruth(intent.ontoId as NodeId);
+  const parentId = onto?.membership?.parentId;
   const parent = parentId === undefined ? undefined : store.getNodeTruth(parentId);
-  return !parent || !usesStackStrategy(store, parent);
+  return !parent || !onto || !stackIncludes(store, parent, onto);
 }
 
 /**

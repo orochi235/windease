@@ -2,6 +2,7 @@ import type { CollapseDrag } from '../collapse.js';
 import { previewCollapseItems, projectContainerChildren } from '../layout-node-adapter.js';
 import type { LayoutPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { sameConfig, snapshotConfig } from '../same-config.js';
 import { SPLIT_STRATEGY_ID } from '../store/index.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
@@ -58,7 +59,7 @@ export function setView(s: HostState, v: View): void {
   }
   const cur = s.view;
   if (cur.x === v.x && cur.y === v.y && cur.scale === v.scale) return;
-  s.view = { x: v.x, y: v.y, scale: v.scale };
+  s.view = Object.freeze({ x: v.x, y: v.y, scale: v.scale });
   trace('layout', `view: ${s.parentId} → ${Math.round(v.x)},${Math.round(v.y)}@${v.scale}`);
   republish(s);
 }
@@ -86,7 +87,7 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
       a.split?.wrapperId === p.split?.wrapperId &&
       a.split?.edge === p.split?.edge &&
       a.split?.axis === p.split?.axis &&
-      placementEqual(a.split?.config ?? {}, p.split?.config ?? {}));
+      sameConfig(a.split?.config ?? {}, p.split?.config ?? {}));
   if (same) return;
   s.preview = p && {
     ...p,
@@ -95,7 +96,12 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
     ...(p.insertItem ? { insertItem: structuredClone(p.insertItem) } : {}),
     ...(p.cell ? { cell: { ...p.cell } } : {}),
     ...(p.split
-      ? { split: { ...p.split, ...(p.split.config ? { config: { ...p.split.config } } : {}) } }
+      ? {
+          split: {
+            ...p.split,
+            ...(p.split.config ? { config: snapshotConfig(p.split.config) } : {}),
+          },
+        }
       : {}),
   };
   invalidate(s);
@@ -119,20 +125,28 @@ export function setDrag(s: HostState, drag: CollapseDrag | null): void {
 export function collapseKey(s: HostState): string {
   const { store, parentId, preview, includeChild, drag } = s;
   if (!store.collapsePolicy) return '';
-  const items =
-    (preview &&
-      previewCollapseItems(
-        store,
-        parentId,
-        preview,
-        drag ?? undefined,
-        includeChild,
-        s.registry.has(SPLIT_STRATEGY_ID),
-        () => incomingLayoutItem(s, preview.insertId as NodeId),
-      )) ||
-    projectContainerChildren(store, parentId, undefined, drag ?? undefined, includeChild).items;
+  const base = projectContainerChildren(
+    store,
+    parentId,
+    undefined,
+    drag ?? undefined,
+    includeChild,
+  ).items;
+  const proposed =
+    preview &&
+    previewCollapseItems(
+      store,
+      parentId,
+      preview,
+      drag ?? undefined,
+      includeChild,
+      s.registry.has(SPLIT_STRATEGY_ID),
+      () => incomingLayoutItem(s, preview.insertId as NodeId),
+    );
   return JSON.stringify(
-    items.flatMap(({ id, collapse }) => (collapse ? [[id, collapse.extent]] : [])),
+    [base, proposed ?? []].map((items) =>
+      items.flatMap(({ id, collapse }) => (collapse ? [[id, collapse.extent]] : [])),
+    ),
   );
 }
 

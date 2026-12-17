@@ -5,6 +5,7 @@ const FIREFOX_TAB_MIN = 76;
 const FIREFOX_TAB_MAX = 225;
 const PINNED_WIDTH = 40;
 const PINNED_COUNT = 3;
+const PINNED_EXTENT = PINNED_WIDTH * PINNED_COUNT;
 const PINNED_STRIP = 'firefox-pinned';
 const FIREFOX_TAB = { hints: { minSize: w(FIREFOX_TAB_MIN), maxSize: w(FIREFOX_TAB_MAX) } };
 const firefoxTab = (i: number): PresetNode => ({ id: `tab-${i}`, meta: { title: `Tab ${i}` } });
@@ -31,10 +32,11 @@ const FIREFOX_CSS = `
 }
 .xs-pane[aria-selected='true'] { background-color: #fff; }
 .xs-pane[aria-selected] { padding: 0; text-align: start; }
-.xs-pane:hover { background-color: #e0e0e6; }
+.xs-pane[aria-selected='false']:hover { background-color: #e0e0e6; }
 .xs-pane__title { display: block; padding: 8px 8px; background: none; border: 0; font-weight: normal; }
 .xs-pane__title::before { content: '◍ '; color: #5b5b66; }
 /* Pinned tabs stay put while the rest scroll under them. */
+&:not([data-xs-zoomed]):has([data-node="${PINNED_STRIP}"]) { scroll-padding-inline-start: ${PINNED_EXTENT}px; }
 [data-node="${PINNED_STRIP}"] { background: #f0f0f4; }
 .ff-pinned .xs-pane__title { font-size: 0; }
 .ff-pinned .xs-pane__title::before { font-size: 14px; }
@@ -65,8 +67,8 @@ export const FIREFOX_PRESETS: Preset[] = [
           {
             id: PINNED_STRIP,
             strategy: 'strip',
-            placement: { size: { w: PINNED_WIDTH * PINNED_COUNT }, sticky: true, pinned: 0 },
-            hints: { minSize: w(PINNED_WIDTH * PINNED_COUNT) },
+            placement: { size: { w: PINNED_EXTENT }, sticky: true, pinned: 0 },
+            hints: { minSize: w(PINNED_EXTENT) },
             lock: { move: true },
             config: {
               axis: 'x',

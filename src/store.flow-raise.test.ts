@@ -25,8 +25,11 @@ const depths = (s: Store) =>
   Object.fromEntries(paintDepthsFor(order(s), (child) => paintRankOf(s.getNodeTruth(child))));
 
 /** Zone `z` with `config`, holding focusable panels a, b, c; flow unless `render` says placed. */
-function seeded(config: Record<string, unknown>, render: 'flow' | 'placed' = 'flow'): Store {
-  const s = new Store();
+function seeded(
+  config: Record<string, unknown>,
+  render: 'flow' | 'placed' = 'flow',
+  s = new Store(),
+): Store {
   s.registerNode(
     createNode({
       kind: 'zone',
@@ -36,7 +39,15 @@ function seeded(config: Record<string, unknown>, render: 'flow' | 'placed' = 'fl
     }),
   );
   for (const p of ['a', 'b', 'c']) {
-    s.registerNode(createNode({ kind: 'panel', focus: true, id: id(p), parentId: Z }));
+    s.registerNode(
+      createNode({
+        kind: 'panel',
+        focus: true,
+        id: id(p),
+        parentId: Z,
+        ...(render === 'placed' ? { hints: { preferredSize: { w: 80, h: 60 } } } : {}),
+      }),
+    );
     s.showNode(id(p));
   }
   return s;
@@ -105,6 +116,38 @@ describe('raise in a flow container', () => {
     expect(rec.of('node.placementChanged')).toHaveLength(1);
   });
 
+  it('leaves the top visible pane alone when a higher-ranked sibling is hidden', () => {
+    const store = seeded({ raise: 'focus' });
+    store.patchPlacement(id('c'), { rank: 10 });
+    store.hideNode(id('c'));
+    const rec = recordEvents(store, 'node.placementChanged');
+
+    store.raise(id('b'));
+
+    expect(rankOf(store, 'b')).toBeUndefined();
+    expect(rec.log).toEqual([]);
+  });
+
+  it('keeps a focus transition dwelling when it also updates the flow rank', () => {
+    const clock = new FakeClock();
+    const store = seeded(
+      { raise: 'focus' },
+      'flow',
+      new Store({ clock, throttle: { notifyMs: 5, dwell: { focus: 100 } } }),
+    );
+    const a = id('a');
+    store.flushNow();
+
+    store.focusNode(a);
+
+    expect(rankOf(store, 'a')).toBe(1);
+    expect(store.getPending(a)).toMatchObject({ dwellMs: 100, bypass: false });
+    clock.advance(5);
+    expect(store.getNode(a)?.focus?.state).toBe('blurred');
+    clock.advance(110);
+    expect(store.getNode(a)?.focus?.state).toBe('focused');
+  });
+
   it("refuses under the container's arrange lock", () => {
     const s = seeded({ raise: 'focus' });
     s.setLock(Z, { arrange: true });
@@ -151,6 +194,62 @@ describe('raise in a placed container', () => {
       { parentId: Z, id: id('a'), fromIndex: 0, toIndex: 2 },
     ]);
   });
+});
+
+it('preserves implicit desktop positions on a forced raise under an arrange lock', () => {
+  const store = seeded({}, 'placed');
+  store.showNode(Z);
+  const host = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy() as never]]));
+  host.setViewport({ w: 500, h: 400 });
+  const before = host.layout().placements.get(id('a'))!;
+  store.setLock(Z, { arrange: true });
+
+  store.raise(id('a'), { force: true });
+
+  expect(store.getContainerViewTruth(Z)?.childOrder.at(-1)).toBe(id('a'));
+  expect(host.layout().placements.get(id('a'))).toMatchObject({ x: before.x, y: before.y });
+  expect(store.isLocked(Z, 'arrange')).toBe(true);
+  host.destroy();
+});
+
+it('rechecks the outer arrange lock after an inner desktop raise calls a placement control', () => {
+  const store = new Store();
+  const outer = id('outer');
+  const last = id('last');
+  store.registerNode(
+    createNode({ id: outer, container: { strategyId: 'row', config: { raise: 'focus' } } }),
+  );
+  store.registerNode(
+    createNode({
+      id: Z,
+      parentId: outer,
+      container: { strategyId: 'desktop', config: { raise: 'focus' } },
+    }),
+  );
+  for (const pane of [id('a'), id('b')]) {
+    store.registerNode(
+      createNode({
+        id: pane,
+        parentId: Z,
+        focus: true,
+        hints: { preferredSize: { w: 80, h: 60 } },
+      }),
+    );
+    store.showNode(pane);
+  }
+  store.registerNode(createNode({ id: last, parentId: outer }));
+  for (const target of [outer, Z, last]) store.showNode(target);
+  const host = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy() as never]]));
+  host.setViewport({ w: 500, h: 400 });
+  host.layout();
+  host.registerPlacementControl(id('a'), () => store.setLock(outer, { arrange: true }));
+
+  store.focusNode(id('a'));
+
+  expect(store.isLocked(outer, 'arrange')).toBe(true);
+  expect(store.getContainerViewTruth(Z)?.childOrder.at(-1)).toBe(id('a'));
+  expect(store.getContainerViewTruth(outer)?.childOrder).toEqual([Z, last]);
+  host.destroy();
 });
 
 describe('paintDepthsFor', () => {

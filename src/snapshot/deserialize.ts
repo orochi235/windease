@@ -54,7 +54,7 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
       });
     }
 
-    registerSnapshotTree(store, byId, roots, 'deserialize');
+    registerSnapshotTree(store, byId, roots);
 
     if (snap.focusedId !== null) {
       const id = asNodeId(snap.focusedId);

@@ -110,8 +110,9 @@ function watchPrimaryMouseUp(
 /** Suppress the release click, which can arrive later on touch browsers. */
 function swallowNextClick(targetWindow: Window, start: PressStart, point: ClickPoint): void {
   const touch = start.pointerType === 'touch';
-  const laterTouches = new Set<number>();
+  const laterPresses = new Map<number, string>();
   let laterTouchReleasedHere = false;
+  let laterMouseReleasedHere = false;
   const dispose = () => {
     targetWindow.clearTimeout(expiry);
     targetWindow.removeEventListener('click', swallow, true);
@@ -122,20 +123,29 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: ClickP
   };
   const onPress = (event: PointerEvent) => {
     if (event.pointerId === start.pointerId) dispose();
-    else if (touch && event.pointerType === 'touch') laterTouches.add(event.pointerId);
+    else if (touch) laterPresses.set(event.pointerId, event.pointerType);
   };
   const onRelease = (event: PointerEvent) => {
-    if (laterTouches.delete(event.pointerId) && event.type === 'pointerup' && closeTo(event, point))
-      laterTouchReleasedHere = true;
+    const pointerType = laterPresses.get(event.pointerId);
+    laterPresses.delete(event.pointerId);
+    if (pointerType === undefined || event.type !== 'pointerup' || !closeTo(event, point)) return;
+    if (pointerType === 'touch') laterTouchReleasedHere = true;
+    else laterMouseReleasedHere = true;
   };
   const swallow = (event: MouseEvent) => {
     if (event.detail === 0) return;
-    if ('pointerId' in event ? event.pointerId !== start.pointerId : laterTouchReleasedHere) return;
+    if ('pointerId' in event && event.pointerId !== start.pointerId) return;
     if (!closeTo(event, point)) return;
     const capabilities = (
       event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }
     ).sourceCapabilities;
     if (capabilities && capabilities.firesTouchEvents !== touch) return;
+    if (
+      !('pointerId' in event) &&
+      (laterTouchReleasedHere || (!capabilities && laterMouseReleasedHere))
+    ) {
+      return;
+    }
     if (
       'pointerType' in event &&
       event.pointerType &&
@@ -237,6 +247,10 @@ export function trackPress(
     e.preventDefault();
   };
 
+  const suppressShadowMenu = (event: Event) => {
+    if (event instanceof targetWindow.MouseEvent) suppressHoldMenu(event);
+  };
+
   const onTouchStart = (event: TouchEvent) => {
     // Pointer IDs and Touch identifiers are separate. The touch at the
     // initiating press coordinates is the one that may claim its moves.
@@ -324,6 +338,7 @@ export function trackPress(
     targetWindow.removeEventListener('dragstart', suppressNativeDrag, true);
     shadow?.removeEventListener('dragstart', suppressNativeDrag, true);
     targetWindow.removeEventListener('contextmenu', suppressHoldMenu, true);
+    shadow?.removeEventListener('contextmenu', suppressShadowMenu, true);
     targetWindow.removeEventListener('blur', onBlur);
     unbindEscape();
     releaseClaim?.();
@@ -449,6 +464,7 @@ export function trackPress(
     targetWindow.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
     // A long press is the browser's context menu gesture too.
     targetWindow.addEventListener('contextmenu', suppressHoldMenu, true);
+    shadow?.addEventListener('contextmenu', suppressShadowMenu, true);
   } else if (threshold <= 0) {
     if (begin(start.clientX, start.clientY))
       controller.updateHoverByPoint(start.clientX, start.clientY);

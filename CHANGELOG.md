@@ -12,6 +12,44 @@ section below.
   parent membership. Reentrant updates honor pending publication deadlines.
 - Tilted layouts preserve floating grab points and keep frozen grid tracks
   spaced at each depth.
+- Grid fit sizes cells using the packed rows. Compact grids can accept a pane
+  beside a span that was already unplaced.
+- Hidden and duplicate renderers no longer replace the active view's focus
+  geometry or leave stale placement exclusions. New shadow scrollers refresh
+  that geometry.
+- Width-only measuring preserves flex and grid height, block measuring
+  includes margins, and content probes keep their wrapping width across
+  throttled updates.
+- A host attached during event delivery receives current changes only. Flow
+  raises preserve focus dwell and visible stacking, and forced desktop raises
+  keep window positions. Stack selection and collapse policies see the
+  projected pane order and arrivals.
+- Nested presets retain their state when an ancestor changes layout. Touch
+  grips, focus exclusions, and resize affordances follow the rendered layout.
+  Refused clicks leave paint order alone, and workspace seams remain reachable
+  where visible clips touch.
+- Container controls follow their pane's stacking depth and preview. Resize
+  gestures release on suspension or failed writes, and keyboard hide uses
+  the current pane identity.
+- Content sizing preserves the inline CSS cascade, detects inherited width
+  changes, and ignores obsolete measurements. Pointer-driven layouts respect
+  rotated bounds and concurrent pointers.
+- Host layouts expose rectangle channel definitions. Split previews refresh
+  when nested strategy options change.
+- Strict splits preserve outer slot sizing and check the projected layout
+  after collapse and config changes.
+- Snapshot restore handles wide and deep trees, selects grafted tabs after
+  registering their children, and preserves pinned slots and first-pane
+  sizing in legacy splits.
+- Keyboard moves use current visibility and measured capacity. Stacking onto
+  a floating pane keeps its slot, and arriving panes respect tab selection.
+- Nested configuration preserves resized tracks and custom options. URL
+  option changes refresh strategies and reused previews.
+- Deferred notifications honor locks and transaction boundaries. Rolled-back
+  turns preserve the next frame's delivery order.
+- Drag ghosts stay above menus and dialogs. Drag targets release unused
+  shadow-root listeners, and drops and suppressed clicks stay bound to the
+  layer and press that produced them.
 
 - Drag hit testing respects viewport clipping and hidden content. Edge scrolling
   stops when it cannot advance and releases listeners on detached shadow roots.

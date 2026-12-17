@@ -56,8 +56,9 @@ export interface DeliverySession {
   queue: Delivery[];
   at: number;
   current: Delivery | null;
-  /** A `transaction.begin` was queued and its `transaction.end` is owed. */
+  /** The pair reserved for this session, even before its begin is delivered. */
   pair: TransactionPair | null;
+  began: boolean;
   /** Tell subscribers, once every event is out. */
   notify: (() => void) | null;
 }
@@ -186,7 +187,10 @@ function commit(c: StoreCore, tx: Transaction): void {
       session.pair = pair;
       session.queue.push({
         name: 'transaction.begin',
-        run: () => c.emitter.deliver('transaction.begin', { ...pair }),
+        run: () => {
+          session.began = true;
+          c.emitter.deliver('transaction.begin', { ...pair });
+        },
         responses,
       });
     }
@@ -231,20 +235,30 @@ export function holdDelivery(c: StoreCore, fn: (session: DeliverySession) => voi
     fn(c.delivery);
     return;
   }
-  const session: DeliverySession = { queue: [], at: 0, current: null, pair: null, notify: null };
+  const session: DeliverySession = {
+    queue: [],
+    at: 0,
+    current: null,
+    pair: null,
+    began: false,
+    notify: null,
+  };
   c.delivery = session;
   let error: InvariantViolationError | undefined;
   // A listener is not inside the callback whose locks were suspended.
   const { locksSuspended } = c;
   try {
-    fn(session);
-    c.locksSuspended = 0;
-    error = deliver(c, session);
+    try {
+      fn(session);
+      c.locksSuspended = 0;
+      error = deliver(c, session);
+    } finally {
+      c.delivery = null;
+    }
+    session.notify?.();
   } finally {
     c.locksSuspended = locksSuspended;
-    c.delivery = null;
   }
-  session.notify?.();
   if (error) throw error;
 }
 
@@ -265,6 +279,7 @@ function deliver(c: StoreCore, session: DeliverySession): InvariantViolationErro
 function closePair(c: StoreCore, session: DeliverySession): void {
   const { pair } = session;
   session.pair = null;
+  session.began = false;
   // It answers whatever came last, so a listener that keeps reopening the pair is a loop too.
   const name = 'transaction.end';
   session.current = { name, run: nothing, responses: session.current?.responses ?? 0 };
@@ -278,7 +293,7 @@ function abandon(c: StoreCore, session: DeliverySession, next: Delivery): Invari
     .concat(next.name);
   session.queue.length = session.at;
   // A history listener still needs its pair closed, or it would never record again.
-  if (session.pair) closePair(c, session);
+  if (session.began) closePair(c, session);
   session.queue.length = 0;
   session.pair = null;
   c.changes.undone();
@@ -341,9 +356,16 @@ export function reportWrite<K extends keyof StoreEvents>(
   ...event: EventEmission<StoreEvents, K>
 ): void {
   const alone = !c.transaction && !c.publisher.passthrough;
-  const reportPending = alone ? c.publisher.stageDirty(id) : markDirty(c, id);
-  c.store.events.emit<K>(...event);
-  reportPending?.();
+  if (alone) {
+    holdDelivery(c, () => {
+      const reportPending = c.publisher.stageDirty(id);
+      c.store.events.emit<K>(...event);
+      reportPending?.();
+    });
+  } else {
+    markDirty(c, id);
+    c.store.events.emit<K>(...event);
+  }
 }
 
 /** Publish these records together. */
@@ -384,6 +406,7 @@ export function flushNow(c: StoreCore): void {
 }
 
 export function resetPublished(c: StoreCore): void {
+  assertMayChange(c);
   if (c.transaction) c.transaction.reset = true;
   else c.publisher.reset();
 }

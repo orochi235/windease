@@ -179,6 +179,38 @@ describe('content sizing in the declarative path', () => {
     expect((shell.parentElement as HTMLElement).style.height).toBe('120px');
   });
 
+  it('keeps a measured Container pane’s observer across throttled focus publications', () => {
+    installRO({ a: 120 });
+    const store = new Store({ throttle: { notifyMs: 100 } });
+    store.registerNode(
+      createNode({ id: Z, container: { strategyId: 'strip', config: { axis: 'y' } } }),
+    );
+    store.registerNode(
+      createNode({ id: A, parentId: Z, focus: true, hints: { sizing: { h: 'content' } } }),
+    );
+    store.showNode(Z);
+    store.showNode(A);
+    store.flushNow();
+    const observe = vi.spyOn(ContainerHost.prototype, 'observeNatural');
+    try {
+      render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <Container parentId={Z} viewport={{ w: 200, h: 400 }} chrome={() => <div />} />
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      expect(observe.mock.calls.filter(([id]) => id === A)).toHaveLength(1);
+      act(() => {
+        store.focusNode(A);
+        store.flushNow();
+      });
+      expect(observe.mock.calls.filter(([id]) => id === A)).toHaveLength(1);
+    } finally {
+      observe.mockRestore();
+    }
+  });
+
   it.each(['container', 'imperative', 'declarative'] as const)(
     'keeps an offscreen height probe at its wrapping width in a %s',
     (mode) => {

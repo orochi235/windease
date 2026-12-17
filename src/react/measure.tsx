@@ -1,9 +1,8 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import type { Node, NodeId } from '../node.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 
 const inheritedLayout: CSSProperties = {
-  display: 'inherit',
   flexDirection: 'inherit',
   flexWrap: 'inherit',
   gap: 'inherit',
@@ -40,6 +39,7 @@ export function MeasuredContent({
   id,
   lifecycle,
   widthByContent,
+  heightByContent = true,
   observe,
   markContainer = true,
   children,
@@ -50,6 +50,7 @@ export function MeasuredContent({
   /** The store instance can be replaced while React retains this keyed pane. */
   lifecycle?: Node['lifecycle'] | undefined;
   widthByContent: boolean;
+  heightByContent?: boolean;
   observe: ContainerLayout['observeNatural'] | undefined;
   markContainer?: boolean;
   children: ReactNode;
@@ -57,18 +58,35 @@ export function MeasuredContent({
   inheritLayout?: boolean;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const inherits = observe !== undefined && inheritLayout;
+  const destroyed = lifecycle?.state === 'destroyed';
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const parent = el?.parentElement;
+    if (!inherits || !el || !parent) return;
+    const display = el.ownerDocument.defaultView?.getComputedStyle(parent).display;
+    // Preserve block flow's formatting context around collapsing margins.
+    el.style.display = display === 'block' ? 'flow-root' : 'inherit';
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Rebind when a new node supplies the same id and state.
   useEffect(() => {
     const el = ref.current;
-    if (!el || !observe || lifecycle?.state === 'destroyed') return;
+    if (!el || !observe || destroyed) return;
     const chrome = includeChrome ? (el.parentElement ?? undefined) : undefined;
     return observe(id, el, chrome, widthByContent ? { width: 'max-content' } : undefined);
-  }, [observe, id, lifecycle, includeChrome, widthByContent]);
+  }, [observe, id, lifecycle, destroyed, includeChrome, widthByContent]);
+  const style = !observe
+    ? { display: 'contents' }
+    : inherits
+      ? { ...inheritedLayout, ...(!heightByContent ? { height: '100%', minHeight: 0 } : {}) }
+      : undefined;
   return (
     <div
       ref={ref}
-      style={observe ? (inheritLayout ? inheritedLayout : undefined) : { display: 'contents' }}
+      style={style}
       data-node-container={markContainer ? id : undefined}
       className={observe ? 'windease-measure' : undefined}
+      data-windease-measure-contents={observe ? undefined : ''}
     >
       {children}
     </div>
@@ -98,7 +116,6 @@ export function unplacedMeasureStyle(width: number | 'auto' | undefined): CSSPro
     left: 0,
     top: 0,
     width,
-    maxWidth: '100%',
     height: 0,
     overflow: 'clip',
     visibility: 'hidden',

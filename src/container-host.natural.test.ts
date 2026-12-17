@@ -79,10 +79,14 @@ describe('ContainerHost content sizing', () => {
     );
     let changed: (() => void) | undefined;
     let unwrapped = 180;
-    const declarations = new Map([
+    const saved = new Map([
+      ['inline-size', { value: '240px', priority: '' }],
       ['width', { value: '100px', priority: 'important' }],
       ['max-width', { value: '100%', priority: 'important' }],
+      ['flex-grow', { value: '1', priority: '' }],
+      ['flex-basis', { value: '0px', priority: '' }],
     ]);
+    const declarations = new Map(saved);
     const style = {
       getPropertyValue: (key: string) => declarations.get(key)?.value ?? '',
       getPropertyPriority: (key: string) => declarations.get(key)?.priority ?? '',
@@ -96,7 +100,9 @@ describe('ContainerHost content sizing', () => {
       getComputedStyle: () => ({
         width:
           style.getPropertyValue('width') === 'max-content' &&
-          style.getPropertyValue('max-width') === 'none'
+          style.getPropertyValue('max-width') === 'none' &&
+          style.getPropertyValue('flex-grow') === '0' &&
+          style.getPropertyValue('flex-basis') === 'auto'
             ? `${unwrapped}px`
             : '100px',
       }),
@@ -109,7 +115,20 @@ describe('ContainerHost content sizing', () => {
         disconnect() {}
       },
     };
-    const el = { style, ownerDocument: { defaultView: view } } as unknown as Element;
+    const ancestor = {};
+    const inline =
+      'inline-size: 240px; width: 100px !important; max-width: 100% !important; flex: 1';
+    const restore = vi.fn(() => {
+      declarations.clear();
+      for (const [key, value] of saved) declarations.set(key, value);
+    });
+    const el = {
+      style,
+      parentElement: ancestor,
+      ownerDocument: { defaultView: view },
+      getAttribute: () => inline,
+      setAttribute: restore,
+    } as unknown as Element;
     const h = host(build());
     try {
       h.observeNatural(P1, el, undefined, { width: 'max-content' });
@@ -118,14 +137,56 @@ describe('ContainerHost content sizing', () => {
       expect(h.naturalSize(P1)).toEqual({ w: 180, h: 40 });
       expect(declarations.get('width')).toEqual({ value: '100px', priority: 'important' });
       expect(declarations.get('max-width')).toEqual({ value: '100%', priority: 'important' });
+      expect(restore).toHaveBeenCalledWith('style', inline);
       expect(observe).toHaveBeenCalledWith(
         el,
         expect.objectContaining({ attributes: true, subtree: true }),
       );
       expect(takeRecords).toHaveBeenCalledTimes(1);
+      expect(observe).toHaveBeenCalledWith(ancestor, {
+        attributes: true,
+        attributeFilter: ['class', 'style'],
+      });
       unwrapped = 240;
       changed?.();
       expect(h.naturalSize(P1)).toEqual({ w: 240, h: 40 });
+    } finally {
+      h.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('skips a stale resize entry after a synchronous rebind in the same batch', () => {
+    let resized: ResizeObserverCallback | undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          resized = callback;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const h = host(build());
+    const first = {} as Element;
+    const second = {} as Element;
+    const replacement = asNodeId('replacement');
+    const entry = (target: Element, height: number) =>
+      ({ target, contentRect: { width: 100, height } }) as ResizeObserverEntry;
+    try {
+      h.observeNatural(P1, first);
+      h.observeNatural(P2, second);
+      h.layout();
+      const unsubscribe = h.subscribe(() => {
+        unsubscribe();
+        h.observeNatural(replacement, second);
+      });
+      resized?.([entry(first, 30), entry(second, 80)], {} as never);
+      expect(h.naturalSize(replacement)).toBeUndefined();
+      resized?.([entry(second, 115)], {} as never);
+      expect(h.naturalSize(replacement)?.h).toBe(115);
     } finally {
       h.destroy();
       vi.unstubAllGlobals();
@@ -272,10 +333,11 @@ describe('ContainerHost content sizing', () => {
     );
     const h = host(build());
     const fonts = new EventTarget();
-    const declarations = new Map([
+    const saved = new Map([
       ['width', { value: '100px', priority: 'important' }],
       ['inline-size', { value: '180px', priority: 'important' }],
     ]);
+    const declarations = new Map(saved);
     const style = {
       getPropertyValue: (key: string) => declarations.get(key)?.value ?? '',
       getPropertyPriority: (key: string) => declarations.get(key)?.priority ?? '',
@@ -286,6 +348,11 @@ describe('ContainerHost content sizing', () => {
     let width = 120;
     const content = Object.assign(new EventTarget(), {
       style,
+      getAttribute: () => 'width: 100px !important; inline-size: 180px !important',
+      setAttribute: () => {
+        declarations.clear();
+        for (const [key, value] of saved) declarations.set(key, value);
+      },
       ownerDocument: {
         fonts,
         defaultView: {

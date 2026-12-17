@@ -2,8 +2,15 @@ import { WindeaseError } from '../../errors.js';
 import type { LayoutItem, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import { readCount, selectByCapacity } from '../capacity.js';
+import type { ReservedCell } from '../cell-packer.js';
 import { placementOf } from '../placement-of.js';
-import { explicitCell, wholeSpan } from './cells.js';
+import {
+  explicitCell,
+  explicitReach,
+  fitsCompactArrival,
+  reserveCells,
+  wholeSpan,
+} from './cells.js';
 import type { GridConfig } from './config.js';
 
 /** The positive, finite axes of `cfg.cell`, which are the ones that are fixed. */
@@ -88,7 +95,7 @@ export function requestedArea(
     clipCells && colLimit !== undefined && rowCap !== undefined ? colLimit * rowCap : Infinity;
   const claimed =
     clipCells === true && colLimit !== undefined && rowCap !== undefined
-      ? new Set<string>()
+      ? { spans: [] as ReservedCell[], units: new Map<number, Set<number>>() }
       : undefined;
   for (const item of items) {
     const span = placementOf(item).span;
@@ -102,20 +109,37 @@ export function requestedArea(
     const cols = wholeSpan(span?.cols, width, item.id, 'cols');
     const rows = wholeSpan(span?.rows, height, item.id, 'rows');
     if (claimed && at) {
-      const keys = [];
-      let overlaps = false;
-      for (let row = at.row; row < at.row + rows && !overlaps; row++) {
-        for (let col = at.col; col < at.col + cols; col++) {
-          const key = `${col},${row}`;
-          if (claimed.has(key)) {
-            overlaps = true;
-            break;
+      const right = at.col + cols;
+      const bottom = at.row + rows;
+      const spansOverlap = claimed.spans.some(
+        (cell) =>
+          at.col < cell.col + cell.cols &&
+          cell.col < right &&
+          at.row < cell.row + cell.rows &&
+          cell.row < bottom,
+      );
+      if (spansOverlap) continue;
+      if (cols === 1 && rows === 1) {
+        const row = claimed.units.get(at.row) ?? new Set<number>();
+        if (row.has(at.col)) continue;
+        row.add(at.col);
+        claimed.units.set(at.row, row);
+      } else {
+        // Visit only previously claimed units, however tall or wide this span is.
+        let unitsOverlap = false;
+        for (const [y, row] of claimed.units) {
+          if (y < at.row || y >= bottom) continue;
+          for (const x of row) {
+            if (x >= at.col && x < right) {
+              unitsOverlap = true;
+              break;
+            }
           }
-          keys.push(key);
+          if (unitsOverlap) break;
         }
+        if (unitsOverlap) continue;
+        claimed.spans.push({ ...at, cols, rows });
       }
-      if (overlaps) continue;
-      for (const key of keys) claimed.add(key);
     }
     sum += cols * rows;
     if (sum > capacity) return sum;
@@ -138,13 +162,32 @@ function fittedCols(
   gap: number,
   padding: number,
   colLimit: number,
+  cfg: GridConfig,
 ): number {
   const usableW = container.w - 2 * padding;
   const usableH = container.h - 2 * padding;
-  let best = 1;
+  const explicitWidth = explicitReach(items, undefined);
+  const hasSpans = items.some((item) => placementOf(item).span !== undefined);
+  const first = Math.max(1, Math.min(explicitWidth, colLimit));
+  const last = Math.max(first, Math.min(items.length, colLimit));
+  let best = first;
   let bestSide = -Infinity;
-  for (let cols = 1; cols <= Math.min(items.length, colLimit); cols++) {
-    const rows = Math.ceil(requestedArea(items, cols, undefined) / cols);
+  for (let cols = first; cols <= last; cols++) {
+    let rows = Math.ceil(items.length / cols);
+    if (hasSpans || explicitWidth > 0 || cfg.flow === 'column') {
+      const cells = reserveCells(
+        items,
+        cols,
+        undefined,
+        items.length,
+        cfg.compact === 'up',
+        items,
+        cfg.flow === 'column',
+        cfg.drop?.cell === 'displace',
+      );
+      rows = 1;
+      for (const cell of cells.values()) rows = Math.max(rows, cell.row + cell.rows);
+    }
     const side = Math.min((usableW - gap * (cols - 1)) / cols, (usableH - gap * (rows - 1)) / rows);
     if (side > bestSide) {
       bestSide = side;
@@ -191,7 +234,7 @@ export function resolveDims(
       trace('layout', "grid: orientation 'fit' needs a container; auto-balancing wide");
     }
     if (fitting) {
-      cols = fittedCols(admitted, container, cfg.gap ?? 0, cfg.padding ?? 0, colLimit);
+      cols = fittedCols(admitted, container, cfg.gap ?? 0, cfg.padding ?? 0, colLimit, cfg);
       trace('layout', `grid: fitted ${count} items to ${cols} cols`, {
         container,
       });
@@ -212,16 +255,17 @@ export function resolveDims(
   return { cols: Math.max(1, Math.min(colLimit, cols)), rowCap, colLimit };
 }
 
-export function fitsCapacity(cfg: GridConfig, items: LayoutItem[]): boolean {
+export function fitsCapacity(cfg: GridConfig, items: LayoutItem[], sourceId?: string): boolean {
   const dims = readDims(cfg);
   if (dims.maxItems !== undefined && items.length > dims.maxItems) return false;
   const colLimit = dims.cols ?? dims.maxCols;
   const rowCap = dims.rows ?? dims.maxRows;
   if (colLimit === undefined || rowCap === undefined) return true;
-  // O(n) approximation: sums requested cells against total grid capacity,
-  // ignoring row-wrap fragmentation. `canAccept` runs on every drag
-  // pointermove and can't afford a full reservation pack; `layout()` still
-  // pushes anything that doesn't actually fit to `unplaced`.
+  if (cfg.compact === 'up' && sourceId !== undefined && items.some(({ id }) => id === sourceId)) {
+    return fitsCompactArrival(items, colLimit, rowCap, sourceId, cfg.drop?.cell === 'displace');
+  }
+  // Compare area without running the full packer on every hover.
+  // Flow fragmentation is resolved by layout.
   return (
     requestedArea(items, colLimit, rowCap, cfg.compact === 'up' ? 'compact' : true) <=
     colLimit * rowCap

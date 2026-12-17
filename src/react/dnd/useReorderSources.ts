@@ -78,7 +78,8 @@ function retainGripStyles(grip: Element): () => void {
     const style = grip.ownerDocument.createElement('style');
     style.textContent = `
       [${GRIP_POLICY}="claim"][data-windease-handle],
-      [${CONTENTS_GRIP}] > * { touch-action: none; }
+      [${CONTENTS_GRIP}] > *,
+      [${CONTENTS_GRIP}] > [data-windease-measure-contents] > * { touch-action: none; }
       [${INLINE_GRIP}] { display: inline-block !important; }
     `;
     entry = { element: shadow.appendChild(style), count: 0 };

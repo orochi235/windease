@@ -5,6 +5,8 @@ import {
   NodeNotFoundError,
 } from '../errors.js';
 import { asNodeId, type NodeId } from '../node.js';
+import { captureArrivalSelection, selectArrival } from '../store/container.js';
+import { coreOf } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { ORDER_GRAFT_ROOT } from '../store-structure.js';
 import { trace } from '../trace.js';
@@ -94,11 +96,14 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
   );
 
   store.transact(() => {
-    registerSnapshotTree(store, byId, [rootId], 'graft');
+    const core = coreOf(store);
+    const keepsSelection = captureArrivalSelection(core, parentId);
+    registerSnapshotTree(store, byId, [rootId]);
     if (opts?.at !== undefined) store[ORDER_GRAFT_ROOT](rootId, opts.at);
     if (restoresPin && store.getNodeTruth(parentId)?.container?.allowsPinning && mayArrange()) {
       store.setPinned(rootId, undefined, opts?.force === true ? { force: true } : undefined);
     }
+    if (keepsSelection()) selectArrival(core, parentId, rootId, 'registered');
   }, 'graft');
 
   return rootId;

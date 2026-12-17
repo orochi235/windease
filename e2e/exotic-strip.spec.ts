@@ -86,6 +86,7 @@ test.describe('blender layout workspace', () => {
   }) => {
     await openPreset(page, 'blender-layout-workspace');
     const at = await dragSeam(page, 'resize-y-bl-main', 70, 'y', false);
+    await expect.poll(async () => (await boxOf(pane(page, 'bl-timeline'))).h).toBeCloseTo(26);
     await page.mouse.move(at.x, at.y + 40, { steps: 5 });
     await expect(pane(page, 'bl-timeline')).toHaveAttribute('data-bury-armed', 'true');
     await page.mouse.move(at.x, at.y + 10, { steps: 3 });
@@ -132,6 +133,19 @@ test.describe('blender layout workspace', () => {
 });
 
 test.describe('blender recursive split', () => {
+  test('overshoot cannot merge away a subdivided neighbor', async ({ page }) => {
+    await openPreset(page, 'blender-recursive-split');
+    const id = 'resize-x-area-0';
+    const travel =
+      (await valueAttr(page, id, 'aria-valuemax')) - (await valueAttr(page, id, 'aria-valuenow'));
+    const at = await dragSeam(page, id, travel, 'x', false);
+    await page.mouse.move(at.x + 40, at.y, { steps: 5 });
+    await expect(pane(page, 'split-1')).not.toHaveAttribute('data-bury-armed', 'true');
+    await page.mouse.up();
+    await expect(pane(page, 'split-1')).toHaveCount(1);
+    await expect(pane(page, 'area-10')).toHaveCount(1);
+  });
+
   test('the outermost seam moves, and the innermost overflowing one is disabled', async ({
     page,
   }) => {
@@ -332,6 +346,7 @@ test.describe('firefox with 100 tabs', () => {
     await expect(initial).toHaveAttribute('aria-selected', 'true');
     await clicked.click();
     await expect(clicked).toHaveAttribute('aria-selected', 'true');
+    await expect(clicked).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await expect(initial).toHaveAttribute('aria-selected', 'false');
   });
 
@@ -347,6 +362,26 @@ test.describe('firefox with 100 tabs', () => {
     await expect(strip.getByRole('tab', { selected: true })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(strip.locator(':focus')).toHaveCount(0);
+  });
+
+  test('scrolls a keyboard-selected tab clear of the pinned group', async ({ page }) => {
+    await openPreset(page, 'firefox-100-tabs');
+    const frame = page.getByTestId('xs-frame');
+    const earlier = page.getByRole('tab', { name: 'Tab 14', exact: true });
+    const later = page.getByRole('tab', { name: 'Tab 15', exact: true });
+    const pin = await settledBox(pane(page, 'firefox-pinned'));
+    const before = await settledBox(earlier);
+    await frame.evaluate((el, left) => {
+      el.scrollLeft = left;
+    }, before.x - pin.x);
+    await later.evaluate((el) => el.focus({ preventScroll: true }));
+    await page.keyboard.press('ArrowLeft');
+
+    await expect(earlier).toBeFocused();
+    await expect(earlier).toHaveAttribute('aria-selected', 'true');
+    await expect
+      .poll(async () => (await boxOf(earlier)).x)
+      .toBeGreaterThanOrEqual(pin.x + pin.w - 1);
   });
 
   test('the tab run overflows into a scrolling frame, and the last tab scrolls into view', async ({
@@ -384,6 +419,19 @@ test.describe('firefox pinned tabs', () => {
     page
       .locator('[data-node-container="firefox-pinned"] > [data-node]')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-node')));
+
+  test('a zoomed pinned strip still has one selectable and tabbable tab', async ({ page }) => {
+    await openPreset(page, 'firefox-100-tabs');
+    await page.getByTestId('xs-zoom').selectOption('firefox-pinned');
+    const strip = page.getByRole('tablist', { name: 'Firefox tabs' });
+    const pinned = strip.getByRole('tab', { name: 'Pinned 2' });
+    await expect(pinned).toHaveAttribute('title', 'Pinned 2');
+    await expect(strip.getByRole('tab', { selected: true })).toHaveCount(1);
+    await pinned.click();
+    await expect(pinned).toHaveAttribute('aria-selected', 'true');
+    await expect(pinned).toHaveAttribute('tabindex', '0');
+    await expect(strip.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
+  });
 
   test('an ordinary tab cannot take a pinned position', async ({ page }) => {
     await openPreset(page, 'firefox-100-tabs');
@@ -551,6 +599,22 @@ test.describe('panes stored below their floor, capped, hinted or squeezed', () =
       },
     );
     await expect.poll(async () => (await boxOf(pane(page, 'mkfile'))).y).toBeGreaterThan(target.y);
+  });
+
+  test('acme: a collapsed window can be dragged by its layout box', async ({ page }) => {
+    await openPreset(page, 'acme-column');
+    const before = await settledBox(pane(page, 'dat.h'));
+    const target = await settledBox(pane(page, 'main.c'));
+    const grab = { x: before.x + 10, y: before.y + before.h / 2 };
+    expect(
+      await page.evaluate(
+        ({ x, y }) =>
+          document.elementFromPoint(x, y)?.closest('[data-windease-handle]')?.textContent,
+        grab,
+      ),
+    ).toBe('dat.h');
+    await dragMouse(page, grab, { x: target.x + target.w / 2, y: target.y + target.h * 0.75 });
+    await expect.poll(async () => (await boxOf(pane(page, 'dat.h'))).y).toBeGreaterThan(target.y);
   });
 
   test('acme: dragging down from a tag-line window never shrinks it', async ({ page }) => {

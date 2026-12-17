@@ -7,6 +7,7 @@ export function isRecord(v: unknown): v is Record<string, unknown> {
     typeof v === 'object' &&
     v !== null &&
     !Array.isArray(v) &&
+    !(v instanceof URL) &&
     !(v instanceof Date) &&
     !(v instanceof RegExp) &&
     !(v instanceof Map) &&
@@ -21,10 +22,36 @@ export function strategyOptions(config: unknown): Record<string, unknown> {
   return isRecord(config) ? config : EMPTY_OPTIONS;
 }
 
+/** Take a config sample without copying callbacks or changing collection key identity. */
+export function snapshotConfig(config: Record<string, unknown>): Record<string, unknown> {
+  const snapshot = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(snapshot);
+    if (value instanceof Map)
+      return new Map([...value].map(([key, item]) => [key, snapshot(item)]));
+    if (value instanceof Set) return new Set(value);
+    if (value instanceof URL) return new URL(value.href);
+    if (value instanceof Date) return new Date(value);
+    if (value instanceof RegExp) return new RegExp(value);
+    if (isRecord(value)) {
+      const prototype = Object.getPrototypeOf(value);
+      if (prototype === Object.prototype || prototype === null) {
+        return Object.fromEntries(
+          Object.entries(value).map(([key, item]) => [key, snapshot(item)]),
+        );
+      }
+    }
+    return value;
+  };
+  return Object.fromEntries(Object.entries(config).map(([key, item]) => [key, snapshot(item)]));
+}
+
 /** Structural equality, so a config literal rebuilt each render with the same
  *  values does not rewrite the store and notify its way into a render loop. */
 export function sameConfig(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
+  if (a instanceof URL || b instanceof URL) {
+    return a instanceof URL && b instanceof URL && a.href === b.href;
+  }
   if (a instanceof Date || b instanceof Date) {
     return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime());
   }
