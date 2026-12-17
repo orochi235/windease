@@ -1,5 +1,5 @@
 import type { NodeId } from '../node.js';
-import { borderBoxSize, clientInsets, composedParent, layoutPointIn } from '../view-dom.js';
+import { composedParent, layoutContentPointIn, pointInElementBox } from '../view-dom.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, NO_SCROLL } from './state.js';
 import type { NaturalOptions } from './types.js';
@@ -249,8 +249,6 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   return off;
 }
 
-const pointInBounds = (point: number, start: number, end: number) => point >= start && point < end;
-
 export function observePointer(s: HostState, dom: DomBindings, el: Element): () => void {
   const previous = dom.pointerTeardown;
   dom.pointerTeardown = null;
@@ -259,20 +257,9 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   const pointers = new Map<number, { x: number; y: number }>();
   const read = () => {
     if (pointers.size === 0) return false;
-    const bounds = el.getBoundingClientRect();
-    const { w, h } = borderBoxSize(el);
-    const inset = clientInsets(el);
     let point: { x: number; y: number } | null = null;
     for (const pointer of pointers.values()) {
-      if (
-        !pointInBounds(pointer.x, bounds.left, bounds.left + bounds.width) ||
-        !pointInBounds(pointer.y, bounds.top, bounds.top + bounds.height)
-      )
-        continue;
-      const local = layoutPointIn(pointer, el);
-      if (w > 0 && !pointInBounds(local.x + inset.x, 0, w)) continue;
-      if (h > 0 && !pointInBounds(local.y + inset.y, 0, h)) continue;
-      point = { x: local.x + (el.scrollLeft ?? 0), y: local.y + (el.scrollTop ?? 0) };
+      if (pointInElementBox(pointer, el)) point = layoutContentPointIn(pointer, el);
     }
     return setPointer(s, point);
   };
