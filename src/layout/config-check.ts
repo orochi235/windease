@@ -242,6 +242,7 @@ interface FlatFields {
 }
 
 const flatInnerFields = new WeakMap<ConfigSpec, FlatFields[]>();
+const untypedFlatInner = new WeakSet<ConfigSpec>();
 const flatConflictScopes = new WeakMap<ConfigConflict, string[]>();
 const nestedConflictDepths = new WeakMap<ConfigConflict, number>();
 
@@ -288,6 +289,8 @@ export function registerSharedFlatFields(
   const fields = [...(inherited ?? [])];
   if (shared.length > 0) fields.push({ name: inner.name, spec: Object.fromEntries(shared) });
   if (fields.length > 0) flatInnerFields.set(spec, fields);
+  if (inner.configSpec === undefined || untypedFlatInner.has(inner.configSpec))
+    untypedFlatInner.add(spec);
 }
 
 /** Keep the shared-field checks when a wrapper extends a config specification. */
@@ -341,6 +344,7 @@ function checkKeys(
     const key = `${prefix}${name}`;
     const field = Object.hasOwn(spec, name) ? spec[name] : undefined;
     if (field === undefined && top && CONTAINER_CONFIG_KEYS.has(name)) continue;
+    if (field === undefined && untypedFlatInner.has(spec) && !isOptionBag(config.inner)) continue;
     if (field === undefined) {
       const near = nearestKey(name, known);
       problems.push(

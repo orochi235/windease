@@ -1,5 +1,5 @@
 import { readDropConfig } from '../container-config.js';
-import { usesStackStrategy } from '../focus/strategy-visibility.js';
+import { stackIncludes } from '../focus/strategy-visibility.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import type { NodeHints, NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
@@ -30,8 +30,9 @@ export function dropStack(
 ): void {
   try {
     const parent = store.getParentTruth(ontoId);
-    if (!parent) return;
-    const destination = usesStackStrategy(store, parent) ? parent.id : id;
+    const onto = store.getNodeTruth(ontoId);
+    if (!parent || !onto) return;
+    const destination = stackIncludes(store, parent, onto) ? parent.id : id;
     const dock = from && prepareDock(store, draggingId, destination, from);
     store.transact(
       () => {

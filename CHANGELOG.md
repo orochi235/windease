@@ -41,6 +41,12 @@ section below.
 - Snapshot restore handles wide and deep trees, selects grafted tabs after
   registering their children, and preserves pinned slots and first-pane
   sizing in legacy splits.
+- Keyboard moves use current visibility and measured capacity. Stacking onto
+  a floating pane keeps its slot, and arriving panes respect tab selection.
+- Nested configuration preserves resized tracks and custom options. URL
+  option changes refresh strategies and reused previews.
+- Deferred notifications honor locks and transaction boundaries. Rolled-back
+  turns preserve the next frame's delivery order.
 
 - Drag hit testing respects viewport clipping and hidden content. Edge scrolling
   stops when it cannot advance and releases listeners on detached shadow roots.
