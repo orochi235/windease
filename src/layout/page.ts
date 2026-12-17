@@ -158,6 +158,16 @@ export function assignedArrivalPage(
   return clampPage(page, assignedPageCount(staying, cfg));
 }
 
+/** Items sent to the inner strategy on an assigned page, without laying it out. */
+export function assignedPageItems(
+  items: LayoutItem[],
+  options: Record<string, unknown>,
+  state: unknown,
+): LayoutItem[] {
+  const shown = assignedArrivalPage(items, options, state);
+  return shown === undefined ? items : items.filter((item) => assignedPage(item) === shown);
+}
+
 /** Each page's items under `mode: 'assigned'`, with no layout run. */
 function assignedPages(items: LayoutItem[], cfg: PageConfig): LayoutItem[][] {
   const pages: LayoutItem[][] = [];

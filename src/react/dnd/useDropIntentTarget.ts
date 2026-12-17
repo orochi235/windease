@@ -47,7 +47,8 @@ export interface DropIntentContext {
   rects: readonly { id: string; rect: Rect }[];
   /** Cursor, in the space the host samples in. */
   point: Point;
-  /** This container's own main axis — a split runs across it. */
+  /** The main axis in viewport coordinates, including quarter-turned strips.
+   * Other rotation angles do not have axis-aligned insertion seams. */
   axis: 'x' | 'y';
   /** The main axis runs from the higher screen coordinate to the lower one. */
   descending: boolean;
@@ -230,12 +231,16 @@ function isVerticalWriting(css: CSSStyleDeclaration | undefined): boolean {
   return /^(vertical|sideways)-/.test(css?.writingMode ?? '');
 }
 
-function descendingFlow(css: CSSStyleDeclaration | undefined, axis: 'x' | 'y'): boolean {
+function descendingFlow(
+  css: CSSStyleDeclaration | undefined,
+  axis: 'x' | 'y',
+  main = true,
+): boolean {
   const inline = axis === (isVerticalWriting(css) ? 'y' : 'x');
   const naturalReverse = inline
     ? (css?.direction === 'rtl') !== (css?.writingMode === 'sideways-lr' && axis === 'y')
     : axis === 'x' && /^(vertical|sideways)-rl$/.test(css?.writingMode ?? '');
-  return naturalReverse !== (isFlex(css) && css.flexDirection.endsWith('-reverse'));
+  return naturalReverse !== (main && isFlex(css) && css.flexDirection.endsWith('-reverse'));
 }
 
 function resolveDirectedIntent(
@@ -276,7 +281,7 @@ function contentExtent(el: Element, box: DOMRect, scale: Point, axis: 'x' | 'y')
 }
 
 /** Computed grid tracks include their empty area, which an aligned item may
- * occupy only partly. Join each child to the track where its box starts. */
+ * occupy only partly. A spanning child contributes a seam on every track it covers. */
 function cssGridTracks(
   css: CSSStyleDeclaration,
   el: Element,
@@ -301,9 +306,15 @@ function cssGridTracks(
   const [safety, position = safety] = alignment.split(/\s+/);
   const distributable = Math.max(0, remaining);
   const offset = safety === 'safe' ? distributable : remaining;
+  const reverse = descendingFlow(css, axis);
   let leading = 0;
   let extra = 0;
-  if (position === 'end' || position === 'flex-end') leading = offset;
+  if (
+    position === 'end' ||
+    position === 'flex-end' ||
+    (axis === 'x' && position === (reverse ? 'left' : 'right'))
+  )
+    leading = offset;
   else if (position === 'center') leading = offset / 2;
   else if (position === 'space-between' && pixels.length > 1)
     extra = distributable / (pixels.length - 1);
@@ -314,7 +325,6 @@ function cssGridTracks(
     leading = distributable / (pixels.length + 1);
     extra = leading;
   }
-  const reverse = descendingFlow(css, axis);
   const padding = Number.parseFloat(axis === 'x' ? css.paddingLeft : css.paddingTop) || 0;
   const scroll = axis === 'x' ? el.scrollLeft : el.scrollTop;
   const low = clientInsets(el)[axis] + padding - scroll;
@@ -328,14 +338,65 @@ function cssGridTracks(
     return { start: Math.min(a, b), end: Math.max(a, b), entries: [] };
   });
   for (const entry of entries) {
-    const start = entry.child.rect[axis] + (direction < 0 ? entry.child.rect[extent] : 0);
-    const track = measured.find(({ start: a, end: b }) =>
-      direction < 0 ? start > a && start <= b + 0.01 : start >= a - 0.01 && start < b,
+    const start = entry.child.rect[axis];
+    const end = start + entry.child.rect[extent];
+    const occupied = measured.filter(
+      (track) => start < track.end - 0.01 && end > track.start + 0.01,
     );
-    if (!track) return undefined;
-    track.entries.push(entry);
+    if (occupied.length === 0) return undefined;
+    for (const track of occupied) track.entries.push(entry);
   }
   return measured;
+}
+
+/** A stretched flex line can contain empty space beside its aligned children. */
+function stretchedFlexTracks(
+  tracks: DropTrack[],
+  el: Element,
+  box: DOMRect,
+  scale: Point,
+  css: CSSStyleDeclaration,
+  cross: 'x' | 'y',
+  backwards: boolean,
+): void {
+  const align = css.alignContent;
+  if (align !== 'stretch' && align !== 'normal' && align !== '') return;
+  const total = contentExtent(el, box, scale, cross);
+  const gap = gapPixels(css.flexDirection.startsWith('column') ? css.columnGap : css.rowGap, total);
+  if (gap === undefined) return;
+  const extent = cross === 'x' ? 'w' : 'h';
+  const gain = Math.abs(scale[cross]);
+  const sizes = tracks.map(({ entries }) =>
+    Math.max(
+      ...entries.map(({ child }) => child.rect[extent] + (child.margin?.[cross] ?? 0) * gain),
+    ),
+  );
+  const extra =
+    (total * gain - gap * gain * (sizes.length - 1) - sizes.reduce((a, b) => a + b, 0)) /
+    sizes.length;
+  if (!(extra > 0)) return;
+  const padding = Number.parseFloat(cross === 'x' ? css.paddingLeft : css.paddingTop) || 0;
+  const scroll = cross === 'x' ? el.scrollLeft : el.scrollTop;
+  const origin =
+    layoutOrigin(box, scale)[cross] + (clientInsets(el)[cross] + padding - scroll) * scale[cross];
+  const low = origin + Math.min(0, total * scale[cross]);
+  let offset = backwards ? low + total * gain : low;
+  const projected = sizes.map((size) => {
+    const next = offset + (backwards ? -1 : 1) * (size + extra);
+    const bounds = { start: Math.min(offset, next), end: Math.max(offset, next) };
+    offset = next + (backwards ? -1 : 1) * gap * gain;
+    return bounds;
+  });
+  // Translations can move whole lines out of their CSS track. Use the boxes
+  // in that case, since the computed distribution cannot explain them.
+  if (
+    tracks.some(
+      (track, i) =>
+        track.start < projected[i]!.start - 0.01 || track.end > projected[i]!.end + 0.01,
+    )
+  )
+    return;
+  for (const [i, bounds] of projected.entries()) Object.assign(tracks[i]!, bounds);
 }
 
 /** A wrapped CSS layout inserts within the row or column under the pointer. */
@@ -381,11 +442,18 @@ function flowDropIntent(
           ? current[axis] + current[mainExtent] <= prev[axis]
           : current[axis] >= prev[axis] + prev[mainExtent]);
       const overlaps = track && start < track.end && end > track.start;
+      const resetsMainAxis =
+        prev &&
+        (directedBackwards
+          ? current[axis] >= prev[axis] + prev[mainExtent]
+          : current[axis] + current[mainExtent] <= prev[axis]);
       const occupied = current[mainExtent] + (entry.child.margin?.[axis] ?? 0) * scaleAlong;
       const room = (track?.room ?? 0) + gap + occupied;
       if (
         track &&
-        (singleTrack || overlaps || (flex && followsMainAxis && room <= lineRoom + 0.01))
+        (singleTrack ||
+          (overlaps && (!flex || !resetsMainAxis)) ||
+          (flex && followsMainAxis && room <= lineRoom + 0.01))
       ) {
         track.entries.push(entry);
         track.room = room;
@@ -403,10 +471,13 @@ function flowDropIntent(
   const indices = new Map(children.map((child, index) => [child.id, index]));
   const first = tracks[0]?.start;
   const last = tracks.at(-1)?.start;
+  const crossReverse = descendingFlow(css, across, false) !== scale[across] < 0;
   const backwards =
     first !== last && first !== undefined && last !== undefined
       ? first > last
-      : css?.flexWrap === 'wrap-reverse';
+      : crossReverse !== (css?.flexWrap === 'wrap-reverse');
+  if (flex && !singleTrack && tracks.length)
+    stretchedFlexTracks(tracks, el, box, scale, css, across, backwards);
   const active = singleTrack
     ? 0
     : tracks.findIndex((track) => point[across] >= track.start && point[across] <= track.end);
@@ -475,6 +546,7 @@ export function useDropIntentTarget(
   const resolverInputs = [
     opts.axis,
     opts.isFlow,
+    opts.flowOrder,
     strategy ?? opts.strategyId,
     opts.stackOnDrop,
     opts.requireCell,
@@ -516,24 +588,33 @@ export function useDropIntentTarget(
       cedes: (point) => {
         const el = liveRef.current.current;
         const { strategyId, strategy, isFlow, readBaseLayout } = latest.current;
-        if (!el || isFlow || !(selection()?.stack ?? (strategy?.name ?? strategyId) === 'stack'))
+        const stack = selection();
+        if (!el || isFlow || !(stack?.stack ?? (strategy?.name ?? strategyId) === 'stack'))
           return false;
+        const visible = store
+          .getChildren(parentId)
+          .filter((child) => child.lifecycle.state === 'visible');
+        const members = stack?.members(visible) ?? new Set<string>(visible.map(({ id }) => id));
         const displaced =
           el.getAttribute('data-preview') === 'true' ||
           el.getAttribute('data-split-preview') === 'true';
         const base = displaced ? readBaseLayout?.() : undefined;
         if (base) {
-          const order = store.getChildren(parentId).map(({ id }) => id);
           return unshiftedChildren(
             el,
             el.getBoundingClientRect(),
             base,
-            order,
+            [...members],
             scrollElement() ?? el,
           ).some(({ rect }) => containsPoint(rect, point));
         }
-        return childRectsForContainer(el).some(({ rect }) =>
-          containsPoint({ x: rect.left, y: rect.top, w: rect.width, h: rect.height, z: 0 }, point),
+        return childRectsForContainer(el).some(
+          ({ id, rect }) =>
+            members.has(id) &&
+            containsPoint(
+              { x: rect.left, y: rect.top, w: rect.width, h: rect.height, z: 0 },
+              point,
+            ),
         );
       },
       getDropIntent: (point) => {
@@ -672,17 +753,27 @@ export function useDropIntentTarget(
         const isStrip = wrapped ? !wrapped.stack : (strategy?.name ?? strategyId) === 'strip';
         const wrappedAxis = isStrip ? wrapped?.options.axis : undefined;
         // Flex's main axis stays fixed even when its panes wrap.
-        const axis: 'x' | 'y' =
+        const layoutAxis: 'x' | 'y' =
           declaredAxis ??
           (isFlow ? flowAxis(rects, css) : isStrip ? (wrappedAxis === 'y' ? 'y' : 'x') : 'y');
-        const reflected = scale[axis] < 0;
+        const matrix = isStrip && !isFlow ? elementTransform(el, box) : undefined;
+        const quarter =
+          matrix &&
+          Math.abs(matrix.a) < 1e-7 &&
+          Math.abs(matrix.d) < 1e-7 &&
+          Math.abs(matrix.b) >= 1e-7 &&
+          Math.abs(matrix.c) >= 1e-7;
+        const axis = quarter ? (layoutAxis === 'x' ? 'y' : 'x') : layoutAxis;
+        const sign = (screenAxis: 'x' | 'y') =>
+          quarter && matrix ? (screenAxis === 'x' ? matrix.c : matrix.b) : scale[screenAxis];
+        const reflected = sign(axis) < 0;
         const mapped = [...filtered];
         // Strip children keep their DOM order through a raise, while layout
         // places them in the new order. Midpoint scanning needs that order.
         if (
           isStrip &&
           !isFlow &&
-          !mapped.some(({ id }) => sticky?.get(id as NodeId)?.[axis] !== undefined)
+          !mapped.some(({ id }) => sticky?.get(id as NodeId)?.[layoutAxis] !== undefined)
         ) {
           mapped.sort((a, b) => (a.rect[axis] - b.rect[axis]) * (reflected ? -1 : 1));
         }
@@ -723,8 +814,12 @@ export function useDropIntentTarget(
               visibleIndex,
             })
           : (flow?.intent ?? resolveDirectedIntent(targetRects, point, axis, options, reflected));
-        if (intent?.kind === 'split' && scale[intent.axis] < 0) {
-          return { ...intent, edge: intent.edge === 'start' ? 'end' : 'start' };
+        if (intent?.kind === 'split' && (quarter || sign(intent.axis) < 0)) {
+          return {
+            ...intent,
+            axis: quarter ? (intent.axis === 'x' ? 'y' : 'x') : intent.axis,
+            edge: sign(intent.axis) < 0 ? (intent.edge === 'start' ? 'end' : 'start') : intent.edge,
+          };
         }
         if (intent?.kind !== 'insert' || custom) return intent;
         const index = visibleIndex(intent.index + Math.max(0, stickyAt));

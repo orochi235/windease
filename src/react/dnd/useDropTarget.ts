@@ -21,10 +21,15 @@ export function useCommittedOptions<T>(options: T): RefObject<T> {
   return latest;
 }
 
-function eligibleElement(target: Element | null): Element | null {
+function eligibleElement(target: Element | null, checkPaint = false): Element | null {
   if (!target?.isConnected) return null;
+  const view = checkPaint ? target.ownerDocument.defaultView : undefined;
+  const visibility = view?.getComputedStyle(target).visibility;
+  if (visibility === 'hidden' || visibility === 'collapse') return null;
   for (let node: Element | null = target; node; node = composedParent(node)) {
     if (node.hasAttribute('inert')) return null;
+    const css = view?.getComputedStyle(node);
+    if (css?.display === 'none' || css?.contentVisibility === 'hidden') return null;
   }
   return target;
 }
@@ -57,12 +62,74 @@ export function useDropRegistration(
     intentResolver: object | undefined;
     indexResolver: object | undefined;
     resolverInputs: readonly unknown[] | undefined;
+    watch(): void;
   } | null>(null);
   useLayoutEffect(() => {
     if (!controller || !enabled) return;
     const { options, acceptPolicy, intentResolver, indexResolver, resolverInputs } = latest.current;
     const readElement = () => eligibleElement(latest.current.ref.current);
     const registration = controller.registerDropTarget(id, readElement, options);
+    let observer: MutationObserver | undefined;
+    let watched: Element | null = null;
+    let ancestry = new Set<Node>();
+    let painted: Element | null = null;
+    const roots = new Set<ShadowRoot>();
+    const stopWatching = () => {
+      observer?.disconnect();
+      for (const root of roots) root.removeEventListener('slotchange', onSlotChange);
+      roots.clear();
+    };
+    const update = () => {
+      const current = binding.current;
+      if (!current) return;
+      const raw = latest.current.ref.current;
+      const next = new Set<Node>();
+      for (let node = raw; node; node = composedParent(node)) {
+        next.add(node);
+        const root = node.getRootNode();
+        if ('host' in root) next.add(root);
+        if (node.shadowRoot) next.add(node.shadowRoot);
+      }
+      const moved = next.size !== ancestry.size || [...next].some((node) => !ancestry.has(node));
+      const rendered = eligibleElement(raw, true);
+      if (rendered !== painted || moved) {
+        painted = rendered;
+        current.element = readElement();
+        controller.refreshHoverGeometry();
+      }
+      if (moved) {
+        watched = null;
+        watch();
+      }
+    };
+    const onSlotChange = () => update();
+    const watch = () => {
+      const element = controller.state() ? latest.current.ref.current : null;
+      if (element === watched) return;
+      stopWatching();
+      watched = element;
+      if (!element) return;
+      const Observer = element.ownerDocument.defaultView?.MutationObserver;
+      if (!Observer) return;
+      painted = eligibleElement(element, true);
+      ancestry = new Set();
+      observer = new Observer(update);
+      const attributes = ['inert', 'hidden', 'class', 'style', 'slot', 'name'];
+      const addRoot = (root: ShadowRoot | null) => {
+        if (!root || roots.has(root)) return;
+        roots.add(root);
+        ancestry.add(root);
+        observer?.observe(root, { childList: true });
+        root.addEventListener('slotchange', onSlotChange);
+      };
+      for (let node: Element | null = element; node; node = composedParent(node)) {
+        ancestry.add(node);
+        observer.observe(node, { attributes: true, attributeFilter: attributes, childList: true });
+        const root = node.getRootNode();
+        if ('host' in root) addRoot(root as ShadowRoot);
+        addRoot(node.shadowRoot);
+      }
+    };
     binding.current = {
       registration,
       options,
@@ -71,52 +138,20 @@ export function useDropRegistration(
       intentResolver,
       indexResolver,
       resolverInputs,
-    };
-    let observer: MutationObserver | undefined;
-    let watched: Element | null = null;
-    const watch = () => {
-      const element =
-        controller.state()?.hover?.targetId === id ? latest.current.ref.current : null;
-      if (element === watched) return;
-      observer?.disconnect();
-      watched = element;
-      if (!element) return;
-      const Observer = element.ownerDocument.defaultView?.MutationObserver;
-      if (!Observer) return;
-      const ancestors = new Set<Node>();
-      observer = new Observer((changes) => {
-        const current = binding.current;
-        if (!current) return;
-        const element = readElement();
-        const moved = changes.some(({ removedNodes }) =>
-          Array.from(removedNodes).some((node) => ancestors.has(node)),
-        );
-        if (element !== current.element || moved) {
-          current.element = element;
-          controller.refreshHoverGeometry();
-        }
-        if (moved) watched = null;
-        watch();
-      });
-      for (let node: Element | null = element; node; node = composedParent(node)) {
-        ancestors.add(node);
-        observer.observe(node, { attributes: true, attributeFilter: ['inert'], childList: true });
-        const root = node.getRootNode();
-        if (root !== node.parentNode || !('host' in root)) continue;
-        observer.observe(root, { childList: true });
-      }
+      watch,
     };
     const unsubscribe = controller.subscribe(watch);
     watch();
     return () => {
       unsubscribe();
-      observer?.disconnect();
+      stopWatching();
       registration();
       binding.current = null;
     };
   }, [controller, id, enabled, latest]);
   useLayoutEffect(() => {
     const current = binding.current;
+    current?.watch();
     const element = eligibleElement(ref.current);
     if (
       !current ||

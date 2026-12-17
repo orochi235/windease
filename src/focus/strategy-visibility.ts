@@ -7,7 +7,7 @@ import {
   mergeConfigRecord,
   wrappedStrategy,
 } from '../layout/inner-config.js';
-import { pageInnerStrategy } from '../layout/page.js';
+import { assignedPageItems, pageInnerStrategy } from '../layout/page.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
@@ -172,9 +172,17 @@ export function wrappedSelectionConfig(
   let options = outer;
   const outerOptions: { options: Record<string, unknown>; flat: boolean }[] = [];
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
+  let paged = false;
+  let pageScoped = false;
   while (strategy) {
-    const pager = previewStrategy ? pageInnerStrategy(strategy) : undefined;
+    const pager = pageInnerStrategy(strategy);
     if (pager) {
+      paged = true;
+      const config = options;
+      if (config.mode !== 'flowed') {
+        pageScoped = true;
+        filters.push((items) => assignedPageItems(items, config, container.state));
+      }
       outerOptions.push({ options, flat: false });
       options = innerConfig(options, false);
       strategy = pager;
@@ -207,6 +215,7 @@ export function wrappedSelectionConfig(
     outer,
     items,
     stack: strategy.name === stackStrategy.name,
+    paged,
     writesActiveId(patch: unknown): boolean {
       let bag = patch;
       for (const _outer of outerOptions) bag = isRecord(bag) ? bag.inner : undefined;
@@ -219,8 +228,23 @@ export function wrappedSelectionConfig(
         delta,
       );
     },
+    members(children: readonly Node[]): Set<string> {
+      const candidates = children
+        .filter((child) => host?.includeChild?.(child) !== false)
+        .map((child) => nodeToLayoutItem(child));
+      return new Set(items(candidates).map(({ id }) => id));
+    },
     includes(child: Node): boolean {
-      return host?.includeChild?.(child) !== false && items([nodeToLayoutItem(child)]).length > 0;
+      if (host?.includeChild?.(child) === false) return false;
+      if (!pageScoped) return items([nodeToLayoutItem(child)]).length > 0;
+      const siblings = container.childOrder.flatMap((id) => {
+        const sibling = id === child.id ? child : store.getNodeTruth(id);
+        return sibling?.lifecycle.state === 'visible' && host?.includeChild?.(sibling) !== false
+          ? [nodeToLayoutItem(sibling)]
+          : [];
+      });
+      if (!siblings.some(({ id }) => id === child.id)) siblings.push(nodeToLayoutItem(child));
+      return items(siblings).some(({ id }) => id === child.id);
     },
   };
 }

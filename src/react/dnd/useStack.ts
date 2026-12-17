@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { effectiveStack, noteHeadlessStrategy } from '../../focus/strategy-visibility.js';
 import { accessibleName, type NodeId, type Rect } from '../../index.js';
 import { stackStrategy } from '../../layout/stack.js';
@@ -59,38 +59,36 @@ export function useStack(containerId: NodeId): StackModel {
   const channels = scoped?.channels;
   const placements = scoped?.placements;
   const previewSourceId = scoped?.previewSourceId;
-  const tabs = useMemo(
-    () =>
-      children
-        .filter((child) => child.lifecycle.state === 'visible')
-        .map((c) => {
-          const tab: StackTab = { id: c.id, title: accessibleName(store, c.id) };
-          const bar = rectOf(channels?.get(c.id), 'tab');
-          if (bar) tab.bar = bar;
-          return tab;
-        }),
-    [children, store, channels],
-  );
   const stack = selection();
-  const members = stack && new Set(children.filter(stack.includes).map(({ id }) => id));
-  const bodyTabs = members ? tabs.filter(({ id }) => members.has(id)) : tabs;
+  const visible = children.filter((child) => child.lifecycle.state === 'visible');
+  const members = stack?.members(visible);
+  const tabs = visible.flatMap((child) => {
+    if (members && !members.has(child.id)) return [];
+    const tab: StackTab = { id: child.id, title: accessibleName(store, child.id) };
+    const bar = rectOf(channels?.get(child.id), 'tab');
+    if (bar) tab.bar = bar;
+    return [tab];
+  });
   const band =
     (previewSourceId === undefined ? undefined : rectOf(channels?.get(previewSourceId), 'band')) ??
-    bodyTabs.map(({ id }) => rectOf(channels?.get(id), 'band')).find((rect) => rect !== undefined);
+    tabs.map(({ id }) => rectOf(channels?.get(id), 'band')).find((rect) => rect !== undefined);
 
   // A preview can reorder the fallback tab without changing the store's order.
   const placedTab =
-    bodyTabs.find((tab) => tab.id !== previewSourceId && placements?.has(tab.id)) ??
-    bodyTabs.find((tab) => placements?.has(tab.id));
+    tabs.find((tab) => tab.id !== previewSourceId && placements?.has(tab.id)) ??
+    tabs.find((tab) => placements?.has(tab.id));
   const showingIncoming = previewSourceId !== undefined && placements?.has(previewSourceId);
   const readFallback = () => {
-    if (placedTab || showingIncoming) return undefined;
     const stack = selection();
+    if ((scoped && stack?.paged) || placedTab || showingIncoming) return undefined;
     const config = store.getNode(containerId)?.container?.config;
-    const children = store.getChildren(containerId);
+    const children = store
+      .getChildren(containerId)
+      .filter((child) => child.lifecycle.state === 'visible');
+    const members = stack?.members(children);
     const { items } = projectLayoutChildren(
       publishedTree(store),
-      stack ? children.filter(stack.includes) : children,
+      members ? children.filter(({ id }) => members.has(id)) : children,
     );
     const shown = stackStrategy.shownChildren?.({
       items,
@@ -112,6 +110,9 @@ export function useStack(containerId: NodeId): StackModel {
       if (!node?.container?.childOrder.includes(id)) return;
       const strategy = registry?.get(node.container.strategyId);
       if (strategy) noteHeadlessStrategy(store, node, strategy);
+      const stack = effectiveStack(store, node, node.container.config, strategy);
+      const child = store.getNodeTruth(id);
+      if (stack && (child?.lifecycle.state !== 'visible' || !stack.includes(child))) return;
       store.setActiveChild(containerId, id);
     },
     [store, containerId, registry],
