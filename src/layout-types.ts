@@ -357,6 +357,8 @@ export interface LayoutPreview {
   cursor: { x: number; y: number };
   /** Cell targeted by a cell drop (`drop.cell`). Ignored when `split` is present. */
   cell?: LayoutCell;
+  /** @internal The source's previous cell for a rejected local cell preview. */
+  originalCell?: LayoutCell | null;
   /**
    * Present when the drop splits `ontoId`'s slot instead of inserting a
    * sibling. `insertIndex` and `cell` are ignored because the group takes

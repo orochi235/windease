@@ -20,6 +20,7 @@ import { withPreviewItem } from './layout/preview-items.js';
 import { splitPreviewOptions, splitPreviewPlacements } from './layout/split-preview.js';
 import type {
   HiddenItem,
+  LayoutCell,
   LayoutItem,
   LayoutNode,
   LayoutPreview,
@@ -35,6 +36,7 @@ import { replacementSizingHints } from './split-fit.js';
 import { coreOf } from './store/core.js';
 import { effectiveStackActive, stackFallback } from './store/fallback.js';
 import type { Store } from './store/index.js';
+import { askPolicy } from './store/transaction.js';
 import { wrapKeepsTarget } from './store/wrap.js';
 import {
   applyFloatWrapperRecord,
@@ -261,6 +263,22 @@ export function getLayoutNodes(store: Store, parentId: NodeId): LayoutNode[] {
     out.push(nodeToLayoutNode(child));
   }
   return out;
+}
+
+/** Keep a host or headless renderer's child filter read-only. */
+export function guardChildFilter(
+  store: Store,
+  includeChild: ((node: Node) => boolean) | undefined,
+): ((node: Node) => boolean) | undefined {
+  return (
+    includeChild &&
+    ((node) =>
+      askPolicy(
+        store,
+        () => includeChild(node),
+        () => true,
+      ))
+  );
 }
 
 /** Visible layout items and the preceding visible slot of every hidden child. */
@@ -724,7 +742,7 @@ export function runStrategyForContainer<TState>(
     pointer,
     drag,
     splitStrategy,
-    includeChild,
+    guardChildFilter(store, includeChild),
   );
 }
 
@@ -847,10 +865,14 @@ export function runStrategyWithOptions<TState>(
 
     const after = items.findIndex((item) => item.id === insertId);
     const insertItem = before === -1 && after !== -1 ? items[after] : resolvedPreview.insertItem;
+    const originalItem = drop.items[before];
     resolvedPreview = {
       ...resolvedPreview,
       reorder: resolvedPreview.reorder ?? before !== -1,
       ...(insertItem ? { insertItem } : {}),
+      ...(resolvedPreview.cell && originalItem
+        ? { originalCell: (placementOf(originalItem).cell as LayoutCell | undefined) ?? null }
+        : {}),
     };
     if (!resolvedPreview.cell && after !== -1) {
       if (resolvedPreview.insertIndex !== undefined || after !== items.length - 1)
@@ -878,11 +900,10 @@ export function runStrategyWithOptions<TState>(
         drop.removed,
       );
     }
-    const sourceItem = drop.items[before];
     inspectSameParent =
-      sourceItem !== undefined &&
+      originalItem !== undefined &&
       (resolvedPreview.cell !== undefined ||
-        'cell' in placementOf(sourceItem) ||
+        'cell' in placementOf(originalItem) ||
         items.some((item, index) => item.id !== drop.items[index]?.id));
   }
   const input: {
@@ -961,12 +982,13 @@ export function runStrategyWithOptions<TState>(
     );
   if (!halves) {
     return {
-      ...runStrategyForContainer(
+      ...runStrategyWithOptions(
         store,
         parentId,
         viewport,
         strategy,
         state,
+        options,
         undefined,
         natural,
         pointer,

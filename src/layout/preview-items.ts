@@ -1,5 +1,13 @@
-import type { LayoutItem, LayoutPreview } from '../layout-types.js';
+import type { LayoutCell, LayoutItem, LayoutPreview } from '../layout-types.js';
 import { placementOf } from './placement-of.js';
+
+export function withPreviewCell(item: LayoutItem, cell: LayoutCell | null): LayoutItem {
+  const current = placementOf(item);
+  if (cell) return { ...item, placement: { ...current, cell } };
+  if (!('cell' in current)) return item;
+  const { cell: _cell, ...placement } = current;
+  return { ...item, placement };
+}
 
 /**
  * `items` as an insert preview lays them out: the dragged child spliced in at
@@ -15,17 +23,15 @@ export function withPreviewItem(
 ): LayoutItem[] {
   const out = [...items];
   const from = out.findIndex((it) => it.id === preview.insertId);
-  if (preview.cell && from !== -1) return out;
+  if (preview.cell && from !== -1) {
+    out[from] = withPreviewCell(out[from]!, preview.cell);
+    return out;
+  }
   const [picked] = from === -1 ? [] : out.splice(from, 1);
   const index = preview.cell
     ? out.length
     : Math.max(0, Math.min(out.length, preview.insertIndex ?? out.length));
-  let item = picked ?? { ...preview.insertItem, id: preview.insertId };
-  const current = placementOf(item);
-  if (!preview.cell && 'cell' in current) {
-    const { cell: _cell, ...placement } = current;
-    item = { ...item, placement };
-  }
-  out.splice(index, 0, item);
+  const item = picked ?? { ...preview.insertItem, id: preview.insertId };
+  out.splice(index, 0, withPreviewCell(item, preview.cell ?? null));
   return out;
 }
