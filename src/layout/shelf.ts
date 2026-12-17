@@ -25,14 +25,14 @@ function keepWrappingWidths(
   const withheld = new Set(result.unplaced);
   const widths = new Map<string, number>();
   for (const item of items) {
-    if (!withheld.has(item.id)) continue;
-    const preferred = item.hints?.preferredSize?.w;
-    const fixed =
-      item.hints?.sizing?.h === 'content' &&
-      item.hints.sizing.w !== 'content' &&
-      preferred !== undefined &&
-      Number.isFinite(preferred) &&
-      preferred > 0;
+    if (
+      !withheld.has(item.id) ||
+      item.hints?.sizing?.h !== 'content' ||
+      item.hints.sizing.w === 'content'
+    )
+      continue;
+    const preferred = item.hints.preferredSize?.w;
+    const fixed = preferred !== undefined && Number.isFinite(preferred) && preferred > 0;
     const width = fixed ? preferred : packSize(item)?.w;
     if (width !== undefined) widths.set(item.id, width);
   }
