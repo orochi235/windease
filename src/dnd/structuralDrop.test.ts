@@ -46,7 +46,6 @@ function buildStore(wrap: Record<string, unknown> | undefined, throttled = false
 const order = (s: Store, nid: string) => s.getContainerView(id(nid))?.childOrder ?? [];
 
 function split(s: Store, draggingId: string): void {
-  let n = 0;
   dropSplit(s, {
     draggingId: id(draggingId),
     targetId: id('z'),
@@ -54,7 +53,7 @@ function split(s: Store, draggingId: string): void {
     axis: 'y',
     edge: 'end',
     id: id('g1'),
-    wrapId: () => id(`w${++n}`),
+    wrapperId: id('w1'),
     splitConfig: undefined,
   });
 }
@@ -94,9 +93,10 @@ describe('dropSplit under drop.wrap', () => {
     expect(order(s, 'other')).toEqual([id('sq')]);
   });
 
-  it('does not wrap a source that acquires the requested strategy while the host names its wrapper', () => {
+  it('does not wrap a source that acquires the requested strategy after the drop names its wrapper', () => {
     const store = buildStore(wrap);
     const source = id('p');
+    store.ensureContainer(source, 'stack', STACK);
     dropSplit(store, {
       draggingId: source,
       targetId: id('z'),
@@ -104,10 +104,7 @@ describe('dropSplit under drop.wrap', () => {
       axis: 'y',
       edge: 'end',
       id: id('g1'),
-      wrapId: () => {
-        store.ensureContainer(source, 'stack', STACK);
-        return id('wrapper');
-      },
+      wrapperId: id('wrapper'),
       splitConfig: undefined,
     });
 
@@ -129,6 +126,7 @@ describe('dropSplit under drop.wrap', () => {
     };
     const dockingFrom = () => splitDockingFrom(world, source, target);
     expect(dockingFrom()).toBe(desktop);
+    store.updateContainerConfig(target, { drop: { split: true, wrap } });
     dropSplit(store, {
       draggingId: source,
       targetId: target,
@@ -136,10 +134,7 @@ describe('dropSplit under drop.wrap', () => {
       axis: 'y',
       edge: 'end',
       id: id('g1'),
-      wrapId: () => {
-        store.updateContainerConfig(target, { drop: { split: true, wrap } });
-        return id('wrapper');
-      },
+      wrapperId: id('wrapper'),
       splitConfig: undefined,
       dockingFrom,
     });
@@ -223,9 +218,10 @@ describe('dropSplit under drop.wrap', () => {
     expect(order(store, 'w1')).toEqual(['p']);
   });
 
-  it('keeps a split bound to the parent admitted before the wrapper ID callback', () => {
+  it('refuses a split whose target left the parent it was planned against', () => {
     const store = buildStore(wrap);
     store.updateContainerConfig(id('other'), { accepts: false });
+    store.moveNode(id('sa'), id('other'));
     dropSplit(store, {
       draggingId: id('p'),
       targetId: id('z'),
@@ -233,10 +229,7 @@ describe('dropSplit under drop.wrap', () => {
       axis: 'y',
       edge: 'end',
       id: id('split'),
-      wrapId: () => {
-        store.moveNode(id('sa'), id('other'));
-        return id('wrapper');
-      },
+      wrapperId: id('wrapper'),
       splitConfig: undefined,
     });
 

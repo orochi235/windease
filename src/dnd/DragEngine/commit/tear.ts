@@ -3,39 +3,10 @@ import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { LayoutStrategy, Size } from '../../../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
-import { containerStateFor, type FloatInput, floatNode } from '../../../tear.js';
-import { trace } from '../../../trace.js';
+import { containerStateFor, type FloatInput } from '../../../tear.js';
 import { toLayoutDelta, toLocalPoint } from '../../../view.js';
-import { checkAccept } from '../accept/check.js';
-import { dropStackSelection, sourceFloatStrategy, tearStrategyFor } from '../tree.js';
+import { dropStackSelection, sourceFloatStrategy } from '../tree.js';
 import type { DropTarget, DropWorld, Point } from '../types.js';
-
-/** Float the source in `targetId` with its top-left corner at the cursor. */
-export function dropTear(
-  world: DropWorld,
-  draggingId: NodeId,
-  targetId: NodeId,
-  cursor: Point,
-  live: () => boolean,
-): void {
-  try {
-    if (!live() || world.dropTargets.get(targetId)?.getDropIntent?.(cursor)?.kind === 'reject') {
-      return;
-    }
-    const strategy = tearStrategyFor(world, draggingId, targetId);
-    const input = tearInputAt(world, draggingId, targetId, cursor);
-    if (!strategy || !input) {
-      trace('dnd', `drop failed: tear into ${targetId} lost its strategy or bounds`);
-      return;
-    }
-    if (!checkAccept(world, draggingId, { targetId, tear: true, cursor }, input) || !live()) return;
-    const { at } = input;
-    floatNode(world.store, strategy, draggingId, targetId, input);
-    trace('dnd', `drop: tear ${draggingId} → ${targetId} at (${at.x}, ${at.y})`);
-  } catch (err) {
-    trace('dnd', `drop failed: ${(err as Error).message}`);
-  }
-}
 
 /** Geometry and sizing shared by the hover projection and the committed tear. */
 export function tearInputAt(

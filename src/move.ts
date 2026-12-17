@@ -1,10 +1,10 @@
 import {
   type ChildOrderCommit,
-  commitControlled,
   controlsDeparture,
   settleInsertOrder,
 } from './dnd/controlledOrder.js';
 import { checkReparentPolicy } from './dnd/DragEngine/accept/check.js';
+import { applyDrop } from './dnd/DragEngine/commit/apply.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
 import { projectDeparture } from './drop-departure.js';
 import { resolveNavigation } from './focus/resolve.js';
@@ -250,7 +250,17 @@ export function applyMove(
     ...(acceptPolicyFor ? { acceptPolicyFor } : {}),
     ...(naturalSizeOf ? { naturalSizeOf } : {}),
   };
-  const policy = (at: number) => admitsMove(store, plan.id, plan.parentId, at, acceptance);
+  const transfer = (index: number, clearCell: boolean) =>
+    applyDrop(
+      {
+        store,
+        getStrategy: undefined,
+        newStackConfig: undefined,
+        orderControlFor: orderControlFor ?? (() => undefined),
+      },
+      { kind: 'insert', draggingId: plan.id, targetId: plan.parentId, index, clearCell },
+      () => admitsMove(store, plan.id, plan.parentId, index, acceptance),
+    );
   if (plan.kind === 'reorder') {
     const movable = () => {
       const order = store.getNodeTruth(plan.parentId)?.container?.childOrder;
@@ -269,13 +279,8 @@ export function applyMove(
         allowsMoveBetween(store, plan.parentId, plan.parentId)
       );
     };
-    if (!movable() || !policy(plan.at)) return;
-    if (
-      orderControlFor &&
-      commitControlled(store, orderControlFor, plan.id, plan.parentId, plan.at)
-    )
-      return;
-    store.moveNode(plan.id, plan.parentId, plan.at, { clearCell: true });
+    if (!movable()) return;
+    transfer(plan.at, true);
     return;
   }
   const insertionSlot = () => {
@@ -300,8 +305,5 @@ export function applyMove(
   if (!canTransfer()) return;
   const at = insertionSlot();
   if (at === undefined) return;
-  if (!policy(at)) return;
-  if (orderControlFor && commitControlled(store, orderControlFor, plan.id, plan.parentId, at))
-    return;
-  store.moveNode(plan.id, plan.parentId, at);
+  transfer(at, false);
 }

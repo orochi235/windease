@@ -74,7 +74,7 @@ export function tearStrategyFor(
 /** The strategy of the source's floating parent, when this drop docks it
  *  into a stack whose config sets `tear`. */
 export function dockingFromFor(
-  world: DropWorld,
+  world: Pick<DropWorld, 'store' | 'getStrategy' | 'newStackConfig'>,
   draggingId: NodeId,
   targetId: NodeId,
   newStack = false,

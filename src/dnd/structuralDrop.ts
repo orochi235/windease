@@ -59,8 +59,8 @@ export interface SplitDrop {
   edge: 'start' | 'end';
   /** Id for the new strip. */
   id: NodeId;
-  /** Id for the container `drop.wrap` puts the source in. */
-  wrapId: () => NodeId;
+  /** Id for the container `drop.wrap` puts the source in, made when the drop was planned. */
+  wrapperId?: NodeId;
   splitConfig: Record<string, unknown> | undefined;
   dockingFrom?: () => Strategy | undefined;
   admit?: () => boolean;
@@ -94,9 +94,9 @@ export function dropSplit(store: Store, d: SplitDrop): void {
         store.getNodeTruth(d.targetId)?.container?.config,
         store.getNodeTruth(d.draggingId)?.container?.strategyId,
       );
-    // The host names the wrapper, so ask before checking what its callback may have changed.
-    const wrapper = wrapFor() ? d.wrapId() : undefined;
+    const wrapper = d.wrapperId;
     if (!admitted(d.admit)) return;
+    // The host named the wrapper when the drop was planned, so check what its callback may have changed.
     const wrap = wrapper === undefined ? undefined : wrapFor();
     if (store.getNodeTruth(d.ontoId)?.membership?.parentId !== d.targetId)
       throw new Error(`split target ${d.ontoId} left destination ${d.targetId}`);

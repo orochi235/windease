@@ -1,6 +1,6 @@
 # One prediction of a drop, made by the commit itself
 
-**Status: approved** (2026-12-16); step 1 of the build is done (2026-12-17), steps 2–7 are not built. It ships in
+**Status: approved** (2026-12-16); steps 1 and 2 of the build are done (2026-12-17), steps 3–7 are not built. It ships in
 3.0.0, which is held until it lands (decisions at the end).
 
 For Mike, and for whoever plans and builds it. It answers how a drop's preview, its accept check, and its commit
@@ -61,9 +61,9 @@ The plan holds everything the commit used to decide while running:
 - the wrapper id
 - the tear inputs from `tearInputAt`
 
-`applyDrop(store, plan)` carries a plan out in one `mutate`. It checks admission inside that transaction, so every
-kind is checked the same way, the controlled and cell paths included. A refusal is a throw, and it rolls back.
-`commitDrop` becomes `applyDrop(store, planDrop(...))`. Keyboard transfer (`move.ts`) plans and applies the same
+`applyDrop(world, plan, admit)` carries a plan out in one `mutate`. It checks admission inside that transaction, so every
+kind is checked the same way, the controlled and cell paths included. A refusal comes before any write, and a
+store error rolls the whole drop back. `commitDrop` becomes `applyDrop(world, planDrop(...), admit)`. Keyboard transfer (`move.ts`) plans and applies the same
 way.
 
 **The wrapper id is made once per plan.** Today `readWrapperId` calls the host's `makeStackId` or `makeSplitId`
@@ -178,8 +178,12 @@ Each step lands green on its own and deletes what it replaces.
    counts writes to truth in `StoreCore.version`. The participants (`land`, `depart`, `raised`) and the store's module
    caches already wrote through the journal, so none needed changing. `floatWrapLayouts` is written during hover,
    not by a commit, and step 6 deletes it.
-2. **`planDrop` and `applyDrop`.** `commitDrop` and keyboard transfer move onto them. No behavior change except
-   divergences 15 and 16: the controlled insert and the same-parent cell drop now get the commit-time check.
+2. **Done (2026-12-17).** `planDrop` (`src/dnd/DragEngine/commit/plan.ts`) decides the drop, naming its wrapper
+   ids, and `applyDrop` (`apply.ts`) runs it in one `mutate`, asking an `admit` callback inside it before any write.
+   `commitDrop` and `applyMove` both go through them. `applyDrop` takes the strategy lookup and an `admit` callback
+   as well as the store, since docking reads the host's strategies and keyboard transfer admits by its own policy
+   check. No behavior changed: the controlled insert and the same-parent cell drop already got the commit-time check
+   (`8145b643`, `ff53fd10`), which landed as this design was written.
 3. **Accept from the trial.** Delete the accept projections listed above.
 4. **Preview from the outcome.** Delete the preview projections and the `getDropPreview` hook, from
    `LayoutStrategy` and from every built-in strategy (grid, page, and the rest).
