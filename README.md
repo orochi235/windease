@@ -1592,7 +1592,10 @@ moves from host code, for a button or a keyboard command:
 ```ts
 const floating = registry.get('studio-floating');
 if (floating) {
-  floatNode(store, floating, tabId, studioId, { at: { x: 40, y: 40 } });
+  floatNode(store, floating, tabId, studioId, {
+    at: { x: 40, y: 40 },
+    size: { w: 240, h: 200 },
+  });
   dockNode(store, tabId, stackId, { from: floating });
 }
 ```
