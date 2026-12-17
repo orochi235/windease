@@ -528,6 +528,72 @@
    "at": "2026-12-16T06:28:11.238Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 48,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/48-codex.md",
+   "costUsd": 0.5504597,
+   "minutes": 2.601183333333333,
+   "at": "2026-12-17T21:37:09.532Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.4746593,
+   "minutes": 2.05215,
+   "at": "2026-12-17T21:39:13.574Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 50,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/50-codex.md",
+   "costUsd": 0.49450510000000003,
+   "minutes": 2.19245,
+   "at": "2026-12-17T21:41:28.865Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 51,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/51-codex.md",
+   "costUsd": 0.5405309,
+   "minutes": 2.3454833333333336,
+   "at": "2026-12-17T21:43:51.889Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 52,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/52-codex.md",
+   "costUsd": 0.6628916,
+   "minutes": 3.24355,
+   "at": "2026-12-17T21:47:09.493Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 53,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/53-codex.md",
+   "costUsd": 0.5071558,
+   "minutes": 2.2847500000000003,
+   "at": "2026-12-17T21:49:39.314Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -4730,11 +4796,447 @@
      47
     ]
    }
+  },
+  {
+   "id": "D179",
+   "claim": "Focus projection ignores the strategy state that a headless renderer supplies",
+   "where": "src/focus/strategy-visibility.ts:399 (shownChildren)",
+   "severity": "medium",
+   "scenario": "A canvas host uses the documented caller-managed state of runStrategyForContainer to render page 1 without storing that state on the container. Focus projection remembers the strategy and viewport, then reruns the pager with persisted or initial state for page 0. Navigation can reject a measured pane on page 1, and succession can choose a pane from page 0.",
+   "fix": [
+    "src/run-strategy.ts"
+   ],
+   "size": "design",
+   "cause": "headless registration drops caller-managed state",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    50,
+    51,
+    52
+   ],
+   "sources": {
+    "codex": [
+     48,
+     50,
+     51,
+     52
+    ]
+   }
+  },
+  {
+   "id": "D180",
+   "claim": "Headless focus projection drops the renderer's child filter",
+   "where": "src/focus/strategy-visibility.ts:342 (shownChildren)",
+   "severity": "medium",
+   "scenario": "A headless renderer runs a one-slot strip with children Editor, Inspector, and Notes and uses includeChild to omit Inspector. After Editor is hidden, the renderer places Notes. Succession reruns layout with Inspector included, chooses Inspector, and leaves focus on an undrawn pane.",
+   "fix": [
+    "src/run-strategy.ts"
+   ],
+   "size": "design",
+   "cause": "headless registration drops layout inputs",
+   "confidence": "sure",
+   "recurs": "D101",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    50,
+    51
+   ],
+   "sources": {
+    "codex": [
+     48,
+     50,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D181",
+   "claim": "Navigation rejects drag-opened rails when only the attached host, not the geometry, reports the drag",
+   "where": "src/focus/strategy-visibility.ts:359 (shownChildren)",
+   "severity": "medium",
+   "scenario": "A ContainerHost sets a drag that expands an empty strip tray from a collapsed rail to a usable pane. A rectangle-only GeometrySource returns the expanded placement but supplies no activeDrag method. Projection uses the host drag for sizing yet omits the drag-open exception when filtering the placement's collapsed flag, so canNavigateTo rejects it. Reporting the same drag through GeometrySource admits the pane.",
+   "size": "function",
+   "cause": "drag exception checks the override instead of the resolved drag",
+   "confidence": "sure",
+   "recurs": "D115",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    49,
+    50,
+    51,
+    52,
+    53
+   ],
+   "sources": {
+    "codex": [
+     48,
+     49,
+     50,
+     51,
+     52,
+     53
+    ]
+   },
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ]
+  },
+  {
+   "id": "D182",
+   "claim": "A throwing child filter escapes directional navigation before the fallback can run",
+   "where": "src/focus/resolve.ts:136 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "A host attaches a strategy with navigate and an includeChild predicate that throws when an application record is missing, as in the succession regression test. Pressing an arrow calls the predicate while building the hook's items, before the try block. Resolution throws without attempting geometry.",
+   "size": "function",
+   "cause": "item projection sits outside the strategy fallback guard",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    53
+   ],
+   "sources": {
+    "codex": [
+     48,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D183",
+   "claim": "A strategy override's result is validated against a different layout strategy from the one that produced it",
+   "where": "src/focus/resolve.ts:130 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "A custom host supplies a strategy under the stack ID via ResolveInput.strategies. Its layout shows two siblings and navigate selects the second. Without a ContainerHost or a remembered headless layout, eligibility still consults the built-in stack, which withholds the second sibling. The supplied hook's answer is rejected despite usable geometry from the supplied strategy.",
+   "fix": [
+    "src/focus/navigable.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "explicit strategy registry is used for the hook but omitted from eligibility",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    49
+   ],
+   "sources": {
+    "codex": [
+     48,
+     49
+    ]
+   }
+  },
+  {
+   "id": "D184",
+   "claim": "An atomic reorder that restores the original position is announced as a move",
+   "where": "src/focus/announcer.ts:234 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "With Editor focused at position 1 of 3, reorder it to position 3 and back to position 1 inside one store.transact callback. The first event compares the initial order with the final order and stays silent. The second compares the intermediate order with the final order and says Editor moved to position 1 of 3, although the committed layout never changed Editor's position.",
+   "size": "design",
+   "cause": "reorder events compare intermediate snapshots with committed state individually",
+   "confidence": "sure",
+   "recurs": "D14",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    49,
+    51,
+    53
+   ],
+   "sources": {
+    "codex": [
+     48,
+     49,
+     51,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D185",
+   "claim": "Moving an unfocused pane and then focusing it in the same transaction is announced as a relocation",
+   "where": "src/focus/announcer.ts:214 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "Focus is in Editor. In one transaction, move an unfocused Search pane to Sidebar and then call focusNode(Search). The move listener sees the final focus on Search and announces that Search moved. The move happened while focus was outside Search, so only the normal presentation of the new focus should speak.",
+   "fix": [
+    "src/store/events.ts",
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "design",
+   "cause": "deferred move events infer focus at mutation time from committed focus",
+   "confidence": "sure",
+   "recurs": "D33",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D186",
+   "claim": "A departure hook that throws discards the visibility check that succession uses",
+   "where": "src/focus/strategy-visibility.ts:408 (shownChildren)",
+   "severity": "medium",
+   "scenario": "A ContainerHost strategy uses persisted state and places Notes while withholding Inspector, the next sibling after Editor. Its depart hook throws when Editor is removed. The actual host retains the prior state and still withholds Inspector after the removal, but the projected hook throw skips layout and turns visibility into unknown. Closing Editor can therefore focus Inspector.",
+   "size": "function",
+   "cause": "projected departure and layout share one failure handler",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    49,
+    50,
+    51,
+    52
+   ],
+   "sources": {
+    "codex": [
+     48,
+     49,
+     50,
+     51,
+     52
+    ]
+   }
+  },
+  {
+   "id": "D187",
+   "claim": "Rolling back a headless strategy swap loses the previous focus projection",
+   "where": "src/focus/strategy-visibility.ts:101 (noteHeadlessStrategy)",
+   "severity": "low",
+   "scenario": "A headless host renders a pager, then within store.transact switches the container to a different strategy, computes its layout, and throws to abort the operation. The original strategy installation is restored, but the focus registration was overwritten on the shared lifecycle key. The replacement registration now fails its installation check and the original pager's projection is missing, so navigation can accept measured panes the restored layout withholds.",
+   "fix": [
+    "src/run-strategy.ts",
+    "src/store/container.ts"
+   ],
+   "size": "design",
+   "cause": "speculative registration overwrites the committed cache entry",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D188",
+   "claim": "On a throttled store, published navigation loses the layout information that a headless layout recorded",
+   "where": "src/focus/strategy-visibility.ts:109 (notedLayout)",
+   "severity": "medium",
+   "scenario": "Run a custom layout with runStrategyForContainer under a throttled Store and supply geometry whose rectOf still holds the outgoing pane's rectangle after a page change → the navigation projection looks up the published parent's frozen lifecycle view, while runStrategyForContainer records the live lifecycle. The strategy is missed, and navigation can select the pane that the current layout withholds.",
+   "size": "function",
+   "cause": "headless cache lookup uses the published machine wrapper as its key",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    52,
+    53
+   ],
+   "sources": {
+    "codex": [
+     49,
+     52,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D189",
+   "claim": "Directional navigation ignores the strategy that a headless layout recorded",
+   "where": "src/focus/resolve.ts:130 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "A canvas host calls runStrategyForContainer with a strategy whose navigate returns null for the Right key at a logical boundary, then calls resolveNavigation with the store and geometry → the resolver skips the recorded strategy and moves right to a neighboring pane by geometry. Attaching the same strategy as a ContainerHost or passing it again in strategies honors the refusal.",
+   "size": "function",
+   "cause": "directional strategy lookup bypasses the headless registration",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    50,
+    51,
+    52
+   ],
+   "sources": {
+    "codex": [
+     49,
+     50,
+     51,
+     52
+    ]
+   },
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ]
+  },
+  {
+   "id": "D190",
+   "claim": "Move announcements give a visible position to a pane that arrives collapsed",
+   "where": "src/focus/announcer.ts:180 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Focus an empty drawer, then move it into another canvas dock where the host lays it out as a collapsed rail. With a GeometrySource returning the rail's collapsed rect and isPlaced true, and no registered layout projection for the custom dock, the cross-parent arrival shortcut counts it in \"position N of M\". The same geometry excludes this rail from the position calculation for a reorder.",
+   "size": "function",
+   "cause": "moved-child shortcut bypasses usable-geometry checks even when geometry is known",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D191",
+   "claim": "Headless focus projection drops the inputs used to produce the layout",
+   "where": "src/focus/strategy-visibility.ts:83 (noteHeadlessStrategy)",
+   "severity": "medium",
+   "scenario": "A canvas host calls runStrategyForContainer with a custom strategy, its externally managed active-pane state, and an explicit viewport. After layout, closing the focused pane runs successor selection → shownChildren replays with the store's state or initialState instead of the state the canvas passed, so it can choose a pane the canvas did not place. The replay also drops the headless child filter, natural sizes, pointer, and layout drag.",
+   "fix": [
+    "src/run-strategy.ts"
+   ],
+   "size": "design",
+   "cause": "headless layout registration records only strategy and viewport",
+   "confidence": "sure",
+   "recurs": "D165",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    50,
+    53
+   ],
+   "sources": {
+    "codex": [
+     49,
+     50,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D192",
+   "claim": "A peer newly shown in the move is left out of the announced position and total because its geometry is stale",
+   "where": "src/focus/announcer.ts:182 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "In a measured strip, hide Notes but leave its old zero-width rectangle in the geometry source until the next render. In one transaction show Notes and move the focused Editor after it. The current layout projection places both, but the special case for a newly shown peer only covers a missing rectangle, so the announcer omits Notes and reports Editor's position in a row that is one pane too short.",
+   "size": "function",
+   "cause": "newly visible panes only bypass absent geometry",
+   "confidence": "sure",
+   "recurs": "D175",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D193",
+   "claim": "An atomic sequence of reorders announces the focused pane's final position repeatedly, once per reorder, instead of once",
+   "where": "src/focus/announcer.ts:227 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "A is focused in [A, B, C]. In one store.transact, reorder A to index 1 and then index 2. Both node.reordered events are delivered after commit. Each compares its own previous order with [B, C, A] and speaks position 3 of 3, since the two events have different previous-order arrays. One committed position change should produce one announcement. Reordering out and back in the same transaction can likewise announce a position that never changed at commit.",
+   "size": "design",
+   "cause": "per-event deduplication compares intermediate orders with committed truth",
+   "confidence": "sure",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D194",
+   "claim": "A provisional visibility query can veto a pane that the full layout actually drew, so succession rejects a visible pane",
+   "where": "src/focus/strategy-visibility.ts:416 (shownChildren)",
+   "severity": "medium",
+   "scenario": "Attach an assigned pageStrategy wrapping a custom strategy that uses the host pointer to choose which of two panes to place and omits the optional shownChildren hook. With the pointer present the inner layout places B, and the host supplies B's real rectangle. The page strategy's visibility query runs the inner layout without the pointer and returns A. The focus projection then runs the full layout with the pointer and intersects B with A, excluding B from navigation and succession. The pane drawn by the full layout should be eligible.",
+   "fix": [
+    "src/layout/page.ts"
+   ],
+   "size": "function",
+   "cause": "page visibility query makes a placement decision with partial inputs",
+   "confidence": "sure",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D195",
+   "claim": "Move announcements count a newly shown peer in the position and total even when geometry reports it as collapsed",
+   "where": "src/focus/announcer.ts:183 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "A canvas host binds an announcer to geometry for a custom container with no registered visibility projection. In one store transaction it shows a collapsed focusable peer and moves the focused Editor next to that peer. Its geometry source reports isCollapsed(peer) as true and rectOf(peer) as null. The newlyShown branch counts the peer and speaks a position out of two, although the same peer would be excluded by measuredPeer on a later move. The collapsed peer should be omitted from the count.",
+   "size": "line",
+   "cause": "newly shown peers bypass the explicit collapse check",
+   "confidence": "sure",
+   "recurs": "D148",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D196",
+   "claim": "When a headless strip with no attached host changes its capacity, panes it now withholds stay in the keyboard navigation ring",
+   "where": "src/focus/strategy-visibility.ts:126 (hasCurrentFocusLayout)",
+   "severity": "medium",
+   "scenario": "A rectangle-only GeometrySource still holds two measured sibling rectangles when an unhosted built-in strip is changed to maxItems: 1. The strip's visibility query excludes the second pane without needing a viewport, but navigation treats the query as non-authoritative unless the strip is zoomed and F6 can still choose the withheld pane.",
+   "fix": [
+    "src/focus/navigable.ts"
+   ],
+   "size": "function",
+   "cause": "authority depends on zoom instead of a definitive capacity result",
+   "confidence": "sure",
+   "recurs": "D173",
+   "firstOccasion": 53,
+   "sightings": [
+    53
+   ],
+   "sources": {
+    "codex": [
+     53
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 470,
- "reviewAt": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+ "reviewAt": "ff44d1a066f72e24491892990bd823501aac5e83",
  "fixMoves": [
   {
    "run": 16,
@@ -4839,6 +5341,13 @@
    "after": 41,
    "from": "8a609161eb4edae62ef8caf98a8a2716c0a81748",
    "to": "1f2a44b44132007fe3816d1d19dd2c97f6b875e2",
+   "changed": true
+  },
+  {
+   "run": 275,
+   "after": 47,
+   "from": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+   "to": "0b404fb999aa6793794a007192f97265d3528ec7",
    "changed": true
   }
  ],
@@ -4959,6 +5468,24 @@
    "from": "1f2a44b44132007fe3816d1d19dd2c97f6b875e2",
    "to": "f1db02158d80b31efab3213ac1e104e1194b4dd0",
    "changed": false
+  },
+  {
+   "id": "D166",
+   "run": null,
+   "verdict": "fixed",
+   "after": 47,
+   "from": "0b404fb999aa6793794a007192f97265d3528ec7",
+   "to": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "changed": true
+  },
+  {
+   "id": "D168",
+   "run": null,
+   "verdict": "fixed",
+   "after": 47,
+   "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "to": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "changed": false
   }
  ],
  "drifts": [
@@ -4985,6 +5512,18 @@
    "from": "f1db02158d80b31efab3213ac1e104e1194b4dd0",
    "to": "fc2986100c35a03127a0f344c8557a9683cc3d95",
    "kept": 0.908
+  },
+  {
+   "after": 47,
+   "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "to": "404178b5626be8a3eb07f84df5c9ca83b12c46be",
+   "kept": 0.997
+  },
+  {
+   "after": 52,
+   "from": "404178b5626be8a3eb07f84df5c9ca83b12c46be",
+   "to": "ff44d1a066f72e24491892990bd823501aac5e83",
+   "kept": 1
   }
  ]
 }
