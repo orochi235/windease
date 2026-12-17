@@ -1,6 +1,7 @@
 // src/react/sibling-order.test.tsx
 import { act, cleanup, render } from '@testing-library/react';
 import { memo, Suspense, startTransition, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type ChildSort, defaultChildSort, preserveStoreOrder } from '../child-sort.js';
 import { asNodeId, createNode, Store } from '../index.js';
@@ -86,6 +87,40 @@ describe('sibling order reconciliation', () => {
       asNodeId('b'),
       asNodeId('a'),
     ]);
+  });
+
+  it('reconciles shell order inside a descendant shadow root', async () => {
+    const store = new Store();
+    const zone = asNodeId('zone');
+    const a = asNodeId('shadow-a');
+    const b = asNodeId('shadow-b');
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    render(
+      <Provider store={store}>
+        <Zone id={zone} strategyId="flow">
+          <div
+            ref={(el) => {
+              el?.append(host);
+            }}
+          >
+            {createPortal(
+              <>
+                <Panel id={a} />
+                <Panel id={b} />
+              </>,
+              shadow,
+            )}
+          </div>
+        </Zone>
+      </Provider>,
+    );
+    expect(store.getContainerView(zone)?.childOrder).toEqual([a, b]);
+    await act(async () => {
+      const last = shadow.lastElementChild;
+      if (last) shadow.prepend(last);
+    });
+    expect(store.getContainerView(zone)?.childOrder).toEqual([b, a]);
   });
 
   it('numeric `order` prop overrides JSX position', () => {

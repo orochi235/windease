@@ -1,7 +1,7 @@
 import { act, fireEvent, render } from '@testing-library/react';
-import { useContext } from 'react';
+import { Suspense, useContext } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, Store, stripStrategy } from '../index.js';
+import { asNodeId, createNode, type LayoutStrategy, Store, stripStrategy } from '../index.js';
 import { Container } from './Container.js';
 import { useLayoutContext } from './LayoutContext.js';
 import { Provider } from './Provider.js';
@@ -134,6 +134,79 @@ describe('a seam drag that ends without a pointerup', () => {
     fireEvent.pointerUp(seam, { pointerId: 1, clientX: 130, clientY: 0 });
     expect(store.getPlacement(asNodeId('a')).size).toEqual({ w: 130 });
     expect(child(container).style.transition).toBe('');
+  });
+
+  it('keeps settling off when the final sample changes only strategy state', () => {
+    const stateful: LayoutStrategy<number> = {
+      name: 'stateful',
+      initialState: () => 0,
+      layout: ({ items, state }) => ({
+        placements: new Map(items.map(({ id }) => [id, { x: state, y: 0, w: 50, h: 50, z: 0 }])),
+        affordances: [{ id: 'seam', kind: 'drag-x', rect: { x: state, y: 0, w: 8, h: 50, z: 0 } }],
+      }),
+      reduce: (state, event) => (event.kind === 'drag' ? state + (event.payload.dx ?? 0) : state),
+    };
+    const store = makeStore();
+    store.setStrategy(asNodeId('z'), 'stateful');
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ stateful: stateful as never }}>
+          <Container
+            parentId={asNodeId('z')}
+            chrome={() => null}
+            viewport={{ w: 200, h: 100 }}
+            settleMs={200}
+            affordances
+          />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const seam = container.querySelector('[data-affordance-hit]')!;
+    fireEvent.pointerDown(seam, { pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerUp(seam, { pointerId: 1, clientX: 30, clientY: 0 });
+    expect(child(container).style.left).toBe('30px');
+    expect(child(container).style.transition).toBe('');
+  });
+
+  it('releases the old seam press when Suspense hides and reveals its DOM', () => {
+    const store = makeStore();
+    const zone = asNodeId('z');
+    const b = asNodeId('b');
+    store.registerNode(createNode({ id: b, parentId: zone }));
+    store.showNode(b);
+    const pending = new Promise<never>(() => {});
+    function Block({ pendingUpdate }: { pendingUpdate: boolean }) {
+      if (pendingUpdate) throw pending;
+      return null;
+    }
+    const tree = (blocked: boolean) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Suspense fallback={<span>Pending</span>}>
+            <Container
+              parentId={zone}
+              chrome={() => null}
+              viewport={{ w: 200, h: 100 }}
+              settleMs={200}
+              affordances
+            />
+            <Block pendingUpdate={blocked} />
+          </Suspense>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { container, rerender } = render(tree(false));
+    const seam = container.querySelector('[data-affordance-hit]')!;
+    fireEvent.pointerDown(seam, { pointerId: 1, clientX: 100, clientY: 0 });
+    expect(child(container).style.transition).toBe('');
+    rerender(tree(true));
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 145, clientY: 0 });
+    rerender(tree(false));
+    expect(child(container).style.transition).toContain('200ms');
+    expect(store.getPlacement(asNodeId('a')).size).toBeUndefined();
+    fireEvent.pointerDown(seam, { pointerId: 2, clientX: 100, clientY: 0 });
+    fireEvent.pointerUp(seam, { pointerId: 2, clientX: 125, clientY: 0 });
+    expect(store.getPlacement(asNodeId('a')).size).toEqual({ w: 125 });
   });
 });
 

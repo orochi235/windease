@@ -32,6 +32,19 @@ describe('captureStoreState', () => {
     expect(captureStoreState(build())).toEqual(before);
   });
 
+  it('captures in-memory metadata containing a callback', () => {
+    const store = build();
+    const onOpen = () => 'editor';
+    store.setMeta(A, { onOpen });
+    const before = captureStoreState(store);
+    expect(captureStoreState(store)).toEqual(before);
+    store.setMeta(A, { onOpen: () => 'other editor' });
+    expect(captureStoreState(store)).not.toEqual(before);
+    expect(before).toMatchObject({
+      nodes: expect.arrayContaining([expect.objectContaining({ id: A, meta: { onOpen } })]),
+    });
+  });
+
   const changes: Record<string, (store: Store) => void> = {
     'a meta write': (store) => store.setMeta(A, { title: 'x' }),
     'two map entries swapped': (store) => {

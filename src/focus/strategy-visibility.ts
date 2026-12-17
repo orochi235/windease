@@ -20,7 +20,7 @@ import type {
 } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
-import { strategyOptions } from '../same-config.js';
+import { isRecord, strategyOptions } from '../same-config.js';
 import { captureContainerStrategy } from '../store/container.js';
 import { effectiveStackActive, stackFallback } from '../store/fallback.js';
 import type { Store } from '../store/index.js';
@@ -146,10 +146,9 @@ export function layoutStrategyFor(
 export function effectiveStack(
   store: Store,
   node: Node,
-  config = node.container?.config,
-  previewStrategy?: object,
+  ...options: [config?: unknown, previewStrategy?: object]
 ) {
-  const selection = wrappedSelectionConfig(store, node, config, previewStrategy);
+  const selection = wrappedSelectionConfig(store, node, ...options);
   return selection?.stack ? selection : undefined;
 }
 
@@ -162,14 +161,15 @@ export function usesStackStrategy(store: Store, node: Node): boolean {
 export function wrappedSelectionConfig(
   store: Store,
   node: Node,
-  config = node.container?.config,
-  previewStrategy?: object,
+  ...configAndStrategy: [config?: unknown, previewStrategy?: object]
 ) {
+  const [config, previewStrategy] = configAndStrategy;
   const container = node.container;
   if (!container) return undefined;
   const host = focusHost(store, node.id);
   let strategy: object | undefined = previewStrategy ?? layoutStrategyFor(store, node);
-  let options = strategyOptions(config);
+  const outer = strategyOptions(configAndStrategy.length ? config : container.config);
+  let options = outer;
   const outerOptions: { options: Record<string, unknown>; flat: boolean }[] = [];
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   while (strategy) {
@@ -204,8 +204,14 @@ export function wrappedSelectionConfig(
     filters.reduce((result, filter) => filter(result), candidates);
   return {
     options,
+    outer,
     items,
     stack: strategy.name === stackStrategy.name,
+    writesActiveId(patch: unknown): boolean {
+      let bag = patch;
+      for (const _outer of outerOptions) bag = isRecord(bag) ? bag.inner : undefined;
+      return isRecord(bag) && Object.hasOwn(bag, 'activeId');
+    },
     patch(delta: Record<string, unknown>): Record<string, unknown> {
       return outerOptions.reduceRight(
         (patch, outer) =>
@@ -323,6 +329,7 @@ export function shownChildren(
       );
     }
     const collapse = collapseProjection(
+      store,
       (id) => (id === parent.id ? projectedParent : (projectedNodes.get(id) ?? read(id))),
       omitted,
       replacement,

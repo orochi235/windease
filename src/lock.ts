@@ -75,12 +75,14 @@ export function destroyBlockedBy(
   id: NodeId,
 ): NodeId | null {
   // Truth: under a throttle the published tree can lack a child registered this tick.
-  const node = store.getNodeTruth(id);
-  if (!node) return null;
-  if (store.isLocked(id, 'destroy')) return id;
-  for (const childId of node.container?.childOrder ?? []) {
-    const blocker = destroyBlockedBy(store, childId);
-    if (blocker !== null) return blocker;
+  const pending = [id];
+  while (pending.length > 0) {
+    const current = pending.pop()!;
+    const node = store.getNodeTruth(current);
+    if (!node) continue;
+    if (store.isLocked(current, 'destroy')) return current;
+    const children = node.container?.childOrder ?? [];
+    for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]!);
   }
   return null;
 }

@@ -207,15 +207,24 @@ function seamShape(s: Scenario, r: LayoutResult<string>, placed: LayoutItem[]): 
       bad.push(`${a.id} affects ${JSON.stringify(a.affects)}`);
     }
     const mode = cfg.overshoot;
-    // Under 'hide', a pane locked against hiding is left out of its end of the bury.
-    const end = (item: LayoutItem | undefined) =>
-      mode === 'hide' && item?.lock?.hide ? undefined : item?.id;
-    const buries = neighbor && mode !== undefined && (end(pane) ?? end(next)) !== undefined;
+    // A neighbor can bury only when its own floor binds the endpoint.
+    const end = (item: LayoutItem | undefined, reachesFloor: boolean) =>
+      !reachesFloor || (mode === 'hide' && item?.lock?.hide) ? undefined : item?.id;
+    const bounds = a.bounds;
+    const nextSize = next ? mainOf(r.placements.get(next.id)!, axis) : 0;
+    const left = end(pane, !!bounds && bounds.valueMin <= floorOf(pane, axis) + EPS);
+    const right = end(
+      next,
+      !!next &&
+        !!bounds &&
+        nextSize - (bounds.valueMax - bounds.valueNow) <= floorOf(next, axis) + EPS,
+    );
+    const buries = neighbor && mode !== undefined && (left ?? right) !== undefined;
     if (buries !== !!a.bury) bad.push(`${a.id} bury ${JSON.stringify(a.bury)}`);
     if (a.bury && (a.bury.action ?? 'destroy') !== mode) {
       bad.push(`${a.id} bury action ${a.bury.action}, expected ${mode}`);
     }
-    if (a.bury && (a.bury.atMin !== end(pane) || a.bury.atMax !== end(next))) {
+    if (a.bury && (a.bury.atMin !== left || a.bury.atMax !== right)) {
       bad.push(`${a.id} bury names ${a.bury.atMin}/${a.bury.atMax}`);
     }
   });
@@ -477,21 +486,24 @@ function push(
   const extents: number[] = [];
   for (let i = 0; i < steps; i++) {
     const { seam, after, s } = dragSeam(store, containerId, size, seamId, step);
-    const state = trackBury({
-      bury: seam.bury!,
-      overshoot,
-      delta: step,
-      atMin: seam.bounds!.atMin,
-      atMax: seam.bounds!.atMax,
-      canDestroy: (id) => canDestroy(String(id)),
-    });
-    overshoot = state.overshoot;
-    if (state.armed && armedAt === undefined) {
-      armedAt = i;
-      candidate = String(state.candidateId);
+    if (seam.bury) {
+      const state = trackBury({
+        bury: seam.bury,
+        overshoot,
+        delta: step,
+        atMin: seam.bounds!.atMin,
+        atMax: seam.bounds!.atMax,
+        canDestroy: (id) => canDestroy(String(id)),
+      });
+      overshoot = state.overshoot;
+      if (state.armed && armedAt === undefined) {
+        armedAt = i;
+        candidate = String(state.candidateId);
+      }
     }
-    const victim = step > 0 ? seam.bury!.atMax! : seam.bury!.atMin!;
-    extents.push(mainOf(after.placements.get(String(victim))!, cfgOf(s).axis ?? 'x'));
+    const pane = step > 0 ? seam.affects?.[1] : seam.childId;
+    const placement = pane === undefined ? undefined : after.placements.get(pane);
+    if (placement) extents.push(mainOf(placement, cfgOf(s).axis ?? 'x'));
   }
   return { armedAt, candidate, extents };
 }

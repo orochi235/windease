@@ -142,5 +142,6 @@ export function useMeasure(id: NodeId, parent: LayoutInfo): PresetShellProps['me
   return {
     observe: sizing ? parent.observeNatural : undefined,
     widthByContent: sizing?.w === 'content',
+    heightByContent: sizing?.h === 'content',
   };
 }

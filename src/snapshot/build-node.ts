@@ -66,16 +66,15 @@ export function registerSnapshotTree(
   store: Store,
   byId: ReadonlyMap<string, SerializedNode>,
   roots: readonly string[],
-  label: 'deserialize' | 'graft',
 ): void {
-  const top = new Set(roots);
   const pending = [...roots].reverse();
   while (pending.length > 0) {
     const id = pending.pop()!;
     const saved = byId.get(id);
     if (!saved) continue;
     const node = buildNodeFromSerialized(saved, { emptyChildOrder: true });
-    store[REGISTER_SNAPSHOT_NODE](node, label === 'graft' && top.has(id));
-    pending.push(...[...(saved.container?.childOrder ?? [])].reverse());
+    store[REGISTER_SNAPSHOT_NODE](node, false);
+    const children = saved.container?.childOrder ?? [];
+    for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]!);
   }
 }

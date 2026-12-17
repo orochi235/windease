@@ -16,7 +16,7 @@ import type { MutateOptions } from './options.js';
 import { clearChildPins } from './pins.js';
 import type { Store } from './store.js';
 import { linkChanges, markDirty } from './transaction.js';
-import { clearPopulating, writeIdentity, writeNode, writePopulating } from './write.js';
+import { writeIdentity, writeNode, writePopulating } from './write.js';
 
 const containerInstallations = new WeakMap<LifecycleCap, object>();
 const strategyInstallations = new WeakMap<LifecycleCap, object>();
@@ -107,10 +107,12 @@ function writeContainerConfig(
     next = patch;
   }
   const activeFrom = effectiveStack(c.store, node, from)?.options ?? from;
-  const activePatch = effectiveStack(c.store, node, patch)?.options ?? patch;
-  const activeNext = effectiveStack(c.store, node, next)?.options ?? next;
+  const nextStack = effectiveStack(c.store, node, next);
+  const activeNext = nextStack?.options ?? next;
+  const writesActiveId =
+    nextStack?.writesActiveId(patch) ?? (isRecord(patch) && Object.hasOwn(patch, 'activeId'));
   const activeChanged = configKey(activeFrom, 'activeId') !== configKey(activeNext, 'activeId');
-  if (activeChanged || (isRecord(activePatch) && Object.hasOwn(activePatch, 'activeId'))) {
+  if (activeChanged || writesActiveId) {
     writePopulating(c, id, false);
     if (supersedesArrival) writeIdentity(c, activeSelectionWrites, node.lifecycle, {});
   }
@@ -121,10 +123,14 @@ function writeContainerConfig(
 }
 
 export function markPopulating(c: StoreCore, id: NodeId): void {
-  // Earlier-queued microtasks can still register children before this build window clears.
-  // A trial's write is taken back before any microtask could run.
-  if (c.populating.size === 0 && !c.trial) queueMicrotask(() => clearPopulating(c));
-  writePopulating(c, id, true);
+  // Each installation has its own deadline for earlier-queued child registrations.
+  const window = {};
+  writePopulating(c, id, window);
+  if (!c.trial) {
+    queueMicrotask(() => {
+      if (c.populating.get(id) === window) writePopulating(c, id, false);
+    });
+  }
 }
 
 /** Whether the arrival's stack and its selection are as they were: a host's hooks may write either. */

@@ -7,6 +7,7 @@ import {
   useReducer,
 } from 'react';
 import type { NodeId } from '../index.js';
+import { composedContains, composedParent } from '../view-dom.js';
 
 /** Current parent id for descendant presets. `null` means "root of the store". */
 export const ParentContext = createContext<NodeId | null>(null);
@@ -82,6 +83,26 @@ const NOOP_REGISTRY: ChildRegistryAPI = {
 
 export const ChildRegistryContext = createContext<ChildRegistryAPI>(NOOP_REGISTRY);
 
+function compareComposedOrder(left: Element, right: Element): number {
+  const ancestry = (shell: Element) => {
+    const path: Element[] = [];
+    for (let el: Element | null = shell; el; el = composedParent(el)) path.push(el);
+    return path.reverse();
+  };
+  const a = ancestry(left);
+  const b = ancestry(right);
+  let common = 0;
+  while (common < a.length && common < b.length && a[common] === b[common]) common++;
+  const lhs = a[common];
+  const rhs = b[common];
+  if (!lhs || !rhs) return a.length - b.length;
+  const position = lhs.compareDocumentPosition(rhs);
+  if (position & Node.DOCUMENT_POSITION_DISCONNECTED) return 0;
+  if (position & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+  if (position & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+  return 0;
+}
+
 /** Hook that allocates a stable registry for the parent's lifetime. */
 export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
   return useMemo<ChildRegistryAPI>(() => {
@@ -89,19 +110,17 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
     let committed: NodeId[] = [];
     const observed = new Set<NodeId>();
     let parent: Element | null = null;
+    let observeRoots: (() => void) | undefined;
 
     const compareOrder = (slots: NodeId[], host: Element): NodeId[] => {
       const inHost = (id: NodeId) => {
         const shell = entries.get(id)?.element;
-        return shell !== undefined && shell !== null && host.contains(shell);
+        return shell !== undefined && shell !== null && composedContains(host, shell);
       };
       const sorted = slots.filter(inHost).sort((a, b) => {
         const left = entries.get(a)!.element!;
         const right = entries.get(b)!.element!;
-        const position = left.compareDocumentPosition(right);
-        if (position & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
-        if (position & Node.DOCUMENT_POSITION_PRECEDING) return 1;
-        return 0;
+        return compareComposedOrder(left, right);
       });
       let index = 0;
       return slots.map((id) => (inHost(id) ? sorted[index++]! : id));
@@ -120,32 +139,70 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
         )
           return;
         entries.set(entry.id, entry);
+        observeRoots?.();
         onChange();
       },
       forget(id) {
         observed.delete(id);
         entries.delete(id);
+        observeRoots?.();
       },
       bind(host) {
         parent = host;
+        const syncOrder = () => {
+          const next = compareOrder(committed, host);
+          if (next.every((id, index) => id === committed[index])) return;
+          committed = next;
+          onChange();
+        };
         const Observer = host.ownerDocument.defaultView?.MutationObserver;
         const observer =
           Observer &&
-          new Observer((records) => {
-            const added = records.flatMap(({ addedNodes }) => Array.from(addedNodes));
-            const moved = [...entries.values()].some(
-              ({ element }) => element && added.some((node) => node.contains(element)),
-            );
-            if (!moved) return;
-            const next = compareOrder(committed, host);
-            if (next.every((id, index) => id === committed[index])) return;
-            committed = next;
-            onChange();
+          new Observer(() => {
+            observeRoots?.();
+            syncOrder();
           });
-        observer?.observe(host, { childList: true, subtree: true });
+        let previousRoots = new Set<Node>();
+        const updateRoots = () => {
+          if (!observer) return;
+          const roots = new Set<Node>([host]);
+          const hostRoot = host.getRootNode();
+          for (const { element } of entries.values()) {
+            if (!element || !composedContains(host, element)) continue;
+            for (let el: Element | null = element; el && el !== host; el = composedParent(el)) {
+              const root = el.getRootNode();
+              if (root !== hostRoot && 'host' in root) roots.add(root);
+            }
+          }
+          if (
+            roots.size === previousRoots.size &&
+            [...roots].every((root) => previousRoots.has(root))
+          )
+            return;
+          const pending = observer.takeRecords();
+          observer.disconnect();
+          for (const root of roots) {
+            observer.observe(root, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ['slot', 'name'],
+            });
+          }
+          previousRoots = roots;
+          if (pending.length > 0)
+            queueMicrotask(() => {
+              if (observeRoots === updateRoots) syncOrder();
+            });
+        };
+        observeRoots = updateRoots;
+        updateRoots();
         return () => {
           observer?.disconnect();
-          if (parent === host) parent = null;
+          if (observeRoots === updateRoots) {
+            parent = null;
+            observeRoots = undefined;
+          }
         };
       },
       entry(id) {

@@ -59,6 +59,7 @@ export const VSCODE_PRESETS: Preset[] = [
           {
             id: 'vs-center',
             strategy: 'strip',
+            lock: { hide: true },
             config: { axis: 'y', resizeMode: 'neighbor', overshoot: 'hide' },
             hints: { minSize: w(220) },
             children: [

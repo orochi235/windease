@@ -12,18 +12,12 @@ import type { NodeId } from '../../../index.js';
 import { accessibleName, reconcileChildOrder } from '../../../index.js';
 import { buryArmed, clickRaiseHandler } from '../../affordance-hit.js';
 import { useDropIntentTarget } from '../../dnd/useDropIntentTarget.js';
-import { useReorderSources } from '../../dnd/useReorderSources.js';
+import { bindGripDisplay, useReorderSources } from '../../dnd/useReorderSources.js';
 import { useFocusBinding, usePaneFocusScope } from '../../focus/FocusProvider.js';
 import { useFlowGeometry } from '../../focus/useFlowGeometry.js';
 import { useGeometryRegistry } from '../../focus/useGeometrySource.js';
 import { useChildren, useFocusedNode, useNodeSelector } from '../../hooks.js';
-import {
-  type LayoutInfo,
-  LayoutScope,
-  useIsUnplaced,
-  useLayoutContext,
-  useLayoutForSelf,
-} from '../../LayoutContext.js';
+import { type LayoutInfo, LayoutScope, useLayoutContext } from '../../LayoutContext.js';
 import { MeasuredContent } from '../../measure.js';
 import {
   type ChildEntry,
@@ -71,6 +65,7 @@ export function PresetShell({
   provide,
   frame,
   flowView,
+  geometryOwner,
 }: PresetShellProps) {
   // We need a single ref on the wrapper div that serves both layout
   // measurement (innerRef, when provided) and drop-target registration.
@@ -132,6 +127,7 @@ export function PresetShell({
     ownContainer !== undefined && !drop?.hostsLayout,
     flowView,
     parentLayout.mode === 'placed',
+    geometryOwner,
   );
 
   // Same roving tab stop `<Container>` gives the children it renders: without
@@ -155,8 +151,6 @@ export function PresetShell({
 
   // If a parent container's strategy assigned this node a rect, wrap our
   // DOM in an absolute-positioned box so we render at the right place.
-  const selfRect = useLayoutForSelf(id);
-  const withheld = useIsUnplaced(id);
   // `hidden`, not "not visible": a node is `mounted` until its first layout
   // effect shows it, and hiding it for that commit would measure it at zero.
   const lifecycle = useNodeSelector(id, (n) => n.lifecycle.state);
@@ -165,7 +159,6 @@ export function PresetShell({
     if (lifecycle !== undefined || store.getNodeTruth(id)) wasRegistered.current = true;
   }, [id, lifecycle, store]);
   const removed = wasRegistered.current && lifecycle === undefined && !store.getNodeTruth(id);
-  const isPreviewSource = parentLayout.previewSourceId === id;
   const armedByParent = useContext(BuryArmContext);
   const publishedParentId = useNodeSelector(id, (node) => node.membership?.parentId ?? null);
   const contextParent = useParentId();
@@ -178,6 +171,13 @@ export function PresetShell({
         ? node.membership?.parentId
         : (initialParentId ?? contextParent ?? undefined)
       : (publishedParentId ?? undefined);
+  const layoutParent = parentLayout.containerId ?? contextParent;
+  // An enclosing layout may belong to an ancestor (for example inside custom chrome).
+  const ownsPlacement = layoutParent == null || layoutParent === parentId;
+  const selfRect = ownsPlacement ? parentLayout.placements.get(id) : undefined;
+  const withheld = ownsPlacement && parentLayout.unplaced.includes(id);
+  const isPreviewSource = ownsPlacement && parentLayout.previewSourceId === id;
+  const observesContent = ownsPlacement ? measure?.observe : undefined;
   const parentHostsChildren = useNodeSelector(
     parentId ?? id,
     (parent) => parent.container !== undefined,
@@ -186,26 +186,25 @@ export function PresetShell({
     parentId !== undefined && lifecycle === undefined && !node && parentHostsChildren === false;
   const hidden = waitingForParent || removed || lifecycle === 'hidden' || lifecycle === 'destroyed';
   const reorderSource = useReorderSources(parentId)(id);
-  const holdRef = grip ? undefined : reorderSource.ref;
+  const holdRef = grip ? grip.ref : reorderSource.ref;
+  const claimsTouch = grip?.draggable === false && !grip['data-windease-touch-scroll'];
   const bindWrapper = useCallback(
     (element: HTMLDivElement | null) => {
       wrapperRef.current = element;
+      if (!element) return;
       const unbind = holdRef?.(element);
-      if (unbind) {
-        return () => {
-          unbind();
-          wrapperRef.current = null;
-        };
-      }
+      const unbindRegistry = registry.bind(element);
+      const unbindDisplay = claimsTouch ? bindGripDisplay(element) : undefined;
+      return () => {
+        unbindDisplay?.();
+        unbindRegistry();
+        unbind?.();
+        wrapperRef.current = null;
+      };
     },
-    [holdRef, wrapperRef],
+    [claimsTouch, holdRef, registry, wrapperRef],
   );
   const onClick = clickRaiseHandler(store, parentId, id);
-
-  useLayoutEffect(() => {
-    const wrapper = wrapperRef.current;
-    if (wrapper) return registry.bind(wrapper);
-  }, [registry, wrapperRef]);
 
   // After children render and self-report, reconcile sibling order.
   const appliedSort = useRef<{
@@ -289,12 +288,17 @@ export function PresetShell({
   // Hidden or withheld: kept mounted, not displayed, and out of the DOM
   // harvests that find panes by `data-node`.
   const concealed = hidden || withheld;
-  const measureUnplaced = withheld && !hidden && measure?.observe !== undefined;
+  const measureUnplaced = withheld && !hidden && observesContent !== undefined;
   // A root is never placed, and a pane CSS arranges never gains a rect, so
   // only a pane its parent places keeps a placement box on every render.
+  // Keep the measurement and placement wrappers attached to their JSX scope
+  // while a store move temporarily places this pane under another parent.
+  const declaredParent = initialParentId ?? contextParent;
   const boxed =
-    parentId !== undefined &&
-    (selfRect !== undefined || parentLayout.mode === 'placed' || parentLayout.preserveChildBoxes);
+    (parentId !== undefined || declaredParent != null) &&
+    (selfRect !== undefined ||
+      ((ownsPlacement || layoutParent === declaredParent) &&
+        (parentLayout.mode === 'placed' || parentLayout.preserveChildBoxes)));
   const order = parentLayout.flowOrder?.get(id);
   const depth = parentLayout.flowDepth?.get(id);
   // A display:contents wrapper has no box for CSS to order. Set order on
@@ -315,8 +319,7 @@ export function PresetShell({
         };
   const orderedStyle = frameOwnsBox ? style : flowStyle(style);
   const shellStyle = concealed && !boxed ? { ...orderedStyle, display: 'none' } : orderedStyle;
-  const gripStyle =
-    grip?.draggable === false ? { ...shellStyle, touchAction: 'none' as const } : shellStyle;
+  const gripStyle = claimsTouch ? { ...shellStyle, touchAction: 'none' as const } : shellStyle;
   const frameStyle = frameOwnsBox ? flowStyle(frame.style) : frame?.style;
 
   const inner = (
@@ -328,9 +331,7 @@ export function PresetShell({
         <div
           {...reorderSource}
           data-windease-drag-handle={grip?.['data-windease-drag-handle']}
-          data-windease-touch-scroll={
-            grip ? undefined : reorderSource['data-windease-touch-scroll']
-          }
+          data-windease-touch-scroll={(grip ?? reorderSource)['data-windease-touch-scroll']}
           draggable={grip ? grip.draggable : reorderSource.draggable}
           onDragStart={grip ? grip.onDragStart : reorderSource.onDragStart}
           onPointerDown={
@@ -373,7 +374,8 @@ export function PresetShell({
             <MeasuredContent
               id={id}
               widthByContent={measure.widthByContent}
-              observe={measure.observe}
+              heightByContent={measure.heightByContent}
+              observe={observesContent}
               includeChrome
               inheritLayout={isFlowContainer}
             >

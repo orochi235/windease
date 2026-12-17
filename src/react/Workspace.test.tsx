@@ -462,7 +462,7 @@ describe('<Workspace>', () => {
     expect(getByRole('separator').style.height).toBe('100px');
   });
 
-  it('clips a directly nested root at the overflow frame’s padding edge', () => {
+  it('measures a directly nested root to the overflow frame’s padding edge', () => {
     const store = build();
     stubRects(
       { x: 10, y: 20, w: 240, h: 400 },
@@ -487,7 +487,7 @@ describe('<Workspace>', () => {
     );
     const seam = getByRole('separator');
     expect(seam.style.left).toBe('238px');
-    expect(seam.style.width).toBe('2px');
+    expect(seam.style.width).toBe('4px');
     expect(seam.getAttribute('aria-valuenow')).toBe('220');
   });
 

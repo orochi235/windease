@@ -30,7 +30,7 @@ export const OBSIDIAN_PRESETS: Preset[] = [
             placement: { size: { w: 300 } },
             hints: { minSize: w(200) },
           },
-          { id: 'ob-note' },
+          { id: 'ob-note', hints: { minSize: w(64) } },
           {
             id: 'ob-outline',
             placement: { size: { w: 300 } },
