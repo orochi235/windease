@@ -5,7 +5,7 @@ import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID } from '../store/options.js';
 import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
-import { focusHost, shownChildren } from './strategy-visibility.js';
+import { focusHost, hasCurrentFocusLayout, shownChildren } from './strategy-visibility.js';
 import { isFocusable, rendersSubtree } from './successor.js';
 import type { GeometrySource } from './types.js';
 
@@ -68,7 +68,7 @@ function isOpenPane(
     }
     shown = check.shown.get(parent.id);
   }
-  if (shown && !shown.has(id)) return false;
+  if (parent && shown && !shown.has(id) && hasCurrentFocusLayout(store, parent)) return false;
   if (collapsed === false) return true;
 
   const held = resolveCollapse({ store, id, ...(drag ? { drag } : {}) });

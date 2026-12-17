@@ -104,6 +104,16 @@ function knownStrategy(
   return noted?.isCurrent() ? noted.strategy : undefined;
 }
 
+export function hasCurrentFocusLayout(store: Store, parent: Node): boolean {
+  if (focusHost(store, parent.id) || knownStrategy(store, parent)) return true;
+  const container = parent.container;
+  return (
+    container?.strategyId === STACK_STRATEGY_ID ||
+    (container?.strategyId === SPLIT_STRATEGY_ID &&
+      typeof strategyOptions(container.config).zoom === 'string')
+  );
+}
+
 export function effectiveStack(store: Store, node: Node, config = node.container?.config) {
   const selection = wrappedSelectionConfig(store, node, config);
   return selection?.stack ? selection : undefined;

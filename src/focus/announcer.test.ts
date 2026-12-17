@@ -337,6 +337,8 @@ describe('bindAnnouncer', () => {
     row('dest', ['group'], s);
     row('final', [], s);
     s.ensureContainer(id('group'), 'strip', {});
+    s.registerNode(createNode({ id: id('unmeasured'), parentId: id('group') }));
+    s.showNode(id('unmeasured'));
     s.setMeta(id('group'), { title: 'Group' });
     s.setMeta(id('final'), { title: 'Final' });
     const adapter = spyAdapter();
@@ -344,7 +346,7 @@ describe('bindAnnouncer', () => {
     const report = vi.spyOn(console, 'error').mockImplementation(() => {});
     const off = bindAnnouncer(s, adapter, {
       rectOf: (id) => {
-        if (id === 'editor') throw failure;
+        if (id === 'unmeasured') throw failure;
         return { x: 0, y: 0, z: 0, w: 80, h: 60 };
       },
     });
@@ -702,6 +704,7 @@ describe('bindAnnouncer', () => {
             id === 'b' && caseName === 'withheld geometry'
               ? null
               : { x: 0, y: 0, z: 0, w: 100, h: 100 },
+          isPlaced: (id) => (id === 'b' && caseName === 'withheld geometry' ? false : undefined),
           isCollapsed: (id) => id === 'b' && caseName === 'collapsed sibling',
         });
       } else {
