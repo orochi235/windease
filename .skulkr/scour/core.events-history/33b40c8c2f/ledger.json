@@ -510,6 +510,61 @@
    "at": "2026-12-16T02:54:43.286Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 46,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/46-codex.md",
+   "costUsd": 0.6714260000000001,
+   "minutes": 3.1702166666666667,
+   "at": "2026-12-16T20:45:17.415Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
+  },
+  {
+   "n": 47,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/47-codex.md",
+   "costUsd": 0.5460233999999999,
+   "minutes": 2.7698666666666667,
+   "at": "2026-12-16T20:48:04.432Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 48,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/48-codex.md",
+   "costUsd": 0.6589783,
+   "minutes": 3.0507166666666667,
+   "at": "2026-12-16T20:51:08.667Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.5566841,
+   "minutes": 2.7512166666666666,
+   "at": "2026-12-16T20:53:54.724Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 50,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/50-codex.md",
+   "costUsd": 0.6153531999999999,
+   "minutes": 3.158666666666667,
+   "at": "2026-12-16T20:57:04.786Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -2413,7 +2468,11 @@
     42,
     43,
     44,
-    45
+    45,
+    46,
+    47,
+    48,
+    49
    ],
    "sources": {
     "codex": [
@@ -2441,7 +2500,11 @@
      42,
      43,
      44,
-     45
+     45,
+     46,
+     47,
+     48,
+     49
     ]
    },
    "fix": [
@@ -4241,13 +4304,492 @@
      45
     ]
    }
+  },
+  {
+   "id": "D156",
+   "claim": "A machine registered in two stores routes transitions through only the last store",
+   "where": "src/fsm.ts:186 (Machine[OWN])",
+   "severity": "medium",
+   "scenario": "Register the same mounted node in two stores, then show it in the second store → both stores' lifecycle observers run but only the second store owns the transaction. If the second store rolls back, the first store can already have emitted a transition and invalidated its record. Unregistering from the second store also clears ownership while the first still holds the machine. Sharing should be rejected before registration commits, or each store must have independent machines.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/store/write.ts"
+   ],
+   "size": "design",
+   "cause": "ownership is overwritten without checking the existing registration",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47,
+    49
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47,
+     49
+    ]
+   }
+  },
+  {
+   "id": "D157",
+   "claim": "Attaching a machine during its first notification can deliver a rolled-back transition",
+   "where": "src/fsm.ts:137 (Machine.advance)",
+   "severity": "medium",
+   "scenario": "Subscribe to a newly created node's lifecycle. In the subscriber for the first show, register the node and start a transaction that hides it and then throws. The owned hide appends into the standalone show notification's pending array because that array is already nonempty. The store rolls back the hide, but the standalone loop still reports it to subscribers. A rolled-back transition must never reach a public listener.",
+   "size": "function",
+   "cause": "the owned and standalone paths share a transition queue across ownership changes",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D158",
+   "claim": "Returning to the same state makes a stale machine entry callback run again",
+   "where": "src/fsm.ts:156 (Machine.announce)",
+   "severity": "medium",
+   "scenario": "Register a node with a custom lifecycle Machine and a visible entry callback, then in one store transaction show, hide, and show it. The two queued show announcements both see the final visible state and each calls the visible entry callback. The first entry was superseded, just as it would be for a show followed by a hide, and should not initialize resources for the final visible state.",
+   "size": "design",
+   "cause": "deferred entry checks a state value and a per-send queue position instead of transition identity",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47,
+    48,
+    50
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47,
+     48,
+     50
+    ]
+   },
+   "fix": [
+    "src/store/store.ts"
+   ]
+  },
+  {
+   "id": "D159",
+   "claim": "A strip registered under an alias is not recognized, so a locked descendant can be resized",
+   "where": "src/layout-node-adapter.ts:111 (isLayoutStrip)",
+   "severity": "medium",
+   "scenario": "Register stripStrategy under an application name such as `columns` for an outer row with a nested strip pane containing a visible resize-locked child. Drag the outer gutter → the nested pane never receives the propagated resize lock because its parent uses an alias, and the locked child changes extent. The equivalent layout under the name `strip` holds the nested pane. An alias for the nested strip also breaks propagation and invalidation through it.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/container-host/wire.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "resize lock projection recognizes a registration key instead of the resolved strategy",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47,
+    48,
+    50
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47,
+     48,
+     50
+    ]
+   }
+  },
+  {
+   "id": "D160",
+   "claim": "A throttled layout applies descendant resize locks before the descendant is published",
+   "where": "src/layout-node-adapter.ts:120 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "Hold lifecycle publication with a dwell, then hide a resize-locked grandchild in a nested strip. The grandchild stays visible in the published layout, but a fresh outer layout traverses truth, ignores it as hidden, and exposes resize travel while it is still rendered. Showing a locked grandchild creates the opposite mismatch. The projected lock should follow the same tree as the layout it constrains.",
+   "size": "function",
+   "cause": "published layout items are augmented by a truth-only descendant traversal",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D161",
+   "claim": "A same-parent drop preview tests the child filter against the child's old cell instead of its projected one",
+   "where": "src/layout-node-adapter.ts:189 (previewFilterChild)",
+   "severity": "medium",
+   "scenario": "Use a ContainerHost filter that draws only children whose grid placement is in the left column. Drag one of those children to a cell in the right column within the same grid → preview admission still tests its old left-column placement and draws the moved child, but after the cell patch publishes the filter excludes it. The reverse move can be suppressed for the same reason. A cell preview should test the prospective placement against the filter.",
+   "size": "function",
+   "cause": "filter projection returns same-parent nodes before applying the placement change",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47,
+    48,
+    49
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47,
+     48,
+     49
+    ]
+   },
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/container-host/compute.ts"
+   ]
+  },
+  {
+   "id": "D162",
+   "claim": "Headless layout filters can mutate the store during layout",
+   "where": "src/layout-node-adapter.ts:575 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Pass an includeChild callback to the exported helper that updates a child's meta before returning true. The callback commits during layout, potentially notifying listeners while the projection still holds the old children. The same callback through ContainerHost is refused with policy-mutation and defaults to inclusion, as documented for includeChild. The headless entry point should enforce the same rule for ordinary and preview filters.",
+   "size": "function",
+   "cause": "the public helper forwards the raw filter without the store policy guard",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47,
+    48,
+    49
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47,
+     48,
+     49
+    ]
+   },
+   "fix": [
+    "src/container-host/state.ts"
+   ]
+  },
+  {
+   "id": "D163",
+   "claim": "A wrapped stack strategy previews an arrival with the wrong selected tab",
+   "where": "src/layout-node-adapter.ts:704 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "Mount pageStrategy(stackStrategy) with an assigned page and `inner: { show: 'dropped', activeId: 'existing' }`. Preview inserting another pane on that page through the full layout path → selection still points to the existing pane because the adapter checks top-level `show` and only writes a top-level `activeId`. The committed move selects the arrival through the wrapped stack's inner config.",
+   "size": "function",
+   "cause": "preview recognizes the wrapped stack but bypasses its option and patch projection",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47,
+    48,
+    50
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47,
+     48,
+     50
+    ]
+   },
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ]
+  },
+  {
+   "id": "D164",
+   "claim": "Release reports a commit even when the commit callback declines the target",
+   "where": "src/gesture.ts:197 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "An AffordanceHandle arms a pane for burial, but its final canCommitBury check returns false on release. Its commit callback returns without writing anything, and Gesture.release still returns true and calls onEnd with 'commit'. The gesture's outcome should report cancellation when its final operation declined the target.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx",
+    "src/react/useGesture.ts",
+    "src/dnd/DragEngine/engine.ts",
+    "src/dnd/DragEngine/commit/drop.ts"
+   ],
+   "size": "design",
+   "cause": "the commit callback has no way to signal refusal",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D165",
+   "claim": "A pager's child filter sees the arriving pane's source page during preview",
+   "where": "src/layout-node-adapter.ts:190 (previewFilterChild)",
+   "severity": "medium",
+   "scenario": "A host on page 1 uses an includeChild filter for placement.page equal to 1. Drag a pane with page 0 from another assigned pager to it → the adapter rejects the preview using the original page even though the destination's land hook writes page 1 and makes the pane visible after the drop. The child filter should see the same destination page that the acceptance projection and commit use.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "function",
+   "cause": "destination filter projection updates membership and cell but omits assigned-page placement",
+   "confidence": "likely",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D166",
+   "claim": "A history transaction can consume an undo step for unchanged plain data",
+   "where": "src/history.ts:31 (sameTransactionSnapshot)",
+   "severity": "medium",
+   "scenario": "Push `{ min: size, max: size }` with both fields pointing at the same immutable size object. End a no-op transaction with the JSON-round-tripped snapshot → it adds an undo step and discards any redo tail. Starting with the round-tripped snapshot and ending with the shared version skips the push. The transaction's plain-data comparison should give the same result for the same values in both directions.",
+   "size": "function",
+   "cause": "cycle tracking permits only one right-side object per left-side object",
+   "confidence": "sure",
+   "recurs": "D141",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47,
+    48,
+    49,
+    50
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47,
+     48,
+     49,
+     50
+    ]
+   },
+   "fix": [
+    "src/history.ts"
+   ]
+  },
+  {
+   "id": "D167",
+   "claim": "Generic grid-cell previews hand custom layout strategies the wrong placement for the dragged child",
+   "where": "src/layout-node-adapter.ts:664 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "A custom strategy reads item.placement.cell to lay out panes and supplies a cell drop intent. During a same-parent cell preview the adapter leaves the old cell on the item. For a cross-parent arrival it can strip the source cell without setting the requested one. A strategy using its ordinary placement logic therefore lays out the preview in a different cell from the committed drop.",
+   "fix": [
+    "src/layout/preview-items.ts"
+   ],
+   "size": "function",
+   "cause": "projected cell exists only on preview metadata, leaving the item projection to each strategy",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D168",
+   "claim": "Split previews apply a wrapped stack's active-tab fallback at the wrong config level, so the preview's tab selection differs from the commit",
+   "where": "src/layout-node-adapter.ts:640 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "Use a stack inside a floating wrapper with inner config selecting the middle tab and fallback set to next under inner. Split that active tab onto the first tab, leaving a third tab to its right. The preview reads fallback at the outer level, leaves the stale active ID on the inner stack, and places the first tab's prospective split. The store resolves the inner settings and selects the third tab on commit.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "preview detects the wrapped stack but discards its config projection",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47,
+    49
+   ],
+   "sources": {
+    "codex": [
+     47,
+     49
+    ]
+   }
+  },
+  {
+   "id": "D169",
+   "claim": "A retained split preview shows a split that the store rejects on drop when the source's pruning would remove the split target",
+   "where": "src/layout-node-adapter.ts:416 (isAvailablePreview)",
+   "severity": "medium",
+   "scenario": "An outer strip contains an auto-pruning group with one pane. Request a split of that pane onto its own group with ContainerHost.setPreview. The adapter projects a replacement slot where the group stood and draws both panes. Store.splitInto rejects that same pair because removing the source would prune the target group. This also affects a retained preview if another child of the target is removed while the preview is active.",
+   "size": "function",
+   "cause": "Split preview admission checks whether the destination parent dissolves but omits the store's check for whether the onto-child dissolves.",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D170",
+   "claim": "A gesture can run its disarm before it has ever announced an arm",
+   "where": "src/gesture.ts:247 (Gesture.end)",
+   "severity": "low",
+   "scenario": "Subscribe to the gesture and cancel when the first non-null armed state is published. offer publishes the state before reportArm, so onArm receives null even though it has never received the offered target. A host that pairs setup on arm with teardown on disarm receives an unmatched teardown.",
+   "size": "line",
+   "cause": "unpublished arm counted as announced",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D171",
+   "claim": "Split previews leave out the placement patch that a custom float hook returns, so the preview differs from the commit",
+   "where": "src/layout-node-adapter.ts:366 (projectDropChildren)",
+   "severity": "low",
+   "scenario": "A mounted custom strategy has float.release and float.place hooks and stores a floating pane's position in placement. Its layout clamps a pane's saved position to the viewport and its place hook writes the measured, clamped position to the replacement wrapper. Admission projects that patch and the commit applies it. The split preview supplies no wrapper ID to floatWrapProjection and keeps the incumbent's saved position, so a wrapper that is smaller than the original can be clamped to a different position during preview.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "split preview projects size without projecting placement",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D172",
+   "claim": "Releasing an armed gesture whose payload is undefined throws before the commit runs",
+   "where": "src/gesture.ts:187 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "Use `Gesture<void>` for a single-action handle with `commit: () => apply()`. Begin, offer `undefined`, and release. The gesture uses null for disarm and accepts the offer, but on the first preparation pass both `previous?.armed` and `armed` are undefined. The equality branch then reads `previous.label` from an absent previous attempt. Release cancels and throws instead of running the action.",
+   "size": "line",
+   "cause": "optional access equates an absent attempt with an undefined payload",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D173",
+   "claim": "When a removal is rolled back, the restored node can be left focused when it should not be",
+   "where": "src/fsm.ts:186 (Machine ownership teardown)",
+   "severity": "high",
+   "scenario": "Save the focus machine of a visible, blurred pane. Inside `store.transact`, unregister the pane, send `focus` through the saved machine, then throw. Unregistration immediately detaches the machine owner, so the send takes the standalone path and can notify subscribers before the transaction ends. Rollback restores the pane and its subscription but never undoes the detached focus transition, leaving the pane's machine focused while `focusedIdTruth` still says otherwise.",
+   "fix": [
+    "src/fsm.ts",
+    "src/store/lifecycle.ts",
+    "src/store/write.ts"
+   ],
+   "size": "design",
+   "cause": "machine ownership ends before removal is irrevocable",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D174",
+   "claim": "A split preview can keep stale sizes when a nested pane fills or empties",
+   "where": "src/layout-node-adapter.ts:434 (previewCollapseItems)",
+   "severity": "medium",
+   "scenario": "Preview splitting onto an empty grid group in a strip, with a collapse policy that gives the empty group a narrow extent. While holding the preview in place, show a child inside the grid. ContainerHost checks for a new collapse answer for the descendant visibility change, but the split shortcut returns the outer wrapper items, whose stand-in for the target never carries collapse. The cache key stays the same and the split keeps drawing the previously collapsed half.",
+   "size": "function",
+   "cause": "collapse invalidation only projects the split's outer wrapper",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D175",
+   "claim": "A stack preview picks a fallback tab that the filter excludes, then jumps to the first tab",
+   "where": "src/layout-node-adapter.ts:706 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "A stack with `fallback: 'next'` has visible children in the order first, active group, filtered tab, last. Its host filter excludes the third tab. Drag the active group's sole pane up into the stack so the group auto-prunes. The preview picks the filtered tab as the next candidate, then the strategy shows the first tab because the selected one is missing. Commit skips the filtered candidate and selects the last tab.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/layout-node-adapter.preview.test.ts"
+   ],
+   "size": "function",
+   "cause": "preview fallback candidates ignore the host filter",
+   "confidence": "sure",
+   "recurs": "D152",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1359,
  "firstArea": "core_2",
- "reviewAt": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+ "reviewAt": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
  "fixMoves": [
   {
    "run": 19,
@@ -4338,6 +4880,13 @@
    "after": 38,
    "from": "a4c4a9fd7413c0af52a55ce2beacb1ce6f4767c3",
    "to": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "changed": true
+  },
+  {
+   "run": 245,
+   "after": 45,
+   "from": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+   "to": "7b5465e71c373127c2dc32fbc1b15696a9ead920",
    "changed": true
   }
  ],
@@ -4503,6 +5052,24 @@
    "from": "dba01877f58c7f6efba0323254abdd56e3f37b84",
    "to": "a4c4a9fd7413c0af52a55ce2beacb1ce6f4767c3",
    "changed": false
+  },
+  {
+   "id": "D146",
+   "run": null,
+   "verdict": "fixed",
+   "after": 45,
+   "from": "7b5465e71c373127c2dc32fbc1b15696a9ead920",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": true
+  },
+  {
+   "id": "D147",
+   "run": null,
+   "verdict": "fixed",
+   "after": 45,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
   }
  ],
  "drifts": [
@@ -4518,6 +5085,12 @@
    "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "to": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
    "kept": 0.997
+  },
+  {
+   "after": 45,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+   "kept": 0.954
   }
  ]
 }

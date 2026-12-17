@@ -5,7 +5,7 @@ Repeated blind reviews of the area `core.events-history` (13 files, 1359 lines) 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D146 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.24. `skulkr scour report core.events-history` rewrites this file from the ledger.
+Stopped: D166 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.22. `skulkr scour report core.events-history` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -60,6 +60,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  43 | codex  |        5 |   0 |      152 |  80 |  34 |      243.9 |   91.9 |    23.3% | $0.63 |    $0.16 |     2.9 |
 |  44 | codex  |        5 |   1 |      153 |  81 |  33 |      250.1 |   97.1 |    23.3% | $0.63 |    $0.17 |     3.1 |
 |  45 | codex  |        6 |   2 |      155 |  83 |  32 |      260.2 |  105.2 |    23.5% | $0.76 |    $0.17 |     3.7 |
+|  46 | codex  |       12 |  11 |      166 |  94 |  32 |      301.1 |  135.1 |    25.8% | $0.67 |    $0.16 |     3.2 |
+|  47 | codex  |       10 |   2 |      168 |  89 |  39 |      267.4 |   99.4 |    23.7% | $0.55 |    $0.16 |     2.8 |
+|  48 | codex  |        8 |   1 |      169 |  90 |  33 |      289.2 |  120.2 |    23.5% | $0.66 |    $0.16 |     3.1 |
+|  49 | codex  |        8 |   2 |      171 |  91 |  33 |      293.9 |  122.9 |    23.3% | $0.56 |    $0.17 |     2.8 |
+|  50 | codex  |        8 |   4 |      175 |  95 |  33 |      309.0 |  134.0 |    23.8% | $0.62 |    $0.17 |     3.2 |
 
 ## Estimates
 
@@ -68,9 +73,9 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over           | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |----------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex          | Chao2     |         7 |       17 |       28.6 |   11.6 |    21.3% |       – |
-| all sources    | Chao2     |        45 |      155 |       45.0 |  105.2 |    23.5% |       – |
-| claude × codex | Chapman   |         – |      155 |      231.5 |   76.5 |        – |       1 |
+| codex          | Chao2     |         5 |       21 |       47.4 |   26.4 |    25.0% |       – |
+| all sources    | Chao2     |        50 |      175 |       50.0 |  134.0 |    23.8% |       – |
+| claude × codex | Chapman   |         – |      175 |      261.5 |   86.5 |        – |       1 |
 
 ## Defects
 
@@ -153,7 +158,7 @@ Each source's column counts the occasions that found the defect.
 | D73  | Canceling a gesture inside a nested notification can deliver an outdated idle notification to subscribers                                                   | src/gesture.ts:232 (Gesture.notify)                                                                              |    14 |      0 |     1 | low      |
 | D74  | Clearing history from inside the equality callback during commit lets the commit bring back an entry that was just cleared                                  | src/history.ts:131 (HistoryController.commit)                                                                    |    15 |      0 |     1 | low      |
 | D75  | An async undo wrapper around the gesture's release can reject, and nothing handles that rejection                                                           | src/gesture.ts:161 (Gesture.release)                                                                             |    15 |      0 |     2 | medium   |
-| D76  | An async gesture commit can still write its change after release has already reported the gesture as canceled                                               | src/gesture.ts:19 (GestureOptions.commit)                                                                        |    15 |      0 |    25 | medium   |
+| D76  | An async gesture commit can still write its change after release has already reported the gesture as canceled                                               | src/gesture.ts:19 (GestureOptions.commit)                                                                        |    15 |      0 |    29 | medium   |
 | D77  | Release checks the target's permission twice before a normal commit                                                                                         | src/gesture.ts:156 (Gesture.release)                                                                             |    16 |      0 |     1 | medium   |
 | D78  | The first-tree demo overflows narrow guide viewports                                                                                                        | src/guide/demos.tsx:17 (FirstTree)                                                                               |    16 |      0 |     1 | low      |
 | D79  | A subscriber can commit an armed target before that target's arm callback has fired                                                                         | src/gesture.ts:119 (Gesture.offer)                                                                               |    17 |      0 |     1 | low      |
@@ -233,3 +238,23 @@ Each source's column counts the occasions that found the defect.
 | D153 | Splitting a pane onto itself reports a successful one-pane preview                                                                                          | src/layout-node-adapter.ts:451 (runStrategyWithOptions)                                                          |    44 |      0 |     1 | low      |
 | D154 | A disarm callback can start a new gesture before the previous gesture runs its cleanup                                                                      | src/gesture.ts:235 (Gesture.end)                                                                                 |    45 |      0 |     1 | low      |
 | D155 | A split preview can select a different stack tab from the one the committed split selects                                                                   | src/layout-node-adapter.ts:472 (runStrategyWithOptions)                                                          |    45 |      0 |     1 | medium   |
+| D156 | A machine registered in two stores routes transitions through only the last store                                                                           | src/fsm.ts:186 (Machine[OWN])                                                                                    |    46 |      0 |     3 | medium   |
+| D157 | Attaching a machine during its first notification can deliver a rolled-back transition                                                                      | src/fsm.ts:137 (Machine.advance)                                                                                 |    46 |      0 |     1 | medium   |
+| D158 | Returning to the same state makes a stale machine entry callback run again                                                                                  | src/fsm.ts:156 (Machine.announce)                                                                                |    46 |      0 |     4 | medium   |
+| D159 | A strip registered under an alias is not recognized, so a locked descendant can be resized                                                                  | src/layout-node-adapter.ts:111 (isLayoutStrip)                                                                   |    46 |      0 |     4 | medium   |
+| D160 | A throttled layout applies descendant resize locks before the descendant is published                                                                       | src/layout-node-adapter.ts:120 (hasLockedStripDescendant)                                                        |    46 |      0 |     1 | medium   |
+| D161 | A same-parent drop preview tests the child filter against the child's old cell instead of its projected one                                                 | src/layout-node-adapter.ts:189 (previewFilterChild)                                                              |    46 |      0 |     4 | medium   |
+| D162 | Headless layout filters can mutate the store during layout                                                                                                  | src/layout-node-adapter.ts:575 (runStrategyForContainer)                                                         |    46 |      0 |     4 | medium   |
+| D163 | A wrapped stack strategy previews an arrival with the wrong selected tab                                                                                    | src/layout-node-adapter.ts:704 (runStrategyWithOptions)                                                          |    46 |      0 |     4 | medium   |
+| D164 | Release reports a commit even when the commit callback declines the target                                                                                  | src/gesture.ts:197 (Gesture.release)                                                                             |    46 |      0 |     1 | medium   |
+| D165 | A pager's child filter sees the arriving pane's source page during preview                                                                                  | src/layout-node-adapter.ts:190 (previewFilterChild)                                                              |    46 |      0 |     1 | medium   |
+| D166 | A history transaction can consume an undo step for unchanged plain data                                                                                     | src/history.ts:31 (sameTransactionSnapshot)                                                                      |    46 |      0 |     5 | medium   |
+| D167 | Generic grid-cell previews hand custom layout strategies the wrong placement for the dragged child                                                          | src/layout-node-adapter.ts:664 (runStrategyWithOptions)                                                          |    47 |      0 |     1 | medium   |
+| D168 | Split previews apply a wrapped stack's active-tab fallback at the wrong config level, so the preview's tab selection differs from the commit                | src/layout-node-adapter.ts:640 (runStrategyWithOptions)                                                          |    47 |      0 |     2 | medium   |
+| D169 | A retained split preview shows a split that the store rejects on drop when the source's pruning would remove the split target                               | src/layout-node-adapter.ts:416 (isAvailablePreview)                                                              |    48 |      0 |     1 | medium   |
+| D170 | A gesture can run its disarm before it has ever announced an arm                                                                                            | src/gesture.ts:247 (Gesture.end)                                                                                 |    49 |      0 |     1 | low      |
+| D171 | Split previews leave out the placement patch that a custom float hook returns, so the preview differs from the commit                                       | src/layout-node-adapter.ts:366 (projectDropChildren)                                                             |    49 |      0 |     1 | low      |
+| D172 | Releasing an armed gesture whose payload is undefined throws before the commit runs                                                                         | src/gesture.ts:187 (Gesture.release)                                                                             |    50 |      0 |     1 | medium   |
+| D173 | When a removal is rolled back, the restored node can be left focused when it should not be                                                                  | src/fsm.ts:186 (Machine ownership teardown)                                                                      |    50 |      0 |     1 | high     |
+| D174 | A split preview can keep stale sizes when a nested pane fills or empties                                                                                    | src/layout-node-adapter.ts:434 (previewCollapseItems)                                                            |    50 |      0 |     1 | medium   |
+| D175 | A stack preview picks a fallback tab that the filter excludes, then jumps to the first tab                                                                  | src/layout-node-adapter.ts:706 (runStrategyWithOptions)                                                          |    50 |      0 |     1 | medium   |
