@@ -7,6 +7,7 @@ import {
   mergeConfigRecord,
   wrappedStrategy,
 } from '../layout/inner-config.js';
+import { pageInnerStrategy } from '../layout/page.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
@@ -116,8 +117,13 @@ export function layoutStrategyFor(
   );
 }
 
-export function effectiveStack(store: Store, node: Node, config = node.container?.config) {
-  const selection = wrappedSelectionConfig(store, node, config);
+export function effectiveStack(
+  store: Store,
+  node: Node,
+  config = node.container?.config,
+  previewStrategy?: object,
+) {
+  const selection = wrappedSelectionConfig(store, node, config, previewStrategy);
   return selection?.stack ? selection : undefined;
 }
 
@@ -127,15 +133,27 @@ export function usesStackStrategy(store: Store, node: Node): boolean {
 }
 
 /** Settings of the stack or strip that owns a replaceable layout slot. */
-export function wrappedSelectionConfig(store: Store, node: Node, config = node.container?.config) {
+export function wrappedSelectionConfig(
+  store: Store,
+  node: Node,
+  config = node.container?.config,
+  previewStrategy?: object,
+) {
   const container = node.container;
   if (!container) return undefined;
   const host = focusHost(store, node.id);
-  let strategy: object | undefined = layoutStrategyFor(store, node);
+  let strategy: object | undefined = previewStrategy ?? layoutStrategyFor(store, node);
   let options = strategyOptions(config);
-  const outerOptions: Record<string, unknown>[] = [];
+  const outerOptions: { options: Record<string, unknown>; flat: boolean }[] = [];
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   while (strategy) {
+    const pager = previewStrategy ? pageInnerStrategy(strategy) : undefined;
+    if (pager) {
+      outerOptions.push({ options, flat: false });
+      options = innerConfig(options, false);
+      strategy = pager;
+      continue;
+    }
     const wrapper = wrappedStrategy(strategy);
     if (!wrapper) break;
     if (wrapper.items) {
@@ -145,7 +163,7 @@ export function wrappedSelectionConfig(store: Store, node: Node, config = node.c
     }
     if (wrapper.options !== 'shared') {
       const inner = innerConfig(options, true);
-      if (inner !== options) outerOptions.push(options);
+      if (inner !== options) outerOptions.push({ options, flat: true });
       options = inner;
     }
     strategy = wrapper.inner;
@@ -164,7 +182,8 @@ export function wrappedSelectionConfig(store: Store, node: Node, config = node.c
     stack: strategy.name === stackStrategy.name,
     patch(delta: Record<string, unknown>): Record<string, unknown> {
       return outerOptions.reduceRight(
-        (patch, outer) => innerConfigPatch(patch, outer, true) as Record<string, unknown>,
+        (patch, outer) =>
+          innerConfigPatch(patch, outer.options, outer.flat) as Record<string, unknown>,
         delta,
       );
     },

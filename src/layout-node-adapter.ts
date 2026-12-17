@@ -8,11 +8,12 @@ import {
   projectDeparture,
 } from './drop-departure.js';
 import {
+  effectiveStack,
   focusHost,
   layoutStrategyFor,
   noteHeadlessStrategy,
-  usesStackStrategy,
 } from './focus/strategy-visibility.js';
+import { mergeConfigRecord } from './layout/inner-config.js';
 import { projectedArrivalPage } from './layout/page.js';
 import { placementOf } from './layout/placement-of.js';
 import { withPreviewItem } from './layout/preview-items.js';
@@ -218,7 +219,7 @@ export function previewFilterChild(
   if (arrival) {
     const parent = store.getNode(parentId);
     const strategy = parent && layoutStrategyFor(store, parent);
-    if (strategy) {
+    if (parent && strategy?.land) {
       const { removed, replacement } = projectDeparture(store, child.id, parentId);
       const staying = getPublishedChildren(store, parentId).flatMap((node) => {
         const resident = node.id === replacement?.group.id ? replacement.survivor : node;
@@ -563,25 +564,34 @@ export function previewIncomingPin(
   return withLandedPin(item, landed.indexOf(preview.insertId as NodeId));
 }
 
-/** Apply the store's tab fallback before the renderer's child filter. */
+type StackSelection = ReturnType<typeof effectiveStack>;
+
+function previewSelection(
+  config: Record<string, unknown>,
+  selection: StackSelection,
+  activeId: NodeId | undefined,
+): Record<string, unknown> {
+  const patch = { activeId };
+  return mergeConfigRecord(config, selection?.patch(patch) ?? patch);
+}
+
+/** Apply the store's fallback to the children the host can draw. */
 function previewDepartureOptions(
   config: Record<string, unknown>,
   stack: boolean,
+  stackSelection: StackSelection,
   before: readonly NodeId[],
   visibleBefore: ReadonlySet<NodeId>,
   visibleAfter: ReadonlySet<NodeId>,
   removed: ReadonlySet<NodeId>,
 ): Record<string, unknown> {
+  const options = stackSelection?.options ?? config;
   const active = stack
-    ? effectiveStackActive(config, before, (id) => visibleBefore.has(id))
-    : (config.activeId as NodeId | undefined);
+    ? effectiveStackActive(options, before, (id) => visibleBefore.has(id))
+    : (options.activeId as NodeId | undefined);
   if (active === undefined || !removed.has(active)) return config;
-  const selection = stackFallback(config, active, before, visibleAfter, active);
-  if (!selection) return config;
-  const next = { ...config };
-  if (selection.activeId === undefined) delete next.activeId;
-  else next.activeId = selection.activeId;
-  return next;
+  const selection = stackFallback(options, active, before, visibleAfter, active);
+  return selection ? previewSelection(config, stackSelection, selection.activeId) : config;
 }
 
 function mapValuesChanged<T>(
@@ -676,17 +686,38 @@ export function runStrategyWithOptions<TState>(
   let hidden = drop?.hidden ?? ordinary?.hidden ?? [];
   let incoming = false;
   let inspectSameParent = false;
-  const stack = parent ? usesStackStrategy(store, parent) : strategy.name === 'stack';
+  const stackSelection = parent && effectiveStack(store, parent, config, strategy);
+  const stack = stackSelection !== undefined || strategy.name === 'stack';
+  const visibleChildren = (children: Node[]) =>
+    new Set(
+      children
+        .filter(
+          (child) =>
+            child.lifecycle.state === 'visible' &&
+            includeChild?.(child) !== false &&
+            (!stackSelection || stackSelection.items([nodeToLayoutItem(child)]).length > 0),
+        )
+        .map(({ id }) => id),
+    );
+  const projectedVisible = (drop: ReturnType<typeof projectDropChildren>, items: LayoutItem[]) =>
+    new Set(
+      (stackSelection?.items(items) ?? items).map(({ id }) =>
+        drop.replacement?.group.id === id ? drop.replacement.survivor.id : (id as NodeId),
+      ),
+    );
   if (split && resolvedPreview && drop) {
     const { cell: _cell, insertIndex: _index, ...splitPreview } = resolvedPreview;
     resolvedPreview = splitPreview;
-    const onto = split.ontoId as NodeId;
     const before = drop.children.map(({ id }) => id);
-    const visible = new Set(
-      drop.children.filter(({ lifecycle }) => lifecycle.state === 'visible').map(({ id }) => id),
+    config = previewDepartureOptions(
+      config,
+      stack,
+      stackSelection,
+      before,
+      visibleChildren(drop.children),
+      projectedVisible(drop, items),
+      drop.removed,
     );
-    const after = new Set([...visible].filter((id) => id === onto || !drop.removed.has(id)));
-    config = previewDepartureOptions(config, stack, before, visible, after, drop.removed);
   } else if (resolvedPreview && drop) {
     const { insertId } = resolvedPreview;
     const { insertOrder: _settled, ...request } = resolvedPreview;
@@ -750,20 +781,11 @@ export function runStrategyWithOptions<TState>(
       if (resolvedPreview.insertOrder) resolvedPreview.insertOrder = order;
     }
     incoming = source?.membership?.parentId !== parentId && before === -1 && after !== -1;
-    if (incoming && config.show === 'dropped') {
-      config = { ...config, activeId: insertId };
+    if (incoming && (stackSelection?.options ?? config).show === 'dropped') {
+      config = previewSelection(config, stackSelection, insertId as NodeId);
     } else if (drop.removed.size && (config.activeId !== undefined || stack)) {
-      const visibleBefore = new Set(
-        drop.children.filter(({ lifecycle }) => lifecycle.state === 'visible').map(({ id }) => id),
-      );
-      if (source?.lifecycle.state === 'visible') visibleBefore.add(source.id);
-      const visibleAfter = new Set(
-        order.flatMap((id) => {
-          const lifted = drop.replacement?.group.id === id ? drop.replacement.survivor : undefined;
-          if (lifted) return lifted.lifecycle.state === 'visible' ? [lifted.id] : [];
-          return visibleBefore.has(id) ? [id] : [];
-        }),
-      );
+      const visibleBefore = visibleChildren(drop.children);
+      const visibleAfter = projectedVisible(drop, items);
       // A controlled order can already omit a departed tab. Use its former
       // order for the same next/previous fallback the store applies.
       const beforeDeparture = landed.some((id) => id !== sourceId && drop.removed.has(id))
@@ -772,6 +794,7 @@ export function runStrategyWithOptions<TState>(
       config = previewDepartureOptions(
         config,
         stack,
+        stackSelection,
         beforeDeparture,
         visibleBefore,
         visibleAfter,
