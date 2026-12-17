@@ -13,8 +13,10 @@ vi.mock('../store/trial.js', async (importOriginal) => {
 });
 
 import { asNodeId, createNode, type LayoutStrategy, Store } from '../index.js';
+import { runTrial } from '../store/trial.js';
 import { DropTrials } from './DragEngine/accept/outcomes.js';
 import { checkAccept } from './DragEngine/accept/trial.js';
+import type { DropPlan } from './DragEngine/commit/plan.js';
 import { DragEngine } from './DragEngine/index.js';
 import type { DropTarget, DropWorld } from './DragEngine/types.js';
 
@@ -101,6 +103,34 @@ describe('trial outcomes', () => {
     expect(trialRuns.count).toBe(expected);
     engine.updateHoverByPoint(60, 50);
     expect(trialRuns.count).toBe(expected);
+  });
+
+  it.each([
+    [
+      'a nested split config',
+      { kind: 'split', axis: 'x', edge: 'start', wrapperId: 'w', config: { inner: { gap: 4 } } },
+      { kind: 'split', axis: 'x', edge: 'start', wrapperId: 'w', config: { inner: { gap: 8 } } },
+    ],
+    [
+      'a cell displacement priority',
+      { kind: 'cell', targetId: 'z2', cell: { col: 0, row: 0, priority: 1 } },
+      { kind: 'cell', targetId: 'z2', cell: { col: 0, row: 0, priority: 3 } },
+    ],
+  ])('runs a fresh trial when only %s changes', (_, before, after) => {
+    const store = new Store();
+    const trials = new DropTrials(store);
+    const plan = (rest: object) =>
+      ({ draggingId: 'p', ontoId: 'o', parentId: 'z1', ...rest }) as unknown as DropPlan;
+    let runs = 0;
+    const run = () => {
+      runs += 1;
+      return runTrial(store, () => true);
+    };
+    trials.reuseOrRun(plan(before), 'scope', run);
+    trials.reuseOrRun(plan(before), 'scope', run);
+    expect(runs).toBe(1);
+    trials.reuseOrRun(plan(after), 'scope', run);
+    expect(runs).toBe(2);
   });
 
   it('runs a fresh trial once the store changes', () => {
