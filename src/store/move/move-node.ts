@@ -11,7 +11,7 @@ import {
   requireNode,
   type StoreCore,
 } from '../core.js';
-import { emitAround } from '../events.js';
+import { emitMoved } from '../events.js';
 import {
   APPLY_DOCK_METADATA,
   FILL_NEW_WRAPPER,
@@ -113,13 +113,12 @@ function moveOne(
   opts?.[APPLY_DOCK_METADATA]?.(id);
 
   const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
-  emitAround(c.store.events, () => departFrom(c, fromParentId, id), 'node.moved', {
-    id,
-    fromParentId,
-    toParentId: newParentId,
-    fromIndex,
-    toIndex,
-  });
+  emitMoved(
+    c.store.events,
+    { id, fromParentId, toParentId: newParentId, fromIndex, toIndex },
+    { order: sourceOrder, placements: new Map([[id, placement]]) },
+    () => departFrom(c, fromParentId, id),
+  );
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
   transit.send('settle');
 

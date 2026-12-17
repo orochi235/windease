@@ -163,6 +163,30 @@ export function reorderWasRaise(event: Reordered): boolean {
   return reorderContext.get(event)?.raised ?? false;
 }
 
+type Moved = StoreEvents['node.moved'];
+
+interface MoveOrigin {
+  order: readonly NodeId[];
+  placements: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
+}
+
+const moveOrigins = new WeakMap<Moved, MoveOrigin>();
+
+/** Keep the source slot available to consumers after a transactional move. */
+export function emitMoved(
+  events: TypedEmitter<StoreEvents>,
+  event: Moved,
+  origin: MoveOrigin,
+  inside: () => void,
+): void {
+  moveOrigins.set(event, origin);
+  emitAround(events, inside, 'node.moved', event);
+}
+
+export function moveOriginOf(event: Moved): MoveOrigin | undefined {
+  return moveOrigins.get(event);
+}
+
 type Succession = StoreEvents['focus.successor'];
 const departedNames = new WeakMap<Succession, string>();
 

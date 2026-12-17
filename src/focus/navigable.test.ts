@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type CollapsePolicy, collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
@@ -10,6 +10,7 @@ import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { navigableLeaves } from './navigable.js';
+import { resolveNavigation } from './resolve.js';
 import type { GeometrySource } from './types.js';
 
 function id(s: string): NodeId {
@@ -471,4 +472,62 @@ describe('navigableLeaves', () => {
       }
     });
   });
+});
+
+it('uses the current headless page to exclude stale measured panes', () => {
+  const store = row(['editor', 'logs', 'notes']);
+  const root = id('z');
+  const page = pageStrategy(stripStrategy);
+  store.setStrategy(root, 'page');
+  store.updateContainerConfig(root, { inner: { fill: true } });
+  store.patchPlacement(id('logs'), { page: 1 });
+  const geometry = rects({
+    editor: [0, 0, 100, 60],
+    logs: [105, 0, 100, 60],
+    notes: [210, 0, 100, 60],
+  });
+  runStrategyForContainer(store, root, { w: 300, h: 100 }, page, page.initialState!([], {}));
+  expect(resolveNavigation({ store, from: id('editor'), intent: 'next', geometry })).toBe(
+    id('notes'),
+  );
+});
+
+it('excludes stale panes withheld by headless strip zoom', () => {
+  const store = row(['a', 'b', 'c']);
+  const root = id('z');
+  const geometry = rects({ a: [0, 0, 100, 60], b: [105, 0, 100, 60], c: [210, 0, 100, 60] });
+  store.updateContainerConfig(root, { fill: true });
+  runStrategyForContainer(store, root, { w: 300, h: 100 }, stripStrategy, undefined);
+  store.updateContainerConfig(root, { zoom: id('c') });
+  expect(resolveNavigation({ store, from: id('a'), intent: 'next', geometry })).toBe(id('c'));
+});
+
+it('projects a measured parent once when cycling across its siblings', () => {
+  const store = row(['a', 'b', 'c']);
+  const root = id('z');
+  const layout = vi.fn(stripStrategy.layout);
+  const strategy = { ...stripStrategy, layout };
+  store.updateContainerConfig(root, { fill: true });
+  const host = new ContainerHost(store, root, new Map([['strip', strategy as never]]));
+  host.setViewport({ w: 300, h: 100 });
+  layout.mockClear();
+  const geometry = rects({ a: [0, 0, 100, 60], b: [105, 0, 100, 60], c: [210, 0, 100, 60] });
+  expect(resolveNavigation({ store, from: id('a'), intent: 'cycleNext', geometry })).toBe(id('b'));
+  expect(layout).toHaveBeenCalledOnce();
+  host.destroy();
+});
+
+it('uses a resting navigation layout when geometry explicitly clears the active drag', () => {
+  const store = row(['tray', 'pane'], new Store({ collapsePolicy: collapse({ dragTo: 180 }) }));
+  const root = id('z');
+  const tray = id('tray');
+  store.ensureContainer(tray, 'strip', {});
+  store.updateContainerConfig(root, { fill: true, overflowMode: 'unplaced' });
+  store.setHints(id('pane'), { minSize: { w: 100, h: 0 } });
+  const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
+  host.setViewport({ w: 220, h: 100 });
+  host.setDrag({ ids: [id('pane')], accepts: (target) => target === tray });
+  const geometry = rects({ pane: [0, 0, 220, 100] });
+  expect(navigableLeaves(store, { ...geometry, activeDrag: () => null })).toEqual([id('pane')]);
+  host.destroy();
 });

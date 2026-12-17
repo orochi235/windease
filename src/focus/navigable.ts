@@ -1,13 +1,23 @@
-import { resolveCollapse } from '../collapse.js';
+import { type CollapseDrag, resolveCollapse } from '../collapse.js';
 import { getPublishedChildren } from '../layout-node-adapter.js';
 import type { PlacedRect, Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID } from '../store/options.js';
 import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
-import { focusHost, shownChildren, usesStackStrategy } from './strategy-visibility.js';
+import { focusHost, hasCurrentFocusLayout, shownChildren } from './strategy-visibility.js';
 import { isFocusable, rendersSubtree } from './successor.js';
 import type { GeometrySource } from './types.js';
+
+/** One navigation resolution uses the same drag and sibling projection throughout. */
+export interface NavigationCheck {
+  drag: CollapseDrag | null | undefined;
+  shown: Map<NodeId, ReadonlySet<NodeId> | undefined>;
+}
+
+export function navigationCheck(geometry: GeometrySource): NavigationCheck {
+  return { drag: geometry.activeDrag?.(), shown: new Map() };
+}
 
 /** Whether the host can measure a pane large enough for navigation. */
 export function hasNavigableRect(geometry: GeometrySource, id: NodeId): boolean {
@@ -24,9 +34,10 @@ export function hasReachableRect(
   geometry: GeometrySource,
   id: NodeId,
   projectionAlreadyChecked = false,
+  check = navigationCheck(geometry),
 ): boolean {
   const rect = geometry.rectOf(id);
-  return usableRect(rect) && isOpenPane(store, geometry, id, rect, projectionAlreadyChecked);
+  return usableRect(rect) && isOpenPane(store, geometry, id, rect, check, projectionAlreadyChecked);
 }
 
 function isOpenPane(
@@ -34,6 +45,7 @@ function isOpenPane(
   geometry: GeometrySource,
   id: NodeId,
   rect: PlacedRect | null,
+  check: NavigationCheck,
   projectionAlreadyChecked = false,
 ): boolean {
   const placed = geometry.isPlaced?.(id);
@@ -41,14 +53,22 @@ function isOpenPane(
   const collapsed = geometry.isCollapsed?.(id) ?? rect?.collapsed;
   const parent = store.getParent(id);
   if (parent?.hints?.render === 'flow') return collapsed !== true;
-  const host = parent && focusHost(store, parent.id);
-  const drag = geometry.activeDrag ? geometry.activeDrag() : host?.drag();
-  const checksStrategy =
-    parent && !projectionAlreadyChecked && (host || usesStackStrategy(store, parent));
-  const shown = checksStrategy
-    ? shownChildren(store, parent, { published: true, ...(drag ? { navigationDrag: drag } : {}) })
-    : undefined;
-  if (shown && !shown.has(id)) return false;
+  const drag =
+    check.drag === undefined && parent ? focusHost(store, parent.id)?.drag() : check.drag;
+  let shown: ReadonlySet<NodeId> | undefined;
+  if (parent && !projectionAlreadyChecked) {
+    if (!check.shown.has(parent.id)) {
+      check.shown.set(
+        parent.id,
+        shownChildren(store, parent, {
+          published: true,
+          ...(check.drag !== undefined ? { navigationDrag: check.drag } : {}),
+        }),
+      );
+    }
+    shown = check.shown.get(parent.id);
+  }
+  if (parent && shown && !shown.has(id) && hasCurrentFocusLayout(store, parent)) return false;
   if (collapsed === false) return true;
 
   const held = resolveCollapse({ store, id, ...(drag ? { drag } : {}) });
@@ -59,19 +79,19 @@ function isOpenPane(
   if (collapsed === true) return false;
   if (held === null && (rect || placed === true)) return true;
   if (held && !rect) return false;
-  // Unbound hosts can still report that measured grid tracks are shared.
-  const fallback =
-    !checksStrategy && !projectionAlreadyChecked && parent
-      ? shownChildren(store, parent, { published: true })
-      : shown;
-  if (fallback) return fallback.has(id);
+  if (shown) return shown.has(id);
   return held === null || parent?.container?.strategyId !== SPLIT_STRATEGY_ID;
 }
 
 /** An unmeasured ancestor can contain measured panes. A closed box cannot. */
-export function canNavigateWithin(store: Store, geometry: GeometrySource, id: NodeId): boolean {
+export function canNavigateWithin(
+  store: Store,
+  geometry: GeometrySource,
+  id: NodeId,
+  check = navigationCheck(geometry),
+): boolean {
   const bounds = geometry.rectOf(id);
-  return (bounds === null || usableRect(bounds)) && isOpenPane(store, geometry, id, bounds);
+  return (bounds === null || usableRect(bounds)) && isOpenPane(store, geometry, id, bounds, check);
 }
 
 /** Navigation needs both a published pane and a still-eligible live node. */
@@ -85,11 +105,18 @@ export function isNavigationFocusable(store: Store, id: NodeId): boolean {
   );
 }
 
-export function canNavigateTo(store: Store, geometry: GeometrySource, id: NodeId): boolean {
+export function canNavigateTo(
+  store: Store,
+  geometry: GeometrySource,
+  id: NodeId,
+  check = navigationCheck(geometry),
+): boolean {
   return (
     isNavigationFocusable(store, id) &&
-    hasReachableRect(store, geometry, id) &&
-    store.getAncestors(id).every((node) => canNavigateWithin(store, geometry, node.id))
+    hasReachableRect(store, geometry, id, false, check) &&
+    store
+      .getAncestors(id)
+      .every((node) => node.id === id || canNavigateWithin(store, geometry, node.id, check))
   );
 }
 
@@ -98,7 +125,11 @@ export function canNavigateTo(store: Store, geometry: GeometrySource, id: NodeId
  * destroyed subtrees are excluded, as are nodes with no measurable rect —
  * which is what keeps a zero-size or unplaced pane out of the tab ring.
  */
-export function navigableLeaves(store: Store, geometry: GeometrySource): NodeId[] {
+export function navigableLeaves(
+  store: Store,
+  geometry: GeometrySource,
+  check = navigationCheck(geometry),
+): NodeId[] {
   const out: NodeId[] = [];
   const walk = (ids: readonly NodeId[]): void => {
     for (const nid of ids) {
@@ -113,12 +144,12 @@ export function navigableLeaves(store: Store, geometry: GeometrySource): NodeId[
         })
         .map((child) => child.id);
       if (children.length > 0) {
-        if (!canNavigateWithin(store, geometry, nid)) continue;
+        if (!canNavigateWithin(store, geometry, nid, check)) continue;
         const before = out.length;
         walk(children);
         if (out.length > before) continue;
       }
-      if (!canNavigateTo(store, geometry, nid)) continue;
+      if (!canNavigateTo(store, geometry, nid, check)) continue;
       out.push(nid);
     }
   };
