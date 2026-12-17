@@ -654,7 +654,11 @@ function CardPrint({ meta, mana }: { meta: Record<string, unknown>; mana: Mana }
     <>
       <span className="xb-card__title">
         <span className="xb-card__cost">
-          {cost > 0 ? <span className="xb-card__pips">{String(cost)}</span> : null}
+          {cost > 0 ? (
+            <span className="xb-card__pips" title={`Pay ${cost} mana of any type`}>
+              {String(cost)}
+            </span>
+          ) : null}
           <span className={`xb-card__mana xb-card__mana--${mana}`} title={MANA[mana].label}>
             {MANA[mana].glyph}
           </span>

@@ -69,6 +69,7 @@ function firstLeafDepthFirst(
   store: Store,
   roots: readonly NodeId[],
   departure: FocusDeparture,
+  usable: (id: NodeId) => boolean,
 ): NodeId | null {
   const skip = departure.departing;
   const promotion = projectedFocusPromotion(store, departure);
@@ -81,9 +82,9 @@ function firstLeafDepthFirst(
     const children = focusChildOrder(node.container?.childOrder ?? [], replacement).filter(
       (id) => id !== skip && (!shown || shown.has(id)),
     );
-    const nested = firstLeafDepthFirst(store, children, departure);
+    const nested = firstLeafDepthFirst(store, children, departure, usable);
     if (nested !== null) return nested;
-    if (isShownSuccessor(store, rid, departure)) return rid;
+    if (usable(rid)) return rid;
   }
   return null;
 }
@@ -92,6 +93,7 @@ function successorAmong(
   store: Store,
   order: readonly NodeId[],
   departure: FocusDeparture,
+  usable: (id: NodeId) => boolean,
   shown?: ReadonlySet<NodeId>,
   settled?: readonly NodeId[],
 ): NodeId | null {
@@ -102,10 +104,7 @@ function successorAmong(
     ...siblings.slice(settled ? at : at + 1),
     ...siblings.slice(0, at).reverse(),
   ].filter((id) => !shown || shown.has(id));
-  return (
-    neighbors.find((id) => isShownSuccessor(store, id, departure)) ??
-    firstLeafDepthFirst(store, neighbors, departure)
-  );
+  return neighbors.find(usable) ?? firstLeafDepthFirst(store, neighbors, departure, usable);
 }
 
 /**
@@ -122,8 +121,10 @@ export function chooseSuccessor(
   store: Store,
   departing: NodeId,
   removeSlot = false,
+  accepts?: (id: NodeId) => boolean,
 ): NodeId | null {
   const departure = { departing, removeSlot };
+  const usable = (id: NodeId) => accepts?.(id) !== false && isShownSuccessor(store, id, departure);
   const node = store.getNodeTruth(departing);
   const parentId = node?.membership?.parentId;
 
@@ -132,14 +133,15 @@ export function chooseSuccessor(
     if (parent?.container) {
       const survivor = projectedFocusPromotion(store, departure)?.survivor.id;
       if (survivor !== undefined) {
-        if (isShownSuccessor(store, survivor, departure)) return survivor;
-        const leaf = firstLeafDepthFirst(store, [survivor], departure);
+        if (usable(survivor)) return survivor;
+        const leaf = firstLeafDepthFirst(store, [survivor], departure, usable);
         if (leaf !== null) return leaf;
       }
       const sibling = successorAmong(
         store,
         parent.container.childOrder,
         departure,
+        usable,
         shownChildren(store, parent, departure),
         removeSlot
           ? focusOrderAfterRemoval(
@@ -156,18 +158,18 @@ export function chooseSuccessor(
         remembered !== undefined &&
         isWithin(store, remembered, parentId) &&
         !isWithin(store, remembered, departing) &&
-        isShownSuccessor(store, remembered, departure)
+        usable(remembered)
       ) {
         return remembered;
       }
     }
-    if (isShownSuccessor(store, parentId, departure)) return parentId;
+    if (usable(parentId)) return parentId;
   } else {
-    const sibling = successorAmong(store, store.rootIdsTruth, departure);
+    const sibling = successorAmong(store, store.rootIdsTruth, departure, usable);
     if (sibling !== null) return sibling;
   }
 
-  return firstLeafDepthFirst(store, store.rootIdsTruth, departure);
+  return firstLeafDepthFirst(store, store.rootIdsTruth, departure, usable);
 }
 
 /**

@@ -179,6 +179,50 @@
    "at": "2026-12-16T01:00:14.019Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.5704226,
+   "minutes": 2.7544666666666666,
+   "at": "2026-12-17T03:25:31.364Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.39483920000000006,
+   "minutes": 2.2614666666666667,
+   "at": "2026-12-17T03:27:47.788Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.6081274,
+   "minutes": 3.7601666666666667,
+   "at": "2026-12-17T03:31:34.063Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.5108986,
+   "minutes": 2.75375,
+   "at": "2026-12-17T03:34:24.121Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -988,12 +1032,13 @@
    "id": "D33",
    "claim": "Split migration drops the configured gutter travel limits",
    "where": "src/snapshot/migrate/v5.ts:44 (stripConfigFor)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "A saved two-pane split configured with minRatio: 0.25 and maxRatio: 0.75 opens as a strip. The new seam can be dragged past either quarter-width boundary, which the old reducer enforced on every drag. These are bounds on future gestures, independent of resetting the saved pane ratio.",
    "fix": [
     "src/layout/strip/config.ts",
     "src/layout/strip/drag/travel.ts",
-    "src/layout/strip/drag/dispatch.ts"
+    "src/layout/strip/drag/dispatch.ts",
+    "src/snapshot/migrate/v5.ts"
    ],
    "size": "design",
    "cause": "migration has no representation for proportional seam bounds",
@@ -1001,12 +1046,18 @@
    "firstOccasion": 7,
    "sightings": [
     7,
-    9
+    9,
+    17,
+    18,
+    19
    ],
    "sources": {
     "codex": [
      7,
-     9
+     9,
+     17,
+     18,
+     19
     ]
    }
   },
@@ -1472,6 +1523,218 @@
      15
     ]
    }
+  },
+  {
+   "id": "D54",
+   "claim": "Hydrating a container with very many children can exceed the JavaScript argument limit",
+   "where": "src/snapshot/build-node.ts:79 (registerSnapshotTree)",
+   "severity": "low",
+   "scenario": "Serialize a flat container with enough children to exceed the engine's argument limit, such as a bulk-generated grid of 150,000 records on V8. Both deserialize and graft spread every child ID into one push call and throw a RangeError instead of restoring the tree.",
+   "size": "line",
+   "cause": "variadic push over an unbounded child list",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    18
+   ],
+   "sources": {
+    "codex": [
+     16,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "In-place hydration can overflow the stack while clearing an existing tree that a fresh hydration would accept",
+   "where": "src/snapshot/deserialize.ts:52 (hydrate)",
+   "severity": "low",
+   "scenario": "Load a deeply nested snapshot using the same one-child-per-level pattern as the snapshot depth regression test, then load an empty snapshot into that store. Fresh hydration walks the chain iteratively. Replacement calls unregisterNode on the old root, which recursively walks the chain in destroyBlockedBy even under lock suspension, then again in collectDescendants. A sufficiently deep tree throws a RangeError during the clear.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/lock.ts"
+   ],
+   "size": "function",
+   "cause": "recursive traversal during the replacement cascade",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     16,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "Legacy cleanup drops omitted destroyed nodes but leaves their descendants orphaned",
+   "where": "src/snapshot/parse.ts:30 (parseSnapshot)",
+   "severity": "medium",
+   "scenario": "In a v4 store, register a root with a child and send destroy directly to the root's lifecycle while its child stays registered. The v4 serializer skips the destroyed root, retains the child with its original parentId, and still lists the root in rootIds. Migration removes the root ID but retains the unreachable child, so deserialize throws orphan-child instead of omitting the destroyed branch as current serialization does.",
+   "size": "function",
+   "cause": "legacy dangling-link cleanup only filters forward links",
+   "confidence": "sure",
+   "recurs": "D50",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "fix": [
+    "src/snapshot/parse.ts"
+   ]
+  },
+  {
+   "id": "D57",
+   "claim": "Grafting selects an arriving tab before that tab's subtree is registered",
+   "where": "src/snapshot/build-node.ts:78 (registerSnapshotTree)",
+   "severity": "medium",
+   "scenario": "Graft a visible group with saved children into an existing stack using show: 'dropped' and a ContainerHost includeChild filter that admits only nonempty groups. The root is registered with empty childOrder, so selectArrival sees a group that fails the filter. The children are registered afterward and arrival selection is never retried. The group is eligible in the final tree, but the old tab remains active.",
+   "fix": [
+    "src/snapshot/graft.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "arrival selection runs before subtree assembly",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Migrated split groups keep stale pane limits after the child hints change",
+   "where": "src/snapshot/migrate/v5.ts:239 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Migrate a horizontal split with a nested vertical split containing two panes that each declare minSize.w = 200. Lower both panes' minimum widths to 100 with setHints and drag the outer seam. The synthetic group's own minSize.w remains 200, so the seam still stops there despite the current descendants fitting at 100.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/container-host/wire.ts",
+    "src/layout/strip/extent.ts"
+   ],
+   "size": "design",
+   "cause": "derived descendant bounds are persisted as static group hints",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    19
+   ],
+   "sources": {
+    "codex": [
+     16,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Snapshots that released v5 serializers wrote can fail the new v5 link checks and be rejected",
+   "where": "src/snapshot/parse.ts:28 (parseSnapshot)",
+   "severity": "medium",
+   "scenario": "In v2.5.0, directly send destroy to a registered pane's lifecycle machine and save its parent. The v5 serializer omits the destroyed pane but copies the parent's childOrder verbatim. Current deserialize or graft rejects that actual released snapshot with missing-child. A directly destroyed root similarly leaves a stale rootIds entry. The compatibility repair is gated to versions before v5, even though the released v5 writer produced the same stale links.",
+   "fix": [
+    "src/snapshot/types.ts",
+    "src/snapshot/serialize.ts",
+    "src/snapshot/validate.ts"
+   ],
+   "size": "design",
+   "cause": "a stricter link format reused the old writer's version",
+   "confidence": "sure",
+   "recurs": "D51",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Split migration moves pinned panes that the saved tree left out away from the slots they held",
+   "where": "src/snapshot/migrate/v5.ts:264 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save a legacy split with childOrder [hidden, a, b], where hidden is pinned at 0 and the saved two-leaf tree covers visible panes a and b. Migration writes [a, b, hidden], and snapshot registration restores the pin at 2. A hidden pane's pin still holds its slot, and inserting it back at 0 would preserve the visible split's leaf order.",
+   "size": "function",
+   "cause": "omitted children are appended without considering their held positions",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Split migration loses the priority of the first pane's explicit size",
+   "where": "src/snapshot/migrate/v5.ts:224 (migrateToV5, convert)",
+   "severity": "medium",
+   "scenario": "A v4 horizontal split has a 4px gutter and both leaves have placement.size.w set to 240. At 800px wide the old split gives the first pane 240px and the second the remaining 556px. Migration copies both explicit requests into a strip, which gives each pane 240px and leaves 316px unused. This changes a persisted pixel-size rule independently of the documented loss of split ratios.",
+   "size": "function",
+   "cause": "migration copies both pixel requests between strategies with different precedence",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "Unlocking a migrated split does not unlock the nested seam groups that migration generated, because they keep a copied lock",
+   "where": "src/snapshot/migrate/v5.ts:240 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save a v4 split with a nested seam and lock.arrange on the split container. After migration, call setLock on the original container to clear arrange. The outer seam becomes usable, but the nested seam remains locked because migration wrote an independent arrange lock on the generated group. In the legacy layout, clearing the original lock unlocked both seams.",
+   "size": "design",
+   "cause": "copied owner permission becomes independent on generated groups",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1561,9 +1824,54 @@
    "from": "5f76fb389d0dbf61f9d79b3983a3b3414a47d3c0",
    "to": "4268240484e811dd1b3b17ad52e93eecbb96d41e",
    "changed": false
+  },
+  {
+   "id": "D41",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "e997b7d33e73f081085857de8967f128b8b1cc04",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
+  },
+  {
+   "id": "D42",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
+  },
+  {
+   "id": "D43",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
+  },
+  {
+   "id": "D45",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
+  },
+  {
+   "id": "D33",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 19,
+   "from": "8cae7ddbe085abc343b3e041a05adb83f726ab57",
+   "to": "8cae7ddbe085abc343b3e041a05adb83f726ab57",
+   "changed": false
   }
  ],
- "reviewAt": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+ "reviewAt": "8cae7ddbe085abc343b3e041a05adb83f726ab57",
  "fixMoves": [
   {
    "run": 176,
@@ -1592,6 +1900,13 @@
    "from": "4268240484e811dd1b3b17ad52e93eecbb96d41e",
    "to": "13aa00dc29b51623b19449b4c83694dfaf01e768",
    "changed": true
+  },
+  {
+   "run": 251,
+   "after": 15,
+   "from": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+   "to": "e997b7d33e73f081085857de8967f128b8b1cc04",
+   "changed": true
   }
  ],
  "drifts": [
@@ -1600,6 +1915,12 @@
    "from": "13aa00dc29b51623b19449b4c83694dfaf01e768",
    "to": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
    "kept": 1
+  },
+  {
+   "after": 15,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "8cae7ddbe085abc343b3e041a05adb83f726ab57",
+   "kept": 0.959
   }
  ]
 }

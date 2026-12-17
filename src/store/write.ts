@@ -9,7 +9,7 @@ interface Truth {
   rootIds: readonly NodeId[];
   focusedId: NodeId | null;
   readonly turning: Map<NodeId, PendingTurn>;
-  readonly populating: Set<NodeId>;
+  readonly populating: Map<NodeId, object>;
   readonly lifecycleSubscriptions: Map<NodeId, Subscription>;
 }
 
@@ -201,7 +201,7 @@ export class NodeRanks {
   }
 
   /** Put the map back in rank order, if an undo re-added a node. */
-  settle(nodes: Map<NodeId, Node>): void {
+  settle<V>(nodes: Map<NodeId, V>): void {
     if (!this.#stale) return;
     this.#stale = false;
     const inOrder = [...nodes].sort(([a], [b]) => this.#ranks.get(a)! - this.#ranks.get(b)!);
@@ -263,7 +263,30 @@ export function writeFocusedId(c: StoreCore, id: NodeId | null): void {
 }
 
 export function writeTurn(c: StoreCore, id: NodeId, turn: PendingTurn | undefined): void {
-  writeEntry(c, truthOf(c).turning, id, turn);
+  const map = truthOf(c).turning;
+  const { turnRanks } = c;
+  if (c.journal.keeping) {
+    const prior = map.get(id);
+    const rank = turnRanks.get(id);
+    c.journal.note(map, id, () => {
+      putEntry(map, id, prior);
+      if (rank === undefined) turnRanks.delete(id);
+      else turnRanks.restore(id, rank);
+    });
+  }
+  if (turn === undefined) turnRanks.delete(id);
+  else turnRanks.add(id);
+  putEntry(map, id, turn);
+}
+
+export function beginTurnTick(c: StoreCore): number {
+  if (c.journal.keeping) {
+    const generation = c.turnTickGeneration;
+    c.journal.note(c, 'turnTickGeneration', () => {
+      c.turnTickGeneration = generation;
+    });
+  }
+  return ++c.turnTickGeneration;
 }
 
 /** Move a turn on to `now`. With nothing to undo it is edited in place: this runs per turn per frame. */
@@ -301,16 +324,14 @@ export function writeSubscription(
   putEntry(map, id, next);
 }
 
-export function writePopulating(c: StoreCore, id: NodeId, on: boolean): void {
-  const had = c.populating.has(id);
-  if (had === on) return;
+export function writePopulating(c: StoreCore, id: NodeId, window: object | false): void {
+  const map = truthOf(c).populating;
+  const previous = map.get(id);
+  const next = window || undefined;
+  if (previous === next) return;
   bump(c);
-  const put = (present: boolean) => {
-    if (present) truthOf(c).populating.add(id);
-    else truthOf(c).populating.delete(id);
-  };
-  c.journal.note(c.populating, id, () => put(had));
-  put(on);
+  c.journal.note(map, id, () => putEntry(map, id, previous));
+  putEntry(map, id, next);
 }
 
 /** Write what a module remembers about a node off its record, such as the token that says its work was superseded. */
@@ -329,11 +350,6 @@ export function writeIdentity<K extends object, V extends object>(
   tokens.set(key, token);
 }
 
-/** Forget every build window, once the microtask that bounds them runs. */
-export function clearPopulating(c: StoreCore): void {
-  truthOf(c).populating.clear();
-}
-
 /** The journal group machine states are noted under. */
 export const MACHINES = {};
 
@@ -344,14 +360,6 @@ export function noteMachine<S extends string, E extends string>(
 ): void {
   bump(c);
   c.journal.note(MACHINES, machine, captureMachineState(machine));
-}
-
-function writeEntry<V>(c: StoreCore, map: Map<NodeId, V>, id: NodeId, value: V | undefined): void {
-  if (c.journal.keeping) {
-    const prior = map.get(id);
-    c.journal.note(map, id, () => putEntry(map, id, prior));
-  }
-  putEntry(map, id, value);
 }
 
 function putEntry<V>(map: Map<NodeId, V>, id: NodeId, value: V | undefined): void {

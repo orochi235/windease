@@ -51,6 +51,61 @@ test.describe('a custom strategy reading its own placement key', () => {
     await expect(overlay).toHaveCount(0);
   });
 
+  test('a newly opened popover stays beneath the drag ghost', async ({ page }) => {
+    await openStory(page, STORY);
+    const from = centerOf(await settledBox(page.getByTestId('card-invoice')));
+    const to = centerOf(await settledBox(page.getByTestId('board')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    const overlay = page.getByTestId('windease-drag-overlay');
+    await expect(overlay).toBeVisible();
+    await overlay.evaluate((ghost) => {
+      ghost.style.pointerEvents = 'auto';
+      const popover = document.createElement('div');
+      popover.setAttribute('popover', 'manual');
+      popover.style.cssText = 'position: fixed; inset: 0; width: 100vw; height: 100vh; margin: 0';
+      document.body.append(popover);
+      popover.showPopover();
+    });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          ({ x, y }) =>
+            Boolean(
+              document.elementFromPoint(x, y)?.closest('[data-testid="windease-drag-overlay"]'),
+            ),
+          to,
+        ),
+      )
+      .toBe(true);
+    await page.mouse.up();
+  });
+
+  test('the overlay fallback mounts inside the active modal without popover support', async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(HTMLElement.prototype, 'showPopover', { value: undefined }),
+    );
+    await openStory(page, STORY);
+    await page.locator('.cs-root').evaluate((board) => {
+      const modal = document.createElement('dialog');
+      board.before(modal);
+      modal.append(board);
+      modal.showModal();
+    });
+    const from = centerOf(await settledBox(page.getByTestId('card-invoice')));
+    const to = centerOf(await settledBox(page.getByTestId('board')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    const overlay = page.locator('dialog:modal').getByTestId('windease-drag-overlay');
+    await expect(overlay).toBeVisible();
+    await page.mouse.up();
+    await expect(overlay).toHaveCount(0);
+  });
+
   test('flipping a card moves it to the other lane', async ({ page }) => {
     await openStory(page, STORY);
     await expect.poll(() => lanes(page)).toBe('audit:now, payroll:later, taxes:later');

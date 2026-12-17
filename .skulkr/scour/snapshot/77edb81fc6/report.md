@@ -5,7 +5,7 @@ Repeated blind reviews of the area `snapshot` (11 files, 876 lines) at the froze
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D41 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.30. `skulkr scour report snapshot` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.33. `skulkr scour report snapshot` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -30,6 +30,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  13 | codex  |        5 |   1 |       49 |  19 |  12 |       62.9 |   13.9 |    15.2% | $0.54 |    $0.12 |     3.1 |
 |  14 | codex  |        7 |   2 |       51 |  21 |  11 |       69.6 |   18.6 |    16.2% | $0.45 |    $0.13 |     2.6 |
 |  15 | codex  |        6 |   1 |       52 |  21 |  12 |       69.2 |   17.2 |    15.4% | $0.44 |    $0.13 |     2.6 |
+|  16 | codex  |        5 |   5 |       57 |  26 |  12 |       83.4 |   26.4 |    18.7% | $0.57 |    $0.13 |     2.8 |
+|  17 | codex  |        3 |   0 |       57 |  24 |  13 |       77.9 |   20.9 |    16.8% | $0.39 |    $0.14 |     2.3 |
+|  18 | codex  |        7 |   3 |       60 |  25 |  14 |       81.1 |   21.1 |    16.6% | $0.61 |    $0.14 |     3.8 |
+|  19 | codex  |        6 |   1 |       61 |  24 |  15 |       79.2 |   18.2 |    15.3% | $0.51 |    $0.15 |     2.8 |
 
 ## Estimates
 
@@ -38,8 +42,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       13 |       20.2 |    7.2 |    15.6% |       – |
-| all sources | Chao2     |        18 |       53 |       15.0 |   14.5 |    13.2% |       – |
+| codex       | Chao2     |         4 |       10 |       10.8 |    0.8 |     7.6% |       – |
+| all sources | Chao2     |        22 |       62 |       19.0 |   15.8 |    13.3% |       – |
 
 ## Defects
 
@@ -79,7 +83,7 @@ Each source's column counts the occasions that found the defect.
 | D30 | Migrating a strict split can hide panes that the old layout displayed                                                                              | src/snapshot/migrate/v5.ts:44 (stripConfigFor)          |     6 |     1 | medium   |
 | D31 | A graft can throw partway through registering the snapshot when a listener removes a container, leaving the graft half-applied                     | src/snapshot/graft.ts:99 (graft)                        |     7 |     2 | medium   |
 | D32 | Migrating a nested split loses pane size limits at the outer seam                                                                                  | src/snapshot/migrate/v5.ts:198 (convert)                |     7 |     3 | medium   |
-| D33 | Split migration drops the configured gutter travel limits                                                                                          | src/snapshot/migrate/v5.ts:44 (stripConfigFor)          |     7 |     2 | low      |
+| D33 | Split migration drops the configured gutter travel limits                                                                                          | src/snapshot/migrate/v5.ts:44 (stripConfigFor)          |     7 |     5 | medium   |
 | D34 | In-place hydrate records the teardown of the old tree as separate history steps instead of one                                                     | src/snapshot/deserialize.ts:49 (hydrate)                |     7 |     3 | medium   |
 | D35 | A graft checks node IDs before transaction listeners run, so it can fail after it has already added nodes                                          | src/snapshot/graft.ts:69 (graft)                        |     8 |     2 | medium   |
 | D36 | A saved pin can point past the end of the saved child order                                                                                        | src/snapshot/serialize.ts:42 (serializeNode)            |     8 |     2 | low      |
@@ -100,3 +104,12 @@ Each source's column counts the occasions that found the defect.
 | D51 | Validation rejects legacy snapshots for dangling links that the old serializer itself wrote                                                        | src/snapshot/validate.ts:56 (validateSnapshot)          |    14 |     1 | medium   |
 | D52 | Validating a container with many children rescans the same child order over and over, so the cost grows quadratically                              | src/snapshot/validate.ts:42 (validateSnapshot)          |    14 |     1 | low      |
 | D53 | Snapshot metadata values that are not JSON-safe change type when the snapshot is saved as documented JSON and read back                            | src/snapshot/serialize.ts:49 (serializeNode)            |    15 |     1 | low      |
+| D54 | Hydrating a container with very many children can exceed the JavaScript argument limit                                                             | src/snapshot/build-node.ts:79 (registerSnapshotTree)    |    16 |     2 | low      |
+| D55 | In-place hydration can overflow the stack while clearing an existing tree that a fresh hydration would accept                                      | src/snapshot/deserialize.ts:52 (hydrate)                |    16 |     3 | low      |
+| D56 | Legacy cleanup drops omitted destroyed nodes but leaves their descendants orphaned                                                                 | src/snapshot/parse.ts:30 (parseSnapshot)                |    16 |     4 | medium   |
+| D57 | Grafting selects an arriving tab before that tab's subtree is registered                                                                           | src/snapshot/build-node.ts:78 (registerSnapshotTree)    |    16 |     2 | medium   |
+| D58 | Migrated split groups keep stale pane limits after the child hints change                                                                          | src/snapshot/migrate/v5.ts:239 (migrateToV5)            |    16 |     2 | medium   |
+| D59 | Snapshots that released v5 serializers wrote can fail the new v5 link checks and be rejected                                                       | src/snapshot/parse.ts:28 (parseSnapshot)                |    18 |     2 | medium   |
+| D60 | Split migration moves pinned panes that the saved tree left out away from the slots they held                                                      | src/snapshot/migrate/v5.ts:264 (migrateToV5)            |    18 |     1 | medium   |
+| D61 | Split migration loses the priority of the first pane's explicit size                                                                               | src/snapshot/migrate/v5.ts:224 (migrateToV5, convert)   |    18 |     1 | medium   |
+| D62 | Unlocking a migrated split does not unlock the nested seam groups that migration generated, because they keep a copied lock                        | src/snapshot/migrate/v5.ts:240 (migrateToV5)            |    19 |     1 | medium   |

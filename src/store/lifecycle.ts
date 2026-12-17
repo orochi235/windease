@@ -326,10 +326,7 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
     }
   }
   succeedFocusLeaving(c, scope, 'destroyed', true);
-  const descendantIds: NodeId[] = [];
-  if (node.container) {
-    collectDescendants(c, id, descendantIds);
-  }
+  const descendantIds = collectDescendants(c, node.container?.childOrder ?? []);
   for (const did of descendantIds) {
     detachAndRemove(c, did);
     c.store.events.emit('node.unregistered', { id: did });
@@ -344,15 +341,18 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
   trace('store', `unregister: ${id}`);
 }
 
-function collectDescendants(c: StoreCore, parentId: NodeId, out: NodeId[]): void {
-  const parent = c.nodes.get(parentId);
-  if (!parent?.container) return;
-  for (const cid of parent.container.childOrder) {
-    const child = c.nodes.get(cid);
+function collectDescendants(c: StoreCore, children: readonly NodeId[]): NodeId[] {
+  const pending = [...children];
+  const descendants: NodeId[] = [];
+  while (pending.length > 0) {
+    const id = pending.pop()!;
+    const child = c.nodes.get(id);
     if (!child) continue;
-    if (child.container) collectDescendants(c, cid, out);
-    out.push(cid);
+    descendants.push(id);
+    for (const nestedId of child.container?.childOrder ?? []) pending.push(nestedId);
   }
+  // Reverse right-to-left preorder to detach children before their parents.
+  return descendants.reverse();
 }
 
 /** End a node's lifecycle and remove just that record. */

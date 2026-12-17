@@ -20,6 +20,10 @@ section below.
 - Width-only measuring preserves flex and grid height, block measuring
   includes margins, and content probes keep their wrapping width across
   throttled updates.
+- A host attached during event delivery receives current changes only. Flow
+  raises preserve focus dwell and visible stacking, and forced desktop raises
+  keep window positions. Stack selection and collapse policies see the
+  projected pane order and arrivals.
 - Nested presets retain their state when an ancestor changes layout. Touch
   grips, focus exclusions, and resize affordances follow the rendered layout.
   Refused clicks leave paint order alone, and workspace seams remain reachable
@@ -32,6 +36,20 @@ section below.
   rotated bounds and concurrent pointers.
 - Host layouts expose rectangle channel definitions. Split previews refresh
   when nested strategy options change.
+- Strict splits preserve outer slot sizing and check the projected layout
+  after collapse and config changes.
+- Snapshot restore handles wide and deep trees, selects grafted tabs after
+  registering their children, and preserves pinned slots and first-pane
+  sizing in legacy splits.
+- Keyboard moves use current visibility and measured capacity. Stacking onto
+  a floating pane keeps its slot, and arriving panes respect tab selection.
+- Nested configuration preserves resized tracks and custom options. URL
+  option changes refresh strategies and reused previews.
+- Deferred notifications honor locks and transaction boundaries. Rolled-back
+  turns preserve the next frame's delivery order.
+- Drag ghosts stay above menus and dialogs. Drag targets release unused
+  shadow-root listeners, and drops and suppressed clicks stay bound to the
+  layer and press that produced them.
 
 - Drag hit testing respects viewport clipping and hidden content. Edge scrolling
   stops when it cannot advance and releases listeners on detached shadow roots.

@@ -20,6 +20,9 @@ export interface Expansion {
   letters?: Array<{ s: string; x: number; y: number; size: number; fill?: string }>;
 }
 
+/** Used only for ordinary nonlands when themes claim every regular set. */
+export const UNMARKED_EXPANSION = { id: 'unmarked', label: 'Unmarked', glyph: '◇' };
+
 export const EXPANSIONS: Expansion[] = [
   { id: 'core', label: 'Core', glyph: '◆' },
   { id: 'second-harvest', label: 'Second Harvest', glyph: '\u{1F346}' },
@@ -106,6 +109,7 @@ export const EXPANSIONS: Expansion[] = [
       { d: 'M 50 50 L 71 71 L 50 92 L 29 71 Z', fill: '#f4f1e8' },
     ],
   },
+  UNMARKED_EXPANSION,
 ];
 
 export const EXPANSION_IDS = EXPANSIONS.map((e) => e.id);

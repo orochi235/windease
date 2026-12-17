@@ -39,8 +39,7 @@ function row(parent = 'z', store = new Store()): { store: Store; geometry: Geome
 }
 
 /** Two strip zones side by side: z1 holds a b, z2 holds c d. */
-function twoZones(): { store: Store; geometry: GeometrySource } {
-  const store = new Store();
+function twoZones(store = new Store()): { store: Store; geometry: GeometrySource } {
   for (const z of ['z1', 'z2']) {
     store.registerNode(
       createNode({ kind: 'zone', container: { strategyId: 'strip', config: {} }, id: id(z) }),
@@ -555,6 +554,67 @@ describe('resolveMove — across parents', () => {
     expect(resolveMove({ store, from: id('b'), direction: 'right', geometry })).toBeNull();
   });
 
+  it('uses the attached host’s content measurement without a DragProvider', () => {
+    const { store, geometry } = twoZones();
+    store.setHints(id('b'), { sizing: { w: 'content' } });
+    const measured = new ContainerHost(
+      store,
+      id('z1'),
+      new Map([['strip', stripStrategy as never]]),
+    );
+    const destination = new ContainerHost(
+      store,
+      id('z2'),
+      new Map([
+        [
+          'strip',
+          {
+            ...stripStrategy,
+            canAccept: (items: readonly { id: string; natural?: { w: number } }[]) =>
+              (items.find(({ id }) => id === 'b')?.natural?.w ?? Infinity) <= 100,
+          } as never,
+        ],
+      ]),
+    );
+    const input = { store, from: id('b'), direction: 'right' as const, geometry };
+    try {
+      measured.setNaturalSize(id('b'), { w: 80, h: 40 });
+      const plan = resolveMove(input);
+      expect(plan?.kind).toBe('reparent');
+      measured.setNaturalSize(id('b'), { w: 110, h: 40 });
+      applyMove(store, plan!);
+      expect(order(store, 'z1')).toEqual(['a', 'b']);
+      measured.setNaturalSize(id('b'), { w: 90, h: 40 });
+      applyMove(store, plan!);
+      expect(order(store, 'z2')).toEqual(['b', 'c', 'd']);
+    } finally {
+      destination.destroy();
+      measured.destroy();
+    }
+  });
+
+  it('delivers release listeners after the admitted keyboard transfer is committed', () => {
+    const { store, geometry } = twoZones();
+    const arrival = id('e');
+    const target = id('z2');
+    const source = id('b');
+    store.registerNode(createNode({ id: arrival, parentId: target }));
+    store.showNode(arrival);
+    store.hideNode(arrival);
+    store.updateContainerConfig(target, { accepts: { max: 3 } });
+    const seen: Array<NodeId | undefined> = [];
+    store.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id !== source || machine !== 'transit' || to !== 'releasing') return;
+      seen.push(store.getNodeTruth(source)?.membership?.parentId);
+      store.showNode(arrival);
+    });
+    const plan = resolveMove({ store, from: source, direction: 'right', geometry });
+    expect(plan?.kind).toBe('reparent');
+    applyMove(store, plan!);
+    expect(seen).toEqual([target]);
+    expect(store.getNodeTruth(arrival)?.lifecycle.state).toBe('visible');
+  });
+
   it('a reparent is one undo step', () => {
     const { store, geometry } = twoZones();
     const seen: string[] = [];
@@ -745,6 +805,19 @@ describe('live keyboard move admission', () => {
     const input = { store, from: id('b'), direction: 'right' as const, geometry };
     expect(resolveMove(input)).toMatchObject({ occupant: id('c') });
     store.updateContainerConfig(id('z2'), { activeId: id('d') });
+    expect(resolveMove(input)).toBeNull();
+  });
+
+  it('does not offer a move from a tab that has lost selection in live state', () => {
+    const { store, geometry } = twoZones(new Store({ throttle: { notifyMs: 400 } }));
+    const source = id('z1');
+    store.setStrategy(source, 'stack');
+    store.updateContainerConfig(source, { activeId: id('b') });
+    store.flushNow();
+    const input = { store, from: id('b'), direction: 'right' as const, geometry };
+    expect(resolveMove(input)?.kind).toBe('reparent');
+    store.setActiveChild(source, id('a'));
+    expect(store.getNode(source)?.container?.config).toMatchObject({ activeId: id('b') });
     expect(resolveMove(input)).toBeNull();
   });
 });

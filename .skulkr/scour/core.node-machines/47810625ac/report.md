@@ -4,8 +4,8 @@ Repeated blind reviews of the area `core.node-machines` (13 files, 1470 lines) a
 `47810625ac`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.34, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.15. `skulkr scour report core.node-machines` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
+Stopped: D84 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.20. `skulkr scour report core.node-machines` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -34,6 +34,15 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  17 | codex  |        9 |   1 |       64 |  35 |  12 |      112.0 |   48.0 |    25.4% | $0.42 |    $0.11 |     2.2 |
 |  18 | codex  |        6 |   4 |       68 |  39 |  12 |      127.9 |   59.9 |    27.3% | $0.47 |    $0.11 |     2.3 |
 |  19 | codex  |        7 |   4 |       72 |  42 |  13 |      136.3 |   64.3 |    28.0% | $0.46 |    $0.11 |     2.4 |
+|  20 | codex  |        8 |   4 |       76 |  44 |  14 |      141.7 |   65.7 |    27.8% | $0.50 |    $0.11 |     2.3 |
+|  21 | codex  |        8 |   3 |       79 |  45 |  15 |      143.3 |   64.3 |    27.0% | $0.51 |    $0.12 |     2.5 |
+|  22 | codex  |        7 |   3 |       82 |  47 |  15 |      152.3 |   70.3 |    27.2% | $0.49 |    $0.12 |     2.4 |
+|  23 | codex  |        6 |   0 |       82 |  45 |  16 |      142.5 |   60.5 |    25.1% | $0.45 |    $0.12 |     2.2 |
+|  24 | codex  |        7 |   4 |       86 |  48 |  17 |      150.9 |   64.9 |    25.7% | $0.43 |    $0.12 |     3.6 |
+|  25 | codex  |        6 |   1 |       87 |  45 |  21 |      133.3 |   46.3 |    23.2% | $0.56 |    $0.13 |     6.2 |
+|  26 | codex  |        5 |   1 |       88 |  46 |  18 |      144.5 |   56.5 |    23.2% | $0.39 |    $0.13 |     4.0 |
+|  27 | codex  |        7 |   0 |       88 |  45 |  18 |      142.2 |   54.2 |    21.9% | $0.45 |    $0.14 |     3.5 |
+|  28 | codex  |        7 |   2 |       90 |  47 |  18 |      149.2 |   59.2 |    22.2% | $0.59 |    $0.14 |     3.7 |
 
 ## Estimates
 
@@ -42,7 +51,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        19 |       72 |       19.0 |   64.3 |    28.0% |       – |
+| codex       | Chao2     |         5 |       11 |       13.4 |    2.4 |    11.1% |       – |
+| all sources | Chao2     |        28 |       90 |       28.0 |   59.2 |    22.2% |       – |
 
 ## Defects
 
@@ -51,7 +61,7 @@ Each source's column counts the occasions that found the defect.
 | id  | defect                                                                                                                                                     | where                                                        | first | codex | severity |
 |-----|------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------|------:|------:|----------|
 | D1  | A throwing initial pixel-ratio callback leaves a media-query listener installed                                                                            | src/pixel-ratio.ts:59 (observePixelRatio)                    |     1 |     3 | medium   |
-| D2  | The core pixel-ratio module reads browser globals                                                                                                          | src/pixel-ratio.ts:21 (observePixelRatio)                    |     1 |    19 | medium   |
+| D2  | The core pixel-ratio module reads browser globals                                                                                                          | src/pixel-ratio.ts:21 (observePixelRatio)                    |     1 |    28 | medium   |
 | D3  | Config equality can match an own key against an inherited property                                                                                         | src/same-config.ts:20 (sameConfig)                           |     1 |     3 | low      |
 | D4  | Directional move planning ignores lock suspension                                                                                                          | src/move.ts:39 (resolveMove)                                 |     1 |     2 | low      |
 | D5  | The documented directional move example fails when checked with strict null checks                                                                         | src/move.ts:17 (ResolveMoveInput)                            |     1 |     3 | low      |
@@ -86,9 +96,9 @@ Each source's column counts the occasions that found the defect.
 | D34 | applyMove applies a previously resolved reorder without checking the node is still in that parent, so it can reorder the node inside a different container | src/move.ts:104 (applyMove)                                  |     8 |     1 | medium   |
 | D35 | applyMove does not check the plan again, so a saved move plan throws if a lock changes between resolving and applying it                                   | src/move.ts:104 (applyMove)                                  |     8 |     1 | medium   |
 | D36 | The first config declaration overwrites track sizes that were resized independently before it                                                              | src/reconcile.ts:117 (configPatch)                           |     9 |     3 | medium   |
-| D37 | Destroying through the raw lifecycle capability leaves the terminal node registered in the store                                                           | src/node.ts:93 (LifecycleCap)                                |     9 |     1 | medium   |
+| D37 | Destroying through the raw lifecycle capability leaves the terminal node registered in the store                                                           | src/node.ts:93 (LifecycleCap)                                |     9 |     2 | medium   |
 | D38 | Raw transit commands can leave the transit state so that the next move's transition sequence is invalid                                                    | src/node.ts:96 (TransitCap)                                  |     9 |     1 | low      |
-| D39 | Applying a keyboard move plan later can move a different node that was registered under the same id                                                        | src/move.ts:123 (applyMove)                                  |     9 |     2 | medium   |
+| D39 | Applying a keyboard move plan later can move a different node that was registered under the same id                                                        | src/move.ts:123 (applyMove)                                  |     9 |     5 | medium   |
 | D40 | The NodeKind documentation does not say that kind affects drop acceptance                                                                                  | src/node.ts:20 (NodeKind)                                    |     9 |     1 | low      |
 | D41 | While publication is throttled, repeated keyboard moves resolve against stale order and can undo each other                                                | src/move.ts:73 (resolveMove)                                 |    10 |     1 | medium   |
 | D42 | A keyboard transfer into another parent reports a target slot held by a pinned child, where the pane cannot land                                           | src/move.ts:113 (resolveMove)                                |    11 |     1 | medium   |
@@ -110,7 +120,7 @@ Each source's column counts the occasions that found the defect.
 | D58 | LayoutItem.natural documentation describes valid direct measurements as unavailable                                                                        | src/layout-types.ts:86 (LayoutItem.natural)                  |    14 |     1 | low      |
 | D59 | Config reconciliation brings back removed inner settings when a sibling setting changes                                                                    | src/reconcile.ts:126 (configPatch)                           |    15 |     1 | low      |
 | D60 | Split previews accept insertion fields that the split path then discards                                                                                   | src/layout-types.ts:343 (LayoutPreview)                      |    15 |     1 | low      |
-| D61 | Hint reconciliation has no way to remove a single declared hint                                                                                            | src/reconcile.ts:81 (reconcileHints)                         |    15 |     1 | low      |
+| D61 | Hint reconciliation has no way to remove a single declared hint                                                                                            | src/reconcile.ts:81 (reconcileHints)                         |    15 |     2 | medium   |
 | D62 | A nested config option kept from an earlier declaration can shadow a new flat config declaration of the same setting                                       | src/reconcile.ts:132 (configPatch)                           |    16 |     1 | medium   |
 | D63 | Strategy documentation promises a container flag that the LayoutItem input type does not have                                                              | src/layout-types.ts:68 (LayoutItem)                          |    16 |     1 | low      |
 | D64 | The documented transit state graph leaves out the transition that every reparent goes through                                                              | src/machines/transit.ts:16 (createTransitMachine)            |    17 |     1 | low      |
@@ -120,5 +130,23 @@ Each source's column counts the occasions that found the defect.
 | D68 | Overflow documentation gives conflicting units for the right and bottom                                                                                    | src/layout-types.ts:370 (Overflow)                           |    18 |     1 | low      |
 | D69 | Switching a declared config setting from a scalar to an object can write deletion markers into the stored config                                           | src/reconcile.ts:106 (reconcileContainerConfig)              |    19 |     1 | low      |
 | D70 | A saved keyboard transfer still moves a pane out of a group that was hidden after planning                                                                 | src/move.ts:200 (applyMove)                                  |    19 |     1 | medium   |
-| D71 | A strategy can declare required state with no initializer, so it receives undefined state and crashes at its first layout                                  | src/layout-types.ts:538 (LayoutStrategy)                     |    19 |     1 | medium   |
+| D71 | A strategy can declare required state with no initializer, so it receives undefined state and crashes at its first layout                                  | src/layout-types.ts:538 (LayoutStrategy)                     |    19 |     8 | medium   |
 | D72 | Layout hooks are typed to receive an options record, but the public node config can pass a scalar                                                          | src/layout-types.ts:554 (LayoutStrategy.layout)              |    19 |     1 | low      |
+| D73 | Config equality treats configs that differ only in Map or Set option values as equal, so those changes are silently dropped                                | src/same-config.ts:24 (sameConfig)                           |    20 |     2 | medium   |
+| D74 | Switching a declared config from nested wrapper options to flat options throws away the live grid track sizes                                              | src/reconcile.ts:157 (configPatch)                           |    20 |     3 | medium   |
+| D75 | Directional move resolution can advertise a tab that its stack has already replaced                                                                        | src/move.ts:142 (resolveMove)                                |    20 |     2 | medium   |
+| D76 | Removing a pager's declared inner options moves its live options into a bag that nothing reads                                                             | src/reconcile.ts:157 (configPatch)                           |    20 |     2 | medium   |
+| D77 | Switching a grid wrapper's declared options from flat to nested discards the live resized track sizes                                                      | src/reconcile.ts:136 (configPatch)                           |    21 |     3 | medium   |
+| D78 | A sibling keyboard reorder skips the acceptance rules that a pointer reorder must pass                                                                     | src/move.ts:158 (resolveMove), src/move.ts:234 (applyMove)   |    21 |     1 | medium   |
+| D79 | When declared pins collide, every reconcile republishes the sibling order even though it has not changed                                                   | src/reconcile.ts:73 (reconcilePinned)                        |    21 |     1 | medium   |
+| D80 | Keyboard reordering is blocked under an arrange lock that still allows pointer reordering                                                                  | src/move.ts:161 (resolveMove)                                |    22 |     1 | medium   |
+| D81 | A keyboard transfer can still commit after a transaction listener has invalidated its plan                                                                 | src/move.ts:291 (applyMove)                                  |    22 |     1 | medium   |
+| D82 | Directional moves skip the capacity limit of a destination's attached strategy when there is no duplicate registry                                         | src/move.ts:185 (resolveMove)                                |    22 |     1 | medium   |
+| D83 | Adding inner config drops live options for strategies that have no config spec                                                                             | src/reconcile.ts:194 (reconcileOptions)                      |    24 |     3 | medium   |
+| D84 | A keyboard transfer still commits after release listeners have invalidated its destination plan                                                            | src/move.ts:315 (applyMove)                                  |    24 |     5 | medium   |
+| D85 | Pane depth normalization can put a lower pane's handle above a higher pane                                                                                 | src/paint-rank.ts:29 (placedPaintDepths)                     |    24 |     5 | medium   |
+| D86 | Config equality treats strategy configs that differ only in URL values as equal                                                                            | src/same-config.ts:58 (sameConfig)                           |    24 |     5 | low      |
+| D87 | Without a DragProvider, the keyboard move acceptance check loses the pane's measured sizes                                                                 | src/move.ts:129 (admitsMove)                                 |    25 |     1 | medium   |
+| D88 | Reconfiguring an inner wrapper's declared options discards a live track resize                                                                             | src/reconcile.ts:227 (reconcileOptions)                      |    26 |     2 | medium   |
+| D89 | Moving an unchanged grid track declaration between flat and inner wrapper config discards the live resized track sizes                                     | src/reconcile.ts:180 (reconcileOptions)                      |    28 |     1 | medium   |
+| D90 | resolveMove offers a move for a tab that applyMove already treats as hidden                                                                                | src/move.ts:154 (resolveMove)                                |    28 |     1 | medium   |

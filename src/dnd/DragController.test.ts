@@ -516,19 +516,30 @@ describe('DragController', () => {
     controller.cancel();
   });
 
-  it('takes the shadow root listener off when its last target detaches', () => {
+  it('keeps shadow scroll listeners only while a registered target or scroller uses the root', () => {
     const controller = new DragController(buildStore());
     const host = Object.assign(makeFakeElement(0, 0, 100, 100), { isConnected: true });
     const root = Object.assign(new EventTarget(), { host });
+    const add = vi.spyOn(root, 'addEventListener');
     const remove = vi.spyOn(root, 'removeEventListener');
-    const off = controller.registerDropTarget(
-      asNodeId('z2'),
-      Object.assign(makeFakeElement(0, 0, 100, 100), { getRootNode: () => root }),
+    const shadowElement = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      getRootNode: () => root,
+    });
+    const offTarget = controller.registerDropTarget(asNodeId('z2'), shadowElement);
+    const offScroller = controller.registerDropTarget(
+      asNodeId('z1'),
+      makeFakeElement(0, 0, 100, 100),
+      {
+        scrollEl: shadowElement,
+      },
     );
     controller.tryBegin(asNodeId('p'));
-    Object.assign(host, { isConnected: false });
-    off();
+    expect(add).toHaveBeenCalledWith('scroll', expect.any(Function), true);
+    offTarget();
+    expect(remove).not.toHaveBeenCalled();
+    offScroller();
     expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function), true);
+    expect(host.isConnected).toBe(true);
     controller.cancel();
   });
 
