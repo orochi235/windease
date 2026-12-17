@@ -37,6 +37,15 @@ section below.
   branch and refresh after resize, and tearing uses the surviving residents
   and their measurements.
 
+- Desktop raises and Depth controls keep cascade positions and child order.
+  Raises update the pane's paint rank and emit `node.placementChanged`.
+- Drag grips retain their initiating pointer across shadow roots and frames.
+  Drag ghosts stay aligned through modal and fullscreen changes. Offscreen
+  strip and shelf panes retain wrapping widths while awaiting placement.
+- `HostPreview` describes host requests, and `LayoutPreview` describes strategy
+  input. Split previews preserve sticky offsets and visual channels. Landing
+  trials refresh when the measurements their hooks read change.
+
 - A drop preview in the destination container lays out the tree the drop
   would leave, so collapse extents, a `show: 'dropped'` stack's active tab, an
   arriving empty group's size, and a cell-based `includeChild` filter match
