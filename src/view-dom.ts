@@ -405,6 +405,31 @@ export function layoutContentPointIn(
   return { x: local.x + (el.scrollLeft ?? 0), y: local.y + (el.scrollTop ?? 0) };
 }
 
+/** A screen hit within the visible border box, including a rotated or skewed box. */
+export function pointInElementBox(point: { x: number; y: number }, el: Element): boolean {
+  const rect = el.getBoundingClientRect();
+  if (
+    point.x < rect.left ||
+    point.x >= rect.left + rect.width ||
+    point.y < rect.top ||
+    point.y >= rect.top + rect.height
+  )
+    return false;
+  const isSvgGraphics = el.namespaceURI === SVG_NS && el.localName !== 'svg';
+  const svg = isSvgGraphics ? svgTransform(el) : undefined;
+  const frame = svg ?? cssBoxTransform(el, rect);
+  if (frame.b === 0 && frame.c === 0) return true;
+  const inverse = inverseFrame(frame);
+  if (!inverse) return false;
+  const graphic = svg && svgBounds(el);
+  const { w, h } = graphic ? { w: graphic.width, h: graphic.height } : borderBoxSize(el);
+  const dx = point.x - frame.x;
+  const dy = point.y - frame.y;
+  const x = inverse.a * dx + inverse.c * dy;
+  const y = inverse.b * dx + inverse.d * dy;
+  return (w <= 0 || (x >= 0 && x <= w)) && (h <= 0 || (y >= 0 && y <= h));
+}
+
 /** The untransformed content extent, excluding padding, borders and scrollbars. */
 export function contentBoxSize(el: Element): { w: number; h: number } {
   const style = el.ownerDocument?.defaultView?.getComputedStyle(el);

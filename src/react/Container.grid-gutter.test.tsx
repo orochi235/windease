@@ -26,7 +26,7 @@ function makeStore(): Store {
 const tree = (store: Store) => (
   <Provider store={store}>
     <StrategyRegistryProvider strategies={{ grid: gridStrategy as never }}>
-      <Container parentId={Z} chrome={{}} viewport={{ w: 400, h: 400 }} affordances />
+      <Container parentId={Z} chrome={() => null} viewport={{ w: 400, h: 400 }} affordances />
     </StrategyRegistryProvider>
   </Provider>
 );
@@ -90,7 +90,7 @@ describe('grid gutters in the React layer', () => {
         <StrategyRegistryProvider
           strategies={{ grid: gridStrategy, strip: stripStrategy } as never}
         >
-          <Container parentId={Z} chrome={{}} viewport={{ w: 400, h: 400 }} affordances />
+          <Container parentId={Z} chrome={() => null} viewport={{ w: 400, h: 400 }} affordances />
         </StrategyRegistryProvider>
       </Provider>,
     );

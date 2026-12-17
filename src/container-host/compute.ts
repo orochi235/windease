@@ -195,6 +195,7 @@ export function compute(s: HostState): ContainerLayout {
       };
       if (fast.overflow) out.overflow = fast.overflow;
       if (fast.channels) out.channels = fast.channels as Map<NodeId, Record<string, number>>;
+      if (fast.channelRects) out.channelRects = fast.channelRects;
       if (fast.sticky) out.sticky = fast.sticky as Map<NodeId, StickyInset>;
       return out;
     }
@@ -213,6 +214,7 @@ export function compute(s: HostState): ContainerLayout {
   };
   if (result.overflow) out.overflow = result.overflow;
   if (result.channels) out.channels = result.channels;
+  if (result.channelRects) out.channelRects = result.channelRects;
   if (result.sticky) out.sticky = result.sticky;
   return out;
 }
