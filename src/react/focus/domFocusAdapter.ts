@@ -1,5 +1,5 @@
 import { asNodeId, type FocusAdapter, type NodeId } from '../../index.js';
-import { composedParent } from '../../view-dom.js';
+import { composedContains, composedParent } from '../../view-dom.js';
 
 export interface DomFocusAdapterOptions {
   root: { current: HTMLElement | null };
@@ -91,6 +91,15 @@ export function closestInComposedTree(element: Element | null, selector: string)
   return null;
 }
 
+export function openShadowAncestry(element: Element): Set<ShadowRoot> {
+  const shadows = new Set<ShadowRoot>();
+  for (let node: Element | null = element; node; node = composedParent(node)) {
+    const tree = node.getRootNode();
+    if ('host' in tree && (tree as ShadowRoot).mode === 'open') shadows.add(tree as ShadowRoot);
+  }
+  return shadows;
+}
+
 export const WITHHELD_ROOT = '[data-workspace-state="hidden"], [data-workspace-state="withheld"]';
 
 export function isVisibleFocusTarget<T extends Element>(wrapper: T | null): wrapper is T {
@@ -124,7 +133,17 @@ export function isVisibleFocusTarget<T extends Element>(wrapper: T | null): wrap
 }
 
 export function visibleFocusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null {
-  return focusWrapper(root, id, isVisibleFocusTarget);
+  let modal: Element | null = null;
+  try {
+    modal = closestInComposedTree(activeElementFor(root), ':modal');
+  } catch {
+    // Older DOM implementations do not support the native modal selector.
+  }
+  return focusWrapper(
+    root,
+    id,
+    (wrapper) => isVisibleFocusTarget(wrapper) && (!modal || composedContains(modal, wrapper)),
+  );
 }
 
 export function inFocusScope(root: HTMLElement, element: Element | null): element is Element {

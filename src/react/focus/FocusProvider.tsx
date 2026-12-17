@@ -37,6 +37,7 @@ import {
   focusWrapper,
   inFocusScope,
   isVisibleFocusTarget,
+  openShadowAncestry,
   visibleFocusWrapper,
   WITHHELD_ROOT,
 } from './domFocusAdapter.js';
@@ -133,25 +134,25 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const refreshVisibilityScopes = useRef<(() => void) | null>(null);
   const onWrapperMount = useRef<(() => void) | null>(null);
   const observeScope = useCallback((element: Element) => {
-    const scope = element.getRootNode();
+    const shadows = openShadowAncestry(element);
     queueMicrotask(() => onWrapperMount.current?.());
-    if (!('host' in scope) || (scope as ShadowRoot).mode !== 'open') return () => {};
-    const shadow = scope as ShadowRoot;
-    const count = scopeCounts.current.get(shadow) ?? 0;
-    scopeCounts.current.set(shadow, count + 1);
-    if (count === 0) {
-      observeShadow.current?.(shadow, true);
-      refreshVisibilityScopes.current?.();
-    }
-    return () => {
+    for (const shadow of shadows) {
       const count = scopeCounts.current.get(shadow) ?? 0;
-      if (count <= 1) {
-        scopeCounts.current.delete(shadow);
-        observeShadow.current?.(shadow, false);
-        refreshVisibilityScopes.current?.();
-      } else {
-        scopeCounts.current.set(shadow, count - 1);
+      scopeCounts.current.set(shadow, count + 1);
+      if (count === 0) observeShadow.current?.(shadow, true);
+    }
+    if (shadows.size > 0) refreshVisibilityScopes.current?.();
+    return () => {
+      for (const shadow of shadows) {
+        const count = scopeCounts.current.get(shadow) ?? 0;
+        if (count <= 1) {
+          scopeCounts.current.delete(shadow);
+          observeShadow.current?.(shadow, false);
+        } else {
+          scopeCounts.current.set(shadow, count - 1);
+        }
       }
+      if (shadows.size > 0) refreshVisibilityScopes.current?.();
     };
   }, []);
   const binding = useMemo<FocusBinding>(
@@ -424,12 +425,19 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     };
     refreshVisibilityScopes.current = observeVisibility;
     observeVisibility();
+    const view = root.ownerDocument.defaultView;
+    const responsive = () => {
+      registry?.refreshFlowGeometry();
+      onMount();
+    };
+    view?.addEventListener('resize', responsive);
     return () => {
       onWrapperMount.current = null;
       refreshVisibilityScopes.current = null;
       offStore();
       offGeometry?.();
       observer?.disconnect();
+      view?.removeEventListener('resize', responsive);
     };
   }, [store, geometry, registry, adapter, presentPending]);
 
