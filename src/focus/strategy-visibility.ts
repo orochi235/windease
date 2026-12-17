@@ -74,22 +74,39 @@ const headless = new WeakMap<
     {
       strategy: AnyStrategy;
       isCurrent: () => boolean;
+      viewport: Size;
     }
   >
 >();
 
-export function noteHeadlessStrategy(store: Store, parent: Node, strategy: AnyStrategy): void {
+export function noteHeadlessStrategy(
+  store: Store,
+  parent: Node,
+  strategy: AnyStrategy,
+  viewport: Size,
+): void {
   let containers = headless.get(store);
   if (!containers) {
     containers = new WeakMap();
     headless.set(store, containers);
   }
   const previous = containers.get(parent.lifecycle);
-  if (previous?.strategy === strategy && previous.isCurrent()) return;
+  if (previous?.strategy === strategy && previous.isCurrent()) {
+    if (previous.viewport.w !== viewport.w || previous.viewport.h !== viewport.h) {
+      previous.viewport = { ...viewport };
+    }
+    return;
+  }
   containers.set(parent.lifecycle, {
     strategy,
     isCurrent: captureContainerStrategy(store, parent.id),
+    viewport: { ...viewport },
   });
+}
+
+function notedLayout(store: Store, node: Node) {
+  const noted = headless.get(store)?.get(node.lifecycle);
+  return noted?.isCurrent() ? noted : undefined;
 }
 
 function knownStrategy(
@@ -100,8 +117,7 @@ function knownStrategy(
   if (!node.container) return undefined;
   // An attached host owns the layout even if it has no strategy for this ID.
   if (registry) return registry.get(node.container.strategyId);
-  const noted = headless.get(store)?.get(node.lifecycle);
-  return noted?.isCurrent() ? noted.strategy : undefined;
+  return notedLayout(store, node)?.strategy;
 }
 
 export function hasCurrentFocusLayout(store: Store, parent: Node): boolean {
@@ -237,7 +253,7 @@ export function shownChildren(
   if (host && !strategy) return new Set();
   if (!strategy) return undefined;
   try {
-    const viewport = host?.viewport();
+    const viewport = host ? host.viewport() : notedLayout(store, parent)?.viewport;
     if (!strategy.shownChildren && !viewport && !host?.includeChild) return undefined;
     const { departing, order = container.childOrder, published } = projection;
     const read = published
@@ -345,6 +361,7 @@ export function shownChildren(
 
     let state = published ? container.state : store.getContainerState(parent.id);
     if (
+      host &&
       state !== undefined &&
       strategy.depart &&
       projection.removeSlot &&
@@ -354,7 +371,7 @@ export function shownChildren(
     ) {
       state = strategy.depart(departing, state);
     }
-    if (state !== undefined && strategy.depart && replacement) {
+    if (host && state !== undefined && strategy.depart && replacement) {
       state = strategy.depart(replacement.group.id, state);
     }
     if (state === undefined) state = strategy.initialState?.(items, options);

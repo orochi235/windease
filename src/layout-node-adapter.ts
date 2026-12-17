@@ -574,7 +574,12 @@ export function runStrategyForContainer<TState>(
   const parent = store.getNode(parentId);
   const live = store.getNodeTruth(parentId);
   if (parent?.container && live?.container?.strategyId === parent.container.strategyId) {
-    noteHeadlessStrategy(store, live, strategy as LayoutStrategy<unknown, string, unknown>);
+    noteHeadlessStrategy(
+      store,
+      live,
+      strategy as LayoutStrategy<unknown, string, unknown>,
+      viewport,
+    );
   }
   return runStrategyWithOptions(
     store,

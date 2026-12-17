@@ -1386,3 +1386,53 @@ it('allows a focused pane to close when a host predicate throws during successio
   expect(store.getNodeTruth(id('editor'))).toBeUndefined();
   host.destroy();
 });
+
+it('uses the remembered canvas viewport to skip a headless flowed page’s withheld peer', () => {
+  const store = row(['first', 'editor', 'later']);
+  const root = id('z');
+  store.setStrategy(root, 'page');
+  const options = { mode: 'flowed', inner: { fill: true } };
+  store.updateContainerConfig(root, options);
+  for (const [pane, width] of [
+    ['first', 200],
+    ['editor', 100],
+    ['later', 200],
+  ] as const) {
+    store.patchPlacement(id(pane), { size: { w: width } });
+  }
+  const strategy = pageStrategy(stripStrategy);
+  const state = strategy.initialState!([], options);
+  const first = runStrategyForContainer(store, root, { w: 300, h: 100 }, strategy, state);
+  expect([...first.placements.keys()]).toEqual(['first', 'editor']);
+  store.focusNode(id('editor'));
+  store.hideNode(id('editor'));
+  expect(store.focusedIdTruth).toBe(id('first'));
+  const next = runStrategyForContainer(store, root, { w: 300, h: 100 }, strategy, state);
+  expect([...next.placements.keys()]).toEqual(['first']);
+});
+
+it('keeps a headless strategy’s persisted state when deciding succession', () => {
+  const store = row(['editor', 'kept', 'later']);
+  const root = id('z');
+  const depart = vi.fn(() => 'after');
+  const strategy: LayoutStrategy<string> = {
+    name: 'headless departure',
+    depart,
+    layout: ({ items, state }) => ({
+      placements: new Map(
+        items
+          .filter(({ id }) => (state === 'after' ? id === 'later' : id !== 'later'))
+          .map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 100, h: 100 }]),
+      ),
+      affordances: [],
+    }),
+  };
+  store.setStrategy(root, strategy.name);
+  store.setContainerState(root, 'before');
+  runStrategyForContainer(store, root, { w: 300, h: 100 }, strategy, 'before');
+  store.focusNode(id('editor'));
+  store.unregisterNode(id('editor'));
+  expect(depart).not.toHaveBeenCalled();
+  expect(store.getContainerState(root)).toBe('before');
+  expect(store.focusedIdTruth).toBe(id('kept'));
+});
