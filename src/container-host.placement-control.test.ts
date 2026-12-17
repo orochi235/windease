@@ -381,6 +381,25 @@ describe('controlled placement', () => {
     h.destroy();
   });
 
+  it('refuses a seam drag that needs a hold from a locked placement owner', () => {
+    const s = build({ resizeMode: 'neighbor' });
+    const locked = asNodeId('locked');
+    s.registerNode(createNode({ id: locked, parentId: Z, lock: { resize: true } }));
+    s.showNode(locked);
+    for (const id of [P1, P2, locked]) s.setHints(id, { preferredSize: { w: 200, h: 100 } });
+    const h = host(s);
+    const commit = vi.fn();
+    h.registerPlacementControl(locked, commit);
+    const before = h.layout().placements;
+
+    drag(h, 10);
+
+    expect(h.layout().placements).toEqual(before);
+    for (const id of [P1, P2, locked]) expect(sizeOf(s, id)).toBeUndefined();
+    expect(commit).not.toHaveBeenCalled();
+    h.destroy();
+  });
+
   it('redistributes a seam drag around a locked fill pane', () => {
     const s = build();
     const p3 = asNodeId('p3');
