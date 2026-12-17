@@ -82,7 +82,7 @@ test.describe('a custom strategy reading its own placement key', () => {
     await page.mouse.up();
   });
 
-  test('the overlay fallback mounts inside the active modal without popover support', async ({
+  test('the overlay fallback follows the active modal and keeps viewport coordinates', async ({
     page,
   }) => {
     await page.addInitScript(() =>
@@ -92,6 +92,8 @@ test.describe('a custom strategy reading its own placement key', () => {
     await page.locator('.cs-root').evaluate((board) => {
       const modal = document.createElement('dialog');
       board.before(modal);
+      modal.id = 'primary-modal';
+      modal.style.transform = 'translate(30px, 20px) scale(0.9)';
       modal.append(board);
       modal.showModal();
     });
@@ -100,8 +102,24 @@ test.describe('a custom strategy reading its own placement key', () => {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 12 });
-    const overlay = page.locator('dialog:modal').getByTestId('windease-drag-overlay');
-    await expect(overlay).toBeVisible();
+    const overlay = page.getByTestId('windease-drag-overlay');
+    await expect(page.locator('#primary-modal').getByTestId('windease-drag-overlay')).toBeVisible();
+    await expect.poll(async () => centerOf(await settledBox(overlay)).x).toBeCloseTo(to.x, 0);
+    await expect.poll(async () => centerOf(await settledBox(overlay)).y).toBeCloseTo(to.y, 0);
+
+    await page.evaluate(() => {
+      const secondary = document.body.appendChild(document.createElement('dialog'));
+      secondary.id = 'secondary-modal';
+      secondary.showModal();
+      const nonmodal = document.body.appendChild(document.createElement('dialog'));
+      nonmodal.show();
+      nonmodal.close();
+    });
+    await expect(
+      page.locator('#secondary-modal').getByTestId('windease-drag-overlay'),
+    ).toBeVisible();
+    await page.locator('#secondary-modal').evaluate((modal) => modal.remove());
+    await expect(page.locator('#primary-modal').getByTestId('windease-drag-overlay')).toBeVisible();
     await page.mouse.up();
     await expect(overlay).toHaveCount(0);
   });

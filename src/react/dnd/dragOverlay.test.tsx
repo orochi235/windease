@@ -135,44 +135,47 @@ describe('DragProvider overlay', () => {
     expect(controller.state()).toBeNull();
   });
 
-  it('styles the source and registered target shadow roots for the default mouse overlay', () => {
-    const { store, source, parent } = dragScene();
-    let controller!: ReturnType<typeof useDragController>;
-    render(
-      <Provider store={store}>
-        <DragProvider>
-          <ControllerHandle
-            onReady={(value) => {
-              controller = value;
-            }}
-          />
-        </DragProvider>
-      </Provider>,
-    );
-    const sourceHost = document.body.appendChild(document.createElement('div'));
-    const targetHost = document.body.appendChild(document.createElement('div'));
-    const sourceShadow = sourceHost.attachShadow({ mode: 'open' });
-    const targetShadow = targetHost.attachShadow({ mode: 'open' });
-    const grip = sourceShadow.appendChild(document.createElement('button'));
-    const target = targetShadow.appendChild(document.createElement('div'));
-    const unregister = controller.registerDropTarget(parent, target);
-    try {
-      act(() => {
-        expect(
-          controller.tryBegin(source, { pointerType: 'mouse', [pointerDragSource]: grip }),
-        ).toBe(true);
-      });
-      expect(sourceShadow.querySelector('style')?.textContent).toContain('cursor: grabbing');
-      expect(targetShadow.querySelector('style')?.textContent).toContain('cursor: grabbing');
-      act(() => controller.cancel());
-      expect(sourceShadow.querySelector('style')).toBeNull();
-      expect(targetShadow.querySelector('style')).toBeNull();
-    } finally {
-      unregister();
-      sourceHost.remove();
-      targetHost.remove();
-    }
-  });
+  it.each(['open', 'closed'] as const)(
+    'styles %s source and registered target shadow roots for the default mouse overlay',
+    (mode) => {
+      const { store, source, parent } = dragScene();
+      let controller!: ReturnType<typeof useDragController>;
+      render(
+        <Provider store={store}>
+          <DragProvider>
+            <ControllerHandle
+              onReady={(value) => {
+                controller = value;
+              }}
+            />
+          </DragProvider>
+        </Provider>,
+      );
+      const sourceHost = document.body.appendChild(document.createElement('div'));
+      const targetHost = document.body.appendChild(document.createElement('div'));
+      const sourceShadow = sourceHost.attachShadow({ mode });
+      const targetShadow = targetHost.attachShadow({ mode });
+      const grip = sourceShadow.appendChild(document.createElement('button'));
+      const target = targetShadow.appendChild(document.createElement('div'));
+      const unregister = controller.registerDropTarget(parent, target);
+      try {
+        act(() => {
+          expect(
+            controller.tryBegin(source, { pointerType: 'mouse', [pointerDragSource]: grip }),
+          ).toBe(true);
+        });
+        expect(sourceShadow.querySelector('style')?.textContent).toContain('cursor: grabbing');
+        expect(targetShadow.querySelector('style')?.textContent).toContain('cursor: grabbing');
+        act(() => controller.cancel());
+        expect(sourceShadow.querySelector('style')).toBeNull();
+        expect(targetShadow.querySelector('style')).toBeNull();
+      } finally {
+        unregister();
+        sourceHost.remove();
+        targetHost.remove();
+      }
+    },
+  );
 
   it('renders an imperative iframe drag in the controller’s document', () => {
     const store = new Store();

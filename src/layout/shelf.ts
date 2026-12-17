@@ -1,5 +1,5 @@
 import { MIN_NAVIGABLE_PX } from '../focus/minimum-extent.js';
-import type { LayoutResult, LayoutStrategy, Rect } from '../layout-types.js';
+import type { LayoutItem, LayoutResult, LayoutStrategy, Rect } from '../layout-types.js';
 import { trace } from '../trace.js';
 import {
   fitsWithin,
