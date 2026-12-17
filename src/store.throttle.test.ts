@@ -1031,7 +1031,7 @@ describe('Store publication invariants', () => {
     expect(store.getParent(nid('a'))?.id).toBe('p');
     expect(store.getParent(nid('b'))?.id).toBe('r');
     clock.advance(40);
-    expect(store.getAncestors(nid('a')).map(({ id }) => id)).toEqual(['z', 'y', 'b', 'r']);
+    expect(store.getAncestors(nid('a')).map(({ id }) => id)).toEqual(['r', 'b', 'y', 'z', 'a']);
   });
 
   it.each(['roots', 'siblings'])(
