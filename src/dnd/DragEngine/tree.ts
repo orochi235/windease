@@ -53,7 +53,12 @@ export function tearStrategyFor(
   const stackId = store.getNodeTruth(draggingId)?.membership?.parentId;
   if (stackId === undefined || stackId === targetId) return undefined;
   const stack = store.getNodeTruth(stackId);
-  if (!stack || effectiveStack(store, stack)?.options.tear !== 'float') return undefined;
+  if (
+    !stack?.container ||
+    effectiveStack(store, stack, stack.container.config, getStrategy(stack.container.strategyId))
+      ?.options.tear !== 'float'
+  )
+    return undefined;
   if (floatAncestor(store, getStrategy, stackId) !== targetId) return undefined;
   const strategyId = store.getNodeTruth(targetId)?.container?.strategyId;
   return strategyId === undefined ? undefined : getStrategy(strategyId);
@@ -73,7 +78,10 @@ export function dockingFromFor(
       : undefined;
   }
   const stack = world.store.getNodeTruth(targetId);
-  return stack && effectiveStack(world.store, stack)?.options.tear === 'float'
+  if (!stack?.container) return undefined;
+  const { config, strategyId } = stack.container;
+  return effectiveStack(world.store, stack, config, world.getStrategy?.(strategyId))?.options
+    .tear === 'float'
     ? sourceFloatStrategy(world, draggingId, targetId)
     : undefined;
 }

@@ -1431,6 +1431,16 @@ describe('DragEngine — config.accepts', () => {
     expect(hover(acceptsStore({ kinds: ['panel'] }), 'p')).toBe(true);
   });
 
+  it('rereads a reused kinds array after its contents change', () => {
+    const kinds = ['panel'];
+    const s = acceptsStore({ kinds });
+    expect(hover(s, 'p')).toBe(true);
+    kinds[0] = 'tool';
+    s.updateContainerConfig(asNodeId('z2'), { accepts: { kinds } });
+    expect(hover(s, 'p')).toBe(false);
+    expect(hover(s, 't')).toBe(true);
+  });
+
   it('kinds refuses an unlisted kind', () => {
     expect(hover(acceptsStore({ kinds: ['panel'] }), 't')).toBe(false);
   });

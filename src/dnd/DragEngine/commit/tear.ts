@@ -113,12 +113,14 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     const container = stack?.container;
     if (stackId === undefined || !stack || !container) return undefined;
     const config = strategyOptions(container.config);
-    const fixed = effectiveStack(store, stack)?.options.tearSize as Partial<Size> | undefined;
+    const strategy = world.getStrategy?.(container.strategyId);
+    const fixed = effectiveStack(store, stack, config, strategy)?.options.tearSize as
+      | Partial<Size>
+      | undefined;
     if (typeof fixed?.w === 'number' && typeof fixed.h === 'number' && fixed.w > 0 && fixed.h > 0) {
       return { w: fixed.w, h: fixed.h };
     }
     const frame = layoutFrame(world.dropTargets.get(stackId));
-    const strategy = world.getStrategy?.(container.strategyId);
     let fallback: Size | undefined;
     if (frame && strategy) {
       const extent = { ...frame.container };

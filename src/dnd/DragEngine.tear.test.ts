@@ -20,6 +20,7 @@ const STRATEGIES: Record<string, unknown> = {
   'floating-strip': floatingStrategy(stripStrategy),
   desktop: desktopStrategy(),
   stack: stackStrategy,
+  'floating-stack': floatingStrategy(stackStrategy),
   strip: stripStrategy,
 };
 
@@ -35,6 +36,7 @@ interface Setup {
   root?: string;
   rootConfig?: Record<string, unknown>;
   stackConfig?: Record<string, unknown>;
+  stackStrategyId?: string;
   newStackConfig?: Record<string, unknown>;
   stackLayout?: typeof stackStrategy.layout;
   floatStrategy?: LayoutStrategy<unknown, string, unknown>;
@@ -48,6 +50,7 @@ function setup({
   root = 'floating-strip',
   rootConfig = {},
   stackConfig,
+  stackStrategyId = 'stack',
   newStackConfig,
   stackLayout,
   floatStrategy,
@@ -63,7 +66,7 @@ function setup({
       kind: 'group',
       parentId: ROOT,
       container: {
-        strategyId: 'stack',
+        strategyId: stackStrategyId,
         config: stackConfig ?? { tear: 'float', headerSize: 24, padding: 4 },
       },
     }),
@@ -103,6 +106,30 @@ function transactions(s: Store): () => number {
 }
 
 describe('DragEngine — tear: float', () => {
+  it('tears and docks with the wrapped stack config in the engine registry', () => {
+    const size = { w: 240, h: 160 };
+    const { s, e } = setup({
+      root: 'desktop',
+      stackStrategyId: 'floating-stack',
+      stackConfig: { inner: { tear: 'float', tearSize: size } },
+    });
+    const a = id('a');
+    expect(e.tryBegin(a)).toBe(true);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover).toMatchObject({ targetId: ROOT, tear: true, accepted: true });
+    e.drop();
+    expect(s.getParentTruth(a)?.id).toBe(ROOT);
+    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual(size);
+
+    expect(e.tryBegin(a)).toBe(true);
+    e.updateHoverByPoint(150, 110);
+    expect(e.state()?.hover).toMatchObject({ targetId: STACK, accepted: true });
+    e.drop();
+    expect(s.getParentTruth(a)?.id).toBe(STACK);
+    expect(s.getPlacement(a)).toEqual({});
+    expect(s.getNodeTruth(a)?.hints?.preferredSize).toBeUndefined();
+  });
+
   it('projects the active collapse extent for both tear admission and placement', () => {
     const resident = id('resident');
     const source = id('a');
