@@ -17,9 +17,9 @@ function plainNode(node: Node): Record<string, unknown> {
  * Everything a store holds, as a value two reads can be compared by. A
  * rolled-back operation must leave it as it was; unlike `serialize`, it includes
  * the order of the node map, machine states, pending turns, destroyed nodes and
- * what a throttled store has published.
+ * what a throttled store has published. Includes the validity of cached drop trials.
  */
-export function captureStoreState(store: Store): unknown {
+export function captureStoreState(store: Store) {
   const ids = [...store.nodesTruth.keys()];
   const { turning, publisher, populating, version } = coreOf(store);
   return {
@@ -38,4 +38,10 @@ export function captureStoreState(store: Store): unknown {
       pending: publisher.pendingEntries(),
     },
   };
+}
+
+/** Records restored by ordinary undo, which still invalidates truth-dependent caches. */
+export function captureStoreContents(store: Store) {
+  const { version: _cacheVersion, ...contents } = captureStoreState(store);
+  return contents;
 }

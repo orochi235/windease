@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { observeTransitions, restoreState } from '../fsm.js';
 import { asNodeId, type NodeId } from '../node.js';
-import { captureStoreState } from '../test-utils/store-state.js';
+import { captureStoreContents } from '../test-utils/store-state.js';
 import { coreOf, type StoreCore } from './core.js';
 import { Store } from './store.js';
 import {
@@ -41,30 +41,30 @@ function title(c: StoreCore, id: NodeId, text: string): void {
 describe('the write journal', () => {
   it('restores a node removed from the middle to its place', () => {
     const { store, c } = build();
-    const before = captureStoreState(store);
+    const before = captureStoreContents(store);
     const mark = c.journal.mark();
     removeNode(c, B);
     expect([...store.nodesTruth.keys()]).toEqual([Z, A, C]);
     c.journal.undoTo(mark);
     expect([...store.nodesTruth.keys()]).toEqual([Z, A, B, C]);
-    expect(captureStoreState(store)).toEqual(before);
+    expect(captureStoreContents(store)).toEqual(before);
   });
 
   it('undoes one node written across two marks to each of them', () => {
     const { store, c } = build();
-    const start = captureStoreState(store);
+    const start = captureStoreContents(store);
     const outer = c.journal.mark();
     title(c, A, 'one');
     title(c, A, 'two');
-    const between = captureStoreState(store);
+    const between = captureStoreContents(store);
     const inner = c.journal.mark();
     title(c, A, 'three');
     title(c, A, 'four');
     c.journal.undoTo(inner);
-    expect(captureStoreState(store)).toEqual(between);
+    expect(captureStoreContents(store)).toEqual(between);
     title(c, A, 'five');
     c.journal.undoTo(outer);
-    expect(captureStoreState(store)).toEqual(start);
+    expect(captureStoreContents(store)).toEqual(start);
   });
 
   it('notes a key once for each mark', () => {
@@ -81,7 +81,7 @@ describe('the write journal', () => {
 
   it('forgets an id registered again after its removal, and puts the first one back in place', () => {
     const { store, c } = build();
-    const before = captureStoreState(store);
+    const before = captureStoreContents(store);
     const original = c.nodes.get(A);
     const mark = c.journal.mark();
     removeNode(c, A);
@@ -89,7 +89,7 @@ describe('the write journal', () => {
     expect([...store.nodesTruth.keys()]).toEqual([Z, B, C, A]);
     c.journal.undoTo(mark);
     expect(c.nodes.get(A)).toBe(original);
-    expect(captureStoreState(store)).toEqual(before);
+    expect(captureStoreContents(store)).toEqual(before);
   });
 
   it('takes an id again after an undone removal, at the end', () => {
@@ -108,19 +108,19 @@ describe('the write journal', () => {
 
   it('removes a node first written since the mark', () => {
     const { store, c } = build();
-    const before = captureStoreState(store);
+    const before = captureStoreContents(store);
     const mark = c.journal.mark();
     const added = asNodeId('added');
     writeNode(c, added, createNode({ kind: 'panel', id: added }));
     writeRoots(c, [...c.rootIds, added]);
     writeFocusedId(c, added);
     c.journal.undoTo(mark);
-    expect(captureStoreState(store)).toEqual(before);
+    expect(captureStoreContents(store)).toEqual(before);
   });
 
   it('puts a machine back without telling its observers or subscribers', () => {
     const { store, c } = build();
-    const before = captureStoreState(store);
+    const before = captureStoreContents(store);
     const { transit } = c.nodes.get(A)!.membership!;
     const mark = c.journal.mark();
     const heard = vi.fn();
@@ -130,7 +130,7 @@ describe('the write journal', () => {
     restoreState(transit, 'claiming');
     c.journal.undoTo(mark);
     expect(heard).not.toHaveBeenCalled();
-    expect(captureStoreState(store)).toEqual(before);
+    expect(captureStoreContents(store)).toEqual(before);
     restoreState(transit, 'releasing');
     expect(transit.state).toBe('releasing');
     expect(heard).not.toHaveBeenCalled();
@@ -139,7 +139,7 @@ describe('the write journal', () => {
   it('restores turns, build windows and identity tokens, and attaches the machines of a node again', () => {
     const { store, c } = build();
     store.turnTo(A, 90, { ms: 100 });
-    const before = captureStoreState(store);
+    const before = captureStoreContents(store);
     const turn = c.turning.get(A)!;
     const tokens = new WeakMap<object, object>();
     const owner = {};
@@ -155,7 +155,7 @@ describe('the write journal', () => {
     writeIdentity(c, tokens, owner, {});
     c.journal.undoTo(mark);
 
-    expect(captureStoreState(store)).toEqual(before);
+    expect(captureStoreContents(store)).toEqual(before);
     expect(c.turning.get(A)).toBe(turn);
     expect(c.populating.has(Z)).toBe(populating);
     expect(tokens.get(owner)).toBe(first);
