@@ -28,7 +28,8 @@ const STRATEGIES = {
 /**
  * `parentId` laid out by a host previewing `request` with the outcome of a
  * trial of its drop, as a drag controller hands it one. A drop the store
- * refuses has no outcome, so the host lays out as it is.
+ * refuses fails the test unless `refused` says the test expects it, and then
+ * the host previews with no outcome.
  */
 function previewIn<TState>(
   store: Store,
@@ -43,6 +44,7 @@ function previewIn<TState>(
     pointer?: { x: number; y: number };
     drag?: CollapseDrag;
     includeChild?: (node: Node) => boolean;
+    refused?: true;
   } = {},
 ) {
   const own = store.getNodeTruth(parentId)?.container?.strategyId;
@@ -58,9 +60,11 @@ function previewIn<TState>(
     options.includeChild ? { includeChild: options.includeChild } : {},
   );
   let preview = request ?? null;
-  try {
-    if (request) preview = withDropOutcome(store, parentId, request, registry);
-  } catch {}
+  if (request && options.refused) {
+    expect(() => withDropOutcome(store, parentId, request, registry)).toThrow();
+  } else if (request) {
+    preview = withDropOutcome(store, parentId, request, registry);
+  }
   try {
     host.setViewport(viewport);
     for (const [id, size] of options.natural ?? []) host.setNaturalSize(id as NodeId, size);
@@ -225,11 +229,14 @@ describe('a drop preview laid out from its outcome', () => {
     const root = add('root', undefined, strip);
     const source = add('source', root);
     const normal = runStrategyForContainer(store, root, viewport, stripStrategy, undefined);
-    const result = previewIn(store, root, viewport, stripStrategy, {
-      insertId: source,
-      cursor,
-      split: { ontoId: source, axis: 'x', edge: 'start' },
-    });
+    const result = previewIn(
+      store,
+      root,
+      viewport,
+      stripStrategy,
+      { insertId: source, cursor, split: { ontoId: source, axis: 'x', edge: 'start' } },
+      { refused: true },
+    );
 
     expect(result.isPreview).toBe(false);
     expect(result.placements).toEqual(normal.placements);
