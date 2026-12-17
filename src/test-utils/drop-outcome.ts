@@ -50,6 +50,25 @@ export function planOf(
   };
 }
 
+function worldOf(store: Store, registry?: Registry) {
+  return {
+    store,
+    getStrategy: (id: string) => registry?.get(id),
+    newStackConfig: undefined,
+    orderControlFor: () => undefined,
+  };
+}
+
+/** Commits the drop `preview` describes, as a release over `targetId` would. */
+export function commitDrop(
+  store: Store,
+  targetId: NodeId,
+  preview: LayoutPreview,
+  registry?: Registry,
+): void {
+  applyDrop(worldOf(store, registry), planOf(store, targetId, preview), { admits: () => true });
+}
+
 /**
  * `preview` carrying the outcome of a trial of the drop it describes, as a
  * drag controller hands it to the hosts on the destination side.
@@ -62,12 +81,7 @@ export function withDropOutcome(
   sourceWrapperId?: NodeId,
 ): LayoutPreview {
   const plan = planOf(store, targetId, preview, sourceWrapperId);
-  const world = {
-    store,
-    getStrategy: (id: string) => registry?.get(id),
-    newStackConfig: undefined,
-    orderControlFor: () => undefined,
-  };
+  const world = worldOf(store, registry);
   const trial = runTrial(store, () => applyDrop(world, plan, { admits: () => true }));
   if (!trial.ok || !trial.result) throw new Error(`the drop of ${plan.draggingId} is refused`);
   const { reader, touched, version } = trial;

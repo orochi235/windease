@@ -167,14 +167,18 @@ export function stripResizeDependency(store: Store, stripId: NodeId, descendant:
   return false;
 }
 
+/** The parent drawing `id` now, which an outcome tree may have moved it out of. */
+function drawnParentOf(tree: LayoutTree, id: NodeId): NodeId | undefined {
+  return tree.store.getNode(id)?.membership?.parentId;
+}
+
 function measuredPreviewSize(
   tree: LayoutTree,
   child: Node,
   parentId: NodeId | undefined,
   natural?: ReadonlyMap<string, Size>,
 ): Size | undefined {
-  // The host measuring a child is the one drawing it now, which an outcome tree has moved it out of.
-  const from = tree.store.getNode(child.id)?.membership?.parentId ?? child.membership?.parentId;
+  const from = drawnParentOf(tree, child.id) ?? child.membership?.parentId;
   return (
     natural?.get(child.id) ??
     (from !== undefined && from !== parentId
@@ -321,22 +325,26 @@ export function runStrategyForContainer<TState>(
 
 /**
  * The preview a strategy is handed over a tree that already holds the drop:
- * the cursor, at the dragged child's index, as a reorder already in place so
- * it splices nothing. A grid reapplies a preview's cell, so it gets the cell
- * the child holds. None when the child is not among `items`.
+ * the cursor, at the dragged child's index, so splicing it there moves
+ * nothing. A grid reapplies a preview's cell, so it gets the cell the child
+ * holds. `reorder` says whether the child is moving within this container.
+ * None when the child is not among `items`.
  */
 function landedPreview(
+  tree: LayoutTree,
+  parentId: NodeId,
   items: readonly LayoutItem[],
   preview: LayoutPreview,
 ): LayoutPreview | undefined {
   const at = items.findIndex((item) => item.id === preview.insertId);
   if (at < 0) return undefined;
   const cell = placementOf(items[at]!).cell as LayoutCell | undefined;
+  const local = drawnParentOf(tree, preview.insertId as NodeId) === parentId;
   return {
     insertId: preview.insertId,
     cursor: preview.cursor,
     insertIndex: at,
-    reorder: true,
+    ...(local ? { reorder: true } : {}),
     ...(cell ? { cell } : {}),
   };
 }
@@ -360,7 +368,7 @@ export function runStrategyWithOptions<TState>(
   includeChild?: (node: Node) => boolean,
 ): LayoutResult<NodeId, unknown> {
   const { items, hidden } = projectContainerChildren(tree, parentId, natural, drag, includeChild);
-  const landed = preview && landedPreview(items, preview);
+  const landed = preview && landedPreview(tree, parentId, items, preview);
   const input: {
     items: LayoutItem[];
     container: Size;

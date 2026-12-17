@@ -4,6 +4,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { orderIndexOfSeam } from './dnd/seamIndex.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { shelfStrategy } from './layout/shelf.js';
@@ -14,13 +15,13 @@ import type { LayoutPreview, LayoutStrategy } from './layout-types.js';
 import { asNodeId, type Node, type NodeId } from './node.js';
 import { Store } from './store/index.js';
 import { floatNode } from './tear.js';
-import { withDropOutcome } from './test-utils/drop-outcome.js';
+import { commitDrop, withDropOutcome } from './test-utils/drop-outcome.js';
 
 const STRATEGIES = {
   strip: stripStrategy,
   stack: stackStrategy,
   grid: gridStrategy,
-  desktop: desktopStrategy,
+  desktop: desktopStrategy(),
   shelf: shelfStrategy,
 };
 
@@ -107,6 +108,64 @@ describe('a drop preview laid out from its outcome', () => {
     };
     return { store, add, strip };
   }
+
+  it.each([
+    ['an arrival from another container', false],
+    ['a move within the container', true],
+  ])('tells a strategy whether %s is a reorder', (_, local) => {
+    const { store, add, strip } = previewTree();
+    const from = add('from', undefined, strip);
+    const to = add('to', undefined, strip);
+    add('incumbent', to);
+    const source = add('source', local ? to : from);
+    const seen: unknown[] = [];
+    // Shaped like a consumer strategy that restyles an arriving card.
+    const strategy: LayoutStrategy<void> = {
+      ...stripStrategy,
+      layout(input) {
+        if (input.preview) seen.push(input.preview.reorder);
+        return stripStrategy.layout(input);
+      },
+    };
+    const result = previewIn(store, to, viewport, strategy, {
+      insertId: source,
+      insertIndex: 0,
+      cursor,
+    });
+    expect(result.isPreview).toBe(true);
+    expect(seen).toEqual([local ? true : undefined]);
+  });
+
+  it.each([
+    ['grid', { strategyId: 'grid', config: { cols: 3 } }, {}],
+    ['grid, to a cell', { strategyId: 'grid', config: { cols: 3 } }, { cell: { col: 2, row: 1 } }],
+    ['strip', { strategyId: 'strip', config: { fill: true } }, {}],
+    ['desktop', { strategyId: 'desktop', config: {} }, {}],
+    ['floating grid', { strategyId: 'floating', config: { inner: { cols: 3 } } }, {}],
+  ])('previews an arrival to a %s where the commit puts it', (_, container, extra) => {
+    const registry = new Map<string, LayoutStrategy<never, string, unknown>>([
+      ...(Object.entries(STRATEGIES) as [string, LayoutStrategy<never, string, unknown>][]),
+      ['floating', floatingStrategy(gridStrategy) as never],
+    ]);
+    const { store, add, strip } = previewTree();
+    const from = add('from', undefined, strip);
+    const to = add('to', undefined, container);
+    const source = add('source', from);
+    for (const id of [add('first', to), add('second', to), source])
+      store.setHints(id, { preferredSize: { w: 60, h: 40 } });
+    const request = { insertId: source, insertIndex: 1, cursor, ...extra };
+    const host = new ContainerHost(store, to, registry as never);
+    host.setViewport(viewport);
+    host.setPreview(withDropOutcome(store, to, request, registry as never));
+    const preview = host.layout();
+    commitDrop(store, to, request, registry as never);
+    host.setPreview(null);
+    const committed = host.layout();
+    expect(preview.isPreview).toBe(true);
+    expect(preview.placements.has(source)).toBe(true);
+    expect([...preview.placements]).toEqual([...committed.placements]);
+    host.destroy();
+  });
 
   it('defaults a mutating headless filter to inclusion for a preview', () => {
     const { store, add, strip } = previewTree();
