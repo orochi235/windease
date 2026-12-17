@@ -8,6 +8,10 @@ section below.
 
 ## Unreleased
 
+- Keyboard focus follows the renderer's current strategy, filters, state,
+  and viewport. Screen readers announce the final position of a reorder
+  and leave collapsed panes out of the total.
+
 - A drop preview in the destination container lays out the tree the drop
   would leave, so collapse extents, a `show: 'dropped'` stack's active tab, an
   arriving empty group's size, and a cell-based `includeChild` filter match

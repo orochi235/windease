@@ -1,6 +1,6 @@
 import { type CollapseDrag, resolveCollapse } from '../collapse.js';
 import { getPublishedChildren } from '../layout-tree.js';
-import type { PlacedRect, Rect } from '../layout-types.js';
+import type { PlacedRect, Rect, StrategyRegistry } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID } from '../store/options.js';
@@ -12,11 +12,15 @@ import type { GeometrySource } from './types.js';
 /** One navigation resolution uses the same drag and sibling projection throughout. */
 export interface NavigationCheck {
   drag: CollapseDrag | null | undefined;
+  strategies?: StrategyRegistry | undefined;
   shown: Map<NodeId, { ids: ReadonlySet<NodeId> | undefined; authoritative: boolean }>;
 }
 
-export function navigationCheck(geometry: GeometrySource): NavigationCheck {
-  return { drag: geometry.activeDrag?.(), shown: new Map() };
+export function navigationCheck(
+  geometry: GeometrySource,
+  strategies?: StrategyRegistry,
+): NavigationCheck {
+  return { drag: geometry.activeDrag?.(), strategies, shown: new Map() };
 }
 
 /** Whether the host can measure a pane large enough for navigation. */
@@ -62,9 +66,10 @@ function isOpenPane(
       visible = {
         ids: shownChildren(store, parent, {
           published: true,
-          ...(check.drag !== undefined ? { navigationDrag: check.drag } : {}),
+          navigation: { drag: check.drag },
+          strategies: check.strategies,
         }),
-        authoritative: hasCurrentFocusLayout(store, parent),
+        authoritative: hasCurrentFocusLayout(store, parent, check.strategies),
       };
       check.shown.set(parent.id, visible);
     }

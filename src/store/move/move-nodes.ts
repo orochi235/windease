@@ -187,7 +187,7 @@ export function moveNodes(
             events,
             { parentId: toParentId, id, fromIndex, toIndex },
             sourceOrders.get(toParentId) ?? [],
-            { previousPlacements },
+            { previousPlacements, focusedId: c.focusedId },
           );
         }
       } else {
@@ -201,7 +201,11 @@ export function moveNodes(
         emitMoved(
           events,
           move,
-          { order: sourceOrders.get(from) ?? [], placements: previousPlacements },
+          {
+            order: sourceOrders.get(from) ?? [],
+            placements: previousPlacements,
+            focusedId: c.focusedId,
+          },
           () => departFrom(c, from, id),
         );
         arrivals.push(id);

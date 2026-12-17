@@ -13,7 +13,7 @@ import {
   navigableLeaves,
   navigationCheck,
 } from './navigable.js';
-import { focusHost } from './strategy-visibility.js';
+import { focusLayoutInputs } from './strategy-visibility.js';
 import type { GeometrySource, NavDirection, NavIntent } from './types.js';
 
 /** Input to {@link resolveNavigation} and to a {@link NavigationPolicy}. */
@@ -126,47 +126,44 @@ function builtinResolve(
       if (!isNavigationFocusable(store, from)) return null;
       const parentId = store.getNode(from)?.membership?.parentId;
       const parent = parentId === undefined ? undefined : store.getNode(parentId);
-      const host = parentId === undefined ? undefined : focusHost(store, parentId);
-      const strategy =
+      const inputs =
         parent?.container && parent.hints?.render !== 'flow'
-          ? (strategies?.get(parent.container.strategyId) ??
-            host?.registry.get(parent.container.strategyId))
+          ? focusLayoutInputs(store, parent, strategies)
           : undefined;
-      if (strategy?.navigate && parentId !== undefined) {
-        const { items } = projectContainerChildren(
-          publishedTree(store),
-          parentId,
-          host?.natural(),
-          check.drag === undefined ? host?.drag() : (check.drag ?? undefined),
-          host?.includeChild,
-        );
-        let chosen: string | null | undefined;
+      const strategy = inputs?.strategy;
+      if (strategy?.navigate && inputs && parentId !== undefined) {
         try {
-          chosen = strategy.navigate({
+          const { items } = projectContainerChildren(
+            publishedTree(store),
+            parentId,
+            inputs.natural,
+            check.drag === undefined ? inputs.host?.drag() : (check.drag ?? undefined),
+            inputs.includeChild,
+          );
+          const chosen = strategy.navigate({
             items,
             from,
             direction: intent,
             options: strategyOptions(parent?.container?.config),
           });
+          if (chosen === null) return null;
+          if (chosen !== undefined) {
+            const id = chosen as NodeId;
+            const branch = store
+              .getAncestors(id)
+              .find((node) => node.membership?.parentId === parentId);
+            if (
+              items.some((item) => item.id === (branch?.id ?? id)) &&
+              canNavigateTo(store, geometry, id, check)
+            )
+              return id;
+            trace(
+              'workspace',
+              `${strategy.name}.navigate returned unusable ${chosen}, using geometry`,
+            );
+          }
         } catch (err) {
           trace('workspace', `${strategy.name}.navigate threw, using geometry: ${err}`);
-          chosen = undefined;
-        }
-        if (chosen === null) return null;
-        if (chosen !== undefined) {
-          const id = chosen as NodeId;
-          const branch = store
-            .getAncestors(id)
-            .find((node) => node.membership?.parentId === parentId);
-          if (
-            items.some((item) => item.id === (branch?.id ?? id)) &&
-            canNavigateTo(store, geometry, id, check)
-          )
-            return id;
-          trace(
-            'workspace',
-            `${strategy.name}.navigate returned unusable ${chosen}, using geometry`,
-          );
         }
       }
       return directional(store, from, intent, geometry, check);
@@ -217,7 +214,7 @@ const consulting = new WeakSet<Store>();
  */
 export function resolveNavigation(input: ResolveInput): NodeId | null {
   const { store } = input;
-  const check = navigationCheck(input.geometry);
+  const check = navigationCheck(input.geometry, input.strategies);
   const policy = store.navigationPolicy;
   if (!policy || consulting.has(store)) return builtinResolve(input, check);
   let chosen: NodeId | null | undefined;

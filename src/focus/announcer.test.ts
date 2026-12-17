@@ -89,6 +89,135 @@ describe('bindAnnouncer', () => {
     ]);
   });
 
+  it('does not announce a position for a known collapsed arrival in an unregistered dock', async () => {
+    const store = row('source', ['editor']);
+    row('target', ['notes'], store);
+    store.setStrategy(id('target'), 'custom-dock');
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(id('target'), { title: 'Target' });
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: (id) =>
+        id === 'editor' ? { x: 0, y: 0, z: 0, w: 24, h: 100, collapsed: true } : null,
+      isPlaced: () => true,
+    });
+
+    store.focusNode(id('editor'));
+    store.moveNode(id('editor'), id('target'));
+
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual(['Editor moved to Target']);
+  });
+
+  it('counts a newly shown peer when the current layout supersedes its zero-width geometry', async () => {
+    const store = row('source', ['editor']);
+    row('target', ['notes'], store);
+    store.updateContainerConfig(id('target'), { fill: true });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(id('target'), { title: 'Target' });
+    store.hideNode(id('notes'));
+    const host = new ContainerHost(
+      store,
+      id('target'),
+      new Map([['strip', stripStrategy as never]]),
+    );
+    host.setViewport({ w: 400, h: 100 });
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: (id) => (id === 'notes' ? { x: 0, y: 0, z: 0, w: 0, h: 100 } : null),
+    });
+
+    store.focusNode(id('editor'));
+    store.transact(() => {
+      store.showNode(id('notes'));
+      store.moveNode(id('editor'), id('target'));
+    });
+
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual(['Editor moved to Target, position 2 of 2']);
+    host.destroy();
+  });
+
+  it('keeps a newly shown peer with explicitly collapsed geometry out of a custom dock total', async () => {
+    const store = row('source', ['editor']);
+    row('target', ['notes'], store);
+    store.setStrategy(id('target'), 'custom-dock');
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(id('target'), { title: 'Target' });
+    store.hideNode(id('notes'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: () => null,
+      isCollapsed: (id) => id === 'notes',
+    });
+
+    store.focusNode(id('editor'));
+    store.transact(() => {
+      store.showNode(id('notes'));
+      store.moveNode(id('editor'), id('target'));
+    });
+
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual(['Editor moved to Target, position 1 of 1']);
+  });
+
+  it.each([0, 1])('speaks only the final reorder at index %s', (index) => {
+    const store = row('z', ['editor', 'notes', 'search']);
+    store.setMeta(id('editor'), { title: 'Editor' });
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.focusNode(id('editor'));
+
+    store.transact(() => {
+      store.reorderInParent(id('editor'), 2);
+      store.reorderInParent(id('editor'), index);
+    });
+
+    expect(adapter.spoken).toEqual(index === 0 ? [] : ['Editor moved to position 2 of 3']);
+  });
+
+  it.each([false, true])(
+    'announces only moves made after the pane got focus, with later move %s',
+    async (later) => {
+      const store = row('source', ['editor', 'search']);
+      row('target', ['notes'], store);
+      row('other', [], store);
+      for (const [node, title] of [
+        ['search', 'Search'],
+        ['target', 'Target'],
+        ['other', 'Other'],
+      ]) {
+        store.setMeta(id(node!), { title });
+      }
+      const adapter = spyAdapter();
+      bindAnnouncer(store, adapter);
+      store.focusNode(id('editor'));
+
+      store.transact(() => {
+        store.moveNode(id('search'), id('target'));
+        store.focusNode(id('search'));
+        if (later) store.moveNodes([id('search')], id('other'));
+      });
+
+      await Promise.resolve();
+      expect(adapter.spoken).toEqual(later ? ['Search moved to Other, position 1 of 1'] : []);
+    },
+  );
+
+  it('keeps a prior reorder silent when focus entered the pane later in the transaction', () => {
+    const store = row('z', ['editor', 'other']);
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.focusNode(id('other'));
+
+    store.transact(() => {
+      store.reorderInParent(id('editor'), 1);
+      store.focusNode(id('editor'));
+    });
+
+    expect(adapter.spoken).toEqual([]);
+  });
+
   it('keeps reorders silent inside an ancestor whose measured extent is too small', () => {
     const s = row('z', ['a', 'b']);
     const adapter = spyAdapter();

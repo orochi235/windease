@@ -156,7 +156,7 @@ function raiseIn(
     c.store.events,
     { parentId, id, fromIndex, toIndex },
     order,
-    { raised: true },
+    { raised: true, focusedId: c.focusedId },
     () => {
       if (force) c.store.withLocksSuspended(preservePositions);
       else preservePositions();
