@@ -34,6 +34,9 @@ section below.
   latest committed props and leave imperative replacements alone.
 - React gestures honor interruptible commits and suppress nested layout
   transitions through the ancestor's final resize paint.
+- Floating panes preserve their measured size, position, and placement slot
+  through moves and wrapping. Float hooks keep state and placement together,
+  respect resize locks, and use the destination viewport.
 
 ## 3.0.0
 

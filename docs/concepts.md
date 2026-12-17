@@ -622,6 +622,10 @@ placement, sets the state, and calls `moveNode`. `dockNode` is the reverse —
 size if `preferredSize` still holds the one written, and `release` the child
 from the old parent's state.
 
+Supply `size` for an ordinary tab that has no usable fixed, preferred, or
+measured size. Use the stack body's dimensions to keep the same extent as a
+dragged tear.
+
 `sizeRecord` is reserved for float records with a finite `wrote` size and a
 `prior` size or `null`. A caller's existing value with another shape survives
 floating and docking. Windease uses the reserved `__windeaseFloatSizeRecord`
