@@ -9,6 +9,7 @@ import { watchStoreChanges } from './changes.js';
 import { coreOf } from './core.js';
 import { tapStoreEmissions } from './events.js';
 import { Store } from './store.js';
+import { askPolicy } from './transaction.js';
 import { runTrial, type TruthReader } from './trial.js';
 import { writeIdentity } from './write.js';
 
@@ -201,5 +202,19 @@ describe('a trial', () => {
     expect(outcome?.touched.has(C)).toBe(false);
     expect(outcome?.reader.getPlacement(C)).toMatchObject({ tag: 1 });
     expect(outcome?.reader.getParent(A)?.id).toBe(Z);
+  });
+
+  it('may run while a policy is asked, since it changes nothing', () => {
+    const store = build();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const answer = askPolicy(
+      store,
+      () => runTrial(store, () => store.moveNode(A, Z, 0)).ok,
+      () => false,
+    );
+    expect(answer).toBe(true);
+    expect(error).not.toHaveBeenCalled();
+    expect(store.getParentTruth(A)?.id).toBe(G);
+    error.mockRestore();
   });
 });

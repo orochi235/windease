@@ -50,16 +50,19 @@ const TAKE_BACK = Symbol('take back');
 /**
  * Run `fn` as one operation, read what it did, and take all of it back. No
  * listener, change handler, subscriber or microtask hears of it, so a trial
- * costs no relayout. A throw from `fn` is the operation being refused.
+ * costs no relayout. A throw from `fn` is the operation being refused. A
+ * policy may run a trial.
  */
 export function runTrial<T>(store: Store, fn: () => T): TrialOutcome<T> {
   const c = coreOf(store);
-  const { version, trial } = c;
+  const { version, trial, question } = c;
   const nextRank = c.ranks.next;
   // Inside an operation the trial runs on a savepoint, after the writes it keeps.
   const start = c.transaction ? c.journal.size : 0;
   let outcome: TrialOutcome<T> | undefined;
   c.trial = true;
+  // Its writes are taken back, so a policy being asked may run one.
+  c.question = null;
   try {
     mutate(c, () => {
       const result = fn();
@@ -78,6 +81,7 @@ export function runTrial<T>(store: Store, fn: () => T): TrialOutcome<T> {
     }
   } finally {
     c.trial = trial;
+    c.question = question;
     c.version = version;
   }
   return outcome!;

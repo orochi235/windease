@@ -62,10 +62,10 @@ type ReadonlyPolicyData<T> = T extends string | number | boolean | bigint | symb
     ? { readonly [Key in keyof T]: ReadonlyPolicyData<T[Key]> }
     : T;
 
-/** What a drop target's `acceptPolicy` is asked about: the child list
- *  `strategy.canAccept` would see for this drop, plus who is being dropped.
- *  A stack or split intent that wraps the onto-child shows no new child: the
- *  source is absent, and the onto-child stands for the group taking its slot. */
+/** What a drop target's `acceptPolicy` is asked about: the target's children
+ *  as the drop leaves them, the list `strategy.canAccept` sees, plus who is
+ *  being dropped. A stack or split drop that wraps the onto-child shows the new
+ *  wrapper in its slot, with its own id, hints, and placement. */
 export interface AcceptContext {
   readonly items: readonly ReadonlyPolicyData<AcceptItem>[];
   readonly options: Readonly<Record<string, unknown>>;

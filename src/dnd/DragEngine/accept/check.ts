@@ -50,11 +50,21 @@ export function checkAccept(
   if (!site) return false;
   const plan = planDrop(world, draggingId, drop, preparedTear ? { tear: preparedTear } : {});
   if (!plan) return false;
+  // A host's policy or strategy that throws is a fault to report, not a refusal.
+  let hostError: { readonly error: unknown } | undefined;
   const outcome = runTrial(world.store, () =>
     applyDrop(applyWorldOf(world), plan, {
-      admits: () => admitsOutcome(world, draggingId, drop, site),
+      admits: () => {
+        try {
+          return admitsOutcome(world, draggingId, drop, site);
+        } catch (error) {
+          hostError = { error };
+          throw error;
+        }
+      },
     }),
   );
+  if (hostError) throw hostError.error;
   if (!outcome.ok) {
     traceReject(world.rejectTraces, site.targetId, String(outcome.refusal));
     return false;
@@ -184,10 +194,6 @@ function admitsOutcome(
   const { store } = world;
   const { targetId, hoveredId } = site;
   const container = store.getNodeTruth(targetId)?.container;
-  if (!container) {
-    traceReject(world.rejectTraces, targetId, 'the drop dissolves its destination');
-    return false;
-  }
   const tear = drop.tear === true;
   const redirectedVerdict =
     hoveredId === targetId
@@ -222,6 +228,15 @@ function admitsOutcome(
             })
           );
         };
+  if (!container) {
+    // A tear or a cell drop names a place in the destination; an insert's survivor joins the parent it unsplit into.
+    if (tear || drop.intent?.kind === 'cell' || redirectedVerdict?.() === false) {
+      traceReject(world.rejectTraces, targetId, 'the drop dissolves its destination');
+      return false;
+    }
+    trace('dnd', `checkAccept ${targetId}: the drop dissolves its destination`);
+    return true;
+  }
   return admitsTarget(
     world,
     draggingId,

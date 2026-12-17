@@ -8,6 +8,7 @@ import { trace } from '../../trace.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
 import { forgetTargetRejections } from '../reject-trace.js';
 import { checkAccept } from './accept/check.js';
+import { AcceptVerdicts } from './accept/verdicts.js';
 import { commitDrop, createIdMaker, type GroupMakers } from './commit/drop.js';
 import { tearSizeReader } from './commit/tear.js';
 import { sameCandidate, traceHover, withHover } from './hover.js';
@@ -47,8 +48,12 @@ export class DragEngine {
   private readonly samples: SampleQueue;
   private readonly world: DropWorld;
   private readonly makers: GroupMakers;
-  /** What `drag.accepts` last answered for each target this drag. */
-  private readonly acceptVerdicts = new Map<NodeId, boolean>();
+  private readonly verdicts = new AcceptVerdicts(
+    () => coreOf(this.store).transaction !== null,
+    (id) => {
+      this.inFlight?.accepts(id);
+    },
+  );
   private autoScrolling = false;
   private lastSample: Point | null = null;
   private scrollTargetId: NodeId | undefined;
@@ -323,14 +328,8 @@ export class DragEngine {
     };
     this.inFlight = {
       ids: [sourceId],
-      accepts: (targetId) => {
-        // A collapse policy asks during layout, which a trial of this drag runs;
-        // inside an operation, reuse the last answer rather than recurse.
-        if (coreOf(this.store).transaction) return this.acceptVerdicts.get(targetId) ?? false;
-        const verdict = acceptsDuringDrag(targetId);
-        if (this.gesture === gesture) this.acceptVerdicts.set(targetId, verdict);
-        return verdict;
-      },
+      accepts: (targetId) =>
+        this.verdicts.answer(targetId, this.gesture === gesture, () => acceptsDuringDrag(targetId)),
     };
     const acceptsDuringDrag = (targetId: NodeId): boolean => {
       const current = this.gesture === gesture;
@@ -478,7 +477,7 @@ export class DragEngine {
   }
 
   private checkAccept(drop: DropCandidate): boolean {
-    return checkAccept(this.world, this.active?.draggingId, drop);
+    return this.verdicts.settle(() => checkAccept(this.world, this.active?.draggingId, drop));
   }
 
   private setHover(hover: NonNullable<DragState['hover']> | null, cursor: Point): void {
@@ -571,7 +570,7 @@ export class DragEngine {
 
   private clear(): void {
     this.samples.clear();
-    this.acceptVerdicts.clear();
+    this.verdicts.clear();
     this.world.rejectTraces.clear();
     this.wrapperIds.clear();
     this.refreshGeometry = false;
