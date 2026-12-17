@@ -153,6 +153,17 @@
    "at": "2026-12-16T06:09:39.444Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.40811390000000003,
+   "minutes": 2.3955166666666665,
+   "at": "2026-12-17T03:47:00.633Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -2285,6 +2296,107 @@
      13
     ]
    }
+  },
+  {
+   "id": "D95",
+   "claim": "A modal opened inside a closed shadow root during a drag covers the existing drag overlay",
+   "where": "src/react/dnd/DragProvider.tsx:232 (useOverlayMount)",
+   "severity": "medium",
+   "scenario": "During a drag inside a web component with a closed shadow root, call showModal() on a dialog in that root → the dialog and backdrop enter the top layer above the ghost, and the ghost is never raised. Document observation cannot cross the shadow boundary and watchDragShadows publishes only open roots.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "modal observation excludes closed drag roots",
+   "confidence": "sure",
+   "recurs": "D78",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "A popover opened during a drag can cover the drag ghost",
+   "where": "src/react/dnd/DragProvider.tsx:221 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "A board opens a native manual popover over a hovered drop target while a drag is already active → the new popover paints above the overlay host in top-layer order and hides the ghost over the target. Opening a popover does not change a dialog's open attribute or emit fullscreenchange, so neither of the existing raise triggers runs.",
+   "size": "function",
+   "cause": "raise triggers omit popover openings",
+   "confidence": "sure",
+   "recurs": "D78",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Hold handles inside a closed shadow root fail to suppress their own long-press context menu",
+   "where": "src/react/dnd/pointerDrag.ts:208 (trackPress)",
+   "severity": "medium",
+   "scenario": "Render a touchScroll=\"hold\" handle containing a link inside a closed shadow root and long-press it → the window listener sees the shadow host in the contextmenu path, so its ownership test fails and the native menu can interrupt the drag. The dragstart listener already listens inside the grip's root to handle the same retargeting.",
+   "size": "function",
+   "cause": "contextmenu suppression only listens outside the shadow root",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "Release-click suppression left by an earlier touch drag can swallow a later legacy mouse click",
+   "where": "src/react/dnd/pointerDrag.ts:135 (swallowNextClick)",
+   "severity": "low",
+   "scenario": "On a touch browser with a mouse or trackpad that exposes click as a MouseEvent without sourceCapabilities, finish a touch drag and promptly click a control within four pixels of the release point → the mouse press has a different pointer ID and leaves the touch guard armed. The mouse click has no pointer identity and is canceled as if it came from the touch drag.",
+   "size": "function",
+   "cause": "legacy click guard tracks intervening touches only",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "When the overlay falls back to mounting in the body, a native modal covers the drag ghost",
+   "where": "src/react/dnd/DragProvider.tsx:253 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "Use a browser that supports dialog.showModal() but lacks HTMLElement.showPopover(), and drag a card inside a modal dialog → the fallback portals the ghost to body outside the top layer, so the dialog and backdrop cover it for the whole gesture. The overlay's z-index cannot raise it above the modal.",
+   "size": "function",
+   "cause": "fallback always mounts in body",
+   "confidence": "sure",
+   "recurs": "D51",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2518,7 +2630,7 @@
   "lines": 1096
  },
  "lines": 856,
- "reviewAt": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+ "reviewAt": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
  "fixMoves": [
   {
    "run": 243,
@@ -2532,6 +2644,13 @@
    "after": 6,
    "from": "db9981f3294d57919f62c35bfcbab8f73e536701",
    "to": "6fa5a199258b075b710fe908fff1facd0a0f06c9",
+   "changed": true
+  },
+  {
+   "run": 270,
+   "after": 13,
+   "from": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+   "to": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
    "changed": true
   }
  ],
@@ -2566,6 +2685,24 @@
    "after": 6,
    "from": "db9981f3294d57919f62c35bfcbab8f73e536701",
    "to": "db9981f3294d57919f62c35bfcbab8f73e536701",
+   "changed": false
+  },
+  {
+   "id": "D72",
+   "run": null,
+   "verdict": "fixed",
+   "after": 14,
+   "from": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
+   "to": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
+   "changed": false
+  },
+  {
+   "id": "D73",
+   "run": null,
+   "verdict": "fixed",
+   "after": 14,
+   "from": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
+   "to": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
    "changed": false
   }
  ]
