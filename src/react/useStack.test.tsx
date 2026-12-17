@@ -1,13 +1,23 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { asNodeId, collapse, createNode, type NodeId, Store } from '../index.js';
+import {
+  asNodeId,
+  collapse,
+  createNode,
+  floatingStrategy,
+  type NodeId,
+  Store,
+  stackStrategy,
+} from '../index.js';
 import { useStack } from './dnd/useStack.js';
 import { type LayoutInfo, LayoutScope } from './LayoutContext.js';
 import { Provider } from './Provider.js';
+import { StrategyRegistryProvider } from './strategies.js';
 
 afterEach(cleanup);
 
 const id = (s: string) => asNodeId(s);
+const floatingStack = floatingStrategy(stackStrategy);
 
 function seeded(config: Record<string, unknown> = {}): Store {
   const s = new Store();
@@ -36,22 +46,26 @@ function mount(
   }
   render(
     <Provider store={store}>
-      {channels || layout ? (
-        <LayoutScope
-          value={{
-            containerId: id('s1'),
-            placements: new Map(),
-            unplaced: [],
-            settleMs: 0,
-            ...(channels ? { channels } : {}),
-            ...layout,
-          }}
-        >
+      <StrategyRegistryProvider
+        strategies={{ stack: stackStrategy as never, 'floating-stack': floatingStack as never }}
+      >
+        {channels || layout ? (
+          <LayoutScope
+            value={{
+              containerId: id('s1'),
+              placements: new Map(),
+              unplaced: [],
+              settleMs: 0,
+              ...(channels ? { channels } : {}),
+              ...layout,
+            }}
+          >
+            <Probe />
+          </LayoutScope>
+        ) : (
           <Probe />
-        </LayoutScope>
-      ) : (
-        <Probe />
-      )}
+        )}
+      </StrategyRegistryProvider>
     </Provider>,
   );
   return seen;
@@ -211,6 +225,29 @@ describe('useStack', () => {
       [id('b'), band],
     ]);
     expect(mount(seeded(), channels).current?.band).toEqual({ x: 0, y: 0, z: 0, w: 300, h: 24 });
+  });
+
+  it('finds the placed tab and its band when a floating pane comes first', () => {
+    const store = seeded({ inner: { activeId: 'b' } });
+    store.setStrategy(id('s1'), 'floating-stack');
+    store.patchPlacement(id('a'), { floating: true });
+    const state = mount(store, new Map([[id('b'), band]]), {
+      placements: new Map([
+        [id('a'), { x: 0, y: 24, z: 1, w: 120, h: 80 }],
+        [id('b'), { x: 0, y: 24, z: 0, w: 300, h: 80 }],
+      ]),
+    }).current;
+    expect(state?.activeId).toBe(id('b'));
+    expect(state?.band).toMatchObject({ w: 300, h: 24 });
+  });
+
+  it('reads the inner stack selection outside the layout scope', async () => {
+    const store = seeded({ inner: { activeId: 'b' } });
+    store.setStrategy(id('s1'), 'floating-stack');
+    const seen = mount(store);
+    expect(seen.current?.activeId).toBe(id('b'));
+    await act(async () => seen.current?.activate(id('a')));
+    expect(seen.current?.activeId).toBe(id('a'));
   });
 
   it('reports each tab its own bar under stacked tabs', () => {
