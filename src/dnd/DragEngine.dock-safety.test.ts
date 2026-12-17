@@ -96,7 +96,7 @@ describe('DragEngine — dock and controlled release', () => {
     expect(store.getPlacement(pane)).toEqual({});
   });
 
-  it('ends a controlled drop when an owner throws and still calls the other owner', () => {
+  it('ends a controlled drop without calling the source owner when the destination throws', () => {
     const { engine, store } = setup('insert');
     store.updateContainerConfig(stackId, { tear: undefined });
     const traces = captureTrace('dnd');
@@ -117,7 +117,7 @@ describe('DragEngine — dock and controlled release', () => {
       toOrder: [pane, first, second],
     };
     expect(destination).toHaveBeenCalledWith([pane, first, second], change);
-    expect(source).toHaveBeenCalledWith([], change);
+    expect(source).not.toHaveBeenCalled();
     expect(store.getParentTruth(pane)?.id).toBe(desktopId);
     expect(engine.state()).toBeNull();
     expect(traces.matching(/drop failed: owner rejected the update/)).toHaveLength(1);

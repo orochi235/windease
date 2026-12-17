@@ -1,5 +1,4 @@
 import { resolveLiveCollapse } from '../../../collapse.js';
-import { effectiveStack } from '../../../focus/strategy-visibility.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { LayoutStrategy, Size } from '../../../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
@@ -8,7 +7,7 @@ import { containerStateFor, type FloatInput, floatNode } from '../../../tear.js'
 import { trace } from '../../../trace.js';
 import { toLayoutDelta, toLocalPoint } from '../../../view.js';
 import { checkAccept } from '../accept/check.js';
-import { sourceFloatStrategy, tearStrategyFor } from '../tree.js';
+import { dropStackSelection, sourceFloatStrategy, tearStrategyFor } from '../tree.js';
 import type { DropTarget, DropWorld, Point } from '../types.js';
 
 /** Float the source in `targetId` with its top-left corner at the cursor. */
@@ -114,9 +113,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     if (stackId === undefined || !stack || !container) return undefined;
     const config = strategyOptions(container.config);
     const strategy = world.getStrategy?.(container.strategyId);
-    const fixed = effectiveStack(store, stack, config, strategy)?.options.tearSize as
-      | Partial<Size>
-      | undefined;
+    const fixed = dropStackSelection(world, stack)?.options.tearSize as Partial<Size> | undefined;
     if (typeof fixed?.w === 'number' && typeof fixed.h === 'number' && fixed.w > 0 && fixed.h > 0) {
       return { w: fixed.w, h: fixed.h };
     }
