@@ -11,6 +11,7 @@ import {
 } from '../index.js';
 import { readFloatSizeRecord } from '../layout/float-size-record.js';
 import { floatNode, floatWrapProjection } from '../tear.js';
+import { checkReparentPolicy } from './DragEngine/accept/check.js';
 import { DragEngine } from './DragEngine/index.js';
 
 const bounds = { x: 0, y: 0, z: 0, w: 200, h: 200 };
@@ -574,4 +575,138 @@ describe('float wrapper admission', () => {
     expect(engine.state()?.hover?.accepted).toBe(true);
     expect(engine.collapseDrag()?.accepts(zone)).toBe(true);
   });
+});
+
+it('releases after a subscriber registers an unrelated target at the same sample point', () => {
+  const store = setup();
+  const engine = new DragEngine(store);
+  engine.addDropTarget(zone, { bounds: () => bounds });
+  let registered = false;
+  engine.subscribe((state) => {
+    if (registered || !state?.hover?.accepted) return;
+    registered = true;
+    engine.addDropTarget(other, { bounds: () => ({ ...bounds, x: 400 }) });
+  });
+  engine.tryBegin(pane);
+  engine.drop({ x: 50, y: 50 });
+  expect(registered).toBe(true);
+  expect(store.getParentTruth(pane)?.id).toBe(zone);
+});
+
+it('does not cancel a replacement drag on a queued removal of its predecessor', () => {
+  const store = setup();
+  const engine = new DragEngine(store);
+  engine.addDropTarget(zone, { bounds: () => bounds });
+  let began = false;
+  store.events.on('transaction.begin', ({ label }) => {
+    if (label === 'replace pane') began = engine.tryBegin(pane);
+  });
+  store.transact(() => {
+    store.unregisterNode(pane);
+    store.registerNode(createNode({ id: pane, parentId: other }));
+    store.showNode(pane);
+  }, 'replace pane');
+  expect(began).toBe(true);
+  expect(engine.state()?.draggingId).toBe(pane);
+  engine.drop({ x: 50, y: 50 });
+  expect(store.getParentTruth(pane)?.id).toBe(zone);
+});
+
+it('reserves a different wrapper when the ID callback starts another drag', () => {
+  const store = setup();
+  const first = asNodeId('first-stack');
+  const second = asNodeId('second-stack');
+  const makeStackId = vi.fn(() => second);
+  const engine = new DragEngine(store, { makeStackId });
+  makeStackId.mockImplementationOnce(() => {
+    engine.cancel();
+    engine.tryBegin(pane);
+    return first;
+  });
+  engine.addDropTarget(zone, {
+    bounds: () => bounds,
+    getDropIntent: () => ({ kind: 'stack', ontoId: onto }),
+  });
+  engine.tryBegin(pane);
+  engine.drop({ x: 50, y: 50 });
+  expect(engine.state()?.draggingId).toBe(pane);
+  engine.drop({ x: 50, y: 50 });
+  expect(makeStackId).toHaveBeenCalledTimes(2);
+  expect(store.getParentTruth(pane)?.id).toBe(second);
+  expect(store.getNodeTruth(first)).toBeUndefined();
+});
+
+it('rolls back Store writes made by a throwing controlled insert callback', () => {
+  const store = setup();
+  const engine = new DragEngine(store);
+  const commit = vi.fn(() => {
+    store.patchPlacement(pane, { marker: 1 });
+    store.patchPlacement(onto, { marker: 2 });
+    throw new Error('host refused');
+  });
+  engine.registerOrderControl(zone, commit);
+  engine.addDropTarget(zone, { bounds: () => bounds });
+  engine.tryBegin(pane);
+  engine.drop({ x: 50, y: 50 });
+  expect(commit).toHaveBeenCalledOnce();
+  expect(store.getPlacement(pane)).not.toHaveProperty('marker');
+  expect(store.getPlacement(onto)).not.toHaveProperty('marker');
+});
+
+it('lets a redirected surface override the strategy while isolating nested options', () => {
+  const store = setup();
+  const nested = asNodeId('nested');
+  const ranking = ['z', 'a'];
+  store.registerNode(
+    createNode({ id: nested, parentId: zone, container: { strategyId: 'nested', config: {} } }),
+  );
+  store.moveNode(onto, nested);
+  store.showNode(nested);
+  store.updateContainerConfig(zone, { metadata: { ranking } });
+  const engine = new DragEngine(store, {
+    getStrategy: (name) =>
+      name === 'nested'
+        ? ({
+            name,
+            canAccept: () => false,
+            layout: () => ({ placements: new Map(), affordances: [] }),
+          } as never)
+        : undefined,
+  });
+  engine.addDropTarget(zone, {
+    bounds: () => bounds,
+    getDropIntent: () => ({ kind: 'stack', ontoId: onto }),
+    acceptPolicy: ({ options }) => {
+      const { ranking: ordered } = options.metadata as { ranking: string[] };
+      ordered.sort();
+      return true;
+    },
+  });
+  engine.tryBegin(pane);
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.state()?.hover?.accepted).toBe(true);
+  expect(ranking).toEqual(['z', 'a']);
+  engine.cancel();
+});
+
+it('checks the same released cell for a keyboard reorder and a pointer insert', () => {
+  const store = setup('grid');
+  store.moveNode(pane, zone);
+  store.patchPlacement(pane, { cell: { col: 0, row: 0 } });
+  const getStrategy = () =>
+    ({
+      name: 'fixed cell',
+      canAccept: (items: readonly { id: string; placement?: { cell?: unknown } }[]) =>
+        items.find(({ id }) => id === pane)?.placement?.cell !== undefined,
+      layout: () => ({ placements: new Map(), affordances: [] }),
+    }) as never;
+  const engine = new DragEngine(store, { getStrategy });
+  expect(
+    checkReparentPolicy({ store, getStrategy, naturalSizeOf: undefined }, pane, zone, 0, undefined),
+  ).toBe(false);
+  engine.addDropTarget(zone, { bounds: () => bounds, getInsertionIndex: () => 0 });
+  engine.tryBegin(pane);
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.state()?.hover?.accepted).toBe(false);
+  engine.cancel();
 });

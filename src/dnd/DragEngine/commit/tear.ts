@@ -22,14 +22,13 @@ export function dropTear(
     if (!live() || world.dropTargets.get(targetId)?.getDropIntent?.(cursor)?.kind === 'reject') {
       return;
     }
-    if (!checkAccept(world, draggingId, { targetId, tear: true, cursor }) || !live()) return;
     const strategy = tearStrategyFor(world, draggingId, targetId);
     const input = tearInputAt(world, draggingId, targetId, cursor);
     if (!strategy || !input) {
       trace('dnd', `drop failed: tear into ${targetId} lost its strategy or bounds`);
       return;
     }
-    if (!live()) return;
+    if (!checkAccept(world, draggingId, { targetId, tear: true, cursor }, input) || !live()) return;
     const { at } = input;
     floatNode(world.store, strategy, draggingId, targetId, input);
     trace('dnd', `drop: tear ${draggingId} → ${targetId} at (${at.x}, ${at.y})`);

@@ -133,6 +133,8 @@ export interface DropTarget {
     bounds(): Rect | null;
     /** Return false when the scroller cannot move any farther. */
     by(dx: number, dy: number): boolean | void;
+    /** Discard subpixel travel when the pointer leaves this scroller’s edge. */
+    reset?(): void;
     options?: EdgeScrollOptions | undefined;
   };
 }

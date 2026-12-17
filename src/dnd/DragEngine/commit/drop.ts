@@ -132,13 +132,16 @@ export function commitDrop(
   try {
     if (controlled(initialSource)) {
       if (initialDock) return;
-      commitControlled(
-        store,
-        lookupControl,
-        draggingId,
-        target,
-        orderIndexFor(world, draggingId, target, hover.asked),
-      );
+      store.transact(() => {
+        if (!admit() || dockingFromFor(world, draggingId, target)) return;
+        commitControlled(
+          store,
+          lookupControl,
+          draggingId,
+          target,
+          orderIndexFor(world, draggingId, target, hover.asked),
+        );
+      }, 'controlledDrop');
       return;
     }
     if (!admit()) return;

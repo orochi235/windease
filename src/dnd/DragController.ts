@@ -74,7 +74,18 @@ function rectOf(el: Element): { x: number; y: number; z: number; w: number; h: n
   return { x: r.left, y: r.top, z: 0, w: r.right - r.left, h: r.bottom - r.top };
 }
 
+function documentViewport(document: Document | undefined) {
+  const view = document?.defaultView;
+  const root = document?.compatMode === 'BackCompat' ? document.body : document?.documentElement;
+  const w = root?.clientWidth || view?.innerWidth;
+  const h = root?.clientHeight || view?.innerHeight;
+  return w && h ? { x: 0, y: 0, z: 0, w, h } : undefined;
+}
+
 function clientViewport(el: Element) {
+  const document = el.ownerDocument;
+  const page = document?.scrollingElement === el ? documentViewport(document) : undefined;
+  if (page) return page;
   const rect = rectOf(el);
   const scale = elementScale(el);
   const w = el.clientWidth * Math.abs(scale.x);
@@ -142,12 +153,18 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
     clip('y', viewport);
   };
   const view = el.ownerDocument?.defaultView;
+  const page = documentViewport(el.ownerDocument);
+  if (page) {
+    clip('x', page);
+    clip('y', page);
+  }
   if (scrollEl && (scrollEl === el || (!view && containsElement(scrollEl, el))))
     clipViewport(scrollEl);
   let position = view?.getComputedStyle(el).position;
   for (let parent = composedParent(el); view && parent; parent = composedParent(parent)) {
     const style = view.getComputedStyle(parent);
-    if (style.display === 'contents' || style.display === 'none') continue;
+    if (style.display === 'none' || style.contentVisibility === 'hidden') return null;
+    if (style.display === 'contents') continue;
     // A positioned pane can escape overflow clips below its containing block.
     if (
       (position === 'fixed' || position === 'absolute') &&
@@ -169,8 +186,7 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
       continue;
     const paint =
       /\b(?:paint|strict|content)\b/.test(style.contain ?? '') ||
-      style.contentVisibility === 'auto' ||
-      style.contentVisibility === 'hidden';
+      style.contentVisibility === 'auto';
     const x = overflowOf(style, 'x');
     const y = overflowOf(style, 'y');
     if (x === 'visible' && y === 'visible' && !paint) continue;
@@ -219,8 +235,10 @@ function scrollAxis(element: Element, axis: 'x' | 'y', delta: number, held: numb
     : axis === 'x' && writing.endsWith('-rl');
   const reversedFlex = flex && style?.flexDirection === (inline ? 'row-reverse' : 'column-reverse');
   const reversed = reversedWriting !== reversedFlex;
-  const room = amount < 0 ? before > (reversed ? -length : 0) : before < (reversed ? 0 : length);
-  return { pending: room ? amount : 0, continues: room };
+  const end = amount < 0 ? (reversed ? -length : 0) : reversed ? 0 : length;
+  // A snap point can refuse even a request all the way to the geometric limit.
+  const pending = amount < 0 ? before > end && next > end : before < end && next < end;
+  return { pending: pending ? amount : 0, continues: pending };
 }
 
 const rafScheduler: FrameScheduler = {
@@ -280,6 +298,7 @@ export class DragController {
   private unbindEscape: (() => void) | null = null;
   private unbindRelease: (() => void) | null = null;
   private unbindScroll: (() => void) | null = null;
+  private pruneShadowScroll: (() => void) | null = null;
   private watchShadowScroll: ((element: Element) => void) | null = null;
   /** The pointer that began the drag, when the host said which. The safety
    *  net ignores every other pointer's release. */
@@ -409,8 +428,15 @@ export class DragController {
         if (!el || el.isConnected === false || (document && el.ownerDocument !== document))
           return null;
         this.watchShadowScroll?.(el);
-        const visibility = el.ownerDocument?.defaultView?.getComputedStyle?.(el)?.visibility;
-        return visibility === 'hidden' || visibility === 'collapse' ? null : el;
+        const style = el.ownerDocument?.defaultView?.getComputedStyle?.(el);
+        if (
+          style?.visibility === 'hidden' ||
+          style?.visibility === 'collapse' ||
+          style?.display === 'none' ||
+          el.getClientRects?.().length === 0
+        )
+          return null;
+        return el;
       },
       scrollElement: () => {
         const scroll = options?.scrollEl;
@@ -501,6 +527,7 @@ export class DragController {
           heldY = y.pending;
           return x.continues || y.continues;
         },
+        reset: () => registration.clearScroll(),
         get options() {
           return scrollingLayer()?.layer.edgeScroll;
         },
@@ -515,6 +542,7 @@ export class DragController {
       registration.clearScroll();
       for (const remaining of layers) remaining.clearScroll(registration);
       if (layers.length === 0) this.elements.delete(id);
+      this.pruneShadowScroll?.();
       off();
       this.reflectHover(this.engine.state());
     };
@@ -662,23 +690,28 @@ export class DragController {
         : this.targetWindow;
     const refresh = () => this.engine.refreshHoverGeometry();
     const roots = new Set<ShadowRoot>();
+    const prune = () => {
+      for (const root of roots) {
+        if (root.host.isConnected !== false) continue;
+        root.removeEventListener('scroll', refresh, true);
+        roots.delete(root);
+      }
+    };
+    this.pruneShadowScroll = prune;
     this.watchShadowScroll = (element) => {
+      prune();
       for (let node: Element | null = element; node; node = composedParent(node)) {
         const root = node.getRootNode?.();
         if (!root || !('host' in root)) continue;
         const shadow = root as ShadowRoot;
         if (roots.has(shadow) || !shadow.addEventListener) continue;
-        for (const previous of roots) {
-          if (previous.host.isConnected) continue;
-          previous.removeEventListener('scroll', refresh, true);
-          roots.delete(previous);
-        }
         roots.add(shadow);
         shadow.addEventListener('scroll', refresh, true);
       }
     };
     view?.addEventListener('scroll', refresh, true);
     this.unbindScroll = () => {
+      this.pruneShadowScroll = null;
       view?.removeEventListener('scroll', refresh, true);
       for (const root of roots) root.removeEventListener('scroll', refresh, true);
     };

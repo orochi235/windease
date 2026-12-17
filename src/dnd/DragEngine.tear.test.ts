@@ -197,7 +197,7 @@ describe('DragEngine — tear: float', () => {
     const { e, s } = setup({ root: 'desktop' });
     let reads = 0;
     const contentPoint = vi.fn(() => {
-      if (++reads === 4) throw new Error('view detached during tear commit');
+      if (++reads === 3) throw new Error('view detached during tear commit');
       return { x: 400, y: 120 };
     });
     e.addDropTarget(ROOT, { bounds: () => ROOT_BOX, contentPoint });
@@ -205,9 +205,28 @@ describe('DragEngine — tear: float', () => {
 
     expect(() => e.drop({ x: 500, y: 200 })).not.toThrow();
 
-    expect(contentPoint).toHaveBeenCalledTimes(4);
+    expect(contentPoint).toHaveBeenCalledTimes(3);
     expect(s.getParentTruth(id('a'))?.id).toBe(STACK);
     expect(e.state()).toBeNull();
+  });
+
+  it('commits the tear coordinate the last acceptance policy inspected', () => {
+    const { e, s } = setup({ root: 'desktop' });
+    let offset = 0;
+    let acceptedX: unknown;
+    e.addDropTarget(ROOT, {
+      bounds: () => ROOT_BOX,
+      contentPoint: () => ({ x: 250 + offset, y: 120 }),
+      acceptPolicy: ({ items }) => {
+        acceptedX = items.find(({ id: pane }) => pane === id('a'))?.placement?.x;
+        offset += 20;
+        return true;
+      },
+    });
+    e.tryBegin(id('a'));
+    e.drop({ x: 500, y: 200 });
+    expect(typeof acceptedX).toBe('number');
+    expect(s.getPlacement(id('a')).x).toBe(acceptedX);
   });
 
   it('commits the cursor evaluated for the tear even when a subscriber snaps the ghost', () => {
