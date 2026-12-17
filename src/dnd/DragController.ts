@@ -426,6 +426,11 @@ export class DragController {
     return this.engine.subscribe(fn);
   }
 
+  /** @internal Resample an active drop offer after its element changes. */
+  refreshHoverGeometry(): void {
+    this.engine.refreshHoverGeometry();
+  }
+
   /** Resolve the live layered policy for a destination, including keyboard moves. */
   acceptPolicyFor(id: NodeId): AcceptPolicy | undefined {
     return this.engine.acceptPolicyFor(id);

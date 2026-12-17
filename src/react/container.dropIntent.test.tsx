@@ -519,7 +519,10 @@ describe('<Container> drop intent', () => {
     // `c` is drawn beside the source, while `b` stays visible.
     container.querySelector('[data-node="b"]')?.remove();
 
-    await hover(controller, container, { x: 150, y: 5 });
+    await hover(controller, container, { x: 150, y: 5 }, asNodeId('a'), {
+      a: { x: 0, y: 0, z: 0, w: 100, h: 100 },
+      c: { x: 100, y: 0, z: 0, w: 100, h: 100 },
+    });
 
     // Before `c` is after `b`; after `c` is the end.
     expect(seams.at(-1)).toEqual([1, 2]);

@@ -1,9 +1,9 @@
 import { readDropConfig } from '../../container-config.js';
 import { projectDeparture } from '../../drop-departure.js';
-import { effectiveStack, usesStackStrategy } from '../../focus/strategy-visibility.js';
+import { effectiveStack, focusHost, usesStackStrategy } from '../../focus/strategy-visibility.js';
 import { nodeToLayoutItem } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
-import type { NodeId } from '../../node.js';
+import type { Node, NodeId } from '../../node.js';
 import { placeRespectingPins } from '../../pinning.js';
 import { STACK_STRATEGY_ID, type Store } from '../../store/index.js';
 import { floatAncestor } from '../../tear.js';
@@ -38,6 +38,18 @@ export function isWithin(world: Pick<DropWorld, 'store'>, id: NodeId, ancestor: 
   return false;
 }
 
+export function dropStackSelection(
+  { store, getStrategy }: Pick<DropWorld, 'store' | 'getStrategy'>,
+  stack: Node,
+) {
+  const { container } = stack;
+  if (!container) return undefined;
+  const { strategyId, config } = container;
+  const strategy =
+    focusHost(store, stack.id)?.registry.get(strategyId) ?? getStrategy?.(strategyId);
+  return effectiveStack(store, stack, config, strategy);
+}
+
 /**
  * `targetId`'s strategy when dropping `draggingId` there is a tear: the
  * source sits in a stack whose config sets `tear: 'float'`, and `targetId`
@@ -53,7 +65,7 @@ export function tearStrategyFor(
   const stackId = store.getNodeTruth(draggingId)?.membership?.parentId;
   if (stackId === undefined || stackId === targetId) return undefined;
   const stack = store.getNodeTruth(stackId);
-  if (!stack || effectiveStack(store, stack)?.options.tear !== 'float') return undefined;
+  if (!stack || dropStackSelection(world, stack)?.options.tear !== 'float') return undefined;
   if (floatAncestor(store, getStrategy, stackId) !== targetId) return undefined;
   const strategyId = store.getNodeTruth(targetId)?.container?.strategyId;
   return strategyId === undefined ? undefined : getStrategy(strategyId);
@@ -73,7 +85,7 @@ export function dockingFromFor(
       : undefined;
   }
   const stack = world.store.getNodeTruth(targetId);
-  return stack && effectiveStack(world.store, stack)?.options.tear === 'float'
+  return stack && dropStackSelection(world, stack)?.options.tear === 'float'
     ? sourceFloatStrategy(world, draggingId, targetId)
     : undefined;
 }

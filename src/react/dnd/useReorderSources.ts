@@ -42,15 +42,15 @@ const EDITING_HOST =
   '[contenteditable=""], [contenteditable="true" i], [contenteditable="false" i], [contenteditable="plaintext-only" i]';
 
 function isEditable(target: Element, wrapper: Element): boolean {
-  if (within(target, EDITOR, wrapper)) return true;
-  const host = target.closest(EDITING_HOST);
-  return host !== null && host.getAttribute('contenteditable')?.toLowerCase() !== 'false';
-}
-
-/** Whether `target`'s nearest element matching `selector` sits inside `wrapper`. */
-function within(target: Element, selector: string, wrapper: Element): boolean {
-  const hit = target.closest(selector);
-  return hit !== null && wrapper.contains(hit);
+  const path = insideGrip(target, wrapper);
+  if (!path) return false;
+  if (wrapper.matches(EDITOR) || path.some((element) => element.matches(EDITOR))) return true;
+  for (let element: Element | null = target; element; element = composedParent(element)) {
+    if (element.matches(EDITING_HOST)) {
+      return element.getAttribute('contenteditable')?.toLowerCase() !== 'false';
+    }
+  }
+  return false;
 }
 
 function ownHandle(target: Element, wrapper: Element): boolean {
@@ -156,7 +156,12 @@ function bindHandlePolicy(
     const handles = [...source.querySelectorAll('[data-windease-handle]')];
     if (source.matches('[data-windease-handle]')) handles.unshift(source);
     for (const handle of handles) {
-      if (handle.closest('[data-windease-reorder]') !== source || !ownHandle(handle, source))
+      const explicit = handle.closest('[data-windease-drag-handle]');
+      if (
+        handle.closest('[data-windease-reorder]') !== source ||
+        (explicit && source.contains(explicit)) ||
+        !ownHandle(handle, source)
+      )
         continue;
       next.add(handle);
       if (marked.has(handle)) continue;
@@ -176,7 +181,12 @@ function bindHandlePolicy(
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ['data-windease-handle', 'data-windease-reorder', 'data-node'],
+    attributeFilter: [
+      'data-windease-handle',
+      'data-windease-reorder',
+      'data-windease-drag-handle',
+      'data-node',
+    ],
   });
   const releaseHold = policy === 'hold' ? retainGripTouchGuard(source) : undefined;
   return () => {
@@ -276,6 +286,8 @@ export function useReorderSources(
         }
         return;
       }
+      const lifecycle = store.getNodeTruth(childId)?.lifecycle;
+      if (!lifecycle) return;
       trace('dnd', `pointerDown on reorder child ${childId} at (${e.clientX},${e.clientY})`);
       press.current?.dispose();
       press.current = trackPress(
@@ -291,7 +303,8 @@ export function useReorderSources(
               grip.isConnected &&
               isReorderGrip(target, grip, mode) &&
               canReorder(childId) &&
-              child?.lifecycle.state === 'visible' &&
+              child?.lifecycle === lifecycle &&
+              lifecycle.state === 'visible' &&
               child.membership?.parentId === parentId
             );
           },
@@ -330,9 +343,9 @@ export function useReorderSources(
             },
             'data-windease-reorder': mode === true ? 'true' : 'handle',
             ...(claimsTouch && bindSource ? { ref: bindSource } : {}),
-            ...(touchScroll
+            ...(touchScroll === true || (touchScroll === 'hold' && claimsTouch)
               ? { 'data-windease-touch-scroll': touchScroll === true ? 'true' : 'hold' }
-              : mode === true && claimsTouch
+              : !touchScroll && mode === true && claimsTouch
                 ? { style: CLAIM_TOUCH }
                 : {}),
           }

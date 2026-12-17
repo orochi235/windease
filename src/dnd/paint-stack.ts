@@ -18,14 +18,17 @@ export function topmostAt(
   elementOf: (id: NodeId) => Element | null,
 ): NodeId | undefined {
   const owners = new Map<Element, NodeId>();
-  const shadows = new Set<ShadowRoot>();
+  const shadows = new Map<Element, ShadowRoot>();
   for (const id of ids) {
     const element = elementOf(id);
     if (!element) continue;
     owners.set(element, id);
     for (let parent: Element | null = element; parent; parent = composedParent(parent)) {
       const root = parent.getRootNode?.();
-      if (root && 'host' in root) shadows.add(root as ShadowRoot);
+      if (root && 'host' in root) {
+        const shadow = root as ShadowRoot;
+        shadows.set(shadow.host, shadow);
+      }
     }
   }
   const first = owners.keys().next().value;
@@ -42,8 +45,8 @@ export function topmostAt(
     visited.add(scope);
     for (const hit of scope.elementsFromPoint?.(x, y) ?? []) {
       if ('host' in scope && !withinShadow(hit, scope.host)) continue;
-      const shadow = hit.shadowRoot;
-      if (shadow && shadows.has(shadow)) {
+      const shadow = shadows.get(hit);
+      if (shadow) {
         const inner = match(shadow);
         if (inner !== undefined) return inner;
       }

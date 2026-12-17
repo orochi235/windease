@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { effectiveStack, noteHeadlessStrategy } from '../../focus/strategy-visibility.js';
 import { accessibleName, type NodeId, type Rect } from '../../index.js';
 import { stackStrategy } from '../../layout/stack.js';
 import { projectLayoutChildren } from '../../layout-node-adapter.js';
@@ -6,6 +7,7 @@ import { strategyOptions } from '../../same-config.js';
 import { useChildren } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
+import { useOptionalStrategyRegistry } from '../strategies.js';
 
 /** One tab in a {@link StackModel}: the child it selects and the label to
  *  show for it. */
@@ -43,6 +45,13 @@ export interface StackModel {
 export function useStack(containerId: NodeId): StackModel {
   const store = useStore();
   const children = useChildren(containerId);
+  const registry = useOptionalStrategyRegistry();
+  const selection = () => {
+    const node = store.getNode(containerId);
+    if (!node?.container) return undefined;
+    const { config, strategyId } = node.container;
+    return effectiveStack(store, node, config, registry?.get(strategyId));
+  };
 
   const layout = useLayoutContext();
   const scoped = layout.containerId === containerId ? layout : undefined;
@@ -61,24 +70,31 @@ export function useStack(containerId: NodeId): StackModel {
         }),
     [children, store, channels],
   );
+  const stack = selection();
+  const members = stack && new Set(children.filter(stack.includes).map(({ id }) => id));
+  const bodyTabs = members ? tabs.filter(({ id }) => members.has(id)) : tabs;
   const band =
     (previewSourceId === undefined ? undefined : rectOf(channels?.get(previewSourceId), 'band')) ??
-    (tabs[0] && rectOf(channels?.get(tabs[0].id), 'band'));
+    bodyTabs.map(({ id }) => rectOf(channels?.get(id), 'band')).find((rect) => rect !== undefined);
 
-  // A preview can reorder the fallback tab without changing the store's
-  // order. In the stack's layout scope, the single placed tab is the body.
+  // A preview can reorder the fallback tab without changing the store's order.
   const placedTab =
-    tabs.find((tab) => tab.id !== previewSourceId && placements?.has(tab.id)) ??
-    tabs.find((tab) => placements?.has(tab.id));
+    bodyTabs.find((tab) => tab.id !== previewSourceId && placements?.has(tab.id)) ??
+    bodyTabs.find((tab) => placements?.has(tab.id));
   const showingIncoming = previewSourceId !== undefined && placements?.has(previewSourceId);
   const readFallback = () => {
     if (placedTab || showingIncoming) return undefined;
+    const stack = selection();
     const config = store.getNode(containerId)?.container?.config;
-    const { items } = projectLayoutChildren(store, store.getChildren(containerId));
+    const children = store.getChildren(containerId);
+    const { items } = projectLayoutChildren(
+      store,
+      stack ? children.filter(stack.includes) : children,
+    );
     const shown = stackStrategy.shownChildren?.({
       items,
       state: undefined,
-      options: strategyOptions(config),
+      options: stack?.options ?? strategyOptions(config),
     });
     return shown?.[0] as NodeId | undefined;
   };
@@ -91,11 +107,13 @@ export function useStack(containerId: NodeId): StackModel {
 
   const activate = useCallback(
     (id: NodeId) => {
-      const view = store.getContainerViewTruth(containerId);
-      if (!view?.childOrder.includes(id)) return;
+      const node = store.getNodeTruth(containerId);
+      if (!node?.container?.childOrder.includes(id)) return;
+      const strategy = registry?.get(node.container.strategyId);
+      if (strategy) noteHeadlessStrategy(store, node, strategy);
       store.setActiveChild(containerId, id);
     },
-    [store, containerId],
+    [store, containerId, registry],
   );
 
   return band ? { tabs, activeId, activate, band } : { tabs, activeId, activate };

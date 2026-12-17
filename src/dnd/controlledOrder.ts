@@ -140,11 +140,10 @@ export function commitControlled(
     );
     if (fromParentId !== toParentId) change.toOrder = [...destinationOrder];
   }
-  try {
+  store.transact(() => {
     if (destinationOrder) toCommit?.(destinationOrder, change);
-  } finally {
     if (sourceOrder) fromCommit?.(sourceOrder, change);
-  }
+  }, 'controlledDrop');
   trace(
     'dnd',
     `drop: ${movedId} → ${toParentId}@${insertIndex ?? 'append'} (controlled; store not written)`,

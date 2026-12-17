@@ -75,7 +75,7 @@ const headless = new WeakMap<
     {
       strategy: AnyStrategy;
       isCurrent: () => boolean;
-      viewport: Size;
+      viewport: Size | undefined;
     }
   >
 >();
@@ -84,7 +84,7 @@ export function noteHeadlessStrategy(
   store: Store,
   parent: Node,
   strategy: AnyStrategy,
-  viewport: Size,
+  viewport?: Size,
 ): void {
   let containers = headless.get(store);
   if (!containers) {
@@ -93,7 +93,7 @@ export function noteHeadlessStrategy(
   }
   const previous = containers.get(parent.lifecycle);
   if (previous?.strategy === strategy && previous.isCurrent()) {
-    if (previous.viewport.w !== viewport.w || previous.viewport.h !== viewport.h) {
+    if (viewport && (previous.viewport?.w !== viewport.w || previous.viewport?.h !== viewport.h)) {
       previous.viewport = { ...viewport };
     }
     return;
@@ -101,7 +101,7 @@ export function noteHeadlessStrategy(
   containers.set(parent.lifecycle, {
     strategy,
     isCurrent: captureContainerStrategy(store, parent.id),
-    viewport: { ...viewport },
+    viewport: viewport && { ...viewport },
   });
 }
 
