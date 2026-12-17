@@ -53,12 +53,19 @@ function isEditable(target: Element, wrapper: Element): boolean {
   return false;
 }
 
+function closestComposed(target: Element, selector: string): Element | null {
+  for (let node: Element | null = target; node; node = composedParent(node)) {
+    if (node.matches(selector)) return node;
+  }
+  return null;
+}
+
 function ownHandle(target: Element, wrapper: Element): boolean {
-  const handle = target.closest('[data-windease-handle]');
+  const handle = closestComposed(target, '[data-windease-handle]');
   return (
     handle !== null &&
-    wrapper.contains(handle) &&
-    handle.closest('[data-node]') === wrapper.closest('[data-node]')
+    (handle === wrapper || insideGrip(handle, wrapper) !== null) &&
+    closestComposed(handle, '[data-node]') === closestComposed(wrapper, '[data-node]')
   );
 }
 
@@ -152,15 +159,36 @@ function bindHandlePolicy(
     releaseDisplay();
     marked.delete(handle);
   };
+  const view = source.ownerDocument.defaultView;
+  const watchOptions = {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: [
+      'data-windease-handle',
+      'data-windease-reorder',
+      'data-windease-drag-handle',
+      'data-node',
+    ],
+  };
+  let watched = new Set<Element | ShadowRoot>();
   const update = () => {
     const next = new Set<Element>();
-    const handles = [...source.querySelectorAll('[data-windease-handle]')];
-    if (source.matches('[data-windease-handle]')) handles.unshift(source);
-    for (const handle of handles) {
-      const explicit = handle.closest('[data-windease-drag-handle]');
+    const roots = new Set<Element | ShadowRoot>([source]);
+    const elements = [source];
+    for (const root of roots) {
+      if ('shadowRoot' in root && root.shadowRoot) roots.add(root.shadowRoot);
+      for (const element of root.querySelectorAll('*')) {
+        elements.push(element);
+        if (element.shadowRoot) roots.add(element.shadowRoot);
+      }
+    }
+    for (const handle of elements) {
+      if (!handle.matches('[data-windease-handle]')) continue;
+      const explicit = closestComposed(handle, '[data-windease-drag-handle]');
       if (
-        handle.closest('[data-windease-reorder]') !== source ||
-        (explicit && source.contains(explicit)) ||
+        closestComposed(handle, '[data-windease-reorder]') !== source ||
+        (explicit && (explicit === source || insideGrip(explicit, source))) ||
         !ownHandle(handle, source)
       )
         continue;
@@ -173,22 +201,14 @@ function bindHandlePolicy(
     for (const [handle, releaseDisplay] of marked) {
       if (!next.has(handle)) unmark(handle, releaseDisplay);
     }
+    if (roots.size !== watched.size || [...roots].some((root) => !watched.has(root))) {
+      observer?.disconnect();
+      for (const root of roots) observer?.observe(root, watchOptions);
+      watched = roots;
+    }
   };
+  const observer = view?.MutationObserver && new view.MutationObserver(update);
   update();
-  const view = source.ownerDocument.defaultView;
-  const observerClass = view?.MutationObserver;
-  const observer = observerClass && new observerClass(update);
-  observer?.observe(source, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeFilter: [
-      'data-windease-handle',
-      'data-windease-reorder',
-      'data-windease-drag-handle',
-      'data-node',
-    ],
-  });
   const releaseHold = policy === 'hold' ? retainGripTouchGuard(source) : undefined;
   return () => {
     observer?.disconnect();
@@ -276,7 +296,7 @@ export function useReorderSources(
           !touchScroll &&
           mode === 'handle' &&
           target &&
-          target.closest('[data-windease-reorder]') === grip &&
+          closestComposed(target, '[data-windease-reorder]') === grip &&
           isEditable(target, grip) &&
           ownHandle(target, grip)
         ) {

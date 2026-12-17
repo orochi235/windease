@@ -296,6 +296,28 @@ describe('config.reorder on <Container>', () => {
     expect(order(store)).toEqual(['b', 'c', 'a']);
   });
 
+  it('claims touch and starts handle-only reorder from an open shadow grip', async () => {
+    const grips = new Map<string, HTMLElement>();
+    const store = makeStore('handle');
+    const { controller } = containerTree(store, ({ node }) => (
+      <span
+        ref={(element) => {
+          if (!element || element.shadowRoot) return;
+          const root = element.attachShadow({ mode: 'open' });
+          const grip = root.appendChild(document.createElement('button'));
+          grip.setAttribute('data-windease-handle', '');
+          grips.set(node.id, grip);
+        }}
+      />
+    ));
+    const grip = grips.get('a')!;
+    expect(grip.getAttribute('data-windease-grip-policy')).toBe('claim');
+    fireEvent.pointerDown(grip, { clientX: 20, clientY: 25, pointerType: 'touch', pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 35, clientY: 25, pointerType: 'touch', pointerId: 1 });
+    expect(controller().state()?.draggingId).toBe('a');
+    fireEvent.pointerCancel(window, { pointerType: 'touch', pointerId: 1 });
+  });
+
   it('applies touch grip policy to a marked source wrapper', async () => {
     const { getByTestId, controller } = containerTree(
       makeStore('handle'),

@@ -90,9 +90,10 @@ export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPr
   const laidOut = mode === 'layout' && split !== null;
   const previewLayout = hover.intent?.kind !== 'stack' && (split === null || laidOut);
   // The cached trial keeps its reader while the plan holds, so the host can tell it is unchanged.
-  const outcome = previewLayout ? controller?.previewOutcome : undefined;
+  const drawsSplit = split !== null && mode !== 'none';
+  const outcome = previewLayout || drawsSplit ? controller?.previewOutcome : undefined;
   if (role === 'between') {
-    return outcome
+    return previewLayout && outcome
       ? {
           ...NOTHING,
           preview: {
@@ -101,7 +102,7 @@ export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPr
         }
       : NOTHING;
   }
-  if (role === 'target' && !outcome) return NOTHING;
+  if ((role === 'target' || drawsSplit) && !outcome) return NOTHING;
 
   return {
     // A preview with no outcome would be run as one set by hand, without the drag's accept policies.

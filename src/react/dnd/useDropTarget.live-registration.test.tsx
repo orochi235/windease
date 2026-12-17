@@ -133,6 +133,92 @@ describe('live drop target registrations', () => {
     await waitFor(() => expect(controller.state()?.hover).toBeNull());
   });
 
+  it.each(['hidden', 'class'] as const)(
+    'resamples nested eligibility under a still pointer via %s',
+    async (kind) => {
+      const store = fixture();
+      const nested = asNodeId('nested');
+      store.registerNode(
+        createNode({
+          id: nested,
+          parentId: target,
+          container: { strategyId: 'strip', config: {} },
+        }),
+      );
+      store.showNode(nested);
+      let controller!: ReturnType<typeof useDragController>;
+      function Target() {
+        const outer = useRef<HTMLDivElement>(null);
+        const inner = useRef<HTMLDivElement>(null);
+        controller = useDragController();
+        useDropTarget(target, outer);
+        useDropTarget(nested, inner);
+        return (
+          <div ref={outer}>
+            <style>{'.scour-concealed { display: none }'}</style>
+            <section data-testid="region">
+              <div data-testid="nested" ref={inner} />
+            </section>
+          </div>
+        );
+      }
+      const { getByTestId } = render(
+        <Provider store={store}>
+          <DragProvider dragOverlay={null}>
+            <Target />
+          </DragProvider>
+        </Provider>,
+      );
+      const region = getByTestId('region');
+      const inner = getByTestId('nested');
+      box(inner);
+      box(region.parentElement);
+      region.setAttribute('inert', '');
+      act(() => {
+        expect(controller.tryBegin(source)).toBe(true);
+        controller.updateHoverByPoint(50, 50);
+      });
+      await waitFor(() => expect(controller.state()?.hover?.targetId).toBe(target));
+      region.removeAttribute('inert');
+      await waitFor(() => expect(controller.state()?.hover?.targetId).toBe(nested));
+      inner.setAttribute(kind, kind === 'hidden' ? '' : 'scour-concealed');
+      await waitFor(() => expect(controller.state()?.hover?.targetId).toBe(target));
+    },
+  );
+
+  it('clears a still offer when slot reassignment moves the target under inert content', async () => {
+    const store = fixture();
+    let controller!: ReturnType<typeof useDragController>;
+    function Target() {
+      const ref = useRef<HTMLDivElement>(null);
+      controller = useDragController();
+      useDropTarget(target, ref);
+      return (
+        <section data-testid="host">
+          <div data-testid="slot-target" ref={ref} slot="available" />
+        </section>
+      );
+    }
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Target />
+        </DragProvider>
+      </Provider>,
+    );
+    const host = getByTestId('host').attachShadow({ mode: 'open' });
+    host.innerHTML = '<slot name="available"></slot><div inert><slot name="blocked"></slot></div>';
+    const el = getByTestId('slot-target');
+    box(el);
+    act(() => {
+      expect(controller.tryBegin(source)).toBe(true);
+      controller.updateHoverByPoint(50, 50);
+    });
+    await waitFor(() => expect(controller.state()?.hover?.targetId).toBe(target));
+    el.setAttribute('slot', 'blocked');
+    await waitFor(() => expect(controller.state()?.hover).toBeNull());
+  });
+
   it('keeps the rejecting upper layer when removing only a lower layer index', async () => {
     const store = fixture();
     let controller!: ReturnType<typeof useDragController>;

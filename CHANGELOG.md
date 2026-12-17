@@ -11,6 +11,11 @@ section below.
 - Keyboard focus follows the renderer's current strategy, filters, state,
   and viewport. Screen readers announce the final position of a reorder
   and leave collapsed panes out of the total.
+- Drop seams follow grid spans, track alignment, wrapped flex lines, and
+  rotated strips. Stationary offers refresh when target visibility or order
+  changes.
+- Paged stacks expose tabs for the current page, and split shading follows
+  the projected drop.
 
 - A drop preview in the destination container lays out the tree the drop
   would leave, so collapse extents, a `show: 'dropped'` stack's active tab, an
