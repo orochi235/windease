@@ -4,7 +4,7 @@ import { strategyOptions } from '../../../same-config.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
 import { dockingFromFor, dropBranchVisible, isWithin, splitDockingFrom, wraps } from '../tree.js';
-import type { DropCandidate, DropWorld } from '../types.js';
+import type { AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { checkIntent } from './intent.js';
 
 /** Where a drop lands, read from the tree before it. */
@@ -21,6 +21,7 @@ export interface DropSite {
   readonly structural: boolean;
   /** Original destination options still apply if the drop dissolves it. */
   readonly originalTarget: ContainerCap;
+  readonly originalPolicy: AcceptPolicy | undefined;
   /** Host that measured a promoted child, before its wrapper disappeared. */
   readonly promoted?: { id: NodeId; parent: NodeId };
 }
@@ -120,6 +121,7 @@ export function siteFor(
     hoveredId,
     sourceParentId: parentId,
     originalTarget: container,
+    originalPolicy: world.dropTargets.get(targetId)?.acceptPolicy,
     ...(promoted ? { promoted } : {}),
     withinParent: parentId === targetId,
     structural: intent !== undefined && wraps(world, intent),

@@ -25,6 +25,7 @@ const MAX_TRIALS = 32;
 /** The trials of one drag, reused while the plan, store and measured inputs hold. */
 export class DropTrials {
   #version = -1;
+  #generation = 0;
   readonly #byKey = new Map<string, DropTrial>();
   readonly #identities = new WeakMap<object, number>();
   #nextIdentity = 0;
@@ -46,7 +47,7 @@ export class DropTrials {
   ): DropTrial {
     const version = coreOf(this.store).version;
     if (version !== this.#version) {
-      this.#byKey.clear();
+      this.clear();
       this.#version = version;
     }
     if (plan.kind === 'tear') return { outcome: run(naturalSizeOf), plan, naturalReads: [] };
@@ -58,13 +59,16 @@ export class DropTrials {
       if (
         cached.naturalReads.every(({ parent, child, size }) => {
           const current = naturalSizeOf?.(parent, child);
-          return current?.w === size?.w && current?.h === size?.h;
+          return current === undefined || size === undefined
+            ? current === size
+            : current.w === size.w && current.h === size.h;
         })
       ) {
         this.#byKey.set(key, cached);
         return cached;
       }
     }
+    const generation = this.#generation;
     const naturalReads: NaturalRead[] = [];
     const outcome = run(
       naturalSizeOf &&
@@ -75,7 +79,7 @@ export class DropTrials {
         }),
     );
     const trial = { outcome, plan, naturalReads };
-    if (keep()) {
+    if (this.#generation === generation && keep()) {
       this.#byKey.set(key, trial);
       if (this.#byKey.size > MAX_TRIALS) this.#byKey.delete(this.#byKey.keys().next().value!);
     }
@@ -83,6 +87,7 @@ export class DropTrials {
   }
 
   clear(): void {
+    this.#generation++;
     this.#byKey.clear();
     this.#version = -1;
   }

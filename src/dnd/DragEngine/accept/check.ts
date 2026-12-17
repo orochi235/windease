@@ -91,7 +91,7 @@ export function admitsOutcome(
     targetId,
     container ?? site.originalTarget,
     site,
-    world.dropTargets.get(targetId)?.acceptPolicy,
+    container ? world.dropTargets.get(targetId)?.acceptPolicy : site.originalPolicy,
     drop,
     redirectedVerdict,
   );
@@ -150,6 +150,7 @@ export function reparentChecks(
           hoveredId: parent,
           sourceParentId,
           originalTarget,
+          originalPolicy: acceptPolicy,
           withinParent: sourceParentId === parent,
           structural: false,
         },

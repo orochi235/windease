@@ -71,8 +71,8 @@ export function commitControlled(
   cell?: LayoutCell,
 ): boolean {
   const membership = store.getNodeTruth(movedId)?.membership;
-  const fromParentId = membership?.parentId;
-  if (fromParentId === undefined) return false;
+  if (!membership) return false;
+  const { parentId: fromParentId } = membership;
   const toCommit = orderControlFor(toParentId);
   const fromCommit = fromParentId === toParentId ? undefined : orderControlFor(fromParentId);
   if (!toCommit && !fromCommit) return false;
