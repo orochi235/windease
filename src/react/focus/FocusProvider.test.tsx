@@ -312,7 +312,7 @@ it('moves the keyboard entry when a measured flow pane shrinks to zero', async (
   expect(a.tabIndex).toBe(0);
   expect(registry.rects.get('b')).toMatchObject({ w: 200, h: 100 });
   const box = new DOMRect(0, 0, 0, 100);
-  vi.spyOn(a, 'getBoundingClientRect').mockReturnValue(box);
+  a.getBoundingClientRect = () => box;
   vi.spyOn(a, 'getClientRects').mockReturnValue([box] as unknown as DOMRectList);
   fireEvent(window, new Event('resize'));
   expect(registry.rects.has('a')).toBe(false);
