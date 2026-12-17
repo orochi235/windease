@@ -215,7 +215,9 @@ describe('DragEngine — tear: float', () => {
     ] as const) {
       if (target === undefined) continue;
       s.ensureContainer(tab, 'strip', {});
-      s.registerNode(createNode({ id: target, parentId: tab, container: { strategyId: 'strip' } }));
+      s.registerNode(
+        createNode({ id: target, parentId: tab, container: { strategyId: 'strip', config: {} } }),
+      );
       s.showNode(target);
       e.addDropTarget(target, { bounds: () => STACK_BOX, depth: () => depth });
     }
