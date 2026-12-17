@@ -15,7 +15,7 @@ import { registerParticipant } from './store/participants.js';
 import { BEFORE_WRITE } from './store/write.js';
 import { floatContext, floatNode } from './tear.js';
 import { FakeClock } from './test-utils/fake-clock.js';
-import { captureStoreState } from './test-utils/store-state.js';
+import { captureStoreContents } from './test-utils/store-state.js';
 
 const REGISTRY = new Map<string, LayoutStrategy<unknown>>([
   ['strip', stripStrategy as never],
@@ -53,7 +53,7 @@ const boom = (): never => {
 describe('a throw', () => {
   it('leaves the store as it was and tells nobody, through a nested transact', () => {
     const store = build();
-    const before = captureStoreState(store);
+    const before = captureStoreContents(store);
     const names = heard(store);
     const subscribed = vi.fn();
     store.getNodeTruth(A)?.lifecycle.subscribe(subscribed);
@@ -67,7 +67,7 @@ describe('a throw', () => {
         });
       }),
     ).toThrow('boom');
-    expect(captureStoreState(store)).toEqual(before);
+    expect(captureStoreContents(store)).toEqual(before);
     expect(names).toEqual([]);
     expect(subscribed).not.toHaveBeenCalled();
   });
@@ -88,13 +88,13 @@ describe('a throw', () => {
 
   it('in a follow-up to a raw send takes the send back', () => {
     const store = build();
-    const before = captureStoreState(store);
+    const before = captureStoreContents(store);
     const { lifecycle } = store.getNodeTruth(B)!;
     coreOf(store).journal[BEFORE_WRITE] = failOn(3);
     expect(() => lifecycle.send('hide')).toThrow('write 3 failed');
     coreOf(store).journal[BEFORE_WRITE] = undefined;
     expect(lifecycle.state).toBe('visible');
-    expect(captureStoreState(store)).toEqual(before);
+    expect(captureStoreContents(store)).toEqual(before);
     expect(lifecycle.send('show')).toBe(false);
   });
 
@@ -114,7 +114,7 @@ describe('a throw', () => {
         }
         store.setMeta(C, { title: 'later' });
       });
-      return { state: captureStoreState(store), names };
+      return { state: captureStoreContents(store), names };
     };
     expect(run(true)).toEqual(run(false));
   });
@@ -339,7 +339,7 @@ describe('generated', () => {
         .map((node) => new ContainerHost(store, node.id, REGISTRY));
       for (const host of hosts) host.setViewport({ w: 600, h: 400 });
       const layouts = () => hosts.map((host) => host.layout());
-      const before = captureStoreState(store);
+      const before = captureStoreContents(store);
       const laidOut = layouts();
       const names = heard(store);
       const { journal } = coreOf(store);
@@ -361,7 +361,7 @@ describe('generated', () => {
         journal[BEFORE_WRITE] = undefined;
       }
       failed += Number(threw);
-      expect(captureStoreState(store), `seed ${seed}`).toEqual(before);
+      expect(captureStoreContents(store), `seed ${seed}`).toEqual(before);
       expect(layouts(), `seed ${seed}`).toEqual(laidOut);
       expect(names, `seed ${seed}`).toEqual([]);
       for (const host of hosts) host.destroy();
@@ -375,7 +375,7 @@ describe('generated', () => {
       const store = randomTree(r, seed % 3 === 0);
       store.transact(() => {
         for (let i = 0; i < 3; i++) randomOperation(store, r);
-        const before = captureStoreState(store);
+        const before = captureStoreContents(store);
         const { journal } = coreOf(store);
         journal[BEFORE_WRITE] = failOn(1 + r.below(20));
         try {
@@ -388,7 +388,7 @@ describe('generated', () => {
         } finally {
           journal[BEFORE_WRITE] = undefined;
         }
-        expect(captureStoreState(store), `seed ${seed}`).toEqual(before);
+        expect(captureStoreContents(store), `seed ${seed}`).toEqual(before);
       });
     }
   }, 60_000);

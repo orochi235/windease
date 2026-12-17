@@ -67,7 +67,7 @@ export class FakeClock implements Clock {
         let nextHandle = -1;
         let next: Entry | undefined;
         for (const [handle, entry] of this.timers) {
-          if (entry.at > target) continue;
+          if (entry.at > Math.max(target, this.t)) continue;
           if (!next || entry.at < next.at || (entry.at === next.at && entry.seq < next.seq)) {
             next = entry;
             nextHandle = handle;
