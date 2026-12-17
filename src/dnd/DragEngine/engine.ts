@@ -398,6 +398,7 @@ export class DragEngine {
   private sample(cursor: Point, scrolling = true): void {
     const gesture = this.gesture;
     if (!this.active || !gesture) return;
+    this.checkVerdictVersion();
     const { x, y } = cursor;
     this.lastSample = cursor;
     const current = () => this.gesture === gesture && this.lastSample === cursor;

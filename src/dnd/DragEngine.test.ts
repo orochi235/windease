@@ -684,7 +684,7 @@ describe('DragEngine — drop re-checks the verdict', () => {
 
     expect(() => engine.drop({ x: 50, y: 50 })).not.toThrow();
 
-    expect(canAccept).toHaveBeenCalledTimes(2);
+    expect(canAccept).toHaveBeenCalledTimes(3);
     expect(store.getParentTruth(source)?.id).toBe('z1');
     expect(engine.state()).toBeNull();
   });

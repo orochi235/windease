@@ -811,7 +811,7 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(store.getPlacement(source).page).toBe(2);
   });
 
-  it('exposes a read-only policy view without copying nested placement data', () => {
+  it('copies nested placement data before handing it to the policy', () => {
     const store = fullStore();
     const source = asNodeId('p');
     const destination = asNodeId('z2');
@@ -838,9 +838,10 @@ describe('DragEngine — the items canAccept sees', () => {
     engine.tryBegin(source);
     engine.drop({ x: 50, y: 50 });
     expect(policy).toHaveBeenCalled();
-    expect(
-      policy.mock.lastCall?.[0].items.find(({ id }) => id === source)?.placement?.payload,
-    ).toBe(stored);
+    const policyPayload = policy.mock.lastCall?.[0].items.find(({ id }) => id === source)?.placement
+      ?.payload;
+    expect(policyPayload).toEqual(stored);
+    expect(policyPayload).not.toBe(stored);
     expect(engine.state()).toBeNull();
     expect(store.getParentTruth(source)?.id).not.toBe(destination);
   });
@@ -1522,7 +1523,7 @@ describe('DragEngine — config.accepts', () => {
     expect(hover(s, 'p')).toBe(false);
   });
 
-  it('builds the child list once for max, acceptPolicy and canAccept together', () => {
+  it('passes equivalent child lists to the policy and strategy without sharing the policy copy', () => {
     const s = acceptsStore({ max: 5 });
     const seen: (readonly { id: string }[])[] = [];
     const strategy: LayoutStrategy<unknown, string, unknown> = {
@@ -1548,7 +1549,8 @@ describe('DragEngine — config.accepts', () => {
     expect(e.state()?.hover?.accepted).toBe(true);
     expect(seen.map((items) => items.length)).toEqual([3, 3]);
     const [policyItems, strategyItems] = seen;
-    expect(policyItems).toBe(strategyItems);
+    expect(policyItems).toEqual(strategyItems);
+    expect(policyItems).not.toBe(strategyItems);
   });
 
   it('builds no child list for false or kinds alone', () => {
