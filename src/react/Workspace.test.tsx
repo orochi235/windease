@@ -1012,6 +1012,79 @@ describe('<Workspace>', () => {
     );
   });
 
+  it('skips a CSS-concealed child when keyboard reveal enters a nested focus binding', async () => {
+    const store = build();
+    const hidden = asNodeId('hidden-during-reveal');
+    const visible = asNodeId('visible-after-reveal');
+    for (const id of [hidden, visible]) {
+      store.registerNode(createNode({ id, parentId: SIDE, focus: true }));
+      store.showNode(id);
+    }
+    store.hideNode(SIDE);
+    stubRects();
+    const { getByRole, container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Workspace seams={SEAMS}>
+            <style>{'[data-node="hidden-during-reveal"] { display: none }'}</style>
+            <WorkspaceRoot id={SIDE}>
+              <GeometryProvider>
+                <FocusProvider>
+                  <Container parentId={SIDE} viewport={{ w: 200, h: 100 }} chrome={() => null} />
+                </FocusProvider>
+              </GeometryProvider>
+            </WorkspaceRoot>
+            <WorkspaceRoot id={MAIN} />
+          </Workspace>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    fireEvent.keyDown(getByRole('button', { name: 'show Sidebar' }), { key: 'Enter' });
+    await waitFor(() => expect(store.focusedIdTruth).toBe(visible));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(container.querySelector(`[data-node="${visible}"]`)),
+    );
+  });
+
+  it('lets new focus inside the same shadow tree cancel a throttled reveal handoff', async () => {
+    const clock = new FakeClock();
+    const store = build(new Store({ clock, throttle: { notifyMs: 100 } }));
+    store.hideNode(SIDE);
+    store.flushNow();
+    stubRects();
+    const host = document.body.appendChild(document.createElement('div'));
+    const shadow = host.attachShadow({ mode: 'open' });
+    const container = shadow.appendChild(document.createElement('div'));
+    const { unmount } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+          <button type="button">Stay here</button>
+        </Workspace>
+      </Provider>,
+      { container },
+    );
+    try {
+      const handle = container.querySelector<HTMLButtonElement>(
+        '[data-affordance-hit="workspace-reveal-side"]',
+      )!;
+      const outside = container.querySelector<HTMLButtonElement>(
+        'button:not([data-affordance-hit])',
+      )!;
+      handle.focus();
+      fireEvent.keyDown(handle, { key: 'Enter' });
+      expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('visible');
+      expect(store.getNode(SIDE)?.lifecycle.state).toBe('hidden');
+      outside.focus();
+      await act(async () => store.flushNow());
+      expect(shadow.activeElement).toBe(outside);
+    } finally {
+      unmount();
+      host.remove();
+    }
+  });
+
   it('releases the pending keyboard reveal subscription when the workspace unmounts', async () => {
     const store = build(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
     store.hideNode(SIDE);
