@@ -424,9 +424,10 @@ describe('config fallback', () => {
     const late = id('late');
     store.setStrategy(parent, 'stack-with-hook');
     store.updateContainerConfig(parent, { activeId: late });
+    store.setContainerState(parent, {});
     const strategy = {
       ...stackStrategy,
-      depart: (_departing: NodeId, state: void) => {
+      depart: (_departing: NodeId, state: unknown) => {
         store.registerNode(createNode({ id: late, parentId: parent }));
         store.showNode(late);
         return state;
