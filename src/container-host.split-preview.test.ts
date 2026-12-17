@@ -4,7 +4,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { floatingStrategy } from './layout/floating.js';
 import { stripStrategy } from './layout/strip/index.js';
-import type { LayoutPreview, LayoutStrategy, StrategyRegistry } from './layout-types.js';
+import type { HostPreview, LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
 import { Store } from './store/index.js';
@@ -38,13 +38,13 @@ function host(store: Store, registry = STRIP): ContainerHost {
 }
 
 /** Preview `request` on `h`, with the outcome of a trial of its drop. */
-function previewOn(h: ContainerHost, store: Store, request: LayoutPreview, registry = STRIP) {
+function previewOn(h: ContainerHost, store: Store, request: HostPreview, registry = STRIP) {
   const preview = withDropOutcome(store, Z, request, registry);
   h.setPreview(preview);
   return preview;
 }
 
-const splitOntoB: LayoutPreview = {
+const splitOntoB: HostPreview = {
   insertId: 'a',
   cursor: { x: 150, y: 5 },
   split: { ontoId: 'b', edge: 'start', axis: 'y' },

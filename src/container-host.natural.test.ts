@@ -143,7 +143,7 @@ describe('ContainerHost content sizing', () => {
         el,
         expect.objectContaining({ attributes: true, subtree: true }),
       );
-      expect(takeRecords).toHaveBeenCalledTimes(1);
+      expect(takeRecords).toHaveBeenCalledTimes(2);
       expect(observe).toHaveBeenCalledWith(ancestor, {
         attributes: true,
         attributeFilter: ['class', 'style'],

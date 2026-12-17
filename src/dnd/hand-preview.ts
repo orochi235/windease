@@ -1,5 +1,5 @@
 import type { PreviewOutcome } from '../layout-tree.js';
-import type { LayoutPreview, StrategyRegistry } from '../layout-types.js';
+import type { HostPreview, StrategyRegistry } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { runTrial } from '../store/trial.js';
@@ -34,7 +34,7 @@ export function createDropWorld(
 }
 
 /** The hover a drag controller reports for the drop `preview` describes over `targetId`. */
-export function hoverFor(targetId: NodeId, preview: LayoutPreview): DropCandidate {
+export function hoverFor(targetId: NodeId, preview: HostPreview): DropCandidate {
   const { split, cell, insertIndex } = preview;
   const intent = split
     ? ({ kind: 'split', ontoId: split.ontoId, edge: split.edge, axis: split.axis } as const)
@@ -59,7 +59,7 @@ export function hoverFor(targetId: NodeId, preview: LayoutPreview): DropCandidat
 export function tryHandPreview(
   store: Store,
   parentId: NodeId,
-  preview: LayoutPreview,
+  preview: HostPreview,
   registry: StrategyRegistry,
   trials: DropTrials,
 ): PreviewOutcome | undefined {

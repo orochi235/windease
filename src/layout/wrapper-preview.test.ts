@@ -3,7 +3,7 @@ import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { checkAccept, dropOutcomeFor } from '../dnd/DragEngine/accept/trial.js';
 import { createDropWorld, hoverFor } from '../dnd/hand-preview.js';
-import type { LayoutPreview, LayoutStrategy, StrategyRegistry } from '../layout-types.js';
+import type { HostPreview, LayoutStrategy, StrategyRegistry } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { commitDrop, withDropOutcome } from '../test-utils/drop-outcome.js';
@@ -98,7 +98,7 @@ async function previewAndCommit(
   strategy: LayoutStrategy<never, string, unknown>,
   config: Record<string, unknown>,
   children: Child[],
-  request: LayoutPreview,
+  request: HostPreview,
   viewport = VIEWPORT,
 ) {
   const { h, store, registry } = withArrival(strategy, config, children, request.insertId);

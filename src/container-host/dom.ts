@@ -14,6 +14,9 @@ interface NaturalTarget {
   disconnectContent?: () => void;
 }
 
+// Ancestor and subtree observations can cross host boundaries.
+const maxContentObservers = new Map<MutationObserver, () => void>();
+
 /** The width `el`'s content takes unwrapped. Lays it out once at
  *  `max-content` and restores it before anything paints or observes it;
  *  `undefined` where nothing is laid out. */
@@ -24,6 +27,9 @@ function maxContentWidth(el: Element): number | undefined {
   const writing = view.getComputedStyle(box).writingMode;
   const logical = /^(vertical|sideways)-/.test(writing) ? 'block-size' : 'inline-size';
   const prior = box.getAttribute('style');
+  for (const [observer, queue] of maxContentObservers) {
+    if (observer.takeRecords().length) queue();
+  }
   try {
     box.style.setProperty('width', 'max-content', 'important');
     box.style.setProperty('max-width', 'none', 'important');
@@ -49,6 +55,7 @@ function maxContentWidth(el: Element): number | undefined {
   } finally {
     if (prior === null) box.removeAttribute('style');
     else box.setAttribute('style', prior);
+    for (const observer of maxContentObservers.keys()) observer.takeRecords();
   }
 }
 
@@ -170,20 +177,20 @@ export function observeNatural(
   if (previous !== undefined && previous !== key) writeNatural(s, previous, null);
   if (owns() && previousRelease) writeNatural(s, key, null);
   if (!owns()) return () => {};
-  if (chrome && chrome !== el) {
+  if (chrome) {
     const reportChrome = () => {
       if (owns()) reportNatural(s, owner);
     };
     const borderResize = new ResizeObserver(reportChrome);
-    const contentResize = new ResizeObserver(reportChrome);
+    const contentResize = chrome === el ? undefined : new ResizeObserver(reportChrome);
     borderResize.observe(chrome, { box: 'border-box' });
-    contentResize.observe(chrome, { box: 'content-box' });
+    contentResize?.observe(chrome, { box: 'content-box' });
     const win = chrome.ownerDocument.defaultView;
     const mutation = win?.MutationObserver ? new win.MutationObserver(reportChrome) : undefined;
     mutation?.observe(chrome, { attributes: true, attributeFilter: ['class', 'style'] });
     owner.disconnectChrome = () => {
       borderResize.disconnect();
-      contentResize.disconnect();
+      contentResize?.disconnect();
       mutation?.disconnect();
     };
   }
@@ -197,15 +204,18 @@ export function observeNatural(
     };
     const ContentObserver = el.ownerDocument?.defaultView?.MutationObserver;
     const content = ContentObserver ? new ContentObserver(remeasure) : undefined;
-    owner.measureWidth = () => {
-      try {
-        return maxContentWidth(el);
-      } finally {
-        // Discard the temporary style edits; this reading already includes
-        // any other changes queued before the measurement began.
-        content?.takeRecords();
-      }
-    };
+    owner.measureWidth = () => maxContentWidth(el);
+    if (content) {
+      let queued = false;
+      maxContentObservers.set(content, () => {
+        if (queued) return;
+        queued = true;
+        queueMicrotask(() => {
+          queued = false;
+          remeasure();
+        });
+      });
+    }
     content?.observe(el, { childList: true, characterData: true, attributes: true, subtree: true });
     for (let ancestor = composedParent(el); ancestor; ancestor = composedParent(ancestor)) {
       content?.observe(ancestor, { attributes: true, attributeFilter: ['class', 'style'] });
@@ -215,7 +225,10 @@ export function observeNatural(
     fonts?.addEventListener('loadingerror', remeasure);
     el.addEventListener?.('load', remeasure, true);
     owner.disconnectContent = () => {
-      content?.disconnect();
+      if (content) {
+        maxContentObservers.delete(content);
+        content.disconnect();
+      }
       fonts?.removeEventListener('loadingdone', remeasure);
       fonts?.removeEventListener('loadingerror', remeasure);
       el.removeEventListener?.('load', remeasure, true);
@@ -312,15 +325,19 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
     ancestors.clear();
     viewChange?.disconnect();
   };
+  const clear = () => {
+    stopWatching();
+    setPointer(s, null);
+  };
   const leave = (event: Event) => {
     if (!pointers.delete((event as PointerEvent).pointerId)) return;
     if (pointers.size > 0) {
       read();
       return;
     }
-    stopWatching();
-    setPointer(s, null);
+    clear();
   };
+  win?.addEventListener('blur', clear);
   // A detached element's own scroll events do not reach its owner document.
   el.addEventListener('scroll', read, { passive: true });
   el.addEventListener('pointermove', move);
@@ -329,6 +346,7 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   el.addEventListener('pointercancel', leave);
   const off = () => {
     stopWatching();
+    win?.removeEventListener('blur', clear);
     el.removeEventListener('scroll', read);
     el.removeEventListener('pointermove', move);
     el.removeEventListener('pointerenter', move);

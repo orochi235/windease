@@ -1,7 +1,7 @@
 import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
 import { type DropPlan, planDrop } from '../dnd/DragEngine/commit/plan.js';
 import { createDropWorld, hoverFor } from '../dnd/hand-preview.js';
-import type { LayoutPreview, LayoutStrategy } from '../layout-types.js';
+import type { HostPreview, LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { runTrial } from '../store/trial.js';
@@ -16,7 +16,7 @@ type Registry = ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
 export function planOf(
   store: Store,
   targetId: NodeId,
-  preview: LayoutPreview,
+  preview: HostPreview,
   registry?: Registry,
   sourceWrapperId = 'stack-1' as NodeId,
 ): DropPlan {
@@ -35,7 +35,7 @@ export function planOf(
 export function commitDrop(
   store: Store,
   targetId: NodeId,
-  preview: LayoutPreview,
+  preview: HostPreview,
   registry?: Registry,
 ): void {
   const world = createDropWorld(store, registry, preview.split?.config);
@@ -50,10 +50,10 @@ export function commitDrop(
 export function withDropOutcome(
   store: Store,
   targetId: NodeId,
-  preview: LayoutPreview,
+  preview: HostPreview,
   registry?: Registry,
   sourceWrapperId?: NodeId,
-): LayoutPreview {
+): HostPreview {
   const plan = planOf(store, targetId, preview, registry, sourceWrapperId);
   const world = createDropWorld(store, registry, preview.split?.config);
   const trial = runTrial(store, () => applyDrop(world, plan, { admits: () => true }));

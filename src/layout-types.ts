@@ -385,6 +385,21 @@ export interface LayoutPreview {
 }
 
 /**
+ * A request to try a registered pane's drop for a host preview.
+ * The host reads the pane from the store and settles child order in the trial.
+ */
+export interface HostPreview
+  extends Pick<
+    LayoutPreview,
+    'insertId' | 'cursor' | 'insertIndex' | 'cell' | 'split' | 'outcome'
+  > {
+  insertItem?: never;
+  insertOrder?: never;
+  reorder?: never;
+  originalCell?: never;
+}
+
+/**
  * Excess extent in layout pixels beyond each edge of the viewport.
  * `w` and `h` extend past the right and bottom edges. `left` and `top`
  * extend past the origin and can be omitted when zero.

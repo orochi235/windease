@@ -2,7 +2,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
-import { asNodeId, type LayoutPreview, Store, stripStrategy } from '../index.js';
+import { asNodeId, type HostPreview, Store, stripStrategy } from '../index.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
 import { useContainerLayout } from './useContainerLayout.js';
@@ -41,7 +41,7 @@ it("lays out a hand-set preview's drop as the commit does", async () => {
   );
   const ref = { current: null };
   const { result, rerender } = renderHook(
-    ({ preview }: { preview?: LayoutPreview }) => useContainerLayout(Z, ref, VIEWPORT, preview),
+    ({ preview }: { preview?: HostPreview }) => useContainerLayout(Z, ref, VIEWPORT, preview),
     { wrapper, initialProps: {} },
   );
   const plain = result.current.placements;

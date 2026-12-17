@@ -231,6 +231,7 @@ export type {
   BuiltinAffordanceKind,
   FloatHook,
   HiddenItem,
+  HostPreview,
   ItemId,
   LayoutCell,
   LayoutEvent,

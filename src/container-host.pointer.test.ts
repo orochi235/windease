@@ -194,6 +194,28 @@ describe('ContainerHost pointer input', () => {
     expect(seen(h)).toMatchObject({ x: 40, y: 12 });
   });
 
+  it('clears an observed pointer when the window blurs', () => {
+    const { host: h } = host();
+    const cancelAnimationFrame = vi.fn();
+    const win = Object.assign(new EventTarget(), {
+      requestAnimationFrame: () => 7,
+      cancelAnimationFrame,
+    });
+    const el = Object.assign(new EventTarget(), {
+      ownerDocument: Object.assign(new EventTarget(), { defaultView: win }),
+      offsetWidth: 200,
+      offsetHeight: 100,
+      getBoundingClientRect: () => ({ left: 30, top: 20, width: 200, height: 100 }),
+    });
+    const off = h.observePointer(el as unknown as Element);
+    el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 80, clientY: 40 }));
+    expect(seen(h)).toMatchObject({ x: 50, y: 20 });
+    win.dispatchEvent(new Event('blur'));
+    expect(seen(h).x).toBe(-1);
+    expect(cancelAnimationFrame).toHaveBeenCalledWith(7);
+    off();
+  });
+
   it('reports pointer movement in layout pixels inside a scaled element', () => {
     const { host: h } = host();
     const el = Object.assign(new EventTarget(), {

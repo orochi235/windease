@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useContext, useSyncExternalStore } from 'react';
-import type { DragState, LayoutPreview, NodeId, Rect, Store } from '../../index.js';
+import type { DragState, HostPreview, NodeId, Rect, Store } from '../../index.js';
 import { stuckRect } from '../../index.js';
 import { coreOf } from '../../store/core.js';
 import { layoutContentPointIn } from '../../view-dom.js';
@@ -10,18 +10,18 @@ import { DragContext } from './DragProvider.js';
 /** What a prospective split draws. See `<Container splitPreview>`. */
 export type SplitPreviewMode = 'none' | 'element' | 'layout';
 
-/** The prospective split a hover resolved to, ready to hand `LayoutPreview`. */
-type SplitBag = NonNullable<LayoutPreview['split']>;
+/** The prospective split a hover resolved to, ready to hand `HostPreview`. */
+type SplitBag = NonNullable<HostPreview['split']>;
 
 /** A preview whose cursor is still in screen pixels, as delivered by the drag controller. */
 export interface ScreenDropPreview {
-  screen: LayoutPreview;
+  screen: HostPreview;
 }
 
 export function previewInLayout(
-  preview: LayoutPreview | ScreenDropPreview,
+  preview: HostPreview | ScreenDropPreview,
   box: Element | null,
-): LayoutPreview {
+): HostPreview {
   if (!('screen' in preview)) return preview;
   const input = preview.screen;
   return box ? { ...input, cursor: layoutContentPointIn(input.cursor, box) } : input;
@@ -112,7 +112,6 @@ export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPr
             screen: {
               insertId: dragState.draggingId,
               ...(hover.insertIndex !== undefined ? { insertIndex: hover.insertIndex } : {}),
-              ...(hover.insertOrder ? { insertOrder: hover.insertOrder } : {}),
               cursor: dragState.cursor,
               ...(hover.intent?.kind === 'cell' ? { cell: hover.intent.cell } : {}),
               ...(laidOut && split ? { split } : {}),

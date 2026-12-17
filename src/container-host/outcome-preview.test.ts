@@ -5,7 +5,7 @@ import type { DropPlan } from '../dnd/DragEngine/commit/plan.js';
 import { asNodeId, createNode, type Node, Store, stackStrategy, stripStrategy } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { outcomeTree, publishedTree } from '../layout-tree.js';
-import type { LayoutPreview, LayoutStrategy } from '../layout-types.js';
+import type { HostPreview, LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { runTrial } from '../store/trial.js';
 import { ContainerHost } from './host.js';
@@ -155,6 +155,51 @@ describe('previewLayout', () => {
     expectSibling(store, z, b, preview);
   });
 
+  it('shows both halves in the filtered slot with its sticky inset and visual channels', () => {
+    const { store, z, a, b, p } = sideBySide();
+    store.setStrategy(z, 'outer');
+    const outer: LayoutStrategy<unknown, string, unknown> = {
+      name: 'outer',
+      layout: ({ items, preview }) => {
+        const placements = new Map(
+          items.map(({ id }) => [id, { x: 40, y: 60, w: 400, h: 100, z: 1 }] as const),
+        );
+        const channels = new Map(
+          items.map(({ id }) => [id, { angle: 6, opacity: 0.5, L: 40, T: 60, W: 400, H: 100 }]),
+        );
+        const sticky = new Map(items.map(({ id }) => [id, { y: 8, trailingY: true }]));
+        return {
+          placements,
+          channels,
+          sticky,
+          affordances: [],
+          isPreview: Boolean(preview),
+          channelRects: [{ x: 'L', y: 'T', w: 'W', h: 'H' }],
+        };
+      },
+    };
+    const host = new ContainerHost(store, z, new Map([...registry, ['outer', outer]]), {
+      includeChild: ({ id }) => id === a,
+    });
+    host.setViewport(viewport);
+    host.setPreview({
+      insertId: p,
+      cursor: { x: 45, y: 80 },
+      split: { ontoId: a, edge: 'start', axis: 'y', config: { fill: true } },
+    });
+    const layout = host.layout();
+    expect(layout.isPreview).toBe(true);
+    expect([...layout.placements.keys()].sort()).toEqual([a, p].sort());
+    expect(layout.placements.has(b)).toBe(false);
+    for (const id of [a, p]) {
+      const { x, y, w, h } = layout.placements.get(id)!;
+      expect(layout.channels?.get(id)).toEqual({ angle: 6, opacity: 0.5, L: x, T: y, W: w, H: h });
+      expect(layout.sticky?.get(id)).toEqual({ y: 168 - y - h, trailingY: true });
+    }
+    expect(layout.channels?.get(a)).not.toBe(layout.channels?.get(p));
+    host.destroy();
+  });
+
   it('places a new stack’s active tab in its body, below the header', async () => {
     const { store, z, a, b, p } = sideBySide();
     const plan = {
@@ -259,7 +304,7 @@ describe('a host previewing a drop from its trial outcome', () => {
   async function hostPreviewAndCommit(
     store: Store,
     plan: DropPlan,
-    request: Omit<LayoutPreview, 'outcome'>,
+    request: Omit<HostPreview, 'outcome'>,
     parentId: NodeId,
     host = new ContainerHost(store, parentId, registry),
   ) {
