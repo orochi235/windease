@@ -75,7 +75,7 @@ export class Gesture<T> {
   private current: GestureState<T> = IDLE;
   private generation = 0;
   private releasing: number | null = null;
-  private committing = false;
+  private committing: number | null = null;
   private ending = false;
   private reportedArm: T | null = null;
   private readonly listeners = new Set<(state: GestureState<T>) => void>();
@@ -179,7 +179,12 @@ export class Gesture<T> {
           const current = this.current;
           const armed = current.armed;
           if (!this.isCurrent(generation) || armed === null || !same(target, armed)) return;
-          if (this.releasing !== generation || this.committing || this.current !== current) return;
+          if (
+            this.releasing !== generation ||
+            this.committing === generation ||
+            this.current !== current
+          )
+            return;
           this.reportArm(current);
           if (this.current !== current) continue;
           const allowed = !permits || permits(armed);
@@ -192,8 +197,13 @@ export class Gesture<T> {
       const apply = (attempt: NonNullable<ReturnType<typeof prepare>>): undefined => {
         const { current, armed } = attempt;
         trace('dnd', `${name}: commit ${this.show(armed)}`);
-        if (this.current !== current || this.releasing !== generation || this.committing) return;
-        this.committing = true;
+        if (
+          this.current !== current ||
+          this.releasing !== generation ||
+          this.committing === generation
+        )
+          return;
+        this.committing = generation;
         committed = runSynchronous('Gesture.commit', () => commit(armed)) !== false;
       };
       const attempt = prepare();
@@ -211,7 +221,7 @@ export class Gesture<T> {
         } else apply(attempt);
       }
     } catch (error) {
-      this.committing = false;
+      if (this.committing === generation) this.committing = null;
       try {
         this.finishRelease(generation, 'cancel', 'commit threw');
       } catch (cleanupError) {
@@ -219,7 +229,7 @@ export class Gesture<T> {
       }
       throw error;
     }
-    this.committing = false;
+    if (this.committing === generation) this.committing = null;
     const endedAsCommit = committed && this.isCurrent(generation);
     this.finishRelease(generation, endedAsCommit ? 'commit' : 'cancel', 'armed action declined');
     return endedAsCommit;
@@ -235,7 +245,11 @@ export class Gesture<T> {
   }
 
   cancel(reason: string): void {
-    if (!this.current.active || (this.committing && !this.options.interruptibleCommit)) return;
+    if (
+      !this.current.active ||
+      (this.committing === this.generation && !this.options.interruptibleCommit)
+    )
+      return;
     this.end('cancel', reason);
   }
 
