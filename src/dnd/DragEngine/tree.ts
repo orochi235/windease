@@ -42,7 +42,8 @@ export function dropBranchVisible(
         state: undefined,
         options: stack.options,
       });
-      if (shown && !shown.includes(child.id)) return false;
+      // A registered headless target can mount before its stack first shows a tab.
+      if (items.length > 0 && shown && !shown.includes(child.id)) return false;
     }
     child = parent;
   }
