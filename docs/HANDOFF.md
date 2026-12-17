@@ -5,24 +5,46 @@ For the next session in this repo. Branch: `main`, which carries 3.0.0 unrelease
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
-## Drop projection: step 3 on `main`, step 4 planned (2026-12-17)
+## Drop projection step 4: built on `drop-step4`, landing next (2026-12-17)
 
-Mike, 2026-12-17: "go" on step 3 of the [drop projection design](superpowers/specs/2026-12-16-drop-projection-design.md)
-(accept from the trial). After it was reported built: "go", read as approval of the merge and the 3.0.0 wording, and,
-per his rule that "go" on a plan writes the plan and stops, a plan for step 4.
+Mike, 2026-12-17, in a fresh session whose handoff said step 4 waited for his go: "resume with step 4". Read as go to
+build the [plan](superpowers/plans/2026-12-17-drop-projection-step4.md) and land it (its task 9 merges and records).
 
-Done:
-- Step 3 merged into `main` (`2408950b`); the design's step 3 entry says what changed and what was decided. The
-  post-merge `onto test` passed. D223 and D69 are re-ruled `fixed --in 0337d94c`.
-- Merge choices: `liveCollapseProjection` stays deleted (accept no longer projects), keeping `main`'s `store`
-  parameter on `collapseProjection`; `dropStack` keeps throwing and uses `stackIncludes(parent, onto)` from `main`;
-  `policyWorld` in `move.ts` gained `main`'s mounted-host fallback for natural sizes.
+Where: branch `drop-step4`, worktree `.worktrees/drop-step4` (its `node_modules` is a symlink to the main checkout's).
+Built off `main` at `4ac15c74`; skulkr batches have merged into `main` since. `git log --oneline main..drop-step4`.
 
-Next:
-- **Step 4 waits for Mike's go to build.** Plan: [`plans/2026-12-17-drop-projection-step4.md`](superpowers/plans/2026-12-17-drop-projection-step4.md).
-  Its "Decisions this plan makes" section lists the three calls he may overrule (destination-only preview, benchmark
-  before deleting `getDropPreview`, tear unchanged until step 6).
-- Unpushed commits on `main`: `git log --oneline @{u}..HEAD`. Push only when Mike asks.
+Done (tasks 1–8, each reviewed): trial cache per plan; `LayoutTree`; `outcome-preview.ts`; destination hosts preview
+from the trial outcome; tree projections and `getDropPreview` deleted; benchmark p95 268 µs per plan change, 210 µs per
+held plan, against a 2 ms budget (recorded in the design's "Caching and cost"); e2e preview-equals-commit checks in
+`e2e/drop-on-edge.spec.ts` and `e2e/drag.spec.ts`; exotic sweep `src/dnd/drop-outcome.exotic.test.ts` (2,000 seeds,
+0 failures). On the fleet, at the branch tip's code: lint, typecheck, unit suite, and the whole e2e suite passed.
+
+Decisions made in conversation, not yet in the design:
+- **Hand-set previews run their own trial** (Mike, 2026-12-17, answering whether a preview set by hand with no windease
+  drag should still show the drop: chose "Host runs its own trial"). `ContainerHost.setPreview`, `useContainerLayout`'s
+  `preview`, and `runStrategyForContainer` plan the named drop and lay out its trial without asking accept policies.
+  `runStrategyForContainer` gained an optional trailing `registry` (public addition). Story `HandPreview`, spec
+  `e2e/hand-preview.spec.ts`.
+- My calls, open to Mike's overrule: a refused hover reports the seam it asked for (no landing trial for a refused
+  drop); accept policies for an insert run while the hover candidate is computed (cached); the split guard in
+  `previewLayout` keeps its `SPLIT_STRATEGY_ID` test because a stack lists inactive tabs as unplaced; `reorder` keeps
+  its public meaning (true only for a move within the container).
+- Known gaps, not bugs: the source's container doesn't preview the gap a departing pane leaves (the plan's
+  destination-only decision); a collapse policy reading `lifecycle.state` off `CollapseInput` records sees the live
+  machine, not the trial's.
+
+Next — plan task 9:
+1. Merge `main` into `drop-step4` (resolve conflicts; read both sides), then the unit tests covering the merge's
+   conflicted files, then fast-forward or merge into `main` and start the full `onto test` in the background per
+   `~/.claude/FLEET.md`.
+2. Record step 4 as done in the [design](superpowers/specs/2026-12-16-drop-projection-design.md), with the decisions
+   above dated, and delete the plan.
+3. Re-rule container-host_1 D103, D112, D113, D115 `fixed --in <sha of "preview a drop by laying out its trial
+   outcome">` (`$S scour --config .skulkr/config.mjs rule container-host_1 D103 fixed --why "…" --in <sha>`).
+4. Remove the worktree and branch after the merge; update this section.
+
+Fleet note: `onto do --quiet` sat queued over 10 minutes with every node "unknown (it runs quiet…)"; the bench ran with
+`--solo --max-cores 1` instead. Not investigated.
 
 ## Store transactions: merged into 3.0.0, unreleased (2026-12-16)
 
