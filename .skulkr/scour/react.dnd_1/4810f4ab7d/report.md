@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.dnd_1` (7 files, 856 lines) at the fro
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.11. `skulkr scour report react.dnd_1` rewrites this file from the ledger.
+Stopped: D72 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.13. `skulkr scour report react.dnd_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -21,6 +21,13 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   4 | codex  |        9 |   5 |       14 |   8 |   2 |       26.0 |   12.0 |    26.4% | $0.37 |    $0.10 |     2.0 |
 |   5 | codex  |        8 |   3 |       17 |  10 |   2 |       37.0 |   20.0 |    26.7% | $0.35 |    $0.10 |     1.9 |
 |   6 | codex  |        5 |   5 |       22 |  15 |   2 |       68.9 |   46.9 |    36.5% | $0.39 |    $0.10 |     2.1 |
+|   7 | codex  |        4 |   4 |       26 |  19 |   2 |      103.4 |   77.4 |    42.7% | $0.37 |    $0.10 |     2.8 |
+|   8 | codex  |        3 |   2 |       28 |  20 |   3 |       86.3 |   58.3 |    41.7% | $0.32 |    $0.10 |     2.2 |
+|   9 | codex  |        6 |   6 |       34 |  26 |   3 |      134.1 |  100.1 |    48.6% | $0.42 |    $0.10 |     2.7 |
+|  10 | codex  |        6 |   3 |       37 |  27 |   4 |      119.0 |   82.0 |    45.1% | $0.43 |    $0.10 |     2.3 |
+|  11 | codex  |        7 |   3 |       40 |  29 |   3 |      167.4 |  127.4 |    43.7% | $0.41 |    $0.10 |     2.3 |
+|  12 | codex  |        8 |   2 |       42 |  27 |   6 |       97.7 |   55.7 |    35.5% | $0.42 |    $0.11 |     2.8 |
+|  13 | codex  |        7 |   3 |       45 |  29 |   6 |      109.7 |   64.7 |    35.0% | $0.43 |    $0.11 |     2.5 |
 
 ## Estimates
 
@@ -29,8 +36,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         1 |        5 |          – |      – |        – |       – |
-| all sources | Chao2     |        26 |       71 |        6.0 |   80.8 |    34.0% |       – |
+| codex       | Chao2     |         7 |       23 |       44.0 |   21.0 |    31.2% |       – |
+| all sources | Chao2     |        33 |       94 |       13.0 |  105.0 |    34.0% |       – |
 
 ## Defects
 
@@ -109,3 +116,26 @@ Each source's column counts the occasions that found the defect.
 | D69 | Canceling a drag in an earlier pointerup capture listener lets the release click through to activate controls                           | src/react/dnd/pointerDrag.ts:288 (trackPress)                                                                 |     6 |     1 | low      |
 | D70 | The hold-to-drag context menu guard runs after descendant handlers, which can stop the event before the guard suppresses the menu       | src/react/dnd/pointerDrag.ts:384 (trackPress)                                                                 |     6 |     1 | low      |
 | D71 | Locking an inner grip lets its press drag the enclosing pane                                                                            | src/react/dnd/useDragHandle.ts:143 (useDragHandle)                                                            |     6 |     1 | medium   |
+| D72 | A drag handle inside a natively draggable ancestor can lose its pointer stream when the browser's native drag takes over                | src/react/dnd/pointerDrag.ts:154 (trackPress)                                                                 |     7 |     5 | medium   |
+| D73 | A DragHandle rendered without its own box loses immediate touch dragging                                                                | src/react/dnd/DragHandle.tsx:46 (DragHandle)                                                                  |     7 |     5 | medium   |
+| D74 | Pressing Escape to cancel a drag inside a modal also lets the modal's Escape handler close the modal                                    | src/react/dnd/pointerDrag.ts:355 (trackPress)                                                                 |     7 |     2 | medium   |
+| D75 | A pending touch hold's context-menu guard can swallow a mouse context menu on the same grip                                             | src/react/dnd/pointerDrag.ts:182 (trackPress)                                                                 |     7 |     1 | low      |
+| D76 | The default cursor override during a drag misses styles inside shadow roots, so the drag cursor is not applied there                    | src/react/dnd/DragProvider.tsx:153 (DragOverlayPortal)                                                        |     8 |     3 | low      |
+| D77 | A pending touch hold keeps suppressing the context menu after its source is no longer eligible to drag                                  | src/react/dnd/pointerDrag.ts:167 (trackPress)                                                                 |     8 |     2 | low      |
+| D78 | The drag overlay can disappear when a modal opens during the drag                                                                       | src/react/dnd/DragProvider.tsx:201 (useOverlayMount)                                                          |     9 |     1 | low      |
+| D79 | A touch-scrolling nested reorder source inside a touch-claiming drag handle cannot scroll, because the handle claims the touch          | src/react/dnd/DragHandle.tsx:60 (DragHandle)                                                                  |     9 |     1 | medium   |
+| D80 | A release that lands beyond the drag threshold is treated as a click instead of a drag                                                  | src/react/dnd/pointerDrag.ts:317 (trackPress/onUp)                                                            |     9 |     1 | medium   |
+| D81 | Native image dragging can take over a grip inside a closed shadow root because native drag suppression misses it                        | src/react/dnd/pointerDrag.ts:149 (trackPress/suppressNativeDrag)                                              |     9 |     1 | low      |
+| D82 | Release-click suppression after a drag swallows the click from a quick second touch                                                     | src/react/dnd/pointerDrag.ts:87 (swallowNextClick)                                                            |     9 |     1 | medium   |
+| D83 | When a pending press's release is lost across an iframe boundary, a later mouse gesture can start a drag from it                        | src/react/dnd/pointerDrag.ts:358 (trackPress)                                                                 |     9 |     1 | low      |
+| D84 | When a container query changes a handle to inline after mount, the inline grip can no longer claim touches                              | src/react/dnd/DragHandle.tsx:49 (DragHandle)                                                                  |    10 |     2 | low      |
+| D85 | If the pointer crosses an iframe, cancelling with Escape can leave the release listeners installed                                      | src/react/dnd/pointerDrag.ts:266 (stop)                                                                       |    10 |     3 | low      |
+| D86 | Inside a shadow root, a handle made inline by a stylesheet stays inline and cannot claim touch drags                                    | src/react/dnd/DragHandle.tsx:46 (DragHandle)                                                                  |    10 |     1 | low      |
+| D87 | Hiding a DragProvider through Suspense leaves its active drag running                                                                   | src/react/dnd/DragProvider.tsx:123 (DragProvider)                                                             |    11 |     1 | medium   |
+| D88 | A locked nested grip inside a shadow root can start the outer pane's drag                                                               | src/react/dnd/useDragHandle.ts:55 (ownsPress)                                                                 |    11 |     3 | medium   |
+| D89 | A finger claimed for a drag can block another finger's scrolling                                                                        | src/react/dnd/pointerDrag.ts:377 (trackPress)                                                                 |    11 |     1 | low      |
+| D90 | A pen pointer's release during a chord can end a drag that the mouse started                                                            | src/react/dnd/pointerDrag.ts:48 (watchPrimaryMouseUp)                                                         |    12 |     1 | low      |
+| D91 | A DragHandle covering a whole pane takes over a nested resize gesture and starts a drag instead                                         | src/react/dnd/useDragHandle.ts:55 (ownsPress)                                                                 |    12 |     2 | medium   |
+| D92 | A pending press can still start a drag after its hook binding has been removed                                                          | src/react/dnd/useDragHandle.ts:120 (canBegin)                                                                 |    13 |     1 | low      |
+| D93 | A late compatibility mouseup from a touch can drop an unrelated mouse drag                                                              | src/react/dnd/pointerDrag.ts:51 (watchPrimaryMouseUp)                                                         |    13 |     1 | low      |
+| D94 | Changing the provider's creation defaults cancels an unrelated reorder that is in progress                                              | src/react/dnd/DragProvider.tsx:86 (DragProvider)                                                              |    13 |     1 | medium   |
