@@ -21,7 +21,9 @@ import {
   containerStateFor,
   dockNode,
   floatAncestor,
+  floatContext,
   floatNode,
+  floatPlacementFor,
   naturalSizeFromHosts,
   registerFloatHost,
 } from './tear.js';
@@ -94,6 +96,111 @@ describe('effective container state', () => {
 });
 
 describe('floatNode', () => {
+  it('rolls back a same-parent reorder if its new float patch would resize a locked pane', () => {
+    const s = makeStore('custom');
+    const a = id('a');
+    s.moveNode(a, ROOT, 0);
+    s.setPinned(a, 0);
+    s.setLock(a, { resize: true });
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['x', 'size'],
+        place: ({ incumbent }) => ({
+          placement: incumbent?.placement?.pinned === 1 ? { x: 15, size: { w: 100 } } : { x: 15 },
+        }),
+      },
+    };
+
+    expect(() => floatNode(s, strategy, a, ROOT, { at: { x: 15, y: 10 } })).toThrow(LockedError);
+    expect(s.getNodeTruth(ROOT)?.container?.childOrder).toEqual([a, STACK]);
+    expect(s.getPlacement(a)).toEqual({ pinned: 0 });
+  });
+
+  it('gives preview and commit the source measurement and mounted destination viewport', () => {
+    const s = makeStore('custom');
+    const a = id('a');
+    const natural = { w: 210, h: 150 };
+    const viewport = { w: 650, h: 420 };
+    s.setHints(a, { sizing: { w: 'content', h: 'content' } });
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['sample'],
+        place: ({ incoming, container }) => ({
+          placement: { sample: [incoming?.natural, container] },
+        }),
+      },
+    };
+    const source = new ContainerHost(s, STACK, new Map([['stack', stackStrategy as never]]));
+    source.setNaturalSize(a, natural);
+    const target = new ContainerHost(s, ROOT, new Map([['custom', strategy]]));
+    target.setViewport(viewport);
+    const input = { at: { x: 30, y: 55 } };
+
+    expect(floatPlacementFor(s, strategy, a, ROOT, input).patch.sample).toEqual([
+      natural,
+      viewport,
+    ]);
+    floatNode(s, strategy, a, ROOT, input);
+    expect(s.getPlacement(a).sample).toEqual([natural, viewport]);
+
+    source.destroy();
+    target.destroy();
+  });
+
+  it('does not remember a floating strategy under an installation replaced during land', () => {
+    const s = makeStore('custom');
+    const a = id('a');
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: { keys: ['x'], place: () => ({ placement: { x: 25 } }) },
+      land: ({ store }) => {
+        store.setStrategy(ROOT, 'strip');
+      },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy]]));
+    host.setViewport({ w: 600, h: 400 });
+    floatNode(s, strategy, a, ROOT, { at: { x: 25, y: 10 } });
+    host.destroy();
+
+    expect(s.getNodeTruth(ROOT)?.container?.strategyId).toBe('strip');
+    expect(floatContext(s, a)).toBeUndefined();
+  });
+
+  it('publishes matching floating placement and state to a placement listener', () => {
+    const s = makeStore('custom');
+    const a = id('a');
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['slot'],
+        place: ({ at, state }) => {
+          const { next = 0 } = (state ?? {}) as { next?: number };
+          return { placement: { slot: next }, state: { next: next + 1, [next]: at } };
+        },
+      },
+    };
+    const at = { x: 25, y: 40 };
+    let observed: unknown;
+    s.events.on('node.placementChanged', ({ id }) => {
+      if (id !== a) return;
+      const slot = s.getPlacement(a).slot as number;
+      const state = s.getContainerState(ROOT) as Record<number, unknown> & { next: number };
+      observed = state[slot];
+      s.setContainerState(ROOT, { ...state, next: state.next + 1 });
+    });
+
+    floatNode(s, strategy, a, ROOT, { at });
+
+    expect(observed).toEqual(at);
+    expect(s.getContainerState(ROOT)).toEqual({ 0: at, next: 2 });
+  });
+
   it('seeds from collapse extents just like the destination host', () => {
     const s = makeStore('custom', new Store({ collapsePolicy: () => ({ extent: 24 }) }));
     const empty = id('empty');
@@ -1157,61 +1264,130 @@ describe('floating replacement metadata', () => {
   const a = id('a');
   const b = id('b');
 
-  it.each(['plain', 'registration observer', 'unmeasured host'] as const)(
-    'places a new indexed slot with %s',
-    (mode) => {
-      type Point = { x: number; y: number };
-      type Slots = Record<string, Point>;
-      const s = makeStore('custom');
-      const held = id('a');
-      const wrapper = id('wrapper');
-      const strategy: LayoutStrategy<Slots> = {
-        name: 'custom',
-        initialState: () => ({}),
-        layout: ({ items, state }) => ({
-          placements: new Map(
-            items.flatMap(({ id, placement }) => {
-              const at = state[String(placement?.slot)];
-              return at ? [[id, { ...at, w: 100, h: 80, z: 0 }]] : [];
-            }),
-          ),
-          affordances: [],
-        }),
-        float: {
-          keys: ['slot'],
-          place({ id, at: { x, y }, state }) {
-            return { placement: { slot: id }, state: { ...state, [id]: { x, y } } };
-          },
-          release({ id, state }) {
-            if (!(id in state)) return state;
-            const { [id]: _departing, ...next } = state;
-            return next;
-          },
+  it.each([
+    'plain',
+    'registration observer',
+    'unmeasured host',
+    'headless reposition',
+    'no placement key',
+  ] as const)('places a new indexed slot with %s', (mode) => {
+    type Point = { x: number; y: number };
+    type Slots = Record<string, Point>;
+    const s = makeStore('custom');
+    const held = id('a');
+    const wrapper = id('wrapper');
+    const strategy: LayoutStrategy<Slots> = {
+      name: 'custom',
+      initialState: () => ({}),
+      layout: ({ items, state }) => ({
+        placements: new Map(
+          items.flatMap(({ id, placement }) => {
+            const at = state[String(mode === 'no placement key' ? id : placement?.slot)];
+            return at ? [[id, { ...at, w: 100, h: 80, z: 0 }]] : [];
+          }),
+        ),
+        affordances: [],
+      }),
+      float: {
+        keys: ['slot'],
+        place({ id, at: { x, y }, state, size, incumbent }) {
+          if (id === wrapper) {
+            expect(size).toEqual({ w: 100, h: 80 });
+            expect(incumbent?.id).toBe(held);
+          }
+          return {
+            placement: mode === 'no placement key' ? {} : { slot: id },
+            state: { ...state, [id]: { x, y } },
+          };
         },
-      };
-      const host = new ContainerHost(s, ROOT, new Map([['custom', strategy as never]]));
-      host.setViewport({ w: 700, h: 500 });
-      floatNode(s, strategy as never, held, ROOT, { at: { x: 130, y: 20 } });
-      const unmeasured =
-        mode === 'unmeasured host'
-          ? new ContainerHost(s, ROOT, new Map([['custom', strategy as never]]))
-          : undefined;
-      if (mode === 'registration observer') {
-        s.events.on('node.registered', ({ id }) => {
-          if (id === wrapper) s.setContainerState(ROOT, { [wrapper]: { x: 160, y: 25 } });
-        });
-      }
-
-      s.stackNodes(id('b'), held, { id: wrapper });
-
-      const point = mode === 'registration observer' ? { x: 160, y: 25 } : { x: 130, y: 20 };
-      expect(s.getPlacement(wrapper).slot).toBe(wrapper);
-      expect(s.getContainerState(ROOT)).toEqual({ [wrapper]: point });
-      expect(host.layout().placements.get(wrapper)).toMatchObject(point);
-      unmeasured?.destroy();
+        release({ id, state }) {
+          if (!(id in state)) return state;
+          const { [id]: _departing, ...next } = state;
+          return next;
+        },
+      },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy as never]]));
+    host.setViewport({ w: 700, h: 500 });
+    const container = { w: 700, h: 500 };
+    floatNode(s, strategy as never, held, ROOT, { at: { x: 130, y: 20 }, container });
+    if (mode === 'headless reposition') {
       host.destroy();
-    },
-  );
+      floatNode(s, strategy as never, held, ROOT, { at: { x: 120, y: 35 } });
+    }
+    const unmeasured =
+      mode === 'unmeasured host'
+        ? new ContainerHost(s, ROOT, new Map([['custom', strategy as never]]))
+        : undefined;
+    if (mode === 'registration observer') {
+      s.events.on('node.registered', ({ id }) => {
+        if (id === wrapper) s.setContainerState(ROOT, { [wrapper]: { x: 160, y: 25 } });
+      });
+    }
+
+    s.stackNodes(id('b'), held, { id: wrapper });
+
+    const point =
+      mode === 'registration observer'
+        ? { x: 160, y: 25 }
+        : mode === 'headless reposition'
+          ? { x: 120, y: 35 }
+          : { x: 130, y: 20 };
+    expect(s.getPlacement(wrapper).slot).toBe(mode === 'no placement key' ? undefined : wrapper);
+    expect(s.getContainerState(ROOT)).toEqual({ [wrapper]: point });
+    if (mode !== 'headless reposition') {
+      expect(host.layout().placements.get(wrapper)).toMatchObject(point);
+      host.destroy();
+    }
+    unmeasured?.destroy();
+  });
+
+  it('keeps the position and natural size of an implicit desktop window when stacking', () => {
+    const s = makeStore('desktop');
+    const wrapper = id('wrapper');
+    const natural = { w: 200, h: 100 };
+    s.updateContainerConfig(ROOT, { cascade: 30 });
+    s.moveNode(a, ROOT);
+    s.moveNode(b, ROOT);
+    s.setHints(a, { preferredSize: { w: 110, h: 70 } });
+    s.setHints(b, { sizing: { w: 'content', h: 'content' } });
+    const host = new ContainerHost(s, ROOT, new Map([['desktop', desktop as never]]));
+    host.setViewport({ w: 700, h: 500 });
+    host.setNaturalSize(b, natural);
+    const previous = host.layout().placements.get(b);
+    expect(previous?.x).toBeGreaterThan(0);
+
+    s.stackNodes(a, b, { id: wrapper });
+
+    expect(s.getNodeTruth(wrapper)?.hints?.preferredSize).toEqual(natural);
+    expect(host.layout().placements.get(wrapper)).toMatchObject({
+      x: previous?.x,
+      y: previous?.y,
+      ...natural,
+    });
+    host.destroy();
+  });
+
+  it('keeps measured wrapper sizing when an implicit float needs no state replacement', () => {
+    const s = makeStore('custom');
+    const wrapper = id('wrapper');
+    const natural = { w: 240, h: 160 };
+    s.moveNode(a, ROOT);
+    s.setHints(a, { sizing: { w: 'content', h: 'content' }, preferredSize: { w: 100, h: 80 } });
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: { keys: [], place: () => ({ placement: {} }), replace: () => undefined },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy]]));
+    host.setViewport({ w: 700, h: 500 });
+    host.setNaturalSize(a, natural);
+
+    s.stackNodes(b, a, { id: wrapper });
+
+    expect(s.getNodeTruth(wrapper)?.hints?.preferredSize).toEqual(natural);
+    host.destroy();
+  });
 
   it('lets a registration observer reset the float positions once a wrapper has its slot', () => {
     const s = makeStore();

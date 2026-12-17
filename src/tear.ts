@@ -124,6 +124,19 @@ const lastFloat = new WeakMap<
   { isCurrent: () => boolean; strategy: AnyStrategy; viewport: Size | undefined }
 >();
 
+function floatViewport(store: Store, parentId: NodeId, strategy: AnyStrategy): Size | undefined {
+  const parent = store.getNodeTruth(parentId);
+  if (!parent?.container) return undefined;
+  const hosts = floatHosts.get(store)?.get(parentId);
+  for (const host of [...(hosts ?? [])].reverse()) {
+    if (host.registry.get(parent.container.strategyId) !== strategy) continue;
+    const viewport = host.viewport();
+    if (viewport) return viewport;
+  }
+  const saved = lastFloat.get(parent.lifecycle);
+  if (saved?.strategy === strategy && saved.isCurrent()) return saved.viewport;
+}
+
 /** The floating strategy currently responsible for a pane. @internal */
 export function floatContext(store: Store, id: NodeId) {
   const parent = store.getParentTruth(id);
@@ -249,8 +262,8 @@ export function floatNode(
 ): void {
   const node = store.getNodeTruth(id);
   if (!node?.membership) throw new CapabilityMissingError(id, 'membership', 'floatNode');
-  if (!store.getNodeTruth(parentId)?.container)
-    throw new CapabilityMissingError(parentId, 'container', 'floatNode');
+  const parent = store.getNodeTruth(parentId);
+  if (!parent?.container) throw new CapabilityMissingError(parentId, 'container', 'floatNode');
   if (!strategy.float) {
     throw new InvariantViolationError(
       'strategy-cannot-float',
@@ -290,6 +303,8 @@ export function floatNode(
   );
   store.assertPlacementPatch(id, planned, opts);
   const release = prepareRelease(store, id, sourceId, parentId, input.from, opts);
+  const isCurrent = captureContainerStrategy(store, parentId);
+  const viewport = input.container ?? floatViewport(store, parentId, strategy);
 
   store.transact(() => {
     const admitted = { ...opts, force: true };
@@ -309,6 +324,7 @@ export function floatNode(
           projectFloatDestination(store, parentId, residents, input),
           sourceId,
         );
+        store.assertPlacementPatch(id, patch, opts);
         if (Object.keys(patch).length > 0) store.patchPlacement(id, patch, admitted);
         if (input.size) store.setHints(id, { preferredSize: input.size });
         if (state !== undefined) store.setContainerState(parentId, state, admitted);
@@ -316,13 +332,8 @@ export function floatNode(
     };
     store.moveNode(id, parentId, undefined, move);
     release?.();
-    const parent = store.getNodeTruth(parentId);
-    if (parent) {
-      writeIdentity(coreOf(store), lastFloat, parent.lifecycle, {
-        isCurrent: captureContainerStrategy(store, parentId),
-        strategy,
-        viewport: input.container,
-      });
+    if (isCurrent()) {
+      writeIdentity(coreOf(store), lastFloat, parent.lifecycle, { isCurrent, strategy, viewport });
     }
   }, 'floatNode');
   trace(
@@ -376,6 +387,12 @@ function evaluateFloatPlacement(
     items: input.items ?? projected,
     options,
   });
+  const container = input.container ?? floatViewport(store, parentId, strategy);
+  const arriving = node && nodeToLayoutItem(node);
+  if (arriving && node?.hints?.sizing && originalParent !== undefined) {
+    const natural = naturalSizeFromHosts(store, originalParent, id);
+    if (natural) arriving.natural = { ...natural };
+  }
   const placed = strategy.float?.place({
     id,
     at: input.at,
@@ -383,12 +400,12 @@ function evaluateFloatPlacement(
     state,
     options,
     items,
-    ...(node
+    ...(arriving
       ? originalParent === parentId
-        ? { incumbent: incumbent ?? nodeToLayoutItem(node) }
-        : { incoming: nodeToLayoutItem(node) }
+        ? { incumbent: incumbent ?? arriving }
+        : { incoming: arriving }
       : {}),
-    ...(input.container ? { container: input.container } : {}),
+    ...(container ? { container } : {}),
   });
 
   if (!placed) return { patch: {} };
@@ -398,7 +415,10 @@ function evaluateFloatPlacement(
   const oldRecord = saved?.record;
   const prior =
     oldRecord && sameSize(current, oldRecord.wrote) ? oldRecord.prior : (current ?? null);
-  const priorPlacementSize = placement.size ?? oldRecord?.priorPlacementSize;
+  const oldFloatKeys = originalParent !== parentId ? (input.from?.float?.keys ?? []) : [];
+  const currentPlacementSize =
+    !oldRecord && oldFloatKeys.includes('size') ? undefined : placement.size;
+  const priorPlacementSize = currentPlacementSize ?? oldRecord?.priorPlacementSize;
   const record: FloatSizeRecord | undefined = input.size
     ? {
         wrote: input.size,
@@ -423,7 +443,6 @@ function evaluateFloatPlacement(
       { id, key: recordKey },
     );
   }
-  const oldFloatKeys = originalParent !== parentId ? (input.from?.float?.keys ?? []) : [];
   const sourceCleanup = Object.fromEntries(
     oldFloatKeys
       .filter((key) => Object.hasOwn(placement, key) && !Object.hasOwn(placed.placement, key))
@@ -593,7 +612,7 @@ export function floatWrapProjection(store: Store, ontoId: NodeId, getWrapperId?:
   const slot = prepareFloatSlot(
     strategy,
     hook,
-    ontoId,
+    incumbent,
     viewport,
     items,
     options,
@@ -614,7 +633,7 @@ export function floatWrapProjection(store: Store, ontoId: NodeId, getWrapperId?:
 function prepareFloatSlot(
   strategy: AnyStrategy,
   hook: NonNullable<AnyStrategy['float']>,
-  ontoId: NodeId,
+  incumbent: LayoutItem,
   viewport: Size | undefined,
   items: LayoutItem[],
   options: Record<string, unknown>,
@@ -623,10 +642,12 @@ function prepareFloatSlot(
   placements = (state: unknown, container: Size) =>
     strategy.layout({ items, options, container, state }).placements,
 ) {
-  const release = hook.release?.bind(hook);
-  if (!viewport || hook.replace || !release || (!explicit && hook.keys.length > 0)) return;
-  const released = release({ id: ontoId, state: seeded });
-  if (!explicit && released === seeded) return;
+  if (!viewport || hook.replace) return;
+  const ontoId = incumbent.id;
+  const release = (state: unknown) => (hook.release ? hook.release({ id: ontoId, state }) : state);
+  const released = release(seeded);
+  const implicit = hook.hasImplicitPosition?.(incumbent, options);
+  if (!implicit && (!hook.release || (!explicit && released === seeded))) return;
   const locate = (state: unknown) => placements(state, viewport).get(ontoId);
   const position = locate(seeded);
   if (!position) return;
@@ -639,7 +660,9 @@ function prepareFloatSlot(
       return hook.place({
         id: wrapperId,
         at,
-        state: state === seeded ? released : release({ id: ontoId, state }),
+        state: state === seeded ? released : release(state),
+        size: itemSize(incumbent) ?? { w: at.w, h: at.h },
+        incumbent,
         options,
         items: residents,
         container: viewport,
@@ -650,9 +673,15 @@ function prepareFloatSlot(
 
 function wrapDock(store: Store, id: NodeId, clearSplitSizes: boolean) {
   const from = floatContext(store, id);
-  const keys = from?.strategy.float?.keys;
-  const placement = store.getNodeTruth(id)?.membership?.placement;
-  if (!from || !keys || !placement || (keys.length > 0 && !carriesFloat(keys, placement))) {
+  const hook = from?.strategy.float;
+  const pane = store.getNodeTruth(id);
+  const placement = pane?.membership?.placement;
+  if (!from || !hook || !pane || !placement) return undefined;
+  const options = strategyOptions(from.parent.container?.config);
+  if (
+    !carriesFloat(hook.keys, placement) &&
+    hook.floats?.(nodeToLayoutItem(pane), options) === false
+  ) {
     return undefined;
   }
   const { record, patch } = dockPlacementFor(store, id, from.strategy);
@@ -709,7 +738,7 @@ export function prepareFloatWrap(
     const slot = prepareFloatSlot(
       strategy,
       hook,
-      ontoId,
+      incumbent,
       viewport,
       items,
       options,
@@ -724,7 +753,8 @@ export function prepareFloatWrap(
       return slot?.place(wrapperId, state);
     };
     const next = moveSlot(seeded);
-    if (hasFloat || next !== undefined) {
+    const hasImplicitSlot = hook.replace && (hook.floats?.(incumbent, options) ?? true);
+    if (hasFloat || hasImplicitSlot || next !== undefined) {
       size = wrapSize(incumbent, slot?.position);
       wrapperRecord = replacementFloatRecord(store, pane, strategy, incumbent);
       if (next) {
