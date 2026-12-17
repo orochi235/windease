@@ -462,6 +462,72 @@
    "at": "2026-12-16T02:37:59.064Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 42,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/42-codex.md",
+   "costUsd": 0.5990303,
+   "minutes": 3.1648833333333335,
+   "at": "2026-12-16T06:13:25.703Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 43,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/43-codex.md",
+   "costUsd": 0.5556641,
+   "minutes": 3.1869666666666667,
+   "at": "2026-12-16T06:16:39.237Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 44,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/44-codex.md",
+   "costUsd": 0.5739665,
+   "minutes": 3.06985,
+   "at": "2026-12-16T06:19:44.322Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 45,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/45-codex.md",
+   "costUsd": 0.6145974,
+   "minutes": 3.2029666666666667,
+   "at": "2026-12-16T06:22:57.330Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 46,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/46-codex.md",
+   "costUsd": 0.5884002,
+   "minutes": 2.861616666666667,
+   "at": "2026-12-16T06:25:49.629Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 47,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/47-codex.md",
+   "costUsd": 0.5263847,
+   "minutes": 2.33705,
+   "at": "2026-12-16T06:28:11.238Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -4270,11 +4336,405 @@
      41
     ]
    }
+  },
+  {
+   "id": "D162",
+   "claim": "A move announcement can leave out the ordinal of a pane newly admitted to the visible set",
+   "where": "src/focus/announcer.ts:146 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Move the focused editor into a destination with a filtered layout, such as an assigned page. The destination previously reported the editor's ID as unplaced during a drag preview, and the drop admits it onto the current page. If geometry still reports that old placement status when the deferred announcement runs, the current strategy projection includes the editor but the old isPlaced=false excludes it before the cross-parent arrival exception can apply. The announcement gives only the destination name instead of the editor's new position.",
+   "size": "function",
+   "cause": "stale geometry vetoes freshly projected arrival",
+   "confidence": "sure",
+   "recurs": "D96",
+   "firstOccasion": 42,
+   "sightings": [
+    42,
+    47
+   ],
+   "sources": {
+    "codex": [
+     42,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D163",
+   "claim": "Reorder announcements pass the current placement into the old (before) collapse-policy query, so the before/after comparison is wrong",
+   "where": "src/focus/strategy-visibility.ts:245 (shownChildren)",
+   "severity": "medium",
+   "scenario": "An empty drawer's collapse policy reads its placement cell through getNode and holds it closed only when that cell is set. Reordering the drawer within its parent clears the cell. The announcer supplies the old placement snapshot for its before projection, but the collapse callback sees the already-cleared live cell while computing that projection. The drawer can be counted as open on both sides, masking the change to the focused sibling's ordinal or sibling count.",
+   "size": "function",
+   "cause": "projection overrides are applied to layout items only",
+   "confidence": "sure",
+   "recurs": "D142",
+   "firstOccasion": 42,
+   "sightings": [
+    42,
+    43,
+    47
+   ],
+   "sources": {
+    "codex": [
+     42,
+     43,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D164",
+   "claim": "With no layout bound, keyboard navigation ignores panes the store already knows are on another page and admits them",
+   "where": "src/focus/navigable.ts:46 (isOpenPane)",
+   "severity": "medium",
+   "scenario": "A canvas uses runStrategyForContainer with an assigned page strategy and uses its retained pane bounds as the geometry source. After changing pages, a pane on the old page can still have a rectangle. The page's shownChildren query can exclude that pane and succession consults it, but navigation skips the projection because the strategy has no ContainerHost and is not a stack. With no collapse answer, the stale rectangle passes eligibility and focus can move off-page.",
+   "size": "function",
+   "cause": "visibility checks gated on host or stack identity",
+   "confidence": "sure",
+   "firstOccasion": 42,
+   "sightings": [
+    42,
+    43,
+    45,
+    47
+   ],
+   "sources": {
+    "codex": [
+     42,
+     43,
+     45,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D165",
+   "claim": "A headless layout does not keep its viewport, so successor visibility cannot be predicted from it",
+   "where": "src/focus/strategy-visibility.ts:81 (noteHeadlessStrategy)",
+   "severity": "medium",
+   "scenario": "A canvas lays out a flowed page with runStrategyForContainer. The focused editor is on the current page and its next structural sibling is on a later page. Hiding the editor can leave that sibling on the later page if the earlier items still fill the page. The remembered strategy has no viewport, so flowed page shownChildren returns undefined and succession can focus the off-page pane. The same layout driven by ContainerHost can project pagination and reject it.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "headless registry retains strategy identity without layout inputs",
+   "confidence": "sure",
+   "firstOccasion": 42,
+   "sightings": [
+    42,
+    45,
+    46,
+    47
+   ],
+   "sources": {
+    "codex": [
+     42,
+     45,
+     46,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D166",
+   "claim": "One navigation keystroke re-runs layout of a flat container once for every candidate",
+   "where": "src/focus/navigable.ts:88 (canNavigateTo)",
+   "severity": "medium",
+   "scenario": "Cycle focus through a measured grid of 200 focusable cards. navigableLeaves calls canNavigateTo for each card. Each call goes through isOpenPane for that card and again when getAncestors includes the card itself. Each check projects the same full grid and can run both shownChildren and layout. A single F6 or geometric arrow can thus run hundreds of whole-grid calculations, even though one projection can answer visibility for all siblings.",
+   "fix": [
+    "src/focus/resolve.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "full parent projection repeated per candidate",
+   "confidence": "sure",
+   "firstOccasion": 42,
+   "sightings": [
+    42,
+    43,
+    44,
+    46,
+    47
+   ],
+   "sources": {
+    "codex": [
+     42,
+     43,
+     44,
+     46,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D167",
+   "claim": "To the collapse policy in the projection, hiding a pane looks like removing its structural slot",
+   "where": "src/focus/strategy-visibility.ts:224 (shownChildren)",
+   "severity": "medium",
+   "scenario": "A strip contains the focused editor, an empty focusable drawer, and logs, in that order. A collapse policy closes the drawer only when it is first in the parent's childOrder. Hiding the editor keeps its slot in childOrder, so the actual layout leaves the drawer open. Succession supplies the editor as omitted to collapseProjection even with removeSlot=false, and that removes the editor from the policy's view of childOrder. The drawer appears closed and focus skips to logs.",
+   "size": "function",
+   "cause": "hide and unregister share structural omission in collapse queries",
+   "confidence": "sure",
+   "recurs": "D161",
+   "firstOccasion": 42,
+   "sightings": [
+    42
+   ],
+   "sources": {
+    "codex": [
+     42
+    ]
+   }
+  },
+  {
+   "id": "D168",
+   "claim": "When geometry explicitly reports no drag, the host's drag state still changes navigation visibility",
+   "where": "src/focus/strategy-visibility.ts:223 (shownChildren)",
+   "severity": "medium",
+   "scenario": "A geometry adapter ends a drag and returns null from activeDrag while a ContainerHost still holds the prior drag until its next update. The strategy navigator receives the resting layout items, but canNavigateTo omits navigationDrag from its visibility query and shownChildren then reuses the host's old drag. For example, a drag-expanded drawer can displace a normal pane from a bounded strip in the visibility check even though the resting layout puts that pane on screen.",
+   "fix": [
+    "src/focus/navigable.ts",
+    "src/focus/strategy-visibility.ts",
+    "src/focus/resolve.ts"
+   ],
+   "size": "function",
+   "cause": "omitted override conflates no drag with use host drag",
+   "confidence": "sure",
+   "firstOccasion": 42,
+   "sightings": [
+    42,
+    43,
+    44,
+    46,
+    47
+   ],
+   "sources": {
+    "codex": [
+     42,
+     43,
+     44,
+     46,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D169",
+   "claim": "Move announcements undercount siblings when the geometry source has only partial measurements, so the spoken total is too small",
+   "where": "src/focus/announcer.ts:143 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Move the focused Editor after Search in a destination whose layout projection shows both panes. A host supplies a positive rectangle for Editor and has yet to measure Search, so Search has a null rectangle and no placement or collapse flag. Editor is announced at position 1 of 1 because its measurement activates filtering for the entire order. With Search's placement still unknown to geometry, the visible projection should contribute Search and yield position 2 of 2. The reorder handler's measured filter has the same problem.",
+   "size": "function",
+   "cause": "missing geometry becomes exclusion once any sibling has geometry",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D170",
+   "claim": "A headless strategy supplies focus-succession candidates for an attached host that renders no panes",
+   "where": "src/focus/strategy-visibility.ts:101 (knownStrategy)",
+   "severity": "medium",
+   "scenario": "Run a headless layout for a container, then attach a ContainerHost whose supplied registry has no entry for that container's strategy ID. The host computes an empty placed layout. When focus leaves another branch, successor selection can still choose a child in the empty host because the earlier headless strategy answers the visibility query. While attached, the host's missing strategy should yield no candidates.",
+   "size": "line",
+   "cause": "attached registry miss falls through to a previously noted headless strategy",
+   "confidence": "sure",
+   "recurs": "D129",
+   "firstOccasion": 43,
+   "sightings": [
+    43,
+    45
+   ],
+   "sources": {
+    "codex": [
+     43,
+     45
+    ]
+   }
+  },
+  {
+   "id": "D171",
+   "claim": "Headless succession projection assumes the strategy's departure hook updates persisted state, so it evaluates against the wrong state",
+   "where": "src/focus/strategy-visibility.ts:324 (shownChildren)",
+   "severity": "medium",
+   "scenario": "A headless renderer uses `runStrategyForContainer` and persists state for a strategy whose `depart` changes which sibling is shown. No ContainerHost is attached. Closing the focused child projects the hook's new state and can focus a sibling that only appears in that projection. The actual headless layout receives the unchanged persisted state because the store runs the hook through an attached host. Succession should project the state the renderer will receive.",
+   "size": "design",
+   "cause": "departure projection applies a hook with no registered executor",
+   "confidence": "sure",
+   "recurs": "D150",
+   "firstOccasion": 43,
+   "sightings": [
+    43,
+    44
+   ],
+   "sources": {
+    "codex": [
+     43,
+     44
+    ]
+   },
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ]
+  },
+  {
+   "id": "D172",
+   "claim": "Reorder announcements apply the current host child filter to the old placement, so the before-visibility is computed wrongly",
+   "where": "src/focus/strategy-visibility.ts:261 (shownChildren)",
+   "severity": "medium",
+   "scenario": "A ContainerHost includes grid children only when their placement has no explicit cell. Focus A in order [A, B, C], with B filtered out because it has an explicit cell. Reorder B to the end, which clears its cell. A stays first but now has two visible peers instead of one. The announcer's before projection supplies B's old placement, yet includeChild receives the current cell-free B and includes it on both sides. With room for all three cells and no measurements supplied to bindAnnouncer, the changed visible position count is suppressed.",
+   "size": "function",
+   "cause": "filter runs before historical placement is applied",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44,
+    45,
+    46
+   ],
+   "sources": {
+    "codex": [
+     44,
+     45,
+     46
+    ]
+   }
+  },
+  {
+   "id": "D173",
+   "claim": "Sequential keyboard navigation can focus a pane that a headless strip withholds",
+   "where": "src/focus/navigable.ts:46 (isOpenPane)",
+   "severity": "medium",
+   "scenario": "A headless host reports its last measured boxes for panes A, B and C, with no optional placement or collapse flags. Set strip zoom to C and resolve next from A before the host publishes new measurements. B still has its old rectangle and is returned even though strip.shownChildren would return only C. The same zoom under an attached host excludes B immediately.",
+   "size": "function",
+   "cause": "strategy visibility checked only for attached hosts and stacks",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44,
+    46
+   ],
+   "sources": {
+    "codex": [
+     44,
+     46
+    ]
+   }
+  },
+  {
+   "id": "D174",
+   "claim": "Closing a pane picks its neighbor from the pre-removal order even though pins shift the surviving panes",
+   "where": "src/focus/successor.ts:135 (chooseSuccessor)",
+   "severity": "medium",
+   "scenario": "A strip has visible focusable children in order [A, Editor, Pinned, B, C], with Pinned held at index 2. Unregister focused Editor. Pin settlement leaves [A, B, Pinned, C], but successorAmong still scans old childOrder and prefers Pinned to B. B occupies the vacated position in the settled strip and is the next shown sibling there.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "projected membership paired with pre-removal ranking",
+   "confidence": "sure",
+   "recurs": "D73",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D175",
+   "claim": "A batch move leaves newly placed peers out of the spoken position and total",
+   "where": "src/focus/announcer.ts:118 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Source is a strip with maxItems 1 and children Editor and Logs in that order. Move both to a destination with room for both and an already measured Notes pane. Before geometry republishes, Logs has no rectangle. The destination projection admits all three, but the move listener only tracks the focused Editor and the geometry filter drops Logs from the spoken total.",
+   "size": "function",
+   "cause": "the geometry exception applies only to the focused arrival",
+   "confidence": "sure",
+   "recurs": "D144",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    46
+   ],
+   "sources": {
+    "codex": [
+     45,
+     46
+    ]
+   }
+  },
+  {
+   "id": "D176",
+   "claim": "A round-trip move changes the focused pane's visible ordinal at the same structural index, and the change goes unannounced",
+   "where": "src/focus/announcer.ts:138 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "A three-column, one-row grid has child order Timeline, Editor, Notes, Logs. Timeline spans two columns and Editor explicitly reserves the middle cell, so the visible order is Editor, Notes, Logs. Move Editor out and back to its original index in one transaction. The move clears the cell reservation, so Timeline can fill the first two columns and Editor takes the last one. Editor changes from position 1 of 3 to 2 of 2, but the announcer returns before comparing the visible orders.",
+   "size": "function",
+   "cause": "the move no-op check compares structural slots only",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "Dropping the focused pane into a collapsed empty dock produces no move announcement",
+   "where": "src/focus/announcer.ts:137 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "An empty dock is a child of a measured strip with collapse({ to: 24 }). Its last published geometry is a collapsed rail. Move the focused Editor into that dock. Its first visible child opens it in the live layout, but the deferred announcement can run before the geometry binding publishes the expanded rectangle. shownBranch rejects the old collapsed rectangle and suppresses the entire destination announcement.",
+   "size": "function",
+   "cause": "move validation treats stale destination-ancestor geometry as current",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "If the focus projection's host child filter throws, unregister can stop partway through after it has already changed the stack's active tab",
+   "where": "src/focus/strategy-visibility.ts:261 (shownChildren)",
+   "severity": "medium",
+   "scenario": "A ContainerHost filter backed by the application's pane registry throws if a pane is missing. While closing the active tab, the store changes the stack fallback and then projects successor visibility, which can invoke the filter on a sibling in another branch whose application record has already been removed. The exception escapes before unregister completes. The old tab survives while its replacement is now selected. The strategy hook error guard is below the item and stack projections.",
+   "size": "function",
+   "cause": "host predicates run outside the projection's exception guard",
+   "confidence": "likely",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 470,
- "reviewAt": "8a609161eb4edae62ef8caf98a8a2716c0a81748",
+ "reviewAt": "fc2986100c35a03127a0f344c8557a9683cc3d95",
  "fixMoves": [
   {
    "run": 16,
@@ -4372,6 +4832,13 @@
    "after": 34,
    "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "to": "e2d9ddd829f2764c04c9dd6599cc9ee28138ca19",
+   "changed": true
+  },
+  {
+   "run": 240,
+   "after": 41,
+   "from": "8a609161eb4edae62ef8caf98a8a2716c0a81748",
+   "to": "1f2a44b44132007fe3816d1d19dd2c97f6b875e2",
    "changed": true
   }
  ],
@@ -4483,6 +4950,15 @@
    "from": "d5b070152305bcb24cdf02392c78028d5b9fca5b",
    "to": "d5b070152305bcb24cdf02392c78028d5b9fca5b",
    "changed": false
+  },
+  {
+   "id": "D144",
+   "run": null,
+   "verdict": "fixed",
+   "after": 41,
+   "from": "1f2a44b44132007fe3816d1d19dd2c97f6b875e2",
+   "to": "f1db02158d80b31efab3213ac1e104e1194b4dd0",
+   "changed": false
   }
  ],
  "drifts": [
@@ -4503,6 +4979,12 @@
    "from": "d5b070152305bcb24cdf02392c78028d5b9fca5b",
    "to": "8a609161eb4edae62ef8caf98a8a2716c0a81748",
    "kept": 1
+  },
+  {
+   "after": 41,
+   "from": "f1db02158d80b31efab3213ac1e104e1194b4dd0",
+   "to": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+   "kept": 0.908
   }
  ]
 }
