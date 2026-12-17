@@ -4,9 +4,11 @@ import {
   collapse,
   isEmptyContainer,
   resolveCollapse,
+  resolveLiveCollapse,
   stay,
 } from './collapse.js';
 import { createNode } from './constructors.js';
+import { projectDeparture } from './drop-departure.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
@@ -44,6 +46,70 @@ function scene(
   }
   return store;
 }
+
+it('settles foreign pins before a collapse policy reads the source strip', () => {
+  const from = asNodeId('source-strip');
+  const shrinking = asNodeId('shrinking');
+  const pinned = asNodeId('pinned');
+  const ordinary = asNodeId('ordinary');
+  const store = scene(({ getNode }) => ({
+    extent: getNode(from)?.container?.childOrder[0] === ordinary ? 24 : 0,
+  }));
+  store.registerNode(createNode({ id: from, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(
+    createNode({
+      id: shrinking,
+      parentId: from,
+      container: { strategyId: 'strip', config: {}, autoPrune: true },
+    }),
+  );
+  store.registerNode(createNode({ id: PANEL, parentId: shrinking }));
+  for (const id of [pinned, ordinary]) store.registerNode(createNode({ id, parentId: from }));
+  for (const id of [from, shrinking, PANEL, pinned, ordinary]) store.showNode(id);
+  store.setPinned(pinned, 1);
+
+  const { removed, replacement } = projectDeparture(store, PANEL, ROOT);
+  const prospective = resolveLiveCollapse({ store, id: SIDE }, removed, replacement);
+  store.moveNode(PANEL, ROOT);
+
+  expect(store.getContainerViewTruth(from)?.childOrder).toEqual([ordinary, pinned]);
+  expect(prospective).toEqual({ extent: 24 });
+  expect(resolveLiveCollapse({ store, id: SIDE })).toEqual(prospective);
+});
+
+it('transfers an active tab to the tray it promotes before running collapse policy', () => {
+  const stack = asNodeId('stack');
+  const group = asNodeId('group');
+  const tray = asNodeId('tray');
+  const store = scene(({ id, parentId, getNode }) => {
+    const parent = parentId ? getNode(parentId) : undefined;
+    const config = parent?.container?.config as { activeId?: string } | undefined;
+    return { extent: config?.activeId === id ? 24 : 0 };
+  });
+  store.registerNode(
+    createNode({ id: stack, container: { strategyId: 'stack', config: { activeId: group } } }),
+  );
+  store.registerNode(
+    createNode({
+      id: group,
+      parentId: stack,
+      container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+    }),
+  );
+  store.registerNode(createNode({ id: PANEL, parentId: group }));
+  store.registerNode(
+    createNode({ id: tray, parentId: group, container: { strategyId: 'strip', config: {} } }),
+  );
+  for (const id of [stack, group, PANEL, tray]) store.showNode(id);
+
+  const { removed, replacement } = projectDeparture(store, PANEL, ROOT);
+  const prospective = resolveLiveCollapse({ store, id: tray }, removed, replacement);
+  store.moveNode(PANEL, ROOT);
+
+  expect(store.getParentTruth(tray)?.id).toBe(stack);
+  expect(prospective).toEqual({ extent: 24 });
+  expect(resolveLiveCollapse({ store, id: tray })).toEqual(prospective);
+});
 
 it('presents the same child order to a policy before and after a projected departure', () => {
   const store = scene(

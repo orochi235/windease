@@ -60,7 +60,7 @@ export interface StoreCore {
   turnTickGeneration: number;
   /** Containers still in their initial microtask build window whose `activeId`
    *  nothing has written since. Registration in that window leaves the declared tab. */
-  readonly populating: ReadonlySet<NodeId>;
+  readonly populating: ReadonlyMap<NodeId, object>;
   /** The lifecycle listeners attached to the store's registered nodes. */
   readonly lifecycleSubscriptions: ReadonlyMap<NodeId, Subscription>;
   readonly successorPolicy: SuccessorPolicy | undefined;

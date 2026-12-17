@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { requestClose } from './close.js';
 import { resolveCollapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
@@ -134,6 +135,24 @@ const POLICIES: Record<string, () => { store: Store; ask: () => void }> = {
     };
   },
 };
+
+it('refuses a policy’s close request before a listener can act on it', () => {
+  const store = build({
+    successorPolicy: ({ store }) => {
+      requestClose(store, B);
+      return undefined;
+    },
+  });
+  const requested = vi.fn(({ id }) => store.unregisterNode(id));
+  store.events.on('node.closeRequested', requested);
+  store.focusNode(A);
+
+  store.hideNode(A);
+
+  expect(requested).not.toHaveBeenCalled();
+  expect(store.focusedIdTruth).toBe(B);
+  expect(logged).toHaveBeenCalled();
+});
 
 describe.each(Object.keys(POLICIES))('a %s that changes the store', (name) => {
   it.each(['outside a transaction', 'inside one'])(

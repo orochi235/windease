@@ -41,7 +41,7 @@ export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture):
   c.store.transact(() => {
     handFocusTo(c, id, focus);
     for (const [parentId, childId] of pendingRaises(c, id)) {
-      raiseIn(c, parentId, childId, departure ?? {});
+      if (!c.store.isLocked(parentId, 'arrange')) raiseIn(c, parentId, childId, departure ?? {});
     }
   }, 'raise');
 }
@@ -103,9 +103,11 @@ function isFlowParent(c: StoreCore, parentId: NodeId): boolean {
 /** The rank that paints `id` above every sibling in `order`; null when it
  *  already paints on top. */
 function raisedRank(c: StoreCore, order: readonly NodeId[], id: NodeId): number | null {
+  if (c.nodes.get(id)?.lifecycle.state !== 'visible') return null;
   const rankOf = (child: NodeId) => paintRankOf(c.nodes.get(child));
-  if (paintOrderFor(order, rankOf).at(-1) === id) return null;
-  return order.reduce((top, child) => Math.max(top, rankOf(child)), Number.NEGATIVE_INFINITY) + 1;
+  const visible = order.filter((child) => c.nodes.get(child)?.lifecycle.state === 'visible');
+  const top = paintOrderFor(visible, rankOf).at(-1);
+  return top === undefined || top === id ? null : rankOf(top) + 1;
 }
 
 /** `order` with `id` moved last, routed around other pins; null when a pin
@@ -120,7 +122,7 @@ export function raise(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
   const parentId = requireNode(c, id).membership?.parentId;
   if (parentId === undefined) return;
   assertUnlocked(c, parentId, 'arrange', 'raise', opts);
-  raiseIn(c, parentId, id);
+  raiseIn(c, parentId, id, undefined, opts?.force === true);
 }
 
 function raiseIn(
@@ -128,6 +130,7 @@ function raiseIn(
   parentId: NodeId,
   id: NodeId,
   focusProjection?: VisibilityProjection,
+  force = false,
 ): void {
   const parent = c.nodes.get(parentId);
   const order = parent?.container?.childOrder;
@@ -135,7 +138,7 @@ function raiseIn(
   if (isFlowParent(c, parentId)) {
     const rank = raisedRank(c, order, id);
     if (rank === null) return;
-    applyPlacementPatch(c, id, { rank }, { bypass: true });
+    applyPlacementPatch(c, id, { rank });
     trace('store', `raise: ${id} in ${parentId} rank → ${rank} (flow keeps childOrder)`);
     return;
   }
@@ -148,8 +151,16 @@ function raiseIn(
   const fromIndex = order.indexOf(id);
   const toIndex = next.indexOf(id);
   replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: next }), { bypass: true });
-  emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order, { raised: true }, () =>
-    raisedIn(c, parentId, order),
+  const preservePositions = () => raisedIn(c, parentId, order);
+  emitReordered(
+    c.store.events,
+    { parentId, id, fromIndex, toIndex },
+    order,
+    { raised: true },
+    () => {
+      if (force) c.store.withLocksSuspended(preservePositions);
+      else preservePositions();
+    },
   );
   trace('store', `raise: ${id} in ${parentId} ${fromIndex} → ${toIndex}`);
 }

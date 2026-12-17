@@ -406,11 +406,13 @@ function proposedPane(
   departing?: ReadonlySet<NodeId>,
   prospective?: ProspectiveParent,
   requestedFloor?: Partial<Size>,
+  readCollapse?: ReturnType<typeof collapseProjection>,
 ): StrictPane {
   const { placement, ...item } = nodeToLayoutItem(node);
   const dock = retainPlacement ? undefined : splitDockProjection(store, node.id);
   const hints = dock ? dock.hints : item.hints;
-  const collapse = resolveLiveCollapse({ store, id: node.id, ...prospective }, departing);
+  const query = { store, id: node.id, ...prospective };
+  const collapse = readCollapse ? readCollapse(query) : resolveLiveCollapse(query, departing);
   const natural = hints?.sizing ? naturalSizes?.get(node.id) : undefined;
   return {
     ...item,
@@ -531,7 +533,7 @@ function columnsPlacementShortfall(
     });
     const childOrder = i === 0 && mode !== 'reconfigure' ? [id] : [];
     const projected = { ...group, container: { ...group.container!, childOrder } };
-    const query = collapseProjection((nodeId) => {
+    const query = collapseProjection(store, (nodeId) => {
       if (nodeId === columnId) return projected;
       if (nodeId === outerId) {
         const node =
@@ -801,6 +803,54 @@ function refuse(id: NodeId, operation: string, short: SplitShortfall): never {
   throw new NoSpaceError(id, operation, short.axis, short.needed, short.available, short.unit);
 }
 
+function splitIntoCollapseProjection(
+  store: Store,
+  sourceId: NodeId,
+  targetId: NodeId,
+  wrapperId: NodeId,
+  childOrder: NodeId[],
+  config: Record<string, unknown>,
+  removed: ReadonlySet<NodeId>,
+) {
+  const target = store.getNodeTruth(targetId)!;
+  const wrapper = createNode({
+    id: wrapperId,
+    kind: 'group',
+    parentId: target.membership!.parentId,
+    container: { strategyId: 'strip', config, autoUnsplit: true },
+  });
+  wrapper.lifecycle.send('show');
+  const parent = {
+    ...wrapper,
+    container: { ...wrapper.container!, childOrder },
+  };
+  const landed = (node: Node): Node => {
+    const membership = node.membership!;
+    const {
+      cell: _cell,
+      pinned: _pinned,
+      share: _share,
+      size: _size,
+      ...placement
+    } = membership.placement;
+    return { ...node, membership: { ...membership, parentId: wrapperId, placement } };
+  };
+  const child = landed(store.getNodeTruth(sourceId)!);
+  const onto = landed(target);
+  return collapseProjection(
+    store,
+    (id) => {
+      if (id === wrapperId) return parent;
+      if (id === sourceId) return child;
+      if (id === targetId) return onto;
+      return store.getNodeTruth(id);
+    },
+    removed,
+    undefined,
+    { parent, child },
+  );
+}
+
 /** Throw when `splitInto` under `strict` would leave either pane below its floor
  *  in the slot `ontoId` holds. */
 export function assertSplitIntoFits(
@@ -816,6 +866,10 @@ export function assertSplitIntoFits(
   const ids = edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
   const { removed } = projectDeparture(store, sourceId, ontoId);
   const options = stripConfig(axis, config);
+  const prospective = { parentId: wrapperId, parent: { strategyId: 'strip', config: options } };
+  const readCollapse = store.collapsePolicy
+    ? splitIntoCollapseProjection(store, sourceId, ontoId, wrapperId, ids, options, removed)
+    : undefined;
   const panes = ids.flatMap((id) => {
     const node = store.getNodeTruth(id)!;
     if (node.lifecycle.state !== 'visible') {
@@ -830,8 +884,9 @@ export function assertSplitIntoFits(
         false,
         strict.naturalSizes,
         removed,
-        { parentId: wrapperId, parent: { strategyId: 'strip', config: stripConfig(axis, config) } },
+        prospective,
         strict.minSize,
+        readCollapse,
       ),
     ];
   });

@@ -129,7 +129,7 @@ export class Store {
       locksSuspended: 0,
       turning: new Map(),
       turnTickGeneration: 0,
-      populating: new Set(),
+      populating: new Map(),
       lifecycleSubscriptions: new Map(),
       successorPolicy: options.successorPolicy,
       pinnedIndexOf: (id) => this.getPinnedIndex(id),

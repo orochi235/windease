@@ -9,6 +9,7 @@ import {
   type NodeId,
   Store,
 } from './index.js';
+import { floatingStrategy } from './layout/floating.js';
 import { stackStrategy } from './layout/stack.js';
 import { serialize } from './snapshot/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
@@ -595,6 +596,97 @@ describe('Store.setActiveChild', () => {
     const { s } = stacked();
     expect(() => s.setActiveChild(id('a'), id('b'))).toThrow(CapabilityMissingError);
   });
+});
+
+it('lets a land hook reset the destination selection with undefined', () => {
+  const { s, z, a } = seeded();
+  const stack = id('hook-stack');
+  const first = id('first');
+  s.registerNode(
+    createNode({
+      id: stack,
+      parentId: z,
+      container: { strategyId: 'stack', config: { show: 'dropped', activeId: first } },
+    }),
+  );
+  s.registerNode(createNode({ id: first, parentId: stack }));
+  s.showNode(first);
+  const attached = new ContainerHost(
+    s,
+    stack,
+    new Map([
+      [
+        'stack',
+        {
+          ...stackStrategy,
+          land: () => {
+            s.updateContainerConfig(stack, undefined);
+            s.updateContainerConfig(stack, { show: 'dropped' });
+          },
+        } as never,
+      ],
+    ]),
+  );
+
+  s.moveNode(a, stack);
+
+  expect(s.getContainerViewTruth(stack)?.config).toEqual({ show: 'dropped' });
+  attached.destroy();
+});
+
+it('keeps a nested stack’s build window through an ignored flat selection patch', () => {
+  const store = new Store();
+  const root = id('wrapped');
+  const a = id('a');
+  const b = id('b');
+  store.registerNode(
+    createNode({
+      id: root,
+      container: { strategyId: 'floating', config: { inner: { show: 'dropped', activeId: a } } },
+    }),
+  );
+  const attached = new ContainerHost(
+    store,
+    root,
+    new Map([['floating', floatingStrategy(stackStrategy) as never]]),
+  );
+  store.registerNode(createNode({ id: a, parentId: root }));
+  store.showNode(a);
+  store.updateContainerConfig(root, { activeId: a });
+  store.registerNode(createNode({ id: b, parentId: root }));
+  store.showNode(b);
+
+  expect(store.getContainerViewTruth(root)?.config).toMatchObject({ inner: { activeId: a } });
+  attached.destroy();
+});
+
+it('gives a later stack its own microtask build deadline', async () => {
+  const store = new Store();
+  const early = id('early');
+  const late = id('late');
+  const first = id('first');
+  const second = id('second');
+  const register = (id: NodeId) => {
+    store.registerNode(
+      createNode({
+        id,
+        container: { strategyId: 'stack', config: { show: 'dropped', activeId: first } },
+      }),
+    );
+  };
+  queueMicrotask(() => {
+    queueMicrotask(() => {
+      for (const id of [first, second]) {
+        store.registerNode(createNode({ id, parentId: late }));
+        store.showNode(id);
+      }
+    });
+    register(late);
+  });
+  register(early);
+
+  await new Promise<void>((resolve) => queueMicrotask(resolve));
+  expect(store.getContainerViewTruth(late)?.config).toMatchObject({ activeId: first });
 });
 
 it('keeps the default tab selected when a move observer replaces the destination config', () => {

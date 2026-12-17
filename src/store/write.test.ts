@@ -150,7 +150,7 @@ describe('the write journal', () => {
     const mark = c.journal.mark();
     writeTurn(c, A, { ...turn, elapsed: 50 });
     writeTurn(c, A, undefined);
-    writePopulating(c, Z, !populating);
+    writePopulating(c, Z, populating ? false : {});
     writeSubscription(c, A, undefined);
     writeIdentity(c, tokens, owner, {});
     c.journal.undoTo(mark);

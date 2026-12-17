@@ -392,6 +392,7 @@ function projectDropChildren(
     : undefined;
   const projectedSource = source && previewFilterChild(store, source, parentId, preview);
   const collapse = collapseProjection(
+    store,
     (id) => {
       if (id === projectedParent?.id) return projectedParent;
       if (id === projectedSource?.id) return projectedSource;

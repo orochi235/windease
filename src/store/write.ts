@@ -9,7 +9,7 @@ interface Truth {
   rootIds: readonly NodeId[];
   focusedId: NodeId | null;
   readonly turning: Map<NodeId, PendingTurn>;
-  readonly populating: Set<NodeId>;
+  readonly populating: Map<NodeId, object>;
   readonly lifecycleSubscriptions: Map<NodeId, Subscription>;
 }
 
@@ -301,16 +301,14 @@ export function writeSubscription(
   putEntry(map, id, next);
 }
 
-export function writePopulating(c: StoreCore, id: NodeId, on: boolean): void {
-  const had = c.populating.has(id);
-  if (had === on) return;
+export function writePopulating(c: StoreCore, id: NodeId, window: object | false): void {
+  const map = truthOf(c).populating;
+  const previous = map.get(id);
+  const next = window || undefined;
+  if (previous === next) return;
   bump(c);
-  const put = (present: boolean) => {
-    if (present) truthOf(c).populating.add(id);
-    else truthOf(c).populating.delete(id);
-  };
-  c.journal.note(c.populating, id, () => put(had));
-  put(on);
+  c.journal.note(map, id, () => putEntry(map, id, previous));
+  putEntry(map, id, next);
 }
 
 /** Write what a module remembers about a node off its record, such as the token that says its work was superseded. */
@@ -327,11 +325,6 @@ export function writeIdentity<K extends object, V extends object>(
     else tokens.set(key, prior);
   });
   tokens.set(key, token);
-}
-
-/** Forget every build window, once the microtask that bounds them runs. */
-export function clearPopulating(c: StoreCore): void {
-  truthOf(c).populating.clear();
 }
 
 /** The journal group machine states are noted under. */
