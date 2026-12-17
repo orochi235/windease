@@ -54,6 +54,8 @@ export class DragEngine {
   private readTearSize: (() => Size | undefined) | undefined;
   private unbindSource: (() => void) | undefined;
 
+  private stackConfig: Record<string, unknown> | undefined;
+
   constructor(
     private readonly store: Store,
     options: DragEngineOptions = {},
@@ -75,6 +77,8 @@ export class DragEngine {
         trace('dnd', `drag hover sample failed: ${error}`);
       }
     });
+    this.stackConfig = options.stackConfig;
+    const readStackConfig = () => this.stackConfig;
     this.world = {
       rejectTraces: new Set(),
       store,
@@ -82,7 +86,9 @@ export class DragEngine {
       naturalSizeOf: options.naturalSizeOf,
       dropTargets: this.dropTargets,
       orderControls: this.orderControls,
-      newStackConfig: options.stackConfig,
+      get newStackConfig() {
+        return readStackConfig();
+      },
       readTearSize: () => this.readTearSize?.(),
       readCollapseDrag: () => this.inFlight,
       readWrapperId: (kind) => {
@@ -99,6 +105,20 @@ export class DragEngine {
       makeSplitId: options.makeSplitId ?? createIdMaker(store, 'split'),
       splitConfig: options.splitConfig,
     };
+  }
+
+  /** @internal Update the creation defaults used by the next hover and drop. */
+  setCreationConfig(
+    stackConfig: Record<string, unknown> | undefined,
+    splitConfig: Record<string, unknown> | undefined,
+  ): void {
+    this.stackConfig = stackConfig;
+    this.makers.splitConfig = splitConfig;
+    this.refreshHoverGeometry();
+  }
+
+  get splitConfig(): Record<string, unknown> | undefined {
+    return this.makers.splitConfig;
   }
 
   state(): DragState | null {

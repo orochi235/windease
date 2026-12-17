@@ -2,7 +2,7 @@ import { type CSSProperties, type ReactNode, useLayoutEffect, useRef } from 'rea
 import type { TouchScrollMode } from '../../container-config.js';
 import type { NodeId } from '../../index.js';
 import { useDragHandle } from './useDragHandle.js';
-import { observeGripAncestors, updateInlineGrip } from './useReorderSources.js';
+import { bindGripDisplay } from './useReorderSources.js';
 
 /** Props for {@link DragHandle}. */
 export interface DragHandleProps {
@@ -13,8 +13,8 @@ export interface DragHandleProps {
   /** Let a touch on the handle scroll the page: `true` never drags by touch,
    *  `'hold'` drags after a press and hold. Off by default: the handle sets
    *  `touch-action: none` so a finger drags. A containing `reorder: true`
-   *  pane must also allow touch scrolling, since its own touch action still
-   *  applies to this handle. */
+   *  pane or surrounding DragHandle must also allow touch scrolling, since
+   *  the browser intersects their touch actions with this handle's. */
   touchScroll?: boolean | TouchScrollMode;
   /** @internal Mark a preset's whole-pane grip as part of its container. */
   ownsChildren?: boolean;
@@ -43,18 +43,7 @@ export function DragHandle({
   useLayoutEffect(() => {
     const element = grip.current;
     if (!element || !claimsTouch) return;
-    const update = () => updateInlineGrip(element);
-    update();
-    const view = element.ownerDocument.defaultView;
-    const observer = view?.MutationObserver && new view.MutationObserver(update);
-    observer?.observe(element, { attributes: true, attributeFilter: ['class', 'style'] });
-    observeGripAncestors(observer, element);
-    view?.addEventListener('resize', update);
-    return () => {
-      observer?.disconnect();
-      view?.removeEventListener('resize', update);
-      element.removeAttribute('data-windease-inline-grip');
-    };
+    return bindGripDisplay(element);
   }, [claimsTouch]);
   const gripStyle: CSSProperties = {
     touchAction: claimsTouch ? 'none' : undefined,

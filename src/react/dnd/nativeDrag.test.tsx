@@ -1,11 +1,12 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
 import { Container } from '../Container.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { DragHandle } from './DragHandle.js';
 import { DragProvider, useDragController } from './DragProvider.js';
+import { bindGripDisplay } from './useReorderSources.js';
 
 afterEach(cleanup);
 
@@ -248,4 +249,63 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     expect(fireEvent(getByTestId('editable'), dragStart())).toBe(true);
     expect(fireEvent(getByTestId('island'), dragStart())).toBe(false);
   });
+});
+
+it('refreshes a claim grip after its query container changes without a window resize', () => {
+  const container = document.body.appendChild(document.createElement('div'));
+  const grip = container.appendChild(document.createElement('span'));
+  let display = 'block';
+  const readStyle = window.getComputedStyle.bind(window);
+  const computed = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const style = readStyle(element, pseudo);
+    if (element === container)
+      Object.defineProperty(style, 'containerType', { value: 'inline-size' });
+    if (element === grip) Object.defineProperty(style, 'display', { value: display });
+    return style;
+  });
+  let resize!: ResizeObserverCallback;
+  const observe = vi.fn();
+  class GripResizeObserver {
+    constructor(callback: ResizeObserverCallback) {
+      resize = callback;
+    }
+    observe = observe;
+    unobserve = vi.fn();
+    disconnect = vi.fn();
+  }
+  vi.stubGlobal('ResizeObserver', GripResizeObserver);
+  const release = bindGripDisplay(grip);
+  try {
+    expect(observe).toHaveBeenCalledWith(container);
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+    display = 'inline';
+    resize([], new GripResizeObserver(resize));
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    display = 'contents';
+    resize([], new GripResizeObserver(resize));
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+    expect(grip.hasAttribute('data-windease-contents-grip')).toBe(true);
+  } finally {
+    release();
+    vi.unstubAllGlobals();
+    computed.mockRestore();
+    container.remove();
+  }
+});
+
+it('places the claim styles beside grips in a shadow root', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = host.attachShadow({ mode: 'open' });
+  const grip = root.appendChild(document.createElement('span'));
+  grip.style.display = 'inline';
+  const release = bindGripDisplay(grip);
+  try {
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    expect(root.querySelector('style')?.textContent).toContain('display: inline-block');
+    expect(root.querySelector('style')?.textContent).toContain('data-windease-contents-grip');
+  } finally {
+    release();
+    expect(root.querySelector('style')).toBeNull();
+    host.remove();
+  }
 });

@@ -1413,9 +1413,12 @@ Under `true`, a touch scrolls and only a mouse or pen drags. `'hold'` keeps
 touch drags: a swipe scrolls, and a finger held still on a source for 450ms
 (drifting no more than 8px) picks it up, the way a phone's lists reorder.
 A nested `<DragHandle touchScroll>` or a nested reorder container with
-`touchScroll` needs every surrounding `reorder: true` pane to opt into touch
-scrolling too. A pane's `touch-action` applies to its descendants, so a swipe
-on the inner source neither scrolls nor drags when an outer pane claims touches.
+`touchScroll` needs surrounding `reorder: true` panes and `<DragHandle>`
+wrappers to allow touch scrolling too. The browser intersects `touch-action`
+across those ancestors, so a surrounding grip that claims touches blocks a
+swipe on the inner source. A grip styled with `display: contents` claims
+touches on its element children. Wrap bare text in an element if it should
+also initiate a touch drag.
 `<DragProvider touchHold={{ delay, slop }}>` changes either for its subtree.
 Carried to the edge of a container with a `scrollRef`, the held row scrolls the
 list as a mouse drag does (see
