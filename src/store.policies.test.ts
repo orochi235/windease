@@ -11,7 +11,7 @@ import {
   Store,
   serialize,
 } from './index.js';
-import { floatingStrategy } from './layout/floating/index.js';
+import { floatingStrategy } from './layout/floating.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
