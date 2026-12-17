@@ -52,7 +52,11 @@ function captureHostStrategy(
 }
 
 /** Keep a desktop's implicit positions when only its paint order changes. */
-export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId[]): void {
+export function holdRaisedPlacement(
+  s: HostState,
+  previousOrder: readonly NodeId[],
+  force: boolean,
+): void {
   const { store, parentId, viewport } = s;
   const parent = store.getNodeTruth(parentId);
   const container = parent?.container;
@@ -63,7 +67,9 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
   const isCurrent = captureHostStrategy(s, container, strategy);
   const order = container.childOrder;
   const isCurrentOrder = () =>
-    isCurrent() && store.getNodeTruth(parentId)?.container?.childOrder === order;
+    isCurrent() &&
+    (force || !store.isLocked(parentId, 'arrange')) &&
+    store.getNodeTruth(parentId)?.container?.childOrder === order;
   const children = renderedChildren(s);
   const options = hostOptions(s, strategy, container.config);
   const hasImplicitPosition = (child: Node) => {

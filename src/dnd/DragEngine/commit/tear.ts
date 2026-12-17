@@ -5,7 +5,7 @@ import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import { containerStateFor, type FloatInput } from '../../../tear.js';
 import { toLayoutDelta, toLocalPoint } from '../../../view.js';
-import { dropStackSelection, sourceFloatStrategy } from '../tree.js';
+import { dropStackSelection, dropStrategyAt, sourceFloatStrategy } from '../tree.js';
 import type { DropTarget, DropWorld, Point } from '../types.js';
 
 /** Geometry and sizing shared by the hover projection and the committed tear. */
@@ -83,7 +83,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     const container = stack?.container;
     if (stackId === undefined || !stack || !container) return undefined;
     const config = strategyOptions(container.config);
-    const strategy = world.getStrategy?.(container.strategyId);
+    const strategy = dropStrategyAt(world, stack);
     const fixed = dropStackSelection(world, stack)?.options.tearSize as Partial<Size> | undefined;
     if (typeof fixed?.w === 'number' && typeof fixed.h === 'number' && fixed.w > 0 && fixed.h > 0) {
       return { w: fixed.w, h: fixed.h };

@@ -1,9 +1,10 @@
-import type { NodeId } from '../../../node.js';
+import { projectDeparture } from '../../../drop-departure.js';
+import type { ContainerCap, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
 import { dockingFromFor, dropBranchVisible, isWithin, splitDockingFrom, wraps } from '../tree.js';
-import type { DropCandidate, DropWorld } from '../types.js';
+import type { AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { checkIntent } from './intent.js';
 
 /** Where a drop lands, read from the tree before it. */
@@ -18,6 +19,23 @@ export interface DropSite {
   readonly withinParent: boolean;
   /** The drop wraps the onto-child in a new group. */
   readonly structural: boolean;
+  /** Original destination options still apply if the drop dissolves it. */
+  readonly originalTarget: ContainerCap;
+  readonly originalPolicy: AcceptPolicy | undefined;
+  /** Host that measured a promoted child, before its wrapper disappeared. */
+  readonly promoted?: { id: NodeId; parent: NodeId };
+}
+
+/** The structural target must still belong to the branch the request names. */
+export function structuralTarget(
+  world: Pick<DropWorld, 'store'>,
+  onto: NodeId,
+  hovered: NodeId,
+): NodeId | undefined {
+  const parent = world.store.getNodeTruth(onto)?.membership?.parentId;
+  return parent !== undefined && (parent === hovered || isWithin(world, parent, hovered))
+    ? parent
+    : undefined;
 }
 
 /** The checks that read the tree before the drop. `undefined` refuses it. */
@@ -43,8 +61,8 @@ export function siteFor(
   const specialized = tear || (intent !== undefined && intent.kind !== 'insert');
   if (specialized && intent?.kind !== 'cell' && orderControls.has(parentId)) return undefined;
   if (intent?.kind === 'stack' || intent?.kind === 'split') {
-    const parent = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
-    if (parent === undefined || (parent !== hoveredId && !isWithin(world, parent, hoveredId))) {
+    const parent = structuralTarget(world, intent.ontoId as NodeId, hoveredId);
+    if (parent === undefined) {
       traceReject(world.rejectTraces, hoveredId, 'structural drop target left the hovered branch');
       return undefined;
     }
@@ -71,7 +89,7 @@ export function siteFor(
     traceReject(world.rejectTraces, targetId, `missing container or cyclic drop`);
     return undefined;
   }
-  if (!dropBranchVisible(store, targetId)) {
+  if (!dropBranchVisible(store, targetId, world)) {
     traceReject(world.rejectTraces, targetId, 'destination is hidden or destroyed');
     return undefined;
   }
@@ -86,7 +104,7 @@ export function siteFor(
   if (
     hoveredId !== targetId &&
     (!store.getNodeTruth(hoveredId)?.container ||
-      !dropBranchVisible(store, hoveredId) ||
+      !dropBranchVisible(store, hoveredId, world) ||
       store.isLocked(hoveredId, 'accept'))
   ) {
     traceReject(world.rejectTraces, hoveredId, 'hovered container missing or locked');
@@ -107,10 +125,16 @@ export function siteFor(
       return undefined;
     }
   }
+  const replacement =
+    world.naturalSizeOf && projectDeparture(store, draggingId, targetId).replacement;
+  const promoted = replacement && { id: replacement.survivor.id, parent: replacement.group.id };
   return {
     targetId,
     hoveredId,
     sourceParentId: parentId,
+    originalTarget: container,
+    originalPolicy: world.dropTargets.get(targetId)?.acceptPolicy,
+    ...(promoted ? { promoted } : {}),
     withinParent: parentId === targetId,
     structural: intent !== undefined && wraps(world, intent),
   };

@@ -34,14 +34,21 @@ export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture):
     throw new CapabilityMissingError(id, 'focus', 'focusNode');
   }
   if (!takesFocus(c, target)) return;
-  if (pendingRaises(c, id, c.focusedId !== null).length === 0) {
+  if (pendingRaises(c, id, c.focusedId !== null, departure).length === 0) {
     handFocusTo(c, id, target.focus);
     return;
   }
   const { focus } = target;
   c.store.transact(() => {
     handFocusTo(c, id, focus);
-    for (const [parentId, childId] of pendingRaises(c, id)) {
+    const raised = new Set<NodeId>();
+    while (c.focusedId === id) {
+      const next = pendingRaises(c, id, false, departure).find(
+        ([parentId]) => !raised.has(parentId),
+      );
+      if (!next) break;
+      const [parentId, childId] = next;
+      raised.add(parentId);
       if (!c.store.isLocked(parentId, 'arrange')) raiseIn(c, parentId, childId, departure ?? {});
     }
   }, 'raise');
@@ -67,7 +74,12 @@ function handFocusTo(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>
 
 /** Every `(container, child)` pair on `id`'s ancestor path whose container
  *  sets `raise` and would actually reorder, innermost first. */
-function pendingRaises(c: StoreCore, id: NodeId, includePotential = false): [NodeId, NodeId][] {
+function pendingRaises(
+  c: StoreCore,
+  id: NodeId,
+  includePotential: boolean,
+  departure?: FocusDeparture,
+): [NodeId, NodeId][] {
   const out: [NodeId, NodeId][] = [];
   let child = c.nodes.get(id);
   while (child?.membership) {
@@ -79,7 +91,7 @@ function pendingRaises(c: StoreCore, id: NodeId, includePotential = false): [Nod
       (raise === 'click' || raise === 'focus') &&
       (includePotential ||
         (!c.store.isLocked(parentId, 'arrange') &&
-          wouldRaise(c, parentId, container.childOrder, child.id)))
+          wouldRaise(c, parentId, container.childOrder, child.id, departure)))
     ) {
       out.push([parentId, child.id]);
     }
@@ -89,10 +101,16 @@ function pendingRaises(c: StoreCore, id: NodeId, includePotential = false): [Nod
 }
 
 /** Whether raising `id` in `parentId` would change anything. */
-function wouldRaise(c: StoreCore, parentId: NodeId, order: readonly NodeId[], id: NodeId): boolean {
+function wouldRaise(
+  c: StoreCore,
+  parentId: NodeId,
+  order: readonly NodeId[],
+  id: NodeId,
+  departure?: FocusDeparture,
+): boolean {
   const rankMode = raiseRankMode(c, parentId);
   return rankMode
-    ? raisedRank(c, order, id, rankMode) !== null
+    ? raisedRank(c, order, id, rankMode, departure?.departing) !== null
     : raisedOrder(c, order, id) !== null;
 }
 
@@ -112,20 +130,26 @@ function raisedRank(
   order: readonly NodeId[],
   id: NodeId,
   mode: 'flow' | 'desktop',
+  departing?: NodeId,
 ): number | null {
   if (c.nodes.get(id)?.lifecycle.state !== 'visible') return null;
   if (mode === 'desktop' && getPinnedIndex(c.nodes, id) !== null) return null;
   const rankOf = (child: NodeId) => paintRankOf(c.nodes.get(child));
   const layer = c.nodes.get(id)?.membership?.placement.layer === 'top';
-  const visible = order.filter((child) => {
+  const peers = order.filter((child) => {
     const node = c.nodes.get(child);
     return (
-      node?.lifecycle.state === 'visible' &&
-      (mode === 'flow' || (node.membership?.placement.layer === 'top') === layer)
+      child !== departing &&
+      node?.lifecycle.state !== 'destroyed' &&
+      (mode === 'flow' || (node?.membership?.placement.layer === 'top') === layer)
     );
   });
+  const visible = peers.filter((child) => c.nodes.get(child)?.lifecycle.state === 'visible');
   const top = paintOrderFor(visible, rankOf).at(-1);
-  return top === undefined || top === id ? null : rankOf(top) + 1;
+  if (top === undefined || top === id) return null;
+  // A hidden sibling can return at its existing rank.
+  const highest = peers.reduce((rank, child) => Math.max(rank, rankOf(child)), rankOf(top));
+  return highest + 1;
 }
 
 /** `order` with `id` moved last, routed around other pins; null when a pin
@@ -155,7 +179,7 @@ function raiseIn(
   if (!order?.includes(id)) return;
   const rankMode = raiseRankMode(c, parentId);
   if (rankMode) {
-    const rank = raisedRank(c, order, id, rankMode);
+    const rank = raisedRank(c, order, id, rankMode, focusProjection?.departing);
     if (rank === null) return;
     applyPlacementPatch(c, id, { rank });
     trace('store', `raise: ${id} in ${parentId} rank → ${rank} (${rankMode} keeps childOrder)`);
@@ -163,23 +187,26 @@ function raiseIn(
   }
   const next = raisedOrder(c, order, id);
   if (next === null) return;
-  if (parent && focusProjection !== undefined) {
+  if (parent) {
     const shown = shownChildren(c.store, parent, { ...focusProjection, order: next });
-    if (shown && !shown.has(id)) return;
+    if (
+      shown &&
+      !shown.has(id) &&
+      (focusProjection !== undefined ||
+        (c.nodes.get(id)?.lifecycle.state === 'visible' && shownChildren(c.store, parent)?.has(id)))
+    )
+      return;
   }
   const fromIndex = order.indexOf(id);
   const toIndex = next.indexOf(id);
   replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: next }), { bypass: true });
-  const preservePositions = () => raisedIn(c, parentId, order);
+  const preservePositions = () => raisedIn(c, parentId, order, force);
   emitReordered(
     c.store.events,
     { parentId, id, fromIndex, toIndex },
     order,
     { raised: true, focusedId: c.focusedId },
-    () => {
-      if (force) c.store.withLocksSuspended(preservePositions);
-      else preservePositions();
-    },
+    preservePositions,
   );
   trace('store', `raise: ${id} in ${parentId} ${fromIndex} → ${toIndex}`);
 }

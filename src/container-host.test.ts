@@ -43,6 +43,36 @@ function host(store: Store): ContainerHost {
 }
 
 describe('ContainerHost', () => {
+  it.each(['autoPrune', 'autoUnsplit'] as const)(
+    'invalidates layout immediately on %s changes',
+    (flag) => {
+      const store = build();
+      const pane = asNodeId('p1');
+      store.ensureContainer(pane, 'strip', {});
+      const host = new ContainerHost(store, Z, REGISTRY, {
+        includeChild: (child) => child.container?.[flag] !== true,
+      });
+      host.setViewport({ w: 200, h: 200 });
+      const observed: [boolean, boolean, boolean][] = [];
+      store.events.on(`container.${flag}Changed`, ({ from, to }) => {
+        observed.push([from, to, host.layout().placements.has(pane)]);
+      });
+      const set =
+        flag === 'autoPrune' ? store.setAutoPrune.bind(store) : store.setAutoUnsplit.bind(store);
+      expect(host.layout().placements.has(pane)).toBe(true);
+      set(pane, true);
+      expect(host.layout().placements.has(pane)).toBe(false);
+      set(pane, true);
+      set(pane, false);
+      expect(host.layout().placements.has(pane)).toBe(true);
+      expect(observed).toEqual([
+        [false, true, false],
+        [true, false, true],
+      ]);
+      host.destroy();
+    },
+  );
+
   it('shows the new layout to a store listener registered before the host', () => {
     const s = build();
     const pane = asNodeId('p1');

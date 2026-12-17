@@ -57,6 +57,27 @@ describe('Store construction', () => {
 });
 
 describe('Store mutation and publication event order', () => {
+  it('delivers publication to a listener installed by the pending edge in the same transaction', () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    const root = nid('root');
+    store.registerNode(zone(root));
+    store.flushNow();
+    const published = vi.fn();
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id !== root) return;
+      const off = store.events.on('throttle.published', (event) => {
+        if (event.id !== root) return;
+        off();
+        published(event);
+      });
+    });
+    store.transact(() => {
+      store.patchActivity(root, { count: 1 });
+      store.flushNow();
+    });
+    expect(published).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: root }));
+  });
+
   it('delivers a pending edge to all listeners before a reentrant flush reports its end', () => {
     const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
     const root = nid('root');

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
-import type { LayoutStrategy } from '../layout-types.js';
+import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { DragEngine } from './DragEngine/index.js';
@@ -189,6 +189,7 @@ describe('DragEngine controlled departure', () => {
       movedId: source,
       fromParentId: group,
       toParentId: target,
+      insertIndex: 1,
       toOrder: [onto, source],
     };
     expect(owners.next).toHaveBeenCalledExactlyOnceWith([onto, source], change);
@@ -218,7 +219,129 @@ describe('DragEngine controlled departure', () => {
     expect(store.getContainerView(target)?.childOrder).toEqual([hidden, source, onto]);
   });
 
-  it.each(['outer', 'destination', 'none'] as const)(
+  it.each(['config', 'policy'] as const)(
+    'checks the %s refusal before letting an insert dissolve the destination',
+    (kind) => {
+      const store = new Store();
+      add(store, { id: outer, container: plainStrip });
+      add(store, {
+        id: target,
+        parentId: outer,
+        container: {
+          ...plainStrip,
+          autoUnsplit: true,
+          config: kind === 'config' ? { accepts: false } : {},
+        },
+      });
+      add(store, { id: group, parentId: target, container: { ...plainStrip, autoPrune: true } });
+      add(store, { id: source, parentId: group });
+      const engine = new DragEngine(store);
+      const reject = vi.fn(() => false);
+      engine.addDropTarget(target, {
+        bounds,
+        getDropIntent: () => ({ kind: 'insert', index: 0 }),
+        ...(kind === 'policy' ? { acceptPolicy: reject } : {}),
+      });
+
+      aim(engine);
+      expect(engine.state()?.hover?.accepted).toBe(false);
+      engine.drop();
+
+      expect(store.getParentTruth(source)?.id).toBe(group);
+      if (kind === 'policy') expect(reject).toHaveBeenCalled();
+    },
+  );
+
+  it('uses the old host’s natural size for the survivor promoted by a drop', () => {
+    const store = new Store();
+    add(store, { id: target, container: plainStrip });
+    add(store, { id: group, parentId: target, container: { ...plainStrip, autoUnsplit: true } });
+    add(store, { id: source, parentId: group });
+    add(store, { id: onto, parentId: group, hints: { sizing: { w: 'content' } } });
+    const canAccept = vi.fn(
+      (items: LayoutItem[]) => items.find(({ id }) => id === onto)?.natural?.w === 160,
+    );
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'measure promotion',
+      canAccept,
+      layout: () => ({ placements: new Map(), affordances: [] }),
+    };
+    const engine = new DragEngine(store, {
+      getStrategy: () => strategy,
+      naturalSizeOf: (parent, child) =>
+        parent === group && child === onto ? { w: 160, h: 80 } : undefined,
+    });
+    engine.addDropTarget(target, { bounds });
+
+    aim(engine);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+
+    expect(canAccept).toHaveBeenCalled();
+    expect(store.getParentTruth(onto)?.id).toBe(target);
+  });
+
+  it('reports the checked child order when a strategy’s land hook sorts the target', () => {
+    const store = fixture();
+    const strategy = {
+      name: 'sorted',
+      land: () => {
+        store.setChildOrder(target, [source, onto]);
+        return undefined;
+      },
+      layout: () => ({ placements: new Map(), affordances: [] }),
+    };
+    const host = new ContainerHost(store, target, new Map([['strip', strategy]]));
+    const engine = new DragEngine(store);
+    const commit = vi.fn();
+    engine.registerOrderControl(target, commit);
+    engine.addDropTarget(target, { bounds });
+
+    aim(engine);
+    expect(engine.previewOutcome?.reader.getNode(target)?.container?.childOrder).toEqual([
+      source,
+      onto,
+    ]);
+    engine.drop();
+
+    expect(commit).toHaveBeenCalledWith(
+      [source, onto],
+      expect.objectContaining({ toOrder: [source, onto] }),
+    );
+    expect(store.getParentTruth(source)?.id).toBe(away);
+    host.destroy();
+  });
+
+  it('replays an end insertion with the index before its outgoing group prunes', () => {
+    const store = new Store();
+    add(store, { id: target, container: plainStrip });
+    add(store, { id: group, parentId: target, container: { ...plainStrip, autoPrune: true } });
+    add(store, { id: source, parentId: group });
+    add(store, { id: onto, parentId: target });
+    add(store, { id: away, parentId: target });
+    const engine = new DragEngine(store);
+    engine.addDropTarget(target, { bounds, getDropIntent: () => ({ kind: 'insert', index: 3 }) });
+    const owner = vi.fn();
+    engine.registerOrderControl(target, owner);
+
+    aim(engine);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+
+    expect(owner).toHaveBeenCalledExactlyOnceWith(
+      [onto, away, source],
+      expect.objectContaining({
+        insertIndex: 3,
+        toParentId: target,
+      }),
+    );
+    const replay = owner.mock.calls[0]?.[1];
+    expect(replay).toBeDefined();
+    store.moveNode(replay.movedId, replay.toParentId, replay.insertIndex);
+    expect(store.getContainerView(target)?.childOrder).toEqual([onto, away, source]);
+  });
+
+  it.each(['outer', 'destination', 'source', 'none'] as const)(
     'settles a dissolving destination with %s control',
     (controlled) => {
       const store = new Store();
@@ -229,8 +352,10 @@ describe('DragEngine controlled departure', () => {
       const engine = new DragEngine(store);
       engine.addDropTarget(target, { bounds, getDropIntent: () => ({ kind: 'insert', index: 0 }) });
       const owner = vi.fn();
-      if (controlled !== 'none')
-        engine.registerOrderControl(controlled === 'outer' ? outer : target, owner);
+      const controlledId = { outer, destination: target, source: group, none: undefined }[
+        controlled
+      ];
+      if (controlledId !== undefined) engine.registerOrderControl(controlledId, owner);
       aim(engine);
       expect(engine.state()?.hover?.accepted).toBe(controlled === 'none');
       engine.drop();

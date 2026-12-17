@@ -48,8 +48,15 @@ export function applyDrop(world: DropApplyWorld, plan: DropPlan, checks: DropChe
     const { draggingId, targetId } = plan as Extract<DropPlan, { kind: 'insert' | 'cell' }>;
     const index = plan.kind === 'insert' ? plan.index : undefined;
     const cell = plan.kind === 'cell' ? plan.cell : undefined;
-    commitControlled(store, world.orderControlFor, draggingId, targetId, index, cell);
-    return true;
+    return commitControlled(
+      store,
+      world.orderControlFor,
+      draggingId,
+      targetId,
+      tried.reader,
+      index,
+      cell,
+    );
   }
   try {
     mutate(coreOf(store), () => {

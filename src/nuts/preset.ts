@@ -351,7 +351,12 @@ export function initialPresetStack(node: PresetNode) {
   for (const child of children) {
     if (!child.hidden) continue;
     const id = asNodeId(child.id);
-    const before = effectiveStackActive(config, order, (id) => visible.has(id));
+    const before = effectiveStackActive(
+      config,
+      order,
+      (id) => visible.has(id),
+      () => true,
+    );
     visible.delete(id);
     if (id !== before) continue;
     const fallback = stackFallback(config, id, order, visible, before);

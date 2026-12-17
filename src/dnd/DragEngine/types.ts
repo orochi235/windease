@@ -78,7 +78,9 @@ export interface AcceptContext {
  * where the strategy would refuse, `false` refuses, `undefined` defers to it.
  * One that throws is traced and read as `undefined`.
  *
- * Runs on every drag `pointermove` — keep it O(items.length) or smaller.
+ * Hover reuses the answer until the planned drop or its inputs change.
+ * Release checks again. Updating the drop-target registration also refreshes
+ * a policy whose answer depends on external application state.
  */
 export type AcceptPolicy = (ctx: AcceptContext) => boolean | undefined;
 

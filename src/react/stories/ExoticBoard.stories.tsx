@@ -1298,7 +1298,7 @@ export const DuelBoard: Story = () => {
 
   // Playing a card is a move the library performs and the game pays for. The
   // cost is charged here, on the store's own event, rather than inside
-  // `acceptPolicy` — that runs on every pointermove of every drag.
+  // `acceptPolicy` — that can run repeatedly as the drop offer changes.
   const { spend } = game;
   useEffect(
     () =>

@@ -1,4 +1,5 @@
 import { type CollapseDrag, resolveLiveCollapse } from './collapse.js';
+import { projectDeparture } from './drop-departure.js';
 import {
   CapabilityMissingError,
   CycleError,
@@ -54,7 +55,13 @@ function projectFloatItems(
     .filter((child) => child.lifecycle.state === 'visible')
     .map((child) => {
       const item = nodeToLayoutItem(child);
-      const collapse = resolveLiveCollapse({ store, id: child.id, ...(drag ? { drag } : {}) });
+      const parentId = child.membership?.parentId;
+      const collapse = resolveLiveCollapse({
+        store,
+        id: child.id,
+        ...(parentId !== undefined ? { parentId } : {}),
+        ...(drag ? { drag } : {}),
+      });
       if (collapse) item.collapse = collapse;
       const natural = child.hints?.sizing ? naturalSizeOf?.(child.id) : undefined;
       if (natural) item.natural = { ...natural };
@@ -179,7 +186,7 @@ export function floatContext(store: Store, id: NodeId) {
  */
 export function floatAncestor(
   store: Store,
-  getStrategy: (strategyId: string) => AnyStrategy | undefined,
+  getStrategy: (strategyId: string, node: Node) => AnyStrategy | undefined,
   id: NodeId,
 ): NodeId | null {
   let cursor = store.getNodeTruth(id)?.membership?.parentId;
@@ -187,9 +194,10 @@ export function floatAncestor(
     const node = store.getNodeTruth(cursor);
     const strategyId = node?.container?.strategyId;
     if (
-      node?.hints?.render !== 'flow' &&
+      node &&
+      node.hints?.render !== 'flow' &&
       strategyId !== undefined &&
-      getStrategy(strategyId)?.float
+      getStrategy(strategyId, node)?.float
     )
       return cursor;
     cursor = node?.membership?.parentId;
@@ -297,12 +305,14 @@ export function floatNode(
     }
   }
   // The pane's own permissions, before its locks stop applying to the steps below.
+  const departure = sourceId === parentId ? undefined : projectDeparture(store, id, parentId);
   const projected = projectFloatDestination(
     store,
     strategy,
     parentId,
     store.getChildrenTruth(parentId),
     input,
+    departure,
   );
   const { patch: planned } = evaluateFloatPlacement(
     store,
@@ -319,6 +329,7 @@ export function floatNode(
 
   store.transact(() => {
     const admitted = { ...opts, force: true };
+    const settling = sourceId === parentId ? undefined : projectDeparture(store, id, parentId);
     const move = {
       ...admitted,
       [APPLY_DOCK_METADATA]: () => {
@@ -332,7 +343,7 @@ export function floatNode(
           id,
           parentId,
           input,
-          projectFloatDestination(store, strategy, parentId, residents, input),
+          projectFloatDestination(store, strategy, parentId, residents, input, settling),
           sourceId,
         );
         store.assertPlacementPatch(id, patch, opts);
@@ -359,12 +370,26 @@ function projectFloatDestination(
   parentId: NodeId,
   children: readonly Node[],
   input: FloatInput,
+  departure?: ReturnType<typeof projectDeparture>,
 ): LayoutItem[] {
   const parent = store.getNodeTruth(parentId);
   const host = parent && floatDestinationHost(store, parent, strategy);
+  const replacement = departure?.replacement;
   const measured = (id: NodeId) =>
-    input.naturalSizeOf?.(id) ?? naturalSizeFromHosts(store, parentId, id);
-  const residents = host?.includeChild ? children.filter(host.includeChild) : children;
+    (id === replacement?.survivor.id
+      ? naturalSizeFromHosts(store, replacement.group.id, id)
+      : undefined) ??
+    input.naturalSizeOf?.(id) ??
+    naturalSizeFromHosts(store, parentId, id);
+  const residents = children.flatMap((child) => {
+    const projected =
+      child.id === replacement?.group.id
+        ? replacement.survivor
+        : departure?.removed.has(child.id)
+          ? undefined
+          : child;
+    return projected && host?.includeChild?.(projected) !== false ? [projected] : [];
+  });
   return projectFloatItems(store, residents, measured, input.drag);
 }
 

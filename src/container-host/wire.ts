@@ -19,8 +19,8 @@ function participant(s: HostState): Participant {
     depart: (id) => depart(s, id),
     includes: (child) => !s.destroyed && (s.includeChild?.(child) ?? true),
     land: (ids, promotedId, includes) => land(s, ids, promotedId, includes),
-    raised: (previousOrder) => {
-      if (!s.destroyed) holdRaisedPlacement(s, previousOrder);
+    raised: (previousOrder, force) => {
+      if (!s.destroyed) holdRaisedPlacement(s, previousOrder, force);
     },
   };
 }
@@ -134,6 +134,8 @@ export function wire(s: HostState): void {
       }
       case 'container.added':
       case 'container.allowsPinningChanged':
+      case 'container.autoPruneChanged':
+      case 'container.autoUnsplitChanged':
       case 'container.removed':
       case 'container.stateChanged':
       case 'container.configChanged':

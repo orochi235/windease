@@ -78,6 +78,8 @@ export interface StoreEvents {
   'node.closeRequested': { id: NodeId; parentId: NodeId | null };
   'container.configChanged': { id: NodeId; from: unknown; to: unknown };
   'container.allowsPinningChanged': { id: NodeId; from: boolean; to: boolean };
+  'container.autoPruneChanged': { id: NodeId; from: boolean; to: boolean };
+  'container.autoUnsplitChanged': { id: NodeId; from: boolean; to: boolean };
   /**
    * Per-container strategy state (e.g. a resize ratio) changed. Stored on
    * `node.container.state`; round-trips through snapshot. By design this
@@ -272,9 +274,9 @@ export class StoreEmitter extends TypedEmitter<StoreEvents> {
   ): void {
     const [name, payload] = args;
     const c = this.#core;
-    if (name === 'node.closeRequested') assertMayChange(c);
+    assertMayChange(c);
     const watched = c.changes.watched;
-    if (!watched && !c.transaction && !inside && !this.#taps && !this.hears(name)) {
+    if (!watched && !c.transaction && !c.delivery && !inside && !this.#taps && !this.hears(name)) {
       // A turn emits a frame a tick, so one nobody would hear is worth skipping.
       return;
     }

@@ -1,4 +1,4 @@
-import { type CollapseDrag, collapseProjection } from '../collapse.js';
+import { type CollapseDrag, collapseProjection, resolveLiveCollapse } from '../collapse.js';
 import { type DepartureReplacement, projectDeparture } from '../drop-departure.js';
 import { machineIdentity } from '../fsm.js';
 import { readCount } from '../layout/capacity.js';
@@ -219,6 +219,7 @@ export function wrappedSelectionConfig(
   let strategy: object | undefined = previewStrategy ?? layoutStrategyFor(store, node);
   const outer = strategyOptions(configAndStrategy.length ? config : container.config);
   let options = outer;
+  const tabFilters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   const outerOptions: { options: Record<string, unknown>; flat: boolean }[] = [];
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   let paged = false;
@@ -242,7 +243,9 @@ export function wrappedSelectionConfig(
     if (wrapper.items) {
       const filter = wrapper.items;
       const current = options;
-      filters.push((items) => filter(items, current));
+      const select = (items: LayoutItem[]) => filter(items, current);
+      tabFilters.push(select);
+      filters.push(select);
     }
     if (wrapper.options !== 'shared') {
       const inner = innerConfig(options, true);
@@ -269,6 +272,13 @@ export function wrappedSelectionConfig(
       let bag = patch;
       for (const _outer of outerOptions) bag = isRecord(bag) ? bag.inner : undefined;
       return isRecord(bag) && Object.hasOwn(bag, 'activeId');
+    },
+    /** Eligibility to select a tab also applies to tabs on other pages. */
+    includesTab(child: Node): boolean {
+      if (includeChild?.(child) === false) return false;
+      return (
+        tabFilters.reduce((result, filter) => filter(result), [nodeToLayoutItem(child)]).length > 0
+      );
     },
     patch(delta: Record<string, unknown>): Record<string, unknown> {
       return outerOptions.reduceRight(
@@ -464,6 +474,7 @@ export function shownChildren(
           stack.options,
           order,
           (id) => id === departing || visible.has(id),
+          (id) => resolveLiveCollapse({ store, id, parentId: parent.id }) === null,
         );
         const selection = stackFallback(stack.options, departing, order, visible, active);
         if (selection)

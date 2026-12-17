@@ -11,7 +11,7 @@ import {
 } from '../index.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { runStrategyForContainer } from '../run-strategy.js';
-import { withDropOutcome } from '../test-utils/drop-outcome.js';
+import { commitDrop, withDropOutcome } from '../test-utils/drop-outcome.js';
 import { splitDockingFrom } from './DragEngine/tree.js';
 import { dropSplit } from './structuralDrop.js';
 
@@ -151,6 +151,63 @@ describe('dropSplit under drop.wrap', () => {
 
     expect(order(store, 'wrapper')).toEqual([source]);
     expect(store.getPlacement(source)).toMatchObject(placement);
+  });
+
+  it.each(['automatic', 'explicit'] as const)(
+    'uses the same %s wrapper IDs for the trial and its commit',
+    (mode) => {
+      const store = buildStore(wrap);
+      for (const occupied of [id('split-1'), id('stack-1')])
+        store.registerNode(createNode({ id: occupied }));
+      const source = id('p');
+      const target = id('z');
+      const splitWrapper = id(mode === 'explicit' ? 'g1' : 'split-2');
+      const sourceWrapper = id(mode === 'explicit' ? 'w1' : 'stack-2');
+      const override = mode === 'explicit' ? sourceWrapper : undefined;
+      const request = {
+        insertId: source,
+        cursor: { x: 0, y: 200 },
+        split: {
+          ontoId: id('sa'),
+          axis: 'y' as const,
+          edge: 'end' as const,
+          ...(mode === 'explicit' ? { wrapperId: splitWrapper } : {}),
+        },
+      };
+      const registry = new Map([
+        ['strip', stripStrategy as never],
+        ['stack', stackStrategy as never],
+      ]);
+      const { outcome } = withDropOutcome(store, target, request, registry, override);
+      expect(outcome?.reader.getNode(source)?.membership?.parentId).toBe(sourceWrapper);
+      expect(outcome?.reader.getNode(sourceWrapper)?.membership?.parentId).toBe(splitWrapper);
+      commitDrop(store, target, request, registry, override);
+      expect(store.getParentTruth(source)?.id).toBe(sourceWrapper);
+      expect(store.getParentTruth(sourceWrapper)?.id).toBe(splitWrapper);
+    },
+  );
+
+  it('refuses a locked source when committing a fixture drop inside the same grid', () => {
+    const store = new Store();
+    const grid = id('grid');
+    const pane = id('pane');
+    store.registerNode(
+      createNode({ id: grid, container: { strategyId: 'grid', config: { cols: 2 } } }),
+    );
+    store.showNode(grid);
+    store.registerNode(
+      createNode({ id: pane, parentId: grid, placement: { cell: { col: 0, row: 0 } } }),
+    );
+    store.showNode(pane);
+    store.setLock(pane, { move: true });
+    expect(() =>
+      commitDrop(store, grid, {
+        insertId: pane,
+        cursor: { x: 100, y: 0 },
+        cell: { col: 1, row: 0 },
+      }),
+    ).toThrow('drop of pane is refused');
+    expect(store.getPlacement(pane).cell).toEqual({ col: 0, row: 0 });
   });
 
   it('previews the rotated pane where the commit puts it inside its wrapper', () => {

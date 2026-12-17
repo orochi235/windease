@@ -6,7 +6,15 @@ export function effectiveStackActive(
   config: unknown,
   order: readonly NodeId[],
   wasVisible: (id: NodeId) => boolean,
+  zoomIsOpen?: (id: NodeId) => boolean,
 ): NodeId | undefined {
+  if (zoomIsOpen) {
+    const zoom = configKey(config, 'zoom');
+    if (typeof zoom === 'string') {
+      const id = zoom as NodeId;
+      if (order.includes(id) && wasVisible(id) && zoomIsOpen(id)) return id;
+    }
+  }
   const configured = configKey(config, 'activeId') as NodeId | undefined;
   return configured !== undefined && order.includes(configured) && wasVisible(configured)
     ? configured
@@ -23,9 +31,12 @@ export function stackFallback(
 ): { activeId: NodeId | undefined; mode: 'next' | 'prev' | 'first' } | undefined {
   const configured = configKey(config, 'activeId') as NodeId | undefined;
   const active =
-    configured !== undefined && (configured === departing || visible.has(configured))
+    defaultActive ??
+    (configured !== undefined &&
+    before.includes(configured) &&
+    (configured === departing || visible.has(configured))
       ? configured
-      : defaultActive;
+      : undefined);
   if (active !== departing) return undefined;
   const mode = configKey(config, 'fallback');
   // Selection changes, including clearing the stale ID, are opt-in.

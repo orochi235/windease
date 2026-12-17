@@ -7,6 +7,15 @@ import { landingPreviewFor } from './landing.js';
 import { dropBranchVisible, tearStrategyFor } from './tree.js';
 import type { DropCandidate, DropTarget, DropWorld, Point } from './types.js';
 
+const effectiveTargets = new WeakMap<DropTarget, () => DropTarget | undefined>();
+
+/** The registration currently supplying a merged target's fields. */
+export function effectiveTarget(target: DropTarget | undefined): DropTarget | undefined {
+  if (!target) return undefined;
+  const resolve = effectiveTargets.get(target);
+  return resolve ? resolve() : target;
+}
+
 /**
  * One target from the registrations stacked on an id: the latest wins, with
  * each field it leaves out answered by the one before. Null when none remain.
@@ -28,7 +37,7 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
     }
     return merged;
   };
-  return {
+  const target = {
     present: () => current() !== undefined,
     bounds: () => current()?.bounds() ?? null,
     get frame() {
@@ -64,7 +73,9 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
     get getInsertionIndex() {
       return current()?.getInsertionIndex;
     },
-  } as DropTarget;
+  };
+  effectiveTargets.set(target as DropTarget, current);
+  return target as DropTarget;
 }
 
 function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
@@ -136,7 +147,7 @@ export function hitTargetAt(
       continue;
     }
     const r = target.bounds();
-    if (!r || !contains(r, x, y) || !dropBranchVisible(world.store, id)) continue;
+    if (!r || !contains(r, x, y) || !dropBranchVisible(world.store, id, world)) continue;
     if (shut(id, r)) continue;
     under.push({ id, depth: target.depth?.() ?? 0, target });
   }

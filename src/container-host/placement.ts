@@ -77,7 +77,7 @@ export function writePlacement(
 ): void {
   if (
     s.destroyed ||
-    s.store.isLocked(s.parentId, 'arrange') ||
+    (!opts?.force && s.store.isLocked(s.parentId, 'arrange')) ||
     s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId
   )
     return;
@@ -103,7 +103,7 @@ export function writePlacement(
 
 /** A strategy may pin an indirectly affected pane to the extent it already
  *  renders. Size keys carried over from placement do not change the other axis. */
-function holdsRenderedSize(
+export function holdsRenderedSize(
   current: Readonly<Record<string, unknown>>,
   patch: Readonly<Record<string, unknown>>,
   rendered: PlacedRect | undefined,

@@ -5,6 +5,7 @@ import type { Store } from '../store/index.js';
 import { runTrial } from '../store/trial.js';
 import { trace } from '../trace.js';
 import { DropTrials } from './DragEngine/accept/outcomes.js';
+import { structuralTarget } from './DragEngine/accept/site.js';
 import { applyDrop, type DropApplyWorld } from './DragEngine/commit/apply.js';
 import { createIdMaker, planDrop } from './DragEngine/commit/plan.js';
 import type { DropCandidate, DropWorld } from './DragEngine/types.js';
@@ -69,6 +70,11 @@ export function tryHandPreview(
     return undefined;
   }
   const world = createDropWorld(store, registry, preview.split?.config, trials);
+  if (
+    preview.split &&
+    structuralTarget(world, preview.split.ontoId as NodeId, parentId) === undefined
+  )
+    return undefined;
   const wrapperId = preview.split?.wrapperId as NodeId | undefined;
   const plan = planDrop(
     world,

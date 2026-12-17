@@ -114,6 +114,7 @@ describe('DragEngine — dock and controlled release', () => {
       movedId: pane,
       fromParentId: desktopId,
       toParentId: stackId,
+      insertIndex: 0,
       toOrder: [pane, first, second],
     };
     expect(destination).toHaveBeenCalledWith([pane, first, second], change);
