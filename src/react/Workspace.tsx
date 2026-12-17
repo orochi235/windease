@@ -44,6 +44,7 @@ import { useNode } from './hooks.js';
 import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
 import type { ContainerLayout } from './useContainerLayout.js';
+import { useResizePaintPending } from './useSettle.js';
 
 type Register = (id: NodeId, el: HTMLElement | null) => void;
 type ZoomFrame = { id: NodeId; x: number; y: number; w: number; h: number };
@@ -415,6 +416,8 @@ export function Workspace({
   const [els, setEls] = useState<ReadonlyMap<NodeId, HTMLElement>>(() => new Map());
   const [rects, setRects] = useState<ReadonlyMap<NodeId, MeasuredRoot>>(() => new Map());
   const [dragging, setDragging] = useState(false);
+  const [finalResize, setFinalResize] = useState(0);
+  const resizePaintPending = useResizePaintPending(null, finalResize);
   const [zoomHeight, setZoomHeight] = useState<number>();
   const [zoomFrame, setZoomFrame] = useState<ZoomFrame>();
   const [armedId, setArmedId] = useState<NodeId | null>(null);
@@ -570,7 +573,10 @@ export function Workspace({
     },
     [owner],
   );
-  const onActiveChange = useCallback((id: string | null) => setDragging(id !== null), []);
+  const onActiveChange = useCallback((id: string | null, wroteFinalResize?: boolean) => {
+    setDragging(id !== null);
+    if (wroteFinalResize) setFinalResize((revision) => revision + 1);
+  }, []);
   const permitsBury = useCallback(
     (affordance: WorkspaceLayout['affordances'][number], victim: NodeId) =>
       canCommitWorkspaceBury(latest.current, affordance.id, victim),
@@ -601,7 +607,7 @@ export function Workspace({
   return (
     <RegisterContext.Provider value={register}>
       <LayoutContext.Provider value={shared}>
-        <ResizeGestureContext.Provider value={parentResizing || dragging}>
+        <ResizeGestureContext.Provider value={parentResizing || dragging || resizePaintPending}>
           <div
             ref={wrapperRef}
             className={className ? `windease-workspace ${className}` : 'windease-workspace'}
