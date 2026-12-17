@@ -21,9 +21,11 @@ function plainNode(node: Node): Record<string, unknown> {
  */
 export function captureStoreState(store: Store): unknown {
   const ids = [...store.nodesTruth.keys()];
-  const { turning, publisher } = coreOf(store);
+  const { turning, publisher, populating, version } = coreOf(store);
   return {
     order: ids,
+    version,
+    populating: [...populating.keys()].sort(),
     nodes: [...store.nodesTruth.values()].map(plainNode),
     // Copied: a turn with nothing to undo is edited in place.
     turns: [...turning].map(([id, turn]) => [id, { ...turn }]),

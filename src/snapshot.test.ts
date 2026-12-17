@@ -212,17 +212,30 @@ describe('serialize / deserialize — v4 round-trip', () => {
     },
   );
 
-  it('ignores destroyed links left in legacy snapshots and rejects them in v5', () => {
+  it('repairs missing root and child links in both legacy and released v5 snapshots', () => {
     const source = buildSampleStore();
     const snapshot = serialize(source);
     snapshot.rootIds.push('missing-root');
     snapshot.focusedId = 'missing-child';
     snapshot.nodes.find(({ id }) => id === 'z')?.container?.childOrder.push('missing-child');
 
-    const restored = deserialize({ ...snapshot, version: 4 });
-    expect(restored.rootIdsTruth).toEqual(['z']);
-    expect(restored.getNodeTruth(asNodeId('z'))?.container?.childOrder).toEqual(['p1', 'p2']);
-    expect(() => deserialize(snapshot)).toThrow(InvariantViolationError);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const legacy = deserialize({ ...snapshot, version: 4 });
+      expect(warn).not.toHaveBeenCalled();
+
+      const restored = deserialize(snapshot);
+      for (const store of [legacy, restored]) {
+        expect(store.rootIdsTruth).toEqual(['z']);
+        expect(store.getNodeTruth(asNodeId('z'))?.container?.childOrder).toEqual(['p1', 'p2']);
+        expect(store.focusedIdTruth).toBeNull();
+      }
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('missing-child, missing-root'),
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('drops the saved descendants of a root omitted by a legacy serializer', () => {
@@ -537,20 +550,62 @@ describe('deserialize — a link to a node the snapshot lacks', () => {
     return s;
   };
 
-  it('throws on a childOrder id with no node, and leaves the target store alone', () => {
+  it('renumbers held slots when a released v5 snapshot omitted a destroyed child', () => {
     const target = live();
+    const root = asNodeId('z');
+    const pinned = asNodeId('b');
+    target.setPinned(pinned, 1);
     const snap = serialize(target);
-    const z = snap.nodes.find((n) => n.id === 'z');
-    z?.container?.childOrder.push('missing');
-    expect(() => deserialize(snap)).toThrow(/missing/);
-    expect(() => deserialize(target, snap)).toThrow(/missing/);
-    expect(target.getContainerView(asNodeId('z'))?.childOrder).toEqual(['a', 'b', 'c']);
+    snap.nodes = snap.nodes.filter(({ id }) => id !== 'a');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const restored = deserialize(snap);
+      deserialize(target, snap);
+      for (const store of [restored, target]) {
+        expect(store.getContainerView(root)?.childOrder).toEqual(['b', 'c']);
+        expect(store.getPinnedIndex(pinned)).toBe(0);
+      }
+      expect(warn.mock.calls).toEqual([
+        [expect.stringContaining('descendants: a')],
+        [expect.stringContaining('descendants: a')],
+      ]);
+      expect(snap.nodes.find(({ id }) => id === pinned)?.membership?.placement.pinned).toBe(1);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
-  it('throws on a root id with no node', () => {
+  it('drops a listed missing root and surviving descendants', () => {
     const snap = serialize(live());
-    snap.rootIds.push('missing');
-    expect(() => deserialize(snap)).toThrow(/missing/);
+    snap.nodes = snap.nodes.filter(({ id }) => id !== 'z');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const restored = deserialize(snap);
+      expect(restored.rootIdsTruth).toEqual([]);
+      expect(restored.nodesTruth.size).toBe(0);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('a, b, c, z'));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('grafts a released v5 subtree with a missing child link', () => {
+    const root = asNodeId('z');
+    const snapshot = serialize(live(), { root });
+    snapshot.nodes = snapshot.nodes.filter(({ id }) => id !== 'a');
+    const target = new Store();
+    const destination = asNodeId('destination');
+    target.registerNode(
+      createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+    );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(graft(target, snapshot, destination)).toBe(root);
+      expect(target.getContainerView(root)?.childOrder).toEqual(['b', 'c']);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('descendants: a'));
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 

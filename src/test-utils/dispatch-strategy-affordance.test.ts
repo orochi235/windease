@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { LockedError } from '../errors.js';
 import { APPLY_ATOMIC_PLACEMENT, REQUIRES_UNLOCKED_MOVE } from '../layout/placement-proposal.js';
@@ -21,7 +21,13 @@ function fixture() {
   ) => {
     const strategy: LayoutStrategy<void> = {
       name: 'fixture',
-      layout: () => ({ placements: new Map(), affordances: [] }),
+      layout: () => ({
+        placements: new Map([
+          [left, { x: 0, y: 0, z: 0, w: 100, h: 50 }],
+          [right, { x: 100, y: 0, z: 0, w: 100, h: 50 }],
+        ]),
+        affordances: [],
+      }),
       dispatchAffordance,
     };
     dispatchStrategyAffordance(strategy, {
@@ -146,4 +152,41 @@ it('does not apply geometry collected from a pane replaced inside an atomic writ
 
   expect(store.getPlacement(left)).toEqual({ size: { w: 240 } });
   expect(store.getPlacement(right)).toEqual({ size: { w: 80 } });
+});
+
+it('refuses before calling the strategy under the parent arrange lock', () => {
+  const { store, root, left, dispatch, seam } = fixture();
+  store.setLock(root, { arrange: true });
+  const hook = vi.fn(seam);
+  dispatch(hook);
+  expect(hook).not.toHaveBeenCalled();
+  expect(store.getPlacement(left).size).toEqual({ w: 100 });
+});
+
+it('rolls back a dispatch config write if a later placement fails', () => {
+  const { store, root, left, right, dispatch, seam } = fixture();
+  store.setLock(right, { resize: true });
+  const listener = vi.fn();
+  store.events.on('container.configChanged', listener);
+  expect(() =>
+    dispatch(({ store: live, parentId }) => {
+      live.updateContainerConfig(parentId, { gap: 10 });
+      return seam();
+    }),
+  ).toThrow(LockedError);
+  expect(store.getContainerView(root)?.config).toEqual({});
+  expect(store.getPlacement(left).size).toEqual({ w: 100 });
+  expect(listener).not.toHaveBeenCalled();
+});
+
+it('applies a size hold to a locked pane when it preserves rendered geometry', () => {
+  const { store, left, right, dispatch } = fixture();
+  store.patchPlacement(right, { size: undefined });
+  store.setLock(right, { resize: true });
+  dispatch(() => [
+    { id: left, patch: { size: { w: 120 } } },
+    { id: right, patch: { size: { w: 100 } } },
+  ]);
+  expect(store.getPlacement(left).size).toEqual({ w: 120 });
+  expect(store.getPlacement(right).size).toEqual({ w: 100 });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { asNodeId, type Node, type NodeId } from '../node.js';
+import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from './fake-clock.js';
 import { captureStoreState } from './store-state.js';
@@ -30,6 +31,26 @@ describe('captureStoreState', () => {
     store.focusNode(A);
     expect(captureStoreState(store)).not.toEqual(before);
     expect(captureStoreState(build())).toEqual(before);
+  });
+
+  it('captures the version used by drop trials', () => {
+    const store = build();
+    const core = coreOf(store);
+    const before = captureStoreState(store);
+    expect(before).toMatchObject({ version: core.version });
+    const original = store.getNodeTruth(A)?.meta;
+    store.setMeta(A, { title: 'temporary' });
+    store.setMeta(A, { title: undefined });
+    expect(store.getNodeTruth(A)?.meta ?? {}).toEqual(original ?? {});
+    expect(captureStoreState(store)).not.toEqual(before);
+  });
+
+  it('captures the open tab population window before its microtask runs', async () => {
+    const store = build();
+    store.updateContainerConfig(Z, { show: 'dropped' });
+    expect(captureStoreState(store)).toMatchObject({ populating: [Z] });
+    await Promise.resolve();
+    expect(captureStoreState(store)).toMatchObject({ populating: [] });
   });
 
   it('captures in-memory metadata containing a callback', () => {
