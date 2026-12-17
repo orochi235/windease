@@ -7,6 +7,7 @@ export function isRecord(v: unknown): v is Record<string, unknown> {
     typeof v === 'object' &&
     v !== null &&
     !Array.isArray(v) &&
+    !(v instanceof URL) &&
     !(v instanceof Date) &&
     !(v instanceof RegExp) &&
     !(v instanceof Map) &&
@@ -25,6 +26,9 @@ export function strategyOptions(config: unknown): Record<string, unknown> {
  *  values does not rewrite the store and notify its way into a render loop. */
 export function sameConfig(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
+  if (a instanceof URL || b instanceof URL) {
+    return a instanceof URL && b instanceof URL && a.href === b.href;
+  }
   if (a instanceof Date || b instanceof Date) {
     return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime());
   }

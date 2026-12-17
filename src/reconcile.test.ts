@@ -379,6 +379,71 @@ describe('reconcile decisions, with no binding present', () => {
 });
 
 describe('strategy options written between declarative changes', () => {
+  it('keeps a resized declared track when an identical declaration changes scope', () => {
+    const store = build();
+    const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
+    const flat = { tracks: { cols: [100, 100] } };
+    const nested = { inner: flat };
+    reconcileContainerConfig(store, Z, flat, {}, scope);
+    store.updateContainerConfig(Z, { tracks: { cols: [120, 80] } });
+    reconcileContainerConfig(store, Z, nested, flat, scope);
+    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+      inner: { tracks: { cols: [120, 80] } },
+    });
+    store.updateContainerConfig(Z, { inner: { tracks: { cols: [130, 70] } } });
+    reconcileContainerConfig(store, Z, flat, nested, scope);
+    expect(store.getNodeTruth(Z)?.container?.config).toEqual({ tracks: { cols: [130, 70] } });
+  });
+
+  it('migrates live track edits within a desktop nested inside a pager', () => {
+    const store = build();
+    const scope = reconciliationOptionsFor(pageStrategy(desktopStrategy(gridStrategy)));
+    const flat = { inner: { resizable: true } };
+    const nested = { inner: { inner: { resizable: true } } };
+    reconcileContainerConfig(store, Z, flat, {}, scope);
+    store.updateContainerConfig(Z, { inner: { resizable: true, tracks: { cols: [133, 67] } } });
+    reconcileContainerConfig(store, Z, nested, flat, scope);
+    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+      inner: { inner: { resizable: true, tracks: { cols: [133, 67] } } },
+    });
+    reconcileContainerConfig(store, Z, flat, nested, scope);
+    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+      inner: { resizable: true, tracks: { cols: [133, 67] } },
+    });
+  });
+
+  it('carries untyped custom options into a nested desktop without moving wrapper keys', () => {
+    const store = build();
+    const strategy = desktopStrategy({
+      name: 'icons',
+      layout: () => ({
+        placements: new Map(),
+        affordances: [],
+      }),
+    });
+    const scope = reconciliationOptionsFor(strategy);
+    store.updateContainerConfig(Z, { iconSpacing: 40, iconFrom: 'top-right', accepts: false });
+    reconcileContainerConfig(store, Z, { inner: {} }, {}, scope);
+    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+      inner: { iconSpacing: 40 },
+      iconFrom: 'top-right',
+      accepts: false,
+    });
+  });
+
+  it('compares URL config values by their complete URL', () => {
+    const store = build();
+    const first = new URL('https://example.com/?tiles=a');
+    const next = new URL('https://example.com/?tiles=b');
+    store.updateContainerConfig(Z, { tiles: first });
+    const changed = vi.fn();
+    store.events.on('container.configChanged', changed);
+    store.updateContainerConfig(Z, { tiles: next });
+    store.updateContainerConfig(Z, { tiles: new URL(next.href) });
+    expect(store.getNodeTruth(Z)?.container?.config).toEqual({ tiles: next });
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
   it('moves only forwarded live options and retains independently edited tracks in both directions', () => {
     const store = build();
     const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
