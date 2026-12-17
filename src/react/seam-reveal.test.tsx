@@ -121,6 +121,24 @@ it('keeps the reveal available while an extent-limited strip cannot place the pa
 });
 
 describe('reveal handle — pointer', () => {
+  it('does not show a hidden replacement that took the held pane’s ID', () => {
+    const store = seed(['side']);
+    const { handle } = mount(store, 'side');
+    down(handle);
+    moveTo(handle, 60);
+    expect(armed(handle)).toBe('true');
+    act(() => {
+      store.transact(() => {
+        store.unregisterNode(SIDE);
+        store.registerNode(createNode({ id: SIDE, parentId: asNodeId('root') }));
+        store.showNode(SIDE);
+        store.hideNode(SIDE);
+      });
+    });
+    up(handle, 65);
+    expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
+  });
+
   it('cancels the held reveal when the Store is replaced under the same handle', () => {
     const first = seed(['side']);
     const replaced = seed(['side']);
@@ -376,6 +394,26 @@ describe('reveal handle — keyboard', () => {
     const { handle } = mount(store, 'side');
     fireEvent.keyDown(handle, { key: 'Enter' });
     expect(store.focusedIdTruth).toBe('second');
+  });
+
+  it('keeps focus chosen by a show listener', () => {
+    const store = seed(['side'], 'x', true);
+    const shown = asNodeId('second');
+    const other = asNodeId('selected-by-host');
+    for (const [id, parentId] of [
+      [shown, SIDE],
+      [other, asNodeId('root')],
+    ] as const) {
+      store.registerNode(createNode({ id, parentId, focus: true }));
+      store.showNode(id);
+    }
+    store.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === SIDE && machine === 'lifecycle' && to === 'visible') store.focusNode(other);
+    });
+    const { handle } = mount(store, 'side');
+    fireEvent.keyDown(handle, { key: 'Enter' });
+    expect(stateOf(store, SIDE)).toBe('visible');
+    expect(store.focusedIdTruth).toBe(other);
   });
 
   it('does nothing on a pointer click', () => {

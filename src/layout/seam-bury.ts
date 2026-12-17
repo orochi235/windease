@@ -284,6 +284,14 @@ export function commitReveal(store: Store, affordance: Affordance): void {
   const parent = hidden.membership?.parentId;
   if (parent !== undefined && store.isLocked(parent, 'arrange')) return;
   store.transact(() => {
+    const live = store.getNodeTruth(id);
+    if (
+      live?.lifecycle !== hidden.lifecycle ||
+      live.lifecycle.state !== 'hidden' ||
+      live.membership?.parentId !== parent ||
+      (parent !== undefined && store.isLocked(parent, 'arrange'))
+    )
+      return;
     trace('store', `reveal: ${affordance.id} shows ${id}`);
     store.showNode(id);
   }, 'seam-show');
