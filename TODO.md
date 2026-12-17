@@ -81,6 +81,22 @@ them. Tag major items with `[HIGH]`, and ones worth doing but not next with
     `toBeGreaterThan` failure rather than a timeout, so it is the one mode that
     can be mistaken for a genuine regression.
 
+## Two defect patterns that store transactions left open [HIGH]
+
+A read of the scour defects on 2026-12-15 found three patterns. Store transactions
+fixed the first (merged into 3.0.0). These two remain, and neither is designed yet:
+
+- **Drops are projected in several places.** Previews, accept checks, focus
+  succession, and the commit each work out separately what a drop will do, so they
+  disagree. This accounts for about 18% of library defects, by keyword. One
+  candidate is to dry-run the drop on the transaction journal and roll it back.
+  Check its cost with a `moveNode` benchmark first.
+- **Nothing gives one answer to whether a pane is showing.** About 9% of defects.
+
+The measure to re-read once the areas have delved the merged code: reentrancy
+defects filed against `src/store` (159 of 312 undismissed on 2026-12-15), from
+`.skulkr/defects/` and `~/.local/state/skulkr/windease/categories.json`.
+
 ## Workspace
 
 Zones nested under one root container tile, with draggable gutters between
