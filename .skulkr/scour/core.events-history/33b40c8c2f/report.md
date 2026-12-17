@@ -1,11 +1,11 @@
 # core.events-history: saturation
 
-Repeated blind reviews of the area `core.events-history` (13 files, 1359 lines) at the frozen commit
+Repeated blind reviews of the area `core.events-history` (14 files, 1359 lines) at the frozen commit
 `33b40c8c2f`, with no fixes between them, from `claude`, `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D166 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.22. `skulkr scour report core.events-history` rewrites this file from the ledger.
+Stopped: D156 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.20. `skulkr scour report core.events-history` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -65,6 +65,8 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  48 | codex  |        8 |   1 |      169 |  90 |  33 |      289.2 |  120.2 |    23.5% | $0.66 |    $0.16 |     3.1 |
 |  49 | codex  |        8 |   2 |      171 |  91 |  33 |      293.9 |  122.9 |    23.3% | $0.56 |    $0.17 |     2.8 |
 |  50 | codex  |        8 |   4 |      175 |  95 |  33 |      309.0 |  134.0 |    23.8% | $0.62 |    $0.17 |     3.2 |
+|  51 | codex  |        8 |   6 |      181 | 101 |  33 |      332.5 |  151.5 |    24.9% | $0.54 |    $0.16 |     2.5 |
+|  52 | codex  |        7 |   3 |      184 | 102 |  35 |      329.8 |  145.8 |    24.7% | $0.52 |    $0.16 |     2.1 |
 
 ## Estimates
 
@@ -73,9 +75,9 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over           | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |----------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex          | Chao2     |         5 |       21 |       47.4 |   26.4 |    25.0% |       – |
-| all sources    | Chao2     |        50 |      175 |       50.0 |  134.0 |    23.8% |       – |
-| claude × codex | Chapman   |         – |      175 |      261.5 |   86.5 |        – |       1 |
+| codex          | Chao2     |         2 |       11 |       14.1 |    3.1 |    21.8% |       – |
+| all sources    | Chao2     |        52 |      184 |       52.0 |  145.8 |    24.7% |       – |
+| claude × codex | Chapman   |         – |      184 |      275.0 |   91.0 |        – |       1 |
 
 ## Defects
 
@@ -158,7 +160,7 @@ Each source's column counts the occasions that found the defect.
 | D73  | Canceling a gesture inside a nested notification can deliver an outdated idle notification to subscribers                                                   | src/gesture.ts:232 (Gesture.notify)                                                                              |    14 |      0 |     1 | low      |
 | D74  | Clearing history from inside the equality callback during commit lets the commit bring back an entry that was just cleared                                  | src/history.ts:131 (HistoryController.commit)                                                                    |    15 |      0 |     1 | low      |
 | D75  | An async undo wrapper around the gesture's release can reject, and nothing handles that rejection                                                           | src/gesture.ts:161 (Gesture.release)                                                                             |    15 |      0 |     2 | medium   |
-| D76  | An async gesture commit can still write its change after release has already reported the gesture as canceled                                               | src/gesture.ts:19 (GestureOptions.commit)                                                                        |    15 |      0 |    29 | medium   |
+| D76  | An async gesture commit can still write its change after release has already reported the gesture as canceled                                               | src/gesture.ts:19 (GestureOptions.commit)                                                                        |    15 |      0 |    31 | medium   |
 | D77  | Release checks the target's permission twice before a normal commit                                                                                         | src/gesture.ts:156 (Gesture.release)                                                                             |    16 |      0 |     1 | medium   |
 | D78  | The first-tree demo overflows narrow guide viewports                                                                                                        | src/guide/demos.tsx:17 (FirstTree)                                                                               |    16 |      0 |     1 | low      |
 | D79  | A subscriber can commit an armed target before that target's arm callback has fired                                                                         | src/gesture.ts:119 (Gesture.offer)                                                                               |    17 |      0 |     1 | low      |
@@ -238,7 +240,7 @@ Each source's column counts the occasions that found the defect.
 | D153 | Splitting a pane onto itself reports a successful one-pane preview                                                                                          | src/layout-node-adapter.ts:451 (runStrategyWithOptions)                                                          |    44 |      0 |     1 | low      |
 | D154 | A disarm callback can start a new gesture before the previous gesture runs its cleanup                                                                      | src/gesture.ts:235 (Gesture.end)                                                                                 |    45 |      0 |     1 | low      |
 | D155 | A split preview can select a different stack tab from the one the committed split selects                                                                   | src/layout-node-adapter.ts:472 (runStrategyWithOptions)                                                          |    45 |      0 |     1 | medium   |
-| D156 | A machine registered in two stores routes transitions through only the last store                                                                           | src/fsm.ts:186 (Machine[OWN])                                                                                    |    46 |      0 |     3 | medium   |
+| D156 | A machine registered in two stores routes transitions through only the last store                                                                           | src/fsm.ts:186 (Machine[OWN])                                                                                    |    46 |      0 |     5 | medium   |
 | D157 | Attaching a machine during its first notification can deliver a rolled-back transition                                                                      | src/fsm.ts:137 (Machine.advance)                                                                                 |    46 |      0 |     1 | medium   |
 | D158 | Returning to the same state makes a stale machine entry callback run again                                                                                  | src/fsm.ts:156 (Machine.announce)                                                                                |    46 |      0 |     4 | medium   |
 | D159 | A strip registered under an alias is not recognized, so a locked descendant can be resized                                                                  | src/layout-node-adapter.ts:111 (isLayoutStrip)                                                                   |    46 |      0 |     4 | medium   |
@@ -258,3 +260,12 @@ Each source's column counts the occasions that found the defect.
 | D173 | When a removal is rolled back, the restored node can be left focused when it should not be                                                                  | src/fsm.ts:186 (Machine ownership teardown)                                                                      |    50 |      0 |     1 | high     |
 | D174 | A split preview can keep stale sizes when a nested pane fills or empties                                                                                    | src/layout-node-adapter.ts:434 (previewCollapseItems)                                                            |    50 |      0 |     1 | medium   |
 | D175 | A stack preview picks a fallback tab that the filter excludes, then jumps to the first tab                                                                  | src/layout-node-adapter.ts:706 (runStrategyWithOptions)                                                          |    50 |      0 |     1 | medium   |
+| D176 | After unsubscribing, the machine's latest-transition record still holds references to the old listeners                                                     | src/fsm.ts:91 (Machine.latest)                                                                                   |    51 |      0 |     2 | medium   |
+| D177 | A store error after the commit puts the undo cursor back on the wrong snapshot                                                                              | src/history.ts:135 (HistoryController.visit)                                                                     |    51 |      0 |     1 | low      |
+| D178 | While publication is held, a descendant's new resize lock is ignored, so the outer seam can still resize it                                                 | src/layout-node-adapter.ts:135 (hasLockedStripDescendant)                                                        |    51 |      0 |     1 | medium   |
+| D179 | A Warp-wrapped strip is not recognized as a strip, so descendant resize locks do not propagate                                                              | src/layout-node-adapter.ts:120 (isLayoutStrip)                                                                   |    51 |      0 |     2 | medium   |
+| D180 | Published headless layouts lose their registered strip aliases, so an aliased strip is not recognized                                                       | src/layout-node-adapter.ts:120 (isLayoutStrip)                                                                   |    51 |      0 |     1 | medium   |
+| D181 | A resize-locked pane that strip zoom has withheld still blocks the outer seam from resizing                                                                 | src/layout-node-adapter.ts:134 (hasLockedStripDescendant)                                                        |    51 |      0 |     1 | medium   |
+| D182 | A descendant that a nested layout filter excludes still counts as a resize-locked descendant, so an unrelated outer seam stays locked                       | src/layout-node-adapter.ts:135 (hasLockedStripDescendant)                                                        |    52 |      0 |     1 | medium   |
+| D183 | Release rechecks the target's permission but commits under an outdated undo label for that target                                                           | src/gesture.ts:188 (Gesture.release)                                                                             |    52 |      0 |     1 | low      |
+| D184 | Landed previews of cross-container drops leave out the arrival flag                                                                                         | src/layout-node-adapter.ts:282 (landedPreview)                                                                   |    52 |      0 |     1 | medium   |

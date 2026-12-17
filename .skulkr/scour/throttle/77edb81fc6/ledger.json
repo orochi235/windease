@@ -168,6 +168,72 @@
    "at": "2026-12-16T06:17:16.691Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4217489,
+   "minutes": 2.7515833333333335,
+   "at": "2026-12-17T20:23:18.757Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.3668652,
+   "minutes": 2.38295,
+   "at": "2026-12-17T20:25:42.356Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.44036050000000004,
+   "minutes": 3.1358833333333336,
+   "at": "2026-12-17T20:28:51.085Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.37112069999999997,
+   "minutes": 2.113566666666667,
+   "at": "2026-12-17T20:30:58.537Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.39696269999999995,
+   "minutes": 2.481533333333333,
+   "at": "2026-12-17T20:33:28.067Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.43359460000000005,
+   "minutes": 2.79705,
+   "at": "2026-12-17T20:36:16.487Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -1485,6 +1551,274 @@
      14
     ]
    }
+  },
+  {
+   "id": "D52",
+   "claim": "If a publication listener keeps triggering flushes and the loop then stops, changes already committed are left unpublished",
+   "where": "src/throttle/publisher/flush.ts:171 (flush)",
+   "severity": "medium",
+   "scenario": "With a notify timer and two published nodes, subscribe to `throttle.published` for A and update B's metadata there. If two `node.metaChanged` listeners answer each other as in `src/store/transaction.test.ts`, the scheduled publication hits the store's `event-loop` limit. The committed writes stand, but their calls to `schedule` returned while `s.flushing` was positive. The exception skips both subscriber notification for A and the next wake for the pending records, so the published view stays stale after the loop has ended unless another operation wakes it.",
+   "size": "function",
+   "cause": "next wake and notification depend on successful listener delivery",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     18,
+     19,
+     20
+    ]
+   },
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ]
+  },
+  {
+   "id": "D53",
+   "claim": "The pending-event docs contradict themselves about when the dwell gate can be read",
+   "where": "src/throttle/payloads.ts:61 (ThrottlePendingPayload)",
+   "severity": "low",
+   "scenario": "With lifecycle dwell set to 150 ms, hide a published pane and read `getPending(id)` in its `throttle.pending` handler. It already reports `dwellMs: 150` and the calculated `eligibleAt` when the listener runs, as the payload type says. The canonical Truth vs. published section says those values have not been set yet, so a handler following that guide misses the initial deadline.",
+   "fix": [
+    "docs/concepts.md"
+   ],
+   "size": "line",
+   "cause": "stale pending-event timing documentation",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Copying a throttle policy loses read-only settings that are defined as prototype getters",
+   "where": "src/throttle/publisher/state.ts:113 (createPublisherState)",
+   "severity": "low",
+   "scenario": "Pass `new Settings()` as `StoreOptions.throttle`, where `class Settings implements ThrottlePolicy { get notifyMs() { return 32; } }`. This is a typechecked 32 ms policy with a side-effect-free getter. The copy loses `notifyMs` before validation, so a registration publishes on a microtask. A stagger settings object implemented with read-only prototype getters for `batch` and `ms` instead loses both required values and throws on construction.",
+   "size": "function",
+   "cause": "spread copies enumerable own properties instead of reading the declared fields",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    19
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Staggered moves can publish a parent/child cycle in a tree that has none",
+   "where": "src/throttle/publisher/globals.ts:53 (pendingParent)",
+   "severity": "high",
+   "scenario": "With a fixed test-clock tick and stagger batch 1, publish the tree P → A → X → B → Y → Z and a separate root R. Move B to R, then move A to Z in the same tick. Truth is valid after each move. The move groups are {B, X, R} and {A, P, Z}. If P was registered first, the second group publishes first. Z is already published and belongs to the second group, so the dependency check lets A publish under Z while published B still belongs to X. A subscriber calling getAncestors(A) then loops on A → Z → Y → B → X → A. The move that removes B from X must publish before or with the move of A.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "design",
+   "cause": "parent dependencies inspect the destination record without checking its published ancestry",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A burst of child registrations rescans the whole sibling order once per child, giving superlinear cost",
+   "where": "src/throttle/publisher/flush.ts:15 (projectPublishedOrder)",
+   "severity": "medium",
+   "scenario": "Register several thousand child nodes in one notify window under one container, with a throttle containing only notifyMs. The first child and parent publish as a pair, leaving the complete intended order in withheldOrders. Each subsequent singleton registration adds the same parent to affectedOrders and filters that full order again, then visits all currently published children for pin projection. A single timer callback does quadratic work before notifying subscribers, even when the children have no pins or dwell configured.",
+   "fix": [
+    "src/throttle/publisher/globals.ts",
+    "src/throttle/publisher/mark.ts",
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "design",
+   "cause": "each child publication rebuilds the parent's projection from the full order",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     16,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "A group that becomes unblocked during a stagger wave loses its oldest-dirty priority in later waves",
+   "where": "src/throttle/publisher/flush.ts:246 (publishWave)",
+   "severity": "medium",
+   "scenario": "With notifyMs 10 and a three-node stagger batch, start with X published under P and with Q and Z published. Before the first timer fires, unregister X, register Y under Q in a later tick, re-register X under Q, then edit Z. The unregister linked X and P and gave them the oldest dirty timestamp. Q and Y are linked, so the later X registration leaves the older X/P group waiting for Q. The wave publishes Q/Y, then appends the now-ready X/P group behind Z. Z takes the last slot and X/P waits another wave. Once Q/Y publishes, the older X/P group should take that slot, with permission to exceed the batch as a linked group.",
+   "size": "function",
+   "cause": "unblocked groups are appended to the already sorted worklist",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "A wide registration burst makes pendingParent rescan the full intended sibling order once per child, giving superlinear cost",
+   "where": "src/throttle/publisher/globals.ts:66 (pendingParent)",
+   "severity": "medium",
+   "scenario": "A live data feed registers thousands of siblings under one container in a notify window, using the documented stagger batch of eight. After the first wave publishes the parent's intended order, hide the parent with a lifecycle dwell. While the parent stays dirty and its children keep staggering independently, scheduleNextWave checks nearly every remaining child in each wave. Each check searches the same full intended order for that child's ID, making each early wave quadratic in the number of siblings and blocking the event loop in the waves meant to spread out the load.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "repeated linear membership lookups on the projected parent order",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "The max-wait trace reports a publication even though its focus partner still blocks it",
+   "where": "src/throttle/publisher/gate.ts:85 (isEligible)",
+   "severity": "low",
+   "scenario": "Enable throttle tracing, set notifyMs to 80, focus dwell to 100 and maxWaitMs to 80, and start with A published as focused. Edit A's metadata at t=0 and focus B at t=30. At the first notify timer at t=80, A has reached its cap, so the trace reports a forced publish, but B's cap is t=110 and the focus group remains withheld. A's published focus and pending entry are unchanged at t=80. The trace should describe the cap forcing a publication when the group actually publishes.",
+   "fix": [
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/gate.ts"
+   ],
+   "size": "function",
+   "cause": "an eligibility probe logs a publication before the group passes its gates",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     17,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "A structural reorder waits out an unrelated child's lifecycle dwell before publishing",
+   "where": "src/throttle/publisher/flush.ts:215 (publishWave)",
+   "severity": "medium",
+   "scenario": "With notifyMs 10 and lifecycle dwell 300, start with published siblings A, B and C. Hide A, update its parent’s meta, and pin A at its existing index before the first notify window closes. The pin links the already-dirty parent to dwelling A. Now use setChildOrder to swap B and C while retaining A’s slot. The order write marks the parent as bypassing dwell, but publishWave rejects the entire linked group until A is eligible. The new B/C order should ride the notify window as the transition throttling design specifies for setChildOrder.",
+   "fix": [
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "design",
+   "cause": "structural bypass applies to one entry inside a group gated by every member",
+   "confidence": "sure",
+   "recurs": "D50",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "A focused pane can be published while an ancestor of it is still hidden (withheld)",
+   "where": "src/throttle/publisher/globals.ts:41 (linkedEntries)",
+   "severity": "medium",
+   "scenario": "Start with a published visible container and a focused child. Configure focus dwell of 300 ms without lifecycle dwell, then hide the container. Truth blurs the child in the hide operation, but the container publishes hidden while the child and focusedId still report focus for 300 ms. The reverse occurs with lifecycle dwell alone when showing a hidden container and immediately focusing its child: the new focus publishes under the still-hidden container. Published focus should only identify a pane that can hold focus in the published tree.",
+   "fix": [
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/globals.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "focus linking ignores ancestor visibility dependencies",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "A burst of root registrations rebuilds the published root list once per record, giving superlinear cost",
+   "where": "src/throttle/publisher/globals.ts:87 (publishGlobals)",
+   "severity": "low",
+   "scenario": "Register many independent roots synchronously with a shared notify window and no stagger. Each root publishes in its own group, and globalsDirty stays set until the last root catches up. Each group filters the entire truth root list and builds another root array. Bulk registration therefore does quadratic work even with no listeners on throttle.published, blocking the event loop before subscribers can render the wave. Updating root membership should avoid a full truth scan per independent record.",
+   "fix": [
+    "src/throttle/publisher/globals.ts",
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "design",
+   "cause": "full global projection per root publication",
+   "confidence": "sure",
+   "recurs": "D41",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1529,7 +1863,7 @@
   "lines": 1450
  },
  "lines": 862,
- "reviewAt": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+ "reviewAt": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
  "fixMoves": [
   {
    "run": 176,
@@ -1565,6 +1899,13 @@
    "from": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
    "to": "43eabfd349920c653df63515ae4b050a1820838b",
    "changed": true
+  },
+  {
+   "run": 280,
+   "after": 14,
+   "from": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+   "to": "20c03c26e57a16b12557a6f0c1af1840f07865ce",
+   "changed": true
   }
  ],
  "drifts": [
@@ -1578,6 +1919,12 @@
    "after": 10,
    "from": "43eabfd349920c653df63515ae4b050a1820838b",
    "to": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+   "kept": 1
+  },
+  {
+   "after": 14,
+   "from": "20c03c26e57a16b12557a6f0c1af1840f07865ce",
+   "to": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
    "kept": 1
   }
  ]

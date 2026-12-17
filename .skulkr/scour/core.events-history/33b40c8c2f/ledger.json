@@ -14,7 +14,8 @@
   "src/history.ts",
   "src/index.ts",
   "src/internal-snapshot-registration.ts",
-  "src/layout-node-adapter.ts"
+  "src/layout-node-adapter.ts",
+  "src/layout-tree.ts"
  ],
  "occasions": [
   {
@@ -565,6 +566,28 @@
    "at": "2026-12-16T20:57:04.786Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 51,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/51-codex.md",
+   "costUsd": 0.5417034000000001,
+   "minutes": 2.4907166666666667,
+   "at": "2026-12-17T21:52:41.830Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 52,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/52-codex.md",
+   "costUsd": 0.5245423,
+   "minutes": 2.07955,
+   "at": "2026-12-17T21:54:47.333Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -2472,7 +2495,9 @@
     46,
     47,
     48,
-    49
+    49,
+    51,
+    52
    ],
    "sources": {
     "codex": [
@@ -2504,7 +2529,9 @@
      46,
      47,
      48,
-     49
+     49,
+     51,
+     52
     ]
    },
    "fix": [
@@ -4322,13 +4349,17 @@
    "sightings": [
     46,
     47,
-    49
+    49,
+    51,
+    52
    ],
    "sources": {
     "codex": [
      46,
      47,
-     49
+     49,
+     51,
+     52
     ]
    }
   },
@@ -4783,13 +4814,203 @@
      50
     ]
    }
+  },
+  {
+   "id": "D176",
+   "claim": "After unsubscribing, the machine's latest-transition record still holds references to the old listeners",
+   "where": "src/fsm.ts:91 (Machine.latest)",
+   "severity": "medium",
+   "scenario": "Subscribe a view to a long-lived node's lifecycle, show the node, then unmount the view and unsubscribe. If the node stays visible, the machine keeps the subscriber and its captured view data through latest.subscribers indefinitely. The current-entry check needs only transition identity after delivery.",
+   "size": "function",
+   "cause": "latest transition retains the delivery payload",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51,
+    52
+   ],
+   "sources": {
+    "codex": [
+     51,
+     52
+    ]
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "A store error after the commit puts the undo cursor back on the wrong snapshot",
+   "where": "src/history.ts:135 (HistoryController.visit)",
+   "severity": "low",
+   "scenario": "Undo with the documented deserialize(store, snapshot) callback while two store listeners continually respond to one another's metadata changes. The store raises event-loop after committing the restore and the listener mutations. History puts its cursor back on the pre-undo entry, although the store has already hydrated the older tree. A subsequent undo repeats the same step and redo cannot return to the pre-undo state.",
+   "fix": [
+    "src/store/transaction.ts",
+    "src/snapshot/deserialize.ts"
+   ],
+   "size": "design",
+   "cause": "restore errors carry no commit status",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "While publication is held, a descendant's new resize lock is ignored, so the outer seam can still resize it",
+   "where": "src/layout-node-adapter.ts:135 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "On a throttled store, show a nested strip and its panes, then give one grandchild a resize lock under a nonzero notify delay. Dispatch the existing outer seam before that grandchild's new record publishes. The nested lock scan reads the old published grandchild. The dispatch checks the directly affected group in truth, finds it unlocked, and writes its new size, resizing the locked pane. Admission should use truth for the descendant lock decision.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "permission scan uses published descendants during dispatch",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D179",
+   "claim": "A Warp-wrapped strip is not recognized as a strip, so descendant resize locks do not propagate",
+   "where": "src/layout-node-adapter.ts:120 (isLayoutStrip)",
+   "severity": "medium",
+   "scenario": "Put a group laid out by warp(stripStrategy, [bow(...)]) beside another pane in an outer strip. Lock one of the group's children against resizing and drag the outer seam. The group is treated as a non-strip because the wrapper changes the strategy name. The seam can resize the group and its locked child even though the same child is protected when the group uses the bare strip.",
+   "size": "function",
+   "cause": "strategy name check ignores transparent wrappers",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51,
+    52
+   ],
+   "sources": {
+    "codex": [
+     51,
+     52
+    ]
+   }
+  },
+  {
+   "id": "D180",
+   "claim": "Published headless layouts lose their registered strip aliases, so an aliased strip is not recognized",
+   "where": "src/layout-node-adapter.ts:120 (isLayoutStrip)",
+   "severity": "medium",
+   "scenario": "Use runStrategyForContainer on a throttled store for nested strips registered under custom IDs, passing stripStrategy for each, and lock a leaf against resizing. Even after flushNow, the published machine is a view, while the headless strategy lookup is keyed by the live machine. The root's projection fails to propagate the leaf's lock into the group and reports a movable outer seam. With the same inputs on an unthrottled store the registered aliases resolve.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "headless strategy identity changes between truth and publication",
+   "confidence": "sure",
+   "recurs": "D159",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D181",
+   "claim": "A resize-locked pane that strip zoom has withheld still blocks the outer seam from resizing",
+   "where": "src/layout-node-adapter.ts:134 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "Put a vertical strip beside another pane in a horizontal strip. Zoom the vertical strip to its unlocked child while a sibling with lock.resize remains lifecycle-visible. The inner strip gives the locked sibling no placement, but the descendant scan treats it as rendered and freezes the group's width. The outer seam should be able to resize the only child the inner strip is drawing.",
+   "size": "function",
+   "cause": "lifecycle visibility substituted for layout visibility",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D182",
+   "claim": "A descendant that a nested layout filter excludes still counts as a resize-locked descendant, so an unrelated outer seam stays locked",
+   "where": "src/layout-node-adapter.ts:135 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "Mount an outer strip with a nested strip host whose includeChild filter shows one of two visible children. Set lock.resize on the filtered-out child and use an outer neighbor seam to resize the nested strip. The lock walk finds the filtered-out child and marks the entire nested strip fixed, even though that child has no layout box to resize. Follow the nested host’s child inclusion when projecting resize locks.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "descendant lock lookup checks lifecycle but skips the host filter",
+   "confidence": "sure",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D183",
+   "claim": "Release rechecks the target's permission but commits under an outdated undo label for that target",
+   "where": "src/gesture.ts:188 (Gesture.release)",
+   "severity": "low",
+   "scenario": "Arm a pane ID and use an undo label callback that reads the current drop mode. A custom synchronous undo wrapper switches from dropping to linking before invoking apply, and both modes permit the same pane ID. prepare rechecks permission but reuses the drop label by payload identity, so commit can perform the link under the already opened drop label. Recompute the label before deciding whether the release can commit inside that transaction.",
+   "size": "line",
+   "cause": "undo-label cache keyed only by the armed value",
+   "confidence": "sure",
+   "recurs": "D140",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D184",
+   "claim": "Landed previews of cross-container drops leave out the arrival flag",
+   "where": "src/layout-node-adapter.ts:282 (landedPreview)",
+   "severity": "medium",
+   "scenario": "Drag a pane from another container into a custom strategy that distinguishes incoming panes with preview.reorder === false. The trial includes the incoming pane, but the adapter omits reorder so the strategy takes its unspecified path. The built-in grid also checks for explicit false to apply its incoming capacity and fallback behavior. The adapter should forward false for a pane that belonged to another container before the drop.",
+   "size": "line",
+   "cause": "false is conditionally omitted from reconstructed preview",
+   "confidence": "sure",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1359,
  "firstArea": "core_2",
- "reviewAt": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+ "reviewAt": "ff44d1a066f72e24491892990bd823501aac5e83",
  "fixMoves": [
   {
    "run": 19,
@@ -4887,6 +5108,13 @@
    "after": 45,
    "from": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
    "to": "7b5465e71c373127c2dc32fbc1b15696a9ead920",
+   "changed": true
+  },
+  {
+   "run": 271,
+   "after": 50,
+   "from": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+   "to": "a9c253ca4b8ea8fdf8704431146c425138a73373",
    "changed": true
   }
  ],
@@ -5070,6 +5298,15 @@
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "changed": false
+  },
+  {
+   "id": "D166",
+   "run": null,
+   "verdict": "fixed",
+   "after": 50,
+   "from": "a9c253ca4b8ea8fdf8704431146c425138a73373",
+   "to": "fb17c030f5adba2fbcc0bc0590e3e7805ad5adeb",
+   "changed": false
   }
  ],
  "drifts": [
@@ -5091,6 +5328,13 @@
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "kept": 0.954
+  },
+  {
+   "after": 50,
+   "from": "fb17c030f5adba2fbcc0bc0590e3e7805ad5adeb",
+   "to": "ff44d1a066f72e24491892990bd823501aac5e83",
+   "kept": 0.916,
+   "gained": 1
   }
  ]
 }

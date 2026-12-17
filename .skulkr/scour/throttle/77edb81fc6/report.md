@@ -5,7 +5,7 @@ Repeated blind reviews of the area `throttle` (11 files, 862 lines) at the froze
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (8.4%); the next defect would cost about $0.40, over the limit of $0.36 (4× the $0.09 going rate). The next defect should cost about $0.40. `skulkr scour report throttle` rewrites this file from the ledger.
+Stopped: D52 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.37. `skulkr scour report throttle` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -29,6 +29,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  12 | codex  |        6 |   5 |       46 |  15 |  17 |       52.1 |    6.1 |    13.5% | $0.39 |    $0.09 |     2.5 |
 |  13 | codex  |        6 |   3 |       49 |  16 |  18 |       55.6 |    6.6 |    13.7% | $0.36 |    $0.09 |     1.9 |
 |  14 | codex  |        8 |   2 |       51 |  14 |  21 |       55.3 |    4.3 |    10.7% | $0.45 |    $0.10 |     3.1 |
+|  15 | codex  |        3 |   3 |       54 |  17 |  21 |       60.4 |    6.4 |    13.3% | $0.42 |    $0.10 |     2.8 |
+|  16 | codex  |        4 |   2 |       56 |  17 |  23 |       61.9 |    5.9 |    12.7% | $0.37 |    $0.10 |     2.4 |
+|  17 | codex  |        3 |   3 |       59 |  20 |  23 |       67.2 |    8.2 |    15.1% | $0.44 |    $0.10 |     3.1 |
+|  18 | codex  |        4 |   2 |       61 |  21 |  23 |       70.1 |    9.1 |    15.5% | $0.37 |    $0.11 |     2.1 |
+|  19 | codex  |        4 |   0 |       61 |  20 |  22 |       69.6 |    8.6 |    14.4% | $0.40 |    $0.11 |     2.5 |
+|  20 | codex  |        5 |   1 |       62 |  20 |  22 |       70.6 |    8.6 |    13.9% | $0.43 |    $0.12 |     2.8 |
 
 ## Estimates
 
@@ -37,8 +43,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         4 |       14 |       17.7 |    3.7 |    19.8% |       – |
-| all sources | Chao2     |        17 |       51 |       14.0 |    4.0 |     8.4% |       – |
+| codex       | Chao2     |         6 |       11 |       17.3 |    6.3 |    24.5% |       – |
+| all sources | Chao2     |        23 |       62 |       20.0 |    8.2 |    11.3% |       – |
 
 ## Defects
 
@@ -97,3 +103,14 @@ Each source's column counts the occasions that found the defect.
 | D49 | When hydration absorbs a reentrant edit, a notification timer is left armed with nothing to publish                                        | src/throttle/publisher/drain.ts:86 (reset)                                                                   |    13 |     2 | low      |
 | D50 | A pinned reorder joined to structural changes waits out an unrelated lifecycle dwell before publishing                                     | src/throttle/publisher/mark.ts:104 (joinStructuralChanges)                                                   |    14 |     1 | medium   |
 | D51 | A burst of metadata edits rescans the entire sibling order on each record sync, giving superlinear cost                                    | src/throttle/publisher/flush.ts:50 (syncPublishedRecord)                                                     |    14 |     1 | low      |
+| D52 | If a publication listener keeps triggering flushes and the loop then stops, changes already committed are left unpublished                 | src/throttle/publisher/flush.ts:171 (flush)                                                                  |    15 |     5 | medium   |
+| D53 | The pending-event docs contradict themselves about when the dwell gate can be read                                                         | src/throttle/payloads.ts:61 (ThrottlePendingPayload)                                                         |    15 |     1 | low      |
+| D54 | Copying a throttle policy loses read-only settings that are defined as prototype getters                                                   | src/throttle/publisher/state.ts:113 (createPublisherState)                                                   |    15 |     3 | low      |
+| D55 | Staggered moves can publish a parent/child cycle in a tree that has none                                                                   | src/throttle/publisher/globals.ts:53 (pendingParent)                                                         |    16 |     1 | high     |
+| D56 | A burst of child registrations rescans the whole sibling order once per child, giving superlinear cost                                     | src/throttle/publisher/flush.ts:15 (projectPublishedOrder)                                                   |    16 |     4 | medium   |
+| D57 | A group that becomes unblocked during a stagger wave loses its oldest-dirty priority in later waves                                        | src/throttle/publisher/flush.ts:246 (publishWave)                                                            |    17 |     1 | medium   |
+| D58 | A wide registration burst makes pendingParent rescan the full intended sibling order once per child, giving superlinear cost               | src/throttle/publisher/globals.ts:66 (pendingParent)                                                         |    17 |     1 | medium   |
+| D59 | The max-wait trace reports a publication even though its focus partner still blocks it                                                     | src/throttle/publisher/gate.ts:85 (isEligible)                                                               |    17 |     3 | low      |
+| D60 | A structural reorder waits out an unrelated child's lifecycle dwell before publishing                                                      | src/throttle/publisher/flush.ts:215 (publishWave)                                                            |    18 |     1 | medium   |
+| D61 | A focused pane can be published while an ancestor of it is still hidden (withheld)                                                         | src/throttle/publisher/globals.ts:41 (linkedEntries)                                                         |    18 |     2 | medium   |
+| D62 | A burst of root registrations rebuilds the published root list once per record, giving superlinear cost                                    | src/throttle/publisher/globals.ts:87 (publishGlobals)                                                        |    20 |     1 | low      |
