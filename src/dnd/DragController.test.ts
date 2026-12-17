@@ -413,6 +413,125 @@ describe('DragController', () => {
     expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z2');
   });
 
+  it('clips captured releases to the browser viewport even when the root has scrolled', () => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (frame: () => void) => frames.push(frame));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const store = buildStore();
+    const controller = new DragController(store);
+    const root = Object.assign(makeFakeElement(0, -380, 400, 1000), {
+      clientWidth: 400,
+      clientHeight: 300,
+      scrollWidth: 400,
+      scrollHeight: 1000,
+      scrollLeft: 0,
+      scrollTop: 380,
+    });
+    const document = {
+      documentElement: root,
+      scrollingElement: root,
+      defaultView: {
+        HTMLElement: Object,
+        getComputedStyle: () => ({ width: 'auto', height: 'auto' }),
+      },
+    };
+    Object.assign(root, { ownerDocument: document });
+    const target = Object.assign(makeFakeElement(0, 200, 400, 200), {
+      parentElement: root,
+      ownerDocument: document,
+    });
+    const dest = asNodeId('z2');
+    controller.registerDropTarget(dest, target, { scrollEl: root });
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 100, y: 340 });
+    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+    frames.length = 0;
+    controller.tryBegin(asNodeId('p'));
+    controller.updateHoverByPoint(100, 280);
+    frames.shift()?.();
+    expect(root.scrollTop).toBeGreaterThan(380);
+    expect(root.scrollTop).toBeLessThan(396);
+    controller.drop({ x: 100, y: 275 });
+    expect(store.getParentTruth(asNodeId('p'))?.id).toBe(dest);
+  });
+
+  it('uses the older visible target when the later registration is display-none', () => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    const dest = asNodeId('z2');
+    const hidden = Object.assign(makeFakeElement(0, 0, 0, 0), {
+      ownerDocument: { defaultView: { getComputedStyle: () => ({ display: 'none' }) } },
+    });
+    controller.registerDropTarget(dest, makeFakeElement(0, 0, 100, 100));
+    controller.registerDropTarget(dest, hidden);
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 50, y: 50 });
+    expect(store.getParentTruth(asNodeId('p'))?.id).toBe(dest);
+  });
+
+  it('withholds boxes inside content-visibility hidden even for a fixed descendant', () => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    const dest = asNodeId('z2');
+    const subtree = makeFakeElement(0, 0, 100, 100);
+    const target = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      parentElement: subtree,
+      ownerDocument: {
+        defaultView: {
+          getComputedStyle: (element: Element) =>
+            element === subtree ? { contentVisibility: 'hidden' } : { position: 'fixed' },
+        },
+      },
+    });
+    controller.registerDropTarget(dest, target);
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 50, y: 50 });
+    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+  });
+
+  it('stops scheduling frames when a snap point refuses the travel left on its axis', () => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (frame: () => void) => frames.push(frame));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const controller = new DragController(buildStore());
+    const scroller = Object.assign(makeFakeElement(0, 0, 150, 150), {
+      clientWidth: 150,
+      clientHeight: 150,
+      clientLeft: 0,
+      clientTop: 0,
+      scrollWidth: 200,
+      scrollHeight: 150,
+      scrollLeft: 20,
+      scrollTop: 0,
+      scrollTo: vi.fn(),
+    });
+    controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
+    controller.tryBegin(asNodeId('p'));
+    controller.updateHoverByPoint(149, 75);
+    frames.shift()?.();
+    expect(frames).toHaveLength(1);
+    frames.shift()?.();
+    expect(frames).toHaveLength(0);
+    expect(scroller.scrollLeft).toBe(20);
+    controller.cancel();
+  });
+
+  it('takes the shadow root listener off when its last target detaches', () => {
+    const controller = new DragController(buildStore());
+    const host = Object.assign(makeFakeElement(0, 0, 100, 100), { isConnected: true });
+    const root = Object.assign(new EventTarget(), { host });
+    const remove = vi.spyOn(root, 'removeEventListener');
+    const off = controller.registerDropTarget(
+      asNodeId('z2'),
+      Object.assign(makeFakeElement(0, 0, 100, 100), { getRootNode: () => root }),
+    );
+    controller.tryBegin(asNodeId('p'));
+    Object.assign(host, { isConnected: false });
+    off();
+    expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function), true);
+    controller.cancel();
+  });
+
   it('keeps the painted overflow clip margin available for drops', () => {
     const store = buildStore();
     const controller = new DragController(store);
@@ -500,6 +619,11 @@ describe('DragController', () => {
       controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
       controller.tryBegin(asNodeId('p'));
       const pointerY = reverse ? 47 : 103;
+      controller.updateHoverByPoint(75, pointerY);
+      frames.shift()?.();
+      expect(top).toBe(0);
+      controller.updateHoverByPoint(75, 75);
+      frames.shift()?.();
       controller.updateHoverByPoint(75, pointerY);
       frames.shift()?.();
       expect(top).toBe(0);

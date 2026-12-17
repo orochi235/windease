@@ -1,6 +1,6 @@
 import { readDropConfig } from '../../container-config.js';
 import { projectDeparture } from '../../drop-departure.js';
-import { usesStackStrategy } from '../../focus/strategy-visibility.js';
+import { effectiveStack, usesStackStrategy } from '../../focus/strategy-visibility.js';
 import { nodeToLayoutItem } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
@@ -53,9 +53,7 @@ export function tearStrategyFor(
   const stackId = store.getNodeTruth(draggingId)?.membership?.parentId;
   if (stackId === undefined || stackId === targetId) return undefined;
   const stack = store.getNodeTruth(stackId);
-  if (!stack?.container || !usesStackStrategy(store, stack)) return undefined;
-  if ((stack.container.config as { tear?: unknown } | undefined)?.tear !== 'float')
-    return undefined;
+  if (!stack || effectiveStack(store, stack)?.options.tear !== 'float') return undefined;
   if (floatAncestor(store, getStrategy, stackId) !== targetId) return undefined;
   const strategyId = store.getNodeTruth(targetId)?.container?.strategyId;
   return strategyId === undefined ? undefined : getStrategy(strategyId);
@@ -75,8 +73,7 @@ export function dockingFromFor(
       : undefined;
   }
   const stack = world.store.getNodeTruth(targetId);
-  if (!stack?.container || !usesStackStrategy(world.store, stack)) return undefined;
-  return (stack.container.config as { tear?: unknown } | undefined)?.tear === 'float'
+  return stack && effectiveStack(world.store, stack)?.options.tear === 'float'
     ? sourceFloatStrategy(world, draggingId, targetId)
     : undefined;
 }

@@ -226,7 +226,10 @@ describe('lock — useDragHandle', () => {
     return {
       currentTarget: target,
       target,
+      nativeEvent: { composedPath: () => [target] },
       pointerId: 1,
+      pointerType: 'mouse',
+      button: 0,
       clientX: 0,
       clientY: 0,
     } as unknown as Parameters<ReturnType<typeof useDragHandle>['onPointerDown']>[0];
@@ -254,7 +257,11 @@ describe('lock — useDragHandle', () => {
       () => ({ controller: useDragController(), handlers: useDragHandle(asNodeId('p')) }),
       { wrapper: wrapper(store) },
     );
-    const grip = render(<button type="button">Grip</button>).getByRole('button');
+    const grip = render(
+      <button type="button" {...result.current.handlers}>
+        Grip
+      </button>,
+    ).getByRole('button');
     act(() => {
       result.current.handlers.onPointerDown(fakeDown(grip));
     });
@@ -284,7 +291,11 @@ describe('lock — useDragHandle', () => {
       () => ({ controller: useDragController(), handlers: useDragHandle(asNodeId('p')) }),
       { wrapper: wrapper(store) },
     );
-    const grip = render(<button type="button">Grip</button>).getByRole('button');
+    const grip = render(
+      <button type="button" {...result.current.handlers}>
+        Grip
+      </button>,
+    ).getByRole('button');
     act(() => {
       result.current.handlers.onPointerDown(fakeDown(grip));
     });

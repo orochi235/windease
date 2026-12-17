@@ -1,9 +1,11 @@
-import { act, cleanup, render } from '@testing-library/react';
-import { useEffect, useRef } from 'react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { Suspense, useEffect, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pointerDragSource } from '../../dnd/DragController.js';
 import { asNodeId, createNode, Store } from '../../index.js';
 import { Provider } from '../Provider.js';
 import { DragProvider, useDragController } from './DragProvider.js';
+import { useDropPreview } from './useDropPreview.js';
 import { useDropTarget } from './useDropTarget.js';
 
 afterEach(cleanup);
@@ -41,6 +43,137 @@ function ControllerHandle({
 }
 
 describe('DragProvider overlay', () => {
+  function dragScene() {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const source = asNodeId('source');
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ id: source, parentId: parent }));
+    store.showNode(source);
+    return { store, source, parent };
+  }
+
+  it('refreshes a stationary split preview when creation defaults change', async () => {
+    const { store, source, parent } = dragScene();
+    const onto = asNodeId('onto');
+    store.registerNode(createNode({ id: onto, parentId: parent }));
+    store.showNode(onto);
+    let controller!: ReturnType<typeof useDragController>;
+    function Preview() {
+      const preview = useDropPreview(parent, 'layout');
+      return <output data-testid="gap">{String(preview.drawSplit?.config?.gap ?? '')}</output>;
+    }
+    const tree = (gap: number) => (
+      <Provider store={store}>
+        <DragProvider splitConfig={{ gap }} stackConfig={{ headerSize: gap }}>
+          <ControllerHandle
+            onReady={(value) => {
+              controller = value;
+            }}
+          />
+          <Preview />
+          <TgtBox nodeId={parent} />
+        </DragProvider>
+      </Provider>
+    );
+    const { rerender, getByTestId } = render(tree(4));
+    const original = controller;
+    const target = getByTestId(parent);
+    const unregister = original.registerDropTarget(parent, target, {
+      splits: true,
+      getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'y', edge: 'start' }),
+    });
+    try {
+      act(() => {
+        expect(controller.tryBegin(source)).toBe(true);
+        controller.updateHoverByPoint(10, 10);
+      });
+      await waitFor(() => expect(getByTestId('gap').textContent).toBe('4'));
+      rerender(tree(20));
+      expect(controller).toBe(original);
+      expect(controller.state()?.draggingId).toBe(source);
+      expect(controller.splitConfig).toEqual({ gap: 20 });
+      await waitFor(() => expect(getByTestId('gap').textContent).toBe('20'));
+      act(() => controller.drop({ x: 10, y: 10 }));
+      const group = store.getNodeTruth(source)?.membership?.parentId;
+      expect(group).not.toBe(parent);
+      expect(group && store.getNodeTruth(group)?.container?.config).toMatchObject({ gap: 20 });
+    } finally {
+      unregister();
+    }
+  });
+
+  it('cancels a visible provider’s drag when Suspense hides it', () => {
+    const { store, source } = dragScene();
+    let controller!: ReturnType<typeof useDragController>;
+    const pending = new Promise<never>(() => {});
+    function Body({ suspend }: { suspend: boolean }) {
+      if (suspend) throw pending;
+      return (
+        <ControllerHandle
+          onReady={(value) => {
+            controller = value;
+          }}
+        />
+      );
+    }
+    const tree = (suspend: boolean) => (
+      <Provider store={store}>
+        <Suspense fallback={<p>Waiting</p>}>
+          <DragProvider>
+            <Body suspend={suspend} />
+          </DragProvider>
+        </Suspense>
+      </Provider>
+    );
+    const { rerender, getByText } = render(tree(false));
+    act(() => {
+      expect(controller.tryBegin(source)).toBe(true);
+    });
+    rerender(tree(true));
+    expect(getByText('Waiting')).toBeDefined();
+    expect(controller.state()).toBeNull();
+  });
+
+  it('styles the source and registered target shadow roots for the default mouse overlay', () => {
+    const { store, source, parent } = dragScene();
+    let controller!: ReturnType<typeof useDragController>;
+    render(
+      <Provider store={store}>
+        <DragProvider>
+          <ControllerHandle
+            onReady={(value) => {
+              controller = value;
+            }}
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const sourceHost = document.body.appendChild(document.createElement('div'));
+    const targetHost = document.body.appendChild(document.createElement('div'));
+    const sourceShadow = sourceHost.attachShadow({ mode: 'open' });
+    const targetShadow = targetHost.attachShadow({ mode: 'open' });
+    const grip = sourceShadow.appendChild(document.createElement('button'));
+    const target = targetShadow.appendChild(document.createElement('div'));
+    const unregister = controller.registerDropTarget(parent, target);
+    try {
+      act(() => {
+        expect(
+          controller.tryBegin(source, { pointerType: 'mouse', [pointerDragSource]: grip }),
+        ).toBe(true);
+      });
+      expect(sourceShadow.querySelector('style')?.textContent).toContain('cursor: grabbing');
+      expect(targetShadow.querySelector('style')?.textContent).toContain('cursor: grabbing');
+      act(() => controller.cancel());
+      expect(sourceShadow.querySelector('style')).toBeNull();
+      expect(targetShadow.querySelector('style')).toBeNull();
+    } finally {
+      unregister();
+      sourceHost.remove();
+      targetHost.remove();
+    }
+  });
+
   it('renders an imperative iframe drag in the controller’s document', () => {
     const store = new Store();
     const parent = asNodeId('parent');
@@ -138,6 +271,51 @@ describe('DragProvider overlay', () => {
       }
     },
   );
+
+  it('raises the manual drag popover again when a dialog opens', async () => {
+    const { store, source } = dragScene();
+    let controller!: ReturnType<typeof useDragController>;
+    const show = vi.fn();
+    const hide = vi.fn();
+    const previousShow = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover');
+    const previousHide = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidePopover');
+    Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+      configurable: true,
+      value: show,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'hidePopover', {
+      configurable: true,
+      value: hide,
+    });
+    try {
+      const { getByTestId } = render(
+        <Provider store={store}>
+          <DragProvider>
+            <ControllerHandle
+              onReady={(value) => {
+                controller = value;
+              }}
+            />
+            <dialog data-testid="editor" />
+          </DragProvider>
+        </Provider>,
+      );
+      act(() => {
+        expect(controller.tryBegin(source)).toBe(true);
+      });
+      expect(show).toHaveBeenCalledOnce();
+      getByTestId('editor').setAttribute('open', '');
+      await waitFor(() => expect(show).toHaveBeenCalledTimes(2));
+      expect(hide).toHaveBeenCalledOnce();
+      expect(show.mock.contexts[0]).toBe(show.mock.contexts[1]);
+      act(() => controller.cancel());
+    } finally {
+      if (previousShow) Object.defineProperty(HTMLElement.prototype, 'showPopover', previousShow);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
+      if (previousHide) Object.defineProperty(HTMLElement.prototype, 'hidePopover', previousHide);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'hidePopover');
+    }
+  });
 
   it('renders the default overlay during drag with the node title', async () => {
     const store = new Store();

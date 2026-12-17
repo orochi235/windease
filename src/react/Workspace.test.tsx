@@ -117,6 +117,67 @@ afterEach(() => {
 });
 
 describe('<Workspace>', () => {
+  it('follows a shadow frame’s scroll and observes clips across its host', async () => {
+    const store = build();
+    const observed = new Set<Element>();
+    let resize!: () => void;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe(element: Element) {
+          observed.add(element);
+        }
+        disconnect() {}
+      },
+    );
+    let outerWidth = FRAME.w;
+    let scroll = 0;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('nested-frame') ? outerWidth : 0;
+    });
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const scroller = shadow.appendChild(document.createElement('div'));
+    stubRects(FRAME, BOXES, (element, box) => {
+      if (element.classList.contains('nested-frame')) return { ...box, w: outerWidth };
+      if (element.dataset.workspaceRoot) return { ...box, y: box.y - scroll };
+      return box;
+    });
+    const { getByRole, getByTestId, queryByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <div className="nested-frame" data-testid="outer" style={{ overflowX: 'hidden' }}>
+            <div
+              ref={(element) => {
+                element?.append(host);
+              }}
+            />
+          </div>
+          {createPortal(
+            <>
+              <WorkspaceRoot id={SIDE} />
+              <WorkspaceRoot id={MAIN} />
+            </>,
+            scroller,
+          )}
+        </Workspace>
+      </Provider>,
+    );
+    await waitFor(() => expect(getByRole('separator').style.height).toBe('400px'));
+    expect(observed.has(getByTestId('outer'))).toBe(true);
+    scroll = 40;
+    fireEvent.scroll(scroller);
+    await waitFor(() => expect(getByRole('separator').style.height).toBe('360px'));
+    outerWidth = 120;
+    act(resize);
+    expect(queryByRole('separator')).toBeNull();
+  });
+
   it('retains the previous intrinsic footprint while preserving the authored minimum', () => {
     const store = build();
     const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
@@ -281,18 +342,23 @@ describe('<Workspace>', () => {
     expect(getByRole('separator', { name: 'resize Explorer and Main' })).toBe(seam);
   });
 
-  it('drops held custom dispatch when the workspace store is replaced', () => {
+  it('clears held custom dispatch and resize mode when the workspace store is replaced', () => {
     const first = build();
     const second = build();
     let move!: () => void;
+    let start!: () => void;
     stubRects();
     const view = (store: Store) => (
       <Context.Provider value={store}>
         <Workspace
           seams={SEAMS}
-          affordances={({ affordance, dispatch }) => {
+          affordances={({ affordance, dispatch, onActive, onArm }) => {
             move = () =>
               dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx: 10 } });
+            start = () => {
+              onActive(true);
+              onArm(SIDE);
+            };
             return null;
           }}
         >
@@ -301,10 +367,19 @@ describe('<Workspace>', () => {
         </Workspace>
       </Context.Provider>
     );
-    const { rerender } = render(view(first));
+    const { container, rerender } = render(view(first));
     const held = move;
+    const heldStart = start;
+    const resize = () => container.querySelector('[data-workspace-dragging]');
+    const armed = () => container.querySelector('[data-workspace-root="side"][data-bury-armed]');
+    act(start);
+    expect(resize()).not.toBeNull();
+    expect(armed()).not.toBeNull();
     rerender(view(second));
     act(held);
+    act(heldStart);
+    expect(resize()).toBeNull();
+    expect(armed()).toBeNull();
     expect(second.getNodeTruth(SIDE)?.hints?.size).toBeUndefined();
     act(move);
     expect(second.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 210 });
@@ -996,6 +1071,80 @@ describe('<Workspace>', () => {
     await waitFor(() =>
       expect(shadow.activeElement).toBe(shadow.querySelector('[data-workspace-root="side"]')),
     );
+  });
+
+  it('skips a CSS-concealed child when keyboard reveal enters a nested focus binding', async () => {
+    const store = build();
+    store.updateContainerConfig(SIDE, { fill: true });
+    const hidden = asNodeId('hidden-during-reveal');
+    const visible = asNodeId('visible-after-reveal');
+    for (const id of [hidden, visible]) {
+      store.registerNode(createNode({ id, parentId: SIDE, focus: true }));
+      store.showNode(id);
+    }
+    store.hideNode(SIDE);
+    stubRects();
+    const { getByRole, container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Workspace seams={SEAMS}>
+            <style>{'[data-node="hidden-during-reveal"] { display: none }'}</style>
+            <WorkspaceRoot id={SIDE}>
+              <GeometryProvider>
+                <FocusProvider>
+                  <Container parentId={SIDE} viewport={{ w: 200, h: 100 }} chrome={() => null} />
+                </FocusProvider>
+              </GeometryProvider>
+            </WorkspaceRoot>
+            <WorkspaceRoot id={MAIN} />
+          </Workspace>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    fireEvent.keyDown(getByRole('button', { name: 'show Sidebar' }), { key: 'Enter' });
+    await waitFor(() => expect(store.focusedIdTruth).toBe(visible));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(container.querySelector(`[data-node="${visible}"]`)),
+    );
+  });
+
+  it('lets new focus inside the same shadow tree cancel a throttled reveal handoff', async () => {
+    const clock = new FakeClock();
+    const store = build(new Store({ clock, throttle: { notifyMs: 100 } }));
+    store.hideNode(SIDE);
+    store.flushNow();
+    stubRects();
+    const host = document.body.appendChild(document.createElement('div'));
+    const shadow = host.attachShadow({ mode: 'open' });
+    const container = shadow.appendChild(document.createElement('div'));
+    const { unmount } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+          <button type="button">Stay here</button>
+        </Workspace>
+      </Provider>,
+      { container },
+    );
+    try {
+      const handle = container.querySelector<HTMLButtonElement>(
+        '[data-affordance-hit="workspace-reveal-side"]',
+      )!;
+      const outside = container.querySelector<HTMLButtonElement>(
+        'button:not([data-affordance-hit])',
+      )!;
+      handle.focus();
+      fireEvent.keyDown(handle, { key: 'Enter' });
+      expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('visible');
+      expect(store.getNode(SIDE)?.lifecycle.state).toBe('hidden');
+      outside.focus();
+      await act(async () => store.flushNow());
+      expect(shadow.activeElement).toBe(outside);
+    } finally {
+      unmount();
+      host.remove();
+    }
   });
 
   it('releases the pending keyboard reveal subscription when the workspace unmounts', async () => {

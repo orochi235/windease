@@ -18,7 +18,7 @@ import { composedParent, isOrdinaryInline } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
 import { preventNativeDrag } from './nativeDrag.js';
-import { type TrackedPress, trackPress } from './pointerDrag.js';
+import { insideGrip, pressElement, type TrackedPress, trackPress } from './pointerDrag.js';
 
 /** What a child's wrapper spreads to become a `reorder` drag source. */
 export interface ReorderSourceProps {
@@ -65,20 +65,76 @@ function ownHandle(target: Element, wrapper: Element): boolean {
 const gripPolicyOwners = new WeakMap<Element, Element>();
 const GRIP_POLICY = 'data-windease-grip-policy';
 const INLINE_GRIP = 'data-windease-inline-grip';
+const CONTENTS_GRIP = 'data-windease-contents-grip';
 
-export function updateInlineGrip(element: Element): void {
-  element.removeAttribute(INLINE_GRIP);
-  const style = element.ownerDocument.defaultView?.getComputedStyle(element);
-  if (style && isOrdinaryInline(element, style)) element.setAttribute(INLINE_GRIP, '');
+/** Document styles do not apply to a grip declared inside a shadow root. */
+const gripStyles = new WeakMap<ShadowRoot, { element: HTMLStyleElement; count: number }>();
+function retainGripStyles(grip: Element): () => void {
+  const root = grip.getRootNode();
+  if (!('host' in root)) return () => {};
+  const shadow = root as ShadowRoot;
+  let entry = gripStyles.get(shadow);
+  if (!entry) {
+    const style = grip.ownerDocument.createElement('style');
+    style.textContent = `
+      [${GRIP_POLICY}="claim"][data-windease-handle],
+      [${CONTENTS_GRIP}] > * { touch-action: none; }
+      [${INLINE_GRIP}] { display: inline-block !important; }
+    `;
+    entry = { element: shadow.appendChild(style), count: 0 };
+    gripStyles.set(shadow, entry);
+  }
+  entry.count++;
+  const bound = entry;
+  return () => {
+    if (--bound.count > 0) return;
+    bound.element.remove();
+    gripStyles.delete(shadow);
+  };
 }
 
-export function observeGripAncestors(
-  observer: MutationObserver | undefined,
-  source: Element,
-): void {
-  for (let ancestor = composedParent(source); ancestor; ancestor = composedParent(ancestor)) {
-    observer?.observe(ancestor, { attributes: true, attributeFilter: ['class', 'style'] });
+export function bindGripDisplay(element: Element): () => void {
+  const view = element.ownerDocument.defaultView;
+  const releaseStyles = retainGripStyles(element);
+  const queries = new Set<Element>();
+  const update = () => {
+    element.removeAttribute(INLINE_GRIP);
+    const style = view?.getComputedStyle(element);
+    if (style && isOrdinaryInline(element, style)) element.setAttribute(INLINE_GRIP, '');
+    element.toggleAttribute(CONTENTS_GRIP, style?.display === 'contents');
+
+    const currentQueries = new Set<Element>();
+    for (let ancestor = composedParent(element); ancestor; ancestor = composedParent(ancestor)) {
+      const type = view?.getComputedStyle(ancestor).containerType;
+      if (type && type !== 'normal') currentQueries.add(ancestor);
+    }
+    for (const ancestor of queries) {
+      if (currentQueries.has(ancestor)) continue;
+      queries.delete(ancestor);
+      observer?.unobserve(ancestor);
+    }
+    for (const ancestor of currentQueries) {
+      if (queries.has(ancestor)) continue;
+      queries.add(ancestor);
+      observer?.observe(ancestor);
+    }
+  };
+  const observer = view?.ResizeObserver && new view.ResizeObserver(update);
+  const changes = view?.MutationObserver && new view.MutationObserver(update);
+  const attributes = { attributes: true, attributeFilter: ['class', 'style'] };
+  for (let ancestor: Element | null = element; ancestor; ancestor = composedParent(ancestor)) {
+    changes?.observe(ancestor, attributes);
   }
+  view?.addEventListener('resize', update);
+  update();
+  return () => {
+    observer?.disconnect();
+    changes?.disconnect();
+    view?.removeEventListener('resize', update);
+    element.removeAttribute(INLINE_GRIP);
+    element.removeAttribute(CONTENTS_GRIP);
+    releaseStyles();
+  };
 }
 
 function bindHandlePolicy(
@@ -86,7 +142,15 @@ function bindHandlePolicy(
   policy: 'claim' | 'hold',
 ): (() => void) | undefined {
   if (!source) return;
-  let marked = new Set<Element>();
+  const marked = new Map<Element, () => void>();
+  const unmark = (handle: Element, releaseDisplay: () => void) => {
+    if (gripPolicyOwners.get(handle) === source) {
+      handle.removeAttribute(GRIP_POLICY);
+      gripPolicyOwners.delete(handle);
+    }
+    releaseDisplay();
+    marked.delete(handle);
+  };
   const update = () => {
     const next = new Set<Element>();
     const handles = [...source.querySelectorAll('[data-windease-handle]')];
@@ -94,86 +158,52 @@ function bindHandlePolicy(
     for (const handle of handles) {
       if (handle.closest('[data-windease-reorder]') !== source || !ownHandle(handle, source))
         continue;
+      next.add(handle);
+      if (marked.has(handle)) continue;
       gripPolicyOwners.set(handle, source);
       handle.setAttribute(GRIP_POLICY, policy);
-      handle.removeAttribute(INLINE_GRIP);
-      if (policy === 'claim') updateInlineGrip(handle);
-      next.add(handle);
+      marked.set(handle, policy === 'claim' ? bindGripDisplay(handle) : () => {});
     }
-    for (const handle of marked) {
-      if (!next.has(handle) && gripPolicyOwners.get(handle) === source) {
-        handle.removeAttribute(GRIP_POLICY);
-        handle.removeAttribute(INLINE_GRIP);
-        gripPolicyOwners.delete(handle);
-      }
+    for (const [handle, releaseDisplay] of marked) {
+      if (!next.has(handle)) unmark(handle, releaseDisplay);
     }
-    marked = next;
   };
   update();
   const view = source.ownerDocument.defaultView;
-  let frame: number | undefined;
-  const onResize = () => {
-    if (frame !== undefined || !view) return;
-    frame = view.requestAnimationFrame(() => {
-      frame = undefined;
-      update();
-    });
-  };
-  if (policy === 'claim') view?.addEventListener('resize', onResize);
   const observerClass = view?.MutationObserver;
   const observer = observerClass && new observerClass(update);
   observer?.observe(source, {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: [
-      'data-windease-handle',
-      'data-windease-reorder',
-      'data-node',
-      'class',
-      'style',
-    ],
+    attributeFilter: ['data-windease-handle', 'data-windease-reorder', 'data-node'],
   });
-  if (policy === 'claim') observeGripAncestors(observer || undefined, source);
   const releaseHold = policy === 'hold' ? retainGripTouchGuard(source) : undefined;
   return () => {
     observer?.disconnect();
-    if (policy === 'claim') view?.removeEventListener('resize', onResize);
-    if (frame !== undefined) view?.cancelAnimationFrame(frame);
     releaseHold?.();
-    for (const handle of marked) {
-      if (gripPolicyOwners.get(handle) === source) {
-        handle.removeAttribute(GRIP_POLICY);
-        handle.removeAttribute(INLINE_GRIP);
-        gripPolicyOwners.delete(handle);
-      }
-    }
+    for (const [handle, releaseDisplay] of marked) unmark(handle, releaseDisplay);
   };
 }
 
 function isReorderGrip(
-  target: EventTarget,
+  target: Element | null,
   wrapper: Element,
   mode: true | 'handle' | undefined,
 ): boolean {
+  if (!target || !wrapper.hasAttribute('data-windease-reorder')) return false;
+  const path = insideGrip(target, wrapper);
   if (
-    !(target instanceof (wrapper.ownerDocument?.defaultView?.Element ?? Element)) ||
-    target.closest('[data-windease-reorder]') !== wrapper
-  )
-    return false;
-  if (
-    within(target, '[data-affordance], [data-affordance-hit], [data-windease-drag-handle]', wrapper)
+    !path ||
+    path.some((element) =>
+      element.matches(
+        '[data-windease-reorder], [data-affordance], [data-affordance-hit], [data-windease-drag-handle]',
+      ),
+    )
   )
     return false;
   if (isEditable(target, wrapper)) return false;
   return mode === true || (mode === 'handle' && ownHandle(target, wrapper));
-}
-
-/** A nested reorder source owns its region, including its editable descendants. */
-export function hasNestedReorderSource(target: EventTarget, outer: Element): boolean {
-  if (!(target instanceof (outer.ownerDocument?.defaultView?.Element ?? Element))) return false;
-  const source = target.closest('[data-windease-reorder]');
-  return source !== null && source !== outer && outer.contains(source);
 }
 
 /**
@@ -227,16 +257,17 @@ export function useReorderSources(
       if (touchScroll === true && e.pointerType === 'touch') return;
       if (!canReorder(childId)) return;
       if (press.current?.blocksTouch(e)) return;
-      if (!isReorderGrip(e.target, e.currentTarget, mode)) {
-        const { target, currentTarget } = e;
+      const grip = e.currentTarget;
+      const target = pressElement(e.nativeEvent, grip);
+      if (!isReorderGrip(target, grip, mode)) {
         if (
           e.pointerType === 'touch' &&
           !touchScroll &&
           mode === 'handle' &&
-          target instanceof (currentTarget.ownerDocument?.defaultView?.Element ?? Element) &&
-          target.closest('[data-windease-reorder]') === currentTarget &&
-          isEditable(target, currentTarget) &&
-          ownHandle(target, currentTarget)
+          target &&
+          target.closest('[data-windease-reorder]') === grip &&
+          isEditable(target, grip) &&
+          ownHandle(target, grip)
         ) {
           trace(
             'dnd',
@@ -247,20 +278,25 @@ export function useReorderSources(
       }
       trace('dnd', `pointerDown on reorder child ${childId} at (${e.clientX},${e.clientY})`);
       press.current?.dispose();
-      const { currentTarget: grip, target } = e;
-      press.current = trackPress(controller, childId, e, threshold, {
-        ...(touchScroll === 'hold' ? { touchHold } : {}),
-        canBegin: () => {
-          const child = store.getNodeTruth(childId);
-          return (
-            grip.isConnected &&
-            isReorderGrip(target, grip, mode) &&
-            canReorder(childId) &&
-            child?.lifecycle.state === 'visible' &&
-            child.membership?.parentId === parentId
-          );
+      press.current = trackPress(
+        controller,
+        childId,
+        { ...e, currentTarget: grip, target },
+        threshold,
+        {
+          ...(touchScroll === 'hold' ? { touchHold } : {}),
+          canBegin: () => {
+            const child = store.getNodeTruth(childId);
+            return (
+              grip.isConnected &&
+              isReorderGrip(target, grip, mode) &&
+              canReorder(childId) &&
+              child?.lifecycle.state === 'visible' &&
+              child.membership?.parentId === parentId
+            );
+          },
         },
-      });
+      );
     },
     [controller, threshold, touchHold, mode, touchScroll, store, parentId, canReorder],
   );
@@ -281,7 +317,14 @@ export function useReorderSources(
             onPointerDown: onPress(childId),
             draggable: false,
             onDragStart: (event) => {
-              if (canReorder(childId) && isReorderGrip(event.target, event.currentTarget, mode)) {
+              if (
+                canReorder(childId) &&
+                isReorderGrip(
+                  pressElement(event.nativeEvent, event.currentTarget),
+                  event.currentTarget,
+                  mode,
+                )
+              ) {
                 preventNativeDrag(event);
               }
             },

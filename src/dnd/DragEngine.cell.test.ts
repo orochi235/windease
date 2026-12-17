@@ -180,3 +180,80 @@ describe('DragEngine — a drop onto an empty grid cell', () => {
     expect(s.getPlacement(p).cell).toBeUndefined();
   });
 });
+
+it('hands an incoming grid cell to the source order owner without writing the Store', () => {
+  const store = build();
+  const pane = asNodeId('p');
+  const engine = dropOnCell(store, pane);
+  const commit = vi.fn();
+  engine.registerOrderControl(TRAY, commit);
+  expect(engine.state()?.hover?.accepted).toBe(true);
+  engine.drop();
+  expect(commit).toHaveBeenCalledExactlyOnceWith([], {
+    movedId: pane,
+    fromParentId: TRAY,
+    toParentId: BOARD,
+    toOrder: ['a', pane],
+    cell: CELL,
+  });
+  expect(store.getParentTruth(pane)?.id).toBe(TRAY);
+});
+
+it('discards a same-grid cell change when the target disappears during release', () => {
+  const store = build();
+  const pane = asNodeId('a');
+  const engine = new DragEngine(store, { getStrategy: () => anything });
+  let showing = true;
+  engine.addDropTarget(BOARD, {
+    bounds: () => SQUARE,
+    present: () => showing,
+    getDropIntent: () => ({ kind: 'cell', cell: CELL }),
+    acceptPolicy: () => {
+      showing = false;
+      return true;
+    },
+  });
+  engine.tryBegin(pane);
+  engine.drop({ x: 50, y: 50 });
+  expect(store.getPlacement(pane)?.cell).toEqual({ col: 0, row: 0 });
+});
+
+it('gives collapse queries the prospective cell as well as the arriving child’s new parent', () => {
+  const arriving = asNodeId('p');
+  const palette = asNodeId('palette');
+  const store = build(
+    new Store({
+      collapsePolicy: ({ id, getNode }) => {
+        if (id !== palette) return null;
+        const next = getNode(arriving)?.membership;
+        const cell = next?.placement.cell as { col: number; row: number } | undefined;
+        return {
+          extent:
+            next?.parentId === BOARD && cell?.col === CELL.col && cell.row === CELL.row ? 70 : 0,
+        };
+      },
+    }),
+  );
+  store.registerNode(
+    createNode({ id: palette, parentId: BOARD, container: { strategyId: 'anything', config: {} } }),
+  );
+  store.showNode(palette);
+  const accept = vi.fn(() => undefined);
+  const engine = new DragEngine(store, { getStrategy: () => anything });
+  engine.addDropTarget(BOARD, {
+    bounds: () => SQUARE,
+    acceptPolicy: accept,
+    getDropIntent: () => ({ kind: 'cell', cell: CELL }),
+  });
+  engine.tryBegin(arriving);
+  engine.updateHoverByPoint(50, 50);
+  expect(accept).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      items: expect.arrayContaining([
+        expect.objectContaining({ id: palette, collapse: { extent: 70 } }),
+        expect.objectContaining({ id: arriving, placement: { cell: CELL } }),
+      ]),
+    }),
+  );
+  engine.cancel();
+});

@@ -87,11 +87,11 @@ it('consumes the click when a preceding capture listener cancels on pointerup', 
   }
 });
 
-it('refuses a native drag retargeted at an open shadow host', () => {
+it.each(['open', 'closed'] as const)('refuses a native drag in a %s shadow root', (mode) => {
   const drag = controller();
   const host = document.createElement('div');
   document.body.append(host);
-  const shadow = host.attachShadow({ mode: 'open' });
+  const shadow = host.attachShadow({ mode });
   const grip = document.createElement('div');
   const image = document.createElement('img');
   grip.append(image);
@@ -104,6 +104,46 @@ it('refuses a native drag retargeted at an open shadow host', () => {
   } finally {
     fireEvent.pointerCancel(window, start);
     host.remove();
+  }
+});
+
+it('refuses the native drag of the claimed grip’s draggable ancestor', () => {
+  const drag = controller();
+  const card = document.createElement('div');
+  const grip = document.createElement('button');
+  const image = document.createElement('img');
+  document.body.append(card);
+  card.append(grip, image);
+  const startDrag = (target: Element) =>
+    target.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+  try {
+    expect(startDrag(card)).toBe(true);
+    trackPress(drag, A, { ...start, currentTarget: grip, target: grip }, 4);
+    expect(startDrag(card)).toBe(false);
+    expect(startDrag(image)).toBe(true);
+    fireEvent.pointerDown(image, start);
+    expect(startDrag(card)).toBe(true);
+  } finally {
+    card.remove();
+  }
+});
+
+it('expires a canceled release guard when the pointer never returns', () => {
+  vi.useFakeTimers();
+  const drag = controller();
+  const removed = vi.spyOn(window, 'removeEventListener');
+  try {
+    trackPress(drag, A, start, 4);
+    move(1);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(drag.state()).toBeNull();
+    removed.mockClear();
+    vi.advanceTimersByTime(60_000);
+    expect(removed.mock.calls.map(([type]) => type)).toEqual(
+      expect.arrayContaining(['pointerup', 'pointercancel', 'pointerdown', 'mouseup']),
+    );
+  } finally {
+    removed.mockRestore();
   }
 });
 
@@ -143,6 +183,58 @@ it('ignores compatibility mouseup from a pen during a mouse drag', () => {
   fireEvent.mouseUp(window, { button: 0, clientX: 40, clientY: 20 });
   expect(drag.state()?.draggingId).toBe(A);
   fireEvent.mouseUp(window, { button: 0, buttons: 2, clientX: 8, clientY: 0 });
+  expect(drag.state()).toBeNull();
+});
+
+it.each(['pen', 'touch'] as const)(
+  'ignores a legacy %s mouseup while the initiating mouse remains down',
+  (pointerType) => {
+    vi.useFakeTimers();
+    const drag = controller();
+    const drop = vi.spyOn(drag, 'drop');
+    trackPress(drag, A, start, 4);
+    move(1);
+    const foreign = { pointerType, pointerId: 2, clientX: 40, clientY: 20, button: 0 };
+    if (pointerType === 'pen') fireEvent.pointerMove(window, { ...foreign, buttons: 2 });
+    else {
+      fireEvent.pointerUp(window, foreign);
+      vi.advanceTimersByTime(500);
+    }
+    fireEvent.mouseUp(window, { button: 0, clientX: 40, clientY: 20 });
+    expect(drop).not.toHaveBeenCalled();
+    expect(drag.state()?.draggingId).toBe(A);
+    fireEvent.pointerUp(window, { ...start, clientX: 9 });
+    expect(drop).toHaveBeenCalledExactlyOnceWith({ x: 9, y: 0 });
+  },
+);
+
+it('uses the release position when it first reaches the drag threshold', () => {
+  const drag = controller();
+  const drop = vi.spyOn(drag, 'drop');
+  trackPress(drag, A, start, 4);
+  fireEvent.pointerMove(window, { ...start, clientX: 3, buttons: 1 });
+  expect(drag.state()).toBeNull();
+  fireEvent.pointerUp(window, { ...start, clientX: 6 });
+  expect(drop).toHaveBeenCalledExactlyOnceWith({ x: 6, y: 0 });
+});
+
+it('abandons a pending press when it leaves the document', () => {
+  const drag = controller();
+  trackPress(drag, A, start, 4);
+  fireEvent.pointerOut(document.documentElement, { ...start, relatedTarget: null, buttons: 1 });
+  move(1);
+  expect(drag.state()).toBeNull();
+});
+
+it('only consumes Escape’s native action once the drag starts', () => {
+  const drag = controller();
+  const pressEscape = () =>
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+  trackPress(drag, A, start, 4);
+  expect(pressEscape()).toBe(true);
+  trackPress(drag, A, start, 4);
+  move(1);
+  expect(pressEscape()).toBe(false);
   expect(drag.state()).toBeNull();
 });
 
@@ -212,6 +304,34 @@ it('keeps the delayed touch release guard when a different finger presses', () =
     fireEvent.pointerDown(window, { ...press, pointerId: 2, clientX: 48 });
     fireEvent.click(grip, { detail: 1 });
     expect(clicked).not.toHaveBeenCalled();
+  } finally {
+    grip.remove();
+  }
+});
+
+it('leaves a legacy click from a second touch at the release point', () => {
+  vi.useFakeTimers();
+  const drag = controller();
+  trackPress(drag, A, { ...start, pointerType: 'touch' }, 0);
+  fireEvent.pointerUp(window, { ...start, pointerType: 'touch' });
+  const next = { ...start, pointerId: 2, pointerType: 'touch' };
+  fireEvent.pointerDown(window, next);
+  fireEvent.pointerUp(window, next);
+  expect(fireEvent.click(window, { detail: 1 })).toBe(true);
+});
+
+it('keeps an independent mouse menu and a relinquished touch menu available', () => {
+  vi.useFakeTimers();
+  const drag = controller();
+  const grip = document.body.appendChild(document.createElement('a'));
+  let eligible = true;
+  try {
+    const touch = { ...start, currentTarget: grip, pointerType: 'touch' };
+    trackPress(drag, A, touch, 4, { touchHold: { delay: 1_000 }, canBegin: () => eligible });
+    expect(fireEvent.contextMenu(grip, { button: 2 })).toBe(true);
+    expect(fireEvent.contextMenu(grip, { button: 0 })).toBe(false);
+    eligible = false;
+    expect(fireEvent.contextMenu(grip, { button: 0 })).toBe(true);
   } finally {
     grip.remove();
   }

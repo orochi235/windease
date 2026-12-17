@@ -9,12 +9,12 @@ import { trace } from './trace.js';
  * @group Drag and drop
  */
 export function cancelOnEscape(
-  cancel: () => void,
+  cancel: (event: KeyboardEvent) => void,
   targetWindow: Window | null | undefined = typeof window === 'undefined' ? undefined : window,
 ): () => void {
   if (!targetWindow) return () => {};
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') cancel();
+    if (e.key === 'Escape') cancel(e);
   };
   targetWindow.addEventListener('keydown', onKey, true);
   return () => targetWindow.removeEventListener('keydown', onKey, true);

@@ -170,6 +170,10 @@ function CustomAffordance({
   ...args
 }: AffordanceRenderArgs & { render: AffordanceRenderer }) {
   const mounted = useRef(false);
+  const latest = useRef({ dispatch, reveal, onArm, onActive });
+  useInsertionEffect(() => {
+    latest.current = { dispatch, reveal, onArm, onActive };
+  }, [dispatch, reveal, onArm, onActive]);
   useInsertionEffect(() => {
     mounted.current = true;
     return () => {
@@ -179,20 +183,20 @@ function CustomAffordance({
   return render({
     ...args,
     dispatch: (...event) => {
-      if (mounted.current) return dispatch(...event);
+      if (mounted.current) return latest.current.dispatch(...event);
     },
     ...(reveal
       ? {
           reveal: () => {
-            if (mounted.current) reveal();
+            if (mounted.current) latest.current.reveal?.();
           },
         }
       : {}),
     onArm: (id) => {
-      if (mounted.current) onArm(id);
+      if (mounted.current) latest.current.onArm(id);
     },
     onActive: (active, finalResize) => {
-      if (mounted.current) onActive(active, finalResize);
+      if (mounted.current) latest.current.onActive(active, finalResize);
     },
   });
 }

@@ -2,6 +2,7 @@ import type { CollapseDrag } from '../collapse.js';
 import { cancelOnEscape, watchRelease } from '../gesture-dom.js';
 import type { Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { sameConfig } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { toLayoutDelta } from '../view.js';
@@ -74,7 +75,18 @@ function rectOf(el: Element): { x: number; y: number; z: number; w: number; h: n
   return { x: r.left, y: r.top, z: 0, w: r.right - r.left, h: r.bottom - r.top };
 }
 
+function documentViewport(document: Document | undefined) {
+  const view = document?.defaultView;
+  const root = document?.compatMode === 'BackCompat' ? document.body : document?.documentElement;
+  const w = root?.clientWidth || view?.innerWidth;
+  const h = root?.clientHeight || view?.innerHeight;
+  return w && h ? { x: 0, y: 0, z: 0, w, h } : undefined;
+}
+
 function clientViewport(el: Element) {
+  const document = el.ownerDocument;
+  const page = document?.scrollingElement === el ? documentViewport(document) : undefined;
+  if (page) return page;
   const rect = rectOf(el);
   const scale = elementScale(el);
   const w = el.clientWidth * Math.abs(scale.x);
@@ -142,12 +154,18 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
     clip('y', viewport);
   };
   const view = el.ownerDocument?.defaultView;
+  const page = documentViewport(el.ownerDocument);
+  if (page) {
+    clip('x', page);
+    clip('y', page);
+  }
   if (scrollEl && (scrollEl === el || (!view && containsElement(scrollEl, el))))
     clipViewport(scrollEl);
   let position = view?.getComputedStyle(el).position;
   for (let parent = composedParent(el); view && parent; parent = composedParent(parent)) {
     const style = view.getComputedStyle(parent);
-    if (style.display === 'contents' || style.display === 'none') continue;
+    if (style.display === 'none' || style.contentVisibility === 'hidden') return null;
+    if (style.display === 'contents') continue;
     // A positioned pane can escape overflow clips below its containing block.
     if (
       (position === 'fixed' || position === 'absolute') &&
@@ -169,8 +187,7 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
       continue;
     const paint =
       /\b(?:paint|strict|content)\b/.test(style.contain ?? '') ||
-      style.contentVisibility === 'auto' ||
-      style.contentVisibility === 'hidden';
+      style.contentVisibility === 'auto';
     const x = overflowOf(style, 'x');
     const y = overflowOf(style, 'y');
     if (x === 'visible' && y === 'visible' && !paint) continue;
@@ -219,8 +236,10 @@ function scrollAxis(element: Element, axis: 'x' | 'y', delta: number, held: numb
     : axis === 'x' && writing.endsWith('-rl');
   const reversedFlex = flex && style?.flexDirection === (inline ? 'row-reverse' : 'column-reverse');
   const reversed = reversedWriting !== reversedFlex;
-  const room = amount < 0 ? before > (reversed ? -length : 0) : before < (reversed ? 0 : length);
-  return { pending: room ? amount : 0, continues: room };
+  const end = amount < 0 ? (reversed ? -length : 0) : reversed ? 0 : length;
+  // A snap point can refuse even a request all the way to the geometric limit.
+  const pending = amount < 0 ? before > end && next > end : before < end && next < end;
+  return { pending: pending ? amount : 0, continues: pending };
 }
 
 const rafScheduler: FrameScheduler = {
@@ -256,6 +275,9 @@ interface DropElementRegistration {
 /** @internal Observe the session before consumer listeners can veto it. */
 export const observePointerDragStart = Symbol('observePointerDragStart');
 
+/** @internal The position in the composed tree where a pointer drag started. */
+export const pointerDragSource = Symbol('pointerDragSource');
+
 /**
  * The DOM host for `DragEngine`: element rects instead of `bounds()`, window
  * listeners for the gestures the handle can miss, `data-drop-*` attributes for
@@ -273,14 +295,21 @@ export class DragController {
    * with it — reading the same object is what stops the preview and the drop
    * from disagreeing over `gap`.
    */
-  readonly splitConfig: Record<string, unknown> | undefined;
+  get splitConfig(): Record<string, unknown> | undefined {
+    return this.engine.splitConfig;
+  }
+  private stackConfig: Record<string, unknown> | undefined;
   private readonly engine: DragEngine;
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
   private stamped: Element | null = null;
   private unbindEscape: (() => void) | null = null;
   private unbindRelease: (() => void) | null = null;
   private unbindScroll: (() => void) | null = null;
+  private pruneShadowScroll: (() => void) | null = null;
   private watchShadowScroll: ((element: Element) => void) | null = null;
+  private readonly dragShadows = new Set<ShadowRoot>();
+  private readonly dragShadowListeners = new Set<(root: ShadowRoot, present: boolean) => void>();
+  private sourceElement: Element | undefined;
   /** The pointer that began the drag, when the host said which. The safety
    *  net ignores every other pointer's release. */
   private pointerId: number | undefined;
@@ -307,7 +336,7 @@ export class DragController {
       naturalSizeOf: (parentId, id) => this.naturalSizeOf(parentId, id),
       topmost: (ids, point) => topmostAt(ids, point.x, point.y, (id) => this.elementOf(id)),
     };
-    this.splitConfig = splitConfig;
+    this.stackConfig = stackConfig;
     if (getStrategy) options.getStrategy = getStrategy;
     if (stackConfig) options.stackConfig = stackConfig;
     if (splitConfig) options.splitConfig = splitConfig;
@@ -323,7 +352,10 @@ export class DragController {
       }
       this.reflectHover(state);
       if (state) {
-        this.unbindEscape ??= cancelOnEscape(() => this.cancel('escape'), this.targetWindow);
+        this.unbindEscape ??= cancelOnEscape((event) => {
+          event.preventDefault();
+          this.cancel('escape');
+        }, this.targetWindow);
         this.bindWindowUp();
         this.bindWindowScroll();
       } else {
@@ -339,9 +371,36 @@ export class DragController {
         this.watchShadowScroll = null;
         this.pointerId = undefined;
         this.pointerType = undefined;
+        this.sourceElement = undefined;
         this.targetWindow = undefined;
       }
     });
+  }
+
+  /** @internal Keep creation defaults current without replacing a drag session. */
+  setCreationConfig(
+    stackConfig: Record<string, unknown> | undefined,
+    splitConfig: Record<string, unknown> | undefined,
+  ): void {
+    if (sameConfig(this.stackConfig, stackConfig) && sameConfig(this.splitConfig, splitConfig))
+      return;
+    this.stackConfig = stackConfig;
+    this.engine.setCreationConfig(stackConfig, splitConfig);
+  }
+
+  /** @internal Watch open shadow roots visited by this drag. */
+  watchDragShadows(listener: (root: ShadowRoot, present: boolean) => void): () => void {
+    this.dragShadowListeners.add(listener);
+    for (const root of this.dragShadows) if (root.mode === 'open') listener(root, true);
+    return () => this.dragShadowListeners.delete(listener);
+  }
+
+  private publishDragShadow(root: ShadowRoot, present: boolean): void {
+    if (present) this.dragShadows.add(root);
+    else this.dragShadows.delete(root);
+    if (root.mode === 'open') {
+      for (const listener of this.dragShadowListeners) listener(root, present);
+    }
   }
 
   state(): DragState | null {
@@ -409,8 +468,14 @@ export class DragController {
         if (!el || el.isConnected === false || (document && el.ownerDocument !== document))
           return null;
         this.watchShadowScroll?.(el);
-        const visibility = el.ownerDocument?.defaultView?.getComputedStyle?.(el)?.visibility;
-        return visibility === 'hidden' || visibility === 'collapse' ? null : el;
+        const style = el.ownerDocument?.defaultView?.getComputedStyle?.(el);
+        if (
+          style?.visibility === 'hidden' ||
+          style?.visibility === 'collapse' ||
+          style?.display === 'none'
+        )
+          return null;
+        return el;
       },
       scrollElement: () => {
         const scroll = options?.scrollEl;
@@ -501,6 +566,7 @@ export class DragController {
           heldY = y.pending;
           return x.continues || y.continues;
         },
+        reset: () => registration.clearScroll(),
         get options() {
           return scrollingLayer()?.layer.edgeScroll;
         },
@@ -515,6 +581,7 @@ export class DragController {
       registration.clearScroll();
       for (const remaining of layers) remaining.clearScroll(registration);
       if (layers.length === 0) this.elements.delete(id);
+      this.pruneShadowScroll?.();
       off();
       this.reflectHover(this.engine.state());
     };
@@ -538,12 +605,14 @@ export class DragController {
       cursor?: Point;
       targetWindow?: Window | null;
       [observePointerDragStart]?: (session: CollapseDrag) => void;
+      [pointerDragSource]?: Element;
     },
   ): boolean {
     if (this.state()) return false;
     // Set first: the engine notifies subscribers, which bind the safety net, inside tryBegin.
     this.pointerId = options?.pointerId;
     this.pointerType = options?.pointerType;
+    this.sourceElement = options?.[pointerDragSource];
     this.starting = options?.[observePointerDragStart];
     this.targetWindow =
       options?.targetWindow === undefined
@@ -558,6 +627,7 @@ export class DragController {
       if (!this.state()) {
         this.pointerId = undefined;
         this.pointerType = undefined;
+        this.sourceElement = undefined;
         this.targetWindow = undefined;
       }
     }
@@ -661,27 +731,36 @@ export class DragController {
           : window
         : this.targetWindow;
     const refresh = () => this.engine.refreshHoverGeometry();
-    const roots = new Set<ShadowRoot>();
+    const roots = this.dragShadows;
+    const prune = () => {
+      for (const root of roots) {
+        if (root.host.isConnected !== false) continue;
+        root.removeEventListener('scroll', refresh, true);
+        this.publishDragShadow(root, false);
+      }
+    };
+    this.pruneShadowScroll = prune;
     this.watchShadowScroll = (element) => {
+      prune();
       for (let node: Element | null = element; node; node = composedParent(node)) {
         const root = node.getRootNode?.();
         if (!root || !('host' in root)) continue;
         const shadow = root as ShadowRoot;
         if (roots.has(shadow) || !shadow.addEventListener) continue;
-        for (const previous of roots) {
-          if (previous.host.isConnected) continue;
-          previous.removeEventListener('scroll', refresh, true);
-          roots.delete(previous);
-        }
-        roots.add(shadow);
+        this.publishDragShadow(shadow, true);
         shadow.addEventListener('scroll', refresh, true);
       }
     };
     view?.addEventListener('scroll', refresh, true);
     this.unbindScroll = () => {
+      this.pruneShadowScroll = null;
       view?.removeEventListener('scroll', refresh, true);
-      for (const root of roots) root.removeEventListener('scroll', refresh, true);
+      for (const root of roots) {
+        root.removeEventListener('scroll', refresh, true);
+        this.publishDragShadow(root, false);
+      }
     };
+    if (this.sourceElement) this.watchShadowScroll(this.sourceElement);
     for (const layers of this.elements.values()) {
       for (const layer of layers) {
         if (layer.element()) layer.scrollElement();

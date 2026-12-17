@@ -3,7 +3,6 @@ import {
   type ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useInsertionEffect,
   useLayoutEffect,
   useMemo,
@@ -14,7 +13,6 @@ import {
 import { createPortal } from 'react-dom';
 import { DragController, type DragState } from '../../dnd/DragController.js';
 import type { TouchHoldOptions } from '../../dnd/touchHold.js';
-import { sameConfig } from '../../same-config.js';
 import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
@@ -85,16 +83,11 @@ export function DragProvider({
   const committed = useRef<{
     store: typeof store;
     registry: typeof registry;
-    stackConfig: typeof stackConfig;
-    splitConfig: typeof splitConfig;
     controller: DragController;
   } | null>(null);
   const previous = committed.current;
   const controller =
-    previous?.store === store &&
-    previous.registry === registry &&
-    sameConfig(previous.stackConfig, stackConfig) &&
-    sameConfig(previous.splitConfig, splitConfig)
+    previous?.store === store && previous.registry === registry
       ? previous.controller
       : new DragController(
           store,
@@ -103,8 +96,11 @@ export function DragProvider({
           splitConfig,
         );
   useInsertionEffect(() => {
-    committed.current = { store, registry, stackConfig, splitConfig, controller };
-  }, [store, registry, stackConfig, splitConfig, controller]);
+    committed.current = { store, registry, controller };
+  }, [store, registry, controller]);
+  useLayoutEffect(() => {
+    controller.setCreationConfig(stackConfig, splitConfig);
+  }, [controller, stackConfig, splitConfig]);
 
   const delay = touchHold?.delay;
   const slop = touchHold?.slop;
@@ -120,7 +116,7 @@ export function DragProvider({
     useCallback(() => controller.state(), [controller]),
     () => null,
   );
-  useEffect(() => () => controller.cancel(), [controller]);
+  useLayoutEffect(() => () => controller.cancel(), [controller]);
 
   return (
     <DragContext.Provider value={controller}>
@@ -152,12 +148,27 @@ function DragOverlayPortal({
   const target = documentForDrag(controller) ?? (typeof document === 'undefined' ? null : document);
   useLayoutEffect(() => {
     if (render !== defaultDragOverlay || pointerType === 'touch' || !target?.head) return;
-    const cursor = target.createElement('style');
-    cursor.textContent = `* { cursor: ${rejected ? 'not-allowed' : 'grabbing'} !important; }`;
-    target.head.append(cursor);
-    return () => cursor.remove();
-  }, [render, rejected, pointerType, target]);
-  const mount = useOverlayMount(target);
+    const style = () => {
+      const element = target.createElement('style');
+      element.textContent = `* { cursor: ${rejected ? 'not-allowed' : 'grabbing'} !important; }`;
+      return element;
+    };
+    const cursor = target.head.appendChild(style());
+    const styles = new Map<ShadowRoot, HTMLStyleElement>();
+    const unwatch = controller.watchDragShadows((root, present) => {
+      if (present && !styles.has(root)) styles.set(root, root.appendChild(style()));
+      if (!present) {
+        styles.get(root)?.remove();
+        styles.delete(root);
+      }
+    });
+    return () => {
+      unwatch();
+      cursor.remove();
+      for (const element of styles.values()) element.remove();
+    };
+  }, [controller, render, rejected, pointerType, target]);
+  const mount = useOverlayMount(target, controller);
   const overlay = render({
     draggingId: state.draggingId,
     cursor,
@@ -169,7 +180,7 @@ function DragOverlayPortal({
   return target?.body ? null : overlay;
 }
 
-function useOverlayMount(target: Document | null): HTMLElement | null {
+function useOverlayMount(target: Document | null, controller: DragController): HTMLElement | null {
   const [layer, setLayer] = useState<{ document: Document; host: HTMLElement } | null>(null);
   const useTopLayer = typeof target?.defaultView?.HTMLElement.prototype.showPopover === 'function';
   useLayoutEffect(() => {
@@ -196,9 +207,49 @@ function useOverlayMount(target: Document | null): HTMLElement | null {
     } catch {
       host.remove();
       setLayer({ document: target, host: body });
+      return;
     }
-    return () => host.remove();
-  }, [target, useTopLayer]);
+    const raise = () => {
+      try {
+        host.hidePopover();
+        host.showPopover();
+      } catch {
+        // The document or popover can be removed while a modal is opening.
+      }
+    };
+    const view = target.defaultView;
+    const observer =
+      view && typeof view.MutationObserver === 'function'
+        ? new view.MutationObserver((changes) => {
+            if (
+              changes.some(({ target }) => target instanceof view.HTMLDialogElement && target.open)
+            )
+              raise();
+          })
+        : null;
+    const options = { subtree: true, attributes: true, attributeFilter: ['open'] };
+    observer?.observe(target, options);
+    const shadows = new Set<ShadowRoot>();
+    const unwatch = controller.watchDragShadows((root, present) => {
+      if (!observer) return;
+      if (present) {
+        shadows.add(root);
+        observer.observe(root, options);
+      } else {
+        shadows.delete(root);
+        observer.disconnect();
+        observer.observe(target, options);
+        for (const shadow of shadows) observer.observe(shadow, options);
+      }
+    });
+    target.addEventListener('fullscreenchange', raise);
+    return () => {
+      unwatch();
+      observer?.disconnect();
+      target.removeEventListener('fullscreenchange', raise);
+      host.remove();
+    };
+  }, [controller, target, useTopLayer]);
   if (!useTopLayer) return target?.body ?? null;
   return layer?.document === target ? layer.host : null;
 }

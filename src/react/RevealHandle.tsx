@@ -2,7 +2,6 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useRef,
 } from 'react';
@@ -19,11 +18,13 @@ import {
   trace,
   trackReveal,
 } from '../index.js';
+import type { LifecycleCap } from '../node.js';
 import type { Store } from '../store/index.js';
 import { composedParent } from '../view-dom.js';
 import { CLICK_RESET, hitArea } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import {
+  activeElementFor,
   closestInComposedTree,
   findInDomScope,
   findInFocusScope,
@@ -43,20 +44,21 @@ export interface RevealHandleProps {
   onActiveChange: (active: boolean) => void;
 }
 
-function focusRevealed(store: Store, id: NodeId, binding: HTMLElement | null): boolean {
+function revealedFocusTarget(
+  store: Store,
+  id: NodeId,
+  canPresent: (id: NodeId) => boolean,
+): NodeId | undefined {
   const node = store.getNodeTruth(id);
-  if (node?.lifecycle.state !== 'visible') return false;
-  if (store.canFocus(id) && (!binding || visibleFocusWrapper(binding, id))) {
-    store.focusNode(id);
-    return true;
-  }
+  if (node?.lifecycle.state !== 'visible') return undefined;
+  if (store.canFocus(id) && canPresent(id)) return id;
   const shown = shownChildren(store, node);
-  return store
-    .getChildrenTruth(id)
-    .some(
-      (child) =>
-        (shown === undefined || shown.has(child.id)) && focusRevealed(store, child.id, binding),
-    );
+  for (const child of store.getChildrenTruth(id)) {
+    if (shown !== undefined && !shown.has(child.id)) continue;
+    const target = revealedFocusTarget(store, child.id, canPresent);
+    if (target !== undefined) return target;
+  }
+  return undefined;
 }
 
 function revealAndFocus(
@@ -67,104 +69,126 @@ function revealAndFocus(
 ): void {
   const doc = button.ownerDocument;
   const view = doc.defaultView;
-  // Showing the pane can synchronously remove its reveal control.
   const binding = closestInComposedTree(button, '.windease-focus-root') as HTMLElement | null;
   const workspaceScope = closestInComposedTree(button, '.windease-workspace') as HTMLElement | null;
   const workspace = store.getNodeTruth(id)?.membership === undefined ? workspaceScope : null;
-  const scope = binding ?? workspaceScope;
-  show();
-  if (
-    store.getNodeTruth(id)?.lifecycle.state !== 'visible' ||
-    ((binding || !workspace) &&
-      store.getNode(id)?.lifecycle.state === 'visible' &&
-      focusRevealed(store, id, binding)) ||
-    !view
-  ) {
-    return;
+  const scope = binding ?? workspaceScope ?? button.parentElement;
+  const trees = new Set<Document | ShadowRoot>([doc]);
+  for (let node: Element | null = button; node; node = composedParent(node)) {
+    const tree = node.getRootNode();
+    if ('host' in tree) trees.add(tree as ShadowRoot);
   }
-  const rootSelector = `[data-workspace-root="${CSS.escape(id)}"]`;
+  // Capture ownership before showing the pane, whose listeners can move focus.
   const selected = store.focusedIdTruth;
+  const caret = activeElementFor(button);
+  const lifecycle = store.getNodeTruth(id)?.lifecycle;
+  const shown = () => {
+    const node = store.getNodeTruth(id);
+    return node?.lifecycle === lifecycle && node?.lifecycle.state === 'visible';
+  };
+  show();
+  if (!shown() || store.focusedIdTruth !== selected) return;
+  const after = activeElementFor(button);
+  if (
+    after &&
+    after !== doc.body &&
+    after !== button &&
+    after !== caret &&
+    ![...trees].some((tree) => 'host' in tree && tree.host === after)
+  )
+    return;
+
+  const rootSelector = `[data-workspace-root="${CSS.escape(id)}"]`;
   let fallback: HTMLElement | null = null;
-  let frame: number | undefined;
-  let remaining = 10;
   let cancelled = false;
   let offStore: (() => void) | undefined;
   let observer: MutationObserver | undefined;
   const cancel = () => {
+    if (cancelled) return;
     cancelled = true;
     offStore?.();
     observer?.disconnect();
-    if (frame !== undefined) view.cancelAnimationFrame(frame);
-    doc.removeEventListener('focusin', onFocus, true);
-    doc.removeEventListener('pointerdown', cancel, true);
+    for (const tree of trees) {
+      tree.removeEventListener('focusin', onFocus, true);
+      tree.removeEventListener('pointerdown', cancel, true);
+      tree.removeEventListener('keydown', onKey, true);
+    }
   };
-  const onFocus = (event: FocusEvent) => {
+  const onFocus = (event: Event) => {
     const target = event.composedPath()[0];
     if (target !== button && target !== fallback && target !== doc.body) cancel();
   };
+  const onKey = (event: Event) => {
+    if ((event as KeyboardEvent).key === 'Tab' || (event as KeyboardEvent).key === 'Escape')
+      cancel();
+  };
   const retry = () => {
-    if (cancelled || frame !== undefined) return;
-    if (
-      scope?.isConnected === false ||
-      store.focusedIdTruth !== selected ||
-      store.getNodeTruth(id)?.lifecycle.state !== 'visible'
-    ) {
+    if (cancelled) return;
+    if (scope?.isConnected === false || store.focusedIdTruth !== selected || !shown()) {
       cancel();
       return;
     }
     // Truth changes immediately, but the pane cannot mount before publication.
     if (store.getNode(id)?.lifecycle.state !== 'visible') return;
-    offStore?.();
-    offStore = undefined;
-    if ((binding || !workspace) && focusRevealed(store, id, binding)) {
-      cancel();
-      return;
-    }
-    if (!fallback) {
-      const root = binding
+    if (!fallback && workspace) {
+      fallback = binding
         ? (findInFocusScope(binding, rootSelector, isVisibleFocusTarget) ??
           visibleFocusWrapper(binding, id))
-        : workspace &&
-          findInDomScope(
+        : findInDomScope(
             workspace,
             rootSelector,
             (candidate) =>
               isVisibleFocusTarget(candidate) &&
               closestInComposedTree(candidate, '.windease-workspace') === workspace,
           );
-      if (isVisibleFocusTarget(root)) {
-        fallback = root;
-        if (!root.hasAttribute('tabindex')) root.tabIndex = -1;
-        root.focus({ preventScroll: true });
-        if (!binding) {
-          focusRevealed(store, id, null);
-          cancel();
-          return;
-        }
+      if (fallback) {
+        if (!fallback.hasAttribute('tabindex')) fallback.tabIndex = -1;
+        fallback.focus({ preventScroll: true });
       }
     }
-    if (--remaining > 0) {
-      frame = view.requestAnimationFrame(() => {
-        frame = undefined;
-        retry();
-      });
-    } else cancel();
-  };
-  if (scope && view.MutationObserver) {
-    observer = new view.MutationObserver(() => {
-      if (!scope.isConnected) cancel();
+    if (store.focusedIdTruth !== selected || cancelled) {
+      cancel();
+      return;
+    }
+    const root = fallback;
+    const target = revealedFocusTarget(store, id, (candidate) => {
+      if (binding) return visibleFocusWrapper(binding, candidate) !== null;
+      if (!workspace) return true;
+      return Boolean(
+        root &&
+          findInDomScope(root, `[data-node="${CSS.escape(candidate)}"]`, isVisibleFocusTarget),
+      );
     });
-    const roots = new Set<Node>([doc]);
-    for (let node: Element | null = scope; node; node = composedParent(node))
-      roots.add(node.getRootNode());
-    for (const tree of roots) observer.observe(tree, { childList: true, subtree: true });
+    if (target !== undefined) {
+      cancel();
+      store.focusNode(target);
+    }
+  };
+  for (const tree of trees) {
+    tree.addEventListener('focusin', onFocus, true);
+    tree.addEventListener('pointerdown', cancel, true);
+    tree.addEventListener('keydown', onKey, true);
   }
-  doc.addEventListener('focusin', onFocus, true);
-  doc.addEventListener('pointerdown', cancel, true);
-  if (store.getNode(id)?.lifecycle.state !== 'visible') {
-    offStore = store.subscribe(() => queueMicrotask(retry));
+  if (scope && view?.MutationObserver) {
+    observer = new view.MutationObserver(retry);
+    for (const tree of trees) observer.observe(tree, { childList: true, subtree: true });
+    observer.observe(scope, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: [
+        'class',
+        'style',
+        'hidden',
+        'inert',
+        'data-node',
+        'data-workspace-state',
+        'open',
+      ],
+    });
   }
-  queueMicrotask(retry);
+  offStore = store.subscribe(() => queueMicrotask(retry));
+  retry();
 }
 
 /**
@@ -192,6 +216,7 @@ export function RevealHandle({
     store: Store;
     kind: string;
     pane: string;
+    lifecycle: LifecycleCap;
     direction: 1 | -1;
     scale: ReturnType<typeof elementScale>;
   } | null>(null);
@@ -208,10 +233,15 @@ export function RevealHandle({
     },
     [store, reveal, show],
   );
-  const [gesture, { armed, message }] = useGesture<string>({
+  const isPane = (lifecycle: LifecycleCap) =>
+    reveal !== undefined && store.getNodeTruth(reveal.id as NodeId)?.lifecycle === lifecycle;
+  const [gesture, { armed, message }] = useGesture<LifecycleCap>({
     name: `reveal ${affordance.id}`,
-    permits: () => canCommit?.() ?? true,
-    commit: show,
+    permits: (lifecycle) => isPane(lifecycle) && (canCommit?.() ?? true),
+    commit: (lifecycle) => {
+      if (isPane(lifecycle)) show();
+    },
+    show: () => reveal?.id ?? affordance.id,
     describe: () => `${name} will show. Release to confirm, Escape to cancel.`,
     onEnd: () => {
       travel.current = 0;
@@ -241,7 +271,7 @@ export function RevealHandle({
         delta: affordance.kind === 'resize-y' ? dy : dx,
       });
       travel.current = state.travel;
-      gesture.offer(state.armed ? reveal.id : null);
+      gesture.offer(state.armed ? held.lifecycle : null);
     },
     [reveal, affordance.kind, gesture],
   );
@@ -287,6 +317,7 @@ export function RevealHandle({
       (held.store !== store ||
         held.kind !== affordance.kind ||
         held.pane !== reveal?.id ||
+        store.getNodeTruth(held.pane as NodeId)?.lifecycle !== held.lifecycle ||
         held.direction !== reveal?.direction)
     ) {
       finish(false, 'reveal context changed');
@@ -295,27 +326,34 @@ export function RevealHandle({
 
   const latestActive = useRef(onActiveChange);
   latestActive.current = onActiveChange;
-  useEffect(
+  useLayoutEffect(
     () => () => {
       unlisten.current?.();
+      unlisten.current = null;
       const held = press.current;
       press.current = null;
       if (held?.target.hasPointerCapture?.(held.pointerId))
         held.target.releasePointerCapture(held.pointerId);
-      if (active.current) latestActive.current(false);
+      if (active.current) {
+        active.current = false;
+        latestActive.current(false);
+      }
     },
     [],
   );
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLButtonElement>) => {
-      if (e.button > 0 || press.current || !reveal || !gesture.begin()) return;
+      if (e.button > 0 || press.current || !reveal) return;
+      const lifecycle = store.getNodeTruth(reveal.id as NodeId)?.lifecycle;
+      if (lifecycle?.state !== 'hidden' || !gesture.begin()) return;
       press.current = {
         target: e.currentTarget,
         pointerId: e.pointerId,
         store,
         kind: affordance.kind,
         pane: reveal.id,
+        lifecycle,
         direction: reveal.direction,
         scale: elementScale(e.currentTarget),
       };

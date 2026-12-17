@@ -1,9 +1,11 @@
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { Suspense, use } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { stripStrategy } from '../index.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
+import { FocusProvider } from './focus/FocusProvider.js';
 import { type ChromeMap, Container } from './index.js';
 import { Provider } from './Provider.js';
 import { RevealHandle } from './RevealHandle.js';
@@ -121,6 +123,24 @@ it('keeps the reveal available while an extent-limited strip cannot place the pa
 });
 
 describe('reveal handle — pointer', () => {
+  it('does not show a hidden replacement that took the held pane’s ID', () => {
+    const store = seed(['side']);
+    const { handle } = mount(store, 'side');
+    down(handle);
+    moveTo(handle, 60);
+    expect(armed(handle)).toBe('true');
+    act(() => {
+      store.transact(() => {
+        store.unregisterNode(SIDE);
+        store.registerNode(createNode({ id: SIDE, parentId: asNodeId('root') }));
+        store.showNode(SIDE);
+        store.hideNode(SIDE);
+      });
+    });
+    up(handle, 65);
+    expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
+  });
+
   it('cancels the held reveal when the Store is replaced under the same handle', () => {
     const first = seed(['side']);
     const replaced = seed(['side']);
@@ -376,6 +396,82 @@ describe('reveal handle — keyboard', () => {
     const { handle } = mount(store, 'side');
     fireEvent.keyDown(handle, { key: 'Enter' });
     expect(store.focusedIdTruth).toBe('second');
+  });
+
+  it('keeps focus chosen by a show listener', () => {
+    const store = seed(['side'], 'x', true);
+    const shown = asNodeId('second');
+    const other = asNodeId('selected-by-host');
+    for (const [id, parentId] of [
+      [shown, SIDE],
+      [other, asNodeId('root')],
+    ] as const) {
+      store.registerNode(createNode({ id, parentId, focus: true }));
+      store.showNode(id);
+    }
+    store.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === SIDE && machine === 'lifecycle' && to === 'visible') store.focusNode(other);
+    });
+    const { handle } = mount(store, 'side');
+    fireEvent.keyDown(handle, { key: 'Enter' });
+    expect(stateOf(store, SIDE)).toBe('visible');
+    expect(store.focusedIdTruth).toBe(other);
+  });
+
+  it('waits for a revealed pane to mount beyond a short animation', async () => {
+    const store = seed(['side'], 'x', true);
+    const child = asNodeId('second');
+    store.registerNode(createNode({ id: child, parentId: SIDE, focus: true }));
+    store.showNode(child);
+    let mount!: () => void;
+    const load = new Promise<void>((resolve) => {
+      mount = resolve;
+    });
+    function LoadedPane() {
+      use(load);
+      return <div data-node={child} tabIndex={-1} data-testid="late" />;
+    }
+    const tree = (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <FocusProvider>
+            <RevealHandle
+              affordance={{
+                id: 'reveal-x-side',
+                kind: 'resize-x',
+                rect: { x: 0, y: 0, w: 4, h: 100, z: 0 },
+                reveal: { id: SIDE, threshold: 24, direction: 1 },
+              }}
+              store={store}
+              hitPad={0}
+              tabStop
+              label="Reveal sidebar"
+              onActiveChange={() => {}}
+            />
+            <Suspense fallback={<div>Loading</div>}>
+              <LoadedPane />
+            </Suspense>
+          </FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    let view!: ReturnType<typeof render>;
+    await act(async () => {
+      view = render(tree);
+    });
+    const button = view.getByRole('button', { name: 'Reveal sidebar' });
+    button.focus();
+    await act(async () => {
+      fireEvent.keyDown(button, { key: 'Enter' });
+    });
+    expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('visible');
+    for (let i = 0; i < 12; i++) {
+      await new Promise<number>(requestAnimationFrame);
+    }
+    expect(store.focusedIdTruth).toBeNull();
+    await act(async () => mount());
+    await waitFor(() => expect(document.activeElement).toBe(view.getByTestId('late')));
+    expect(store.focusedIdTruth).toBe(child);
   });
 
   it('does nothing on a pointer click', () => {

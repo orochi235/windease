@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   createNode,
   desktopStrategy,
   type FloatingState,
@@ -197,7 +198,7 @@ describe('DragEngine — tear: float', () => {
     const { e, s } = setup({ root: 'desktop' });
     let reads = 0;
     const contentPoint = vi.fn(() => {
-      if (++reads === 4) throw new Error('view detached during tear commit');
+      if (++reads === 3) throw new Error('view detached during tear commit');
       return { x: 400, y: 120 };
     });
     e.addDropTarget(ROOT, { bounds: () => ROOT_BOX, contentPoint });
@@ -205,9 +206,28 @@ describe('DragEngine — tear: float', () => {
 
     expect(() => e.drop({ x: 500, y: 200 })).not.toThrow();
 
-    expect(contentPoint).toHaveBeenCalledTimes(4);
+    expect(contentPoint).toHaveBeenCalledTimes(3);
     expect(s.getParentTruth(id('a'))?.id).toBe(STACK);
     expect(e.state()).toBeNull();
+  });
+
+  it('commits the tear coordinate the last acceptance policy inspected', () => {
+    const { e, s } = setup({ root: 'desktop' });
+    let offset = 0;
+    let acceptedX: unknown;
+    e.addDropTarget(ROOT, {
+      bounds: () => ROOT_BOX,
+      contentPoint: () => ({ x: 250 + offset, y: 120 }),
+      acceptPolicy: ({ items }) => {
+        acceptedX = items.find(({ id: pane }) => pane === id('a'))?.placement?.x;
+        offset += 20;
+        return true;
+      },
+    });
+    e.tryBegin(id('a'));
+    e.drop({ x: 500, y: 200 });
+    expect(typeof acceptedX).toBe('number');
+    expect(s.getPlacement(id('a')).x).toBe(acceptedX);
   });
 
   it('commits the cursor evaluated for the tear even when a subscriber snaps the ghost', () => {
@@ -990,4 +1010,46 @@ describe('DragEngine — docking back', () => {
     expect(s.getParent(id('a'))?.id).toBe(STACK);
     expect(s.getPlacement(id('a')).floating).toBe(true);
   });
+});
+
+it('tears using the effective inner stack mode and its explicit dimensions', () => {
+  const { s, e } = setup({
+    stackConfig: { inner: { tear: 'float', tearSize: { w: 240, h: 160 } } },
+  });
+  const wrapper = floatingStrategy(stackStrategy);
+  const host = new ContainerHost(s, STACK, new Map([['stack', wrapper as never]]));
+  try {
+    host.setViewport({ w: 400, h: 300 });
+    e.tryBegin(id('a'));
+    e.drop({ x: 500, y: 200 });
+    expect(s.getParentTruth(id('a'))?.id).toBe(ROOT);
+    expect(s.getNodeTruth(id('a'))?.hints?.preferredSize).toEqual({ w: 240, h: 160 });
+  } finally {
+    host.destroy();
+  }
+});
+
+it('measures tear body collapse with the active drag', () => {
+  const pane = id('a');
+  const store = new Store({
+    collapsePolicy: ({ id, drag }) =>
+      id === pane ? { extent: drag?.ids.includes(id) ? 68 : 20 } : null,
+  });
+  const { s, e } = setup({
+    store,
+    stackLayout: ({ items }) => ({
+      placements: new Map(
+        items.map((item) => [
+          item.id,
+          { x: 0, y: 0, z: 0, w: item.collapse?.extent ?? 80, h: 100 },
+        ]),
+      ),
+      affordances: [],
+    }),
+  });
+  s.ensureContainer(pane, 'strip', {});
+  e.tryBegin(pane);
+  e.drop({ x: 500, y: 200 });
+  expect(s.getParentTruth(pane)?.id).toBe(ROOT);
+  expect(s.getNodeTruth(pane)?.hints?.preferredSize).toEqual({ w: 68, h: 100 });
 });

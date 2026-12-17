@@ -94,7 +94,8 @@ export interface ContainerConfigKeys {
   reorder?: ReorderMode | false;
   /** Under `reorder`, let a touch on a child scroll the page: `true` never
    *  drags by touch, `'hold'` drags after a press and hold. Off by default, so
-   *  a finger drags. */
+   *  a finger drags. Ancestor reorder panes and DragHandles must also allow
+   *  scrolling: the browser intersects their touch actions. */
   touchScroll?: boolean | TouchScrollMode;
 }
 
