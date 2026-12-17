@@ -856,6 +856,94 @@ describe('Store stagger', () => {
 });
 
 describe('Store publication invariants', () => {
+  it('leaves the still-published roots in order while deletions are staggered', () => {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } } });
+    for (const id of ['a', 'b', 'c']) store.registerNode(zone(id));
+    store.flushNow();
+    store.unregisterNode(nid('a'));
+    store.unregisterNode(nid('b'));
+    clock.advance(10);
+    expect(store.rootIds).toEqual(['b', 'c']);
+    clock.advance(40);
+    expect(store.rootIds).toEqual(['c']);
+  });
+
+  it('keeps an old root in its previous position until its replacement is published', () => {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } } });
+    store.registerNode(zone('a'));
+    store.registerNode(zone('b'));
+    store.flushNow();
+    const original = store.getNode(nid('a'));
+    store.setMeta(nid('b'), { edited: true });
+    clock.advance(1);
+    store.unregisterNode(nid('a'));
+    store.registerNode(zone('a'));
+    clock.advance(9);
+    expect(store.rootIds).toEqual(['a', 'b']);
+    expect(store.getNode(nid('a'))).toBe(original);
+    clock.advance(40);
+    expect(store.rootIds).toEqual(['b', 'a']);
+    expect(store.getNode(nid('a'))).not.toBe(original);
+  });
+
+  it('publishes a deferred child on its known parent slot while the parent dwells', () => {
+    const clock = new FakeClock();
+    const store = new Store({
+      clock,
+      throttle: { notifyMs: 10, dwell: { lifecycle: 500 }, stagger: { batch: 1, ms: 40 } },
+    });
+    store.registerNode(zone('z'));
+    store.showNode(nid('z'));
+    store.flushNow();
+    store.registerNode(panel('a', 'z'));
+    store.registerNode(panel('b', 'z'));
+    clock.advance(10);
+    expect(store.getChildren(nid('z')).map(({ id }) => id)).toEqual(['a']);
+    store.hideNode(nid('z'));
+    expect(store.getPending(nid('b'))?.eligibleAt).toBe(0);
+    clock.advance(40);
+    expect(store.getNode(nid('z'))?.lifecycle.state).toBe('visible');
+    expect(store.getChildren(nid('z')).map(({ id }) => id)).toEqual(['a', 'b']);
+  });
+
+  it('keeps a staggered episode in its allotted wave after a publication listener moves it', () => {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } } });
+    for (const id of ['a', 'from', 'to']) store.registerNode(zone(id));
+    store.registerNode(panel('pane', 'from'));
+    store.flushNow();
+    store.events.on('throttle.published', ({ id }) => {
+      if (id === nid('a')) store.moveNode(nid('pane'), nid('to'));
+    });
+    store.setMeta(nid('a'), { updated: true });
+    store.setMeta(nid('pane'), { updated: true });
+    clock.advance(10);
+    expect(store.getParent(nid('pane'))?.id).toBe('from');
+    clock.advance(39);
+    expect(store.getParent(nid('pane'))?.id).toBe('from');
+    clock.advance(1);
+    expect(store.getParent(nid('pane'))?.id).toBe('to');
+  });
+
+  it('publishes an explicit pinned reorder without waiting on the pin owner’s dwell', () => {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle: { notifyMs: 10, dwell: { lifecycle: 500 } } });
+    store.registerNode(zone('z'));
+    for (const id of ['a', 'b']) {
+      store.registerNode(panel(id, 'z'));
+      store.showNode(nid(id));
+    }
+    store.setPinned(nid('b'));
+    store.flushNow();
+    store.hideNode(nid('b'));
+    store.reorderInParent(nid('b'), 0);
+    clock.advance(10);
+    expect(store.getChildren(nid('z')).map(({ id }) => id)).toEqual(['b', 'a']);
+    expect(store.getNode(nid('b'))?.membership?.placement.pinned).toBe(0);
+  });
+
   it('holds a new child while its parent waits on a structural group', () => {
     const clock = new FakeClock();
     const store = new Store({ throttle: { notifyMs: 10, dwell: { lifecycle: 100 } }, clock });

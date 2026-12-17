@@ -1071,15 +1071,22 @@ describe('warp preserves strategy geometry', () => {
     },
   );
 
-  it.each([false, true])(
-    'puts a sized tear at the tilted top-left corner (size override: %s)',
-    (override) => {
+  it.each([
+    { override: false, tilts: 1 },
+    { override: true, tilts: 1 },
+    { override: true, tilts: 2 },
+  ])(
+    'puts a sized tear at the top-left corner under $tilts tilt passes (size override: $override)',
+    ({ override, tilts }) => {
       const store = new Store();
       const parent = asNodeId('desktop');
       const source = asNodeId('stack');
       const pane = asNodeId('window');
       const desktop = desktopStrategy();
-      const strategy = warp(desktop, [tilt({ tilt: 1 })]);
+      const strategy = warp(
+        desktop,
+        Array.from({ length: tilts }, () => tilt({ tilt: 1 })),
+      );
       const options = { clamp: false };
       const container = { w: 400, h: 400 };
       store.registerNode(
@@ -1331,6 +1338,47 @@ describe('warp inverts the motion of an affordance', () => {
       expect(next?.at.window?.fill).toBe(tilted ? 'tile' : undefined);
     },
   );
+
+  it('keeps the grab point on the free window when leaving a larger tilt fill', () => {
+    const floating = floatingStrategy(gridStrategy);
+    const strategy = warp(floating, [tilt({ tilt: 1 })]);
+    const items: LayoutItem[] = [
+      { id: 'tile', placement: { cell: { col: 0, row: 0 }, span: { rows: 2 } } },
+      { id: 'window', placement: { floating: true }, hints: { preferredSize: { w: 40, h: 40 } } },
+    ];
+    const options = { snap: 'fill', cols: 2, cell: { w: 100, h: 100 }, handleSize: 0 };
+    const container = { w: 400, h: 400 };
+    const state = {
+      ...floating.initialState(items, options),
+      at: { window: { x: 0, y: 0, anchor: null, fill: 'tile' } },
+    };
+    const input = { items, state, options, container };
+    const laid = strategy.layout(input);
+    const affordance = laid.affordances.find(({ id }) => id === 'floating:drag:window')!;
+    const filled = laid.placements.get('window')!;
+    const point = { x: 295, y: 220 };
+    const grabRatio = { x: 0.5, y: 0.5 };
+    const next = strategy.reduce?.(
+      state,
+      {
+        kind: 'drag',
+        affordanceId: affordance.id,
+        payload: {
+          point,
+          rawPoint: point,
+          dx: point.x - (filled.x + filled.w * grabRatio.x),
+          dy: point.y - (filled.y + filled.h * grabRatio.y),
+          grabRatio,
+        },
+      },
+      { items, container, options, affordance },
+    );
+
+    expect(next?.at.window?.fill).toBeUndefined();
+    const free = strategy.layout({ ...input, state: next! }).placements.get('window')!;
+    expect(free.x + free.w / 2).toBeCloseTo(point.x);
+    expect(free.y + free.h / 2).toBeCloseTo(point.y);
+  });
 
   it('keeps a warped floating pane filled when its sticky target has scrolled', () => {
     const floating = floatingStrategy(gridStrategy);
@@ -1867,6 +1915,27 @@ describe('warp inverts the motion of an affordance', () => {
     const next = strategy.layout({ ...input, options: nextOptions as Record<string, unknown> });
     const seam = next.affordances.find(({ id }) => id === 'track-x-0')!.rect;
     expect(seam.x + seam.w / 2).toBeCloseTo(pointer.x);
+  });
+
+  it('stacks frozen columns using each tilted row’s own widths', () => {
+    const items: LayoutItem[] = Array.from({ length: 6 }, (_, slot) => ({
+      id: String(slot),
+      placement: {
+        cell: { col: slot % 3, row: Math.floor(slot / 3) },
+        ...(slot % 3 < 2 ? { sticky: 'x' } : {}),
+      },
+    }));
+    const result = warp(gridStrategy, [tilt({ tilt: 1 })]).layout({
+      items,
+      container: { w: 250, h: 400 },
+      state: undefined,
+      options: { cols: 3, cell: { w: 100, h: 100 }, gap: 0 },
+    });
+    const far = result.placements.get('0')!;
+    const near = result.placements.get('3')!;
+    expect(near.w).toBeGreaterThan(far.w);
+    expect(result.sticky?.get('1')?.x).toBeCloseTo((result.sticky?.get('0')?.x ?? 0) + far.w);
+    expect(result.sticky?.get('4')?.x).toBeCloseTo((result.sticky?.get('3')?.x ?? 0) + near.w);
   });
 
   it('projects the warped row bands of a grid divider through an outer tilt', () => {

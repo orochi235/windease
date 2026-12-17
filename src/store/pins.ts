@@ -63,13 +63,14 @@ export function changePins(
   c: StoreCore,
   parentId: NodeId,
   writes: readonly { id: NodeId; to: number | null }[],
+  opts?: { bypass: boolean },
 ): boolean {
   const changes = writes.flatMap(({ id, to }) => {
     if (c.nodes.get(id)?.membership?.parentId !== parentId) return [];
     const from = getPinnedIndex(c.nodes, id);
     if (from === to) return [];
     writePin(c, id, to);
-    markDirty(c, id);
+    markDirty(c, id, opts);
     return [{ id, from, to }];
   });
   if (changes.length === 0) return false;
