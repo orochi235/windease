@@ -89,7 +89,14 @@ function revealAndFocus(
   show();
   if (!shown() || store.focusedIdTruth !== selected) return;
   const after = activeElementFor(button);
-  if (after && after !== doc.body && after !== button && after !== caret) return;
+  if (
+    after &&
+    after !== doc.body &&
+    after !== button &&
+    after !== caret &&
+    ![...trees].some((tree) => 'host' in tree && tree.host === after)
+  )
+    return;
 
   const rootSelector = `[data-workspace-root="${CSS.escape(id)}"]`;
   let fallback: HTMLElement | null = null;
