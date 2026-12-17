@@ -1,0 +1,273 @@
+{
+ "run": 281,
+ "areas": [
+  {
+   "area": "nuts.strip-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 12,
+   "batches": [
+    {
+     "n": 1,
+     "on": "63fc7aba40840bb782c73430209d414e1a9d3e85",
+     "defects": [
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticStrip.stories.tsx",
+        "src/react/stories/exotic-strip.css"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/firefox.ts"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticStrip.stories.tsx",
+        "src/nuts/strip-scenarios/presets/firefox.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/firefox.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticStrip.stories.tsx"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/blender.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": true,
+       "files": [
+        "src/nuts/strip-scenarios/presets/blender.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/pathological.ts"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/acme.ts"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/obsidian.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/tmux.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/vscode.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed d293fb49d9 (guided)",
+       "sha": "d293fb49d9"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] (scour): fixed d293fb49d9 (guided)",
+       "sha": "d293fb49d9"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed d293fb49d9 (guided)",
+       "sha": "d293fb49d9"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed d293fb49d9 (guided)",
+       "sha": "d293fb49d9"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed d293fb49d9 (guided)",
+       "sha": "d293fb49d9"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] (scour): fixed d293fb49d9 (guided)",
+       "sha": "d293fb49d9"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] (scour): fixed d293fb49d9 (guided)",
+       "sha": "d293fb49d9"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] (scour): fixed d293fb49d9 (guided)",
+       "sha": "d293fb49d9"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed d293fb49d9 (guided)",
+       "sha": "d293fb49d9"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed d293fb49d9 (guided)",
+       "sha": "d293fb49d9"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed d293fb49d9 (guided)",
+       "sha": "d293fb49d9"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed d293fb49d9 (guided)",
+       "sha": "d293fb49d9"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour281-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 65,
+      "testFiles": {
+       "failed": 0,
+       "passed": 236,
+       "total": 236
+      },
+      "tip": "670fda853b72a241780ecee4d9dba0f9f047f637"
+     },
+     "repairs": 0,
+     "costUsd": 0.31012928,
+     "minutes": 8.9925,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "layout.grid_1",
+   "ledgerCommit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+   "size": 3,
+   "batches": [
+    {
+     "n": 1,
+     "on": "63fc7aba40840bb782c73430209d414e1a9d3e85",
+     "defects": [
+      {
+       "id": "D65",
+       "recurrent": true,
+       "files": [
+        "src/layout/grid/dims.ts"
+       ]
+      },
+      {
+       "id": "D66",
+       "recurrent": true,
+       "files": [
+        "src/layout/grid/dims.ts",
+        "src/layout/grid/tiling.ts"
+       ]
+      },
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/dims.ts",
+        "src/layout/grid/strategy.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D65",
+       "verdict": "fixed",
+       "line": "[D65] (scour): fixed b2ee03aecb (guided)",
+       "sha": "b2ee03aecb"
+      },
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] (scour): fixed b2ee03aecb (guided)",
+       "sha": "b2ee03aecb"
+      },
+      {
+       "id": "D73",
+       "verdict": "fixed",
+       "line": "[D73] (scour): fixed b2ee03aecb (guided)",
+       "sha": "b2ee03aecb"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour281-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 65,
+      "testFiles": {
+       "failed": 0,
+       "passed": 236,
+       "total": 236
+      },
+      "tip": "670fda853b72a241780ecee4d9dba0f9f047f637"
+     },
+     "repairs": 0,
+     "costUsd": 0.07753232,
+     "minutes": 8.992883333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "63fc7aba40840bb782c73430209d414e1a9d3e85",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-17T13:32:46.843Z"
+}
