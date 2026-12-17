@@ -23,6 +23,10 @@ section below.
 - Changing drag defaults updates the current preview without replacing the drag
   session. Shadow roots and dialogs keep their drag cursor and overlay, and
   touch grips stay usable when their display changes.
+- Installing or replacing a node machine respects transaction rollback. Gestures
+  commit with an undefined payload and disarm only after they have armed.
+- Layout history skips unchanged plain data. Split and stack previews apply
+  the destination's child filter, placement conversion, and active-tab fallback.
 
 ## 3.0.0
 

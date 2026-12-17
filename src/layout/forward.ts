@@ -2,6 +2,7 @@ import type {
   Affordance,
   DropPreview,
   HiddenItem,
+  LayoutCell,
   LayoutEvent,
   LayoutItem,
   LayoutPreview,
@@ -15,7 +16,7 @@ import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { placementOf } from './placement-of.js';
-import { withPreviewItem } from './preview-items.js';
+import { withPreviewCell, withPreviewItem } from './preview-items.js';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
 type Point = { x: number; y: number };
@@ -447,16 +448,12 @@ export function forwardPreview<TState, TInner>(
           : [...local.items].sort(
               (a, b) => (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size),
             );
-        if (!incoming && originalCell && !preview.cell) {
-          // The draft cleared the old cell. A fast hook receives the current
-          // incumbent, including the cell it occupied before this reorder.
+        if (!incoming && (originalCell || preview.cell)) {
+          // A fast hook receives the incumbent before the reorder.
           const source = items.findIndex((item) => item.id === preview.insertId);
           const item = items[source];
           if (item)
-            items[source] = {
-              ...item,
-              placement: { ...placementOf(item), cell: originalCell },
-            };
+            items[source] = withPreviewCell(item, (originalCell as LayoutCell | undefined) ?? null);
         }
         // The fast hook has incumbent items, while the fallback layout uses
         // the projected items and their corresponding hidden slots.
@@ -493,7 +490,14 @@ export function forwardPreview<TState, TInner>(
         input.hidden && !preview.cell
           ? hiddenAfterSplice(input.hidden, incumbentIndex ?? -1, at, current.items.length, indexed)
           : input.hidden;
-      const draft = compose({ ...current, items, ...(hidden ? { hidden } : {}), preview }, run);
+      const draftPreview =
+        preview.cell && incumbent
+          ? { ...preview, originalCell: (originalCell as LayoutCell | undefined) ?? null }
+          : preview;
+      const draft = compose(
+        { ...current, items, ...(hidden ? { hidden } : {}), preview: draftPreview },
+        run,
+      );
       // When a reordered draft leaves the verdict up to the host, use the
       // canonical projection and its baseline comparison.
       if (draft.isPreview === undefined && preview.reorder) return null;

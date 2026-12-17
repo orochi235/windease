@@ -88,7 +88,7 @@ describe('Gesture — arming', () => {
     g.begin();
 
     expect(g.offer('a')).toBe(false);
-    expect(onArm.mock.calls).toEqual([[null]]);
+    expect(onArm).not.toHaveBeenCalled();
   });
 
   it('honors cancellation by the undo wrapper before committing', () => {
@@ -278,6 +278,15 @@ describe('Gesture — announcing', () => {
 });
 
 describe('Gesture — release', () => {
+  it('commits an undefined payload that explicitly armed a void gesture', () => {
+    const commit = vi.fn();
+    const gesture = new Gesture<void>({ name: 'apply', commit });
+    expect(gesture.begin()).toBe(true);
+    expect(gesture.offer(undefined)).toBe(true);
+    expect(gesture.release()).toBe(true);
+    expect(commit).toHaveBeenCalledExactlyOnceWith(undefined);
+  });
+
   it('commits the armed target and ends', () => {
     const { g, commit } = make();
     g.begin();

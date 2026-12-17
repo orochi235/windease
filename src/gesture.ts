@@ -184,7 +184,8 @@ export class Gesture<T> {
           const allowed = !permits || permits(armed);
           if (this.current !== current) continue;
           if (!allowed) return;
-          const label = previous?.armed === armed ? previous.label : undo?.label(armed);
+          const label =
+            previous && Object.is(previous.armed, armed) ? previous.label : undo?.label(armed);
           if (this.current === current) return { current, armed, label };
         }
       };
@@ -244,7 +245,7 @@ export class Gesture<T> {
   }
 
   private end(how: GestureEnd, reason?: string): void {
-    const wasArmed = this.current.armed !== null || this.reportedArm !== null;
+    const wasArmed = this.reportedArm !== null;
     this.reportedArm = null;
     this.current = IDLE;
     this.ending = true;
