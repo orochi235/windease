@@ -66,6 +66,7 @@ interface FloatHost {
   registry: StrategyRegistry;
   viewport: () => Size | null;
   natural: () => ReadonlyMap<string, Size>;
+  includeChild?: ((child: Node) => boolean) | undefined;
   naturalChanged?: (key: string) => void;
 }
 
@@ -124,15 +125,24 @@ const lastFloat = new WeakMap<
   { isCurrent: () => boolean; strategy: AnyStrategy; viewport: Size | undefined }
 >();
 
+function floatDestinationHost(store: Store, parent: Node, strategy: AnyStrategy) {
+  const strategyId = parent.container?.strategyId;
+  if (strategyId === undefined) return undefined;
+  const hosts = floatHosts.get(store)?.get(parent.id);
+  let unmeasured: FloatHost | undefined;
+  for (const host of [...(hosts ?? [])].reverse()) {
+    if (host.registry.get(strategyId) !== strategy) continue;
+    if (host.viewport()) return host;
+    unmeasured ??= host;
+  }
+  return unmeasured;
+}
+
 function floatViewport(store: Store, parentId: NodeId, strategy: AnyStrategy): Size | undefined {
   const parent = store.getNodeTruth(parentId);
   if (!parent?.container) return undefined;
-  const hosts = floatHosts.get(store)?.get(parentId);
-  for (const host of [...(hosts ?? [])].reverse()) {
-    if (host.registry.get(parent.container.strategyId) !== strategy) continue;
-    const viewport = host.viewport();
-    if (viewport) return viewport;
-  }
+  const viewport = floatDestinationHost(store, parent, strategy)?.viewport();
+  if (viewport) return viewport;
   const saved = lastFloat.get(parent.lifecycle);
   if (saved?.strategy === strategy && saved.isCurrent()) return saved.viewport;
 }
@@ -289,6 +299,7 @@ export function floatNode(
   // The pane's own permissions, before its locks stop applying to the steps below.
   const projected = projectFloatDestination(
     store,
+    strategy,
     parentId,
     store.getChildrenTruth(parentId),
     input,
@@ -321,7 +332,7 @@ export function floatNode(
           id,
           parentId,
           input,
-          projectFloatDestination(store, parentId, residents, input),
+          projectFloatDestination(store, strategy, parentId, residents, input),
           sourceId,
         );
         store.assertPlacementPatch(id, patch, opts);
@@ -352,6 +363,7 @@ export function floatPlacementFor(
 ): { patch: Record<string, unknown>; state?: unknown } {
   const projected = projectFloatDestination(
     store,
+    strategy,
     parentId,
     store.getChildrenTruth(parentId),
     input,
@@ -361,13 +373,17 @@ export function floatPlacementFor(
 
 function projectFloatDestination(
   store: Store,
+  strategy: AnyStrategy,
   parentId: NodeId,
   children: readonly Node[],
   input: FloatInput,
 ): LayoutItem[] {
+  const parent = store.getNodeTruth(parentId);
+  const host = parent && floatDestinationHost(store, parent, strategy);
   const measured = (id: NodeId) =>
     input.naturalSizeOf?.(id) ?? naturalSizeFromHosts(store, parentId, id);
-  return projectFloatItems(store, children, measured, input.drag);
+  const residents = host?.includeChild ? children.filter(host.includeChild) : children;
+  return projectFloatItems(store, residents, measured, input.drag);
 }
 
 function evaluateFloatPlacement(

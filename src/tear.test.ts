@@ -201,6 +201,39 @@ describe('floatNode', () => {
     expect(s.getContainerState(ROOT)).toEqual({ 0: at, next: 2 });
   });
 
+  it('uses the mounted destination filter to identify residents for floating', () => {
+    const s = makeStore('custom');
+    const resident = id('resident');
+    const auxiliary = id('auxiliary');
+    for (const id of [resident, auxiliary]) {
+      s.registerNode(createNode({ id, parentId: ROOT }));
+      s.showNode(id);
+    }
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      initialState: (items) => items.map(({ id }) => id),
+      float: {
+        keys: ['residents', 'seed'],
+        place: ({ items, state }) => ({
+          placement: { residents: items?.map(({ id }) => id), seed: state },
+        }),
+      },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy]]), {
+      includeChild: ({ id }) => id !== auxiliary,
+    });
+    host.setViewport({ w: 600, h: 400 });
+    const a = id('a');
+    const input = { at: { x: 20, y: 30 } };
+    const expected = { residents: [STACK, resident], seed: [STACK, resident] };
+
+    expect(floatPlacementFor(s, strategy, a, ROOT, input).patch).toEqual(expected);
+    floatNode(s, strategy, a, ROOT, input);
+    expect(s.getPlacement(a)).toEqual(expected);
+    host.destroy();
+  });
+
   it('seeds from collapse extents just like the destination host', () => {
     const s = makeStore('custom', new Store({ collapsePolicy: () => ({ extent: 24 }) }));
     const empty = id('empty');
