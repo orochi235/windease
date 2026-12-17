@@ -330,6 +330,7 @@ export function dispatchAffordance(
     currentNode?.container?.strategyId === container.strategyId &&
     !Object.is(currentNode.container.config, container.config);
   const reduce = strategy.reduce?.bind(strategy);
+  let stateChanged = false;
   const prepareState = () => {
     if (!reduce || !isCurrent() || s.store.isLocked(s.parentId, 'arrange')) return;
     const read = () => s.store.getContainerState(s.parentId);
@@ -344,8 +345,10 @@ export function dispatchAffordance(
       const live = read();
       const before = live === undefined ? current : live;
       const final = live === start ? next : reduceWith(before);
-      if (final !== before && isCurrent())
+      if (final !== before && isCurrent()) {
         s.store.setContainerState(s.parentId, final, { force: true });
+        stateChanged = true;
+      }
     };
   };
   applyPlacements(
@@ -360,7 +363,7 @@ export function dispatchAffordance(
     held,
   );
   onDispatched?.(aff);
-  return configChanged;
+  return configChanged || stateChanged;
 }
 
 export function command(s: HostState, cmd: StrategyCommand): void {

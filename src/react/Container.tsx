@@ -30,7 +30,7 @@ import {
 
 export type { DropIntentContext } from './dnd/useDropIntentTarget.js';
 
-import { paintDepthsFor, paintRankOf, placedPaintDepths } from '../paint-rank.js';
+import { paintDepthsFor, paintRankOf, placedPaint } from '../paint-rank.js';
 import { contentRectMapper, type ElementInput } from '../view-dom.js';
 import { buryArmed, clickRaiseHandler } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
@@ -58,7 +58,7 @@ import {
 import { type Chrome, NodeRenderer, resolveChrome } from './NodeRenderer.js';
 import { ParentScope } from './ParentContext.js';
 import { Context, useStore } from './Provider.js';
-import { presetPlacedPaint } from './presets/shell/SplitPreview.js';
+import { presetAffordances, presetPlacedPaint } from './presets/shell/SplitPreview.js';
 import { ResizeGestureContext } from './resize-gesture.js';
 import {
   type ContainerLayout,
@@ -447,6 +447,8 @@ function StoreContainer({
   const frameRef = useRef<HTMLDivElement | null>(null);
   const store = useStore();
   const parent = useNode(parentId);
+  const containerCfg = (parent?.container?.config ?? {}) as { axis?: 'x' | 'y'; raise?: string };
+  const raises = readRaiseConfig(containerCfg) !== undefined;
   const hidden = parent?.lifecycle.state === 'hidden' || parent?.lifecycle.state === 'destroyed';
   const active = parent?.container !== undefined && !hidden;
   const children = useChildren(parentId);
@@ -509,13 +511,16 @@ function StoreContainer({
   const readRenderedBaseLayout = useCallback(() => {
     const base = readBaseLayout();
     if (!base) return undefined;
+    const paint =
+      (raises ? presetPlacedPaint(base.placements, children) : undefined) ??
+      placedPaint(base.placements);
     const placements = new Map<NodeId, PlacedRect>();
     for (const child of chromeChildren) {
       const rect = base.placements.get(child.id);
-      if (rect) placements.set(child.id, rect);
+      if (rect) placements.set(child.id, { ...rect, z: paint?.depths.get(child.id) ?? rect.z });
     }
     return { ...base, placements };
-  }, [chromeChildren, readBaseLayout]);
+  }, [chromeChildren, children, raises, readBaseLayout]);
 
   const isFlow = layout.mode === 'flow';
   const parentLayout = useLayoutContext();
@@ -535,9 +540,7 @@ function StoreContainer({
     return dragController.registerOrderControl(parentId, onChildOrderChange);
   }, [active, dragController, parentId, onChildOrderChange]);
 
-  const containerCfg = (parent?.container?.config ?? {}) as { axis?: 'x' | 'y'; raise?: string };
   const firstSeen = useRef(new Map<NodeId, number>());
-  const raises = readRaiseConfig(containerCfg) !== undefined;
   const dropCfg = readDropConfig(containerCfg);
   const reorderSource = useReorderSources(parentId);
   useDropIntentTarget(parentId, ref, {
@@ -765,8 +768,10 @@ function StoreContainer({
     layout.isPreview,
   );
   const shadeId = splitPreviewPane(layout.placements, dropPreview, layout.isPreview);
-  const paint = raises ? presetPlacedPaint(layout.placements, children) : undefined;
-  const paintDepth = paint?.depths ?? placedPaintDepths(layout.placements);
+  const paint =
+    (raises ? presetPlacedPaint(layout.placements, children) : undefined) ??
+    placedPaint(layout.placements);
+  const paintDepth = paint?.depths;
 
   return box(
     <>
@@ -860,14 +865,12 @@ function StoreContainer({
       })}
       <AffordanceLayer
         render={affordances}
-        affordances={
-          paint
-            ? layout.affordances.map((handle) => ({
-                ...handle,
-                rect: { ...handle.rect, z: paint.affordanceDepth(handle.rect.z) },
-              }))
-            : layout.affordances
-        }
+        affordances={presetAffordances(
+          layout.affordances,
+          renderedPlacements,
+          paint,
+          previewSourceId,
+        )}
         dispatch={layout.dispatchAffordance}
         store={store}
         parentId={parentId}
