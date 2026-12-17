@@ -278,3 +278,36 @@ it('asks collapse about the prospective inner split and matches the committed ch
   inside.destroy();
   h.destroy();
 });
+
+describe('ContainerHost collapse beside a split preview', () => {
+  it('asks the collapse policy about the tree it shows, not an outcome the split guard rejects', () => {
+    const G = asNodeId('g');
+    // Containers the policy saw empty.
+    const asked: string[] = [];
+    const store = new Store({
+      collapsePolicy: ({ id, getNode }) => {
+        if (getNode(id)?.container?.childOrder.length === 0) asked.push(id);
+        return undefined;
+      },
+    });
+    build('strip', store);
+    // `a` alone in `g`: the drop empties `g`, so only the outcome holds an empty container.
+    store.registerNode(createNode({ id: G, parentId: Z, container: { strategyId: 'strip' } }));
+    store.showNode(G);
+    store.moveNode(A, G);
+    const h = host(store);
+    const original = h.layout().placements;
+    previewOn(h, store, {
+      ...splitOntoB,
+      split: { ...splitOntoB.split!, config: { maxItems: 1 } },
+    });
+    expect(h.layout().isPreview).toBe(false);
+    expect(h.layout().placements).toEqual(original);
+    // Laying the outcome out is how the guard rejects it; a recheck of the
+    // collapse answers afterward reads only the tree the host shows.
+    asked.length = 0;
+    h.setDrag(null);
+    expect(asked).not.toContain(G);
+    h.destroy();
+  });
+});
