@@ -411,11 +411,17 @@ describe('Amiga screens pulled down', () => {
     const store = presetToStore(AMIGA_SCREENS);
     const toggleDepth = () =>
       dispatch(store, AMIGA_SCREENS, 'desktop:depth:amiga-term', { kind: 'click', payload: {} });
-    expect(orderOf(store, AMIGA_SCREENS).at(-1)).toBe('amiga-term');
+    const order = orderOf(store, AMIGA_SCREENS);
+    const term = () =>
+      layoutStore(store, 'amiga-display', AMIGA_SCREENS).placements.get('amiga-term');
+    const front = term();
+    expect(front?.z).toBe(3);
     toggleDepth();
-    expect(orderOf(store, AMIGA_SCREENS)[0]).toBe('amiga-term');
+    expect(term()).toEqual({ ...front, z: 1 });
+    expect(orderOf(store, AMIGA_SCREENS)).toEqual(order);
     toggleDepth();
-    expect(orderOf(store, AMIGA_SCREENS).at(-1)).toBe('amiga-term');
+    expect(term()).toEqual(front);
+    expect(orderOf(store, AMIGA_SCREENS)).toEqual(order);
   });
   const r = runPreset(AMIGA_SCREENS);
 
