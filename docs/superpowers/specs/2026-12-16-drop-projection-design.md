@@ -169,6 +169,11 @@ group. The 500-node `stackNodes` and `splitInto` with a prune came in at 94 and 
 keiei, the slowest node, because keiei was refusing jobs for memory pressure. Even if keiei is several times slower,
 the result stays under the 1 ms budget, so a trial runs on every plan change, as designed.
 
+**The preview, measured 2026-12-17, within its 2 ms budget:** on a 200-item grid, an insert's plan change (its trial
+and `previewLayout` over it) came in at 268 µs p95, and a sample that keeps the plan (the layout of the cached trial)
+at 210 µs, against 159 µs for the `getDropPreview` fast path this replaced (`src/container-host/preview.bench.ts`,
+3,000 interleaved samples per case, one core on teitou, node 26). So the hook was deleted.
+
 ## Build order
 
 Each step lands green on its own and deletes what it replaces.
