@@ -3,6 +3,7 @@ import { effectiveStack, noteHeadlessStrategy } from '../../focus/strategy-visib
 import { accessibleName, type NodeId, type Rect } from '../../index.js';
 import { stackStrategy } from '../../layout/stack.js';
 import { projectLayoutChildren } from '../../layout-node-adapter.js';
+import { publishedTree } from '../../layout-tree.js';
 import { strategyOptions } from '../../same-config.js';
 import { useChildren } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
@@ -88,7 +89,7 @@ export function useStack(containerId: NodeId): StackModel {
     const config = store.getNode(containerId)?.container?.config;
     const children = store.getChildren(containerId);
     const { items } = projectLayoutChildren(
-      store,
+      publishedTree(store),
       stack ? children.filter(stack.includes) : children,
     );
     const shown = stackStrategy.shownChildren?.({

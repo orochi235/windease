@@ -1,4 +1,5 @@
-import { getPublishedChildren, projectContainerChildren } from '../layout-node-adapter.js';
+import { projectContainerChildren } from '../layout-node-adapter.js';
+import { getPublishedChildren, publishedTree } from '../layout-tree.js';
 import type { LayoutStrategy, Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
@@ -133,7 +134,7 @@ function builtinResolve(
           : undefined;
       if (strategy?.navigate && parentId !== undefined) {
         const { items } = projectContainerChildren(
-          store,
+          publishedTree(store),
           parentId,
           host?.natural(),
           check.drag === undefined ? host?.drag() : (check.drag ?? undefined),

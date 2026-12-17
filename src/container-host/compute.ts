@@ -1,12 +1,12 @@
 import { splitDockingFrom } from '../dnd/DragEngine/tree.js';
 import { insertionDissolvesTarget, projectDeparture } from '../drop-departure.js';
 import {
-  getPublishedChildren,
   previewFilterChild,
   previewIncomingPin,
   projectContainerChildren,
   withPreviewNaturalSize,
 } from '../layout-node-adapter.js';
+import { publishedTree } from '../layout-tree.js';
 import type { Affordance, PlacedRect, StickyInset } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { dockedWrapperHints } from '../tear.js';
@@ -67,6 +67,7 @@ export function compute(s: HostState): ContainerLayout {
     };
   }
   const options = hostOptions(s, strategy, container.config);
+  const tree = publishedTree(s.store);
 
   const request = s.preview;
   const sourceId = request?.insertId as NodeId | undefined;
@@ -77,7 +78,7 @@ export function compute(s: HostState): ContainerLayout {
       (source.lifecycle.state === 'visible' &&
         (request.split ||
           !s.includeChild ||
-          s.includeChild(previewFilterChild(s.store, source, s.parentId, request)))))
+          s.includeChild(previewFilterChild(tree, source, s.parentId, request)))))
       ? request
       : undefined;
   const departure =
@@ -122,7 +123,7 @@ export function compute(s: HostState): ContainerLayout {
   let preview =
     projected &&
     withPreviewNaturalSize(
-      s.store,
+      tree,
       s.parentId,
       incoming ? { ...projected, insertItem: incoming } : projected,
       s.natural,
@@ -133,7 +134,7 @@ export function compute(s: HostState): ContainerLayout {
     preview = cellPreview;
   }
   const { items, hidden } = projectContainerChildren(
-    s.store,
+    tree,
     s.parentId,
     s.natural,
     s.drag ?? undefined,
@@ -161,13 +162,14 @@ export function compute(s: HostState): ContainerLayout {
     if (!preview.cell && insertIndex !== undefined && s.includeChild) {
       // Incoming seam indices count every visible child. The renderer's
       // fast preview receives only the items this host actually draws.
-      insertIndex = getPublishedChildren(s.store, s.parentId)
+      insertIndex = tree
+        .getChildren(s.parentId)
         .filter((child) => child.id !== preview.insertId && child.lifecycle.state === 'visible')
         .slice(0, insertIndex)
         .filter(s.includeChild).length;
     }
     const insertItem =
-      preview.insertItem && previewIncomingPin(s.store, s.parentId, preview, preview.insertItem);
+      preview.insertItem && previewIncomingPin(tree, s.parentId, preview, preview.insertItem);
     const fast = strategy.getDropPreview({
       items,
       ...(hidden.length ? { hidden } : {}),

@@ -6,6 +6,7 @@ import type { LayoutItem, NodeId } from '../../index.js';
 import { asNodeId, createNode, gridStrategy, gridTiling, Store } from '../../index.js';
 import { gridGeometry } from '../../layout/grid/geometry.js';
 import { projectContainerChildren } from '../../layout-node-adapter.js';
+import { publishedTree } from '../../layout-tree.js';
 import { layoutContentPointIn } from '../../view-dom.js';
 import {
   type ChromeMap,
@@ -330,7 +331,7 @@ export const PeriodicTable: Story = () => {
               if (colSelection === '' || rowSelection === '') return;
               const col = Number(colSelection);
               const row = Number(rowSelection);
-              const { items } = projectContainerChildren(store, TABLE);
+              const { items } = projectContainerChildren(publishedTree(store), TABLE);
               const { cells } = gridGeometry(items, TABLE_VIEWPORT, TABLE_CONFIG);
               const occupant = [...cells].find(
                 ([id, cell]) => id !== target && cell.col === col && cell.row === row,
@@ -427,7 +428,7 @@ export const PeriodicTable: Story = () => {
                     dropIntent: ({ point, sourceId }) => {
                       const zone = table.current?.querySelector('[data-node-container]');
                       if (!zone) return { kind: 'reject' };
-                      const { items } = projectContainerChildren(store, TABLE);
+                      const { items } = projectContainerChildren(publishedTree(store), TABLE);
                       const cell = gridStrategy.cellAt?.({
                         items,
                         container: TABLE_VIEWPORT,
@@ -693,7 +694,7 @@ function CompactToggle({ store }: { store: Store }) {
           const compact = e.currentTarget.checked ? 'up' : undefined;
           store.transact(() => {
             if (!compact) {
-              const { items } = projectContainerChildren(store, BOARD);
+              const { items } = projectContainerChildren(publishedTree(store), BOARD);
               const { unplaced } = gridGeometry(items, BOARD_VIEWPORT, BOARD_CONFIG);
               if (unplaced.length > 0) {
                 for (const [id, , , , cols, rows] of PANELS) {

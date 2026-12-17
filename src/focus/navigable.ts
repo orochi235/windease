@@ -1,5 +1,5 @@
 import { type CollapseDrag, resolveCollapse } from '../collapse.js';
-import { getPublishedChildren } from '../layout-node-adapter.js';
+import { getPublishedChildren } from '../layout-tree.js';
 import type { PlacedRect, Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';

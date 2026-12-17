@@ -1,5 +1,6 @@
 import type { CollapseDrag } from '../collapse.js';
 import { previewCollapseItems, projectContainerChildren } from '../layout-node-adapter.js';
+import { publishedTree } from '../layout-tree.js';
 import type { LayoutPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';
@@ -125,8 +126,9 @@ export function setDrag(s: HostState, drag: CollapseDrag | null): void {
 export function collapseKey(s: HostState): string {
   const { store, parentId, preview, includeChild, drag } = s;
   if (!store.collapsePolicy) return '';
+  const tree = publishedTree(store);
   const base = projectContainerChildren(
-    store,
+    tree,
     parentId,
     undefined,
     drag ?? undefined,
@@ -135,7 +137,7 @@ export function collapseKey(s: HostState): string {
   const proposed =
     preview &&
     previewCollapseItems(
-      store,
+      tree,
       parentId,
       preview,
       drag ?? undefined,

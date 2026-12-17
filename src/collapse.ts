@@ -88,18 +88,20 @@ const consulting = new WeakMap<Store, Set<NodeId>>();
  * that is empty; with no policy every container stays as it is.
  *
  * A policy that throws, or answers with an extent that is not a finite
- * non-negative number, is traced and read as `undefined`.
+ * non-negative number, is traced and read as `undefined`. Records are read
+ * through `read`, the published store by default.
  */
 export function resolveCollapse(
   input: CollapseQuery,
   departing?: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
+  read: (id: NodeId) => Node | undefined = (id) => input.store.getNode(id),
 ): CollapseAnswer | null {
   return resolveCollapseFor(
     input,
     projectCollapseNodes(
       input.store,
-      (id) => input.store.getNode(id),
+      read,
       departing,
       replacement,
       undefined,
@@ -113,18 +115,9 @@ export function resolveLiveCollapse(
   input: CollapseQuery,
   departing?: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
+  read: (id: NodeId) => Node | undefined = (id) => input.store.getNodeTruth(id),
 ): CollapseAnswer | null {
-  return resolveCollapseFor(
-    input,
-    projectCollapseNodes(
-      input.store,
-      (id) => input.store.getNodeTruth(id),
-      departing,
-      replacement,
-      undefined,
-      input.parentId === undefined ? undefined : input.id,
-    ),
-  );
+  return resolveCollapse(input, departing, replacement, read);
 }
 
 /** @internal Consult the collapse policy against a caller's projected records. */

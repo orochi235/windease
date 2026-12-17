@@ -4,11 +4,8 @@ import { withPlacement } from '../layout/placement-of.js';
 import type { StripConfig } from '../layout/strip/config.js';
 import { placedOf } from '../layout/strip/placed.js';
 import { unwarpedPlacement } from '../layout/warp.js';
-import {
-  childToLayoutItem,
-  nodeToLayoutItem,
-  projectLayoutChildren,
-} from '../layout-node-adapter.js';
+import { layoutItemIn, nodeToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
+import { publishedTree } from '../layout-tree.js';
 import type {
   Affordance,
   LayoutCell,
@@ -87,7 +84,13 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
   const byId = new Map(children.map((child) => [child.id, child]));
   const previous = previousOrder.flatMap((id) => byId.get(id) ?? []);
   const project = (order: typeof children) =>
-    projectLayoutChildren(store, order, s.natural, s.drag ?? undefined, resolveLiveCollapse);
+    projectLayoutChildren(
+      publishedTree(store),
+      order,
+      s.natural,
+      s.drag ?? undefined,
+      resolveLiveCollapse,
+    );
   const before = project(previous);
   const context = { container: viewport, options, ...(s.pointer ? { pointer: s.pointer } : {}) };
   const previousLayout = strategy.layout({
@@ -158,7 +161,7 @@ function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affo
   if (!strategy) return undefined;
   const isCurrent = captureHostStrategy(s, container, strategy);
   const { items, hidden } = projectLayoutChildren(
-    s.store,
+    publishedTree(s.store),
     renderedChildren(s),
     s.natural,
     s.drag ?? undefined,
@@ -188,7 +191,7 @@ function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affo
       row.splice(
         slot.before,
         0,
-        childToLayoutItem(s.store, victim, s.drag ?? undefined, s.natural),
+        layoutItemIn(publishedTree(s.store), victim, s.drag ?? undefined, s.natural),
       );
       const axis = cfg.axis ?? 'x';
       if (
@@ -287,7 +290,7 @@ export function dispatchAffordance(
     return false;
   }
   const { items, hidden } = projectLayoutChildren(
-    s.store,
+    publishedTree(s.store),
     renderedChildren(s),
     s.natural,
     s.drag ?? undefined,

@@ -1,11 +1,7 @@
-import { type CollapseDrag, resolveCollapse, resolveLiveCollapse } from '../collapse.js';
+import { type CollapseDrag, type resolveCollapse, resolveLiveCollapse } from '../collapse.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
-import {
-  childToLayoutItem,
-  getPublishedChildren,
-  guardChildFilter,
-  runStrategyWithOptions,
-} from '../layout-node-adapter.js';
+import { guardChildFilter, layoutItemIn, runStrategyWithOptions } from '../layout-node-adapter.js';
+import { publishedTree } from '../layout-tree.js';
 import type {
   LayoutItem,
   LayoutPreview,
@@ -140,14 +136,15 @@ export function republish(s: HostState): void {
 
 export function visibleItems(
   s: HostState,
-  children: readonly Node[] = getPublishedChildren(s.store, s.parentId),
-  collapse = resolveCollapse,
+  children?: readonly Node[],
+  collapse?: typeof resolveCollapse,
 ): LayoutItem[] {
-  return children
+  const tree = publishedTree(s.store);
+  return (children ?? tree.getChildren(s.parentId))
     .filter((child) => child.lifecycle.state === 'visible' && (s.includeChild?.(child) ?? true))
     .map((child) =>
-      childToLayoutItem(
-        s.store,
+      layoutItemIn(
+        tree,
         child,
         s.drag ?? undefined,
         s.natural,
@@ -205,8 +202,8 @@ export function previewDepartureAncestors(s: HostState): readonly Node[] {
 export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undefined {
   const node = s.store.getNodeTruth(id);
   if (!node || node.membership?.parentId === s.parentId) return undefined;
-  const item = childToLayoutItem(
-    s.store,
+  const item = layoutItemIn(
+    publishedTree(s.store),
     node,
     s.drag ?? undefined,
     s.natural,
@@ -228,7 +225,7 @@ export function runStrategy(
   preview?: LayoutPreview,
 ): LayoutResult<NodeId, unknown> {
   return runStrategyWithOptions(
-    s.store,
+    publishedTree(s.store),
     s.parentId,
     viewport,
     strategy,
