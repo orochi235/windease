@@ -796,7 +796,7 @@ export function useZoomedScrollFrame(
           gridRowEnd: style.gridRowEnd,
           gridColumnStart: style.gridColumnStart,
           gridColumnEnd: style.gridColumnEnd,
-          zIndex: style.zIndex,
+          zIndex: style.zIndex === 'auto' ? undefined : style.zIndex || undefined,
         }
       : {};
     setMeasured((previous) =>

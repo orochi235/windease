@@ -86,6 +86,7 @@ export function MeasuredContent({
       style={style}
       data-node-container={markContainer ? id : undefined}
       className={observe ? 'windease-measure' : undefined}
+      data-windease-measure-contents={observe ? undefined : ''}
     >
       {children}
     </div>
