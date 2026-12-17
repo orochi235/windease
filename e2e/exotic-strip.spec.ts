@@ -369,7 +369,7 @@ test.describe('firefox with 100 tabs', () => {
     const earlier = page.getByRole('tab', { name: 'Tab 14', exact: true });
     const later = page.getByRole('tab', { name: 'Tab 15', exact: true });
     const pin = await settledBox(pane(page, 'firefox-pinned'));
-    const before = await boxOf(earlier);
+    const before = await settledBox(earlier);
     await frame.evaluate((el, left) => {
       el.scrollLeft = left;
     }, before.x - pin.x);
