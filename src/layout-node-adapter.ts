@@ -7,7 +7,12 @@ import {
   insertionDissolvesTarget,
   projectDeparture,
 } from './drop-departure.js';
-import { noteHeadlessStrategy, usesStackStrategy } from './focus/strategy-visibility.js';
+import {
+  focusHost,
+  layoutStrategyFor,
+  noteHeadlessStrategy,
+  usesStackStrategy,
+} from './focus/strategy-visibility.js';
 import { placementOf } from './layout/placement-of.js';
 import { withPreviewItem } from './layout/preview-items.js';
 import { splitPreviewOptions, splitPreviewPlacements } from './layout/split-preview.js';
@@ -19,11 +24,13 @@ import type {
   LayoutResult,
   LayoutStrategy,
   Size,
+  StrategyRegistry,
 } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { placeRespectingPins, projectWrappedOrder } from './pinning.js';
 import { sameConfig, strategyOptions } from './same-config.js';
 import { replacementSizingHints } from './split-fit.js';
+import { coreOf } from './store/core.js';
 import { effectiveStackActive, stackFallback } from './store/fallback.js';
 import type { Store } from './store/index.js';
 import {
@@ -82,11 +89,14 @@ export function childToLayoutItem(
   collapse = resolveCollapse,
 ): LayoutItem {
   const item = nodeToLayoutItem(child);
+  const parent = parentId === undefined ? undefined : store.getNode(parentId);
+  const registry = parent && focusHost(store, parent.id)?.registry;
   if (
-    parentId !== undefined &&
-    isLayoutStrip(store.getNodeTruth(parentId)) &&
+    parent &&
     !item.lock?.resize &&
-    hasLockedStripDescendant(store, child)
+    coreOf(store).locksSuspended === 0 &&
+    isLayoutStrip(store, parent, registry) &&
+    hasLockedStripDescendant(store, child, registry)
   )
     item.lock = { ...item.lock, resize: true };
   const held = collapse(
@@ -107,19 +117,22 @@ export function childToLayoutItem(
   return item;
 }
 
-function isLayoutStrip(node: Node | undefined): boolean {
-  return node?.container?.strategyId === 'strip' && node.hints?.render !== 'flow';
+function isLayoutStrip(store: Store, node: Node, fallback?: StrategyRegistry): boolean {
+  const registry = focusHost(store, node.id)?.registry ?? fallback;
+  return (
+    node.hints?.render !== 'flow' && layoutStrategyFor(store, node, registry)?.name === 'strip'
+  );
 }
 
-function hasLockedStripDescendant(store: Store, root: Node): boolean {
+function hasLockedStripDescendant(store: Store, root: Node, registry?: StrategyRegistry): boolean {
   const pending = [root];
   while (pending.length) {
     const node = pending.pop()!;
     // Resizing a strip also changes the cross-axis extent of its children.
-    if (!isLayoutStrip(node)) continue;
-    for (const child of store.getChildrenTruth(node.id)) {
+    if (!isLayoutStrip(store, node, registry)) continue;
+    for (const child of getPublishedChildren(store, node.id)) {
       if (child.lifecycle.state !== 'visible') continue;
-      if (store.isLocked(child.id, 'resize')) return true;
+      if (child.lock?.resize) return true;
       pending.push(child);
     }
   }
@@ -128,14 +141,16 @@ function hasLockedStripDescendant(store: Store, root: Node): boolean {
 
 /** Whether a change below a pane can change the resize locks of an outer strip. */
 export function stripResizeDependency(store: Store, stripId: NodeId, descendant: NodeId): boolean {
-  if (!isLayoutStrip(store.getNodeTruth(stripId))) return false;
+  const strip = store.getNodeTruth(stripId);
+  const registry = focusHost(store, stripId)?.registry;
+  if (!strip || !isLayoutStrip(store, strip, registry)) return false;
   for (
     let parent = store.getParentTruth(descendant);
     parent;
     parent = store.getParentTruth(parent.id)
   ) {
     if (parent.id === stripId) return true;
-    if (!isLayoutStrip(parent)) return false;
+    if (!isLayoutStrip(store, parent, registry)) return false;
   }
   return false;
 }

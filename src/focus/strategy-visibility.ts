@@ -104,6 +104,18 @@ function knownStrategy(
   return noted?.isCurrent() ? noted.strategy : undefined;
 }
 
+/** Resolve the registered strategy through the mounted or headless host. */
+export function layoutStrategyFor(
+  store: Store,
+  node: Node,
+  registry = focusHost(store, node.id)?.registry,
+): AnyStrategy | undefined {
+  return (
+    knownStrategy(store, node, registry) ??
+    (node.container && fallbackStrategies.get(node.container.strategyId))
+  );
+}
+
 export function effectiveStack(store: Store, node: Node, config = node.container?.config) {
   const selection = wrappedSelectionConfig(store, node, config);
   return selection?.stack ? selection : undefined;
@@ -119,8 +131,7 @@ export function wrappedSelectionConfig(store: Store, node: Node, config = node.c
   const container = node.container;
   if (!container) return undefined;
   const host = focusHost(store, node.id);
-  let strategy: object | undefined =
-    knownStrategy(store, node, host?.registry) ?? fallbackStrategies.get(container.strategyId);
+  let strategy: object | undefined = layoutStrategyFor(store, node);
   let options = strategyOptions(config);
   const outerOptions: Record<string, unknown>[] = [];
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
