@@ -212,6 +212,7 @@ export function ZoneShell(props: ZoneShellProps) {
         acceptsDrops={props.acceptsDrops}
         drop={dropBag(props, placesChildren ? layout : undefined, readDrawnLayout)}
         measure={props.measure}
+        geometryOwner={geometryOwner}
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
         frame={{

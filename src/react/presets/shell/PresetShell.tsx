@@ -71,6 +71,7 @@ export function PresetShell({
   provide,
   frame,
   flowView,
+  geometryOwner,
 }: PresetShellProps) {
   // We need a single ref on the wrapper div that serves both layout
   // measurement (innerRef, when provided) and drop-target registration.
@@ -132,6 +133,7 @@ export function PresetShell({
     ownContainer !== undefined && !drop?.hostsLayout,
     flowView,
     parentLayout.mode === 'placed',
+    geometryOwner,
   );
 
   // Same roving tab stop `<Container>` gives the children it renders: without
@@ -373,6 +375,7 @@ export function PresetShell({
             <MeasuredContent
               id={id}
               widthByContent={measure.widthByContent}
+              heightByContent={measure.heightByContent}
               observe={measure.observe}
               includeChrome
               inheritLayout={isFlowContainer}

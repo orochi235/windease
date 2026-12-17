@@ -15,6 +15,7 @@ import type { GeometrySource } from '../index.js';
 import { asNodeId, createNode, type NodeId, type Rect, Store, stripStrategy } from '../index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { Container } from './Container.js';
+import { useFlowGeometry } from './focus/useFlowGeometry.js';
 import {
   GeometryOwnership,
   GeometryProvider,
@@ -1095,7 +1096,7 @@ it('publishes the on-screen source pane during a throttled cross-container move'
   expect(geometry!.rectOf(pane)).toEqual(destination);
 });
 
-it('measures the slot in a descendant shadow scroller and tracks its private scroll events', async () => {
+it.each([false, true])('tracks a descendant shadow scroller added after mount=%s', async (late) => {
   const root = asNodeId('root');
   const pane = asNodeId('root-a');
   const store = makeStore([root]);
@@ -1105,13 +1106,14 @@ it('measures the slot in a descendant shadow scroller and tracks its private scr
   const scroll = shadow.appendChild(document.createElement('div'));
   const place = { x: 0, y: 120, z: 0, w: 50, h: 50 };
   let geometry!: GeometrySource;
-  render(
+  const { getByTestId } = render(
     <Provider store={store}>
       <GeometryProvider>
         <PublishFixture id={root} child={pane} place={place}>
           <div
+            data-testid="shadow-mount"
             ref={(el) => {
-              el?.append(host);
+              if (!late) el?.append(host);
             }}
           >
             {createPortal(<div data-placement-box={pane} />, scroll)}
@@ -1126,6 +1128,12 @@ it('measures the slot in a descendant shadow scroller and tracks its private scr
     </Provider>,
   );
   expect(geometry.rectOf(pane)?.y).toBe(170);
+  if (late) {
+    await act(async () => {
+      getByTestId('shadow-mount').append(host);
+    });
+    await inFrame(() => {});
+  }
   scroll.scrollTop = 40;
   await inFrame(() => scroll.dispatchEvent(new Event('scroll')));
   expect(geometry.rectOf(pane)?.y).toBe(130);
@@ -1166,34 +1174,161 @@ it('refreshes a separate member when its DOM scroller is outside the store root 
   expect(geometry.rectOf(pane)?.y).toBe(185);
 });
 
-it('keeps a display-none duplicate from replacing visible geometry', () => {
+it.each([{ display: 'none' }, { visibility: 'hidden' }] as const)(
+  'keeps a concealed duplicate (%j) from replacing visible geometry',
+  (style) => {
+    const root = asNodeId('root');
+    const pane = asNodeId('root-a');
+    const store = makeStore([root]);
+    stubRects({
+      root: [
+        { x: 80, y: 20, w: 100, h: 100 },
+        { x: 300, y: 40, w: 100, h: 100 },
+      ],
+    });
+    const place = { x: 5, y: 10, z: 0, w: 50, h: 50 };
+    let geometry!: GeometrySource;
+    render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <PublishFixture id={root} child={pane} place={place} />
+          <PublishFixture id={root} child={pane} style={style} unplaced={[pane]} />
+          <Probe
+            onSource={(source) => {
+              geometry = source;
+            }}
+          />
+        </GeometryProvider>
+      </Provider>,
+    );
+    expect(geometry.rectOf(root)?.x).toBe(80);
+    expect(geometry.rectOf(pane)?.x).toBe(85);
+    expect(geometry.isPlaced?.(pane)).toBe(true);
+  },
+);
+
+it('withdraws a hidden publisher’s owned exclusion without unregistering the store root', () => {
   const root = asNodeId('root');
   const pane = asNodeId('root-a');
   const store = makeStore([root]);
-  stubRects({
-    root: [
-      { x: 80, y: 20, w: 100, h: 100 },
-      { x: 0, y: 0, w: 0, h: 0 },
-    ],
-  });
-  const place = { x: 5, y: 10, z: 0, w: 50, h: 50 };
-  let geometry!: GeometrySource;
-  render(
+  let source!: GeometrySource;
+  const tree = (state: 'shown' | 'concealed' | 'unmounted') => (
     <Provider store={store}>
       <GeometryProvider>
-        <PublishFixture id={root} child={pane} place={place} />
-        <PublishFixture id={root} child={pane} style={{ display: 'none' }} unplaced={[pane]} />
+        {state !== 'unmounted' && (
+          <PublishFixture
+            id={root}
+            child={pane}
+            unplaced={[pane]}
+            style={state === 'concealed' ? { display: 'none' } : {}}
+          />
+        )}
         <Probe
-          onSource={(source) => {
-            geometry = source;
+          onSource={(next) => {
+            source = next;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>
+  );
+  const { rerender } = render(tree('shown'));
+  expect(source.isPlaced?.(pane)).toBe(false);
+  rerender(tree('concealed'));
+  expect(source.isPlaced?.(pane)).toBeUndefined();
+  rerender(tree('unmounted'));
+  expect(source.isPlaced?.(pane)).toBeUndefined();
+});
+
+it('keeps member placement and exclusions with one visible publisher', async () => {
+  const root = asNodeId('root');
+  const group = asNodeId('root-a');
+  const leaf = asNodeId('leaf');
+  const store = makeStore([root]);
+  store.ensureContainer(group, 'strip', {});
+  store.registerNode(createNode({ id: leaf, parentId: group }));
+  store.showNode(leaf);
+  const place = { x: 5, y: 5, z: 0, w: 50, h: 50 };
+  let source!: GeometrySource;
+  const tree = (duplicate: CSSProperties | undefined) => (
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={group} place={place}>
+          <PublishFixture id={group} child={leaf} place={place} />
+          {duplicate && (
+            <PublishFixture id={group} child={leaf} unplaced={[leaf]} style={duplicate} />
+          )}
+        </PublishFixture>
+        <Probe
+          onSource={(next) => {
+            source = next;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>
+  );
+  const { rerender } = render(tree({ display: 'none' }));
+  expect(source.isPlaced?.(leaf)).toBe(true);
+  await act(async () => {
+    rerender(tree({}));
+  });
+  expect(source.rectOf(leaf)).toBeNull();
+  expect(source.isPlaced?.(leaf)).toBe(false);
+  await act(async () => {
+    rerender(tree(undefined));
+  });
+  expect(source.isPlaced?.(leaf)).toBe(true);
+});
+
+it('keeps a duplicate flow renderer’s scroll from overwriting the active descendant rect', () => {
+  const root = asNodeId('root');
+  const member = asNodeId('root-a');
+  const leaf = asNodeId('leaf');
+  const store = makeStore([root]);
+  store.ensureContainer(member, 'flow', {});
+  store.registerNode(createNode({ id: leaf, parentId: member }));
+  store.showNode(leaf);
+  const place = { x: 0, y: 0, z: 0, w: 100, h: 100 };
+  stubRects({
+    root: [
+      { x: 0, y: 0, w: 100, h: 100 },
+      { x: 400, y: 0, w: 100, h: 100 },
+    ],
+  });
+  function FlowView({ x }: { x: number }) {
+    const element = useRef<HTMLDivElement>(null);
+    useFlowGeometry(member, element, true);
+    return (
+      <div ref={element} data-node-container={member} data-testid={String(x)}>
+        <div
+          data-node={leaf}
+          ref={(el) => {
+            if (el) el.getBoundingClientRect = () => new DOMRect(x, 0, 30, 30);
+          }}
+        />
+      </div>
+    );
+  }
+  let source!: GeometrySource;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={member} place={place}>
+          <FlowView x={10} />
+        </PublishFixture>
+        <PublishFixture id={root} child={member} place={place}>
+          <FlowView x={410} />
+        </PublishFixture>
+        <Probe
+          onSource={(next) => {
+            source = next;
           }}
         />
       </GeometryProvider>
     </Provider>,
   );
-  expect(geometry.rectOf(root)?.x).toBe(80);
-  expect(geometry.rectOf(pane)?.x).toBe(85);
-  expect(geometry.isPlaced?.(pane)).toBe(true);
+  expect(source.rectOf(leaf)?.x).toBe(410);
+  fireEvent.scroll(getByTestId('10'));
+  expect(source.rectOf(leaf)?.x).toBe(410);
 });
 
 it('leaves nested geometry and eligibility with the root that owns their view', async () => {
