@@ -53,25 +53,6 @@ export function orderIndexOfVisibleSeam(
   return Math.min(at, order.length);
 }
 
-/** The published seam an insertion at a truth order index occupies. */
-export function seamOfOrderIndex(
-  store: Store,
-  parentId: NodeId,
-  sourceId: NodeId,
-  index: number,
-  order = store.getNodeTruth(parentId)?.container?.childOrder ?? [],
-): number {
-  const visible = new Set(publishedVisibleOrder(store, parentId, sourceId));
-  let seam = 0;
-  let others = 0;
-  for (const id of order) {
-    if (id === sourceId) continue;
-    if (others++ >= index) break;
-    if (visible.has(id)) seam++;
-  }
-  return seam;
-}
-
 /**
  * A seam counted among `drawn` — the children a host actually drew, in order,
  * with the dragged node left out — as a seam among `parentId`'s visible

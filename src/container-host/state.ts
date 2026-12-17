@@ -1,6 +1,11 @@
-import { type CollapseDrag, type resolveCollapse, resolveLiveCollapse } from '../collapse.js';
+import { type CollapseDrag, resolveLiveCollapse } from '../collapse.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
-import { guardChildFilter, layoutItemFor, runStrategyWithOptions } from '../layout-node-adapter.js';
+import {
+  type CollapseOf,
+  guardChildFilter,
+  layoutItemFor,
+  runStrategyWithOptions,
+} from '../layout-node-adapter.js';
 import { type PreviewOutcome, publishedTree } from '../layout-tree.js';
 import type {
   LayoutItem,
@@ -134,22 +139,13 @@ export function republish(s: HostState): void {
 export function visibleItems(
   s: HostState,
   children?: readonly Node[],
-  collapse?: typeof resolveCollapse,
+  collapse?: CollapseOf,
 ): LayoutItem[] {
   const tree = publishedTree(s.store);
   return (children ?? tree.getChildren(s.parentId))
     .filter((child) => tree.stateOf(child) === 'visible' && (s.includeChild?.(child) ?? true))
     .map((child) =>
-      layoutItemFor(
-        tree,
-        child,
-        s.drag ?? undefined,
-        s.natural,
-        undefined,
-        undefined,
-        undefined,
-        collapse,
-      ),
+      layoutItemFor(tree, child, s.drag ?? undefined, s.natural, undefined, collapse),
     );
 }
 
@@ -230,9 +226,7 @@ export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undef
     node,
     s.drag ?? undefined,
     s.natural,
-    undefined,
     s.parentId,
-    undefined,
     resolveLiveCollapse,
   );
   if (item.placement) delete item.placement.cell;

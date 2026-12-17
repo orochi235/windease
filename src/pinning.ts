@@ -1,5 +1,5 @@
 import { InvariantViolationError } from './errors.js';
-import { asNodeId, type NodeId } from './node.js';
+import type { NodeId } from './node.js';
 
 /** Reports a child's held index, or `null` when it isn't pinned. */
 export type PinnedIndexOf = (id: NodeId) => number | null;
@@ -151,45 +151,4 @@ export function placeReplacementInSlot(
   }
   pinned.set(replacement, slot);
   return placeRunRespectingPins(order, [], 0, (id) => pinned.get(id) ?? null);
-}
-
-/** Project the two removals and final slot restoration of a new wrapper.
- * The returned order identifies the wrapper by its original target's ID. */
-export function projectWrappedOrder(
-  original: readonly NodeId[],
-  onto: NodeId,
-  departing: ReadonlySet<NodeId>,
-  departureFirst: boolean,
-  pinnedIndexOf: PinnedIndexOf,
-): NodeId[] {
-  const wrapperPin = pinnedIndexOf(onto);
-  const orderAt = original.indexOf(onto);
-  const reserved = new Set([...original, ...departing]);
-  let wrapper = asNodeId(`${onto}:wrap`);
-  while (reserved.has(wrapper)) wrapper = asNodeId(`${wrapper}:`);
-  const pins = new Map<NodeId, number>();
-  for (const id of original) {
-    const pin = pinnedIndexOf(id);
-    if (pin !== null) pins.set(id, pin);
-  }
-  const pinOf = (id: NodeId) => pins.get(id) ?? null;
-  let order = [...original, wrapper];
-  if (wrapperPin === null) order = placeRespectingPins(order, wrapper, orderAt, pinOf);
-  const remove = (removed: ReadonlySet<NodeId>) => {
-    const remaining = order.filter((id) => !removed.has(id));
-    if (remaining.length === order.length) return;
-    order = preservePinsAfterRemoval(remaining, pinOf);
-    for (const [index, id] of order.entries()) {
-      if (pins.has(id)) pins.set(id, index);
-    }
-  };
-  if (departureFirst) {
-    remove(departing);
-    remove(new Set([onto]));
-  } else {
-    remove(new Set([onto]));
-    remove(departing);
-  }
-  order = placeReplacementInSlot(order, wrapper, original.slice(0, orderAt), wrapperPin, pinOf);
-  return order.map((id) => (id === wrapper ? onto : id));
 }

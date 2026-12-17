@@ -1,4 +1,4 @@
-import { type CollapseDrag, resolveCollapse } from './collapse.js';
+import { type CollapseAnswer, type CollapseDrag, resolveCollapse } from './collapse.js';
 import type { DepartureReplacement } from './drop-departure.js';
 import { focusHost, layoutStrategyFor, noteHeadlessStrategy } from './focus/strategy-visibility.js';
 import { placementOf } from './layout/placement-of.js';
@@ -69,17 +69,14 @@ export function childToLayoutItem(
   replacement?: DepartureReplacement,
   collapse?: typeof resolveCollapse,
 ): LayoutItem {
-  return layoutItemFor(
-    publishedTree(store),
-    child,
-    drag,
-    natural,
-    departing,
-    parentId,
-    replacement,
-    collapse,
+  const tree = publishedTree(store);
+  return layoutItemFor(tree, child, drag, natural, parentId, (input) =>
+    (collapse ?? ((q, d, r) => resolveCollapse(q, d, r, tree)))(input, departing, replacement),
   );
 }
+
+/** @internal How a child's collapse is answered, given only the query. */
+export type CollapseOf = (input: Parameters<typeof resolveCollapse>[0]) => CollapseAnswer | null;
 
 /**
  * @internal `childToLayoutItem` over a {@link LayoutTree}. `collapse` defaults
@@ -90,11 +87,8 @@ export function layoutItemFor(
   child: Node,
   drag?: CollapseDrag,
   natural?: ReadonlyMap<string, Size>,
-  departing?: ReadonlySet<NodeId>,
   parentId = child.membership?.parentId,
-  replacement?: DepartureReplacement,
-  collapse: typeof resolveCollapse = (input, departing, replacement) =>
-    resolveCollapse(input, departing, replacement, tree),
+  collapse: CollapseOf = (input) => resolveCollapse(input, undefined, undefined, tree),
 ): LayoutItem {
   const item = nodeToLayoutItem(child);
   const parent = parentId === undefined ? undefined : tree.getNode(parentId);
@@ -107,16 +101,12 @@ export function layoutItemFor(
     hasLockedStripDescendant(tree, child, registry)
   )
     item.lock = { ...item.lock, resize: true };
-  const held = collapse(
-    {
-      store: tree.store,
-      id: child.id,
-      ...(parentId !== undefined ? { parentId } : {}),
-      ...(drag ? { drag } : {}),
-    },
-    departing,
-    replacement,
-  );
+  const held = collapse({
+    store: tree.store,
+    id: child.id,
+    ...(parentId !== undefined ? { parentId } : {}),
+    ...(drag ? { drag } : {}),
+  });
   if (held) item.collapse = held;
   if (item.hints?.sizing) {
     const measured = measuredPreviewSize(tree, child, parentId, natural);
@@ -253,7 +243,7 @@ export function projectLayoutChildren(
   children: readonly Node[],
   natural?: ReadonlyMap<string, Size>,
   drag?: CollapseDrag,
-  collapse?: typeof resolveCollapse,
+  collapse?: CollapseOf,
 ): { items: LayoutItem[]; hidden: HiddenItem[] } {
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
@@ -264,9 +254,7 @@ export function projectLayoutChildren(
       hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
     }
     if (state !== 'visible') continue;
-    items.push(
-      layoutItemFor(tree, child, drag, natural, undefined, undefined, undefined, collapse),
-    );
+    items.push(layoutItemFor(tree, child, drag, natural, undefined, collapse));
   }
   return { items, hidden };
 }

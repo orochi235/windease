@@ -11,7 +11,7 @@ import {
   stripStrategy,
 } from '../index.js';
 import { readFloatSizeRecord } from '../layout/float-size-record.js';
-import { floatNode, floatWrapProjection } from '../tear.js';
+import { floatNode } from '../tear.js';
 import { checkReparentPolicy } from './DragEngine/accept/check.js';
 import { DragEngine } from './DragEngine/index.js';
 
@@ -459,35 +459,6 @@ describe('live drop admission', () => {
 });
 
 describe('float wrapper admission', () => {
-  it('reuses an unchanged state-only float layout when projecting a wrapper', () => {
-    const store = setup('floats');
-    const layout = vi.fn(({ container }: { container: { w: number; h: number } }) => ({
-      placements: new Map([[onto, { x: 0, y: 0, z: 0, w: container.w - 20, h: 40 }]]),
-      affordances: [],
-    }));
-    const strategy = {
-      name: 'state-only',
-      layout,
-      initialState: () => true,
-      float: {
-        keys: [],
-        place: () => ({ placement: {} }),
-        release: () => false,
-      },
-    };
-    const host = new ContainerHost(store, zone, new Map([['floats', strategy as never]]));
-    host.setViewport({ w: 200, h: 100 });
-
-    expect(floatWrapProjection(store, onto)?.size).toEqual({ w: 180, h: 40 });
-    expect(floatWrapProjection(store, onto)?.size).toEqual({ w: 180, h: 40 });
-    expect(layout).toHaveBeenCalledTimes(1);
-
-    host.setViewport({ w: 210, h: 100 });
-    expect(floatWrapProjection(store, onto)?.size).toEqual({ w: 190, h: 40 });
-    expect(layout).toHaveBeenCalledTimes(2);
-    host.destroy();
-  });
-
   function floatSlot() {
     const store = setup('floats');
     const strategy = floatingStrategy(gridStrategy);

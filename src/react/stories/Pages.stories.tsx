@@ -2,7 +2,6 @@ export default { title: 'Pages' };
 
 import type { Story } from '@ladle/react';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { seamOfOrderIndex } from '../../dnd/seamIndex.js';
 import {
   asNodeId,
   createNode,
@@ -268,10 +267,13 @@ function beforeTileUnder(
     }
   }
   if (rects.length === 0) {
-    const index = store.getNodeTruth(TILES)?.container?.childOrder.indexOf(sourceId) ?? -1;
+    // Nothing drawn to drop beside: the tile keeps its own seam among the visible tiles.
+    const order = store.getNode(TILES)?.container?.childOrder ?? [];
+    const index = order.indexOf(sourceId);
+    const visible = (id: NodeId) => store.getNode(id)?.lifecycle.state === 'visible';
     return index < 0
       ? { kind: 'reject' }
-      : { kind: 'insert', index: seamOfOrderIndex(store, TILES, sourceId, index) };
+      : { kind: 'insert', index: order.slice(0, index).filter(visible).length };
   }
   const seam = rects.filter(
     ({ rect: r }) => r.y + r.h <= point.y || (r.y <= point.y && r.x + r.w <= point.x),
