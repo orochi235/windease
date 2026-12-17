@@ -308,6 +308,7 @@ describe('<Workspace>', () => {
     );
     const { container, rerender } = render(view(first));
     const held = move;
+    const heldStart = start;
     const resize = () => container.querySelector('[data-workspace-dragging]');
     const armed = () => container.querySelector('[data-workspace-root="side"][data-bury-armed]');
     act(start);
@@ -315,6 +316,7 @@ describe('<Workspace>', () => {
     expect(armed()).not.toBeNull();
     rerender(view(second));
     act(held);
+    act(heldStart);
     expect(resize()).toBeNull();
     expect(armed()).toBeNull();
     expect(second.getNodeTruth(SIDE)?.hints?.size).toBeUndefined();
