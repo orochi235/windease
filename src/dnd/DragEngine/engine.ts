@@ -8,6 +8,7 @@ import { trace } from '../../trace.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
 import { forgetTargetRejections } from '../reject-trace.js';
 import { checkAccept } from './accept/check.js';
+import { DropTrials } from './accept/outcomes.js';
 import { AcceptVerdicts } from './accept/verdicts.js';
 import { commitDrop, createIdMaker, type GroupMakers } from './commit/drop.js';
 import { tearSizeReader } from './commit/tear.js';
@@ -49,6 +50,7 @@ export class DragEngine {
   private readonly samples: SampleQueue;
   private readonly world: DropWorld;
   private readonly makers: GroupMakers;
+  private readonly trials: DropTrials;
   private readonly verdicts = new AcceptVerdicts(
     () => coreOf(this.store).transaction !== null,
     (id) => {
@@ -69,6 +71,7 @@ export class DragEngine {
     private readonly store: Store,
     options: DragEngineOptions = {},
   ) {
+    this.trials = new DropTrials(store);
     this.samples = new SampleQueue(options.schedule ?? immediate, (p) => {
       const gesture = this.gesture;
       const before = this.emission;
@@ -91,6 +94,7 @@ export class DragEngine {
     const readSplitConfig = () => this.makers.splitConfig;
     this.world = {
       rejectTraces: new Set(),
+      trials: this.trials,
       store,
       getStrategy: options.getStrategy,
       naturalSizeOf: options.naturalSizeOf,
@@ -370,7 +374,9 @@ export class DragEngine {
   /** Sample again where the cursor last was, unless a newer point is queued.
    *  Deferred like any sample, so a target that unregisters and re-registers
    *  in one render is back before it runs. */
+  /** Registrations answer for the policies a trial asked, so a change to one voids the trials. */
   private resample(): void {
+    this.trials.clear();
     if (this.active && this.lastSample) this.samples.pushUnlessQueued(this.lastSample);
   }
 
@@ -593,6 +599,7 @@ export class DragEngine {
   private clear(): void {
     this.samples.clear();
     this.verdicts.clear();
+    this.trials.clear();
     this.world.rejectTraces.clear();
     this.wrapperIds.clear();
     this.refreshGeometry = false;

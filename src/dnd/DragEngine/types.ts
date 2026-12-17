@@ -6,6 +6,7 @@ import type { AxisScale } from '../../view.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
 import type { DropIntent } from '../dropIntent.js';
 import type { EdgeScrollOptions } from '../edgeScroll.js';
+import type { DropTrials } from './accept/outcomes.js';
 
 /** Looks up a strategy by id. The engine uses it to consult
  *  `strategy.canAccept` on the prospective post-drop child list. */
@@ -206,4 +207,6 @@ export interface DropWorld {
   /** Reserve the wrapper id for a floating slot policy and reuse it at commit. */
   readonly readWrapperId?: (kind: 'stack' | 'split') => NodeId;
   readonly topmost?: DragEngineOptions['topmost'];
+  /** Trials of this drag's plans, so preview and accept read one. */
+  readonly trials?: DropTrials;
 }

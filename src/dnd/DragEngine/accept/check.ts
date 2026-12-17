@@ -52,18 +52,22 @@ export function checkAccept(
   if (!plan) return false;
   // A host's policy or strategy that throws is a fault to report, not a refusal.
   let hostError: { readonly error: unknown } | undefined;
-  const outcome = runTrial(world.store, () =>
-    applyDrop(applyWorldOf(world), plan, {
-      admits: () => {
-        try {
-          return admitsOutcome(world, draggingId, drop, site);
-        } catch (error) {
-          hostError = { error };
-          throw error;
-        }
-      },
-    }),
-  );
+  const run = () =>
+    runTrial(world.store, () =>
+      applyDrop(applyWorldOf(world), plan, {
+        admits: () => {
+          try {
+            return admitsOutcome(world, draggingId, drop, site);
+          } catch (error) {
+            hostError = { error };
+            throw error;
+          }
+        },
+      }),
+    );
+  const outcome = (
+    world.trials?.trialOf(plan, `${drop.targetId}|${drop.asked}`, run) ?? { outcome: run() }
+  ).outcome;
   if (hostError) throw hostError.error;
   if (!outcome.ok) {
     traceReject(world.rejectTraces, site.targetId, String(outcome.refusal));
