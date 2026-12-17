@@ -42,12 +42,13 @@ function twoZoneStore(): Store {
   return s;
 }
 
-function twoZoneTree(store: Store) {
+function twoZoneTree(store: Store, extra?: ReactNode) {
   return (
     <Context.Provider value={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
         <GeometryProvider>
           <FocusProvider>
+            {extra}
             <Container
               parentId={asNodeId('z1')}
               chrome={() => null}
@@ -300,14 +301,22 @@ it('moves the keyboard entry when a measured flow pane shrinks to zero', async (
   const store = twoZoneStore();
   store.setHints(asNodeId('z1'), { render: 'flow' });
   store.focusNode(asNodeId('a'));
-  const { container } = render(twoZoneTree(store));
+  let registry!: NonNullable<ReturnType<typeof useGeometryRegistry>>;
+  function Capture() {
+    registry = useGeometryRegistry()!;
+    return null;
+  }
+  const { container } = render(twoZoneTree(store, <Capture />));
   const a = container.querySelector<HTMLElement>('[data-node="a"]')!;
   const b = container.querySelector<HTMLElement>('[data-node="b"]')!;
   expect(a.tabIndex).toBe(0);
+  expect(registry.rects.get('b')).toMatchObject({ w: 200, h: 100 });
   const box = new DOMRect(0, 0, 0, 100);
   vi.spyOn(a, 'getBoundingClientRect').mockReturnValue(box);
   vi.spyOn(a, 'getClientRects').mockReturnValue([box] as unknown as DOMRectList);
   fireEvent(window, new Event('resize'));
+  expect(registry.rects.has('a')).toBe(false);
+  expect(registry.rects.get('b')).toMatchObject({ w: 200, h: 100 });
   await waitFor(() => expect(b.tabIndex).toBe(0));
   expect(a.tabIndex).toBe(-1);
 });
