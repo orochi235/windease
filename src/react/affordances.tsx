@@ -339,10 +339,15 @@ export function AffordanceLayer({
           if (
             event.kind === 'click' &&
             aff.kind === 'click' &&
+            aff.childId !== undefined &&
             event.affordanceId === aff.id &&
             !unscopedAffordanceId(aff.id).startsWith(DESKTOP_DEPTH_PREFIX)
           ) {
-            raiseOnPress(store, aff, parentId);
+            const [written, held, permits, onDispatched] = rest;
+            return dispatch(event, written, held, permits, (live) => {
+              if (live.kind === 'click') raiseOnPress(store, live, parentId);
+              onDispatched?.(live);
+            });
           }
           if (event.kind !== 'drag' || !event.payload.point || (offsetX === 0 && offsetY === 0)) {
             return dispatch(event, ...rest);

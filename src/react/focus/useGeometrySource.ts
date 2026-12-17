@@ -11,6 +11,7 @@ import { Context as StoreContext } from '../Provider.js';
 export interface GeometryRegistry {
   rects: Map<string, PlacedRect>;
   unplaced: Map<NodeId, readonly NodeId[]>;
+  owners: Map<NodeId, GeometryOwner>;
   /** Publish accumulated writes. No-op when nothing actually moved. */
   commit(): void;
   subscribe(fn: () => void): () => void;
@@ -23,7 +24,7 @@ export interface GeometryRegistry {
 const GeometryContext = createContext<((store: Store | null) => GeometryRegistry) | null>(null);
 export const GeometryConcealed = createContext(false);
 
-/** Descendants publish only while their rendered root owns the origin. */
+/** Descendants publish only while their rendered container owns its geometry. */
 export interface GeometryOwner {
   owns(): boolean;
 }
@@ -67,6 +68,7 @@ function createRegistry(): GeometryRegistry {
   return {
     rects,
     unplaced,
+    owners: new Map(),
     commit() {
       const next = JSON.stringify([
         [...rects]
