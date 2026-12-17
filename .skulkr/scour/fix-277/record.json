@@ -1,0 +1,363 @@
+{
+ "run": 277,
+ "areas": [
+  {
+   "area": "react.dnd_2",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 15,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a61ae1ede1a9296936c4c86dc997f1308ebc2e26",
+     "defects": [
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D100",
+       "recurrent": true,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D113",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D114",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D102",
+       "recurrent": true,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": true,
+       "files": [
+        "src/react/dnd/useDropTarget.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropTarget.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropTarget.ts"
+       ]
+      },
+      {
+       "id": "D112",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useStack.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useStack.ts"
+       ]
+      },
+      {
+       "id": "D104",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useStack.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] (scour): fixed 5b0fb57beb (guided)",
+       "sha": "5b0fb57beb"
+      },
+      {
+       "id": "D100",
+       "verdict": "fixed",
+       "line": "[D100] (scour): fixed 5b0fb57beb (guided)",
+       "sha": "5b0fb57beb"
+      },
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] (scour): fixed 5b0fb57beb (guided)",
+       "sha": "5b0fb57beb"
+      },
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] (scour): fixed 5b0fb57beb (guided)",
+       "sha": "5b0fb57beb"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] (scour): fixed 5b0fb57beb (guided)",
+       "sha": "5b0fb57beb"
+      },
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] (scour): fixed 5e812df012 (guided)",
+       "sha": "5e812df012"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] (scour): fixed 5e812df012 (guided)",
+       "sha": "5e812df012"
+      },
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] (scour): fixed 5e812df012 (guided)",
+       "sha": "5e812df012"
+      },
+      {
+       "id": "D103",
+       "verdict": "fixed",
+       "line": "[D103] (scour): fixed 5e812df012 (guided)",
+       "sha": "5e812df012"
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] (scour): fixed 5b0fb57beb (guided)",
+       "sha": "5b0fb57beb"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] (scour): fixed 5b0fb57beb (guided)",
+       "sha": "5b0fb57beb"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] (scour): fixed 5b0fb57beb (guided)",
+       "sha": "5b0fb57beb"
+      },
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] (scour): fixed ece0cf5fb9 (guided)",
+       "sha": "ece0cf5fb9"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] (scour): fixed ece0cf5fb9 (guided)",
+       "sha": "ece0cf5fb9"
+      },
+      {
+       "id": "D104",
+       "verdict": "fixed",
+       "line": "[D104] (scour): fixed ece0cf5fb9 (guided)",
+       "sha": "ece0cf5fb9"
+      }
+     ],
+     "commits": 56,
+     "branch": "scour277-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 25,
+      "testFiles": {
+       "failed": 0,
+       "passed": 199,
+       "total": 199
+      },
+      "tip": "c9b02c4096f2b136a90398bb35d130fba80a0809",
+      "round": 2
+     },
+     "repairs": 0,
+     "costUsd": 0.05294757142857144,
+     "minutes": 22.012866666666667,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "dnd_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 6,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a61ae1ede1a9296936c4c86dc997f1308ebc2e26",
+     "defects": [
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts",
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D114",
+       "recurrent": false,
+       "files": [
+        "src/dnd/structuralDrop.ts"
+       ]
+      },
+      {
+       "id": "D113",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/drop.ts",
+        "src/dnd/DragEngine/tree.ts",
+        "src/dnd/structuralDrop.ts"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/dnd/acceptsConfig.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D112",
+       "recurrent": false,
+       "files": [
+        "src/dnd/paint-stack.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] (scour): fixed dab178080c (guided)",
+       "sha": "dab178080c"
+      },
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] (scour): fixed dab178080c (guided)",
+       "sha": "dab178080c"
+      },
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] (scour): fixed dab178080c (guided)",
+       "sha": "dab178080c"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] (scour): fixed dab178080c (guided)",
+       "sha": "dab178080c"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] (scour): fixed dab178080c (guided)",
+       "sha": "dab178080c"
+      },
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] (scour): fixed dab178080c (guided)",
+       "sha": "dab178080c"
+      }
+     ],
+     "commits": 56,
+     "branch": "scour277-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 25,
+      "testFiles": {
+       "failed": 0,
+       "passed": 199,
+       "total": 199
+      },
+      "tip": "c9b02c4096f2b136a90398bb35d130fba80a0809",
+      "round": 2
+     },
+     "repairs": 0,
+     "costUsd": 0.021179028571428577,
+     "minutes": 22.013233333333332,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "a61ae1ede1a9296936c4c86dc997f1308ebc2e26",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-17T03:49:14.755Z",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 0,
+   "ok": false,
+   "why": "its last gate names no failure of its own",
+   "at": "2026-12-17T04:07:47.719Z"
+  }
+ ],
+ "relanded": "2026-12-17T04:11:15.702Z",
+ "verifyRefused": "2026-12-17T04:11:00.278Z"
+}

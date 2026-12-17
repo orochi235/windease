@@ -85,6 +85,61 @@
    "at": "2026-12-16T03:27:56.417Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.5176890000000001,
+   "minutes": 3.2634166666666666,
+   "at": "2026-12-16T05:55:57.873Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.6430927,
+   "minutes": 3.9903,
+   "at": "2026-12-16T06:00:00.155Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5391842,
+   "minutes": 2.8838,
+   "at": "2026-12-16T06:02:56.482Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5979143,
+   "minutes": 3.5569833333333336,
+   "at": "2026-12-16T06:06:30.711Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5842217000000001,
+   "minutes": 3.0467166666666667,
+   "at": "2026-12-16T06:09:35.763Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -2427,6 +2482,398 @@
      7
     ]
    }
+  },
+  {
+   "id": "D100",
+   "claim": "Over a CSS grid item that spans into an empty track, the stack and split bands disappear",
+   "where": "src/react/dnd/useDropIntentTarget.ts:412 (flowDropIntent)",
+   "severity": "medium",
+   "scenario": "In a flow Zone with stacking enabled, let a card span both rows of a two-column CSS grid and put the other card in the first row. Hover the center region of the spanning card in the second row. The measured grid assigns the card only to the row where it starts, so the second row has no entries and the resolver returns an insertion before testing the card under the pointer. The same early return loses a split band when splitting is enabled.",
+   "size": "function",
+   "cause": "empty-track insertion precedes the full-grid pane hit test",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ]
+  },
+  {
+   "id": "D101",
+   "claim": "After an ordinary drop-option change, a stationary hover keeps showing the intent from before the change",
+   "where": "src/react/dnd/useDropIntentTarget.ts:707 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Hover the center of a pane with the target's stackOnDrop enabled and turn stackOnDrop off through a React prop while the pointer stays still. The resolver reads the new value when called, but the registration's options identity and all the values compared by useDropRegistration stay equal. That change schedules no resample, so the preview still reports a stack until a new sample while a fresh resolution yields an insertion. Enabling stackOnDrop during a stationary insert has the inverse problem.",
+   "fix": [
+    "src/react/dnd/useDropTarget.ts"
+   ],
+   "size": "function",
+   "cause": "committed resolver inputs are missing from registration invalidation",
+   "confidence": "sure",
+   "recurs": "D94",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "A press on a text field inside an open shadow root is not treated as editable, so it can start a reorder",
+   "where": "src/react/dnd/useReorderSources.ts:44 (isEditable)",
+   "severity": "medium",
+   "scenario": "In a reorder: true pane, render a web component with an open shadow root containing a textarea. Start dragging to select text in it. The pane's pointer handler sees the retargeted custom-element host as e.target, and closest() on that host cannot see the textarea even though the native event's composed path exposes it. The movement starts dragging the pane and clears selection, despite the documented text-field exemption.",
+   "size": "function",
+   "cause": "grip validation examines the retargeted element only",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ]
+  },
+  {
+   "id": "D103",
+   "claim": "A locked whole-pane hold source still turns off ordinary text selection",
+   "where": "src/react/dnd/useReorderSources.ts:290 (useReorderSources)",
+   "severity": "medium",
+   "scenario": "Put a move-locked pane containing selectable text in a container with reorder: true and touchScroll: 'hold'. The pointer handler refuses the drag and the ref correctly skips the hold guard, yet the wrapper still gets both attributes that trigger user-select: none and the callout override in the shipped CSS. Locking the parent's dragOut has the same effect. A pane that cannot start a hold drag should leave ordinary selection available.",
+   "size": "line",
+   "cause": "hold CSS marker bypasses the drag-permission check",
+   "confidence": "sure",
+   "recurs": "D47",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ]
+  },
+  {
+   "id": "D104",
+   "claim": "A stack tab model outside the layout scope ignores a wrapped stack's selection",
+   "where": "src/react/dnd/useStack.ts:74 (readFallback)",
+   "severity": "medium",
+   "scenario": "Wrap a stack in floatingStrategy and configure the inner stack with activeId B in config.inner. Render the documented useStack tab strip beside the stack body. The body shows B, but the tab model reads the outer config and marks first tab A active. Clicking B through the model still writes the inner config, so the active indicator stays on A.",
+   "size": "function",
+   "cause": "fallback reads the wrapper's options",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useStack.ts"
+   ]
+  },
+  {
+   "id": "D105",
+   "claim": "A horizontal strip inside a paged strategy resolves drops on the vertical axis",
+   "where": "src/react/dnd/useDropIntentTarget.ts:651 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Use pageStrategy(stripStrategy) with its documented nested inner config and show two side-by-side panes on the page. Move over the left and right sides of those panes at the same height. Both points get the same insertion seam because the resolver sees the outer strategy name and falls back to y. With splitOnDrop enabled it also carves the bands along the wrong axes.",
+   "size": "function",
+   "cause": "axis inference only sees the outer strategy",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "A floating pane can appear selected in the wrapped stack's tab model",
+   "where": "src/react/dnd/useStack.ts:70 (useStack)",
+   "severity": "medium",
+   "scenario": "Render a tab strip in the layout overlay of floatingStrategy(stackStrategy). A comes first in childOrder and has placement.floating set, and B and C are regular tabs with B active. Layout places both A and B, so useStack marks A active because its placement is first in tab order. The inner stack actually shows B.",
+   "size": "function",
+   "cause": "any placed child is treated as the stack body",
+   "confidence": "sure",
+   "recurs": "D6",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useStack.ts"
+   ]
+  },
+  {
+   "id": "D107",
+   "claim": "Making a registered drop element inert leaves its stationary hover visible",
+   "where": "src/react/dnd/useDropTarget.ts:71 (useDropRegistration)",
+   "severity": "medium",
+   "scenario": "While an accepted drag hovers over a custom useDropTarget element, open a React modal that makes the target's surrounding region inert. Keep the pointer still and keep the same ref element and callbacks. The hook skips the refresh, leaving the accepted hover published even though the live element reader now returns null and a release at that point cannot drop there.",
+   "size": "function",
+   "cause": "registration refresh compares element identity instead of target eligibility",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "When centered CSS grid rows overflow the container, drops resolve against the wrong track boundaries",
+   "where": "src/react/dnd/useDropIntentTarget.ts:299 (cssGridTracks)",
+   "severity": "medium",
+   "scenario": "A 150px-tall flow grid has two 100px rows, two columns, align-content: center, and 40px cards centered in their cells. The row boundary is at y=75 relative to the grid, and the cards' tops at y=5 and y=105 still satisfy the guessed track assignments. A pointer at y=80 is in the second row, but the resolver chooses a seam in the first because it clamps the alignment's negative free space to zero and puts the boundary at y=100.",
+   "size": "function",
+   "cause": "track reconstruction discards negative alignment free space",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "A handle-mode reorder source blocks scrolling inside a nested DragHandle that is meant to be exempt",
+   "where": "src/react/dnd/useReorderSources.ts:95 (bindHandlePolicy)",
+   "severity": "medium",
+   "scenario": "Inside a pane using reorder: 'handle', render a DragHandle with touchScroll={true} and a span marked data-windease-handle inside it. The reorder press handler exempts the span because it is inside a DragHandle, and the DragHandle leaves touches to the page. The reorder binder nevertheless claims the span, applies touch-action: none and changes its inline display. A swipe starting on that span neither scrolls the page nor drags the pane.",
+   "size": "function",
+   "cause": "touch policy marks handles without applying the nested DragHandle exemption",
+   "confidence": "sure",
+   "recurs": "D30",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "An axis-aligned custom drop resolver misreads the insertion seams of a quarter-turned (rotated) strip",
+   "where": "src/react/dnd/useDropIntentTarget.ts:651 (useDropIntentTarget)",
+   "severity": "low",
+   "scenario": "Rotate a horizontal strip by 90 degrees using CSS and drag a pane from another container over it. The existing panes vary along screen y, but sorting and midpoint comparison still use screen x because the declared axis is x. Moving from the top pane to the bottom pane therefore leaves the same offer. The logical x insertion seams should follow the rotated panes.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "design",
+   "cause": "the resolver applies axis signs to screen coordinates without mapping rotated axes",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "Moving a registered drop element in a descendant commit leaves its stationary offer at the old location",
+   "where": "src/react/dnd/useDropTarget.ts:71 (useDropRegistration)",
+   "severity": "low",
+   "scenario": "Call useDropTarget in a parent and pass its element ref to a stateful child that conditionally replaces the element. During an accepted hover, make the child replace it with a box elsewhere on screen without rerendering the parent. The registration's lazy getter will find the replacement on the next hit test, but the refresh effect never runs in this commit, so the current hover still highlights the target at the old pointer position.",
+   "fix": [
+    "src/react/dnd/useDropTarget.ts"
+   ],
+   "size": "design",
+   "cause": "element identity is checked only during commits of the hook owner",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "A wrapped stack loses its tab-band geometry when a floating pane is its first child",
+   "where": "src/react/dnd/useStack.ts:64 (useStack)",
+   "severity": "medium",
+   "scenario": "Render useStack in the overlay of floatingStrategy(stackStrategy), with a floating pane first in childOrder and two tiled tabs behind it. The inner stack supplies band channels on the tiled children but not the floating pane. During ordinary rendering the hook checks only tabs[0], so it reports no band despite a reserved band around the tiled body.",
+   "fix": [
+    "src/react/dnd/useStack.ts"
+   ],
+   "size": "function",
+   "cause": "only the first child is checked for a band channel",
+   "confidence": "sure",
+   "recurs": "D11",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "A wrapped stack keeps a drop that should go to the enclosing split",
+   "where": "src/react/dnd/useDropIntentTarget.ts:505 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Register a stack wrapped with `warp(stackStrategy, [swell({})])` inside a split-enabled strip. Hover the visible tab body at the enclosing strip's split edge. The target's resolved strategy name is `warp(stack, swell)`, so the inner target never cedes and the parent split cannot be offered. A plain stack at the same point cedes.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "stack detection ignores strategy wrappers",
+   "confidence": "sure",
+   "recurs": "D92",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Children hidden by CSS still affect where the insertion seams fall",
+   "where": "src/react/dnd/useDropIntentTarget.ts:581 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Use CSS to set the last pane of a flow list to `display: none` at a responsive breakpoint while keeping it lifecycle-visible. Dropping after the last drawn pane appends after the CSS-hidden child because its zero rectangle still counts as drawn. A custom resolver also receives that zero rectangle even though the pane has no box.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "DOM measurement checks aria-hidden but ignores missing boxes",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "A pending reorder press can start dragging the node that replaced the one pressed",
+   "where": "src/react/dnd/useReorderSources.ts:253 (useReorderSources)",
+   "severity": "medium",
+   "scenario": "Press the wrapper of an imperative child, then synchronously unregister it and register and show a replacement with the same ID under the same parent, before crossing the drag threshold. The keyed wrapper can stay connected throughout. The pending press only checks the current node's ID, parent and visibility, so it starts a drag on the replacement. An explicit DragHandle already checks lifecycle identity in this sequence.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "function",
+   "cause": "pending press has no node-instance check",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2660,13 +3107,20 @@
   "lines": 1096
  },
  "lines": 1150,
- "reviewAt": "db9981f3294d57919f62c35bfcbab8f73e536701",
+ "reviewAt": "fc2986100c35a03127a0f344c8557a9683cc3d95",
  "fixMoves": [
   {
    "run": 241,
    "after": 6,
    "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "to": "e6ad616f3bbf40f9088389a48a65f69d789b1dbd",
+   "changed": true
+  },
+  {
+   "run": 264,
+   "after": 7,
+   "from": "db9981f3294d57919f62c35bfcbab8f73e536701",
+   "to": "6fa5a199258b075b710fe908fff1facd0a0f06c9",
    "changed": true
   }
  ],
@@ -2675,6 +3129,12 @@
    "after": 6,
    "from": "e6ad616f3bbf40f9088389a48a65f69d789b1dbd",
    "to": "797d35604177c6a718c2a4feeb287ce4f70da0c4",
+   "kept": 1
+  },
+  {
+   "after": 7,
+   "from": "6fa5a199258b075b710fe908fff1facd0a0f06c9",
+   "to": "fc2986100c35a03127a0f344c8557a9683cc3d95",
    "kept": 1
   }
  ],

@@ -415,6 +415,28 @@
    "at": "2026-12-16T03:10:21.422Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.5221807,
+   "minutes": 3.0932166666666667,
+   "at": "2026-12-16T20:24:32.770Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.5061153,
+   "minutes": 2.4244833333333333,
+   "at": "2026-12-16T20:26:59.274Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -473,7 +495,9 @@
     33,
     34,
     35,
-    36
+    36,
+    37,
+    38
    ],
    "sources": {
     "codex": [
@@ -512,7 +536,9 @@
      33,
      34,
      35,
-     36
+     36,
+     37,
+     38
     ]
    },
    "carried": {
@@ -2941,13 +2967,17 @@
    "sightings": [
     34,
     35,
-    36
+    36,
+    37,
+    38
    ],
    "sources": {
     "codex": [
      34,
      35,
-     36
+     36,
+     37,
+     38
     ]
    }
   },
@@ -3125,6 +3155,173 @@
      36
     ]
    }
+  },
+  {
+   "id": "D109",
+   "claim": "Controlled drop callbacks can commit only half of a cross-parent transfer",
+   "where": "src/dnd/controlledOrder.ts:143 (commitControlled)",
+   "severity": "medium",
+   "scenario": "Both parents register controls that apply store updates. The destination callback throws and the source callback still runs in finally, so its store mutation commits even though the destination failed. Store listeners can also run after the first callback's mutation and before the second callback. The transaction contract places controlled order callbacks inside the same transaction.",
+   "size": "function",
+   "cause": "callback dispatch lacks a shared transaction",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     37,
+     38
+    ]
+   },
+   "fix": [
+    "src/dnd/controlledOrder.ts"
+   ]
+  },
+  {
+   "id": "D110",
+   "claim": "The controlled-drop replay example treats a settled index as a pre-removal index",
+   "where": "src/dnd/controlledOrder.ts:141 (commitControlled)",
+   "severity": "medium",
+   "scenario": "Destination order is [G, A, B] and G is an auto-pruning group whose only child is S. Drag S to the destination's end. The callback gets toOrder [A, B, S]. Following README's example, moveNode(S, destination, toOrder.indexOf(S)) inserts at 2 in [G, A, B]. After G prunes, the result is [A, S, B], one slot before the requested drop. The callback needs a way to replay the original requested insertion before departure settles.",
+   "fix": [
+    "README.md",
+    "src/dnd/controlledOrder.ts"
+   ],
+   "size": "design",
+   "cause": "one index is used for two different orders",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     37,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "Tear and dock read the outer container's config for a wrapped stack instead of the stack's own",
+   "where": "src/dnd/DragEngine/tree.ts:57 (tearStrategyFor)",
+   "severity": "medium",
+   "scenario": "A registered floatingStrategy(stackStrategy) uses its documented nested options, with inner: { tear: 'float' }, and is itself a child of a floating desktop. usesStackStrategy recognizes the stack, but the tear check reads only the outer config and treats a tab dragged onto the desktop as an ordinary drop. The same raw-config read in dockingFromFor skips float cleanup when docking into the wrapped stack.",
+   "fix": [
+    "src/dnd/DragEngine/commit/tear.ts",
+    "src/dnd/DragEngine/tree.ts"
+   ],
+   "size": "function",
+   "cause": "stack detection unwraps the strategy without unwrapping its options",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     37,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Paint-order hit testing falls through a closed shadow root even when the target supplies its element",
+   "where": "src/dnd/paint-stack.ts:45 (topmostAt)",
+   "severity": "low",
+   "scenario": "A front drop target inside a closed shadow root overlaps an ordinary document target at the same depth. A host inside the root registers the actual target element. The helper finds its root through getRootNode, but the document hit is the shadow host and hit.shadowRoot is null for a closed root. It skips the front target and selects the target behind it.",
+   "size": "function",
+   "cause": "shadow descent depends on the host's public shadowRoot property",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     37,
+     38
+    ]
+   },
+   "fix": [
+    "src/dnd/paint-stack.ts"
+   ]
+  },
+  {
+   "id": "D113",
+   "claim": "A split uses docking metadata from a wrapper configuration it no longer uses",
+   "where": "src/dnd/structuralDrop.ts:117 (dropSplit)",
+   "severity": "medium",
+   "scenario": "A floating source is split onto a target whose drop.wrap is initially a tear-enabled stack. The host's makeStackId callback changes the wrapper config to disable tearing. The admission check sees the new config and approves the plain split, but the commit still uses the old from strategy and applies docking cleanup to the source under the new wrapper.",
+   "fix": [
+    "src/dnd/DragEngine/commit/drop.ts",
+    "src/dnd/DragEngine/tree.ts",
+    "src/dnd/structuralDrop.ts"
+   ],
+   "size": "function",
+   "cause": "docking strategy and wrapper are resolved on opposite sides of the ID callback",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     37,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Split wrapper selection keeps the source strategy from before the ID callback",
+   "where": "src/dnd/structuralDrop.ts:92 (dropSplit)",
+   "severity": "medium",
+   "scenario": "The target requests a stack wrapper and the host's makeStackId callback adds the stack capability to the source with ensureContainer. Admission rechecks the new source, but wrapFor still sees the source's old record and creates another stack around a source that already has the requested strategy.",
+   "size": "line",
+   "cause": "stale source record across a host callback",
+   "confidence": "sure",
+   "recurs": "D104",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "An accept policy can change the live configuration through options that are typed readonly",
+   "where": "src/dnd/DragEngine/types.ts:71 (AcceptContext.options)",
+   "severity": "medium",
+   "scenario": "A custom strategy has an array-valued priority option. Its accept policy narrows options.priority with Array.isArray and calls sort to compare priorities. This typechecks, and checkTargetPolicy passes the live container config, so the sort silently rewrites store state during hover. The policy guard only intercepts store operations, which leaves the mutation without an event or rollback entry.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/dnd/DragEngine/types.ts"
+   ],
+   "size": "design",
+   "cause": "shallow readonly policy surface aliases live store data",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3269,9 +3466,27 @@
    "from": "b44e5fb2d05532aaf54c82429a43d2e86ec58846",
    "to": "d5b070152305bcb24cdf02392c78028d5b9fca5b",
    "changed": false
+  },
+  {
+   "id": "D91",
+   "run": null,
+   "verdict": "fixed",
+   "after": 36,
+   "from": "43eabfd349920c653df63515ae4b050a1820838b",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": true
+  },
+  {
+   "id": "D100",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 38,
+   "from": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+   "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+   "changed": false
   }
  ],
- "reviewAt": "d7ced141b1a8a1e732c96f9a846a32e9971967ab",
+ "reviewAt": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
  "fixMoves": [
   {
    "run": 39,
@@ -3342,6 +3557,13 @@
    "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "to": "b44e5fb2d05532aaf54c82429a43d2e86ec58846",
    "changed": true
+  },
+  {
+   "run": 258,
+   "after": 36,
+   "from": "d7ced141b1a8a1e732c96f9a846a32e9971967ab",
+   "to": "43eabfd349920c653df63515ae4b050a1820838b",
+   "changed": true
   }
  ],
  "drifts": [
@@ -3362,6 +3584,12 @@
    "from": "d5b070152305bcb24cdf02392c78028d5b9fca5b",
    "to": "d7ced141b1a8a1e732c96f9a846a32e9971967ab",
    "kept": 0.997
+  },
+  {
+   "after": 36,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+   "kept": 0.975
   }
  ]
 }
