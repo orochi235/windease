@@ -117,6 +117,62 @@ afterEach(() => {
 });
 
 describe('<Workspace>', () => {
+  it('follows a shadow frame’s scroll and observes clips across its host', async () => {
+    const store = build();
+    const observed = new Set<Element>();
+    let resize!: () => void;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe(element: Element) {
+          observed.add(element);
+        }
+        disconnect() {}
+      },
+    );
+    let outerWidth = FRAME.w;
+    let scroll = 0;
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const scroller = shadow.appendChild(document.createElement('div'));
+    stubRects(FRAME, BOXES, (element, box) => {
+      if (element.classList.contains('nested-frame')) return { ...box, w: outerWidth };
+      if (element.dataset.workspaceRoot) return { ...box, y: box.y - scroll };
+      return box;
+    });
+    const { getByRole, getByTestId, queryByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <div className="nested-frame" data-testid="outer" style={{ overflow: 'hidden' }}>
+            <div
+              ref={(element) => {
+                element?.append(host);
+              }}
+            />
+          </div>
+          {createPortal(
+            <>
+              <WorkspaceRoot id={SIDE} />
+              <WorkspaceRoot id={MAIN} />
+            </>,
+            scroller,
+          )}
+        </Workspace>
+      </Provider>,
+    );
+    await waitFor(() => expect(getByRole('separator').style.height).toBe('400px'));
+    expect(observed.has(getByTestId('outer'))).toBe(true);
+    scroll = 40;
+    fireEvent.scroll(scroller);
+    await waitFor(() => expect(getByRole('separator').style.height).toBe('360px'));
+    outerWidth = 120;
+    act(resize);
+    expect(queryByRole('separator')).toBeNull();
+  });
+
   it('retains the previous intrinsic footprint while preserving the authored minimum', () => {
     const store = build();
     const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
