@@ -236,9 +236,9 @@ describe('desktop window depth', () => {
       items: s.getChildren(Z).map(nodeToLayoutItem),
     };
     dispatchStrategyAffordance(strategy, input);
-    expect(placementOf(s, 'front').rank).toBe(-1);
+    expect(s.getPlacement(asNodeId('front')).rank).toBe(-1);
     dispatchStrategyAffordance(strategy, input);
-    expect(placementOf(s, 'front').rank).toBe(1);
+    expect(s.getPlacement(asNodeId('front')).rank).toBe(1);
     expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['back', 'front']);
   });
 

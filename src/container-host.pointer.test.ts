@@ -198,6 +198,8 @@ describe('ContainerHost pointer input', () => {
     const { host: h } = host();
     const cancelAnimationFrame = vi.fn();
     const win = Object.assign(new EventTarget(), {
+      HTMLElement: EventTarget,
+      getComputedStyle: () => ({ width: '', height: '' }),
       requestAnimationFrame: () => 7,
       cancelAnimationFrame,
     });
@@ -205,7 +207,7 @@ describe('ContainerHost pointer input', () => {
       ownerDocument: Object.assign(new EventTarget(), { defaultView: win }),
       offsetWidth: 200,
       offsetHeight: 100,
-      getBoundingClientRect: () => ({ left: 30, top: 20, width: 200, height: 100 }),
+      getBoundingClientRect: () => ({ x: 30, y: 20, left: 30, top: 20, width: 200, height: 100 }),
     });
     const off = h.observePointer(el as unknown as Element);
     el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 80, clientY: 40 }));

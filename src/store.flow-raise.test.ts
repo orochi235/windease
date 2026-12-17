@@ -246,16 +246,20 @@ it('preserves implicit desktop positions on a forced raise under an arrange lock
 
   store.raise(id('a'), { force: true });
 
-  expect(store.getContainerViewTruth(Z)?.childOrder.at(-1)).toBe(id('a'));
+  expect(order(store)).toEqual(['a', 'b', 'c']);
+  expect(store.getPlacement(id('a')).rank).toBe(1);
   expect(host.layout().placements.get(id('a'))).toMatchObject({ x: before.x, y: before.y });
   expect(store.isLocked(Z, 'arrange')).toBe(true);
   host.destroy();
 });
 
+// Custom placed strategies can still use a structural raise with placement holds.
+const reorderableStrategy = { ...desktopStrategy(), name: 'custom-reorderable' };
+
 it('forces the position write without suspending locks for a placement owner', () => {
   const store = seeded({}, 'placed');
   store.showNode(Z);
-  const host = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy() as never]]));
+  const host = new ContainerHost(store, Z, new Map([['desktop', reorderableStrategy as never]]));
   host.setViewport({ w: 500, h: 400 });
   host.layout();
   store.setLock(Z, { arrange: true });
@@ -280,7 +284,7 @@ it('forces the position write without suspending locks for a placement owner', (
 });
 
 it.each(['lock', 'policy', 'focus', 'reparent'] as const)(
-  'checks live %s after a desktop raise calls a placement control',
+  'checks live %s after a structural raise calls a placement control',
   (change) => {
     const store = new Store();
     const outer = id('outer');
@@ -319,7 +323,7 @@ it.each(['lock', 'policy', 'focus', 'reparent'] as const)(
     }
     store.registerNode(createNode({ id: last, parentId: outer, focus: true }));
     for (const target of [outer, Z, last]) store.showNode(target);
-    const host = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy() as never]]));
+    const host = new ContainerHost(store, Z, new Map([['desktop', reorderableStrategy as never]]));
     host.setViewport({ w: 500, h: 400 });
     host.layout();
     host.registerPlacementControl(id('a'), () => {
@@ -377,7 +381,7 @@ it('raises from the next focus on when a blur listener unlocks the container', (
   expect(order(s)).toEqual(['b', 'a', 'c']);
 });
 
-it('holds desktop cascade positions when an earlier reorder observer flushes', () => {
+it('holds custom cascade positions when an earlier reorder observer flushes', () => {
   const s = new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() });
   s.registerNode(createNode({ id: Z, container: { strategyId: 'desktop', config: {} } }));
   s.showNode(Z);
@@ -393,7 +397,7 @@ it('holds desktop cascade positions when an earlier reorder observer flushes', (
   }
   s.flushNow();
   s.events.on('node.reordered', () => s.flushNow());
-  const h = new ContainerHost(s, Z, new Map([['desktop', desktopStrategy() as never]]));
+  const h = new ContainerHost(s, Z, new Map([['desktop', reorderableStrategy as never]]));
   h.setViewport({ w: 200, h: 150 });
   const before = h.layout().placements.get(id('a'))!;
   const published: number[] = [];
