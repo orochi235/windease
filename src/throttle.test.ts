@@ -126,6 +126,23 @@ describe('Publisher — passthrough', () => {
     expect(h.pub.nodes.get(nid('a'))).toBe(n);
   });
 
+  it('does not consult a clock when scheduling passthrough notifications', async () => {
+    const now = vi.fn(() => 0);
+    const notify = vi.fn();
+    const pub = new Publisher({
+      truth: new Map(),
+      policy: undefined,
+      clock: { now, setTimeout: vi.fn(), clearTimeout: vi.fn() },
+      readGlobals: () => ({ rootIds: [], focusedId: null }),
+      notify,
+    });
+    pub.schedule();
+    pub.schedule();
+    await tick();
+    expect(now).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
   it('reset() notifies subscribers', () => {
     const h = harness();
     h.truth.set(nid('a'), makeNode('a'));
@@ -1244,6 +1261,70 @@ describe('Publisher — throttle.published event', () => {
 });
 
 describe('Publisher — reset drains pending', () => {
+  it('cancels a timer whose reentrant edit was absorbed by the drain', () => {
+    const a = nid('a');
+    const b = nid('b');
+    const truth = new Map([
+      [a, makeNode(a)],
+      [b, makeNode(b)],
+    ]);
+    const clock = new FakeClock();
+    const notify = vi.fn();
+    const pub: Publisher = new Publisher({
+      truth,
+      policy: { notifyMs: 10 },
+      clock,
+      readGlobals: () => ({ rootIds: [a, b], focusedId: null }),
+      notify,
+      onPublished: ({ id }) => {
+        if (id === a) pub.markDirty(b);
+      },
+    });
+    pub.markDirty(a);
+    pub.markDirty(b);
+    pub.reset();
+    expect(clock.pending).toBe(0);
+    clock.advance(10);
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('delivers an episode before subscribers see its reentrant flush', () => {
+    const a = nid('a');
+    const b = nid('b');
+    const events: string[] = [];
+    const pub: Publisher = new Publisher({
+      truth: new Map([
+        [a, makeNode(a)],
+        [b, makeNode(b)],
+      ]),
+      policy: { notifyMs: 10 },
+      clock: new FakeClock(),
+      readGlobals: () => ({ rootIds: [a, b], focusedId: null }),
+      notify: () => events.push('subscriber'),
+      onPublished: ({ id }) => {
+        events.push(id);
+        if (id === a) pub.flushNow();
+      },
+    });
+    pub.markDirty(a);
+    pub.markDirty(b);
+    pub.flushNow();
+    expect(events.slice(0, 3)).toEqual(['a', 'b', 'subscriber']);
+  });
+
+  it('derives the default wait cap from configured machines only', () => {
+    const dwell = { lifecycle: 100, tooltip: 1500 };
+    const h = throttledHarness({ notifyMs: 10, dwell });
+    const id = nid('a');
+    h.truth.set(id, makeNode(id));
+    h.pub.markDirty(id, { machine: 'lifecycle' });
+    for (let n = 0; n < 4; n++) {
+      h.clock.advance(90);
+      h.pub.markDirty(id, { machine: 'lifecycle' });
+    }
+    expect(h.pub.getPending(id)?.eligibleAt).toBe(400);
+  });
+
   it('omits a root removed by an earlier published listener in the same drain', () => {
     const a = nid('a');
     const b = nid('b');

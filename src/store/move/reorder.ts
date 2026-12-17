@@ -61,7 +61,8 @@ export function reorderInParent(
   const finalIndex = order.indexOf(id);
   if (changedOrder) writeChildOrder(c, parentId, next);
   const changedPin =
-    (opts?.pinOnReorder || pinned) && changePins(c, parentId, [{ id, to: finalIndex }]);
+    (opts?.pinOnReorder || pinned) &&
+    changePins(c, parentId, [{ id, to: finalIndex }], { bypass: changedOrder });
   const clearCell =
     !preserveCell &&
     (opts?.clearCell || finalIndex !== fromIndex) &&
