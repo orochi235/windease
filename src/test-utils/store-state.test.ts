@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { asNodeId, type Node, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
+import { FakeClock } from './fake-clock.js';
 import { captureStoreState } from './store-state.js';
 
 const Z = asNodeId('z');
 const A = asNodeId('a');
 const B = asNodeId('b');
 
-function build(): Store {
-  const store = new Store();
+function build(store = new Store()): Store {
   store.registerNode(
     createNode({ kind: 'zone', id: Z, container: { strategyId: 'stack', config: {} } }),
   );
@@ -62,5 +62,29 @@ describe('captureStoreState', () => {
     const before = captureStoreState(store);
     store.tick(0);
     expect(captureStoreState(store)).not.toEqual(before);
+  });
+
+  it('preserves the order of pending turns independently of node order', () => {
+    const first = build(new Store({ clock: new FakeClock() }));
+    const second = build(new Store({ clock: new FakeClock() }));
+    first.turnTo(A, 90, { ms: 100 });
+    first.turnTo(B, 90, { ms: 100 });
+    second.turnTo(B, 90, { ms: 100 });
+    second.turnTo(A, 90, { ms: 100 });
+
+    expect(captureStoreState(first)).not.toEqual(captureStoreState(second));
+  });
+
+  it('captures pending publication for an unregistered node', () => {
+    const store = build(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
+    store.flushNow();
+    store.unregisterNode(B);
+
+    expect(store.getNodeTruth(B)).toBeUndefined();
+    const pending = store.getPending(B);
+    expect(pending).not.toBeNull();
+    expect(captureStoreState(store)).toMatchObject({
+      published: { pending: expect.arrayContaining([[B, pending]]) },
+    });
   });
 });

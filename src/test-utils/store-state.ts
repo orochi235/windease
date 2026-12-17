@@ -22,20 +22,20 @@ function plainNode(node: Node): Record<string, unknown> {
  */
 export function captureStoreState(store: Store): unknown {
   const ids = [...store.nodesTruth.keys()];
-  const { turning } = coreOf(store);
+  const { turning, publisher } = coreOf(store);
   return {
     snapshot: serialize(store),
     order: ids,
     nodes: [...store.nodesTruth.values()].map(plainNode),
     // Copied: a turn with nothing to undo is edited in place.
-    turns: ids.map((id) => turning.has(id) && { ...turning.get(id) }),
+    turns: [...turning].map(([id, turn]) => [id, { ...turn }]),
     rootIds: [...store.rootIdsTruth],
     focusedId: store.focusedIdTruth,
     published: {
       nodes: [...store.nodes.values()].map(plainNode),
       rootIds: [...store.rootIds],
       focusedId: store.focusedId,
-      pending: ids.map((id) => store.getPending(id)),
+      pending: publisher.pendingEntries(),
     },
   };
 }

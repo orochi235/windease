@@ -328,8 +328,7 @@ function measure(
       if (parent === containing) containing = null;
       if (seekingFixedBlock && view) {
         const style = view.getComputedStyle(parent);
-        if (style.display !== 'contents' && establishesPositionedBlock(style))
-          seekingFixedBlock = false;
+        if (establishesPositionedBlock(parent, style)) seekingFixedBlock = false;
       }
       const bounds = contentOf(parent);
       // A positioned root can escape overflow below its containing block.
@@ -703,7 +702,8 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
 
   // Before the workspace has heard of this root, only its own lifecycle is
   // known; that is enough to keep a hidden one from painting.
-  const hidden = useNode(id)?.lifecycle.state === 'hidden';
+  const lifecycle = useNode(id)?.lifecycle.state;
+  const hidden = lifecycle === 'hidden' || lifecycle === 'destroyed';
   const arranged = shared.layout.roots.get(id);
   const state = arranged?.state ?? (hidden ? 'hidden' : 'placed');
   const size = state === 'placed' ? arranged?.size : undefined;

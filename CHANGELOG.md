@@ -40,6 +40,12 @@ section below.
 - Keyboard navigation uses current visibility in headless and mounted layouts.
   Focus succession follows the settled pin order, and move announcements
   include the destination's projected peers while measurements catch up.
+- Workspace resize handles stay reachable beside exposed gaps and collapsed
+  panes. Seams that share a flexible pane honor its remaining space and
+  recheck live resize locks.
+- SVG pointer coordinates account for borders and the target's own bounds.
+  Fit uses the rendered graphics box and ignores size declarations on
+  ordinary inline elements.
 
 ## 3.0.0
 
