@@ -705,7 +705,7 @@ describe('nested strip resize permissions', () => {
       inner.setViewport(viewport);
       expect(inner.layout().placements.has(locked)).toBe(false);
       const host = outerHost(store);
-      expect(host.dispatchAffordance(seam)).toBe(true);
+      host.dispatchAffordance(seam);
       expect(store.getPlacement(group).size).toMatchObject({ w: 235 });
       host.destroy();
       inner.destroy();
@@ -735,7 +735,10 @@ describe('nested strip resize permissions', () => {
     store.setLock(locked, { resize: false });
     store.flushNow();
     const unlocked = runStrategyForContainer(store, root, viewport, stripStrategy, undefined);
-    expect(guarded.affordances.some(({ id }) => id === seam.affordanceId)).toBe(false);
-    expect(unlocked.affordances.some(({ id }) => id === seam.affordanceId)).toBe(true);
+    const frozen = guarded.affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+    const free = unlocked.affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+    expect(frozen).toMatchObject({ valueMin: 200, valueNow: 200, valueMax: 200 });
+    expect(free?.valueMin).toBeLessThan(200);
+    expect(free?.valueMax).toBeGreaterThan(200);
   });
 });

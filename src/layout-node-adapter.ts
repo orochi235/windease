@@ -6,7 +6,6 @@ import {
   wrappedSelectionConfig,
 } from './focus/strategy-visibility.js';
 import { placementOf } from './layout/placement-of.js';
-import { zoomedOf } from './layout/zoom.js';
 import { type LayoutTree, publishedTree } from './layout-tree.js';
 import type {
   HiddenItem,
@@ -102,7 +101,7 @@ export function layoutItemFor(
     !item.lock?.resize &&
     coreOf(tree.store).locksSuspended === 0 &&
     stripSelection(tree.store, parent, registry) &&
-    hasLockedStripDescendant(tree, child, registry)
+    hasLockedStripDescendant(tree, child, registry, collapse, drag)
   )
     item.lock = { ...item.lock, resize: true };
   const held = collapse({
@@ -130,7 +129,9 @@ function stripSelection(store: Store, node: Node, fallback?: StrategyRegistry) {
 function hasLockedStripDescendant(
   tree: LayoutTree,
   root: Node,
-  registry?: StrategyRegistry,
+  registry: StrategyRegistry | undefined,
+  collapse: CollapseOf,
+  drag: CollapseDrag | undefined,
 ): boolean {
   const pending = [root];
   while (pending.length) {
@@ -141,9 +142,17 @@ function hasLockedStripDescendant(
     const children = tree.getChildren(node.id).filter((child) => tree.stateOf(child) === 'visible');
     const members = selection.members(children);
     const drawn = children.filter((child) => members.has(child.id));
-    const zoomed = zoomedOf(drawn.map(nodeToLayoutItem), selection.options.zoom);
+    const zoomed = drawn.find((child) => child.id === selection.options.zoom);
+    const zoom =
+      zoomed &&
+      !collapse({
+        store: tree.store,
+        id: zoomed.id,
+        parentId: node.id,
+        ...(drag ? { drag } : {}),
+      });
     for (const child of drawn) {
-      if (zoomed && child.id !== zoomed.id) continue;
+      if (zoom && child !== zoomed) continue;
       if (child.lock?.resize) return true;
       pending.push(child);
     }
