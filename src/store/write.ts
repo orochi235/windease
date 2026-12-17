@@ -1,4 +1,4 @@
-import { type Machine, restoreState } from '../fsm.js';
+import { captureMachineState, type Machine } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
 import type { StoreCore } from './core.js';
 import type { PendingTurn } from './turn.js';
@@ -33,9 +33,8 @@ interface Savepoint {
   readonly outer: number;
 }
 
-/** How a node's machines are attached to the store, kept so an undone removal can do it again. */
+/** The release of a node's current machine attachment. */
 export interface Subscription {
-  readonly attach: () => () => void;
   readonly off: () => void;
 }
 
@@ -51,6 +50,7 @@ export class Journal {
   readonly #afterUndo: () => void;
   /** The latest mark, or null while nothing could be undone and nothing is kept. */
   #mark: number | null = null;
+  #finalizers: Set<() => void> | undefined;
 
   constructor(afterUndo: () => void = () => {}) {
     this.#afterUndo = afterUndo;
@@ -143,11 +143,26 @@ export class Journal {
     this.#afterUndo();
   }
 
+  /** Finish an effect only when the journal commits. */
+  finalize(run: () => void): void {
+    if (!this.keeping) {
+      run();
+      return;
+    }
+    this.#finalizers ??= new Set();
+    const finalizers = this.#finalizers;
+    this.note(finalizers, run, () => finalizers.delete(run));
+    finalizers.add(run);
+  }
+
   /** Make every write so far final, and keep none until the next mark. */
   clear(): void {
     this.#entries.length = 0;
     this.#noted = null;
     this.#mark = null;
+    const finalizers = this.#finalizers;
+    this.#finalizers = undefined;
+    if (finalizers) for (const finalize of finalizers) finalize();
   }
 }
 
@@ -251,18 +266,20 @@ export function advanceTurn(c: StoreCore, id: NodeId, turn: PendingTurn, now: nu
 export function writeSubscription(
   c: StoreCore,
   id: NodeId,
-  attach: Subscription['attach'] | undefined,
+  attach: (() => () => void) | undefined,
 ): void {
   const map = truthOf(c).lifecycleSubscriptions;
-  const put = (next: Subscription['attach'] | undefined) => {
-    map.get(id)?.off();
-    putEntry(map, id, next && { attach: next, off: next() });
-  };
+  const prior = map.get(id);
+  let next: Subscription | undefined;
   if (c.journal.keeping) {
-    const prior = map.get(id)?.attach;
-    c.journal.note(map, id, () => put(prior));
+    c.journal.note(map, id, () => putEntry(map, id, prior));
+    // Even an attachment removed again within this transaction belongs to
+    // the rollback until the removal commits.
+    if (attach) c.journal.note(map, {}, () => next?.off());
   }
-  put(attach);
+  if (prior) c.journal.finalize(prior.off);
+  next = attach && { off: attach() };
+  putEntry(map, id, next);
 }
 
 export function writePopulating(c: StoreCore, id: NodeId, on: boolean): void {
@@ -303,8 +320,7 @@ export function noteMachine<S extends string, E extends string>(
   c: StoreCore,
   machine: Machine<S, E>,
 ): void {
-  const { state } = machine;
-  c.journal.note(MACHINES, machine, () => restoreState(machine, state));
+  c.journal.note(MACHINES, machine, captureMachineState(machine));
 }
 
 function writeEntry<V>(c: StoreCore, map: Map<NodeId, V>, id: NodeId, value: V | undefined): void {

@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { Machine } from '../fsm.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import type { LayoutStrategy } from '../layout-types.js';
+import type { LifecycleEvent, LifecycleState } from '../machines/lifecycle.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import type { StoreOptions } from '../throttle/index.js';
@@ -38,6 +40,77 @@ function heard(store: Store): string[] {
 }
 
 const title = (store: Store, id: NodeId) => store.getNodeTruth(id)?.meta?.title;
+
+describe('machine delivery across transaction boundaries', () => {
+  it('keeps an aborted owned transition out of a standalone subscriber sweep', () => {
+    const store = new Store();
+    const node = createNode({ id: A });
+    const received: LifecycleState[] = [];
+    node.lifecycle.subscribe((state) => {
+      if (state !== 'visible') return;
+      store.registerNode(node);
+      expect(() => {
+        store.transact(() => {
+          store.hideNode(A);
+          throw new Error('abort');
+        });
+      }).toThrow('abort');
+    });
+    node.lifecycle.subscribe((state) => received.push(state));
+    node.lifecycle.send('show');
+    expect(received).toEqual(['visible']);
+    expect(store.getNodeTruth(A)?.lifecycle.state).toBe('visible');
+  });
+
+  it('enters the latest state once when a transaction visits it twice', () => {
+    const store = new Store();
+    const enter = vi.fn();
+    const lifecycle = new Machine<LifecycleState, LifecycleEvent>({
+      initial: 'mounted',
+      transitions: {
+        mounted: { show: 'visible' },
+        visible: { hide: 'hidden' },
+        hidden: { show: 'visible' },
+      },
+      onEnter: { visible: enter },
+    });
+    store.registerNode({ ...createNode({ id: A }), lifecycle });
+    const received: LifecycleState[] = [];
+    lifecycle.subscribe((state) => received.push(state));
+    store.transact(() => {
+      store.showNode(A);
+      store.hideNode(A);
+      store.showNode(A);
+      expect(() =>
+        store.transact(() => {
+          store.hideNode(A);
+          throw new Error('abort savepoint');
+        }),
+      ).toThrow('abort savepoint');
+    });
+    expect(enter).toHaveBeenCalledOnce();
+    expect(received).toEqual(['visible', 'hidden', 'visible']);
+  });
+
+  it('retains the removed node’s machine ownership until rollback can no longer restore it', () => {
+    const store = build();
+    const focus = store.getNodeTruth(A)!.focus!;
+    const heard = vi.fn();
+    focus.subscribe(heard);
+    expect(() =>
+      store.transact(() => {
+        store.unregisterNode(A);
+        expect(focus.send('focus')).toBe(true);
+        expect(heard).not.toHaveBeenCalled();
+        throw new Error('abort removal');
+      }),
+    ).toThrow('abort removal');
+    expect(store.getNodeTruth(A)?.focus).toBe(focus);
+    expect(focus.state).toBe('blurred');
+    expect(store.focusedIdTruth).toBeNull();
+    expect(heard).not.toHaveBeenCalled();
+  });
+});
 
 describe('committing', () => {
   it('finishes the writes, tells the publisher, then delivers and closes the pair', () => {

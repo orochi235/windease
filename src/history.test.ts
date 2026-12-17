@@ -5,6 +5,20 @@ import { deserialize, type SerializedStore, Store, serialize } from './index.js'
 import { asNodeId } from './node.js';
 
 describe('HistoryController', () => {
+  it.each([true, false])('keeps redo after a no-op with aliased size data (%s)', (sharedFirst) => {
+    const size = { width: 10 };
+    const shared = { min: size, max: size };
+    const separate = { min: { ...size }, max: { ...size } };
+    const next = { min: { width: 20 }, max: { width: 20 } };
+    const history = new HistoryController<typeof shared>();
+    history.push(sharedFirst ? shared : separate);
+    history.push(next);
+    history.undo();
+    history.beginTransaction();
+    history.endTransaction(sharedFirst ? separate : shared);
+    expect(history.redo()).toBe(next);
+  });
+
   it('records the next document baseline when a restore replaces history', () => {
     const history = new HistoryController<number>();
     history.push(1);

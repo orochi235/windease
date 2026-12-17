@@ -31,6 +31,7 @@ interface Transition<S extends string, E extends string> {
 
 const OBSERVE_TRANSITIONS = Symbol('observeTransitions');
 const RESTORE_STATE = Symbol('restoreState');
+const CAPTURE_STATE = Symbol('captureState');
 const OWN = Symbol('ownMachine');
 
 /** The store a registered machine belongs to, which runs its transitions. */
@@ -57,6 +58,13 @@ export function restoreState<S extends string, E extends string>(
   machine[RESTORE_STATE](state);
 }
 
+/** Capture everything a transaction must restore before a machine advances. */
+export function captureMachineState<S extends string, E extends string>(
+  machine: Machine<S, E>,
+): () => void {
+  return machine[CAPTURE_STATE]();
+}
+
 /** Observe an accepted transition before its entry callback and public subscribers. */
 export function observeTransitions<S extends string, E extends string>(
   machine: Machine<S, E>,
@@ -79,6 +87,9 @@ export class Machine<S extends string, E extends string = string> {
   private readonly observers = new Set<MachineSubscriber<S, E>>();
   private readonly pending: Transition<S, E>[] = [];
   private delivering = false;
+  private ownedPending: Transition<S, E>[] | undefined;
+  private latest: Transition<S, E> | undefined;
+  private owners: Set<{ owner: MachineOwner }> | undefined;
   private owner: MachineOwner | undefined;
 
   constructor(def: MachineDef<S, E>) {
@@ -105,6 +116,7 @@ export class Machine<S extends string, E extends string = string> {
     const prev = this.state;
     this.#state = next;
     const transition = { next, prev, event, subscribers: [...this.subs] };
+    this.latest = transition;
     this.pending.push(transition);
     const outermost = !this.delivering;
     this.delivering = true;
@@ -119,7 +131,7 @@ export class Machine<S extends string, E extends string = string> {
         }
       }
       if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
-        if (this.pending.at(-1) !== transition) {
+        if (this.latest !== transition) {
           trace('store', `machine skipped stale entry callback after ${prev} → ${next}`);
           return true;
         }
@@ -134,18 +146,22 @@ export class Machine<S extends string, E extends string = string> {
   /** A transition its store owns: an observer's throw is the store's to undo. */
   private advance(owner: MachineOwner, next: S, event: E): void {
     const prev = this.state;
-    const outermost = this.pending.length === 0;
+    const outermost = this.ownedPending === undefined;
+    this.ownedPending ??= [];
+    const pending = this.ownedPending;
     this.#state = next;
-    this.pending.push({ next, prev, event, subscribers: [...this.subs] });
+    const transition = { next, prev, event, subscribers: [...this.subs] };
+    this.latest = transition;
+    pending.push(transition);
     try {
       for (const observer of [...this.observers]) observer(next, prev, event);
-      if (!outermost) return;
-      const transitions = [...this.pending];
-      if (this.def.onEnter || transitions.some(({ subscribers }) => subscribers.length > 0)) {
-        owner.defer(() => this.announce(transitions));
-      }
+      if (
+        outermost &&
+        (this.def.onEnter || pending.some(({ subscribers }) => subscribers.length > 0))
+      )
+        owner.defer(() => this.announce(pending));
     } finally {
-      if (outermost) this.pending.length = 0;
+      if (outermost) this.ownedPending = undefined;
     }
   }
 
@@ -153,7 +169,7 @@ export class Machine<S extends string, E extends string = string> {
     for (const transition of transitions) {
       const { next, prev } = transition;
       if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
-        if (this.state === next && transition === transitions.at(-1)) this.enter(next, prev);
+        if (transition === this.latest) this.enter(next, prev);
         else trace('store', `machine skipped stale entry callback after ${prev} → ${next}`);
       }
       this.tell(transition);
@@ -184,14 +200,33 @@ export class Machine<S extends string, E extends string = string> {
   }
 
   [OWN](owner: MachineOwner): () => void {
+    this.owners ??= new Set();
+    const owners = this.owners;
+    const binding = { owner };
+    owners.add(binding);
     this.owner = owner;
     return () => {
-      if (this.owner === owner) this.owner = undefined;
+      if (!owners.delete(binding)) return;
+      this.owner = [...owners].at(-1)?.owner;
+      if (owners.size === 0) this.owners = undefined;
+    };
+  }
+
+  [CAPTURE_STATE](): () => void {
+    const state = this.#state;
+    const latest = this.latest;
+    const pending = this.ownedPending;
+    const length = pending?.length ?? 0;
+    return () => {
+      this.#state = state;
+      this.latest = latest;
+      if (pending) pending.length = length;
     };
   }
 
   [RESTORE_STATE](state: S): void {
     this.#state = state;
+    this.latest = undefined;
   }
 
   private deliver(): void {
@@ -247,6 +282,10 @@ class MachineView<S extends string, E extends string> extends Machine<S, E> {
 
   override [OWN](owner: MachineOwner): () => void {
     return this.#live[OWN](owner);
+  }
+
+  override [CAPTURE_STATE](): () => void {
+    return this.#live[CAPTURE_STATE]();
   }
 
   override [RESTORE_STATE](state: S): void {

@@ -7,27 +7,40 @@ import {
   insertionDissolvesTarget,
   projectDeparture,
 } from './drop-departure.js';
-import { noteHeadlessStrategy, usesStackStrategy } from './focus/strategy-visibility.js';
+import {
+  effectiveStack,
+  focusHost,
+  layoutStrategyFor,
+  noteHeadlessStrategy,
+} from './focus/strategy-visibility.js';
+import { mergeConfigRecord } from './layout/inner-config.js';
+import { projectedArrivalPage } from './layout/page.js';
 import { placementOf } from './layout/placement-of.js';
 import { withPreviewItem } from './layout/preview-items.js';
 import { splitPreviewOptions, splitPreviewPlacements } from './layout/split-preview.js';
 import type {
   HiddenItem,
+  LayoutCell,
   LayoutItem,
   LayoutNode,
   LayoutPreview,
   LayoutResult,
   LayoutStrategy,
   Size,
+  StrategyRegistry,
 } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { placeRespectingPins, projectWrappedOrder } from './pinning.js';
 import { sameConfig, strategyOptions } from './same-config.js';
 import { replacementSizingHints } from './split-fit.js';
+import { coreOf } from './store/core.js';
 import { effectiveStackActive, stackFallback } from './store/fallback.js';
 import type { Store } from './store/index.js';
+import { askPolicy } from './store/transaction.js';
+import { wrapKeepsTarget } from './store/wrap.js';
 import {
   applyFloatWrapperRecord,
+  containerStateFor,
   floatWrapProjection,
   naturalSizeFromHosts,
   splitDockProjection,
@@ -82,11 +95,14 @@ export function childToLayoutItem(
   collapse = resolveCollapse,
 ): LayoutItem {
   const item = nodeToLayoutItem(child);
+  const parent = parentId === undefined ? undefined : store.getNode(parentId);
+  const registry = parent && focusHost(store, parent.id)?.registry;
   if (
-    parentId !== undefined &&
-    isLayoutStrip(store.getNodeTruth(parentId)) &&
+    parent &&
     !item.lock?.resize &&
-    hasLockedStripDescendant(store, child)
+    coreOf(store).locksSuspended === 0 &&
+    isLayoutStrip(store, parent, registry) &&
+    hasLockedStripDescendant(store, child, registry)
   )
     item.lock = { ...item.lock, resize: true };
   const held = collapse(
@@ -107,19 +123,22 @@ export function childToLayoutItem(
   return item;
 }
 
-function isLayoutStrip(node: Node | undefined): boolean {
-  return node?.container?.strategyId === 'strip' && node.hints?.render !== 'flow';
+function isLayoutStrip(store: Store, node: Node, fallback?: StrategyRegistry): boolean {
+  const registry = focusHost(store, node.id)?.registry ?? fallback;
+  return (
+    node.hints?.render !== 'flow' && layoutStrategyFor(store, node, registry)?.name === 'strip'
+  );
 }
 
-function hasLockedStripDescendant(store: Store, root: Node): boolean {
+function hasLockedStripDescendant(store: Store, root: Node, registry?: StrategyRegistry): boolean {
   const pending = [root];
   while (pending.length) {
     const node = pending.pop()!;
     // Resizing a strip also changes the cross-axis extent of its children.
-    if (!isLayoutStrip(node)) continue;
-    for (const child of store.getChildrenTruth(node.id)) {
+    if (!isLayoutStrip(store, node, registry)) continue;
+    for (const child of getPublishedChildren(store, node.id)) {
       if (child.lifecycle.state !== 'visible') continue;
-      if (store.isLocked(child.id, 'resize')) return true;
+      if (child.lock?.resize) return true;
       pending.push(child);
     }
   }
@@ -128,14 +147,16 @@ function hasLockedStripDescendant(store: Store, root: Node): boolean {
 
 /** Whether a change below a pane can change the resize locks of an outer strip. */
 export function stripResizeDependency(store: Store, stripId: NodeId, descendant: NodeId): boolean {
-  if (!isLayoutStrip(store.getNodeTruth(stripId))) return false;
+  const strip = store.getNodeTruth(stripId);
+  const registry = focusHost(store, stripId)?.registry;
+  if (!strip || !isLayoutStrip(store, strip, registry)) return false;
   for (
     let parent = store.getParentTruth(descendant);
     parent;
     parent = store.getParentTruth(parent.id)
   ) {
     if (parent.id === stripId) return true;
-    if (!isLayoutStrip(parent)) return false;
+    if (!isLayoutStrip(store, parent, registry)) return false;
   }
   return false;
 }
@@ -183,13 +204,39 @@ export function nodeToLayoutNode(node: Node): LayoutNode {
   return out;
 }
 
-/** The destination sees an incoming pane after its source cell and membership change. */
-export function previewFilterChild(child: Node, parentId: NodeId, preview: LayoutPreview): Node {
+/** Read a child as its destination's filter sees it after insertion. */
+export function previewFilterChild(
+  store: Store,
+  child: Node,
+  parentId: NodeId,
+  preview: LayoutPreview,
+): Node {
   const membership = child.membership;
-  if (!membership || membership.parentId === parentId) return child;
+  if (!membership) return child;
+  const arrival = membership.parentId !== parentId;
+  if (!arrival && !preview.cell) return child;
   const placement = { ...membership.placement };
   if (preview.cell) placement.cell = preview.cell;
   else delete placement.cell;
+  if (arrival) {
+    const parent = store.getNode(parentId);
+    const strategy = parent && layoutStrategyFor(store, parent);
+    if (parent && strategy?.land) {
+      const { removed, replacement } = projectDeparture(store, child.id, parentId);
+      const staying = getPublishedChildren(store, parentId).flatMap((node) => {
+        const resident = node.id === replacement?.group.id ? replacement.survivor : node;
+        return !removed.has(node.id) && resident.lifecycle.state === 'visible'
+          ? [nodeToLayoutItem(resident)]
+          : [];
+      });
+      const options = strategyOptions(parent.container?.config);
+      const incoming = { ...nodeToLayoutItem(child), placement };
+      const page = projectedArrivalPage(strategy, incoming, staying, options, () =>
+        containerStateFor(store, parentId, strategy, { items: staying, options }),
+      );
+      if (page !== undefined) placement.page = page;
+    }
+  }
   return { ...child, membership: { ...membership, parentId, placement } };
 }
 
@@ -216,6 +263,22 @@ export function getLayoutNodes(store: Store, parentId: NodeId): LayoutNode[] {
     out.push(nodeToLayoutNode(child));
   }
   return out;
+}
+
+/** Keep a host or headless renderer's child filter read-only. */
+export function guardChildFilter(
+  store: Store,
+  includeChild: ((node: Node) => boolean) | undefined,
+): ((node: Node) => boolean) | undefined {
+  return (
+    includeChild &&
+    ((node) =>
+      askPolicy(
+        store,
+        () => includeChild(node),
+        () => true,
+      ))
+  );
 }
 
 /** Visible layout items and the preceding visible slot of every hidden child. */
@@ -327,9 +390,7 @@ function projectDropChildren(
   const projectedParent = parent?.container
     ? { ...parent, container: { ...parent.container, childOrder } }
     : undefined;
-  const projectedSource = source?.membership
-    ? { ...source, membership: { ...source.membership, parentId } }
-    : undefined;
+  const projectedSource = source && previewFilterChild(store, source, parentId, preview);
   const collapse = collapseProjection(
     (id) => {
       if (id === projectedParent?.id) return projectedParent;
@@ -347,7 +408,11 @@ function projectDropChildren(
   const hiddenSlots = new Map<string, NodeId>();
   for (const [index, id] of order.entries()) {
     const child = byId.get(id);
-    if (!child || (includeChild && !includeChild(child))) continue;
+    if (
+      !child ||
+      (includeChild && !includeChild(id === sourceId ? (projectedSource ?? child) : child))
+    )
+      continue;
     if (child?.lifecycle.state === 'hidden') {
       const placement = child.membership?.placement;
       const item = { id: child.id, ...(placement ? { placement } : {}) };
@@ -363,8 +428,18 @@ function projectDropChildren(
     if (child?.lifecycle.state !== 'visible') continue;
     if (id === ontoId) {
       const placement = { ...child.membership?.placement };
-      const floating = floatWrapProjection(store, child.id);
+      const floating = floatWrapProjection(
+        store,
+        child.id,
+        () => (preview.split?.wrapperId ?? child.id) as NodeId,
+      );
       applyFloatWrapperRecord(placement, floating?.recordKey, floating?.wrapperRecord);
+      if (floating?.patch) {
+        for (const [key, value] of Object.entries(floating.patch)) {
+          if (value === undefined) delete placement[key];
+          else placement[key] = value;
+        }
+      }
       const baseHints = replacementSizingHints(child);
       const hints = floating?.size ? { ...baseHints, preferredSize: floating.size } : baseHints;
       const measured = hints?.sizing && !floating?.size ? natural?.get(child.id) : undefined;
@@ -421,11 +496,14 @@ function isAvailablePreview(
       sourceId !== ontoId &&
       store.getNode(parentId)?.container?.childOrder.includes(ontoId) === true &&
       store.getNode(ontoId)?.lifecycle.state === 'visible' &&
+      wrapKeepsTarget(store, sourceId, ontoId) &&
       !splitDissolvesTarget(store, parentId, sourceId, ontoId)
     );
   }
   return (
-    (!source || !includeChild || includeChild(previewFilterChild(source, parentId, preview))) &&
+    (!source ||
+      !includeChild ||
+      includeChild(previewFilterChild(store, source, parentId, preview))) &&
     !insertionDissolvesTarget(store, parentId, sourceId)
   );
 }
@@ -442,11 +520,78 @@ export function previewCollapseItems(
 ): LayoutItem[] | undefined {
   if (!isAvailablePreview(store, parentId, preview, hasSplitStrategy, includeChild))
     return undefined;
-  const { items } = projectDropChildren(store, parentId, preview, undefined, drag, includeChild);
-  // The split's two panes use their prospective wrapper without the drag.
-  if (preview.split) return items;
+  const { items, removed } = projectDropChildren(
+    store,
+    parentId,
+    preview,
+    undefined,
+    drag,
+    includeChild,
+  );
+  if (preview.split)
+    return [...items, ...splitPreviewItems(store, parentId, preview, preview.split, removed)];
   const incoming = preview.insertItem ?? incomingItem();
   return withPreviewItem(items, incoming ? { ...preview, insertItem: incoming } : preview);
+}
+
+function splitPreviewItems(
+  store: Store,
+  parentId: NodeId,
+  preview: LayoutPreview,
+  split: NonNullable<LayoutPreview['split']>,
+  removed?: ReadonlySet<NodeId>,
+  natural?: ReadonlyMap<string, Size>,
+): LayoutItem[] {
+  const { ontoId } = split;
+  const wrap = splitDropWrap(
+    store.getNodeTruth(parentId)?.container?.config,
+    store.getNodeTruth(preview.insertId as NodeId)?.container?.strategyId,
+  );
+  const splitParent = { strategyId: 'strip', config: splitPreviewOptions(split) };
+  return [preview.insertId, ontoId].flatMap((id) => {
+    const node = store.getNodeTruth(id as NodeId);
+    const incoming = id === preview.insertId ? preview.insertItem : undefined;
+    if (!node) return incoming ? [{ ...incoming, id }] : [];
+    const dock = splitDockProjection(store, node.id);
+    const child = dock ? { ...node, hints: dock.hints ?? {} } : node;
+    const peer = id === ontoId ? preview.insertId : ontoId;
+    const collapse: typeof resolveCollapse = (input, departing) =>
+      resolveCollapse({ ...input, parent: splitParent, splitWith: peer as NodeId }, departing);
+    const projected = childToLayoutItem(
+      store,
+      child,
+      undefined,
+      natural,
+      removed,
+      parentId,
+      undefined,
+      collapse,
+    );
+    if (id === preview.insertId && wrap) {
+      return [
+        { id, hints: splitWrapperHints(dock ? dock.hints : (incoming?.hints ?? node.hints)) },
+      ];
+    }
+    const item = { ...projected, ...incoming, id };
+    if (dock) {
+      const placement = { ...placementOf(item) };
+      for (const [key, value] of Object.entries(dock.patch)) {
+        if (value === undefined) delete placement[key];
+        else placement[key] = value;
+      }
+      const { hints: _hints, natural: _natural, ...rest } = item;
+      return [
+        {
+          ...rest,
+          placement,
+          ...(projected.hints ? { hints: projected.hints } : {}),
+          ...(projected.natural ? { natural: projected.natural } : {}),
+        },
+      ];
+    }
+    const { collapse: _collapse, ...rest } = item;
+    return [{ ...rest, ...(projected.collapse ? { collapse: projected.collapse } : {}) }];
+  });
 }
 
 function projectedInsertOrder(
@@ -514,25 +659,34 @@ export function previewIncomingPin(
   return withLandedPin(item, landed.indexOf(preview.insertId as NodeId));
 }
 
-/** Apply the store's tab fallback before the renderer's child filter. */
+type StackSelection = ReturnType<typeof effectiveStack>;
+
+function previewSelection(
+  config: Record<string, unknown>,
+  selection: StackSelection,
+  activeId: NodeId | undefined,
+): Record<string, unknown> {
+  const patch = { activeId };
+  return mergeConfigRecord(config, selection?.patch(patch) ?? patch);
+}
+
+/** Apply the store's fallback to the children the host can draw. */
 function previewDepartureOptions(
   config: Record<string, unknown>,
   stack: boolean,
+  stackSelection: StackSelection,
   before: readonly NodeId[],
   visibleBefore: ReadonlySet<NodeId>,
   visibleAfter: ReadonlySet<NodeId>,
   removed: ReadonlySet<NodeId>,
 ): Record<string, unknown> {
+  const options = stackSelection?.options ?? config;
   const active = stack
-    ? effectiveStackActive(config, before, (id) => visibleBefore.has(id))
-    : (config.activeId as NodeId | undefined);
+    ? effectiveStackActive(options, before, (id) => visibleBefore.has(id))
+    : (options.activeId as NodeId | undefined);
   if (active === undefined || !removed.has(active)) return config;
-  const selection = stackFallback(config, active, before, visibleAfter, active);
-  if (!selection) return config;
-  const next = { ...config };
-  if (selection.activeId === undefined) delete next.activeId;
-  else next.activeId = selection.activeId;
-  return next;
+  const selection = stackFallback(options, active, before, visibleAfter, active);
+  return selection ? previewSelection(config, stackSelection, selection.activeId) : config;
 }
 
 function mapValuesChanged<T>(
@@ -588,7 +742,7 @@ export function runStrategyForContainer<TState>(
     pointer,
     drag,
     splitStrategy,
-    includeChild,
+    guardChildFilter(store, includeChild),
   );
 }
 
@@ -627,17 +781,38 @@ export function runStrategyWithOptions<TState>(
   let hidden = drop?.hidden ?? ordinary?.hidden ?? [];
   let incoming = false;
   let inspectSameParent = false;
-  const stack = parent ? usesStackStrategy(store, parent) : strategy.name === 'stack';
+  const stackSelection = parent && effectiveStack(store, parent, config, strategy);
+  const stack = stackSelection !== undefined || strategy.name === 'stack';
+  const visibleChildren = (children: Node[]) =>
+    new Set(
+      children
+        .filter(
+          (child) =>
+            child.lifecycle.state === 'visible' &&
+            includeChild?.(child) !== false &&
+            (!stackSelection || stackSelection.items([nodeToLayoutItem(child)]).length > 0),
+        )
+        .map(({ id }) => id),
+    );
+  const projectedVisible = (drop: ReturnType<typeof projectDropChildren>, items: LayoutItem[]) =>
+    new Set(
+      (stackSelection?.items(items) ?? items).map(({ id }) =>
+        drop.replacement?.group.id === id ? drop.replacement.survivor.id : (id as NodeId),
+      ),
+    );
   if (split && resolvedPreview && drop) {
     const { cell: _cell, insertIndex: _index, ...splitPreview } = resolvedPreview;
     resolvedPreview = splitPreview;
-    const onto = split.ontoId as NodeId;
     const before = drop.children.map(({ id }) => id);
-    const visible = new Set(
-      drop.children.filter(({ lifecycle }) => lifecycle.state === 'visible').map(({ id }) => id),
+    config = previewDepartureOptions(
+      config,
+      stack,
+      stackSelection,
+      before,
+      visibleChildren(drop.children),
+      projectedVisible(drop, items),
+      drop.removed,
     );
-    const after = new Set([...visible].filter((id) => id === onto || !drop.removed.has(id)));
-    config = previewDepartureOptions(config, stack, before, visible, after, drop.removed);
   } else if (resolvedPreview && drop) {
     const { insertId } = resolvedPreview;
     const { insertOrder: _settled, ...request } = resolvedPreview;
@@ -690,10 +865,14 @@ export function runStrategyWithOptions<TState>(
 
     const after = items.findIndex((item) => item.id === insertId);
     const insertItem = before === -1 && after !== -1 ? items[after] : resolvedPreview.insertItem;
+    const originalItem = drop.items[before];
     resolvedPreview = {
       ...resolvedPreview,
       reorder: resolvedPreview.reorder ?? before !== -1,
       ...(insertItem ? { insertItem } : {}),
+      ...(resolvedPreview.cell && originalItem
+        ? { originalCell: (placementOf(originalItem).cell as LayoutCell | undefined) ?? null }
+        : {}),
     };
     if (!resolvedPreview.cell && after !== -1) {
       if (resolvedPreview.insertIndex !== undefined || after !== items.length - 1)
@@ -701,20 +880,11 @@ export function runStrategyWithOptions<TState>(
       if (resolvedPreview.insertOrder) resolvedPreview.insertOrder = order;
     }
     incoming = source?.membership?.parentId !== parentId && before === -1 && after !== -1;
-    if (incoming && config.show === 'dropped') {
-      config = { ...config, activeId: insertId };
+    if (incoming && (stackSelection?.options ?? config).show === 'dropped') {
+      config = previewSelection(config, stackSelection, insertId as NodeId);
     } else if (drop.removed.size && (config.activeId !== undefined || stack)) {
-      const visibleBefore = new Set(
-        drop.children.filter(({ lifecycle }) => lifecycle.state === 'visible').map(({ id }) => id),
-      );
-      if (source?.lifecycle.state === 'visible') visibleBefore.add(source.id);
-      const visibleAfter = new Set(
-        order.flatMap((id) => {
-          const lifted = drop.replacement?.group.id === id ? drop.replacement.survivor : undefined;
-          if (lifted) return lifted.lifecycle.state === 'visible' ? [lifted.id] : [];
-          return visibleBefore.has(id) ? [id] : [];
-        }),
-      );
+      const visibleBefore = visibleChildren(drop.children);
+      const visibleAfter = projectedVisible(drop, items);
       // A controlled order can already omit a departed tab. Use its former
       // order for the same next/previous fallback the store applies.
       const beforeDeparture = landed.some((id) => id !== sourceId && drop.removed.has(id))
@@ -723,17 +893,17 @@ export function runStrategyWithOptions<TState>(
       config = previewDepartureOptions(
         config,
         stack,
+        stackSelection,
         beforeDeparture,
         visibleBefore,
         visibleAfter,
         drop.removed,
       );
     }
-    const sourceItem = drop.items[before];
     inspectSameParent =
-      sourceItem !== undefined &&
+      originalItem !== undefined &&
       (resolvedPreview.cell !== undefined ||
-        'cell' in placementOf(sourceItem) ||
+        'cell' in placementOf(originalItem) ||
         items.some((item, index) => item.id !== drop.items[index]?.id));
   }
   const input: {
@@ -793,55 +963,14 @@ export function runStrategyWithOptions<TState>(
   const { ontoId } = preview.split;
   const slot = result.placements.get(ontoId as NodeId);
   if (!slot && stack && config !== options) return { ...result, isPreview: false };
-  const wrap = splitDropWrap(
-    store.getNodeTruth(parentId)?.container?.config,
-    source?.container?.strategyId,
+  const children = splitPreviewItems(
+    store,
+    parentId,
+    resolvedPreview,
+    preview.split,
+    drop?.removed,
+    natural,
   );
-  const splitParent = { strategyId: 'strip', config: splitPreviewOptions(preview.split) };
-  const children = [preview.insertId, ontoId].flatMap((id) => {
-    const node = store.getNodeTruth(id as NodeId);
-    const incoming = id === preview.insertId ? resolvedPreview.insertItem : undefined;
-    if (!node) return incoming ? [{ ...incoming, id }] : [];
-    const dock = splitDockProjection(store, node.id);
-    const child = dock ? { ...node, hints: dock.hints ?? {} } : node;
-    const peer = id === ontoId ? preview.insertId : ontoId;
-    const collapse: typeof resolveCollapse = (input, departing) =>
-      resolveCollapse({ ...input, parent: splitParent, splitWith: peer as NodeId }, departing);
-    const projected = childToLayoutItem(
-      store,
-      child,
-      undefined,
-      natural,
-      drop?.removed,
-      parentId,
-      undefined,
-      collapse,
-    );
-    if (id === preview.insertId && wrap) {
-      return [
-        { id, hints: splitWrapperHints(dock ? dock.hints : (incoming?.hints ?? source?.hints)) },
-      ];
-    }
-    const item = { ...projected, ...incoming, id };
-    if (dock) {
-      const placement = { ...placementOf(item) };
-      for (const [key, value] of Object.entries(dock.patch)) {
-        if (value === undefined) delete placement[key];
-        else placement[key] = value;
-      }
-      const { hints: _hints, natural: _natural, ...rest } = item;
-      return [
-        {
-          ...rest,
-          placement,
-          ...(projected.hints ? { hints: projected.hints } : {}),
-          ...(projected.natural ? { natural: projected.natural } : {}),
-        },
-      ];
-    }
-    const { collapse: _collapse, ...rest } = item;
-    return [{ ...rest, ...(projected.collapse ? { collapse: projected.collapse } : {}) }];
-  });
   const halves =
     slot &&
     splitPreviewPlacements(
@@ -853,12 +982,13 @@ export function runStrategyWithOptions<TState>(
     );
   if (!halves) {
     return {
-      ...runStrategyForContainer(
+      ...runStrategyWithOptions(
         store,
         parentId,
         viewport,
         strategy,
         state,
+        options,
         undefined,
         natural,
         pointer,

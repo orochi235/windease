@@ -72,6 +72,11 @@ export function isPageStrategy(strategy: object | undefined): boolean {
   return strategy !== undefined && pageInners.has(strategy);
 }
 
+/** @internal The inner option bag of a pager belongs to this strategy. */
+export function pageInnerStrategy(strategy: object): object | undefined {
+  return pageInners.get(strategy);
+}
+
 type WrappedOptions = Pick<LayoutStrategy, 'configSpec'>;
 
 function pageOptions(

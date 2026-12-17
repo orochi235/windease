@@ -7,7 +7,7 @@ import type {
   Size,
 } from '../../layout-types.js';
 import { placementOf } from '../placement-of.js';
-import { withPreviewItem } from '../preview-items.js';
+import { withPreviewCell, withPreviewItem } from '../preview-items.js';
 import { gridCellHeld, heldTracks, trackAt } from './axis.js';
 import { cellPriority, clampSpan, explicitCell, wholeSpan } from './cells.js';
 import type { GridConfig } from './config.js';
@@ -122,8 +122,15 @@ export const gridStrategy: LayoutStrategy<void, string> = {
   layout({ items, container, options, preview }): LayoutResult<string> {
     const cfg = options as GridConfig;
     if (!preview) return layoutGrid(items, container, cfg, false);
+    const { originalCell } = preview;
     const fallback =
-      preview.reorder === false ? items.filter((item) => item.id !== preview.insertId) : items;
+      preview.reorder === false
+        ? items.filter((item) => item.id !== preview.insertId)
+        : preview.cell && originalCell !== undefined
+          ? items.map((item) =>
+              item.id === preview.insertId ? withPreviewCell(item, originalCell) : item,
+            )
+          : items;
     const { accepted, ...result } = previewLayout(items, fallback, container, cfg, preview);
     return { ...result, isPreview: accepted };
   },

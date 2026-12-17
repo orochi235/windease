@@ -133,7 +133,8 @@ export function wire(s: HostState): void {
         // A truth event may have invalidated a layout that was read again while
         // publication was still held. Invalidate when that child actually lands.
         const { id } = change.payload;
-        if (child(id) || formerChild(id) || previewParticipant(id)) publishedChild = true;
+        if (child(id) || formerChild(id) || previewParticipant(id) || resizeDependency(id))
+          publishedChild = true;
         return;
       }
       case 'container.added':

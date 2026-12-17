@@ -403,6 +403,11 @@ export class DragController {
     }
   }
 
+  /** @internal The wrapper reserved by the engaged split, if any. */
+  get splitWrapperId(): NodeId | undefined {
+    return this.engine.splitWrapperId;
+  }
+
   state(): DragState | null {
     return this.engine.state();
   }

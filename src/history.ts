@@ -17,7 +17,7 @@ const DEFAULT_CAPACITY = 100;
 function sameTransactionSnapshot(
   first: unknown,
   second: unknown,
-  seen = new WeakMap<object, object>(),
+  seen = new WeakMap<object, WeakSet<object>>(),
 ): boolean {
   if (Object.is(first, second)) return true;
   if (typeof first !== 'object' || !first || typeof second !== 'object' || !second) return false;
@@ -28,9 +28,13 @@ function sameTransactionSnapshot(
   } else if (prototype !== Object.prototype && prototype !== null) {
     return false;
   }
-  const compared = seen.get(first);
-  if (compared) return compared === second;
-  seen.set(first, second);
+  let compared = seen.get(first);
+  if (compared?.has(second)) return true;
+  if (!compared) {
+    compared = new WeakSet();
+    seen.set(first, compared);
+  }
+  compared.add(second);
   const keys = Reflect.ownKeys(first);
   if (keys.length !== Reflect.ownKeys(second).length) return false;
   return keys.every((key) => {

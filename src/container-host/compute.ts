@@ -77,7 +77,7 @@ export function compute(s: HostState): ContainerLayout {
       (source.lifecycle.state === 'visible' &&
         (request.split ||
           !s.includeChild ||
-          s.includeChild(previewFilterChild(source, s.parentId, request)))))
+          s.includeChild(previewFilterChild(s.store, source, s.parentId, request)))))
       ? request
       : undefined;
   const departure =
@@ -147,6 +147,8 @@ export function compute(s: HostState): ContainerLayout {
     !preview.insertOrder &&
     (preview.insertItem !== undefined || (source && source.lifecycle.state !== 'destroyed')) &&
     !changesChildren &&
+    // A cell-based filter may admit a local child it currently does not draw.
+    !(preview.cell && s.includeChild && source?.membership?.parentId === s.parentId) &&
     strategy.getDropPreview &&
     // An insertion around held slots can reorder several incumbents. Fast
     // hooks receive one splice index, so use the complete order projection.
