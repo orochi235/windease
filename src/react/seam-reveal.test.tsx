@@ -1,5 +1,6 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { Suspense, use } from 'react';
+import { createPortal } from 'react-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { stripStrategy } from '../index.js';
@@ -418,7 +419,7 @@ describe('reveal handle — keyboard', () => {
     expect(store.focusedIdTruth).toBe(other);
   });
 
-  it('waits for a revealed pane to mount beyond a short animation', async () => {
+  it.each([false, true])('waits for a delayed pane in a shadow tree=%s', async (portal) => {
     const store = seed(['side'], 'x', true);
     const child = asNodeId('second');
     store.registerNode(createNode({ id: child, parentId: SIDE, focus: true }));
@@ -431,6 +432,8 @@ describe('reveal handle — keyboard', () => {
       use(load);
       return <div data-node={child} tabIndex={-1} data-testid="late" />;
     }
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
     const tree = (
       <Provider store={store}>
         <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
@@ -448,9 +451,15 @@ describe('reveal handle — keyboard', () => {
               label="Reveal sidebar"
               onActiveChange={() => {}}
             />
-            <Suspense fallback={<div>Loading</div>}>
-              <LoadedPane />
-            </Suspense>
+            <div
+              ref={(element) => {
+                if (portal) element?.append(host);
+              }}
+            >
+              <Suspense fallback={<div>Loading</div>}>
+                {portal ? createPortal(<LoadedPane />, shadow) : <LoadedPane />}
+              </Suspense>
+            </div>
           </FocusProvider>
         </StrategyRegistryProvider>
       </Provider>
@@ -470,7 +479,10 @@ describe('reveal handle — keyboard', () => {
     }
     expect(store.focusedIdTruth).toBeNull();
     await act(async () => mount());
-    await waitFor(() => expect(document.activeElement).toBe(view.getByTestId('late')));
+    await waitFor(() => {
+      if (portal) expect(shadow.activeElement).toBe(shadow.querySelector('[data-testid="late"]'));
+      else expect(document.activeElement).toBe(view.getByTestId('late'));
+    });
     expect(store.focusedIdTruth).toBe(child);
   });
 

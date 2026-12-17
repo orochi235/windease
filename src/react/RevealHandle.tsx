@@ -61,6 +61,16 @@ function revealedFocusTarget(
   return undefined;
 }
 
+function hasFocusCapability(store: Store, id: NodeId): boolean {
+  const node = store.getNodeTruth(id);
+  return Boolean(
+    node &&
+      node.lifecycle.state !== 'destroyed' &&
+      (node.focus ||
+        store.getChildrenTruth(id).some((child) => hasFocusCapability(store, child.id))),
+  );
+}
+
 function revealAndFocus(
   store: Store,
   id: NodeId,
@@ -177,9 +187,7 @@ function revealAndFocus(
     }
     const root = fallback;
     if (root ?? scope) discoverShadows((root ?? scope)!);
-    let awaitingPresentation = false;
     const target = revealedFocusTarget(store, id, (candidate) => {
-      awaitingPresentation = true;
       if (binding) return visibleFocusWrapper(binding, candidate) !== null;
       if (!workspace) return true;
       return Boolean(
@@ -190,7 +198,7 @@ function revealAndFocus(
     if (target !== undefined) {
       cancel();
       store.focusNode(target);
-    } else if (!awaitingPresentation && (!workspace || fallback)) {
+    } else if ((!workspace || fallback) && !hasFocusCapability(store, id)) {
       cancel();
     }
   };

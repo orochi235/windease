@@ -309,6 +309,44 @@ test.describe('workspace: roots the host lays out', () => {
     await expect.poll(heightOf(page, 'main')).toBe(360);
   });
 
+  test('zoom ignores a root CSS zoom and follows padding added by an ancestor class', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    await page.addStyleTag({
+      content: `
+      .ws-shell { box-sizing: content-box; width: 800px; height: 480px; }
+      .workspace-padded .ws-shell { padding: 16px; }
+      .ws-main { zoom: 1.25; }
+    `,
+    });
+    const main = root(page, 'main');
+    await expect(main).toHaveCSS('zoom', '1.25');
+    await page.getByTestId('ws-zoom').click();
+    await expect(main).toHaveCSS('zoom', '1');
+    await expect.poll(widthOf(page, 'main')).toBe(800);
+    await shell(page).evaluate((element) =>
+      element.parentElement?.classList.add('workspace-padded'),
+    );
+    await expect.poll(widthOf(page, 'main')).toBe(832);
+    await expect.poll(heightOf(page, 'main')).toBe(512);
+  });
+
+  test('remeasures a workspace seam after its frame starts clipping', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.addStyleTag({
+      content: `
+      .ws-top { flex: none; height: 110px; }
+      .ws-side, .ws-main { min-height: 300px; }
+      .ws-top.frame-clips { overflow: clip; }
+    `,
+    });
+    const gutter = seam(page, 'side', 'main');
+    await expect.poll(async () => Math.round((await boxOf(gutter)).h)).toBe(300);
+    await page.locator('.ws-top').evaluate((el) => el.classList.add('frame-clips'));
+    await expect.poll(async () => Math.round((await boxOf(gutter)).h)).toBe(110);
+  });
+
   test('a zoomed root retains the intrinsic height of an auto-height workspace', async ({
     page,
   }) => {

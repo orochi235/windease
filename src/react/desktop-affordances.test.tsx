@@ -60,6 +60,95 @@ const placementOf = (store: Store, id: string) =>
   store.getNode(asNodeId(id))?.membership?.placement ?? {};
 
 describe('desktop affordances in <Container>', () => {
+  it.each(['press', 'close listener'] as const)(
+    'does not activate or raise a replacement after a %s',
+    (phase) => {
+      const { store, hit } = renderDesktop({ closable: true, raise: 'click' });
+      const a = asNodeId('a');
+      const b = asNodeId('b');
+      const close = hit('desktop:close:a');
+      const replace = () =>
+        store.transact(() => {
+          store.unregisterNode(a);
+          store.registerNode(
+            createNode({
+              id: a,
+              parentId: ZONE,
+              kind: 'window',
+              hints: { preferredSize: { w: 50, h: 50 } },
+            }),
+          );
+          store.showNode(a);
+          store.setChildOrder(ZONE, [a, b]);
+        });
+      const requests = vi.fn();
+      store.events.on('node.closeRequested', (request) => {
+        requests(request);
+        if (phase === 'close listener') replace();
+      });
+      fireEvent.pointerDown(close, { pointerId: 1, button: 0 });
+      if (phase === 'press') act(replace);
+      fireEvent.click(close, { detail: 1 });
+      expect(requests).toHaveBeenCalledTimes(phase === 'press' ? 0 : 1);
+      expect(store.getNodeTruth(ZONE)?.container?.childOrder).toEqual([a, b]);
+    },
+  );
+
+  it.each(['store', 'parent', 'suspense'] as const)(
+    'retires the old custom dispatch and active report across %s',
+    (boundary) => {
+      const original = new Store();
+      const fresh = new Store();
+      const forwarded = vi.fn();
+      const active = vi.fn();
+      const aff: Affordance = {
+        id: 'track',
+        kind: 'resize-x',
+        rect: { x: 0, y: 0, w: 4, h: 60, z: 0 },
+      };
+      const pending = new Promise<never>(() => {});
+      function Block({ waiting }: { waiting: boolean }) {
+        if (waiting) throw pending;
+        return null;
+      }
+      let start!: () => void;
+      let move!: () => void;
+      const scene = (changed: boolean) => (
+        <Suspense fallback={<span>Pending</span>}>
+          <AffordanceLayer
+            store={changed && boundary === 'store' ? fresh : original}
+            parentId={changed && boundary === 'parent' ? asNodeId('other') : ZONE}
+            render={({ onActive, dispatch }) => {
+              start = () => onActive(true);
+              move = () => dispatch({ kind: 'drag', affordanceId: aff.id, payload: { dx: 20 } });
+              return <span>Handle</span>;
+            }}
+            affordances={[aff]}
+            dispatch={forwarded}
+            onActiveChange={active}
+            hitPad={4}
+            keyStep={8}
+            tabStop
+          />
+          <Block waiting={changed && boundary === 'suspense'} />
+        </Suspense>
+      );
+      const { rerender } = render(scene(false));
+      const stale = move;
+      act(start);
+      expect(active).toHaveBeenLastCalledWith('track', undefined);
+      rerender(scene(true));
+      act(stale);
+      expect(active).toHaveBeenLastCalledWith(null);
+      expect(forwarded).not.toHaveBeenCalled();
+      if (boundary === 'suspense') rerender(scene(false));
+      act(stale);
+      expect(forwarded).not.toHaveBeenCalled();
+      act(move);
+      expect(forwarded).toHaveBeenCalledOnce();
+    },
+  );
+
   it("draws each window's drag band at that window's depth", () => {
     const { hit } = renderDesktop({ drag: true });
     expect(hit('desktop:drag:a').style.zIndex).toBe('1');
