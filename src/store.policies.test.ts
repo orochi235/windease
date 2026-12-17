@@ -11,6 +11,8 @@ import {
   Store,
   serialize,
 } from './index.js';
+import { floatingStrategy } from './layout/floating/index.js';
+import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { recordEvents } from './test-utils/record-events.js';
@@ -382,6 +384,68 @@ const hasActiveKey = (s: Store, stack: NodeId) =>
   Object.hasOwn((s.getContainerView(stack)?.config as object | undefined) ?? {}, 'activeId');
 
 describe('config fallback', () => {
+  it.each(['hide', 'move', 'move batch'] as const)(
+    'uses the displayed zoomed tab to choose fallback on %s',
+    (action) => {
+      const store = stackSeeded({ zoom: 'b', fallback: 'next' });
+      const b = id('b');
+      const parent = id('st');
+      const host = new ContainerHost(store, parent, new Map([['stack', stackStrategy as never]]));
+      host.setViewport({ w: 300, h: 180 });
+      expect([...host.layout().placements.keys()]).toEqual([b]);
+      if (action === 'hide') store.hideNode(b);
+      else if (action === 'move') store.moveNode(b, id('r'));
+      else store.moveNodes([b], id('r'));
+      expect(activeOf(store, parent)).toBe('c');
+      expect([...host.layout().placements.keys()]).toEqual([id('c')]);
+      host.destroy();
+    },
+  );
+
+  it('keeps the previous active tab when setActiveChild names a floating pane', () => {
+    const store = stackSeeded({});
+    const parent = id('st');
+    const strategy = floatingStrategy(stackStrategy);
+    store.setStrategy(parent, 'floating-stack');
+    store.updateContainerConfig(parent, { activeId: undefined, inner: { activeId: 'b' } });
+    store.patchPlacement(id('c'), { floating: true });
+    const host = new ContainerHost(store, parent, new Map([['floating-stack', strategy as never]]));
+    host.setViewport({ w: 300, h: 180 });
+    expect(host.layout().placements.has(id('b'))).toBe(true);
+    store.setActiveChild(parent, id('c'));
+    expect(store.getContainerView(parent)?.config).toEqual({ inner: { activeId: 'b' } });
+    expect(host.layout().placements.has(id('b'))).toBe(true);
+    host.destroy();
+  });
+
+  it('uses the old order if a depart hook admits the previously absent configured tab', () => {
+    const store = stackSeeded({ fallback: 'next' });
+    const parent = id('st');
+    const late = id('late');
+    store.setStrategy(parent, 'stack-with-hook');
+    store.updateContainerConfig(parent, { activeId: late });
+    const strategy = {
+      ...stackStrategy,
+      depart: (_departing: NodeId, state: void) => {
+        store.registerNode(createNode({ id: late, parentId: parent }));
+        store.showNode(late);
+        return state;
+      },
+    };
+    const host = new ContainerHost(
+      store,
+      parent,
+      new Map([['stack-with-hook', strategy as never]]),
+    );
+    host.setViewport({ w: 300, h: 180 });
+    expect([...host.layout().placements.keys()]).toEqual([id('a')]);
+    store.moveNode(id('a'), id('r'));
+    expect(order(store, parent)).toContain(late);
+    expect(activeOf(store, parent)).toBe('b');
+    expect([...host.layout().placements.keys()]).toEqual([id('b')]);
+    host.destroy();
+  });
+
   it("'next' activates the tab after the closed one", () => {
     const s = stackSeeded({ fallback: 'next' });
     s.unregisterNode(id('a'));

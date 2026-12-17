@@ -48,7 +48,7 @@ export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture):
       if (!next) break;
       const [parentId, childId] = next;
       raised.add(parentId);
-      if (!c.store.isLocked(parentId, 'arrange')) raiseIn(c, parentId, childId, departure);
+      if (!c.store.isLocked(parentId, 'arrange')) raiseIn(c, parentId, childId, departure ?? {});
     }
   }, 'raise');
 }
@@ -180,7 +180,13 @@ function raiseIn(
   if (next === null) return;
   if (parent) {
     const shown = shownChildren(c.store, parent, { ...focusProjection, order: next });
-    if (shown && !shown.has(id)) return;
+    if (
+      shown &&
+      !shown.has(id) &&
+      (focusProjection !== undefined ||
+        (c.nodes.get(id)?.lifecycle.state === 'visible' && shownChildren(c.store, parent)?.has(id)))
+    )
+      return;
   }
   const fromIndex = order.indexOf(id);
   const toIndex = next.indexOf(id);

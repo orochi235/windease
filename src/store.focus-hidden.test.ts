@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { asNodeId, createNode, type NodeId, Store } from './index.js';
+import { asNodeId, ContainerHost, createNode, type NodeId, Store, stripStrategy } from './index.js';
 import { deserialize, serialize } from './snapshot/index.js';
 
 const G = asNodeId('g');
 const A = asNodeId('a');
 const B = asNodeId('b');
 
-function scene(): Store {
-  const store = new Store();
+function scene(store = new Store()): Store {
   store.registerNode(createNode({ id: G, container: { strategyId: 'strip', config: {} } }));
   store.showNode(G);
   for (const id of [A, B]) {
@@ -72,3 +71,23 @@ describe('focus refuses a pane nobody can see', () => {
     expect(loaded.getNodeTruth(A)?.focus?.state).toBe('blurred');
   });
 });
+
+it.each([false, true])(
+  'retries succession against post-blur visibility (policy choice: %s)',
+  (custom) => {
+    const store = scene(custom ? new Store({ successorPolicy: () => B }) : new Store());
+    const c = asNodeId('c');
+    store.registerNode(createNode({ id: c, focus: true, parentId: G }));
+    store.showNode(c);
+    store.updateContainerConfig(G, { fill: true });
+    const host = new ContainerHost(store, G, new Map([['strip', stripStrategy as never]]), {
+      includeChild: ({ id }) => id === A || id === (store.focusedIdTruth === A ? B : c),
+    });
+    host.setViewport({ w: 300, h: 100 });
+    store.focusNode(A);
+    expect(host.layout().placements.has(B)).toBe(true);
+    store.hideNode(A);
+    expect(store.focusedIdTruth).toBe(c);
+    host.destroy();
+  },
+);
