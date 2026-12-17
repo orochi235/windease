@@ -17,9 +17,7 @@ core.split-snapshot D109 stays paused until step 5.
 
 Open:
 
-- **The post-merge `onto test`** was started on `main` at `cf10dadf`. Before the merge the branch's lint, typecheck,
-  unit suite, and e2e suite had all passed on the fleet. If the post-merge run's result isn't recorded here, run
-  `onto jobs` to find it.
+- The post-merge `onto test` on `main` at `cf10dadf` passed: exit 0, Playwright 535 passed, 0 failed, 6 skipped.
 - **Steps 5–7** of the design are not planned yet. 3.0.0 stays held until they land.
 - Fleet note: `onto do --quiet` sat queued over 10 minutes with every node "unknown (it runs quiet…)"; the step-4
   bench ran with `--solo --max-cores 1` instead. Not investigated.
