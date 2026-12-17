@@ -179,7 +179,7 @@ export function floatContext(store: Store, id: NodeId) {
  */
 export function floatAncestor(
   store: Store,
-  getStrategy: (strategyId: string) => AnyStrategy | undefined,
+  getStrategy: (strategyId: string, node: Node) => AnyStrategy | undefined,
   id: NodeId,
 ): NodeId | null {
   let cursor = store.getNodeTruth(id)?.membership?.parentId;
@@ -187,9 +187,10 @@ export function floatAncestor(
     const node = store.getNodeTruth(cursor);
     const strategyId = node?.container?.strategyId;
     if (
-      node?.hints?.render !== 'flow' &&
+      node &&
+      node.hints?.render !== 'flow' &&
       strategyId !== undefined &&
-      getStrategy(strategyId)?.float
+      getStrategy(strategyId, node)?.float
     )
       return cursor;
     cursor = node?.membership?.parentId;

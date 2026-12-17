@@ -7,7 +7,8 @@ import type { NodeId } from '../../../node.js';
  * is used, and a target with none is noted and answered once the trial is over.
  */
 export class AcceptVerdicts {
-  readonly #kept = new Map<NodeId, boolean>();
+  readonly #kept = new Map<NodeId, { verdict: boolean; generation: number }>();
+  #generation = 0;
   readonly #missed = new Set<NodeId>();
   readonly #asking = new Set<NodeId>();
 
@@ -24,15 +25,17 @@ export class AcceptVerdicts {
   answer(targetId: NodeId, keep: boolean, ask: () => boolean): boolean {
     if (this.inOperation() || this.#asking.has(targetId)) {
       const kept = this.#kept.get(targetId);
-      if (kept === undefined && keep && !this.#asking.has(targetId)) this.#missed.add(targetId);
-      return kept ?? false;
+      if (kept?.generation !== this.#generation && keep && !this.#asking.has(targetId))
+        this.#missed.add(targetId);
+      return kept?.verdict ?? false;
     }
     this.#asking.add(targetId);
+    const generation = this.#generation;
     try {
       const verdict = this.settle(ask);
       if (keep) {
-        if (this.#kept.get(targetId) !== verdict) this.onKept();
-        this.#kept.set(targetId, verdict);
+        if (this.#kept.get(targetId)?.verdict !== verdict) this.onKept();
+        this.#kept.set(targetId, { verdict, generation });
       }
       return verdict;
     } finally {
@@ -55,7 +58,13 @@ export class AcceptVerdicts {
     return result;
   }
 
+  /** The old answer can break a cycle, but must be asked again before settling. */
+  invalidate(): void {
+    this.#generation++;
+  }
+
   clear(): void {
+    this.invalidate();
     this.#kept.clear();
     this.#missed.clear();
     this.#asking.clear();

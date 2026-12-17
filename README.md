@@ -1297,6 +1297,10 @@ refuse, `false` refuses where it would accept, `undefined` defers to it. A
 `lock.accept` or a config `accepts` refuses regardless: those two are checked
 first and only refuse.
 
+Hover reuses the answer while the drop plan, store and recorded measurements hold.
+Release checks the policy again. For a policy backed by external state, update
+the target registration to refresh an offer while the pointer stays put.
+
 A refusal that fits in data needs no callback:
 
 ```ts

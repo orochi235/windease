@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ContainerHost } from '../container-host/index.js';
 import {
   asNodeId,
   createNode,
@@ -7,7 +8,7 @@ import {
   Store,
   stackStrategy,
 } from '../index.js';
-import { DragController } from './DragController.js';
+import { DragController, pointerDragSource } from './DragController.js';
 
 /** Refuses anything but exactly 2 items — enough to exercise
  *  `DragController`'s strategy-level `canAccept` gate. */
@@ -78,6 +79,49 @@ describe('DragController', () => {
 
     expect(s.getParentTruth(pane)?.id).toBe(root);
     expect(s.getNodeTruth(pane)?.hints?.preferredSize).toEqual({ w: 200, h: 276 });
+  });
+
+  it('reads a torn pane’s body from the mounted stack’s nested registry', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const stack = asNodeId('stack');
+    const pane = asNodeId('pane');
+    const desktop = desktopStrategy();
+    store.registerNode(createNode({ id: root, container: { strategyId: 'desktop', config: {} } }));
+    store.registerNode(
+      createNode({
+        id: stack,
+        parentId: root,
+        container: { strategyId: 'stack', config: { tear: 'float', headerSize: 24 } },
+      }),
+    );
+    store.registerNode(createNode({ id: pane, parentId: stack }));
+    store.showNode(stack);
+    store.showNode(pane);
+    const mounted = {
+      ...stackStrategy,
+      layout: (input: Parameters<typeof stackStrategy.layout>[0]) =>
+        stackStrategy.layout({ ...input, options: { ...input.options, headerSize: 60 } }),
+    };
+    const host = new ContainerHost(store, stack, new Map([['stack', mounted as never]]));
+    const controller = new DragController(
+      store,
+      (id) => (id === 'stack' ? stackStrategy : desktop) as never,
+    );
+    controller.registerDropTarget(root, makeFakeElement(0, 0, 600, 400));
+    const frame = Object.assign(makeFakeElement(0, 0, 220, 320), {
+      clientWidth: 200,
+      clientHeight: 300,
+      ownerDocument: { defaultView: null },
+    });
+    controller.registerDropTarget(stack, frame);
+
+    controller.tryBegin(pane);
+    controller.drop({ x: 400, y: 200 });
+
+    expect(store.getParentTruth(pane)?.id).toBe(root);
+    expect(store.getNodeTruth(pane)?.hints?.preferredSize).toEqual({ w: 200, h: 240 });
+    host.destroy();
   });
 
   it('tryBegin succeeds for a parented unlocked node', () => {
@@ -514,6 +558,24 @@ describe('DragController', () => {
     expect(frames).toHaveLength(0);
     expect(scroller.scrollLeft).toBe(20);
     controller.cancel();
+  });
+
+  it('does not bind a source shadow after a target callback cancels the drag', () => {
+    const controller = new DragController(buildStore());
+    const host = Object.assign(makeFakeElement(0, 0, 100, 100), { isConnected: true });
+    const root = Object.assign(new EventTarget(), { host });
+    const add = vi.spyOn(root, 'addEventListener');
+    const shadowElement = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      getRootNode: () => root,
+    });
+    controller.registerDropTarget(asNodeId('z2'), () => {
+      if (controller.state()) controller.cancel();
+      return null;
+    });
+
+    expect(controller.tryBegin(asNodeId('p'), { [pointerDragSource]: shadowElement })).toBe(false);
+    expect(controller.state()).toBeNull();
+    expect(add).not.toHaveBeenCalled();
   });
 
   it('keeps shadow scroll listeners only while a registered target or scroller uses the root', () => {

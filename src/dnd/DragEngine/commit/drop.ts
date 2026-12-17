@@ -15,6 +15,7 @@ export function commitDrop(
   draggingId: NodeId,
   hover: DropCandidate,
   live: () => boolean,
+  stillUnderPointer: () => boolean,
 ): void {
   try {
     if (!live()) return;
@@ -28,7 +29,7 @@ export function commitDrop(
     const checks = acceptChecks(world, draggingId, hover);
     const orderControlFor = (id: NodeId) => world.orderControls.get(id);
     applyDrop({ ...world, orderControlFor }, plan, {
-      ready: () => live() && checks.ready(),
+      ready: () => live() && stillUnderPointer() && checks.ready(),
       admits: () => checks.admits() && live(),
     });
   } catch (err) {

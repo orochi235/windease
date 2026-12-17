@@ -26,6 +26,9 @@ section below.
 - Store events retain delivery order. The new `container.autoPruneChanged`
   and `container.autoUnsplitChanged` events report `{ id, from, to }` and
   refresh synchronous layouts.
+- Drop previews refresh after measurements, target layers, or acceptance
+  change. Release checks the current target, controlled drops report the
+  checked destination order, and ending a drag clears pending edge scroll.
 
 - A drop preview in the destination container lays out the tree the drop
   would leave, so collapse extents, a `show: 'dropped'` stack's active tab, an

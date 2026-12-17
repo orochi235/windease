@@ -605,6 +605,83 @@ it('admits an unsplit survivor at the float size its group hands it', () => {
   expect(seen.at(-1)).toEqual({ w: 300, h: 200 });
 });
 
+it('copies nested policy data while keeping object map keys usable', () => {
+  const store = setup();
+  const tags = ['z', 'a'];
+  const category = {};
+  const categories = new Map([[category, { open: true }]]);
+  const address = new URL('https://example.test');
+  store.patchPlacement(pane, { tags });
+  store.updateContainerConfig(zone, { categories, address });
+  let found = false;
+  const engine = new DragEngine(store);
+  engine.addDropTarget(zone, {
+    bounds: () => bounds,
+    acceptPolicy: ({ items, options }) => {
+      const tags = items.find(({ id }) => id === pane)?.placement?.tags;
+      if (Array.isArray(tags)) tags.sort();
+      if (options.categories instanceof Map) {
+        found = options.categories.has(category);
+        const entry = options.categories.get(category);
+        if (entry) entry.open = false;
+      }
+      if (options.address instanceof URL) options.address.searchParams.set('proposed', '1');
+      return false;
+    },
+  });
+
+  engine.tryBegin(pane);
+  engine.updateHoverByPoint(100, 100);
+
+  expect(engine.state()?.hover?.accepted).toBe(false);
+  expect(found).toBe(true);
+  expect(store.getPlacement(pane).tags).toEqual(['z', 'a']);
+  expect(categories.get(category)).toEqual({ open: true });
+  expect(address.search).toBe('');
+});
+
+it('checks the mounted destination’s strategy before the drag provider registry', () => {
+  const store = setup('grid');
+  const checked = vi.fn(() => false);
+  const mounted = new ContainerHost(
+    store,
+    zone,
+    new Map([['grid', { ...gridStrategy, canAccept: checked } as never]]),
+  );
+  const engine = new DragEngine(store, {
+    getStrategy: () => ({ ...gridStrategy, canAccept: () => true }) as never,
+  });
+  engine.addDropTarget(zone, { bounds: () => bounds });
+  engine.tryBegin(pane);
+
+  engine.updateHoverByPoint(100, 100);
+
+  expect(checked).toHaveBeenCalled();
+  expect(engine.state()?.hover?.accepted).toBe(false);
+  mounted.destroy();
+});
+
+it('refuses a target that moves away during the release notification', () => {
+  const store = setup();
+  let x = 0;
+  const engine = new DragEngine(store, {
+    schedule: { request: () => 1, cancel: () => {} },
+  });
+  engine.addDropTarget(zone, { bounds: () => ({ ...bounds, x }) });
+  engine.subscribe((state) => {
+    if (!state?.hover?.accepted) return;
+    x = 400;
+    engine.refreshHoverGeometry();
+  });
+  engine.tryBegin(pane);
+
+  engine.drop({ x: 50, y: 50 });
+
+  expect(x).toBe(400);
+  expect(store.getParentTruth(pane)?.id).toBe(other);
+  expect(engine.state()).toBeNull();
+});
+
 it('releases after a subscriber registers an unrelated target at the same sample point', () => {
   const store = setup();
   const engine = new DragEngine(store);
