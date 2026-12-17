@@ -1,0 +1,284 @@
+{
+ "run": 294,
+ "areas": [
+  {
+   "area": "test-utils",
+   "ledgerCommit": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
+   "size": 15,
+   "batches": [
+    {
+     "n": 1,
+     "on": "118c64704ccbd8bbea4f12b7044c42fab7540ceb",
+     "defects": [
+      {
+       "id": "D77",
+       "recurrent": true,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D75",
+       "recurrent": true,
+       "files": [
+        "src/test-utils/drop-outcome.ts"
+       ]
+      },
+      {
+       "id": "D76",
+       "recurrent": true,
+       "files": [
+        "src/test-utils/drop-outcome.ts"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/drop-outcome.ts"
+       ]
+      },
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/dispatch-strategy-affordance.ts"
+       ]
+      },
+      {
+       "id": "D85",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/dispatch-strategy-affordance.ts"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/store-state.ts"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/store-state.ts"
+       ]
+      },
+      {
+       "id": "D89",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/fake-clock.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D77",
+       "verdict": "fixed",
+       "line": "[D77] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      },
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "[D78] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      },
+      {
+       "id": "D88",
+       "verdict": "fixed",
+       "line": "[D88] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      },
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      },
+      {
+       "id": "D76",
+       "verdict": "fixed",
+       "line": "[D76] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "[D84] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      },
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      },
+      {
+       "id": "D85",
+       "verdict": "fixed",
+       "line": "[D85] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      },
+      {
+       "id": "D89",
+       "verdict": "fixed",
+       "line": "[D89] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      },
+      {
+       "id": "D87",
+       "verdict": "fixed",
+       "line": "[D87] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      }
+     ],
+     "commits": 37,
+     "branch": "scour294-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 59,
+      "testFiles": {
+       "failed": 0,
+       "passed": 222,
+       "total": 222
+      },
+      "tip": "9a0f30eae6c8f4402b579d8c7b23e9c080433870"
+     },
+     "repairs": 0,
+     "costUsd": 0.97591434375,
+     "minutes": 6.098283333333334,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "snapshot",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 1,
+   "batches": [
+    {
+     "n": 1,
+     "on": "118c64704ccbd8bbea4f12b7044c42fab7540ceb",
+     "defects": [
+      {
+       "id": "D59",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/types.ts",
+        "src/snapshot/serialize.ts",
+        "src/snapshot/validate.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D59",
+       "verdict": "fixed",
+       "line": "[D59] (scour): fixed e7b8260615 (guided)",
+       "sha": "e7b8260615"
+      }
+     ],
+     "commits": 37,
+     "branch": "scour294-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 59,
+      "testFiles": {
+       "failed": 0,
+       "passed": 222,
+       "total": 222
+      },
+      "tip": "9a0f30eae6c8f4402b579d8c7b23e9c080433870"
+     },
+     "repairs": 0,
+     "costUsd": 0.06506095625,
+     "minutes": 6.098633333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "118c64704ccbd8bbea4f12b7044c42fab7540ceb",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-17T22:06:51.261Z"
+}
