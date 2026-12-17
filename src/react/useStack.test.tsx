@@ -6,6 +6,7 @@ import {
   createNode,
   floatingStrategy,
   type NodeId,
+  pageStrategy,
   Store,
   stackStrategy,
 } from '../index.js';
@@ -18,6 +19,7 @@ afterEach(cleanup);
 
 const id = (s: string) => asNodeId(s);
 const floatingStack = floatingStrategy(stackStrategy);
+const pagedStack = pageStrategy(stackStrategy);
 
 function seeded(config: Record<string, unknown> = {}): Store {
   const s = new Store();
@@ -47,7 +49,11 @@ function mount(
   render(
     <Provider store={store}>
       <StrategyRegistryProvider
-        strategies={{ stack: stackStrategy as never, 'floating-stack': floatingStack as never }}
+        strategies={{
+          stack: stackStrategy as never,
+          'floating-stack': floatingStack as never,
+          'paged-stack': pagedStack as never,
+        }}
       >
         {channels || layout ? (
           <LayoutScope
@@ -238,6 +244,7 @@ describe('useStack', () => {
       ]),
     }).current;
     expect(state?.activeId).toBe(id('b'));
+    expect(state?.tabs.map(({ id }) => id)).toEqual(['b']);
     expect(state?.band).toMatchObject({ w: 300, h: 24 });
   });
 
@@ -248,6 +255,32 @@ describe('useStack', () => {
     expect(seen.current?.activeId).toBe(id('b'));
     await act(async () => seen.current?.activate(id('a')));
     expect(seen.current?.activeId).toBe(id('a'));
+  });
+
+  it('reads and activates only tabs on the assigned page outside layout scope', async () => {
+    const store = seeded({ pages: 3, inner: { activeId: 'c', headerSize: 24 } });
+    const stack = id('s1');
+    const second = id('b');
+    const third = id('c');
+    store.setStrategy(stack, 'paged-stack');
+    store.patchPlacement(second, { page: 1 });
+    store.registerNode(createNode({ id: third, parentId: stack, placement: { page: 1 } }));
+    store.showNode(third);
+    store.setContainerState(stack, { page: 1 });
+    const seen = mount(store);
+    expect(seen.current?.tabs.map(({ id }) => id)).toEqual([second, third]);
+    expect(seen.current?.activeId).toBe(third);
+    await act(async () => seen.current?.activate(second));
+    expect(store.getNode(stack)?.container?.config).toEqual({
+      pages: 3,
+      inner: { activeId: second, headerSize: 24 },
+    });
+    expect(seen.current?.activeId).toBe(second);
+    await act(async () => seen.current?.activate(id('a')));
+    expect(seen.current?.activeId).toBe(second);
+    await act(async () => store.setContainerState(stack, { page: 2 }));
+    expect(seen.current?.activeId).toBeUndefined();
+    expect(seen.current?.tabs).toEqual([]);
   });
 
   it('reports each tab its own bar under stacked tabs', () => {
