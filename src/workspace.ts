@@ -403,6 +403,7 @@ export function workspaceAffordanceClip(
     (before[length] === 0 && beforeRoot[length] > 0) ||
     (after[length] === 0 && afterRoot[length] > 0) ||
     beforeEdge > afterEdge + EPSILON ||
+    (afterEdge - beforeEdge <= EPSILON && beforeRoot[length] > 0 && afterRoot[length] > 0) ||
     beforeEdge < before[start] - EPSILON ||
     beforeEdge > beforeEnd + EPSILON ||
     afterEdge < after[start] - EPSILON ||
