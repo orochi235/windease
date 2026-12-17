@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
-import type { LayoutStrategy, StrategyRegistry } from '../layout-types.js';
+import { checkAccept, dropOutcomeFor } from '../dnd/DragEngine/accept/trial.js';
+import { createDropWorld, hoverFor } from '../dnd/hand-preview.js';
+import type { LayoutPreview, LayoutStrategy, StrategyRegistry } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
-import { withDropOutcome } from '../test-utils/drop-outcome.js';
+import { commitDrop, withDropOutcome } from '../test-utils/drop-outcome.js';
 import { desktopStrategy } from './desktop/index.js';
+import { floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
+import { stripStrategy } from './strip/index.js';
 
 interface Child {
   id: string;
@@ -86,26 +90,115 @@ it('previews a same-grid cell drop in the committed compacting order', () => {
   committed.destroy();
 });
 
-describe('a cell drop through a wrapper lays out as the drop leaves it', () => {
-  it('desktop places an icon in its inner grid mirrored', () => {
-    const strategy = desktopStrategy(gridStrategy);
-    const options = { iconFrom: 'top-right', inner: { cols: 4, cell: { h: 50 } } };
-    const items = [{ id: 'i0', placement: { icon: true, cell: { col: 0, row: 1 } } }];
-    const state = strategy.initialState?.(items, options);
-    const r = strategy.layout({ items, container: { w: 400, h: 300 }, options, state });
-    expect(r.placements.get('i0')).toMatchObject({ x: 300, y: 50, w: 100, h: 50 });
+/**
+ * The host's preview of `request` over `Z`, from the drop's trial, and its
+ * layout once the drop commits. `arrival` starts in another zone.
+ */
+async function previewAndCommit(
+  strategy: LayoutStrategy<never, string, unknown>,
+  config: Record<string, unknown>,
+  children: Child[],
+  request: LayoutPreview,
+  viewport = VIEWPORT,
+) {
+  const { h, store, registry } = withArrival(strategy, config, children, request.insertId);
+  h.setViewport(viewport);
+  h.setPreview(withDropOutcome(store, Z, request, registry));
+  const preview = h.layout();
+  h.setPreview(null);
+  commitDrop(store, Z, request, registry);
+  await Promise.resolve();
+  const after = h.layout();
+  h.destroy();
+  return { preview, after };
+}
+
+/** {@link host}, with `arrivalId` in a strip zone of its own unless it is one of `children`. */
+function withArrival(
+  strategy: LayoutStrategy<never, string, unknown>,
+  config: Record<string, unknown>,
+  children: Child[],
+  arrivalId: string,
+) {
+  const built = host({ config, children }, strategy);
+  const registry: StrategyRegistry = new Map([
+    ...built.registry,
+    ['strip', stripStrategy as never],
+  ]);
+  if (!children.some(({ id }) => id === arrivalId)) {
+    const from = asNodeId('from');
+    built.store.registerNode(
+      createNode({ kind: 'zone', id: from, container: { strategyId: 'strip', config: {} } }),
+    );
+    built.store.registerNode(
+      createNode({ kind: 'panel', id: asNodeId(arrivalId), parentId: from }),
+    );
+    built.store.showNode(asNodeId(arrivalId));
+  }
+  built.h.destroy();
+  return { h: new ContainerHost(built.store, Z, registry), store: built.store, registry };
+}
+
+describe('a drop previewed through a wrapper', () => {
+  it('desktop previews an icon cell drop mirrored, as it commits', async () => {
+    const config = { iconFrom: 'top-right', inner: { cols: 4, cell: { h: 50 } } };
+    const request = {
+      insertId: 'i0',
+      insertIndex: 0,
+      cursor: { x: 390, y: 60 },
+      cell: { col: 0, row: 1 },
+    };
+    const { preview, after } = await previewAndCommit(
+      desktopStrategy(gridStrategy) as never,
+      config,
+      [{ id: 'i0', placement: { icon: true } }],
+      request,
+    );
+    expect(preview.isPreview).toBe(true);
+    expect(preview.placements.get(asNodeId('i0'))).toMatchObject({ x: 300, y: 50, w: 100, h: 50 });
+    expect(preview.placements).toEqual(after.placements);
   });
 
-  it('page places an arrival in its inner grid below its bar', () => {
-    const strategy = pageStrategy(gridStrategy);
-    const options = { bar: 20, barSide: 'top', inner: { cols: 2, cell: { h: 40 } } };
-    const items = [{ id: 'a' }, { id: 'new', placement: { cell: { col: 1, row: 1 } } }];
-    const r = strategy.layout({
-      items,
-      container: { w: 200, h: 200 },
-      options,
-      state: { page: 0, inner: undefined },
-    });
-    expect(r.placements.get('new')).toMatchObject({ x: 100, y: 60, w: 100, h: 40 });
+  it('page previews an arrival in a cell below its bar, as it commits', async () => {
+    const config = { bar: 20, barSide: 'top', inner: { cols: 2, cell: { h: 40 } } };
+    const request = {
+      insertId: 'new',
+      insertIndex: 1,
+      cursor: { x: 150, y: 100 },
+      cell: { col: 1, row: 1 },
+    };
+    const { preview, after } = await previewAndCommit(
+      pageStrategy(gridStrategy) as never,
+      config,
+      [{ id: 'a' }],
+      request,
+      { w: 200, h: 200 },
+    );
+    expect(preview.isPreview).toBe(true);
+    expect(preview.placements.get(asNodeId('new'))).toMatchObject({ x: 100, y: 60, w: 100, h: 40 });
+    expect(preview.placements).toEqual(after.placements);
+    expect(preview.channels).toEqual(after.channels);
+  });
+
+  it('floating over a full grid refuses a tile, so its host shows the incumbent', () => {
+    const config = { inner: { cols: 1, maxItems: 1 } };
+    const { h, store, registry } = withArrival(
+      floatingStrategy(gridStrategy) as never,
+      config,
+      [{ id: 'incumbent' }],
+      'newcomer',
+    );
+    h.setViewport({ w: 200, h: 100 });
+    const request = { insertId: 'newcomer', insertIndex: 0, cursor: { x: 20, y: 30 } };
+    const world = createDropWorld(store, registry);
+    const hover = hoverFor(Z, request);
+    expect(checkAccept(world, asNodeId('newcomer'), hover)).toBe(false);
+    // As a drag does, the host gets a preview only with the accepted hover's outcome.
+    const outcome = dropOutcomeFor(world, asNodeId('newcomer'), hover);
+    if (outcome) h.setPreview({ ...request, outcome });
+    const shown = h.layout();
+    expect(shown.isPreview).toBe(false);
+    expect([...shown.placements.keys()]).toEqual([asNodeId('incumbent')]);
+    h.destroy();
   });
 });

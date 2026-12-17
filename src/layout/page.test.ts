@@ -472,6 +472,32 @@ describe('page layout and preview use matching geometry', () => {
     }
   });
 
+  it('keeps the inner strategy’s own preview channels beside its page', () => {
+    const rect = { x: 0, y: 0, z: 0, w: 40, h: 40 };
+    const inner: LayoutStrategy = {
+      name: 'highlight',
+      layout: ({ items, preview }) => ({
+        placements: new Map(items.map(({ id }) => [id, rect])),
+        affordances: [],
+        ...(preview
+          ? { channels: new Map([[preview.insertId, { highlight: preview.cursor.x }]]) }
+          : {}),
+      }),
+    };
+    const strategy = pageStrategy(inner);
+    const options = { mode: 'flowed' };
+    const items = [win('new')];
+    // The host hands a strategy the drop's tree, and the arrival and cursor as its preview.
+    const preview = strategy.layout({
+      items,
+      container,
+      options,
+      state: strategy.initialState(items, options),
+      preview: { insertId: 'new', cursor: { x: 20, y: 10 } },
+    });
+    expect(preview.channels?.get('new')).toEqual({ page: 0, highlight: 20 });
+  });
+
   it('rejects an unplaced arrival', () => {
     const strategy = pageStrategy(gridStrategy);
     const options = { inner: { cols: 1, maxItems: 1 } };

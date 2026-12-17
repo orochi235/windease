@@ -173,6 +173,7 @@ the result stays under the 1 ms budget, so a trial runs on every plan change, as
 and `previewLayout` over it) came in at 268 µs p95, and a sample that keeps the plan (the layout of the cached trial)
 at 210 µs, against 159 µs for the `getDropPreview` fast path this replaced (`src/container-host/preview.bench.ts`,
 3,000 interleaved samples per case, one core on teitou, node 26). So the hook was deleted.
+The fast-path case was measured at `00eb70fb` and removed from the bench with the hook.
 
 ## Build order
 
