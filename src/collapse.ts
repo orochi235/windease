@@ -1,5 +1,8 @@
 import type { DepartureReplacement } from './drop-departure.js';
+import { wrappedSelectionConfig } from './focus/strategy-visibility.js';
+import { mergeConfigRecord } from './layout/inner-config.js';
 import type { Node, NodeId } from './node.js';
+import { preservePinsAfterRemoval } from './pinning.js';
 import type { Store } from './store/index.js';
 import { askPolicy } from './store/transaction.js';
 import { trace } from './trace.js';
@@ -95,6 +98,7 @@ export function resolveCollapse(
   return resolveCollapseFor(
     input,
     projectCollapseNodes(
+      input.store,
       (id) => input.store.getNode(id),
       departing,
       replacement,
@@ -113,6 +117,7 @@ export function resolveLiveCollapse(
   return resolveCollapseFor(
     input,
     projectCollapseNodes(
+      input.store,
       (id) => input.store.getNodeTruth(id),
       departing,
       replacement,
@@ -122,37 +127,20 @@ export function resolveLiveCollapse(
   );
 }
 
-/** @internal Reuse projected records while laying out one prospective arrangement. */
-export function liveCollapseProjection(
-  store: Store,
-  departing: ReadonlySet<NodeId>,
-  replacement?: DepartureReplacement,
-  arrival?: { parent: Node; child?: Node },
-): (input: CollapseQuery) => CollapseAnswer | null {
-  return collapseProjection(
-    (id) => {
-      if (id === arrival?.parent.id) return arrival.parent;
-      if (id === arrival?.child?.id) return arrival.child;
-      return store.getNodeTruth(id);
-    },
-    departing,
-    replacement,
-    arrival,
-  );
-}
-
 /** @internal Consult the collapse policy against a caller's projected records. */
 export function collapseProjection(
+  store: Store,
   read: (id: NodeId) => Node | undefined,
   departing?: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
   arrival?: { parent: Node; child?: Node },
 ): (input: CollapseQuery) => CollapseAnswer | null {
-  const projected = projectCollapseNodes(read, departing, replacement, arrival);
+  const projected = projectCollapseNodes(store, read, departing, replacement, arrival);
   return (input) => resolveCollapseFor(input, projected);
 }
 
 function projectCollapseNodes(
+  store: Store,
   read: (id: NodeId) => Node | undefined,
   departing?: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
@@ -175,21 +163,53 @@ function projectCollapseNodes(
       cache.set(id, undefined);
       return undefined;
     }
-    const node = id === lifted?.id ? lifted : read(id);
+    const node =
+      id === lifted?.id
+        ? id === arrival?.parent.id && arrival.parent.container
+          ? { ...lifted, container: arrival.parent.container }
+          : lifted
+        : read(id);
     const container = node?.container;
+    if (!node || !container) {
+      cache.set(id, node);
+      return node;
+    }
     const keep = id === arrival?.parent.id ? arrival.child?.id : undefined;
     const leaves = (child: NodeId) => child !== keep && departing?.has(child);
-    let projected = node;
-    if (
-      node &&
-      container?.childOrder.some((child) => child === replacement?.group.id || leaves(child))
-    ) {
-      const childOrder = container.childOrder.flatMap((child) => {
+    const removed = container.childOrder.some(leaves);
+    let childOrder = container.childOrder;
+    if (removed || childOrder.some((child) => child === replacement?.group.id)) {
+      childOrder = childOrder.flatMap((child) => {
         if (child === replacement?.group.id) return [replacement.survivor.id];
         return leaves(child) ? [] : [child];
       });
-      projected = { ...node, container: { ...container, childOrder } };
+      if (removed && container.allowsPinning) {
+        childOrder = preservePinsAfterRemoval(childOrder, (child) => {
+          const record = child === lifted?.id ? lifted : read(child);
+          const pinned = record?.membership?.placement.pinned;
+          return typeof pinned === 'number' ? pinned : null;
+        });
+      }
     }
+    let config = container.config;
+    if (replacement && replacement.group.membership?.parentId === id) {
+      const selection = wrappedSelectionConfig(store, node);
+      if (selection) {
+        const { group, survivor } = replacement;
+        const patch = {
+          ...(selection.stack && selection.options.activeId === group.id
+            ? { activeId: survivor.id }
+            : {}),
+          ...(selection.options.zoom === group.id ? { zoom: survivor.id } : {}),
+        };
+        if (Object.keys(patch).length)
+          config = mergeConfigRecord(selection.outer, selection.patch(patch));
+      }
+    }
+    const projected =
+      childOrder === container.childOrder && config === container.config
+        ? node
+        : { ...node, container: { ...container, childOrder, config } };
     cache.set(id, projected);
     return projected;
   };

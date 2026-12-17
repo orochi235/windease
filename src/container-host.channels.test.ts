@@ -6,6 +6,7 @@ import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 
 const Z = asNodeId('z');
+const RECT_CHANNELS = [{ x: 'left', y: 'top', w: 'width', h: 'height' }];
 
 /** Places every child at the origin and tags it with a channel the core has no
  *  predicate over — the shape a 3D consumer emits. */
@@ -14,8 +15,9 @@ const tagging: LayoutStrategy<void, string> = {
   layout({ items }) {
     const placements = new Map(items.map((i) => [i.id, { x: 0, y: 0, z: 0, w: 10, h: 10 }]));
     const channels = new Map(items.map((i, n) => [i.id, { opacity: n / items.length }]));
-    return { placements, affordances: [], channels };
+    return { placements, affordances: [], channels, channelRects: RECT_CHANNELS };
   },
+  getDropPreview: () => ({ accepted: true, placements: new Map(), channelRects: RECT_CHANNELS }),
 };
 
 const bare: LayoutStrategy<void, string> = {
@@ -56,6 +58,15 @@ describe('ContainerHost carries channels', () => {
     const channels = h.layout().channels;
     expect(channels?.get(asNodeId('p1'))).toEqual({ opacity: 0 });
     expect(channels?.get(asNodeId('p2'))).toEqual({ opacity: 0.5 });
+    expect(h.layout().channelRects).toEqual(RECT_CHANNELS);
+    h.destroy();
+  });
+
+  it('keeps the channel definitions supplied by a fast preview', () => {
+    const h = host(build('tagging'));
+    h.setPreview({ insertId: 'arrival', insertItem: { id: 'arrival' }, cursor: { x: 0, y: 0 } });
+    expect(h.layout().isPreview).toBe(true);
+    expect(h.layout().channelRects).toEqual(RECT_CHANNELS);
     h.destroy();
   });
 

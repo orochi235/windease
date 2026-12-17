@@ -1,13 +1,27 @@
 import type { LayoutCell, LayoutStrategy } from '../../../layout-types.js';
 import type { NodeId } from '../../../node.js';
+import type { Store } from '../../../store/index.js';
 import type { FloatInput } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { splitDropWrap } from '../../structuralDrop.js';
 import { dockingFromFor, orderIndexFor, tearStrategyFor, wraps } from '../tree.js';
-import type { DropCandidate, DropWorld, Point } from '../types.js';
+import type { DropCandidate, DropWorld } from '../types.js';
 import { tearInputAt } from './tear.js';
 
 type Strategy = LayoutStrategy<unknown, string, unknown>;
+
+/** Ids `${prefix}-N` counting up, skipping any id the store already holds. */
+export function createIdMaker(store: Store, prefix: string): () => NodeId {
+  let seq = 0;
+  return () => {
+    let candidate: NodeId;
+    do {
+      seq += 1;
+      candidate = `${prefix}-${seq}` as NodeId;
+    } while (store.getNodeTruth(candidate) !== undefined);
+    return candidate;
+  };
+}
 
 /** How a drop that creates a stack or split names and configures it. */
 export interface GroupMakers {
@@ -64,7 +78,6 @@ export type DropPlan =
       readonly kind: 'tear';
       readonly draggingId: NodeId;
       readonly targetId: NodeId;
-      readonly cursor: Point;
       readonly strategy: Strategy;
       readonly input: FloatInput;
     };
@@ -72,24 +85,32 @@ export type DropPlan =
 /** Decide what releasing `hover` would do. `undefined` when it does nothing. */
 export function planDrop(
   world: DropWorld,
-  makers: GroupMakers,
   draggingId: NodeId,
   hover: DropCandidate,
+  {
+    makers,
+    tear: preparedTear,
+  }: {
+    /** Name new groups. Without them a drop takes the world's reserved ids, or provisional ones. */
+    makers?: Pick<GroupMakers, 'makeStackId' | 'makeSplitId'>;
+    /** Tear geometry already read for this hover. */
+    tear?: FloatInput;
+  } = {},
 ): DropPlan | undefined {
   const { store } = world;
   const { intent, targetId } = hover;
+  const nameFor = (kind: 'stack' | 'split') =>
+    world.readWrapperId?.(kind) ??
+    (kind === 'stack' ? makers?.makeStackId : makers?.makeSplitId)?.() ??
+    createIdMaker(store, kind)();
   if (hover.tear) {
-    const { cursor } = hover;
-    if (!cursor || world.dropTargets.get(targetId)?.getDropIntent?.(cursor)?.kind === 'reject') {
-      return undefined;
-    }
     const strategy = tearStrategyFor(world, draggingId, targetId);
-    const input = tearInputAt(world, draggingId, targetId, cursor);
+    const input = preparedTear ?? tearInputAt(world, draggingId, targetId, hover.cursor);
     if (!strategy || !input) {
-      trace('dnd', `drop failed: tear into ${targetId} lost its strategy or bounds`);
+      trace('dnd', `drop: tear into ${targetId} has no strategy or bounds`);
       return undefined;
     }
-    return { kind: 'tear', draggingId, targetId, cursor, strategy, input };
+    return { kind: 'tear', draggingId, targetId, strategy, input };
   }
   if (intent?.kind === 'stack' || intent?.kind === 'split') {
     const ontoId = intent.ontoId as NodeId;
@@ -97,7 +118,7 @@ export function planDrop(
     if (parentId === undefined) return undefined;
     if (intent.kind === 'stack') {
       if (!wraps(world, intent)) return { kind: 'stack', draggingId, ontoId, parentId };
-      const wrapperId = world.readWrapperId?.('stack') ?? makers.makeStackId();
+      const wrapperId = nameFor('stack');
       const config = world.newStackConfig;
       return {
         kind: 'stack',
@@ -108,13 +129,13 @@ export function planDrop(
         ...(config ? { config } : {}),
       };
     }
-    const wrapperId = world.readWrapperId?.('split') ?? makers.makeSplitId();
+    const wrapperId = nameFor('split');
     const wrap = splitDropWrap(
       store.getNodeTruth(parentId)?.container?.config,
       store.getNodeTruth(draggingId)?.container?.strategyId,
     );
-    const sourceWrapperId = wrap ? makers.makeStackId() : undefined;
-    const config = makers.splitConfig;
+    const sourceWrapperId = wrap ? nameFor('stack') : undefined;
+    const config = world.newSplitConfig;
     return {
       kind: 'split',
       draggingId,

@@ -184,7 +184,14 @@ Each step lands green on its own and deletes what it replaces.
    as well as the store, since docking reads the host's strategies and keyboard transfer admits by its own policy
    check. No behavior changed: the controlled insert and the same-parent cell drop already got the commit-time check
    (`8145b643`, `ff53fd10`), which landed as this design was written.
-3. **Accept from the trial.** Delete the accept projections listed above.
+3. **Done (2026-12-17).** `checkAccept` (`src/dnd/DragEngine/accept/check.ts`) runs the source and target checks on
+   the tree before the drop, then a trial of `applyDrop`, asking the policies about the tree it leaves.
+   `accept/prospective.ts` and `floatPlacementFor` are deleted, and accept no longer calls `insertionDissolvesTarget`
+   or `projectedArrivalPage`; the preview still does, until step 4. Decided while building: a
+   host's throw inside the trial is re-thrown, not read as a refusal; a drop that unsplits its target is asked of the
+   hovered ancestor; a trial may run inside `askPolicy`, since it writes nothing; and `drag.accepts`, asked inside a
+   trial, answers from `AcceptVerdicts` (`accept/verdicts.ts`), which fills a missing answer after the trial and
+   checks again. Strategies' `land` now runs during hover trials too.
 4. **Preview from the outcome.** Delete the preview projections and the `getDropPreview` hook, from
    `LayoutStrategy` and from every built-in strategy (grid, page, and the rest).
 5. **Strict split fit from a trial.** `assertSplitIntoFits` runs `splitInto` as a trial and lays out the outcome, so

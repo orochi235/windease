@@ -309,15 +309,40 @@ it('keeps the delayed touch release guard when a different finger presses', () =
   }
 });
 
-it('leaves a legacy click from a second touch at the release point', () => {
+it.each(['touch', 'mouse'])(
+  'leaves a later legacy %s click at the touch release point',
+  (pointerType) => {
+    vi.useFakeTimers();
+    const drag = controller();
+    trackPress(drag, A, { ...start, pointerType: 'touch' }, 0);
+    fireEvent.pointerUp(window, { ...start, pointerType: 'touch' });
+    const next = { ...start, pointerId: 2, pointerType };
+    fireEvent.pointerDown(window, next);
+    fireEvent.pointerUp(window, next);
+    expect(fireEvent.click(window, { detail: 1 })).toBe(true);
+  },
+);
+
+it('suppresses a hold menu inside a closed shadow root until the press ends', () => {
   vi.useFakeTimers();
   const drag = controller();
-  trackPress(drag, A, { ...start, pointerType: 'touch' }, 0);
-  fireEvent.pointerUp(window, { ...start, pointerType: 'touch' });
-  const next = { ...start, pointerId: 2, pointerType: 'touch' };
-  fireEvent.pointerDown(window, next);
-  fireEvent.pointerUp(window, next);
-  expect(fireEvent.click(window, { detail: 1 })).toBe(true);
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = host.attachShadow({ mode: 'closed' });
+  const grip = root.appendChild(document.createElement('button'));
+  const link = grip.appendChild(document.createElement('a'));
+  const press = { ...start, pointerType: 'touch', currentTarget: grip, target: link };
+  const menu = () =>
+    link.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, composed: true }),
+    );
+  try {
+    trackPress(drag, A, press, 4, { touchHold: { delay: 1_000 } });
+    expect(menu()).toBe(false);
+    fireEvent.pointerCancel(window, press);
+    expect(menu()).toBe(true);
+  } finally {
+    host.remove();
+  }
 });
 
 it('keeps an independent mouse menu and a relinquished touch menu available', () => {

@@ -34,6 +34,25 @@ describe('declarative DnD opt-in props', () => {
     expect(panel?.querySelector('[data-testid="p1-content"]')).toBeTruthy();
   });
 
+  it('marks a display-contents Panel grip to claim touch on the pane content', () => {
+    const { getByTestId } = render(
+      <Provider store={new Store()}>
+        <DragProvider>
+          <Zone hints={{ render: 'flow' }}>
+            <Panel draggable style={{ display: 'contents' }} data-testid="pane">
+              <div data-testid="body" />
+            </Panel>
+          </Zone>
+        </DragProvider>
+      </Provider>,
+    );
+    const pane = getByTestId('pane');
+    expect(pane.hasAttribute('data-windease-contents-grip')).toBe(true);
+    expect(getByTestId('body').parentElement?.hasAttribute('data-windease-measure-contents')).toBe(
+      true,
+    );
+  });
+
   it('Panel without draggable exposes no grip', () => {
     const store = new Store();
     const { container } = render(

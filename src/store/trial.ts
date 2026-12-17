@@ -1,4 +1,3 @@
-import { InvariantViolationError } from '../errors.js';
 import type { LockAxis, LockSet } from '../lock.js';
 import type { Node, NodeId } from '../node.js';
 import { coreOf, type StoreCore } from './core.js';
@@ -51,25 +50,23 @@ const TAKE_BACK = Symbol('take back');
 /**
  * Run `fn` as one operation, read what it did, and take all of it back. No
  * listener, change handler, subscriber or microtask hears of it, so a trial
- * costs no relayout. A throw from `fn` is the operation being refused.
+ * costs no relayout. A throw from `fn` is the operation being refused. A
+ * policy may run a trial.
  */
 export function runTrial<T>(store: Store, fn: () => T): TrialOutcome<T> {
   const c = coreOf(store);
-  if (c.transaction) {
-    throw new InvariantViolationError(
-      'trial-in-operation',
-      'a trial runs on its own: an open operation cannot take back only the trial’s writes',
-      {},
-    );
-  }
-  const { version } = c;
+  const { version, trial, question } = c;
   const nextRank = c.ranks.next;
+  // Inside an operation the trial runs on a savepoint, after the writes it keeps.
+  const start = c.transaction ? c.journal.size : 0;
   let outcome: TrialOutcome<T> | undefined;
   c.trial = true;
+  // Its writes are taken back, so a policy being asked may run one.
+  c.question = null;
   try {
     mutate(c, () => {
       const result = fn();
-      outcome = { ok: true, result, version, ...readOutcome(c, nextRank) };
+      outcome = { ok: true, result, version, ...readOutcome(c, nextRank, start) };
       throw TAKE_BACK;
     });
   } catch (error) {
@@ -83,17 +80,22 @@ export function runTrial<T>(store: Store, fn: () => T): TrialOutcome<T> {
       };
     }
   } finally {
-    c.trial = false;
+    c.trial = trial;
+    c.question = question;
     c.version = version;
   }
   return outcome!;
 }
 
 /** Copy the records the journal says were written, before they are taken back. */
-function readOutcome(c: StoreCore, nextRank: number): Pick<Read, 'reader' | 'touched'> {
+function readOutcome(
+  c: StoreCore,
+  nextRank: number,
+  start: number,
+): Pick<Read, 'reader' | 'touched'> {
   const written = new Map<NodeId, Node | undefined>();
   const machines = new Map<object, string>();
-  for (const [group, key] of c.journal.written()) {
+  for (const [group, key] of c.journal.written(start)) {
     if (group === c.nodes) written.set(key as NodeId, c.nodes.get(key as NodeId));
     else if (group === MACHINES) machines.set(key as object, (key as { state: string }).state);
   }

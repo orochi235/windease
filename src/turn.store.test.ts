@@ -141,6 +141,81 @@ describe('turnTo', () => {
     expect(turnOf(store)).toBeUndefined();
   });
 
+  it('finishes a frame after a reentrant tick rolls back', () => {
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other }));
+    store.turnTo(ID, 90, { ms: 100 });
+    store.turnTo(other, 180, { ms: 100 });
+    store.tick(0);
+    const failures: unknown[] = [];
+    store.events.on('turn.frame', ({ id }) => {
+      if (id !== ID) return;
+      try {
+        store.transact(() => {
+          store.tick(75);
+          throw new Error('cancel nested tick');
+        });
+      } catch (error) {
+        failures.push(error);
+      }
+    });
+    store.tick(50);
+    expect(failures).toEqual([new Error('cancel nested tick')]);
+    expect(turnOf(store)).toBe(45);
+    expect(store.getNodeTruth(other)?.hints?.turn).toBe(90);
+  });
+
+  it('restores a cancelled turn to its original place in the frame order', () => {
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other }));
+    store.turnTo(ID, 90, { ms: 100 });
+    store.turnTo(other, 180, { ms: 100 });
+    store.tick(0);
+    expect(() =>
+      store.transact(() => {
+        store.setHints(ID, { turn: 0 });
+        throw new Error('keep the first turn');
+      }),
+    ).toThrow('keep the first turn');
+    const frames: string[] = [];
+    store.events.on('turn.frame', ({ id }) => {
+      frames.push(id);
+      if (id === ID) store.turnTo(other, 30, { ms: 100 });
+    });
+    store.tick(50);
+    expect(frames).toEqual([ID]);
+    expect(store.getNodeTruth(other)?.hints?.turn).toBeUndefined();
+  });
+
+  it('keeps publications deferred when an easing policy requests a reset', () => {
+    const throttled = new Store({ throttle: { notifyMs: 50 }, clock: new FakeClock() });
+    const other = asNodeId('other');
+    throttled.registerNode(createNode({ id: ID }));
+    throttled.registerNode(createNode({ id: other }));
+    throttled.flushNow();
+    throttled.setMeta(other, { title: 'pending' });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      throttled.turnTo(ID, 100, {
+        ms: 100,
+        ease: () => {
+          try {
+            throttled.resetPublished();
+          } catch {}
+          return 0.8;
+        },
+      });
+      throttled.tick(0);
+      throttled.tick(25);
+      expect(throttled.getNodeTruth(ID)?.hints?.turn).toBe(6.25);
+      expect(throttled.getNode(other)?.meta?.title).toBeUndefined();
+      expect(throttled.getPending(other)).not.toBeNull();
+      expect(log).toHaveBeenCalledOnce();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('lets an angle commit listener flush the completed frame before returning', () => {
     const throttled = new Store({ throttle: { notifyMs: 20 }, clock: new FakeClock() });
     throttled.registerNode(createNode({ id: ID }));

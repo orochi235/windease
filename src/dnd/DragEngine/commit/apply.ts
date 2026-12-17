@@ -2,6 +2,7 @@ import type { NodeId } from '../../../node.js';
 import { coreOf } from '../../../store/core.js';
 import { STACK_ARRIVAL, type WrapperMoveOptions } from '../../../store/options.js';
 import { mutate } from '../../../store/transaction.js';
+import { runTrial } from '../../../store/trial.js';
 import { assertStackKept } from '../../../store/wrap.js';
 import { dockNode, floatNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
@@ -17,94 +18,135 @@ export type DropApplyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'newStack
   readonly orderControlFor: (parentId: NodeId) => ChildOrderCommit | undefined;
 };
 
+/** What a drop must pass to commit. */
+export interface DropChecks {
+  /** Asked of the tree before the drop, ahead of any write. */
+  readonly ready?: () => boolean;
+  /** Asked of the tree the drop leaves, before it commits. */
+  readonly admits: () => boolean;
+}
+
+const REFUSED = Symbol('drop refused');
+
 /**
- * Carry out `plan` in one transaction. `admit` is asked inside it before
- * anything is written; a refusal writes nothing. A store error rolls the whole
- * drop back and is thrown.
+ * Carry out `plan` in one transaction, and report whether it committed. A
+ * refusal by `checks` writes nothing. A store error rolls the whole drop back
+ * and is thrown. A parent whose order a host controls is not written: the drop
+ * is tried, checked, and handed to the host as the order it would leave.
  */
-export function applyDrop(
-  world: DropApplyWorld,
-  plan: DropPlan,
-  admit: (plan: DropPlan) => boolean,
-): void {
+export function applyDrop(world: DropApplyWorld, plan: DropPlan, checks: DropChecks): boolean {
   const { store } = world;
-  const admitted = () => {
-    if (admit(plan)) return true;
-    trace('dnd', 'drop refused at commit');
-    return false;
-  };
-  mutate(coreOf(store), () => {
-    const { draggingId } = plan;
-    switch (plan.kind) {
-      case 'tear': {
-        if (!admitted()) return;
-        floatNode(store, plan.strategy, draggingId, plan.targetId, plan.input);
-        const { at } = plan.input;
-        trace('dnd', `drop: tear ${draggingId} → ${plan.targetId} at (${at.x}, ${at.y})`);
+  const controlled = controlledBy(world, plan);
+  if (controlled && !coreOf(store).trial) {
+    if (checks.ready && !checks.ready()) return refused();
+    const tried = runTrial(store, () => {
+      write(world, plan);
+      return checks.admits();
+    });
+    if (!tried.ok) throw tried.refusal;
+    if (!tried.result) return refused();
+    const { draggingId, targetId } = plan as Extract<DropPlan, { kind: 'insert' | 'cell' }>;
+    const index = plan.kind === 'insert' ? plan.index : undefined;
+    const cell = plan.kind === 'cell' ? plan.cell : undefined;
+    commitControlled(store, world.orderControlFor, draggingId, targetId, index, cell);
+    return true;
+  }
+  try {
+    mutate(coreOf(store), () => {
+      if (checks.ready && !checks.ready()) throw REFUSED;
+      write(world, plan);
+      if (!checks.admits()) throw REFUSED;
+    });
+  } catch (error) {
+    if (error === REFUSED) return refused();
+    throw error;
+  }
+  return true;
+}
+
+function refused(): false {
+  trace('dnd', 'drop refused at commit');
+  return false;
+}
+
+/** Whether the plan reorders a parent a host controls, so the store must not be written. */
+function controlledBy(world: DropApplyWorld, plan: DropPlan): boolean {
+  if (plan.kind !== 'insert' && plan.kind !== 'cell') return false;
+  const { store, orderControlFor } = world;
+  const source = store.getNodeTruth(plan.draggingId)?.membership?.parentId;
+  if (source === undefined) return false;
+  // A cell drop within its own parent only patches the placement.
+  if (plan.kind === 'cell' && source === plan.targetId) return false;
+  return Boolean(
+    orderControlFor(plan.targetId) || (source !== plan.targetId && orderControlFor(source)),
+  );
+}
+
+/** Write the drop to the store. */
+function write(world: DropApplyWorld, plan: DropPlan): void {
+  const { store } = world;
+  const { draggingId } = plan;
+  switch (plan.kind) {
+    case 'tear': {
+      floatNode(store, plan.strategy, draggingId, plan.targetId, plan.input);
+      const { at } = plan.input;
+      trace('dnd', `drop: tear ${draggingId} → ${plan.targetId} at (${at.x}, ${at.y})`);
+      return;
+    }
+    case 'stack': {
+      const { ontoId, parentId, wrapperId } = plan;
+      if (wrapperId !== undefined) {
+        const from = dockingFromFor(world, draggingId, parentId, true);
+        dropStack(store, draggingId, ontoId, wrapperId, plan.config, from);
         return;
       }
-      case 'stack': {
-        const { ontoId, parentId, wrapperId } = plan;
-        if (!admitted()) return;
-        if (wrapperId !== undefined) {
-          const from = dockingFromFor(world, draggingId, parentId, true);
-          dropStack(store, draggingId, ontoId, wrapperId, plan.config, from);
-          return;
-        }
-        assertStackKept(store, draggingId, ontoId, parentId);
-        const from = dockingFromFor(world, draggingId, parentId);
-        const arrival: WrapperMoveOptions = { [STACK_ARRIVAL]: true };
-        store.transact(
-          () => {
-            if (from) dockNode(store, draggingId, parentId, { from }, arrival);
-            else store.stackNodes(draggingId, ontoId, { id: parentId });
-          },
-          from ? 'dockStack' : 'stackDrop',
-        );
-        return;
+      assertStackKept(store, draggingId, ontoId, parentId);
+      const from = dockingFromFor(world, draggingId, parentId);
+      const arrival: WrapperMoveOptions = { [STACK_ARRIVAL]: true };
+      store.transact(
+        () => {
+          if (from) dockNode(store, draggingId, parentId, { from }, arrival);
+          else store.stackNodes(draggingId, ontoId, { id: parentId });
+        },
+        from ? 'dockStack' : 'stackDrop',
+      );
+      return;
+    }
+    case 'split':
+      dropSplit(store, {
+        draggingId,
+        targetId: plan.parentId,
+        ontoId: plan.ontoId,
+        axis: plan.axis,
+        edge: plan.edge,
+        id: plan.wrapperId,
+        ...(plan.sourceWrapperId !== undefined ? { wrapperId: plan.sourceWrapperId } : {}),
+        splitConfig: plan.config,
+        dockingFrom: () => splitDockingFrom(world, draggingId, plan.parentId),
+      });
+      return;
+    case 'cell': {
+      const { targetId, cell } = plan;
+      if (store.getNodeTruth(draggingId)?.membership?.parentId === targetId) {
+        store.patchPlacement(draggingId, { cell });
+      } else {
+        store.moveNode(draggingId, targetId, undefined, { arrivalPlacement: { cell } });
       }
-      case 'split':
-        dropSplit(store, {
-          draggingId,
-          targetId: plan.parentId,
-          ontoId: plan.ontoId,
-          axis: plan.axis,
-          edge: plan.edge,
-          id: plan.wrapperId,
-          ...(plan.sourceWrapperId !== undefined ? { wrapperId: plan.sourceWrapperId } : {}),
-          splitConfig: plan.config,
-          dockingFrom: () => splitDockingFrom(world, draggingId, plan.parentId),
-          admit: () => admit(plan),
+      trace('dnd', `drop: ${draggingId} → ${targetId} cell ${cell.col},${cell.row}`);
+      return;
+    }
+    case 'insert': {
+      const { targetId, index, dock } = plan;
+      if (dock) {
+        dockNode(store, draggingId, targetId, {
+          ...(index !== undefined ? { at: index } : {}),
+          from: dock,
         });
         return;
-      case 'cell': {
-        const { targetId, cell } = plan;
-        if (!admitted()) return;
-        if (store.getNodeTruth(draggingId)?.membership?.parentId === targetId) {
-          store.patchPlacement(draggingId, { cell });
-        } else if (
-          !commitControlled(store, world.orderControlFor, draggingId, targetId, undefined, cell)
-        ) {
-          store.moveNode(draggingId, targetId, undefined, { arrivalPlacement: { cell } });
-        }
-        trace('dnd', `drop: ${draggingId} → ${targetId} cell ${cell.col},${cell.row}`);
-        return;
       }
-      case 'insert': {
-        const { targetId, index, dock } = plan;
-        if (!admitted()) return;
-        if (dock) {
-          dockNode(store, draggingId, targetId, {
-            ...(index !== undefined ? { at: index } : {}),
-            from: dock,
-          });
-          return;
-        }
-        if (commitControlled(store, world.orderControlFor, draggingId, targetId, index)) return;
-        store.moveNode(draggingId, targetId, index, plan.clearCell ? { clearCell: true } : {});
-        trace('dnd', `drop: ${draggingId} → ${targetId}@${index ?? 'append'}`);
-        return;
-      }
+      store.moveNode(draggingId, targetId, index, plan.clearCell ? { clearCell: true } : {});
+      trace('dnd', `drop: ${draggingId} → ${targetId}@${index ?? 'append'}`);
+      return;
     }
-  });
+  }
 }

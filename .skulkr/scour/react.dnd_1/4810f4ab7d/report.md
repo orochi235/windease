@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.dnd_1` (7 files, 856 lines) at the fro
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D72 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.13. `skulkr scour report react.dnd_1` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.13. `skulkr scour report react.dnd_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -28,6 +28,7 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  11 | codex  |        7 |   3 |       40 |  29 |   3 |      167.4 |  127.4 |    43.7% | $0.41 |    $0.10 |     2.3 |
 |  12 | codex  |        8 |   2 |       42 |  27 |   6 |       97.7 |   55.7 |    35.5% | $0.42 |    $0.11 |     2.8 |
 |  13 | codex  |        7 |   3 |       45 |  29 |   6 |      109.7 |   64.7 |    35.0% | $0.43 |    $0.11 |     2.5 |
+|  14 | codex  |        5 |   5 |       50 |  34 |   6 |      139.5 |   89.5 |    38.9% | $0.41 |    $0.11 |     2.4 |
 
 ## Estimates
 
@@ -36,8 +37,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |       23 |       44.0 |   21.0 |    31.2% |       – |
-| all sources | Chao2     |        33 |       94 |       13.0 |  105.0 |    34.0% |       – |
+| codex       | Chao2     |         1 |        5 |          – |      – |        – |       – |
+| all sources | Chao2     |        34 |       99 |       14.0 |  124.4 |    35.9% |       – |
 
 ## Defects
 
@@ -139,3 +140,8 @@ Each source's column counts the occasions that found the defect.
 | D92 | A pending press can still start a drag after its hook binding has been removed                                                          | src/react/dnd/useDragHandle.ts:120 (canBegin)                                                                 |    13 |     1 | low      |
 | D93 | A late compatibility mouseup from a touch can drop an unrelated mouse drag                                                              | src/react/dnd/pointerDrag.ts:51 (watchPrimaryMouseUp)                                                         |    13 |     1 | low      |
 | D94 | Changing the provider's creation defaults cancels an unrelated reorder that is in progress                                              | src/react/dnd/DragProvider.tsx:86 (DragProvider)                                                              |    13 |     1 | medium   |
+| D95 | A modal opened inside a closed shadow root during a drag covers the existing drag overlay                                               | src/react/dnd/DragProvider.tsx:232 (useOverlayMount)                                                          |    14 |     1 | medium   |
+| D96 | A popover opened during a drag can cover the drag ghost                                                                                 | src/react/dnd/DragProvider.tsx:221 (useOverlayMount)                                                          |    14 |     1 | low      |
+| D97 | Hold handles inside a closed shadow root fail to suppress their own long-press context menu                                             | src/react/dnd/pointerDrag.ts:208 (trackPress)                                                                 |    14 |     1 | medium   |
+| D98 | Release-click suppression left by an earlier touch drag can swallow a later legacy mouse click                                          | src/react/dnd/pointerDrag.ts:135 (swallowNextClick)                                                           |    14 |     1 | low      |
+| D99 | When the overlay falls back to mounting in the body, a native modal covers the drag ghost                                               | src/react/dnd/DragProvider.tsx:253 (useOverlayMount)                                                          |    14 |     1 | low      |

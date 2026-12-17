@@ -272,6 +272,61 @@
    "at": "2026-12-16T00:03:31.151Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.35539950000000003,
+   "minutes": 1.5862166666666666,
+   "at": "2026-12-16T05:58:25.914Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.4062595,
+   "minutes": 2.0903833333333335,
+   "at": "2026-12-16T06:00:32.042Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.3664007,
+   "minutes": 1.6497666666666668,
+   "at": "2026-12-16T06:02:12.700Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.40805589999999997,
+   "minutes": 2.2649333333333335,
+   "at": "2026-12-16T06:04:29.478Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.4810062,
+   "minutes": 2.4343166666666667,
+   "at": "2026-12-16T06:06:57.355Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -1502,7 +1557,11 @@
     21,
     22,
     23,
-    24
+    24,
+    25,
+    26,
+    27,
+    29
    ],
    "sources": {
     "codex": [
@@ -1521,7 +1580,11 @@
      21,
      22,
      23,
-     24
+     24,
+     25,
+     26,
+     27,
+     29
     ]
    }
   },
@@ -2047,13 +2110,195 @@
      22
     ]
    }
+  },
+  {
+   "id": "D68",
+   "claim": "A collapse policy evaluating an arriving pane still sees the grid cell placement the pane held in its old parent",
+   "where": "src/collapse.ts:134 (liveCollapseProjection)",
+   "severity": "medium",
+   "scenario": "Drag an empty container with a saved grid cell into a strip whose policy keeps cell-assigned containers open and collapses other empty containers → the admission pass changes the pane's parent in the record shown to the policy but still exposes its old cell. The prospective layout item and the committed move both clear that cell, so the admission check can use a different extent from the landed layout.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "projected arrival records precede placement projection",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "A floating pane promoted by a departure is measured with the preferred size it had before promotion",
+   "where": "src/drop-departure.ts:74 (projectPromotion)",
+   "severity": "medium",
+   "scenario": "Float an auto-unsplitting two-tab group on a desktop at a size different from its remaining tab's preferred size, then drag the other tab out → the projected survivor inherits the group's placement but retains its own preferred size. Unsplit transfers the floating group's size to the survivor's hints when the group carries a float size record. Admission or preview using that projected survivor can measure the old size.",
+   "fix": [
+    "src/tear.ts",
+    "src/split.ts"
+   ],
+   "size": "design",
+   "cause": "promotion projection omits float sizing transfer",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "During a split preview the collapse policy is given two different parent strategies",
+   "where": "src/collapse.ts:212 (resolveCollapseFor)",
+   "severity": "medium",
+   "scenario": "Preview splitting an empty container onto a child of a grid. A policy checking the prospective parent's axis through `getNode(parentId)` sees the existing grid, while the same call's `parent` describes the new strip. After commit both reads describe the strip, so a policy keyed to the parent record can give the pane a different extent during preview.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/split.ts"
+   ],
+   "size": "design",
+   "cause": "parent override does not project the parent record",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     25,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "Under a strict split, a collapse policy cannot see the future parent (the split group) the pane would land in",
+   "where": "src/collapse.ts:209 (resolveCollapseFor)",
+   "severity": "medium",
+   "scenario": "Strictly split a visible empty group into a new named strip, with a collapse policy that opens a 24 px rail only when getNode(parentId) finds a strip parent. The policy sees the projected parent ID and strategy in its arguments, but getNode(parentId) returns undefined until the wrapper is registered. Strict admission counts a collapsed rail and can approve a split whose committed layout needs the extra 24 px.",
+   "fix": [
+    "src/split.ts",
+    "src/collapse.ts"
+   ],
+   "size": "function",
+   "cause": "prospective parent metadata is passed separately from the policy's node view",
+   "confidence": "sure",
+   "recurs": "D63",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     26,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "A collapse policy can read removed slots in the projection before pins are settled",
+   "where": "src/collapse.ts:186 (projectCollapseNodes)",
+   "severity": "medium",
+   "scenario": "A source strip contains a one-child auto-prune wrapper, a pinned pane at slot 1, and an ordinary pane in that order. Drag the wrapper's child into a second strip with an empty rail whose policy reads the source strip's first child to coordinate the two layouts. The projected source order puts the pinned pane first. The store settles the source order to [ordinary pane, pinned pane] after pruning, so the preview and committed layout can size the rail differently.",
+   "size": "function",
+   "cause": "projected child removal skips pin-preserving order repair",
+   "confidence": "sure",
+   "recurs": "D66",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    29
+   ],
+   "sources": {
+    "codex": [
+     26,
+     29
+    ]
+   },
+   "fix": [
+    "src/collapse.ts"
+   ]
+  },
+  {
+   "id": "D73",
+   "claim": "Collapse projection drops panes arriving into a container that the same drop promotes, so the policy never sees those arrivals",
+   "where": "src/collapse.ts:177 (projectCollapseNodes)",
+   "severity": "medium",
+   "scenario": "An autoUnsplit group contains a panel and a container with an empty sidebar. Drop the panel into that container. The drop adds the panel to the container and promotes the container out of the group. During admission or preview, a sidebar collapse policy that checks its parent's children via getNode sees the promoted container's old child order without the panel. Committed layout sees the panel and can choose a different extent.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "promoted record overrides projected arrival parent",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    29
+   ],
+   "sources": {
+    "codex": [
+     27,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "During an auto-unsplit projection, collapse policies still see a removed tab as the stack's active child",
+   "where": "src/collapse.ts:186 (projectCollapseNodes)",
+   "severity": "medium",
+   "scenario": "An active tab in a stack is an auto-unsplit group whose two children are a pane being dragged out and an empty tool tray that will survive. A collapse policy leaves the active tray expanded and collapses inactive trays by comparing its ID with the parent's configured `activeId`. During the prospective drop the projected parent's child order already contains the tray, but its `activeId` still names the group, so the policy reports the tray collapsed. The committed unsplit transfers `activeId` to the tray and the same policy reports it expanded. An admission policy that uses the prospective collapse extent can therefore make the wrong decision.",
+   "fix": [
+    "src/drop-departure.ts",
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "projected order omits selection transfer",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1380,
  "firstArea": "core_1",
- "reviewAt": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+ "reviewAt": "fc2986100c35a03127a0f344c8557a9683cc3d95",
  "fixMoves": [
   {
    "run": 6,
@@ -2096,6 +2341,13 @@
    "from": "62f218454f4f3daafb75707a28e60a237c77a63d",
    "to": "8096dec61f7e1316264178631e6e77633868930a",
    "changed": true
+  },
+  {
+   "run": 264,
+   "after": 24,
+   "from": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+   "to": "6fa5a199258b075b710fe908fff1facd0a0f06c9",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2134,6 +2386,15 @@
    "from": "8096dec61f7e1316264178631e6e77633868930a",
    "to": "b068cff074f5055012087758d8030dd1b4d96a07",
    "changed": false
+  },
+  {
+   "id": "D63",
+   "run": null,
+   "verdict": "fixed",
+   "after": 24,
+   "from": "6fa5a199258b075b710fe908fff1facd0a0f06c9",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
   }
  ],
  "drifts": [
@@ -2155,6 +2416,12 @@
    "after": 18,
    "from": "b068cff074f5055012087758d8030dd1b4d96a07",
    "to": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+   "kept": 1
+  },
+  {
+   "after": 24,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "fc2986100c35a03127a0f344c8557a9683cc3d95",
    "kept": 1
   }
  ]

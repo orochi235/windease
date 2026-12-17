@@ -19,12 +19,13 @@ export interface ChangeHandler {
 
 /** Calls each handler still watching, logging a throw so the change stands. */
 export class ChangeChannel {
-  readonly #handlers = new Set<ChangeHandler>();
+  readonly #handlers = new Map<ChangeHandler, object>();
 
   watch(handler: ChangeHandler): () => void {
-    this.#handlers.add(handler);
+    const registration = {};
+    this.#handlers.set(handler, registration);
     return () => {
-      this.#handlers.delete(handler);
+      if (this.#handlers.get(handler) === registration) this.#handlers.delete(handler);
     };
   }
 
@@ -32,22 +33,22 @@ export class ChangeChannel {
     return this.#handlers.size > 0;
   }
 
-  changed(change: StoreChange): void {
-    this.#each((handler) => handler.changed(change));
-  }
-
-  settled(change: StoreChange): void {
-    this.#each((handler) => handler.settled?.(change));
+  changed(change: StoreChange): () => void {
+    const registrations = [...this.#handlers];
+    this.#each(registrations, (handler) => handler.changed(change));
+    return () => this.#each(registrations, (handler) => handler.settled?.(change));
   }
 
   undone(): void {
-    this.#each((handler) => handler.undone?.());
+    this.#each([...this.#handlers], (handler) => handler.undone?.());
   }
 
-  #each(call: (handler: ChangeHandler) => void): void {
-    if (this.#handlers.size === 0) return;
-    for (const handler of [...this.#handlers]) {
-      if (!this.#handlers.has(handler)) continue;
+  #each(
+    registrations: readonly [ChangeHandler, object][],
+    call: (handler: ChangeHandler) => void,
+  ): void {
+    for (const [handler, registration] of registrations) {
+      if (this.#handlers.get(handler) !== registration) continue;
       try {
         call(handler);
       } catch (error) {

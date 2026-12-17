@@ -235,6 +235,10 @@ export interface Affordance<TMeta = unknown> {
   id: string;
   kind: BuiltinAffordanceKind | string;
   rect: Rect;
+  /** @internal Draw this seam at its own depth even when one pane supplies its size. */
+  sharedPaint?: true;
+  /** @internal CSS paint layer after a preset expands strategy depth ties. */
+  paintDepth?: number;
   /** @internal Position within a band partitioned among coincident resize handles. */
   seamSlice?: { index: number; count: number };
   /** @internal Displayed edge when different from the edge encoded in a resize id. */
@@ -639,6 +643,8 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * Called by `ContainerHost` with the children that just arrived from another
    * parent, synchronously at the end of the move so its writes join the move's
    * undo step. Returns the next state. Runs only while a host is attached.
+   * A drag also runs it while trying a drop during hover; those writes are
+   * taken back, so keep it free of effects outside the store.
    */
   land?(ctx: {
     ids: NodeId[];

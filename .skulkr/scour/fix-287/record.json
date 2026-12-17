@@ -1,0 +1,165 @@
+{
+ "run": 287,
+ "areas": [
+  {
+   "area": "react.dnd_1",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 5,
+   "batches": [
+    {
+     "n": 1,
+     "on": "63fc7aba40840bb782c73430209d414e1a9d3e85",
+     "defects": [
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] (scour): fixed 9f22b7d0a2 (guided)",
+       "sha": "9f22b7d0a2"
+      },
+      {
+       "id": "D99",
+       "verdict": "fixed",
+       "line": "[D99] (scour): fixed 9f22b7d0a2 (guided)",
+       "sha": "9f22b7d0a2"
+      },
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "[D98] (scour): fixed 9f22b7d0a2 (guided)",
+       "sha": "9f22b7d0a2"
+      },
+      {
+       "id": "D97",
+       "verdict": "fixed",
+       "line": "[D97] (scour): fixed 9f22b7d0a2 (guided)",
+       "sha": "9f22b7d0a2"
+      },
+      {
+       "id": "D95",
+       "verdict": "fixed",
+       "line": "[D95] (scour): fixed 9f22b7d0a2 (guided)",
+       "sha": "9f22b7d0a2"
+      }
+     ],
+     "commits": 54,
+     "branch": "scour287-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 153,
+      "testFiles": {
+       "failed": 0,
+       "passed": 249,
+       "total": 249
+      },
+      "tip": "2f95b37ad1641f8ff919e79144ff1e971059abac"
+     },
+     "repairs": 0,
+     "costUsd": 0.8013596428571429,
+     "minutes": 4.6093,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 2,
+   "batches": [
+    {
+     "n": 1,
+     "on": "63fc7aba40840bb782c73430209d414e1a9d3e85",
+     "defects": [
+      {
+       "id": "D226",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D234",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D226",
+       "verdict": "fixed",
+       "line": "[D226] (scour): fixed 9f22b7d0a2 (guided)",
+       "sha": "9f22b7d0a2"
+      },
+      {
+       "id": "D234",
+       "verdict": "fixed",
+       "line": "[D234] (scour): fixed 9f22b7d0a2 (guided)",
+       "sha": "9f22b7d0a2"
+      }
+     ],
+     "commits": 54,
+     "branch": "scour287-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 153,
+      "testFiles": {
+       "failed": 0,
+       "passed": 249,
+       "total": 249
+      },
+      "tip": "2f95b37ad1641f8ff919e79144ff1e971059abac"
+     },
+     "repairs": 0,
+     "costUsd": 0.3205438571428571,
+     "minutes": 4.60985,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "63fc7aba40840bb782c73430209d414e1a9d3e85",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-17T13:51:06.867Z"
+}

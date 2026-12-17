@@ -136,6 +136,8 @@ export class ContainerHost {
    * whose height is its content's. A child sized by its content's width passes
    * `{ width: 'max-content' }`, so `el` can wrap at the width it is given while
    * the report stays the unwrapped width.
+   * Rebind to measure after a stylesheet-only change that keeps the same box,
+   * or supply the new extent through `setNaturalSize`.
    */
   observeNatural(id: NodeId, el: Element, chrome?: Element, options?: NaturalOptions): () => void {
     return observeNatural(this.#s, this.#dom, id, el, chrome, options);
@@ -183,9 +185,9 @@ export class ContainerHost {
     setView(this.#s, v);
   }
 
-  /** The view last set, the identity until then. */
+  /** A copy of the view last set, the identity until then. */
   view(): View {
-    return this.#s.view;
+    return { ...this.#s.view };
   }
 
   setPreview(p: LayoutPreview | null): void {
@@ -304,8 +306,9 @@ export class ContainerHost {
     written?: Set<NodeId>,
     held?: Set<NodeId>,
     permits?: (live: Affordance | undefined) => boolean,
+    onDispatched?: (live: Affordance) => void,
   ): boolean {
-    return dispatchAffordance(this.#s, input, written, held, permits);
+    return dispatchAffordance(this.#s, input, written, held, permits, onDispatched);
   }
 
   /**

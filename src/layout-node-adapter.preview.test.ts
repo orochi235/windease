@@ -336,6 +336,62 @@ describe('runStrategyForContainer — preview', () => {
     expect(sourceWidth).toBe(90);
   });
 
+  it('lets a collapse policy read an arrival’s cleared cell on preview and commit', () => {
+    const observed: unknown[] = [];
+    const { store, add, strip } = previewTree(
+      new Store({
+        collapsePolicy: ({ id, parentId, getNode }) => {
+          if (id !== source || parentId !== target) return null;
+          const cell = getNode(id)?.membership?.placement.cell;
+          observed.push(cell);
+          return { extent: cell ? 24 : 0 };
+        },
+      }),
+    );
+    const from = add('from', undefined, { strategyId: 'grid', config: {} });
+    const target = add('target', undefined, strip);
+    const source = add('source', from, strip);
+    store.patchPlacement(source, { cell: { col: 0, row: 0 } });
+
+    const layout = (preview?: LayoutPreview) =>
+      runStrategyForContainer(store, target, viewport, stripStrategy, undefined, preview);
+    layout({ insertId: source, cursor });
+    expect(observed).toEqual([undefined]);
+
+    store.moveNode(source, target);
+    layout();
+    expect(observed).toEqual([undefined, undefined]);
+  });
+
+  it('shows an arrival to the collapse policy when its destination is promoted', () => {
+    const observed: Array<boolean | undefined> = [];
+    const { store, add, strip } = previewTree(
+      new Store({
+        collapsePolicy: ({ id, parentId, getNode }) => {
+          if (id !== tray || parentId !== target) return null;
+          const hasArrival = getNode(target)?.container?.childOrder.includes(source);
+          observed.push(hasArrival);
+          return { extent: hasArrival ? 24 : 0 };
+        },
+      }),
+    );
+    const root = add('root', undefined, strip);
+    const wrapper = add('wrapper', root, { ...strip, autoUnsplit: true });
+    const source = add('source', wrapper);
+    const target = add('target', wrapper, strip);
+    const tray = add('tray', target, strip);
+
+    const layout = (preview?: LayoutPreview) =>
+      runStrategyForContainer(store, target, viewport, stripStrategy, undefined, preview);
+    layout({ insertId: source, cursor });
+    expect(observed).toEqual([true]);
+
+    store.moveNode(source, target);
+    expect(store.getParentTruth(target)?.id).toBe(root);
+    layout();
+    expect(observed).toEqual([true, true]);
+  });
+
   it('describes the prospective split parent to the two panes’ collapse policy', () => {
     const source = asNodeId('source');
     const target = asNodeId('target');

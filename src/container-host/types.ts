@@ -1,4 +1,10 @@
-import type { Affordance, Overflow, PlacedRect, StickyInset } from '../layout-types.js';
+import type {
+  Affordance,
+  LayoutResult,
+  Overflow,
+  PlacedRect,
+  StickyInset,
+} from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { View } from '../view.js';
 
@@ -34,6 +40,8 @@ export interface ContainerLayout {
    * unless the strategy emitted some. See `LayoutResult.channels`.
    */
   channels?: Map<NodeId, Record<string, number>>;
+  /** Channel groups that describe rectangles in layout coordinates. */
+  channelRects?: NonNullable<LayoutResult['channelRects']>;
   /**
    * Placements that stay in view while the container scrolls, with the inset
    * each holds from the visible edge. Absent unless the strategy emitted some.
