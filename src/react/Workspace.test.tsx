@@ -388,6 +388,7 @@ describe('<Workspace>', () => {
   it('lets a custom renderer veto a live workspace drag sample', () => {
     const store = build();
     const permits = vi.fn(() => false);
+    const completed = vi.fn(() => store.getNodeTruth(SIDE)?.hints?.size?.w);
     stubRects();
     const { getByRole } = render(
       <Provider store={store}>
@@ -402,6 +403,7 @@ describe('<Workspace>', () => {
                   undefined,
                   undefined,
                   permits,
+                  completed,
                 );
               }}
             >
@@ -423,9 +425,17 @@ describe('<Workspace>', () => {
       }),
     );
     expect(store.getNodeTruth(SIDE)?.hints?.size).toBeUndefined();
+    expect(completed).not.toHaveBeenCalled();
     permits.mockReturnValue(true);
     fireEvent.click(button);
     expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 210 });
+    expect(completed).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        kind: 'resize-x',
+        bounds: expect.objectContaining({ valueNow: 200 }),
+      }),
+    );
+    expect(completed.mock.results[0]?.value).toBe(210);
   });
 
   it('keeps the seam beside a viewport-fixed root that escapes an overflow frame', () => {

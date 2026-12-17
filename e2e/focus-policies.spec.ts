@@ -70,6 +70,38 @@ test.describe('successorPolicy', () => {
 });
 
 test.describe('navigationPolicy', () => {
+  test('keeps model focus inside an open native modal on F6', async ({ page }) => {
+    await openStory(page, NAVIGATION);
+    const alpha = board(page, 'builtin').getByRole('group', { name: 'Alpha' });
+    await alpha.click();
+    await alpha.evaluate((pane) => {
+      const dialog = document.createElement('dialog');
+      const button = document.createElement('button');
+      button.textContent = 'Keep focus here';
+      dialog.append(button);
+      pane.append(dialog);
+      dialog.showModal();
+    });
+    await page.keyboard.press('F6');
+    await expect(focused(page, 'builtin')).toHaveText('Alpha');
+    await expect(page.getByRole('button', { name: 'Keep focus here' })).toBeFocused();
+  });
+
+  test('moves the pane entry when a viewport breakpoint hides its selected pane', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await openStory(page, NAVIGATION);
+    const layout = board(page, 'builtin');
+    const alpha = layout.getByRole('group', { name: 'Alpha' });
+    await alpha.click();
+    await page.addStyleTag({
+      content: '@media (max-width: 900px) { [data-node="alpha"] { visibility: hidden; } }',
+    });
+    await page.setViewportSize({ width: 850, height: 800 });
+    await expect(layout.getByRole('group', { name: 'Bravo' })).toHaveAttribute('tabindex', '0');
+  });
+
   test('keeps the whole comparison visible at a 768 pixel viewport', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 780 });
     await openStory(page, `${NAVIGATION}&mode=preview`);

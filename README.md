@@ -2060,7 +2060,8 @@ ordinary node field — no separate strategy state. Per-child `hints.minSize`
 is honored as a pixel floor so manual gutter drags can't push a panel below
 its declared minimum, and `hints.maxSize` as a ceiling so a pane can't grow
 past it (on initial layout, explicit sizing, and gutter drags). The default
-4px gutter ships with an 8px-wide hit area (`affordanceHitPad`).
+4px gutter ships with a 12px-wide hit area, including the default 4px
+`affordanceHitPad` on each side.
 
 To pin a pane to a fixed pixel extent along strip's main axis, set
 `placement.size` via `store.patchPlacement(id, { size: { w } })` (or `{ h }`);

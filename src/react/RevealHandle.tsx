@@ -20,7 +20,6 @@ import {
 } from '../index.js';
 import type { LifecycleCap } from '../node.js';
 import type { Store } from '../store/index.js';
-import { composedParent } from '../view-dom.js';
 import { CLICK_RESET, hitArea } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import {
@@ -29,6 +28,7 @@ import {
   findInDomScope,
   findInFocusScope,
   isVisibleFocusTarget,
+  openShadowAncestry,
   visibleFocusWrapper,
 } from './focus/domFocusAdapter.js';
 import { useGesture } from './useGesture.js';
@@ -61,6 +61,16 @@ function revealedFocusTarget(
   return undefined;
 }
 
+function hasFocusCapability(store: Store, id: NodeId): boolean {
+  const node = store.getNodeTruth(id);
+  return Boolean(
+    node &&
+      node.lifecycle.state !== 'destroyed' &&
+      (node.focus ||
+        store.getChildrenTruth(id).some((child) => hasFocusCapability(store, child.id))),
+  );
+}
+
 function revealAndFocus(
   store: Store,
   id: NodeId,
@@ -73,11 +83,7 @@ function revealAndFocus(
   const workspaceScope = closestInComposedTree(button, '.windease-workspace') as HTMLElement | null;
   const workspace = store.getNodeTruth(id)?.membership === undefined ? workspaceScope : null;
   const scope = binding ?? workspaceScope ?? button.parentElement;
-  const trees = new Set<Document | ShadowRoot>([doc]);
-  for (let node: Element | null = button; node; node = composedParent(node)) {
-    const tree = node.getRootNode();
-    if ('host' in tree) trees.add(tree as ShadowRoot);
-  }
+  const trees = new Set<Document | ShadowRoot>([doc, ...openShadowAncestry(button)]);
   // Capture ownership before showing the pane, whose listeners can move focus.
   const selected = store.focusedIdTruth;
   const caret = activeElementFor(button);
@@ -122,6 +128,35 @@ function revealAndFocus(
     if ((event as KeyboardEvent).key === 'Tab' || (event as KeyboardEvent).key === 'Escape')
       cancel();
   };
+  const mutations = {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: [
+      'class',
+      'style',
+      'hidden',
+      'inert',
+      'data-node',
+      'data-workspace-state',
+      'open',
+    ],
+  };
+  const listen = (tree: Document | ShadowRoot) => {
+    tree.addEventListener('focusin', onFocus, true);
+    tree.addEventListener('pointerdown', cancel, true);
+    tree.addEventListener('keydown', onKey, true);
+    observer?.observe(tree, tree === doc ? { childList: true, subtree: true } : mutations);
+  };
+  const discoverShadows = (root: Element | ShadowRoot) => {
+    for (const host of [...('shadowRoot' in root ? [root] : []), ...root.querySelectorAll('*')]) {
+      const shadow = host.shadowRoot;
+      if (!shadow || trees.has(shadow)) continue;
+      trees.add(shadow);
+      listen(shadow);
+      discoverShadows(shadow);
+    }
+  };
   const retry = () => {
     if (cancelled) return;
     if (scope?.isConnected === false || store.focusedIdTruth !== selected || !shown()) {
@@ -151,6 +186,7 @@ function revealAndFocus(
       return;
     }
     const root = fallback;
+    if (root ?? scope) discoverShadows((root ?? scope)!);
     const target = revealedFocusTarget(store, id, (candidate) => {
       if (binding) return visibleFocusWrapper(binding, candidate) !== null;
       if (!workspace) return true;
@@ -162,31 +198,15 @@ function revealAndFocus(
     if (target !== undefined) {
       cancel();
       store.focusNode(target);
+    } else if ((!workspace || fallback) && !hasFocusCapability(store, id)) {
+      cancel();
     }
   };
-  for (const tree of trees) {
-    tree.addEventListener('focusin', onFocus, true);
-    tree.addEventListener('pointerdown', cancel, true);
-    tree.addEventListener('keydown', onKey, true);
-  }
   if (scope && view?.MutationObserver) {
     observer = new view.MutationObserver(retry);
-    for (const tree of trees) observer.observe(tree, { childList: true, subtree: true });
-    observer.observe(scope, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: [
-        'class',
-        'style',
-        'hidden',
-        'inert',
-        'data-node',
-        'data-workspace-state',
-        'open',
-      ],
-    });
+    observer.observe(scope, mutations);
   }
+  for (const tree of trees) listen(tree);
   offStore = store.subscribe(() => queueMicrotask(retry));
   retry();
 }
