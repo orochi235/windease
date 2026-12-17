@@ -21,6 +21,14 @@ export function useCommittedOptions<T>(options: T): RefObject<T> {
   return latest;
 }
 
+function eligibleElement(target: Element | null): Element | null {
+  if (!target?.isConnected) return null;
+  for (let node: Element | null = target; node; node = composedParent(node)) {
+    if (node.hasAttribute('inert')) return null;
+  }
+  return target;
+}
+
 /** Keep a target's layer stable while its options and live element change. */
 export function useDropRegistration(
   controller: DragController | null,
@@ -31,8 +39,16 @@ export function useDropRegistration(
   acceptPolicy?: AcceptPolicy,
   intentResolver?: object,
   indexResolver?: object,
+  resolverInputs?: readonly unknown[],
 ): void {
-  const latest = useCommittedOptions({ ref, options, acceptPolicy, intentResolver, indexResolver });
+  const latest = useCommittedOptions({
+    ref,
+    options,
+    acceptPolicy,
+    intentResolver,
+    indexResolver,
+    resolverInputs,
+  });
   const binding = useRef<{
     registration: ReturnType<DragController['registerDropTarget']>;
     options: DropTargetOptions;
@@ -40,44 +56,78 @@ export function useDropRegistration(
     acceptPolicy: AcceptPolicy | undefined;
     intentResolver: object | undefined;
     indexResolver: object | undefined;
+    resolverInputs: readonly unknown[] | undefined;
   } | null>(null);
   useLayoutEffect(() => {
     if (!controller || !enabled) return;
-    const { ref, options, acceptPolicy, intentResolver, indexResolver } = latest.current;
-    const registration = controller.registerDropTarget(
-      id,
-      () => {
-        const target = latest.current.ref.current;
-        for (let node = target; node; node = composedParent(node)) {
-          if (node.hasAttribute('inert')) return null;
-        }
-        return target;
-      },
-      options,
-    );
+    const { options, acceptPolicy, intentResolver, indexResolver, resolverInputs } = latest.current;
+    const readElement = () => eligibleElement(latest.current.ref.current);
+    const registration = controller.registerDropTarget(id, readElement, options);
     binding.current = {
       registration,
       options,
-      element: ref.current,
+      element: readElement(),
       acceptPolicy,
       intentResolver,
       indexResolver,
+      resolverInputs,
     };
+    let observer: MutationObserver | undefined;
+    let watched: Element | null = null;
+    const watch = () => {
+      const element =
+        controller.state()?.hover?.targetId === id ? latest.current.ref.current : null;
+      if (element === watched) return;
+      observer?.disconnect();
+      watched = element;
+      if (!element) return;
+      const Observer = element.ownerDocument.defaultView?.MutationObserver;
+      if (!Observer) return;
+      const ancestors = new Set<Node>();
+      observer = new Observer((changes) => {
+        const current = binding.current;
+        if (!current) return;
+        const element = readElement();
+        const moved = changes.some(({ removedNodes }) =>
+          Array.from(removedNodes).some((node) => ancestors.has(node)),
+        );
+        if (element !== current.element || moved) {
+          current.element = element;
+          controller.refreshHoverGeometry();
+        }
+        if (moved) watched = null;
+        watch();
+      });
+      for (let node: Element | null = element; node; node = composedParent(node)) {
+        ancestors.add(node);
+        observer.observe(node, { attributes: true, attributeFilter: ['inert'], childList: true });
+        const root = node.getRootNode();
+        if (root !== node.parentNode || !('host' in root)) continue;
+        observer.observe(root, { childList: true });
+      }
+    };
+    const unsubscribe = controller.subscribe(watch);
+    watch();
     return () => {
+      unsubscribe();
+      observer?.disconnect();
       registration();
       binding.current = null;
     };
   }, [controller, id, enabled, latest]);
   useLayoutEffect(() => {
     const current = binding.current;
-    const element = ref.current;
+    const element = eligibleElement(ref.current);
     if (
       !current ||
       (current.options === options &&
         current.element === element &&
         current.acceptPolicy === acceptPolicy &&
         current.intentResolver === intentResolver &&
-        current.indexResolver === indexResolver)
+        current.indexResolver === indexResolver &&
+        current.resolverInputs?.length === resolverInputs?.length &&
+        (resolverInputs?.every((input, i) => Object.is(input, current.resolverInputs?.[i])) ??
+          true))
     )
       return;
     current.options = options;
@@ -85,6 +135,7 @@ export function useDropRegistration(
     current.acceptPolicy = acceptPolicy;
     current.intentResolver = intentResolver;
     current.indexResolver = indexResolver;
+    current.resolverInputs = resolverInputs;
     // Keep the same registration order, and refresh stationary offers using committed refs.
     current.registration.update(options);
   });

@@ -8,11 +8,17 @@ import {
   type DragController,
   type DropIntent,
   IDENTITY_VIEW,
+  pageStrategy,
   resolveDropIntent,
   Store,
+  stackStrategy,
+  stripStrategy,
+  swell,
+  warp,
 } from '../../index.js';
 import { FakeClock } from '../../test-utils/fake-clock.js';
 import { Provider } from '../Provider.js';
+import { StrategyRegistryProvider } from '../strategies.js';
 import { DragProvider, useDragController } from './DragProvider.js';
 import { type DropIntentContext, useDropIntentTarget } from './useDropIntentTarget.js';
 import { previewInLayout, useDropPreview } from './useDropPreview.js';
@@ -76,6 +82,7 @@ function Fixture({
   previewCursor,
   useBuiltin = false,
   splitOnDrop,
+  stackOnDrop,
 }: {
   preview: boolean;
   observe: (ctx: DropIntentContext) => void;
@@ -93,6 +100,7 @@ function Fixture({
   previewCursor?: (point: { x: number; y: number }) => void;
   useBuiltin?: boolean;
   splitOnDrop?: boolean;
+  stackOnDrop?: boolean;
 }) {
   const target = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
@@ -108,6 +116,7 @@ function Fixture({
     readBaseLayout,
     strategyId,
     splitOnDrop,
+    stackOnDrop,
     ...(flow
       ? { isFlow: true, ...(flow === true ? { axis: 'x' as const } : {}) }
       : cellAt
@@ -801,6 +810,23 @@ it.each([
     index: 2,
   },
   {
+    name: 'an overflowing centered grid',
+    css: {
+      display: 'grid',
+      gridTemplateRows: '100px 100px',
+      gridTemplateColumns: '150px 150px',
+      alignContent: 'center',
+    },
+    boxes: [
+      [55, 5, 40, 40],
+      [205, 5, 40, 40],
+      [205, 105, 40, 40],
+    ],
+    point: [30, 80],
+    index: 2,
+    viewportHeight: 150,
+  },
+  {
     name: 'a percentage gap before the second grid row',
     css: {
       display: 'grid',
@@ -980,6 +1006,168 @@ it.each([
     expect(controller.state()?.hover?.intent).toEqual(expected);
   },
 );
+
+it('resolves stack and split bands on a pane spanning an empty grid track', async () => {
+  const store = storeWithNodes();
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          flow="inferred"
+          stackOnDrop
+          splitOnDrop
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  Object.assign(target.style, {
+    display: 'grid',
+    gridTemplateRows: '100px 100px',
+    gridTemplateColumns: '150px 150px',
+  });
+  bounds(getByTestId('inner'), 0, 300, 200);
+  bounds(target, 0, 300, 200);
+  bounds(getByTestId('header'), 0, 150, 200);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(150, 0, 150, 100);
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+
+  await sample(controller, 75, 130);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'stack', ontoId: HEADER });
+  await sample(controller, 75, 193);
+  expect(controller.state()?.hover?.intent).toEqual({
+    kind: 'split',
+    ontoId: HEADER,
+    axis: 'y',
+    edge: 'end',
+  });
+});
+
+it('leaves a CSS-hidden pane out of flow geometry and anchors the seam to the drawn pane', async () => {
+  const store = storeWithNodes();
+  let controller!: DragController;
+  const { getByTestId, rerender } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          flow="inferred"
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  bounds(getByTestId('inner'), 0, 200, 100);
+  bounds(target, 0, 200, 100);
+  bounds(getByTestId('header'), 0, 100, 50);
+  getByTestId('body').style.display = 'none';
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(controller, 30, 80);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+
+  const rects = vi.fn();
+  rerender(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          preview={false}
+          observe={rects}
+          retarget={false}
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  await sample(controller, 30, 80);
+  expect(rects.mock.lastCall?.[0].rects.map(({ id }: { id: string }) => id)).toEqual([HEADER]);
+});
+
+it('uses a paged strip’s inner axis to distinguish horizontal seams', async () => {
+  const store = storeWithNodes();
+  store.setStrategy(Z, 'paged');
+  store.updateContainerConfig(Z, { inner: { axis: 'x' } });
+  const strategies = { paged: pageStrategy(stripStrategy) as never };
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={strategies}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            preview={false}
+            observe={() => {}}
+            retarget={false}
+            strategyId="paged"
+            useBuiltin
+          />
+        </DragProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('inner'), 0, 200, 100);
+  bounds(getByTestId('target'), 0, 200, 100);
+  bounds(getByTestId('header'), 0, 100, 100);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(100, 0, 100, 100);
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(controller, 15, 55);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+  await sample(controller, 170, 55);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 2 });
+});
+
+it('refreshes a stationary offer when stackOnDrop changes', async () => {
+  const store = storeWithNodes();
+  let controller!: DragController;
+  const tree = (stackOnDrop: boolean) => (
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          useBuiltin
+          stackOnDrop={stackOnDrop}
+        />
+      </DragProvider>
+    </Provider>
+  );
+  const { getByTestId, rerender } = render(tree(true));
+  bounds(getByTestId('inner'), 0, 200, 100);
+  bounds(getByTestId('target'), 0, 200, 100);
+  bounds(getByTestId('header'), 0, 100, 100);
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(controller, 50, 50);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'stack', ontoId: HEADER });
+  rerender(tree(false));
+  await waitFor(() => expect(controller.state()?.hover?.intent?.kind).toBe('insert'));
+});
 
 it('refreshes a stationary offer when its custom resolver changes', async () => {
   const store = storeWithNodes();
@@ -1292,13 +1480,17 @@ it('gives depth to a custom splitter and lets it take a nested stack handoff', a
   expect(c.state()?.hover).toMatchObject({ targetId: Z, intent: split });
 });
 
-it.each([false, true])(
-  'routes a nested stack handoff to a public custom target only when the stack does not split (%s)',
-  async (innerSplits) => {
+it.each([
+  { strategyId: 'stack', innerSplits: false },
+  { strategyId: 'stack', innerSplits: true },
+  { strategyId: 'warped-stack', innerSplits: false },
+])(
+  'routes a nested $strategyId handoff to an outer custom target when innerSplits=$innerSplits',
+  async ({ strategyId, innerSplits }) => {
     const store = storeWithNodes();
     const stack = asNodeId('stack');
     store.registerNode(
-      createNode({ id: stack, parentId: Z, container: { strategyId: 'stack', config: {} } }),
+      createNode({ id: stack, parentId: Z, container: { strategyId, config: {} } }),
     );
     store.showNode(stack);
     store.moveNode(BODY, stack);
@@ -1310,7 +1502,7 @@ it.each([false, true])(
       const innerRef = useRef<HTMLDivElement>(null);
       useDropTarget(Z, outerRef, { getDropIntent: () => outer });
       useDropIntentTarget(stack, innerRef, {
-        strategyId: 'stack',
+        strategyId,
         dropIntent: () => (innerSplits ? inner : { kind: 'insert', index: 0 }),
       });
       c = useDragController();
@@ -1322,11 +1514,16 @@ it.each([false, true])(
         </div>
       );
     }
+    const strategy = warp(stackStrategy, [swell({})]);
     const { getByTestId } = render(
       <Provider store={store}>
-        <DragProvider dragOverlay={null}>
-          <Nested />
-        </DragProvider>
+        <StrategyRegistryProvider
+          strategies={{ stack: stackStrategy as never, 'warped-stack': strategy as never }}
+        >
+          <DragProvider dragOverlay={null}>
+            <Nested />
+          </DragProvider>
+        </StrategyRegistryProvider>
       </Provider>,
     );
     for (const id of ['outer', 'stack', 'pane']) bounds(getByTestId(id), 0, 100, 100);

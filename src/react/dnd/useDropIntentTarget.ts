@@ -9,6 +9,7 @@ import {
   childRectsForContainer,
 } from '../../dnd/insertionIndex.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
+import { wrappedSelectionConfig } from '../../focus/strategy-visibility.js';
 import {
   type ContainerLayout,
   type NodeId,
@@ -295,22 +296,22 @@ function cssGridTracks(
   const total = contentExtent(el, box, scale, axis);
   const gap = gapPixels(rows ? css.rowGap : css.columnGap, total);
   if (gap === undefined) return undefined;
-  const remaining = Math.max(
-    0,
-    total - pixels.reduce((sum, size) => sum + size, 0) - gap * (pixels.length - 1),
-  );
-  const alignment = rows ? css.alignContent : css.justifyContent;
+  const remaining = total - pixels.reduce((sum, size) => sum + size, 0) - gap * (pixels.length - 1);
+  const alignment = (rows ? css.alignContent : css.justifyContent).trim();
+  const [safety, position = safety] = alignment.split(/\s+/);
+  const distributable = Math.max(0, remaining);
+  const offset = safety === 'safe' ? distributable : remaining;
   let leading = 0;
   let extra = 0;
-  if (alignment === 'end' || alignment === 'flex-end') leading = remaining;
-  else if (alignment === 'center') leading = remaining / 2;
-  else if (alignment === 'space-between' && pixels.length > 1)
-    extra = remaining / (pixels.length - 1);
-  else if (alignment === 'space-around') {
-    extra = remaining / pixels.length;
+  if (position === 'end' || position === 'flex-end') leading = offset;
+  else if (position === 'center') leading = offset / 2;
+  else if (position === 'space-between' && pixels.length > 1)
+    extra = distributable / (pixels.length - 1);
+  else if (position === 'space-around') {
+    extra = distributable / pixels.length;
     leading = extra / 2;
-  } else if (alignment === 'space-evenly') {
-    leading = remaining / (pixels.length + 1);
+  } else if (position === 'space-evenly') {
+    leading = distributable / (pixels.length + 1);
     extra = leading;
   }
   const reverse = descendingFlow(css, axis);
@@ -413,6 +414,18 @@ function flowDropIntent(
     const index = indices.get(child.id);
     return index === undefined ? [] : [{ child, index }];
   });
+  // Keep the dragged child in the track to infer direction during a reorder.
+  const track = tracks[active]?.entries;
+  const start = track?.[0]?.child.rect[axis];
+  const finish = track?.at(-1)?.child.rect[axis];
+  const descending =
+    start === finish
+      ? directedBackwards
+      : start !== undefined && finish !== undefined && start > finish;
+  if (fromGrid && (options.stack || options.split)) {
+    const hit = resolveDirectedIntent(children, point, axis, options, descending);
+    if (hit.kind === 'stack' || hit.kind === 'split') return { intent: hit, descending };
+  }
   if (row.length === 0) {
     const next =
       active >= 0
@@ -423,23 +436,10 @@ function flowDropIntent(
     for (const track of next < 0 ? [] : tracks.slice(next)) {
       for (const { child } of track.entries) {
         const index = indices.get(child.id);
-        if (index !== undefined)
-          return { intent: { kind: 'insert', index }, descending: directedBackwards };
+        if (index !== undefined) return { intent: { kind: 'insert', index }, descending };
       }
     }
-    return { intent: { kind: 'insert', index: children.length }, descending: directedBackwards };
-  }
-  // Keep the dragged child in the track to infer direction during a reorder.
-  const track = tracks[active]!.entries;
-  const start = track[0]?.child.rect[axis];
-  const finish = track.at(-1)?.child.rect[axis];
-  const descending =
-    start === finish
-      ? directedBackwards
-      : start !== undefined && finish !== undefined && start > finish;
-  if (fromGrid && (options.stack || options.split)) {
-    const hit = resolveDirectedIntent(children, point, axis, options, descending);
-    if (hit.kind === 'stack' || hit.kind === 'split') return { intent: hit, descending };
+    return { intent: { kind: 'insert', index: children.length }, descending };
   }
   const intent = resolveDirectedIntent(
     row.map(({ child }) => child),
@@ -470,9 +470,15 @@ export function useDropIntentTarget(
 ): void {
   const { enabled, splitOnDrop } = opts;
   const registry = useOptionalStrategyRegistry();
-  const strategyName =
-    opts.strategyId === undefined ? undefined : registry?.get(opts.strategyId)?.name;
-  const latest = useCommittedOptions({ ...opts, strategyId: strategyName ?? opts.strategyId });
+  const strategy = opts.strategyId === undefined ? undefined : registry?.get(opts.strategyId);
+  const latest = useCommittedOptions({ ...opts, strategy });
+  const resolverInputs = [
+    opts.axis,
+    opts.isFlow,
+    strategy ?? opts.strategyId,
+    opts.stackOnDrop,
+    opts.requireCell,
+  ];
   const liveRef = useCommittedOptions(ref);
   const hasPolicy = opts.acceptPolicy !== undefined;
   const splits = splitOnDrop === true || opts.dropIntent !== undefined;
@@ -489,6 +495,14 @@ export function useDropIntentTarget(
         }
       | undefined;
     const scrollElement = () => bindingElement(latest.current.scrollRef);
+    const selection = () => {
+      const { strategyId, strategy } = latest.current;
+      if (strategyId === undefined) return undefined;
+      const node = store.getNodeTruth(parentId);
+      return node && (strategy || strategyId === node.container?.strategyId)
+        ? wrappedSelectionConfig(store, node, node.container?.config, strategy)
+        : undefined;
+    };
     return {
       ...(hasScroll ? { scrollEl: scrollElement } : {}),
       ...(hasPolicy ? { acceptPolicy: (details) => latest.current.acceptPolicy?.(details) } : {}),
@@ -501,8 +515,9 @@ export function useDropIntentTarget(
       cedesWithResolver: true,
       cedes: (point) => {
         const el = liveRef.current.current;
-        const { strategyId, isFlow, readBaseLayout } = latest.current;
-        if (!el || strategyId !== 'stack' || isFlow) return false;
+        const { strategyId, strategy, isFlow, readBaseLayout } = latest.current;
+        if (!el || isFlow || !(selection()?.stack ?? (strategy?.name ?? strategyId) === 'stack'))
+          return false;
         const displaced =
           el.getAttribute('data-preview') === 'true' ||
           el.getAttribute('data-split-preview') === 'true';
@@ -531,6 +546,7 @@ export function useDropIntentTarget(
         const {
           axis: declaredAxis,
           strategyId,
+          strategy,
           isFlow,
           stackOnDrop,
           dropIntent,
@@ -589,11 +605,16 @@ export function useDropIntentTarget(
             children:
               displaced && freshBase
                 ? unshiftedChildren(el, box, freshBase, members, scroller)
-                : elements.map(({ id, element }) => ({
-                    id,
-                    rect: measuredChild(element, stackOnDrop === true || splits || !!sticky?.size),
-                    ...(isFlex(css) ? { margin: childMargins(element) } : {}),
-                  })),
+                : elements.flatMap(({ id, element }) => {
+                    const rect = measuredChild(
+                      element,
+                      stackOnDrop === true || splits || !!sticky?.size,
+                    );
+                    if (!rect.w && !rect.h && element.getClientRects().length === 0) return [];
+                    return [
+                      { id, rect, ...(isFlex(css) ? { margin: childMargins(element) } : {}) },
+                    ];
+                  }),
           };
         }
         const scaleX = scale.x / original.scale.x;
@@ -647,15 +668,19 @@ export function useDropIntentTarget(
             )
           : measured;
         const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
+        const wrapped = isFlow ? undefined : selection();
+        const isStrip = wrapped ? !wrapped.stack : (strategy?.name ?? strategyId) === 'strip';
+        const wrappedAxis = isStrip ? wrapped?.options.axis : undefined;
         // Flex's main axis stays fixed even when its panes wrap.
         const axis: 'x' | 'y' =
-          declaredAxis ?? (isFlow ? flowAxis(rects, css) : strategyId === 'strip' ? 'x' : 'y');
+          declaredAxis ??
+          (isFlow ? flowAxis(rects, css) : isStrip ? (wrappedAxis === 'y' ? 'y' : 'x') : 'y');
         const reflected = scale[axis] < 0;
         const mapped = [...filtered];
         // Strip children keep their DOM order through a raise, while layout
         // places them in the new order. Midpoint scanning needs that order.
         if (
-          strategyId === 'strip' &&
+          isStrip &&
           !isFlow &&
           !mapped.some(({ id }) => sticky?.get(id as NodeId)?.[axis] !== undefined)
         ) {
@@ -716,5 +741,6 @@ export function useDropIntentTarget(
     opts.acceptPolicy,
     opts.dropIntent,
     opts.cellAt,
+    resolverInputs,
   );
 }
