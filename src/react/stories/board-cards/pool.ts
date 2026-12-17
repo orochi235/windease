@@ -1,5 +1,5 @@
 import { MANA, type Mana, type PoolCard, rulesFor } from './card.js';
-import { EXPANSIONS } from './expansions.js';
+import { EXPANSIONS, UNMARKED_EXPANSION } from './expansions.js';
 import {
   KIND_LABEL,
   kindOfNonLand,
@@ -16,9 +16,9 @@ import { THEMES, type Theme } from './themes/index.js';
  * Theme sets identify their runs. Generic nonlands use an unthemed set.
  * Lands can be printed in any set that needs them.
  */
-const THEMED_EXPANSIONS = new Set(THEMES.map((t) => t.expansion));
-const LAND_EXPANSIONS = EXPANSIONS.map((e) => e.id);
-const OPEN_EXPANSIONS = LAND_EXPANSIONS.filter((id) => !THEMED_EXPANSIONS.has(id));
+const LAND_EXPANSIONS = EXPANSIONS.filter(({ id }) => id !== UNMARKED_EXPANSION.id).map(
+  ({ id }) => id,
+);
 const DEAL_MANA = Object.keys(MANA) as Mana[];
 
 /**
@@ -78,13 +78,20 @@ function themePlan(count: number, r: () => number): Slot[] {
 /** `count` cards, the same ones every time for a given `seed`. */
 export function cardPool(count = 320, seed = 20260921): PoolCard[] {
   const r = rng(seed);
-  const themes = themePlan(count, r);
+  const slots = themePlan(count, r);
+  const themedExpansions = new Set(THEMES.map(({ expansion }) => expansion));
+  const openExpansions = LAND_EXPANSIONS.filter((id) => !themedExpansions.has(id));
+  if (openExpansions.length === 0) {
+    if (!themedExpansions.has(UNMARKED_EXPANSION.id)) openExpansions.push(UNMARKED_EXPANSION.id);
+    else if (slots.some(({ land, theme }) => !land && !theme))
+      throw new RangeError('No unthemed expansion for ordinary nonlands');
+  }
   const out: PoolCard[] = [];
   const printings = new Map<string, PoolCard>();
   for (let i = 0; i < count; i++) {
     // Dealt, not rolled, so every run's share is exactly its share of the pool
     // and the land supply is a share too rather than a leftover.
-    const slot = themes[i] ?? { land: false };
+    const slot = slots[i] ?? { land: false };
     const theme = slot.theme;
     const kind = slot.land ? 'land' : kindOfNonLand(r);
     const rules = theme && rulesFor(theme.lines, kind);
@@ -109,7 +116,7 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
       type: theme ? `${KIND_LABEL[kind]} — ${pick(r, theme.types)}` : typeLineFor(r, kind),
       text: `${kind === 'aura' ? 'Attach to a unit you control. ' : ''}${rules?.length ? pick(r, rules) : textFor(r, kind)}`,
       rarity,
-      expansion: theme ? theme.expansion : pick(r, land ? LAND_EXPANSIONS : OPEN_EXPANSIONS),
+      expansion: theme ? theme.expansion : pick(r, land ? LAND_EXPANSIONS : openExpansions),
       foil: r() < 0.04,
       hue: Math.floor(r() * 360),
     };

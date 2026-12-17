@@ -537,6 +537,10 @@ test.describe('duel board', () => {
   test('playing a card from hand spends its cost', async ({ page }) => {
     const before = await tapAllLands(page);
     const { id, cost } = await affordableInHand(page, before);
+    await expect(card(page, id).locator('.xb-card__pips')).toHaveAttribute(
+      'title',
+      `Pay ${cost} mana of any type`,
+    );
     await dragOnto(page, id, 'your-field');
     await expect.poll(() => bandUnder(page, id)).toBe('your-field');
     await expect
