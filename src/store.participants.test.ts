@@ -5,6 +5,7 @@ import { desktopStrategy } from './layout/desktop/index.js';
 import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { Store } from './store/index.js';
+import { naturalSizeFromHosts } from './tear.js';
 import { recordEvents } from './test-utils/record-events.js';
 
 const FROM = asNodeId('from');
@@ -138,6 +139,89 @@ describe('container hosts taking part in a move', () => {
     expect(heldBy(store, FROM)).toEqual([PANE, PEER]);
   });
 });
+
+it('leaves a newly attached host’s replacement placement control and natural size alone', () => {
+  const store = build();
+  const commit = vi.fn();
+  let attached: ContainerHost | undefined;
+  store.events.on('node.unregistered', ({ id }) => {
+    if (id !== PANE) return;
+    store.registerNode(createNode({ id, parentId: FROM, hints: { sizing: { h: 'content' } } }));
+    store.showNode(id);
+    attached = host(store, FROM);
+    attached.registerPlacementControl(id, commit);
+    attached.setNaturalSize(id, { w: 50, h: 90 });
+  });
+
+  store.unregisterNode(PANE);
+
+  expect(naturalSizeFromHosts(store, FROM, PANE)).toEqual({ w: 50, h: 90 });
+  attached!.writePlacement(PANE, { size: { h: 100 } }, 'resize');
+  expect(commit).toHaveBeenCalledWith({ size: { h: 100 } }, expect.anything());
+  expect(store.getPlacement(PANE).size).toBeUndefined();
+  attached!.destroy();
+});
+
+it.each(['policy', 'built-in'] as const)(
+  'skips a concurrent departure when the %s selects a focus successor',
+  (selection) => {
+    const first = asNodeId('first');
+    const last = asNodeId('last');
+    const store = new Store({
+      successorPolicy: ({ departing }) =>
+        selection === 'policy' && departing === last ? PEER : undefined,
+    });
+    const row = asNodeId('row');
+    store.registerNode(
+      createNode({
+        id: row,
+        container: { strategyId: 'flow', config: {} },
+        hints: { render: 'flow' },
+      }),
+    );
+    const survivor = asNodeId('survivor');
+    store.registerNode(
+      createNode({
+        id: survivor,
+        parentId: row,
+        container: { strategyId: 'flow', config: {} },
+        hints: { render: 'flow' },
+      }),
+    );
+    store.registerNode(createNode({ id: first, parentId: survivor, focus: true }));
+    store.registerNode(
+      createNode({ id: FROM, parentId: row, container: { strategyId: 'holding', config: {} } }),
+    );
+    store.registerNode(createNode({ id: last, parentId: row, focus: true }));
+    for (const id of [PANE, PEER]) {
+      store.registerNode(createNode({ id, parentId: FROM, focus: true }));
+    }
+    for (const id of [row, survivor, first, FROM, last, PANE, PEER]) store.showNode(id);
+    store.setContainerState(FROM, { held: [PANE, PEER] });
+    const attached = host(
+      store,
+      FROM,
+      holding({
+        layout: ({ items }) => ({
+          placements: new Map(items.map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 50, h: 50 }])),
+          affordances: [],
+        }),
+        depart: (id, state) => {
+          if (id === PANE && store.focusedIdTruth === last) store.unregisterNode(last);
+          return state;
+        },
+      }),
+    );
+    attached.setViewport({ w: 100, h: 100 });
+    store.focusNode(PANE);
+
+    store.unregisterNode(FROM);
+
+    expect(store.getNodeTruth(last)).toBeUndefined();
+    expect(store.focusedIdTruth).toBe(first);
+    attached.destroy();
+  },
+);
 
 describe('container hosts taking part in a raise', () => {
   it('holds positions before a reorder listener registered ahead of the host', () => {

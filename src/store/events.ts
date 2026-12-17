@@ -8,7 +8,13 @@ import type {
 } from '../throttle/index.js';
 import { openChannel, type StoreChange } from './changes.js';
 import type { StoreCore } from './core.js';
-import { afterCommit, holdDelivery, MACHINE, type Transaction } from './transaction.js';
+import {
+  afterCommit,
+  assertMayChange,
+  holdDelivery,
+  MACHINE,
+  type Transaction,
+} from './transaction.js';
 
 /**
  * Every event the store emits, as name → payload. Subscribe with `store.events.on`.
@@ -260,13 +266,18 @@ export class StoreEmitter extends TypedEmitter<StoreEvents> {
   ): void {
     const [name, payload] = args;
     const c = this.#core;
-    if (c.changes.watched) {
-      if (!c.trial) c.changes.changed({ name, payload } as StoreChange);
-    } else if (!c.transaction && !inside && !this.#taps && !this.hears(name)) {
+    if (name === 'node.closeRequested') assertMayChange(c);
+    const watched = c.changes.watched;
+    if (!watched && !c.transaction && !inside && !this.#taps && !this.hears(name)) {
       // A turn emits a frame a tick, so one nobody would hear is worth skipping.
       return;
     }
-    const send = () => this.deliver<K>(...args);
+    const settle =
+      watched && !c.trial ? c.changes.changed({ name, payload } as StoreChange) : undefined;
+    const send = () => {
+      this.deliver<K>(...args);
+      settle?.();
+    };
     if (c.transaction || !inside) {
       afterCommit(c, name, send);
       inside?.();
@@ -289,8 +300,6 @@ export class StoreEmitter extends TypedEmitter<StoreEvents> {
   deliver<K extends keyof StoreEvents>(...args: EventEmission<StoreEvents, K>): void {
     const [name, payload] = args;
     if (this.#taps) for (const tap of this.#taps) tap(name, payload);
-    const c = this.#core;
     if (this.hears(name)) super.emit<K>(...args);
-    if (c.changes.watched) c.changes.settled({ name, payload } as StoreChange);
   }
 }

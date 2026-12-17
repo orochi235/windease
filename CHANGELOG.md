@@ -20,6 +20,10 @@ section below.
 - Width-only measuring preserves flex and grid height, block measuring
   includes margins, and content probes keep their wrapping width across
   throttled updates.
+- A host attached during event delivery receives current changes only. Flow
+  raises preserve focus dwell and visible stacking, and forced desktop raises
+  keep window positions. Stack selection and collapse policies see the
+  projected pane order and arrivals.
 - Nested presets retain their state when an ancestor changes layout. Touch
   grips, focus exclusions, and resize affordances follow the rendered layout.
   Refused clicks leave paint order alone, and workspace seams remain reachable

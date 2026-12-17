@@ -624,11 +624,17 @@ describe('Store.splitInto', () => {
       const source = id('empty');
       const editor = id('editor');
       const wrapper = id('wrapper');
-      const parents: Array<NodeId | undefined> = [];
+      const parents: unknown[] = [];
       const store = new Store({
-        collapsePolicy: ({ id, parentId }) => {
+        collapsePolicy: ({ id, parentId, getNode }) => {
           if (id !== source) return null;
-          parents.push(parentId);
+          const parent = parentId && getNode(parentId);
+          parents.push({
+            parentId,
+            childOrder: parent?.container?.childOrder,
+            strategy: parent?.container?.strategyId,
+            sourceParent: getNode(source)?.membership?.parentId,
+          });
           return parentId === sidebar ? { extent: 24 } : extent === 0 ? { extent: 0 } : null;
         },
       });
@@ -648,7 +654,14 @@ describe('Store.splitInto', () => {
       });
 
       expect(store.getParentTruth(source)?.id).toBe(wrapper);
-      expect(new Set(parents)).toEqual(new Set([wrapper]));
+      expect(parents).toEqual([
+        {
+          parentId: wrapper,
+          childOrder: [source, editor],
+          strategy: 'strip',
+          sourceParent: wrapper,
+        },
+      ]);
     },
   );
 
