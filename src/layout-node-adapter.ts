@@ -13,6 +13,7 @@ import {
   noteHeadlessStrategy,
   usesStackStrategy,
 } from './focus/strategy-visibility.js';
+import { projectedArrivalPage } from './layout/page.js';
 import { placementOf } from './layout/placement-of.js';
 import { withPreviewItem } from './layout/preview-items.js';
 import { splitPreviewOptions, splitPreviewPlacements } from './layout/split-preview.js';
@@ -33,8 +34,10 @@ import { replacementSizingHints } from './split-fit.js';
 import { coreOf } from './store/core.js';
 import { effectiveStackActive, stackFallback } from './store/fallback.js';
 import type { Store } from './store/index.js';
+import { wrapKeepsTarget } from './store/wrap.js';
 import {
   applyFloatWrapperRecord,
+  containerStateFor,
   floatWrapProjection,
   naturalSizeFromHosts,
   splitDockProjection,
@@ -198,13 +201,39 @@ export function nodeToLayoutNode(node: Node): LayoutNode {
   return out;
 }
 
-/** The destination sees an incoming pane after its source cell and membership change. */
-export function previewFilterChild(child: Node, parentId: NodeId, preview: LayoutPreview): Node {
+/** Read a child as its destination's filter sees it after insertion. */
+export function previewFilterChild(
+  store: Store,
+  child: Node,
+  parentId: NodeId,
+  preview: LayoutPreview,
+): Node {
   const membership = child.membership;
-  if (!membership || membership.parentId === parentId) return child;
+  if (!membership) return child;
+  const arrival = membership.parentId !== parentId;
+  if (!arrival && !preview.cell) return child;
   const placement = { ...membership.placement };
   if (preview.cell) placement.cell = preview.cell;
   else delete placement.cell;
+  if (arrival) {
+    const parent = store.getNode(parentId);
+    const strategy = parent && layoutStrategyFor(store, parent);
+    if (strategy) {
+      const { removed, replacement } = projectDeparture(store, child.id, parentId);
+      const staying = getPublishedChildren(store, parentId).flatMap((node) => {
+        const resident = node.id === replacement?.group.id ? replacement.survivor : node;
+        return !removed.has(node.id) && resident.lifecycle.state === 'visible'
+          ? [nodeToLayoutItem(resident)]
+          : [];
+      });
+      const options = strategyOptions(parent.container?.config);
+      const incoming = { ...nodeToLayoutItem(child), placement };
+      const page = projectedArrivalPage(strategy, incoming, staying, options, () =>
+        containerStateFor(store, parentId, strategy, { items: staying, options }),
+      );
+      if (page !== undefined) placement.page = page;
+    }
+  }
   return { ...child, membership: { ...membership, parentId, placement } };
 }
 
@@ -342,9 +371,7 @@ function projectDropChildren(
   const projectedParent = parent?.container
     ? { ...parent, container: { ...parent.container, childOrder } }
     : undefined;
-  const projectedSource = source?.membership
-    ? { ...source, membership: { ...source.membership, parentId } }
-    : undefined;
+  const projectedSource = source && previewFilterChild(store, source, parentId, preview);
   const collapse = collapseProjection(
     (id) => {
       if (id === projectedParent?.id) return projectedParent;
@@ -362,7 +389,11 @@ function projectDropChildren(
   const hiddenSlots = new Map<string, NodeId>();
   for (const [index, id] of order.entries()) {
     const child = byId.get(id);
-    if (!child || (includeChild && !includeChild(child))) continue;
+    if (
+      !child ||
+      (includeChild && !includeChild(id === sourceId ? (projectedSource ?? child) : child))
+    )
+      continue;
     if (child?.lifecycle.state === 'hidden') {
       const placement = child.membership?.placement;
       const item = { id: child.id, ...(placement ? { placement } : {}) };
@@ -436,11 +467,14 @@ function isAvailablePreview(
       sourceId !== ontoId &&
       store.getNode(parentId)?.container?.childOrder.includes(ontoId) === true &&
       store.getNode(ontoId)?.lifecycle.state === 'visible' &&
+      wrapKeepsTarget(store, sourceId, ontoId) &&
       !splitDissolvesTarget(store, parentId, sourceId, ontoId)
     );
   }
   return (
-    (!source || !includeChild || includeChild(previewFilterChild(source, parentId, preview))) &&
+    (!source ||
+      !includeChild ||
+      includeChild(previewFilterChild(store, source, parentId, preview))) &&
     !insertionDissolvesTarget(store, parentId, sourceId)
   );
 }
