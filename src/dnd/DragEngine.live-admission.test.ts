@@ -710,3 +710,151 @@ it('checks the same released cell for a keyboard reorder and a pointer insert', 
   expect(engine.state()?.hover?.accepted).toBe(false);
   engine.cancel();
 });
+
+it('passes normalized options to both drop policies and the destination strategy', () => {
+  const store = setup();
+  store.setStrategy(zone, 'scalar');
+  store.updateContainerConfig(zone, 'default layout');
+  const accept = vi.fn(() => undefined);
+  const canAccept = vi.fn((_items: unknown, options: unknown) => typeof options === 'object');
+  const engine = new DragEngine(store, {
+    getStrategy: () =>
+      ({
+        name: 'scalar',
+        canAccept,
+        layout: () => ({ placements: new Map(), affordances: [] }),
+      }) as never,
+  });
+  engine.addDropTarget(zone, { bounds: () => bounds, acceptPolicy: accept });
+  engine.tryBegin(pane);
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.state()?.hover?.accepted).toBe(true);
+  expect(accept).toHaveBeenCalledWith(expect.objectContaining({ options: {} }));
+  expect(canAccept).toHaveBeenCalledWith(expect.any(Array), {}, expect.any(Object));
+  engine.cancel();
+});
+
+it('keeps an outer pin in its managed slot when a direct child joins a nested stack', () => {
+  const store = setup();
+  const stack = asNodeId('nested-stack');
+  const held = asNodeId('held');
+  const spare = asNodeId('spare');
+  store.registerNode(
+    createNode({ id: stack, parentId: zone, container: { strategyId: 'stack', config: {} } }),
+  );
+  for (const id of [held, spare]) store.registerNode(createNode({ id, parentId: zone }));
+  for (const id of [stack, held, spare]) store.showNode(id);
+  store.moveNode(onto, stack);
+  store.moveNode(pane, zone, 0);
+  store.setPinned(held, 2);
+  const accept = vi.fn(() => undefined);
+  const engine = new DragEngine(store);
+  engine.addDropTarget(zone, {
+    bounds: () => bounds,
+    getDropIntent: () => ({ kind: 'stack', ontoId: onto }),
+    acceptPolicy: accept,
+  });
+  engine.tryBegin(pane);
+  engine.drop({ x: 50, y: 50 });
+  expect(accept).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      items: [
+        expect.objectContaining({ id: stack }),
+        expect.objectContaining({ id: spare }),
+        expect.objectContaining({ id: held, placement: { pinned: 2 } }),
+      ],
+    }),
+  );
+  expect(store.getContainerView(zone)?.childOrder).toEqual([stack, spare, held]);
+});
+
+it('uses the wrapper and the projected order when collapse affects a structural drop', () => {
+  const tray = asNodeId('empty');
+  const wrapper = asNodeId('new-split');
+  const store = new Store({
+    collapsePolicy: ({ id, getNode }) =>
+      id === tray &&
+      getNode(zone)?.container?.childOrder[0] === wrapper &&
+      getNode(wrapper)?.container?.strategyId === 'strip'
+        ? { extent: 72 }
+        : { extent: 0 },
+  });
+  for (const parent of [zone, other])
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(createNode({ id: onto, parentId: zone, hints: { sizing: { w: 'content' } } }));
+  store.registerNode(
+    createNode({ id: tray, parentId: zone, container: { strategyId: 'strip', config: {} } }),
+  );
+  store.registerNode(createNode({ id: pane, parentId: other }));
+  for (const id of [onto, tray, pane]) store.showNode(id);
+  const accept = vi.fn(() => undefined);
+  const engine = new DragEngine(store, {
+    makeSplitId: () => wrapper,
+    naturalSizeOf: (parent, child) =>
+      parent === zone && child === onto ? { w: 125, h: 80 } : undefined,
+  });
+  engine.addDropTarget(zone, {
+    bounds: () => bounds,
+    getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'y', edge: 'end' }),
+    acceptPolicy: accept,
+  });
+  engine.tryBegin(pane);
+  engine.updateHoverByPoint(50, 50);
+  expect(accept).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      items: [
+        expect.objectContaining({ id: onto, natural: { w: 125, h: 80 } }),
+        expect.objectContaining({ id: tray, collapse: { extent: 72 } }),
+      ],
+    }),
+  );
+  expect(store.getNodeTruth(wrapper)).toBeUndefined();
+  engine.cancel();
+});
+
+it('discards a controlled insert once the offered target goes absent', () => {
+  const store = setup();
+  const engine = new DragEngine(store);
+  const commit = vi.fn();
+  engine.registerOrderControl(zone, commit);
+  let showing = true;
+  engine.addDropTarget(zone, { bounds: () => bounds, present: () => showing });
+  engine.subscribe((state) => {
+    if (state?.hover?.accepted) showing = false;
+  });
+  engine.tryBegin(pane);
+  engine.drop({ x: 50, y: 50 });
+  expect(commit).not.toHaveBeenCalled();
+  expect(store.getParentTruth(pane)?.id).toBe(other);
+});
+
+it('docks into a split source wrapper after its ID callback enables tearing', () => {
+  const store = setup();
+  const desktop = desktopStrategy();
+  store.setStrategy(other, 'desktop');
+  store.setHints(pane, { preferredSize: { w: 100, h: 80 } });
+  floatNode(store, desktop as never, pane, other, {
+    at: { x: 50, y: 30 },
+    size: { w: 180, h: 160 },
+  });
+  store.updateContainerConfig(zone, { drop: { wrap: { strategyId: 'stack', config: {} } } });
+  const tabStack = asNodeId('tab-stack');
+  const engine = new DragEngine(store, {
+    getStrategy: (name) => (name === 'desktop' ? (desktop as never) : undefined),
+    makeStackId: () => {
+      store.updateContainerConfig(zone, {
+        drop: { wrap: { strategyId: 'stack', config: { tear: 'float' } } },
+      });
+      return tabStack;
+    },
+  });
+  engine.addDropTarget(zone, {
+    bounds: () => bounds,
+    getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'y', edge: 'end' }),
+  });
+  engine.tryBegin(pane);
+  engine.drop({ x: 50, y: 50 });
+  expect(store.getParentTruth(pane)?.id).toBe(tabStack);
+  expect(store.getPlacement(pane)).not.toHaveProperty('x');
+  expect(store.getNodeTruth(pane)?.hints?.preferredSize).toEqual({ w: 100, h: 80 });
+});

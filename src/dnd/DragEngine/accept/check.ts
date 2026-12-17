@@ -1,5 +1,6 @@
 import { insertionDissolvesTarget } from '../../../drop-departure.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
+import { strategyOptions } from '../../../same-config.js';
 import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
 import {
@@ -50,8 +51,7 @@ export function checkAccept(
     return false;
   }
   const specialized = tear || (intent !== undefined && intent.kind !== 'insert');
-  const sameParentCell = intent?.kind === 'cell' && parentId === targetId;
-  if (specialized && !sameParentCell && orderControls.has(parentId)) return false;
+  if (specialized && intent?.kind !== 'cell' && orderControls.has(parentId)) return false;
   if (intent?.kind === 'stack' || intent?.kind === 'split') {
     const parent = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
     if (parent === undefined || (parent !== hoveredId && !isWithin(world, parent, hoveredId))) {
@@ -95,7 +95,7 @@ export function checkAccept(
     traceReject(world.rejectTraces, targetId, `lock.accept`);
     return false;
   }
-  if (tear && (container.config as { accepts?: unknown } | undefined)?.accepts === false) {
+  if (tear && strategyOptions(container.config).accepts === false) {
     traceReject(world.rejectTraces, targetId, 'accepts: false');
     return false;
   }
@@ -147,7 +147,7 @@ export function checkAccept(
 
   const redirectedVerdict = hoveredContainer
     ? () => {
-        const options = (hoveredContainer.config ?? {}) as Record<string, unknown>;
+        const options = strategyOptions(hoveredContainer.config);
         let items: AcceptItem[] | undefined;
         const prospective = () =>
           (items ??= prospectiveItems(world, hoveredId, draggingId, drop, projection, targetId));
@@ -213,7 +213,7 @@ function checkTargetPolicy(
     DropWorld,
     'store' | 'getStrategy' | 'naturalSizeOf' | 'readWrapperId' | 'readCollapseDrag'
   > &
-    Partial<Pick<DropWorld, 'rejectTraces'>>,
+    Partial<Pick<DropWorld, 'rejectTraces' | 'newStackConfig'>>,
   draggingId: NodeId,
   targetId: NodeId,
   container: ContainerCap,
@@ -224,7 +224,7 @@ function checkTargetPolicy(
   redirectedVerdict?: () => boolean | undefined,
 ): boolean {
   const { store } = world;
-  const options = (container.config ?? {}) as Record<string, unknown>;
+  const options = strategyOptions(container.config);
   const structural = drop?.intent && wraps(world, drop.intent);
   // Build the prospective child list at most once, only when a policy needs it.
   let items: AcceptItem[] | undefined;

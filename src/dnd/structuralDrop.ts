@@ -62,7 +62,7 @@ export interface SplitDrop {
   /** Id for the container `drop.wrap` puts the source in. */
   wrapId: () => NodeId;
   splitConfig: Record<string, unknown> | undefined;
-  from?: Strategy | undefined;
+  dockingFrom?: () => Strategy | undefined;
   admit?: () => boolean;
 }
 
@@ -89,11 +89,10 @@ export function splitDropWrap(config: unknown, sourceStrategyId: string | undefi
  */
 export function dropSplit(store: Store, d: SplitDrop): void {
   try {
-    const source = store.getNodeTruth(d.draggingId);
     const wrapFor = () =>
       splitDropWrap(
         store.getNodeTruth(d.targetId)?.container?.config,
-        source?.container?.strategyId,
+        store.getNodeTruth(d.draggingId)?.container?.strategyId,
       );
     // The host names the wrapper, so ask before checking what its callback may have changed.
     const wrapper = wrapFor() ? d.wrapId() : undefined;
@@ -114,10 +113,9 @@ export function dropSplit(store: Store, d: SplitDrop): void {
       ),
       ...d.splitConfig,
     };
+    const from = wrap ? d.dockingFrom?.() : undefined;
     const dock =
-      wrapper !== undefined && wrap && d.from
-        ? prepareDock(store, d.draggingId, wrapper, d.from)
-        : undefined;
+      wrapper !== undefined && from ? prepareDock(store, d.draggingId, wrapper, from) : undefined;
     store.transact(() => {
       store.splitInto(d.draggingId, d.ontoId, {
         id: d.id,
@@ -129,7 +127,7 @@ export function dropSplit(store: Store, d: SplitDrop): void {
               [SPLIT_SOURCE_WRAPPER]: {
                 ...wrap,
                 id: wrapper,
-                hints: splitWrapperHints(dockedWrapperHints(store, d.draggingId, d.from)),
+                hints: splitWrapperHints(dockedWrapperHints(store, d.draggingId, from)),
                 applyMetadata: dock?.applyMetadata,
               },
             }

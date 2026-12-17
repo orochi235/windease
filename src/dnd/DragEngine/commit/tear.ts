@@ -1,4 +1,5 @@
 import { resolveLiveCollapse } from '../../../collapse.js';
+import { effectiveStack } from '../../../focus/strategy-visibility.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { LayoutStrategy, Size } from '../../../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
@@ -108,10 +109,11 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
   return () => {
     const source = store.getNodeTruth(draggingId);
     const stackId = source?.membership?.parentId;
-    const container = stackId === undefined ? undefined : store.getNodeTruth(stackId)?.container;
-    if (stackId === undefined || !container) return undefined;
+    const stack = stackId === undefined ? undefined : store.getNodeTruth(stackId);
+    const container = stack?.container;
+    if (stackId === undefined || !stack || !container) return undefined;
     const config = strategyOptions(container.config);
-    const fixed = config.tearSize as Partial<Size> | undefined;
+    const fixed = effectiveStack(store, stack)?.options.tearSize as Partial<Size> | undefined;
     if (typeof fixed?.w === 'number' && typeof fixed.h === 'number' && fixed.w > 0 && fixed.h > 0) {
       return { w: fixed.w, h: fixed.h };
     }
@@ -126,8 +128,9 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
       const measured = children.map((child) =>
         child.hints?.sizing ? world.naturalSizeOf?.(stackId, child.id) : undefined,
       );
+      const drag = world.readCollapseDrag?.();
       const collapsed = children.map((child) =>
-        resolveLiveCollapse({ store, id: child.id, parentId: stackId }),
+        resolveLiveCollapse({ store, id: child.id, parentId: stackId, ...(drag ? { drag } : {}) }),
       );
       if (
         previous?.container !== container ||

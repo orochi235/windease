@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   createNode,
   desktopStrategy,
   type FloatingState,
@@ -1009,4 +1010,46 @@ describe('DragEngine — docking back', () => {
     expect(s.getParent(id('a'))?.id).toBe(STACK);
     expect(s.getPlacement(id('a')).floating).toBe(true);
   });
+});
+
+it('tears using the effective inner stack mode and its explicit dimensions', () => {
+  const { s, e } = setup({
+    stackConfig: { inner: { tear: 'float', tearSize: { w: 240, h: 160 } } },
+  });
+  const wrapper = floatingStrategy(stackStrategy);
+  const host = new ContainerHost(s, STACK, new Map([['stack', wrapper as never]]));
+  try {
+    host.setViewport({ w: 400, h: 300 });
+    e.tryBegin(id('a'));
+    e.drop({ x: 500, y: 200 });
+    expect(s.getParentTruth(id('a'))?.id).toBe(ROOT);
+    expect(s.getNodeTruth(id('a'))?.hints?.preferredSize).toEqual({ w: 240, h: 160 });
+  } finally {
+    host.destroy();
+  }
+});
+
+it('measures tear body collapse with the active drag', () => {
+  const pane = id('a');
+  const store = new Store({
+    collapsePolicy: ({ id, drag }) =>
+      id === pane ? { extent: drag?.ids.includes(id) ? 68 : 20 } : null,
+  });
+  const { s, e } = setup({
+    store,
+    stackLayout: ({ items }) => ({
+      placements: new Map(
+        items.map((item) => [
+          item.id,
+          { x: 0, y: 0, z: 0, w: item.collapse?.extent ?? 80, h: 100 },
+        ]),
+      ),
+      affordances: [],
+    }),
+  });
+  s.ensureContainer(pane, 'strip', {});
+  e.tryBegin(pane);
+  e.drop({ x: 500, y: 200 });
+  expect(s.getParentTruth(pane)?.id).toBe(ROOT);
+  expect(s.getNodeTruth(pane)?.hints?.preferredSize).toEqual({ w: 68, h: 100 });
 });
