@@ -90,7 +90,7 @@ export const SplitAndUnsplit: Story = () => {
   // Split the last panel in the tree, so repeated clicks nest.
   const panels = [...store.nodesTruth.values()].filter((node) => !node.container);
   const target = () => panels.at(-1)?.id ?? asNodeId('p1');
-  const lastGroup = groups.findLast((id) => store.getNodeTruth(id)?.container);
+  const lastGroup = groups.filter((id) => store.getNodeTruth(id)?.container).at(-1);
 
   const updateAutoUnsplit = (enabled: boolean) => {
     store.transact(() => {
