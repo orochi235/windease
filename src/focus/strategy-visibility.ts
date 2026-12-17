@@ -275,7 +275,7 @@ export function wrappedSelectionConfig(
     },
     /** Eligibility to select a tab also applies to tabs on other pages. */
     includesTab(child: Node): boolean {
-      if (host?.includeChild?.(child) === false) return false;
+      if (includeChild?.(child) === false) return false;
       return (
         tabFilters.reduce((result, filter) => filter(result), [nodeToLayoutItem(child)]).length > 0
       );
