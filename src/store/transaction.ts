@@ -94,7 +94,7 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
     c.journal.undoTo(0);
     c.journal.clear();
     c.transaction = null;
-    if (tx.queue.length > 0) c.changes.undone();
+    if (tx.queue.length > 0 && !c.trial) c.changes.undone();
     throw error;
   }
   c.journal.clear();
@@ -119,7 +119,7 @@ function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: Transac
     tx.queue.length = queued;
     if (tx.links) tx.links.length = linked;
     Object.assign(tx, { pair: outerPair, touched, globals, flush, reset });
-    if (reported) c.changes.undone();
+    if (reported && !c.trial) c.changes.undone();
     throw error;
   }
   c.journal.release(mark);

@@ -86,6 +86,8 @@ export class Store {
       transaction: null,
       delivery: null,
       question: null,
+      trial: false,
+      version: 0,
       changes: new ChangeChannel(),
       // Assigned below: a getter here would slow every read of the core.
       emitter: undefined as never,
@@ -540,7 +542,7 @@ export class Store {
   }
 
   getPinnedIndex(id: NodeId): number | null {
-    return reads.getPinnedIndex(this.#c, id);
+    return reads.getPinnedIndex(this.#c.nodes, id);
   }
 
   // ===== Lifecycle: show / hide =====

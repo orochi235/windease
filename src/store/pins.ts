@@ -66,7 +66,7 @@ export function changePins(
 ): boolean {
   const changes = writes.flatMap(({ id, to }) => {
     if (c.nodes.get(id)?.membership?.parentId !== parentId) return [];
-    const from = getPinnedIndex(c, id);
+    const from = getPinnedIndex(c.nodes, id);
     if (from === to) return [];
     writePin(c, id, to);
     markDirty(c, id);
@@ -86,7 +86,7 @@ export function clearChildPins(
 ): StoreEvents['node.pinnedChanged'][] {
   const cleared: StoreEvents['node.pinnedChanged'][] = [];
   for (const id of childOrder) {
-    const from = getPinnedIndex(c, id);
+    const from = getPinnedIndex(c.nodes, id);
     if (from === null) continue;
     writePin(c, id, null);
     cleared.push({ id, from, to: null });

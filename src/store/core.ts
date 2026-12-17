@@ -39,6 +39,10 @@ export interface StoreCore {
   delivery: DeliverySession | null;
   /** The policy being asked now, which may not change anything. */
   question: PolicyQuestion | null;
+  /** A trial is running: its writes are taken back, so nothing outside the store hears of them. */
+  trial: boolean;
+  /** Counts writes to truth, so a cache of what truth implies can tell it is stale. */
+  version: number;
   readonly changes: ChangeChannel;
   emitter: StoreEmitter;
   /** Makes a raw `send` to a registered node's machine a mutation like any other. */

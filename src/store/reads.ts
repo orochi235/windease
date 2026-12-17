@@ -1,5 +1,7 @@
 import type { Node, NodeId } from '../node.js';
-import type { StoreCore } from './core.js';
+
+/** Where a read finds a record: the store's map, or a trial's records laid over it. */
+export type NodeLookup = Pick<ReadonlyMap<NodeId, Node>, 'get'>;
 
 /** What `Store.getContainerView` returns: a container's settings, defaults filled in. */
 export interface ContainerView {
@@ -10,7 +12,7 @@ export interface ContainerView {
   autoPrune: boolean;
 }
 
-export function getChildren(nodes: ReadonlyMap<NodeId, Node>, parentId: NodeId): readonly Node[] {
+export function getChildren(nodes: NodeLookup, parentId: NodeId): readonly Node[] {
   const parent = nodes.get(parentId);
   if (!parent?.container) return [];
   const out: Node[] = [];
@@ -21,13 +23,13 @@ export function getChildren(nodes: ReadonlyMap<NodeId, Node>, parentId: NodeId):
   return out;
 }
 
-export function getParent(nodes: ReadonlyMap<NodeId, Node>, id: NodeId): Node | undefined {
+export function getParent(nodes: NodeLookup, id: NodeId): Node | undefined {
   const node = nodes.get(id);
   if (!node?.membership) return undefined;
   return nodes.get(node.membership.parentId);
 }
 
-export function getAncestors(nodes: ReadonlyMap<NodeId, Node>, id: NodeId): readonly Node[] {
+export function getAncestors(nodes: NodeLookup, id: NodeId): readonly Node[] {
   const chain: Node[] = [];
   let current = nodes.get(id);
   while (current?.membership) {
@@ -44,7 +46,7 @@ export function getAncestors(nodes: ReadonlyMap<NodeId, Node>, id: NodeId): read
 /** A nested rehome can target a pane whose top-level branch will itself move
  * out of the enclosing removal. */
 export function rehomeKeepsTarget(
-  nodes: ReadonlyMap<NodeId, Node>,
+  nodes: NodeLookup,
   parent: NodeId,
   target: NodeId,
   rehome: NodeId | undefined,
@@ -57,10 +59,7 @@ export function rehomeKeepsTarget(
   return rehome !== undefined && branch !== undefined && !removed.has(branch.id);
 }
 
-export function getContainerView(
-  nodes: ReadonlyMap<NodeId, Node>,
-  id: NodeId,
-): ContainerView | null {
+export function getContainerView(nodes: NodeLookup, id: NodeId): ContainerView | null {
   const cap = nodes.get(id)?.container;
   if (!cap) return null;
   return {
@@ -72,7 +71,7 @@ export function getContainerView(
   };
 }
 
-export function getPinnedIndex(c: StoreCore, id: NodeId): number | null {
-  const raw = c.nodes.get(id)?.membership?.placement?.pinned;
+export function getPinnedIndex(nodes: NodeLookup, id: NodeId): number | null {
+  const raw = nodes.get(id)?.membership?.placement?.pinned;
   return typeof raw === 'number' ? raw : null;
 }

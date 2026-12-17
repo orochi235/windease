@@ -65,6 +65,11 @@ export class Journal {
     return this.#entries.length;
   }
 
+  /** The collection and key of each write kept, oldest first. */
+  *written(): Iterable<readonly [group: object, key: unknown]> {
+    for (const { group, key } of this.#entries) yield [group, key];
+  }
+
   mark(): number {
     const at = this.#entries.length;
     this.#mark = at;
@@ -176,6 +181,11 @@ export class NodeRanks {
     return this.#ranks.get(id);
   }
 
+  /** The rank the next id added will take: every id ranked since a read of this is at or past it. */
+  get next(): number {
+    return this.#next;
+  }
+
   /** Rank an id new to the map last, as the map itself orders it. */
   add(id: NodeId): void {
     if (!this.#ranks.has(id)) this.#ranks.set(id, this.#next++);
@@ -200,7 +210,13 @@ export class NodeRanks {
   }
 }
 
+/** Turns are left out: one advances every frame, and nothing that caches on the version reads them. */
+function bump(c: StoreCore): void {
+  c.version += 1;
+}
+
 export function writeNode(c: StoreCore, id: NodeId, node: Node): void {
+  bump(c);
   if (c.journal.keeping) noteNode(c, id);
   c.ranks.add(id);
   truthOf(c).nodes.set(id, node);
@@ -208,6 +224,7 @@ export function writeNode(c: StoreCore, id: NodeId, node: Node): void {
 
 export function removeNode(c: StoreCore, id: NodeId): void {
   if (!c.nodes.has(id)) return;
+  bump(c);
   if (c.journal.keeping) noteNode(c, id);
   c.ranks.delete(id);
   truthOf(c).nodes.delete(id);
@@ -229,6 +246,7 @@ function noteNode(c: StoreCore, id: NodeId): void {
 
 export function writeRoots(c: StoreCore, ids: readonly NodeId[]): void {
   const prior = c.rootIds;
+  bump(c);
   c.journal.note(c, 'rootIds', () => {
     truthOf(c).rootIds = prior;
   });
@@ -237,6 +255,7 @@ export function writeRoots(c: StoreCore, ids: readonly NodeId[]): void {
 
 export function writeFocusedId(c: StoreCore, id: NodeId | null): void {
   const prior = c.focusedId;
+  bump(c);
   c.journal.note(c, 'focusedId', () => {
     truthOf(c).focusedId = prior;
   });
@@ -285,6 +304,7 @@ export function writeSubscription(
 export function writePopulating(c: StoreCore, id: NodeId, on: boolean): void {
   const had = c.populating.has(id);
   if (had === on) return;
+  bump(c);
   const put = (present: boolean) => {
     if (present) truthOf(c).populating.add(id);
     else truthOf(c).populating.delete(id);
@@ -301,6 +321,7 @@ export function writeIdentity<K extends object, V extends object>(
   token: V,
 ): void {
   const prior = tokens.get(key);
+  bump(c);
   c.journal.note(tokens, key, () => {
     if (prior === undefined) tokens.delete(key);
     else tokens.set(key, prior);
@@ -313,13 +334,15 @@ export function clearPopulating(c: StoreCore): void {
   truthOf(c).populating.clear();
 }
 
-const MACHINES = {};
+/** The journal group machine states are noted under. */
+export const MACHINES = {};
 
 /** Keep the state a machine is in, ahead of a transition. */
 export function noteMachine<S extends string, E extends string>(
   c: StoreCore,
   machine: Machine<S, E>,
 ): void {
+  bump(c);
   c.journal.note(MACHINES, machine, captureMachineState(machine));
 }
 

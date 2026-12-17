@@ -1,0 +1,198 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createNode } from '../constructors.js';
+import { LockedError } from '../errors.js';
+import type { Node } from '../node.js';
+import { asNodeId, type NodeId } from '../node.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
+import { captureStoreState } from '../test-utils/store-state.js';
+import { watchStoreChanges } from './changes.js';
+import { coreOf } from './core.js';
+import { tapStoreEmissions } from './events.js';
+import { Store } from './store.js';
+import { runTrial, type TruthReader } from './trial.js';
+import { writeIdentity } from './write.js';
+
+const id = asNodeId;
+const [Z, G, A, B, Y, C, W] = ['z', 'g', 'a', 'b', 'y', 'c', 'w'].map(id) as [
+  NodeId,
+  NodeId,
+  NodeId,
+  NodeId,
+  NodeId,
+  NodeId,
+  NodeId,
+];
+
+/** z › [g › [a, b], y › [c]]: g unsplits when it is down to one child, and y prunes when empty. */
+function build(store = new Store()): Store {
+  const strip = (axis: 'x' | 'y') => ({ strategyId: 'strip', config: { axis } });
+  store.registerNode(createNode({ kind: 'zone', id: Z, container: strip('x') }));
+  store.registerNode(createNode({ kind: 'group', id: G, parentId: Z, container: strip('y') }));
+  store.registerNode(createNode({ kind: 'group', id: Y, parentId: Z, container: strip('y') }));
+  store.setAutoUnsplit(G, true);
+  store.setAutoPrune(Y, true);
+  for (const [panel, parent] of [
+    [A, G],
+    [B, G],
+    [C, Y],
+  ] as const) {
+    store.registerNode(createNode({ kind: 'panel', id: panel, parentId: parent, focus: true }));
+    store.showNode(panel);
+  }
+  store.focusNode(A);
+  store.flushNow();
+  return store;
+}
+
+const operations: Record<string, (store: Store) => void> = {
+  'a move that unsplits its group': (store) => store.moveNode(A, Z, 0),
+  'a stack that prunes the source': (store) => store.stackNodes(C, B, { id: W }),
+  'a split that prunes the source': (store) =>
+    store.splitInto(C, A, { id: W, axis: 'x', edge: 'start' }),
+};
+
+/** A record as a value, with each machine replaced by the state the reader says it is in. */
+function plain(node: Node, stateOf: (machine: { state: string }) => string): unknown {
+  const { lifecycle, focus, membership, ...rest } = node;
+  return {
+    ...rest,
+    lifecycle: stateOf(lifecycle),
+    focus: focus && stateOf(focus),
+    membership: membership && { ...membership, transit: stateOf(membership.transit) },
+  };
+}
+
+function readAll(reader: TruthReader): unknown {
+  return {
+    order: [...reader.nodes.keys()],
+    nodes: [...reader.nodes.values()].map((node) => plain(node, (m) => reader.stateOf(m))),
+    rootIds: reader.rootIds,
+    focusedId: reader.focusedId,
+  };
+}
+
+function committed(store: Store): unknown {
+  return {
+    order: [...store.nodesTruth.keys()],
+    nodes: [...store.nodesTruth.values()].map((node) => plain(node, (m) => m.state)),
+    rootIds: store.rootIdsTruth,
+    focusedId: store.focusedIdTruth,
+  };
+}
+
+describe('a trial', () => {
+  for (const [name, operate] of Object.entries(operations)) {
+    describe(name, () => {
+      it('leaves the store as it was', () => {
+        const store = build();
+        const before = captureStoreState(store);
+        const outcome = runTrial(store, () => operate(store));
+        expect(outcome.ok).toBe(true);
+        expect(captureStoreState(store)).toEqual(before);
+      });
+
+      it('leaves a throttled store’s published view and pending flushes as they were', () => {
+        const store = build(
+          new Store({
+            throttle: { notifyMs: 50, dwell: { lifecycle: 50 } },
+            clock: new FakeClock(),
+          }),
+        );
+        const before = captureStoreState(store);
+        runTrial(store, () => operate(store));
+        expect(captureStoreState(store)).toEqual(before);
+      });
+
+      it('reads as the store does once the operation commits', () => {
+        const store = build();
+        const { reader } = runTrial(store, () => operate(store));
+        const read = readAll(reader);
+        operate(store);
+        expect(read).toEqual(committed(store));
+      });
+
+      it('delivers no event and calls no change handler or subscriber', async () => {
+        const store = build();
+        const heard: string[] = [];
+        tapStoreEmissions(store.events, (name) => heard.push(name));
+        const handler = { changed: vi.fn(), settled: vi.fn(), undone: vi.fn() };
+        watchStoreChanges(store, handler);
+        const subscriber = vi.fn();
+        store.subscribe(subscriber);
+        runTrial(store, () => operate(store));
+        await Promise.resolve();
+        expect(heard).toEqual([]);
+        expect(handler.changed).not.toHaveBeenCalled();
+        expect(handler.settled).not.toHaveBeenCalled();
+        expect(handler.undone).not.toHaveBeenCalled();
+        expect(subscriber).not.toHaveBeenCalled();
+      });
+    });
+  }
+
+  it('names the records it wrote, removed ones included', () => {
+    const store = build();
+    const { touched } = runTrial(store, () => store.moveNode(A, Z, 0));
+    expect(touched).toEqual(new Set([A, B, G, Z]));
+    expect(runTrial(store, () => store.moveNode(A, Z, 0)).reader.getNode(G)).toBeUndefined();
+  });
+
+  it('reads a record written twice as the second write left it', () => {
+    const store = build();
+    const { reader } = runTrial(store, () => {
+      store.setMeta(A, { title: 'one' });
+      store.setMeta(A, { title: 'two' });
+    });
+    expect(reader.getNode(A)?.meta?.title).toBe('two');
+    expect(store.getNodeTruth(A)?.meta?.title).toBeUndefined();
+  });
+
+  it('reports a refused operation, with the store as it was', () => {
+    const store = build();
+    store.setLock(A, { move: true });
+    const before = captureStoreState(store);
+    const outcome = runTrial(store, () => store.moveNode(A, Z, 0));
+    expect(outcome.ok).toBe(false);
+    expect(!outcome.ok && outcome.refusal).toBeInstanceOf(LockedError);
+    expect(outcome.reader.getNode(A)).toBe(store.getNodeTruth(A));
+    expect(captureStoreState(store)).toEqual(before);
+  });
+
+  it('takes back what a module noted about a node, and queues no build window', async () => {
+    const store = build();
+    await Promise.resolve();
+    const c = coreOf(store);
+    const tokens = new WeakMap<object, object>();
+    const kept = {};
+    tokens.set(c, kept);
+    const queue = vi.spyOn(globalThis, 'queueMicrotask');
+    runTrial(store, () => {
+      writeIdentity(c, tokens, c, {});
+      store.registerNode(
+        createNode({ id: id('new'), container: { strategyId: 'strip', config: {} } }),
+      );
+    });
+    const queued = queue.mock.calls.length;
+    queue.mockRestore();
+    expect(tokens.get(c)).toBe(kept);
+    expect(c.populating.size).toBe(0);
+    expect(queued).toBe(0);
+  });
+
+  it('leaves the version as it was, which a commit moves on', () => {
+    const store = build();
+    const { version } = coreOf(store);
+    const outcome = runTrial(store, () => store.moveNode(A, Z, 0));
+    expect(outcome.version).toBe(version);
+    expect(coreOf(store).version).toBe(version);
+    store.moveNode(A, Z, 0);
+    expect(coreOf(store).version).toBeGreaterThan(version);
+  });
+
+  it('refuses to run inside an operation', () => {
+    const store = build();
+    expect(() => store.transact(() => runTrial(store, () => store.moveNode(A, Z, 0)))).toThrow(
+      /trial runs on its own/,
+    );
+  });
+});

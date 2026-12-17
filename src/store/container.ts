@@ -122,7 +122,8 @@ function writeContainerConfig(
 
 export function markPopulating(c: StoreCore, id: NodeId): void {
   // Earlier-queued microtasks can still register children before this build window clears.
-  if (c.populating.size === 0) queueMicrotask(() => clearPopulating(c));
+  // A trial's write is taken back before any microtask could run.
+  if (c.populating.size === 0 && !c.trial) queueMicrotask(() => clearPopulating(c));
   writePopulating(c, id, true);
 }
 

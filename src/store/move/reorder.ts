@@ -51,7 +51,7 @@ export function reorderInParent(
   if (arrival) assertPlacementPatch(c, id, arrival, opts);
   const previous = parent.container.childOrder;
   const targetIndex = clampIndex(at, previous.length - 1);
-  const pinned = getPinnedIndex(c, id) !== null;
+  const pinned = getPinnedIndex(c.nodes, id) !== null;
   const next =
     targetIndex === fromIndex && !opts?.pinOnReorder && !pinned
       ? previous

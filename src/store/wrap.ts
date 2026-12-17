@@ -139,7 +139,7 @@ function captureWrapSlot(c: StoreCore, targets: WrapTargets, originalOrder: read
     originalOrder,
     at: originalOrder.indexOf(targets.onto.id),
     placement,
-    pinned: getPinnedIndex(c, targets.onto.id),
+    pinned: getPinnedIndex(c.nodes, targets.onto.id),
   };
 }
 

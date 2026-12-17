@@ -260,9 +260,12 @@ export class StoreEmitter extends TypedEmitter<StoreEvents> {
   ): void {
     const [name, payload] = args;
     const c = this.#core;
-    if (c.changes.watched) c.changes.changed({ name, payload } as StoreChange);
-    // A turn emits a frame a tick, so one nobody would hear is worth skipping.
-    else if (!c.transaction && !inside && !this.#taps && !this.hears(name)) return;
+    if (c.changes.watched) {
+      if (!c.trial) c.changes.changed({ name, payload } as StoreChange);
+    } else if (!c.transaction && !inside && !this.#taps && !this.hears(name)) {
+      // A turn emits a frame a tick, so one nobody would hear is worth skipping.
+      return;
+    }
     const send = () => this.deliver<K>(...args);
     if (c.transaction || !inside) {
       afterCommit(c, name, send);

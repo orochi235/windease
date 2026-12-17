@@ -111,7 +111,7 @@ function raisedRank(c: StoreCore, order: readonly NodeId[], id: NodeId): number 
 /** `order` with `id` moved last, routed around other pins; null when a pin
  *  holds `id` or it is already as high as it can go. */
 function raisedOrder(c: StoreCore, order: readonly NodeId[], id: NodeId): NodeId[] | null {
-  if (getPinnedIndex(c, id) !== null) return null;
+  if (getPinnedIndex(c.nodes, id) !== null) return null;
   const next = placeRespectingPins(order, id, order.length - 1, c.pinnedIndexOf);
   return next.indexOf(id) === order.indexOf(id) ? null : next;
 }

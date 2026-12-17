@@ -159,7 +159,7 @@ export function clampPins(
   const { allowsPinning, childOrder } = container;
   const order =
     allowsPinning && preserveSlots
-      ? preservePinsAfterRemoval(childOrder, (id) => getPinnedIndex(c, id))
+      ? preservePinsAfterRemoval(childOrder, (id) => getPinnedIndex(c.nodes, id))
       : childOrder;
   const reordered = order.some((id, index) => id !== childOrder[index]);
   if (reordered) writeChildOrder(c, parentId, order);
@@ -167,7 +167,8 @@ export function clampPins(
     c,
     parentId,
     order.map((id, index) => {
-      const pinned = replacement?.id === id ? replacement.pinned : getPinnedIndex(c, id) !== null;
+      const pinned =
+        replacement?.id === id ? replacement.pinned : getPinnedIndex(c.nodes, id) !== null;
       return { id, to: allowsPinning && pinned ? index : null };
     }),
   );
