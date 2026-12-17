@@ -3,6 +3,7 @@
  "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
  "files": [
   "src/test-utils/record-events.ts",
+  "src/test-utils/store-state.ts",
   "src/trace.ts",
   "src/turn-dom.ts",
   "src/view-dom.ts",
@@ -347,6 +348,105 @@
    "costUsd": 0.3878981,
    "minutes": 1.94265,
    "at": "2026-12-15T23:53:18.035Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.5558025,
+   "minutes": 3.6299666666666663,
+   "at": "2026-12-16T20:25:22.827Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.45456740000000007,
+   "minutes": 2.7296833333333335,
+   "at": "2026-12-16T20:28:07.282Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.3521666,
+   "minutes": 1.5853666666666666,
+   "at": "2026-12-16T20:29:44.071Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.46417410000000003,
+   "minutes": 2.6778,
+   "at": "2026-12-16T20:32:25.394Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.559019,
+   "minutes": 3.1576166666666663,
+   "at": "2026-12-16T20:35:35.808Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.4415979,
+   "minutes": 2.4934166666666666,
+   "at": "2026-12-16T20:38:06.284Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.43015529999999996,
+   "minutes": 2.0458833333333333,
+   "at": "2026-12-16T20:40:09.929Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.415342,
+   "minutes": 2.09875,
+   "at": "2026-12-16T20:42:16.702Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.3696531,
+   "minutes": 1.5049166666666667,
+   "at": "2026-12-16T20:43:47.513Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
   }
@@ -1266,7 +1366,16 @@
     28,
     29,
     30,
-    31
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40
    ],
    "sources": {
     "codex": [
@@ -1293,13 +1402,23 @@
      28,
      29,
      30,
-     31
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40
     ]
    },
    "fix": [
     "src/workspace.ts",
     "src/workspace.test.ts",
-    "src/react/Workspace.test.tsx"
+    "src/react/Workspace.test.tsx",
+    "src/react/Workspace.tsx"
    ]
   },
   {
@@ -1997,23 +2116,27 @@
    "firstOccasion": 16,
    "sightings": [
     16,
-    21
+    21,
+    37
    ],
    "sources": {
     "codex": [
      16,
-     21
+     21,
+     37
     ]
    },
    "fix": [
-    "src/workspace.test.ts"
+    "src/workspace.test.ts",
+    "src/workspace.ts",
+    "src/react/AffordanceHandle.tsx"
    ]
   },
   {
    "id": "D68",
    "claim": "Nested 3D rotations drop the depth component before ancestor transforms can project it, so the mapped geometry is wrong",
    "where": "src/view-dom.ts:184 (linearTransform)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Put a layout box rotated about Y under a wrapper rotated about X with transform-style preserve-3d, as in a tilted card UI → a horizontal layout edge acquires a vertical screen component through its intermediate Z offset. The adapter composes only the 2D submatrices and treats the result as axis aligned, so published focus rectangles and projected drop-preview panes do not follow the drawn panes.",
    "size": "design",
    "cause": "projection to two dimensions before composing ancestor transforms",
@@ -2026,7 +2149,12 @@
     25,
     26,
     27,
-    31
+    31,
+    32,
+    33,
+    34,
+    38,
+    39
    ],
    "sources": {
     "codex": [
@@ -2036,9 +2164,18 @@
      25,
      26,
      27,
-     31
+     31,
+     32,
+     33,
+     34,
+     38,
+     39
     ]
-   }
+   },
+   "fix": [
+    "src/view-dom.ts",
+    "src/react/view-dom.test.ts"
+   ]
   },
   {
    "id": "D69",
@@ -2251,7 +2388,14 @@
     28,
     29,
     30,
-    31
+    31,
+    32,
+    33,
+    34,
+    37,
+    38,
+    39,
+    40
    ],
    "sources": {
     "codex": [
@@ -2264,7 +2408,14 @@
      28,
      29,
      30,
-     31
+     31,
+     32,
+     33,
+     34,
+     37,
+     38,
+     39,
+     40
     ]
    },
    "fix": [
@@ -2631,12 +2782,450 @@
      30
     ]
    }
+  },
+  {
+   "id": "D93",
+   "claim": "A zero-width pane loses its resize handle when neighboring frames supply clip rects",
+   "where": "src/workspace.ts:341 (workspaceAffordanceClip)",
+   "severity": "medium",
+   "scenario": "Give a left pane a zero minimum and constrain each pane's clip to its own frame. After dragging the left pane to zero width, its visible edge still meets its neighbor at the seam. The zero-width clip disables the gap bridge and the intersection removes the handle, so the user cannot drag the pane open or finish an armed hide after remeasurement. With the same boxes and no explicit clips, the handle remains usable.",
+   "size": "function",
+   "cause": "positionable zero-width edge treated as a fully clipped pane",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32,
+    35,
+    36,
+    38,
+    40
+   ],
+   "sources": {
+    "codex": [
+     32,
+     35,
+     36,
+     38,
+     40
+    ]
+   },
+   "fix": [
+    "src/workspace.test.ts"
+   ]
+  },
+  {
+   "id": "D94",
+   "claim": "The workspace layout keeps a destroyed root placed",
+   "where": "src/workspace.ts:520 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "Destroy a registered root through its lifecycle machine while its WorkspaceRoot stays mounted, as the store's lifecycle-departure tests do for roots. The node enters destroyed, but arrangement reports placed and the React wrapper keeps showing its contents. The destroyed root should stop occupying a shown slot.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "root presentation checks only the hidden lifecycle state",
+   "confidence": "sure",
+   "recurs": "D62",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "Reveal handles can extend past the pane they are drawn on",
+   "where": "src/workspace.ts:460 (revealAffordance)",
+   "severity": "low",
+   "scenario": "A visible 12px rail borders a hidden root, and the host sets seamSize to 20px for easier grabbing. The reveal band extends 8px beyond the rail, including when clips are omitted and the documented clip is the whole rail. The handle can cover adjacent content outside its visible anchor.",
+   "size": "function",
+   "cause": "reveal thickness is independent of anchor extent",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32,
+    33,
+    37
+   ],
+   "sources": {
+    "codex": [
+     32,
+     33,
+     37
+    ]
+   },
+   "fix": [
+    "src/workspace.ts"
+   ]
+  },
+  {
+   "id": "D96",
+   "claim": "Captured store state leaves out pending publications for unregistered IDs",
+   "where": "src/test-utils/store-state.ts:38 (captureStoreState)",
+   "severity": "low",
+   "scenario": "In a store with a throttle notify window, publish a node and unregister it before the next flush. The node is absent from nodesTruth while the publisher still has a pending deletion. The capture includes the stale published node but drops its getPending value, so a rollback assertion cannot detect a change to that publication episode.",
+   "fix": [
+    "src/throttle/publisher/Publisher.ts",
+    "src/test-utils/store-state.test.ts"
+   ],
+   "size": "function",
+   "cause": "pending entries enumerated from the truth node map",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32,
+    33,
+    35,
+    38
+   ],
+   "sources": {
+    "codex": [
+     32,
+     33,
+     35,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Fixed-position descendants can be measured as escaping a preserve-3d containing block",
+   "where": "src/view-dom.ts:44 (establishesPositionedBlock)",
+   "severity": "low",
+   "scenario": "A workspace root uses position: fixed inside a transformable frame with transform-style: preserve-3d and overflow: hidden. The frame establishes its containing block, but the predicate returns false when the listed properties are unset. Workspace measurement skips the frame's overflow clip and can leave a resize handle accessible where the pane is clipped.",
+   "size": "line",
+   "cause": "preserve-3d omitted from containing-block detection",
+   "confidence": "likely",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "A transform on an ordinary non-replaced inline element is treated as the containing block for fixed-position descendants",
+   "where": "src/view-dom.ts:44 (establishesPositionedBlock)",
+   "severity": "medium",
+   "scenario": "Wrap a fixed workspace root in a span styled with transform: scale(2), inside an overflow-hidden frame. The ordinary inline span ignores the transform for layout, so the viewport-fixed root can escape that overflow frame. Workspace's fixed-block search stops at the span and wrongly clips the root's seam to the frame.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/dnd/DragController.ts",
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "containing-block detection checks the declaration without checking whether it applies to the box",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    37,
+    39
+   ],
+   "sources": {
+    "codex": [
+     33,
+     37,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "A collapsed (zero-extent) layout box loses its ancestor transform scale",
+   "where": "src/view-dom.ts:121 (measuredScale)",
+   "severity": "medium",
+   "scenario": "Measure a zero-width, zero-height box under transform: scale(2). elementScale returns { x: 1, y: 1 } before reading the transform, although its contract uses the available transform gain on unmeasured axes. A binding converting pointer travel from that box sees 20 layout pixels for a 20-screen-pixel move instead of 10.",
+   "size": "function",
+   "cause": "early identity fallback skips transform composition",
+   "confidence": "sure",
+   "recurs": "D90",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    35,
+    40
+   ],
+   "sources": {
+    "codex": [
+     33,
+     35,
+     40
+    ]
+   },
+   "fix": [
+    "src/react/view-dom.test.ts"
+   ]
+  },
+  {
+   "id": "D100",
+   "claim": "Fitting to an SVG frame starts without its available dimensions",
+   "where": "src/view-dom.ts:382 (contentBoxSize)",
+   "severity": "low",
+   "scenario": "Call the exported observeFit on an SVG group whose graphics span a 300-by-200 box, with a 150-by-100 viewport. The group has a graphics bounding box but zero client dimensions and auto CSS width/height. The synchronous callback reports identity instead of a 2x fit until ResizeObserver delivers the SVG bounding box.",
+   "size": "function",
+   "cause": "initial fit relies on HTML client box or pixel CSS dimensions",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "Overlapping frame clip rects can erase a seam handle that crosses an exposed gap",
+   "where": "src/workspace.ts:344 (workspaceAffordanceClip)",
+   "severity": "medium",
+   "scenario": "Place the left root at x=0..100 and the right root at x=120..220, at the same height, with overflow frame clips of x=0..130 and x=120..220 respectively. Both facing edges are exposed. The seam is centered at x=110, but the clip intersection x=120..130 has positive width, so the gap bridge is skipped and the handle disappears.",
+   "size": "function",
+   "cause": "gap detection uses overlap of the frame clips instead of exposure of the root edges",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    37,
+    39
+   ],
+   "sources": {
+    "codex": [
+     33,
+     37,
+     39
+    ]
+   },
+   "fix": [
+    "src/workspace.ts",
+    "src/workspace.test.ts"
+   ]
+  },
+  {
+   "id": "D102",
+   "claim": "A dispatch guard can resize-lock a root, and the same seam drag still resizes that root",
+   "where": "src/workspace.ts:618 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "Start with an unlocked seam and pass a dispatch guard that enables lock.resize on one endpoint and returns true → setHints still writes the drag's size because lock and geometry were resolved before the guard ran. The public guard can synchronously change the store. The write must respect the live resize lock after that callback.",
+   "size": "function",
+   "cause": "live seam validation precedes caller callback",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    36,
+    37,
+    40
+   ],
+   "sources": {
+    "codex": [
+     34,
+     36,
+     37,
+     40
+    ]
+   },
+   "fix": [
+    "src/workspace.test.ts",
+    "src/workspace.ts"
+   ]
+  },
+  {
+   "id": "D103",
+   "claim": "Under a rotated frame, an SVG viewport's viewBox scale is applied twice when its rect is mapped",
+   "where": "src/view-dom.ts:484 (contentRectMapper)",
+   "severity": "low",
+   "scenario": "Map an inline SVG with a 100 by 100 CSS viewport and viewBox=\"0 0 50 50\" inside a rotated frame → mapElement combines the CSS border-box extent of 100 with getScreenCTM's gain of 2, which maps user units. It reports a 200 by 200 element in the frame even though the viewport covers 100 by 100. The size and transform must use the same coordinate space.",
+   "size": "function",
+   "cause": "SVG user-space transform applied to CSS box dimensions",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    38
+   ],
+   "sources": {
+    "codex": [
+     34,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "Capturing store state for rollback loses the order of pending turns",
+   "where": "src/test-utils/store-state.ts:31 (captureStoreState)",
+   "severity": "low",
+   "scenario": "Register A then B and schedule otherwise identical turns in B-then-A order or A-then-B order → captureStoreState gives the same turns value because it enumerates the node map. tick advances the turns in their own map order, which determines which node's listener can retarget the other before it is sampled. A rollback check using these captures would miss a change in turn order.",
+   "size": "line",
+   "cause": "turn entries captured in node order",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    36,
+    37
+   ],
+   "sources": {
+    "codex": [
+     34,
+     36,
+     37
+    ]
+   },
+   "fix": [
+    "src/test-utils/store-state.test.ts",
+    "src/test-utils/store-state.ts"
+   ]
+  },
+  {
+   "id": "D105",
+   "claim": "An offset SVG drop box maps its visible origin to a nonzero layout point",
+   "where": "src/view-dom.ts:277 (elementTransform)",
+   "severity": "low",
+   "scenario": "Register an SVG `<rect x=\"40\" y=\"30\" width=\"100\" height=\"60\">` as a target for tearing a tab into a floating container. With a 1:1 viewBox, a cursor ten pixels inside the visible box maps to (50, 40) through the native CTM. The target extent is 100×60 and the drop should use (10, 10) relative to that box, so the new pane lands offset from the cursor.",
+   "fix": [
+    "src/react/view-dom.test.ts",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "SVG user-space origin substituted for the measured box origin",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    36
+   ],
+   "sources": {
+    "codex": [
+     35,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "Two seams that share one flexible pane can both use up its free room before it is remeasured, so together they overcommit it",
+   "where": "src/workspace.ts:260 (workspaceSizing), src/workspace.ts:610 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "A three-column workspace has 200px fixed sidebars and a 400px flexible center with a 200px minimum. The left seam sizes the left sidebar and the right seam sizes the right one. Dispatch moves that grow each sidebar by 150px before the next measurement → each seam independently sees 200px available and writes 350px, leaving only 100px for the center. The second drag should see that the center has only 50px left to give.",
+   "fix": [
+    "src/workspace.test.ts"
+   ],
+   "size": "design",
+   "cause": "resize limits use measured pair totals without accounting for pending writes on other seams",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "Transforms on ancestors reached through a slot in a closed shadow root are skipped by the transform walk, so drop coordinates are converted wrongly",
+   "where": "src/view-dom.ts:18 (composedParent), src/view-dom.ts:242 (linearTransform)",
+   "severity": "low",
+   "scenario": "A web component projects a light-DOM drop target into a slot inside a 90-degree rotated wrapper in a closed shadow root. The target's bounding rectangle includes the rotation, but its assignedSlot getter returns null for a closed root. The transform walk jumps to the host, misses the rotation, and interprets screen x/y as layout x/y instead of undoing the quarter turn.",
+   "fix": [
+    "src/react/view-dom.test.ts"
+   ],
+   "size": "design",
+   "cause": "transform composition depends on traversing publicly visible slot ancestry",
+   "confidence": "likely",
+   "recurs": "D50",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Projective (perspective) transforms are treated as linear, so local pointer coordinates come out wrong",
+   "where": "src/view-dom.ts:234 (linearTransform)",
+   "severity": "low",
+   "scenario": "Put a DOM drop target on a card tilted with `transform: perspective(600px) rotateY(35deg)`. The DOM matrix has a perspective term, so CSS pixels at opposite card edges have different screen gains. The adapter discards that term and fits a single affine gain to the bounding box. A drop preview or intent using layoutContentPointIn receives the wrong local coordinates inside the card.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "design",
+   "cause": "projective matrix reduced to its affine terms",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "SVG pointer coordinates subtract the root's border twice, offsetting drop coordinates",
+   "where": "src/view-dom.ts:368 (layoutPointIn)",
+   "severity": "low",
+   "scenario": "Register a root SVG with a 5px CSS border as a DOM drop target. Its screen CTM already places SVG coordinate (0, 0) inside the border. Transforming that screen point back yields (0, 0), then clientInsets subtracts another 5px and sends a negative coordinate to the drop logic. With a viewBox scale, the subtraction also mixes CSS and SVG units.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "CSS border correction reused for SVG viewport coordinates",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "Fitting to a non-replaced inline element (a span) measures CSS width/height that the browser ignores for inline boxes, so the fit is computed from the wrong size",
+   "where": "src/view-dom.ts:382 (contentBoxSize)",
+   "severity": "low",
+   "scenario": "Call observeFit with a text span whose stylesheet sets width and height while leaving it display: inline → the span has client rects, so the initial report fits to those CSS dimensions even though the span has no observable content box of that size. ResizeObserver does not report non-replaced inline elements, leaving the initial false scale in place.",
+   "size": "line",
+   "cause": "initial content measurement ignores inline box rules",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1450,
- "reviewAt": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+ "reviewAt": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
  "fixMoves": [
   {
    "run": 14,
@@ -2727,6 +3316,13 @@
    "after": 26,
    "from": "62f218454f4f3daafb75707a28e60a237c77a63d",
    "to": "f4f419701f53c8fe01b274d120722ef573c38d93",
+   "changed": true
+  },
+  {
+   "run": 263,
+   "after": 31,
+   "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "to": "f5df5b4d619c477878ece4c741ddde6a18170365",
    "changed": true
   }
  ],
@@ -2856,6 +3452,15 @@
    "from": "b068cff074f5055012087758d8030dd1b4d96a07",
    "to": "b068cff074f5055012087758d8030dd1b4d96a07",
    "changed": false
+  },
+  {
+   "id": "D86",
+   "run": null,
+   "verdict": "fixed",
+   "after": 31,
+   "from": "f5df5b4d619c477878ece4c741ddde6a18170365",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
   }
  ],
  "drifts": [
@@ -2870,6 +3475,13 @@
    "from": "b068cff074f5055012087758d8030dd1b4d96a07",
    "to": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "kept": 0.979
+  },
+  {
+   "after": 31,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+   "kept": 0.972,
+   "gained": 1
   }
  ]
 }
