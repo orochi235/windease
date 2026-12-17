@@ -5,6 +5,7 @@ import { pointerDragSource } from '../../dnd/DragController.js';
 import { asNodeId, createNode, Store } from '../../index.js';
 import { Provider } from '../Provider.js';
 import { DragProvider, useDragController } from './DragProvider.js';
+import { useDropPreview } from './useDropPreview.js';
 import { useDropTarget } from './useDropTarget.js';
 
 afterEach(cleanup);
@@ -52,9 +53,16 @@ describe('DragProvider overlay', () => {
     return { store, source, parent };
   }
 
-  it('preserves a live drag when the provider’s creation defaults change', () => {
-    const { store, source } = dragScene();
+  it('refreshes a stationary split preview when creation defaults change', async () => {
+    const { store, source, parent } = dragScene();
+    const onto = asNodeId('onto');
+    store.registerNode(createNode({ id: onto, parentId: parent }));
+    store.showNode(onto);
     let controller!: ReturnType<typeof useDragController>;
+    function Preview() {
+      const preview = useDropPreview(parent, 'layout');
+      return <output data-testid="gap">{String(preview.drawSplit?.config?.gap ?? '')}</output>;
+    }
     const tree = (gap: number) => (
       <Provider store={store}>
         <DragProvider splitConfig={{ gap }} stackConfig={{ headerSize: gap }}>
@@ -63,18 +71,36 @@ describe('DragProvider overlay', () => {
               controller = value;
             }}
           />
+          <Preview />
+          <TgtBox nodeId={parent} />
         </DragProvider>
       </Provider>
     );
-    const { rerender } = render(tree(4));
+    const { rerender, getByTestId } = render(tree(4));
     const original = controller;
-    act(() => {
-      expect(controller.tryBegin(source)).toBe(true);
+    const target = getByTestId(parent);
+    const unregister = original.registerDropTarget(parent, target, {
+      splits: true,
+      getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'y', edge: 'start' }),
     });
-    rerender(tree(20));
-    expect(controller).toBe(original);
-    expect(controller.state()?.draggingId).toBe(source);
-    expect(controller.splitConfig).toEqual({ gap: 20 });
+    try {
+      act(() => {
+        expect(controller.tryBegin(source)).toBe(true);
+        controller.updateHoverByPoint(10, 10);
+      });
+      await waitFor(() => expect(getByTestId('gap').textContent).toBe('4'));
+      rerender(tree(20));
+      expect(controller).toBe(original);
+      expect(controller.state()?.draggingId).toBe(source);
+      expect(controller.splitConfig).toEqual({ gap: 20 });
+      await waitFor(() => expect(getByTestId('gap').textContent).toBe('20'));
+      act(() => controller.drop({ x: 10, y: 10 }));
+      const group = store.getNodeTruth(source)?.membership?.parentId;
+      expect(group).not.toBe(parent);
+      expect(group && store.getNodeTruth(group)?.container?.config).toMatchObject({ gap: 20 });
+    } finally {
+      unregister();
+    }
   });
 
   it('cancels a visible provider’s drag when Suspense hides it', () => {
