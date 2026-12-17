@@ -20,6 +20,7 @@ const world = (store: Store) => ({
   orderControlFor: () => undefined,
 });
 const admits = { admits: () => true };
+const inputs = { viewport, registry };
 
 function container(store: Store, id: NodeId, parentId?: NodeId): void {
   store.registerNode(
@@ -40,10 +41,10 @@ function pane(store: Store, id: NodeId, parentId: NodeId): void {
 /** Lay out `parentId` over the trial of `plan`, then after committing it. */
 async function previewAndCommit(store: Store, plan: DropPlan, parentId: NodeId) {
   const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
-  const preview = layoutOutcome(outcomeTree(store, trial.reader), parentId, viewport, registry);
+  const preview = layoutOutcome(outcomeTree(store, trial.reader), parentId, inputs);
   expect(applyDrop(world(store), plan, admits)).toBe(true);
   await Promise.resolve();
-  const after = layoutOutcome(publishedTree(store), parentId, viewport, registry);
+  const after = layoutOutcome(publishedTree(store), parentId, inputs);
   return { trial, preview, after };
 }
 
@@ -94,28 +95,35 @@ describe('layoutOutcome', () => {
 describe('previewPlacements', () => {
   function sideBySide() {
     const store = new Store();
-    const [z, o, a, p] = ['z', 'o', 'a', 'p'].map(asNodeId);
+    const [z, o, a, b, p] = ['z', 'o', 'a', 'b', 'p'].map(asNodeId);
     container(store, z);
     container(store, o);
     // `a` second, so the wrapper that replaces it is offset from `z`'s origin.
-    pane(store, asNodeId('b'), z);
+    pane(store, b, z);
     pane(store, a, z);
     pane(store, p, o);
-    return { store, z, a, p };
+    return { store, z, a, b, p };
   }
 
   /** Where the commit puts each of wrapper `w`'s placed children, in `z`'s coordinates. */
   function insideWrapper(store: Store, z: NodeId) {
     const w = asNodeId('w');
-    const outer = layoutOutcome(publishedTree(store), z, viewport, registry).placements.get(w)!;
-    const inner = layoutOutcome(publishedTree(store), w, outer, registry).placements;
+    const outer = layoutOutcome(publishedTree(store), z, inputs).placements.get(w)!;
+    const inner = layoutOutcome(publishedTree(store), w, { viewport: outer, registry }).placements;
     return new Map(
       [...inner].map(([id, r]) => [id, { x: outer.x + r.x, y: outer.y + r.y, w: r.w, h: r.h }]),
     );
   }
 
+  /** The untouched sibling `b` keeps the rect the commit gives it. */
+  function expectSibling(store: Store, z: NodeId, b: NodeId, preview: Map<NodeId, unknown>) {
+    const after = layoutOutcome(publishedTree(store), z, inputs).placements.get(b);
+    expect(after).toBeDefined();
+    expect(preview.get(b)).toEqual(after);
+  }
+
   it('places a split wrapper’s panes where the commit puts them', async () => {
-    const { store, z, a, p } = sideBySide();
+    const { store, z, a, b, p } = sideBySide();
     const plan = {
       kind: 'split',
       draggingId: p,
@@ -127,17 +135,18 @@ describe('previewPlacements', () => {
       config: { fill: true },
     } as const;
     const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
-    const preview = previewPlacements(store, trial, p, z, viewport, registry);
+    const preview = previewPlacements(store, trial, { ...inputs, sourceId: p, parentId: z });
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
     const inside = insideWrapper(store, z);
     expect([...inside.keys()].sort()).toEqual([a, p]);
     expect(preview.has(asNodeId('w'))).toBe(false);
     for (const [id, rect] of inside) expect(preview.get(id)).toMatchObject(rect);
+    expectSibling(store, z, b, preview);
   });
 
   it('places a new stack’s active tab in its body, below the header', async () => {
-    const { store, z, a, p } = sideBySide();
+    const { store, z, a, b, p } = sideBySide();
     const plan = {
       kind: 'stack',
       draggingId: p,
@@ -147,7 +156,7 @@ describe('previewPlacements', () => {
       config: { headerSize: 20 },
     } as const;
     const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
-    const preview = previewPlacements(store, trial, p, z, viewport, registry);
+    const preview = previewPlacements(store, trial, { ...inputs, sourceId: p, parentId: z });
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
     const [[active, rect], ...rest] = insideWrapper(store, z);
@@ -155,6 +164,7 @@ describe('previewPlacements', () => {
     expect(rect.y).toBe(20);
     expect(preview.get(active)).toMatchObject(rect);
     expect(preview.has(asNodeId('w'))).toBe(false);
+    expectSibling(store, z, b, preview);
   });
 
   function column() {
@@ -172,6 +182,8 @@ describe('previewPlacements', () => {
 
   it('gives a dissolving group the rect its survivor takes', async () => {
     const { store, z, o, g, p, s, t } = column();
+    // The survivor's own width replaces the group's share, so the drop moves `z`'s seam.
+    store.setHints(s, { preferredSize: { w: 100, h: 100 } });
     const plan = {
       kind: 'insert',
       draggingId: p,
@@ -180,10 +192,11 @@ describe('previewPlacements', () => {
       clearCell: false,
     } as const;
     const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
-    const preview = previewPlacements(store, trial, p, z, viewport, registry);
+    const preview = previewPlacements(store, trial, { ...inputs, sourceId: p, parentId: z });
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
-    const after = layoutOutcome(publishedTree(store), z, viewport, registry).placements;
+    const after = layoutOutcome(publishedTree(store), z, inputs).placements;
+    expect(after.get(s)?.w).toBe(100);
     expect([...preview]).toEqual([
       [g, after.get(s)],
       [t, after.get(t)],
@@ -200,10 +213,10 @@ describe('previewPlacements', () => {
       clearCell: false,
     } as const;
     const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
-    const preview = previewPlacements(store, trial, p, z, viewport, registry);
+    const preview = previewPlacements(store, trial, { ...inputs, sourceId: p, parentId: z });
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
-    const after = layoutOutcome(publishedTree(store), z, viewport, registry).placements;
+    const after = layoutOutcome(publishedTree(store), z, inputs).placements;
     expect(after.has(p)).toBe(true);
     expect(new Map(preview)).toEqual(
       new Map([

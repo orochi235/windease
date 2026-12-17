@@ -16,6 +16,7 @@ import type {
 } from '../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import { captureContainerStrategy } from '../store/container.js';
+import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import { toLayoutScroll } from '../view.js';
 import { affectsResizeLocked, applyPlacements, writePlacement } from './placement.js';
@@ -249,8 +250,7 @@ export function cellAt(
     ...(s.pointer ? { pointer: s.pointer } : {}),
     ...(sourceId !== undefined ? { sourceId } : {}),
     ...(incoming ? { insertItem: incoming } : {}),
-    state:
-      container.state === undefined ? strategy.initialState?.(items, options) : container.state,
+    state: strategyStateFor(container, strategy, items, options),
   });
 }
 

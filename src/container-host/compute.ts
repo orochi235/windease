@@ -9,6 +9,7 @@ import {
 import { publishedTree } from '../layout-tree.js';
 import type { Affordance, PlacedRect, StickyInset } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { strategyStateFor } from '../strategy-state.js';
 import { dockedWrapperHints } from '../tear.js';
 import { IDENTITY_VIEW } from '../view.js';
 import { collapseKey } from './inputs.js';
@@ -140,8 +141,7 @@ export function compute(s: HostState): ContainerLayout {
     s.drag ?? undefined,
     s.includeChild,
   );
-  const state =
-    container.state === undefined ? strategy.initialState?.(items, options) : container.state;
+  const state = strategyStateFor(container, strategy, items, options);
   if (
     preview &&
     !preview.split &&

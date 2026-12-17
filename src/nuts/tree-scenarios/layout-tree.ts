@@ -11,6 +11,7 @@ import { publishedTree } from '../../layout-tree.js';
 import type { LayoutResult, LayoutStrategy, Rect, Size } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
+import { strategyStateFor } from '../../strategy-state.js';
 
 /**
  * Every `strategyId` a preset may name. A wrapper's bare id wraps nothing, and
@@ -65,8 +66,7 @@ export function layoutTree(
     if (!strategy) throw new Error(`layoutTree: no strategy registered as ${container.strategyId}`);
     const { items, hidden } = projectContainerChildren(publishedTree(store), nodeId);
     const options = (container.config ?? {}) as Record<string, unknown>;
-    const state =
-      container.state === undefined ? strategy.initialState?.(items, options) : container.state;
+    const state = strategyStateFor(container, strategy, items, options);
     const result = strategy.layout({
       items,
       container: { w: box.w, h: box.h },
