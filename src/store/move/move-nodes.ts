@@ -1,3 +1,4 @@
+import { resolveLiveCollapse } from '../../collapse.js';
 import { CycleError, InvariantViolationError } from '../../errors.js';
 import { effectiveStack } from '../../focus/strategy-visibility.js';
 import type { NodeId } from '../../node.js';
@@ -220,15 +221,20 @@ export function moveNodes(
       const before = sourceOrders.get(p) ?? [];
       const stack = effectiveStack(c.store, parent);
       const active = stack
-        ? effectiveStackActive(stack.options, before, (id) => {
-            const child = c.nodes.get(id);
-            return (
-              visibleDepartures.has(id) ||
-              (child?.membership?.parentId === p &&
-                child.lifecycle.state === 'visible' &&
-                stack.includes(child))
-            );
-          })
+        ? effectiveStackActive(
+            stack.options,
+            before,
+            (id) => {
+              const child = c.nodes.get(id);
+              return (
+                visibleDepartures.has(id) ||
+                (child?.membership?.parentId === p &&
+                  child.lifecycle.state === 'visible' &&
+                  stack.includes(child))
+              );
+            },
+            (id) => resolveLiveCollapse({ store: c.store, id, parentId: p }) === null,
+          )
         : (configKey(parent.container.config, 'activeId') as NodeId | undefined);
       if (active !== undefined && moving.has(active)) {
         fallback(c, p, active, before, 'moved', visibleDepartures.has(active));

@@ -77,7 +77,7 @@ export function writePlacement(
 ): void {
   if (
     s.destroyed ||
-    s.store.isLocked(s.parentId, 'arrange') ||
+    (!opts?.force && s.store.isLocked(s.parentId, 'arrange')) ||
     s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId
   )
     return;

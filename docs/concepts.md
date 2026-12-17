@@ -778,6 +778,7 @@ node.lockChanged                 | node.pinnedChanged
 node.activityChanged
 node.cascadeDestroyed            | node.closeRequested
 container.configChanged          | container.allowsPinningChanged
+container.autoPruneChanged       | container.autoUnsplitChanged
 container.stateChanged           | container.strategyChanged
 container.added
 focus.successor

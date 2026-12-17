@@ -199,8 +199,11 @@ export function setActiveChild(
       { id, childId },
     );
   }
+  const stack = effectiveStack(c.store, node);
+  const child = c.nodes.get(childId);
+  if (stack && (!child || !stack.includesTab(child))) return;
   const selection = { activeId: childId };
-  const patch = effectiveStack(c.store, node)?.patch(selection) ?? selection;
+  const patch = stack?.patch(selection) ?? selection;
   c.store.updateContainerConfig(id, patch, { ...opts, force: true });
 }
 
@@ -304,8 +307,10 @@ export function setAutoUnsplit(
   if (!node.container) {
     throw new CapabilityMissingError(id, 'container', 'setAutoUnsplit');
   }
-  if ((node.container.autoUnsplit ?? false) === enabled) return;
+  const from = node.container.autoUnsplit ?? false;
+  if (from === enabled) return;
   replaceContainer(c, id, (cap) => ({ ...cap, autoUnsplit: enabled }));
+  c.store.events.emit('container.autoUnsplitChanged', { id, from, to: enabled });
 }
 
 export function setAutoPrune(
@@ -319,8 +324,10 @@ export function setAutoPrune(
   if (!node.container) {
     throw new CapabilityMissingError(id, 'container', 'setAutoPrune');
   }
-  if ((node.container.autoPrune ?? false) === enabled) return;
+  const from = node.container.autoPrune ?? false;
+  if (from === enabled) return;
   replaceContainer(c, id, (cap) => ({ ...cap, autoPrune: enabled }));
+  c.store.events.emit('container.autoPruneChanged', { id, from, to: enabled });
 }
 
 export function setAllowsPinning(
