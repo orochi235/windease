@@ -58,21 +58,43 @@ function container(store: Store) {
 const box = (c: HTMLElement) => c.querySelector<HTMLElement>(`[data-node-container="${Z}"]`)!;
 
 it('updates logical overflow margins on a responsive writing-direction change', () => {
-  const element = document.createElement('div');
+  const element = document.body.appendChild(document.createElement('div'));
+  let direction = 'ltr';
+  const read = window.getComputedStyle.bind(window);
+  const mocked = vi.spyOn(window, 'getComputedStyle').mockImplementation((target, pseudo) => {
+    const css = read(target, pseudo);
+    if (target === element)
+      Object.defineProperty(css, 'direction', { value: direction, configurable: true });
+    return css;
+  });
   const ref = { current: element };
   const layout = {
     overflow: { w: 0, h: 0, left: 60 },
     viewport: { w: 200, h: 100 },
     view: { x: 0, y: 0, scale: 1 },
   };
-  const { result, unmount } = renderHook(() =>
-    useOverflowExtent(layout, ref, undefined, { marginInlineStart: 12 }),
+  try {
+    const { result } = renderHook(() =>
+      useOverflowExtent(layout, ref, undefined, { marginInlineStart: 12 }),
+    );
+    expect(result.current?.marginLeft).toBeUndefined();
+    direction = 'rtl';
+    act(() => window.dispatchEvent(new Event('resize')));
+    expect(result.current?.marginLeft).toBe(60);
+  } finally {
+    mocked.mockRestore();
+    element.remove();
+  }
+});
+
+it('does not repeat compensation when a new ref object still binds the same scroller', () => {
+  const element = document.createElement('div');
+  const { rerender } = renderHook(() =>
+    useOverflowOrigin({ current: element }, { marginLeft: 60 }),
   );
-  expect(result.current?.marginLeft).toBeUndefined();
-  element.style.direction = 'rtl';
-  act(() => window.dispatchEvent(new Event('resize')));
-  expect(result.current?.marginLeft).toBe(60);
-  unmount();
+  expect(element.scrollLeft).toBe(60);
+  rerender();
+  expect(element.scrollLeft).toBe(60);
 });
 
 it('keeps an RTL origin still after content independently extends the scroll range', () => {

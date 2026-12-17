@@ -971,7 +971,6 @@ export function useOverflowOrigin(
         el.removeEventListener('scroll', note);
         el.removeEventListener('load', note, true);
         if (known.current?.el === el) known.current = null;
-        if (applied.current?.el === el) applied.current = null;
       };
     },
     [compensate],
@@ -980,6 +979,7 @@ export function useOverflowOrigin(
   useLayoutEffect(() => {
     const el = bindingElement(scrollRef);
     if (el) compensate(el);
+    else applied.current = null;
   });
 }
 
