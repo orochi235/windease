@@ -47,6 +47,9 @@ section below.
   option changes refresh strategies and reused previews.
 - Deferred notifications honor locks and transaction boundaries. Rolled-back
   turns preserve the next frame's delivery order.
+- Drag ghosts stay above menus and dialogs. Drag targets release unused
+  shadow-root listeners, and drops and suppressed clicks stay bound to the
+  layer and press that produced them.
 
 - Drag hit testing respects viewport clipping and hidden content. Edge scrolling
   stops when it cannot advance and releases listeners on detached shadow roots.
