@@ -8,6 +8,7 @@ import { Container } from '../Container.js';
 import { DragProvider } from '../dnd/DragProvider.js';
 import { Context, Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
+import { activeElementFor, visibleFocusWrapper } from './domFocusAdapter.js';
 import { FocusProvider, useFocusBinding } from './FocusProvider.js';
 import { placementScroll } from './placement-scroll.js';
 import { useFlowGeometry } from './useFlowGeometry.js';
@@ -253,6 +254,54 @@ function FlowGeometryFixture({ children }: { children?: ReactNode }) {
   useFlowGeometry(asNodeId('z'), element, true);
   return <div ref={element}>{children}</div>;
 }
+
+it('replaces the entry when a pane becomes inert and restores its flow geometry on unlock', async () => {
+  const store = makeStore();
+  let registry!: ReturnType<typeof useGeometryRegistry>;
+  function Capture() {
+    registry = useGeometryRegistry();
+    return null;
+  }
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <Capture />
+        <FlowGeometryFixture>
+          <div data-node="b" data-testid="flow-pane" />
+        </FlowGeometryFixture>
+      </GeometryProvider>
+    </Provider>,
+  );
+  await waitFor(() => expect(registry?.rects.has('b')).toBe(true));
+  const pane = getByTestId('flow-pane');
+  pane.setAttribute('inert', '');
+  await waitFor(() => expect(registry?.rects.has('b')).toBe(false));
+  pane.removeAttribute('inert');
+  await waitFor(() => expect(registry?.rects.has('b')).toBe(true));
+});
+
+it('keeps a surviving renderer’s sibling-reorder policy', () => {
+  const store = makeStore();
+  const zone = asNodeId('z');
+  let registry!: NonNullable<ReturnType<typeof useGeometryRegistry>>;
+  function Capture() {
+    registry = useGeometryRegistry()!;
+    return null;
+  }
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <Capture />
+      </GeometryProvider>
+    </Provider>,
+  );
+  const removeFirst = registry.registerSiblingReorder(zone, false);
+  const removeSecond = registry.registerSiblingReorder(zone, false);
+  removeSecond();
+  expect(registry.allowsSiblingReorder(zone)).toBe(false);
+  removeFirst();
+  expect(registry.allowsSiblingReorder(zone)).toBe(true);
+});
 
 it('observes a flow pane mounted later without changing Store membership', async () => {
   const store = makeStore();
@@ -507,6 +556,92 @@ describe('FocusProvider — the caret across a remount', () => {
 });
 
 describe('FocusProvider', () => {
+  it('skips wrappers that are unslotted or use display: contents', () => {
+    const scope = document.createElement('div');
+    scope.className = 'windease-focus-root';
+    const host = scope.appendChild(document.createElement('div'));
+    const light = host.appendChild(document.createElement('div'));
+    const contents = scope.appendChild(document.createElement('div'));
+    const available = scope.appendChild(document.createElement('div'));
+    for (const wrapper of [light, contents, available]) wrapper.dataset.node = 'a';
+    host.attachShadow({ mode: 'open' });
+    contents.style.display = 'contents';
+    expect(visibleFocusWrapper(scope, asNodeId('a'))).toBe(available);
+  });
+
+  it('reads the active light-DOM editor assigned to its shadow slot', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const shadow = host.attachShadow({ mode: 'open' });
+    const scope = shadow.appendChild(document.createElement('div'));
+    scope.appendChild(document.createElement('slot'));
+    const input = host.appendChild(document.createElement('input'));
+    try {
+      input.focus();
+      expect(document.activeElement).toBe(input);
+      expect(activeElementFor(scope)).toBe(input);
+    } finally {
+      host.remove();
+    }
+  });
+  it.each(['visibility', 'inert'])(
+    'restores the entry when an outer %s restriction is removed',
+    async (restriction) => {
+      const store = makeStore();
+      const host = document.createElement('div');
+      document.body.append(host);
+      if (restriction === 'inert') host.setAttribute('inert', '');
+      else host.style.visibility = 'hidden';
+      const { unmount } = render(tree(store), { container: host });
+      try {
+        expect(host.querySelector('[data-node][tabindex="0"]')).toBeNull();
+        if (restriction === 'inert') host.removeAttribute('inert');
+        else host.style.visibility = '';
+        await waitFor(() => expect(host.querySelector('[data-node][tabindex="0"]')).not.toBeNull());
+      } finally {
+        unmount();
+        host.remove();
+      }
+    },
+  );
+
+  it('gives a parent the entry stop when its placed children are concealed', async () => {
+    const store = makeStore();
+    const a = asNodeId('a');
+    store.ensureContainer(a, 'strip', {});
+    const inner = asNodeId('inner');
+    store.registerNode(createNode({ id: inner, parentId: a, focus: true }));
+    store.showNode(inner);
+    store.hideNode(asNodeId('b'));
+    const { container, getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <FocusProvider>
+              <Container
+                parentId={asNodeId('z')}
+                viewport={{ w: 200, h: 100 }}
+                chrome={() => (
+                  <details data-testid="drawer">
+                    <summary>Show pane</summary>
+                    <Container parentId={a} viewport={{ w: 200, h: 100 }} chrome={() => null} />
+                  </details>
+                )}
+              />
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const tabStop = () =>
+      container.querySelector('[data-node][tabindex="0"]')?.getAttribute('data-node');
+    await waitFor(() => expect(tabStop()).toBe('a'));
+    const details = getByTestId('drawer');
+    details.setAttribute('open', '');
+    await waitFor(() => expect(tabStop()).toBe('inner'));
+    details.style.contentVisibility = 'hidden';
+    await waitFor(() => expect(tabStop()).toBe('a'));
+  });
+
   it('presents store focus inside a pane portaled through nested open shadows', async () => {
     const store = makeStore();
     const host = document.createElement('div');
@@ -1069,6 +1204,24 @@ it('accounts for scrolling around a slotted absolute containing block', () => {
   document.body.append(shell);
   try {
     expect(placementScroll(pane, shell)).toEqual({ x: 37, y: 0 });
+  } finally {
+    shell.remove();
+  }
+});
+
+it('excludes scroll above a viewport-fixed placement frame', () => {
+  const shell = document.body.appendChild(document.createElement('div'));
+  const fixed = shell.appendChild(document.createElement('div'));
+  const pane = fixed.appendChild(document.createElement('div'));
+  fixed.style.position = 'fixed';
+  pane.style.position = 'absolute';
+  Object.defineProperty(pane, 'offsetParent', { value: fixed });
+  shell.scrollLeft = 35;
+  fixed.scrollTop = 12;
+  try {
+    expect(placementScroll(pane, shell)).toEqual({ x: 0, y: 12 });
+    shell.style.transform = 'translateX(10px)';
+    expect(placementScroll(pane, shell)).toEqual({ x: 35, y: 12 });
   } finally {
     shell.remove();
   }

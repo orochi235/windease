@@ -16,6 +16,7 @@ import { isFocusable } from '../../focus/successor.js';
 import {
   applyMove,
   bindAnnouncer,
+  type GeometrySource,
   type NavDirection,
   type NavIntent,
   type NodeId,
@@ -23,6 +24,7 @@ import {
   resolveMove,
   resolveNavigation,
 } from '../../index.js';
+import { composedParent } from '../../view-dom.js';
 import { DragContext } from '../dnd/DragProvider.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
@@ -34,10 +36,18 @@ import {
   focusOwner,
   focusWrapper,
   inFocusScope,
+  isVisibleFocusTarget,
   visibleFocusWrapper,
   WITHHELD_ROOT,
 } from './domFocusAdapter.js';
 import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
+
+function visibleGeometry(root: HTMLElement, geometry: GeometrySource): GeometrySource {
+  return {
+    ...geometry,
+    rectOf: (id) => (visibleFocusWrapper(root, id) ? geometry.rectOf(id) : null),
+  };
+}
 
 interface FocusBinding {
   /** True while the adapter is writing DOM focus from model focus; the
@@ -334,7 +344,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const root = rootRef.current;
     if (!root) return;
     const recompute = () => {
-      const visible = navigableLeaves(store, geometry);
+      const visible = navigableLeaves(store, visibleGeometry(root, geometry));
       const current = store.focusedId;
       const selected = current !== null ? visibleFocusWrapper(root, current) : null;
       const selectedRect = current === null ? null : geometry.rectOf(current);
@@ -346,7 +356,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
           geometry.isCollapsed?.(current) !== true &&
           (selectedRect === null || hasReachableRect(store, geometry, current))
           ? undefined
-          : (visible.find((id) => visibleFocusWrapper(root, id) !== null) ?? null),
+          : (visible[0] ?? null),
       );
     };
     recompute();
@@ -378,13 +388,29 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (!observer) return;
       observer.disconnect();
       const scoped = root.getRootNode();
+      const attributes = {
+        attributes: true,
+        attributeFilter: [
+          'data-node',
+          'data-workspace-state',
+          'class',
+          'style',
+          'hidden',
+          'inert',
+          'open',
+          'slot',
+          'name',
+        ],
+      };
       const options = {
+        ...attributes,
         subtree: true,
         childList: true,
-        attributes: true,
-        attributeFilter: ['data-node', 'data-workspace-state', 'class', 'style', 'hidden', 'inert'],
       };
       observer.observe(root, options);
+      for (let ancestor = composedParent(root); ancestor; ancestor = composedParent(ancestor)) {
+        observer.observe(ancestor, attributes);
+      }
       for (const scope of scopeCounts.current.keys()) {
         if (scope !== scoped) observer.observe(scope, options);
       }
@@ -407,10 +433,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       return;
     const from = store.focusedIdTruth;
     const wrapperId = target?.getAttribute('data-node');
-    const navigationGeometry = {
-      ...geometry,
-      rectOf: (id: NodeId) => (visibleFocusWrapper(el, id) ? geometry.rectOf(id) : null),
-    };
+    const navigationGeometry = visibleGeometry(el, geometry);
 
     const arrow: NavDirection | null =
       e.key === 'ArrowLeft'
@@ -451,10 +474,13 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       });
       if (!plan) return;
       if (plan.kind === 'reparent') {
-        const destination =
-          focusWrapper(el, plan.parentId) ??
-          findInFocusScope(el, `[data-workspace-root="${CSS.escape(plan.parentId)}"]`);
-        if (closestInComposedTree(destination, WITHHELD_ROOT)) return;
+        const workspaceRoot = `[data-workspace-root="${CSS.escape(plan.parentId)}"]`;
+        if (
+          !visibleFocusWrapper(el, plan.parentId) &&
+          !findInFocusScope(el, workspaceRoot, isVisibleFocusTarget) &&
+          (focusWrapper(el, plan.parentId) || findInFocusScope(el, workspaceRoot))
+        )
+          return;
       }
       e.preventDefault();
       applyMove(store, plan, acceptance);

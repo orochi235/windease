@@ -11,7 +11,7 @@ import {
   stripStrategy,
   type View,
 } from '../index.js';
-import { AffordanceLayer } from './affordances.js';
+import { AffordanceLayer, type AffordanceRenderArgs } from './affordances.js';
 import { Container } from './Container.js';
 import { DragProvider, useDragController } from './dnd/DragProvider.js';
 import { splitPreviewStyle } from './dnd/useDropPreview.js';
@@ -352,6 +352,48 @@ it('forwards a custom sticky seam drag with its write set and unscrolled coordin
     },
     written,
   );
+});
+
+it('uses the current scroll offset through a custom seam dispatch captured before scrolling', () => {
+  const store = new Store();
+  const dispatch = vi.fn();
+  let current!: AffordanceRenderArgs['dispatch'];
+  const tree = (x: number) => (
+    <AffordanceLayer
+      render={({ dispatch }) => {
+        current = dispatch;
+        return null;
+      }}
+      store={store}
+      dispatch={dispatch}
+      hitPad={0}
+      keyStep={10}
+      tabStop={false}
+      onActiveChange={() => {}}
+      affordances={[
+        {
+          id: 'resize-x-sticky',
+          kind: 'resize-x',
+          rect: { x: 98, y: 0, w: 4, h: 200, z: 2 },
+          sticky: { x: 98 },
+        },
+      ]}
+      scroll={{ x, y: 0 }}
+    />
+  );
+  const { rerender } = render(tree(10));
+  const held = current;
+  rerender(tree(75));
+  held({
+    affordanceId: 'resize-x-sticky',
+    kind: 'drag',
+    payload: { dx: 2, point: { x: 177, y: 20 } },
+  });
+  expect(dispatch).toHaveBeenCalledWith({
+    affordanceId: 'resize-x-sticky',
+    kind: 'drag',
+    payload: { dx: 2, point: { x: 102, y: 20 }, rawPoint: { x: 177, y: 20 } },
+  });
 });
 
 describe('<Container> sticky placements', () => {

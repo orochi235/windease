@@ -25,12 +25,13 @@ import {
 import { isTraceEnabled, trace } from '../trace.js';
 import {
   borderBoxSize,
+  clientInsets,
   composedParent,
   contentRectMapper,
   elementScale,
+  elementTransform,
   establishesPositionedBlock,
   layoutContentPointIn,
-  layoutOrigin,
 } from '../view-dom.js';
 import {
   canCommitWorkspaceBury,
@@ -161,19 +162,27 @@ function measureZoomFrame(
   }
   const containing = root.offsetParent;
   if (!containing) return undefined;
-  const scale = elementScale(wrapper);
-  const target = elementScale(containing);
-  const origin = layoutOrigin(wrapper.getBoundingClientRect(), scale);
-  const w = wrapper.clientWidth * scale.x;
-  const h = wrapper.clientHeight * scale.y;
-  const offset = layoutContentPointIn(
-    {
-      x: origin.x + wrapper.clientLeft * scale.x + (scale.x * target.x < 0 ? w : 0),
-      y: origin.y + wrapper.clientTop * scale.y + (scale.y * target.y < 0 ? h : 0),
-    },
-    containing,
+  const w = wrapper.clientWidth;
+  const h = wrapper.clientHeight;
+  if (containing === wrapper) return { id, x: wrapper.scrollLeft, y: wrapper.scrollTop, w, h };
+  const inset = clientInsets(wrapper);
+  const frame = elementTransform(wrapper);
+  const corners = [
+    { x: inset.x, y: inset.y },
+    { x: inset.x + w, y: inset.y },
+    { x: inset.x, y: inset.y + h },
+    { x: inset.x + w, y: inset.y + h },
+  ].map(({ x, y }) =>
+    layoutContentPointIn(
+      { x: frame.x + frame.a * x + frame.c * y, y: frame.y + frame.b * x + frame.d * y },
+      containing,
+    ),
   );
-  return { id, ...offset, w: Math.abs(w / target.x), h: Math.abs(h / target.y) };
+  const xs = corners.map((point) => point.x);
+  const ys = corners.map((point) => point.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { id, x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 
 /** Props for {@link Workspace}. */
@@ -414,10 +423,12 @@ export function Workspace({
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [els, setEls] = useState<ReadonlyMap<NodeId, HTMLElement>>(() => new Map());
   const [rects, setRects] = useState<ReadonlyMap<NodeId, MeasuredRoot>>(() => new Map());
-  const [dragging, setDragging] = useState(false);
+  const [draggingOwner, setDraggingOwner] = useState<number | null>(null);
+  const dragging = draggingOwner === owner.key;
   const [zoomHeight, setZoomHeight] = useState<number>();
   const [zoomFrame, setZoomFrame] = useState<ZoomFrame>();
-  const [armedId, setArmedId] = useState<NodeId | null>(null);
+  const [arm, setArm] = useState<{ owner: number; id: NodeId } | null>(null);
+  const armedId = arm?.owner === owner.key ? arm.id : null;
   const unzoomedSize = useRef<(Size & { contain: string | undefined }) | null>(null);
 
   const register = useCallback<Register>((id, el) => {
@@ -541,25 +552,28 @@ export function Workspace({
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
-    wrapper?.addEventListener('scroll', remeasure, true);
-    return () => wrapper?.removeEventListener('scroll', remeasure, true);
-  }, [remeasure]);
-
-  useEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(remeasure);
-    const wrapper = wrapperRef.current;
-    const frames = new Set<HTMLElement>(wrapper ? [wrapper] : []);
+    if (!wrapper) return;
+    const frames = new Set<Element>([wrapper]);
     for (const el of els.values()) {
-      ro.observe(el, { box: 'border-box' });
-      for (let frame = el.parentElement; frame && frame !== wrapper; frame = frame.parentElement) {
+      for (
+        let frame = composedParent(el);
+        frame && frame !== wrapper;
+        frame = composedParent(frame)
+      ) {
         frames.add(frame);
       }
     }
-    for (const frame of frames) ro.observe(frame);
+    for (const frame of frames) frame.addEventListener('scroll', remeasure);
+    const Observer = wrapper.ownerDocument.defaultView?.ResizeObserver;
+    const ro = Observer && new Observer(remeasure);
+    for (const el of els.values()) ro?.observe(el, { box: 'border-box' });
     const containing = zoomId === undefined ? undefined : els.get(zoomId)?.offsetParent;
-    if (containing && containing !== wrapperRef.current) ro.observe(containing);
-    return () => ro.disconnect();
+    if (containing) frames.add(containing);
+    for (const frame of frames) ro?.observe(frame);
+    return () => {
+      for (const frame of frames) frame.removeEventListener('scroll', remeasure);
+      ro?.disconnect();
+    };
   }, [els, remeasure, zoomId]);
 
   const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
@@ -570,7 +584,20 @@ export function Workspace({
     },
     [owner],
   );
-  const onActiveChange = useCallback((id: string | null) => setDragging(id !== null), []);
+  const onActiveChange = useCallback(
+    (id: string | null) => {
+      setDraggingOwner((held) => (id !== null ? owner.key : held === owner.key ? null : held));
+    },
+    [owner],
+  );
+  const onBuryArmChange = useCallback(
+    (id: NodeId | null) => {
+      setArm((held) =>
+        id !== null ? { owner: owner.key, id } : held?.owner === owner.key ? null : held,
+      );
+    },
+    [owner],
+  );
   const permitsBury = useCallback(
     (affordance: WorkspaceLayout['affordances'][number], victim: NodeId) =>
       canCommitWorkspaceBury(latest.current, affordance.id, victim),
@@ -620,7 +647,7 @@ export function Workspace({
               keyStep={affordanceKeyStep}
               tabStop
               onActiveChange={onActiveChange}
-              onBuryArmChange={setArmedId}
+              onBuryArmChange={onBuryArmChange}
               permitsBury={permitsBury}
               permitsReveal={permitsReveal}
               gestureIdentity={workspaceGestureIdentity}

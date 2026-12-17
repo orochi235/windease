@@ -218,6 +218,26 @@ test.describe('workspace: roots the host lays out', () => {
       .toEqual([0, 0, 800, 480]);
   });
 
+  test('zoom covers a workspace under a quarter-turn transform', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.addStyleTag({ content: '.ws-shell { transform: rotate(90deg); }' });
+    await page.getByTestId('ws-zoom').click();
+    const main = root(page, 'main');
+    await expect(main).toHaveAttribute('data-workspace-state', 'zoomed');
+    await expect
+      .poll(async () => {
+        const pane = await boxOf(main);
+        const workspace = await boxOf(shell(page));
+        return [
+          pane.x - workspace.x,
+          pane.y - workspace.y,
+          pane.w - workspace.w,
+          pane.h - workspace.h,
+        ].map(Math.round);
+      })
+      .toEqual([0, 0, 0, 0]);
+  });
+
   test('zoom fills the workspace through an offset positioned row and follows its resize', async ({
     page,
   }) => {

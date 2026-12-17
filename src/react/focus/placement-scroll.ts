@@ -1,27 +1,41 @@
-import { composedContains, composedParent, elementTransform } from '../../view-dom.js';
+import {
+  composedContains,
+  composedParent,
+  elementTransform,
+  establishesPositionedBlock,
+} from '../../view-dom.js';
 
 /** Scroll translations between a strategy's shell and the DOM slot it places. */
 export function placementScroll(slot: Element, shell: Element, layoutScroller?: Element | null) {
   const scroll = { x: 0, y: 0 };
-  let containingBlock: Element | null | undefined;
+  const view = slot.ownerDocument.defaultView;
+  const position = view?.getComputedStyle(slot).position;
+  const containingBlock =
+    'offsetParent' in slot && position === 'absolute' ? (slot as HTMLElement).offsetParent : null;
+  let seekingFixedBlock = position === 'fixed';
   for (let ancestor = composedParent(slot); ancestor; ancestor = composedParent(ancestor)) {
-    const { scrollLeft, scrollTop } = ancestor;
-    if (ancestor !== layoutScroller && (scrollLeft !== 0 || scrollTop !== 0)) {
-      if (containingBlock === undefined) {
-        const position = slot.ownerDocument.defaultView?.getComputedStyle(slot).position;
-        containingBlock =
-          'offsetParent' in slot && (position === 'absolute' || position === 'fixed')
-            ? (slot as HTMLElement).offsetParent
-            : null;
-        if (position === 'fixed' && containingBlock === null) return scroll;
-      }
-      // An out-of-flow slot skips scrollers below its containing block.
-      if (!containingBlock || composedContains(ancestor, containingBlock)) {
-        const { a, b, c, d } = elementTransform(ancestor);
-        scroll.x += a * scrollLeft + c * scrollTop;
-        scroll.y += b * scrollLeft + d * scrollTop;
-      }
+    const style = view?.getComputedStyle(ancestor);
+    if (
+      seekingFixedBlock &&
+      style?.display !== 'contents' &&
+      style &&
+      establishesPositionedBlock(style)
+    ) {
+      seekingFixedBlock = false;
     }
+    const { scrollLeft, scrollTop } = ancestor;
+    // Absolute and fixed boxes skip scrolling below their containing blocks.
+    if (
+      !seekingFixedBlock &&
+      ancestor !== layoutScroller &&
+      (scrollLeft !== 0 || scrollTop !== 0) &&
+      (!containingBlock || composedContains(ancestor, containingBlock))
+    ) {
+      const { a, b, c, d } = elementTransform(ancestor);
+      scroll.x += a * scrollLeft + c * scrollTop;
+      scroll.y += b * scrollLeft + d * scrollTop;
+    }
+    if (style?.position === 'fixed') seekingFixedBlock = true;
     if (ancestor === shell) break;
   }
   return scroll;
