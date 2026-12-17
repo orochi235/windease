@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { LockedError } from '../errors.js';
-import { APPLY_ATOMIC_PLACEMENT } from '../layout/placement-proposal.js';
+import { APPLY_ATOMIC_PLACEMENT, REQUIRES_UNLOCKED_MOVE } from '../layout/placement-proposal.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
@@ -51,7 +51,7 @@ it('leaves both panes untouched when a direct seam patch is locked', () => {
   expect(store.getPlacement(right)).toEqual({ size: { w: 100 } });
 });
 
-it('skips stale proposals before checking another parent’s resize locks', () => {
+it('rejects a paired resize when either proposal no longer belongs to the parent', () => {
   const { store, left, right, dispatch, seam } = fixture();
   const elsewhere = asNodeId('elsewhere');
   store.registerNode(
@@ -63,13 +63,29 @@ it('skips stale proposals before checking another parent’s resize locks', () =
   dispatch(seam);
 
   expect(store.getPlacement(left)).toEqual({ size: { w: 100 } });
-  expect(store.getPlacement(right)).toEqual({ size: { w: 80 } });
+  expect(store.getPlacement(right)).toEqual({ size: { w: 100 } });
+});
+
+it('respects the move lock on position-only proposals', () => {
+  const { store, left, dispatch } = fixture();
+  store.setLock(left, { move: true });
+
+  dispatch(() =>
+    Object.assign([{ id: left, patch: { x: 5, y: 10 } }], {
+      [REQUIRES_UNLOCKED_MOVE]: left,
+    }),
+  );
+
+  expect(store.getPlacement(left)).toEqual({ size: { w: 100 } });
 });
 
 it('keeps both validated seam writes when the first placement observer locks the second pane', () => {
   const { store, left, right, dispatch, seam } = fixture();
+  let observed: unknown;
   store.events.on('node.placementChanged', ({ id }) => {
-    if (id === left) store.setLock(right, { resize: true });
+    if (id !== left) return;
+    observed = store.getPlacement(right);
+    store.setLock(right, { resize: true });
   });
 
   dispatch(seam);
@@ -77,6 +93,7 @@ it('keeps both validated seam writes when the first placement observer locks the
   expect(store.getPlacement(left)).toEqual({ size: { w: 120 } });
   expect(store.getPlacement(right)).toEqual({ size: { w: 80 } });
   expect(store.isLocked(right, 'resize')).toBe(true);
+  expect(observed).toEqual({ size: { w: 80 } });
 });
 
 it('publishes one placement change per pane for proposals in the same dispatch', () => {

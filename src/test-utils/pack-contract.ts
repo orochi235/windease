@@ -101,13 +101,17 @@ export function describePackContract(
     const container = { w: 400, h: 300 };
     const boxes = assortedBoxes(40);
     // A candidate can mutate its inputs without changing another case's fixture.
-    const pack = (items: LayoutItem[], bin: Size, options?: Record<string, unknown>) =>
-      runPack(strategy, structuredClone(items), { ...bin }, options);
+    const pack = (items: LayoutItem[], bin: Size, options?: Record<string, unknown>) => {
+      const fixture = structuredClone(items);
+      const result = runPack(strategy, fixture, { ...bin }, options);
+      expect(fixture).toEqual(items);
+      return result;
+    };
 
     for (const gap of [0, 8]) {
       it(`keeps every pair of placements at least gap ${gap} apart`, () => {
         const { placements } = pack(boxes, container, { gap });
-        expect(placements.size).toBe(boxes.length);
+        expect([...placements.keys()]).toEqual(boxes.map(({ id }) => id));
         expect(crowded(placements, gap)).toEqual([]);
       });
 
@@ -204,6 +208,7 @@ export function describePackContract(
 
     it('emits every rect at z 0, with no affordances and no unplaced when all fit', () => {
       const result = pack(boxes, container);
+      expect(result.placements.size).toBe(boxes.length);
       expect([...result.placements.values()].every((r) => r.z === 0)).toBe(true);
       expect(result.affordances).toEqual([]);
       expect(result.unplaced).toBeUndefined();
@@ -223,6 +228,11 @@ export function describePackContract(
 
     const rearranging = rearranges ? describe : describe.skip;
     const boundedPacking = bounded ? describe : describe.skip;
+
+    it("lays out under 'scroll' as the default does", () => {
+      const defaultLayout = structuredClone(pack(boxes, container, { gap: 6 }));
+      expectSameLayout(pack(boxes, container, { gap: 6, overflowMode: 'scroll' }), defaultLayout);
+    });
 
     boundedPacking("overflowMode 'unplaced'", () => {
       const bin = { w: 400, h: 300 };
@@ -248,6 +258,7 @@ export function describePackContract(
         const result = pack(items, bin, bounded);
         const placed = [...result.placements.keys()];
         const unplaced = result.unplaced ?? [];
+        expect(result.placements.has(order[0]!)).toBe(true);
         expect([...placed, ...unplaced].sort()).toEqual([...order].sort());
         expect(placed).toEqual(order.filter((id) => result.placements.has(id)));
         expect(unplaced).toEqual(order.filter((id) => !result.placements.has(id)));
@@ -283,11 +294,6 @@ export function describePackContract(
           expect(result.unplaced).toEqual(['b']);
         },
       );
-
-      it("lays out under 'scroll' as the default does", () => {
-        const defaultLayout = structuredClone(pack(boxes, bin, { gap: 6 }));
-        expectSameLayout(pack(boxes, bin, { gap: 6, overflowMode: 'scroll' }), defaultLayout);
-      });
     });
 
     rearranging('rotate', () => {
@@ -332,6 +338,7 @@ export function describePackContract(
       it('fits an item wider than the container by turning or scaling it', () => {
         const items = [sized('a', 100, 50), sized('long', 500, 40)];
         const packed = pack(items, { w: 400, h: 1000 }, { rotate: true });
+        expect([...packed.placements.keys()]).toEqual(['a', 'long']);
         const rect = packed.placements.get('long')!;
         const rotation = packed.channels?.get('long')?.rotation;
         expect(within(rect.x + rect.w, 400)).toBe(true);
@@ -437,6 +444,13 @@ export function describePackContract(
         });
       });
     }
+
+    rearranging('max-side sorting', () => {
+      it('places a shorter box first when its width exceeds the tallest box', () => {
+        const items = [sized('tall', 42, 100), sized('wide', 140, 25)];
+        expectReadingOrder(pack(items, container, { sort: 'max-side' }), ['wide', 'tall']);
+      });
+    });
 
     rearranging('a sort list', () => {
       // Equal heights, widths out of order: only the second key tells them apart.

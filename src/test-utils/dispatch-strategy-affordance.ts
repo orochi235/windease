@@ -1,9 +1,10 @@
 import {
   APPLY_ATOMIC_PLACEMENT,
   type AtomicPlacementProposals,
+  REQUIRES_UNLOCKED_MOVE,
 } from '../layout/placement-proposal.js';
-import type { LayoutStrategy } from '../layout-types.js';
-import type { NodeId } from '../node.js';
+import type { LayoutStrategy, PlacementProposal } from '../layout-types.js';
+import type { Node, NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 
 /** Drive a strategy directly against fixture geometry, applying its proposed patches. */
@@ -14,15 +15,16 @@ export function dispatchStrategyAffordance<TState, TMeta>(
   const proposals: AtomicPlacementProposals = strategy.dispatchAffordance?.(context) ?? [];
   // Some layout tests use a minimal spy in place of a real Store.
   const store: Pick<Store, 'patchPlacement' | 'transact'> &
-    Partial<Pick<Store, 'assertPlacementPatch' | 'getNodeTruth'>> = context.store;
+    Partial<Pick<Store, 'assertPlacementPatch' | 'getNodeTruth' | 'isLocked'>> = context.store;
   const { parentId } = context;
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
-  const writes = [...patches].flatMap(([id, patch]) => {
+  const writes: (PlacementProposal & { lifecycle: Node['lifecycle'] | undefined })[] = [];
+  for (const [id, patch] of patches) {
     const node = store.getNodeTruth?.(id);
-    if (store.getNodeTruth && node?.membership?.parentId !== parentId) return [];
-    return [{ id, patch, lifecycle: node?.lifecycle }];
-  });
+    if (store.getNodeTruth && node?.membership?.parentId !== parentId) return;
+    writes.push({ id, patch, lifecycle: node?.lifecycle });
+  }
   const isCurrent = ({ id, lifecycle }: (typeof writes)[number]) => {
     const live = store.getNodeTruth?.(id);
     return (
@@ -31,11 +33,13 @@ export function dispatchStrategyAffordance<TState, TMeta>(
     );
   };
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
+  const moving = proposals[REQUIRES_UNLOCKED_MOVE];
   const commit = () => {
-    const current = writes.filter(isCurrent);
-    for (const { id, patch } of current) store.assertPlacementPatch?.(id, patch);
+    if (moving !== undefined && store.isLocked?.(moving, 'move')) return;
+    if (!writes.every(isCurrent)) return;
+    for (const { id, patch } of writes) store.assertPlacementPatch?.(id, patch);
     const write = () => {
-      for (const proposal of current) {
+      for (const proposal of writes) {
         if (!isCurrent(proposal)) continue;
         const { id, patch } = proposal;
         if (store.assertPlacementPatch) store.patchPlacement(id, patch, { force: true });
@@ -45,6 +49,7 @@ export function dispatchStrategyAffordance<TState, TMeta>(
     if (atomic) atomic(write);
     else write();
   };
-  if (atomic) store.transact(commit, context.event.affordanceId);
-  else commit();
+  if ((atomic || writes.length > 1) && store.transact) {
+    store.transact(commit, context.event.affordanceId);
+  } else commit();
 }

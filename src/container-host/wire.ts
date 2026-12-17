@@ -51,6 +51,7 @@ export function wire(s: HostState): void {
       registry: s.registry,
       viewport: () => s.viewport,
       natural: () => s.natural,
+      includeChild: s.includeChild,
       naturalChanged: (key) => {
         if (s.preview?.insertId === key || (s.preview && s.promotedPreviewChild === key))
           invalidate(s);
