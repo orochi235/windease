@@ -1,0 +1,2422 @@
+{
+ "area": "test-utils",
+ "commit": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
+ "files": [
+  "src/test-utils/capture-trace.ts",
+  "src/test-utils/dispatch-strategy-affordance.ts",
+  "src/test-utils/drop-outcome.ts",
+  "src/test-utils/fake-clock.ts",
+  "src/test-utils/pack-contract.ts",
+  "src/test-utils/record-events.ts",
+  "src/test-utils/store-state.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.3523235,
+   "minutes": 1.4045166666666669,
+   "at": "2026-12-17T20:16:45.940Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.4101774,
+   "minutes": 1.8288,
+   "at": "2026-12-17T20:18:36.846Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.3840139,
+   "minutes": 1.6380000000000001,
+   "at": "2026-12-17T20:20:15.673Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3656695,
+   "minutes": 1.5641166666666666,
+   "at": "2026-12-17T20:21:50.168Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3862294,
+   "minutes": 1.7005333333333332,
+   "at": "2026-12-17T20:23:34.950Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Stopping nested trace captures out of order leaks the outer capture",
+   "where": "src/test-utils/capture-trace.ts:45 (captureTrace)",
+   "severity": "medium",
+   "scenario": "Start a store capture, start a layout capture, stop the store capture, then stop the layout capture. The first stop removes the live layout capture and the second restores the stopped store capture and its categories. Both automatic finish callbacks are then no-ops, leaving a logger wrapper installed for the next test.",
+   "size": "design",
+   "cause": "each capture restores its own snapshot of global state",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D10",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Global regular expressions skip matching trace lines",
+   "where": "src/test-utils/capture-trace.ts:55 (captureTrace)",
+   "severity": "low",
+   "scenario": "Emit two lines ending in `removed` and call `matching(/removed$/g)`. The second test starts from the first line's ending index and misses the second line. A caller can also get a different answer on its next use of the same pattern because matching mutates its `lastIndex`.",
+   "size": "function",
+   "cause": "stateful regular expression reused across independent lines",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D11",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "A nested clock advance can move fake time backwards",
+   "where": "src/test-utils/fake-clock.ts:69 (advance)",
+   "severity": "low",
+   "scenario": "A timer due at 10 ms calls `advance(20)` to simulate elapsed work and observes time 30. The outer `advance(15)` then sets time back to 15. Timers scheduled after it returns can run at timestamps earlier than timestamps already observed.",
+   "size": "function",
+   "cause": "outer advance restores an obsolete target",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D12",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "The fake clock's runaway guard aborts timers that are making progress",
+   "where": "src/test-utils/fake-clock.ts:60 (advance)",
+   "severity": "low",
+   "scenario": "A fake-timer test models a 60 Hz periodic task over three simulated minutes with a callback that reschedules at each frame. The advance throws at the 10,001st frame despite each callback advancing the clock and the schedule ending within the requested window.",
+   "size": "function",
+   "cause": "total fire count substitutes for a nonprogress check",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D13",
+    "sightings": [
+     1,
+     3,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "The pack contract executes unsupported options during skipped suite collection",
+   "where": "src/test-utils/pack-contract.ts:185 (describePackContract)",
+   "severity": "medium",
+   "scenario": "Register a stream-order packer with `rearranges: false` that throws on unsupported rotation or sorting options. Vitest collects the skipped suites by invoking their factories, and those factories call `runPack` outside the individual tests. Collection fails although the option says those clauses are skipped.",
+   "size": "function",
+   "cause": "strategy execution in skipped suite factories",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D14",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "The default-order assertion accepts a packer that always sorts",
+   "where": "src/test-utils/pack-contract.ts:179 (describePackContract)",
+   "severity": "low",
+   "scenario": "A regression makes both omitted sort and explicit `sort: 'none'` sort boxes by height. The two results remain equal, and the named default-order test passes even though the given input order did not govern placement.",
+   "size": "function",
+   "cause": "two equivalent paths compared without an independent order expectation",
+   "confidence": "sure",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D15",
+    "sightings": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "The bounded-bin contract misses placements outside its top and left edges",
+   "where": "src/test-utils/pack-contract.ts:191 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer offsets its bounded placements by one pixel up or left, while retaining their sizes and relative gaps and reporting no overflow. For the assorted-box bin, the inside-container assertion passes because it checks only right and bottom edges.",
+   "size": "line",
+   "cause": "missing lower-bound assertions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D16",
+    "sightings": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "The square rotation assertion passes if the packer drops every square",
+   "where": "src/test-utils/pack-contract.ts:268 (describePackContract)",
+   "severity": "low",
+   "scenario": "A rotation regression sends every square to unplaced and returns an empty channels map. The square fixture passes because every value of that empty map satisfies the predicate. The test should check that each input square was placed with a zero rotation channel.",
+   "size": "function",
+   "cause": "universal assertion on an unchecked result set",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D17",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "The exact-width row assertion passes after losing boxes",
+   "where": "src/test-utils/pack-contract.ts:121 (describePackContract)",
+   "severity": "medium",
+   "scenario": "A packer handles accumulated width drift by sending the last of six equal boxes to unplaced. The remaining five share row zero and report no overflow, so the test of keeping all six together still passes.",
+   "size": "line",
+   "cause": "row positions checked without checking placement completeness",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D18",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Tests running at the same time capture each other's trace lines",
+   "where": "src/test-utils/capture-trace.ts:25 (captureLog)",
+   "severity": "medium",
+   "scenario": "Two Vitest `test.concurrent` cases start captures and await work. If the first resumes while the second capture is active, its traces go into the second case's lines for shared categories, or are filtered out for different categories. Each test's assertions depend on scheduling.",
+   "fix": [
+    "src/test-utils/capture-trace.ts",
+    "src/trace.ts"
+   ],
+   "size": "design",
+   "cause": "process-wide capture stack has no test attribution",
+   "confidence": "sure",
+   "sightings": [
+    2,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4
+    ]
+   },
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D25",
+    "sightings": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     21,
+     22,
+     23,
+     25,
+     27,
+     28,
+     29
+    ]
+   },
+   "firstOccasion": 2
+  },
+  {
+   "id": "D11",
+   "claim": "If registering the cleanup is rejected, trace capture stays installed",
+   "where": "src/test-utils/capture-trace.ts:62 (captureTrace)",
+   "severity": "low",
+   "scenario": "A suite calls the helper from `beforeAll` to capture suite setup. Vitest's `onTestFinished` requires a running test and throws. The helper has already replaced `console.log`, changed trace categories and pushed a capture. The suite has no returned handle or registered cleanup to restore those globals.",
+   "fix": [
+    "src/test-utils/capture-trace.ts"
+   ],
+   "size": "function",
+   "cause": "teardown registration follows global mutation",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D26",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "A nested advance of zero time gets past the fake clock's runaway guard",
+   "where": "src/test-utils/fake-clock.ts:47 (FakeClock.advance)",
+   "severity": "low",
+   "scenario": "A timer callback schedules itself with delay 0, then calls `advance(0)` to drain ready work. Nested advances are supported by the existing clock tests, but each invocation starts with a fresh fire counter. The callback recurses until the JavaScript stack overflows instead of reaching the clock's same-time runaway diagnostic.",
+   "fix": [
+    "src/test-utils/fake-clock.ts"
+   ],
+   "size": "function",
+   "cause": "reentrant calls reset the fire counter",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D27",
+    "sightings": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "The repeatability check can compare a mutable result against itself and pass vacuously",
+   "where": "src/test-utils/pack-contract.ts:131 (describePackContract)",
+   "severity": "low",
+   "scenario": "A strategy reuses one result object and its placements map on every call, clearing and refilling it with different coordinates on alternate calls. Both references see the second layout by the time the assertion runs. The ordinary, rotated and sorted repeatability checks all pass despite differing outputs.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "function",
+   "cause": "first result is not snapshotted before the second call",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D28",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "The rotation contract requires a rotation, although the packing API makes rotation optional",
+   "where": "src/test-utils/pack-contract.ts:278 (describePackContract)",
+   "severity": "low",
+   "scenario": "Run the contract against a packer that keeps boxes upright whenever they fit and turns them when the upright orientation cannot fit, such as the over-wide and bounded-height fixtures below this clause. It satisfies the documented optional rotation behavior, but the assorted fixture fits upright and the clause insists that at least one box turn.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "line",
+   "cause": "algorithm-specific turn count treated as a contract",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D29",
+    "sightings": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Trace capture can make a diagnostic trace call throw",
+   "where": "src/test-utils/capture-trace.ts:28 (captureLog)",
+   "severity": "low",
+   "scenario": "A test enables a category and traces structured data containing a BigInt, such as a bigint timestamp. Ordinary trace passes the payload to console.log, but capture throws during JSON serialization and aborts the code being tested. Capture should render the payload without changing control flow.",
+   "size": "function",
+   "cause": "unguarded JSON serialization of an unknown payload",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D31",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "The scaled wide-item contract test passes when the item is shrunk too far or its neighbors are dropped",
+   "where": "src/test-utils/pack-contract.ts:98 (describePackContract)",
+   "severity": "low",
+   "scenario": "A scaled packer reports a 200×16 rect for the 500×40 item in a width-400 container and drops both adjacent items. Every assertion in the wide-item case passes: the aspect is preserved, the rect fits, no width overflow is reported, and checking pairwise spacing on one rect is vacuous. The case should require the promised width and account for all three items.",
+   "size": "function",
+   "cause": "missing exact-width and item-coverage assertions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D32",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "During capture, ordinary console messages that start with a trace-like prefix are swallowed instead of passed through",
+   "where": "src/test-utils/capture-trace.ts:37 (captureLog)",
+   "severity": "low",
+   "scenario": "With captureTrace('store') active, application code logs a single string such as console.log('[windease:store] diagnostics ready'). The helper swallows the normal log and records a trace line ending in undefined. Ordinary logs should be forwarded and excluded from the trace assertions.",
+   "size": "line",
+   "cause": "prefix-only identification of trace calls",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D34",
+    "sightings": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "The default-order assertion passes when a packer swaps items after the first ones",
+   "where": "src/test-utils/pack-contract.ts:186 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer leaves the first item at the origin but swaps tall and mid when sort is omitted or set to none. The first assertion checks only short, and the second compares the same incorrect arrangement in both modes. The test claiming input-order layout should check the other two items' coordinates.",
+   "size": "function",
+   "cause": "order assertion observes only the first item",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D35",
+    "sightings": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "The rearrangement cases of the packing contract treat a resizing packer as fixed-size",
+   "where": "src/test-utils/pack-contract.ts:259 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer that preserves aspect while resizing and supports sorting and rotation registers with { scales: true, rearranges: true }. The base checks use aspect, but the rotation and sorting checks still demand the original dimensions, and the rotation case for an overwide item demands turning even when it can shrink to fit. The documented scales option should apply consistently to those checks.",
+   "size": "design",
+   "cause": "rearrangement clauses assume fixed-size packing",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D36",
+    "sightings": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Fixed-size packing checks reject fractional edge drift that packing permits",
+   "where": "src/test-utils/pack-contract.ts:28 (apart)",
+   "severity": "low",
+   "scenario": "The contract already exercises a row of six tiles sized 100/6 pixels. As its own comment notes, adding their widths produces 100.00000000000001, which the packer's tolerance accepts as a fit. A correct layout with the same kind of fractional edge in the width or separation fixtures would fail the strict width or gap checks. The helper should use the packing tolerance consistently.",
+   "size": "function",
+   "cause": "exact comparisons for geometry with a pixel tolerance",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D41",
+    "sightings": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Repeated-layout assertions miss changes in placement iteration order",
+   "where": "src/test-utils/pack-contract.ts:133 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer returns the same ID-to-rect pairs on both runs but rebuilds the placement map in a different insertion order on the second run. Vitest's Map equality compares entries by key, so all three repeated-layout checks pass even though callers enumerating placements see a different order and the packing contract requires input order.",
+   "size": "function",
+   "cause": "unordered Map equality for an order-sensitive result",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D42",
+    "sightings": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Stable-sort assertion uses the unchecked default layout as its oracle",
+   "where": "src/test-utils/pack-contract.ts:352 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer reverses the equal-size squares after leaving the first item in place in both default mode and each explicit sort. The equal-key case passes because both layouts are wrong the same way, and the separate default-order case checks only the first item. Expected positions for several tied IDs should be based on input order.",
+   "size": "function",
+   "cause": "differential comparison without an independent order check",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D43",
+    "sightings": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "An ordered packer cannot opt into the bounded-placement contract independently",
+   "where": "src/test-utils/pack-contract.ts:190 (describePackContract)",
+   "severity": "low",
+   "scenario": "justifiedStrategy supports overflowMode unplaced and keeps stream order. Its existing call supplies rearranges false, which skips even the bounded clauses that apply to ordered packers, such as staying inside the bin and preserving the placed/unplaced partition. Setting rearranges true runs unrelated rotation, sorting and skip-ahead requirements that justified intentionally does not meet.",
+   "fix": [
+    "src/layout/justified.test.ts"
+   ],
+   "size": "design",
+   "cause": "independent packing capabilities share one test switch",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D44",
+    "sightings": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "The sort-order assertion in the packing contract only checks the first item, so a packer that sorts the rest wrongly still passes",
+   "where": "src/test-utils/pack-contract.ts:345 (describePackContract)",
+   "severity": "low",
+   "scenario": "A shelf sorter puts the maximum-height item first and then packs everything else in its original order. The height contract still passes because it checks the first origin, pair spacing, sizes, result key order and determinism. A caller using height sort gets rows packed in the wrong order after the first item.",
+   "size": "function",
+   "cause": "only the first spatial position is checked against the requested sort",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D45",
+    "sightings": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Packing-contract comparisons across equivalent options miss changes in output order",
+   "where": "src/test-utils/pack-contract.ts:247 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer returns the same rectangles in a tall bounded bin and in scroll mode, but emits the bounded placements in geometric order when everything fits. The bounded comparison uses Map equality, which ignores insertion order. The separate bounded ordering test uses a short bin with unplaced items, so a regression restricted to the all-placed fast path passes these checks despite changing iteration order.",
+   "size": "line",
+   "cause": "layout equality omits Map key order",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D52",
+    "sightings": [
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Stopping the last trace capture discards a previously installed sink",
+   "where": "src/test-utils/capture-trace.ts:51 (refreshCapture)",
+   "severity": "low",
+   "scenario": "A trace integration test installs a sink with `setTraceSink` and uses `captureTrace` for one portion of the test. Once that capture stops, tracing resumes with the saved categories but sends output to the console instead of the original sink. Stopping the capture should restore both parts of the previous configuration.",
+   "fix": [
+    "src/trace.ts"
+   ],
+   "size": "function",
+   "cause": "configuration snapshot saves categories only",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D56",
+    "sightings": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "The packing contract's boundary assertions use the same comparison as the code under test, so they cannot catch errors in it",
+   "where": "src/test-utils/pack-contract.ts:31 (apart)",
+   "severity": "low",
+   "scenario": "A regression to the shared `fitsWithin` comparison allows a one-pixel shortfall. Packers that use it to admit boxes past the right or bottom edge then pass that same helper in the contract's containment checks. The assertions should enforce the edge and gap tolerances independently so a faulty comparison fails the suite.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "function",
+   "cause": "contract oracle uses the production fit predicate",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D57",
+    "sightings": [
+     10,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Rotation contract accepts a box reported as both placed and unplaced",
+   "where": "src/test-utils/pack-contract.ts:283 (describePackContract)",
+   "severity": "low",
+   "scenario": "A rotation pass that retries a box upright and succeeds leaves its earlier rejection in `unplaced`. The rotated assorted-box result can contain all expected rectangles, valid channels, and the extra rejected ID while passing the rotation group. A successful placement must be absent from `unplaced`.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "line",
+   "cause": "rotation assertions omit the placed/unplaced partition",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D58",
+    "sightings": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "The fake clock reports an already queued batch as a runaway loop",
+   "where": "src/test-utils/fake-clock.ts:78 (advance)",
+   "severity": "low",
+   "scenario": "Schedule 10,001 independent callbacks for the same tick and advance to that tick. Every callback is already pending before advance starts and none schedules another callback. The clock throws with one timer still pending even though the whole finite batch is due and the API promises to fire it. The runaway guard should distinguish a batch already queued from callbacks continually queuing more work at the same time.",
+   "fix": [
+    "src/test-utils/fake-clock.ts"
+   ],
+   "size": "function",
+   "cause": "the guard counts all same-time callbacks as possible rearming",
+   "confidence": "sure",
+   "recurs": "D13",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D59",
+    "sightings": [
+     10,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "The packing contract permits a sort to mutate the caller's item order",
+   "where": "src/test-utils/pack-contract.ts:373 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer snapshots the input order for its result and then sorts the passed array in place. The sort cases can see all the correct placements in the original output order, and repeated calls can return equivalent layouts once the array is sorted. The helper never verifies that the caller's items retain their order, even though strategy layout is pure.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "function",
+   "cause": "sort cases check results without checking input preservation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D60",
+    "sightings": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Changing the trace configuration while a capture is active changes which lines that capture collects",
+   "where": "src/test-utils/capture-trace.ts:49 (refreshCapture)",
+   "severity": "low",
+   "scenario": "A test calls `captureTrace('store')` and then exercises code that calls `configureTrace('layout')`, the documented runtime configuration API. Subsequent store lines disappear and layout lines enter the store capture until it stops. The capture's requested filter should remain in effect for its lifetime.",
+   "fix": [
+    "src/trace.ts"
+   ],
+   "size": "design",
+   "cause": "capture uses the mutable application trace filter",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D62",
+    "sightings": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "The height-independence check can pass without testing anything: if the packer reuses its placement map, the check ends up comparing a layout with itself",
+   "where": "src/test-utils/pack-contract.ts:188 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer reuses a scratch Map for placements and accidentally uses container.h to choose rows in scroll mode. The tall layout produces valid placements, then the short layout replaces the entries of the same Map. The tall overflow check has already run, and the placement equality assertion now compares the short map to itself. The test can pass despite the height changing every row.",
+   "size": "line",
+   "cause": "expected placements retained by reference across calls",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D63",
+    "sightings": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "The sort-list contract accepts a wrong order for every box after the first",
+   "where": "src/test-utils/pack-contract.ts:433 (describePackContract)",
+   "severity": "low",
+   "scenario": "Given the fixture's three equal-height boxes, a strategy puts wide first and leaves narrow before mid. Its sort-list assertion passes even though width descending requires wide, mid, narrow. Checking the position of the winner alone misses partial application of the secondary key.",
+   "size": "line",
+   "cause": "the assertion checks only the first item in the tie",
+   "confidence": "sure",
+   "recurs": "D45",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D65",
+    "sightings": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "The rotation contract accepts placements that cross the bin's left edge",
+   "where": "src/test-utils/pack-contract.ts:303 (describePackContract)",
+   "severity": "low",
+   "scenario": "With rotate enabled, a packer offsets the separate assorted-box layout to the left so some boxes have negative x. The offset preserves box dimensions, gaps and rotation channels. The test named for keeping every box inside the width passes because it checks only the right edge.",
+   "size": "line",
+   "cause": "the rotated width assertion omits the lower bound",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D66",
+    "sightings": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Direct affordance fixtures can leave a seam resize half applied",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:15 (dispatchStrategyAffordance)",
+   "severity": "low",
+   "scenario": "Drive a two-pane strip seam directly using fixture geometry and a store whose second pane has a resize lock. The helper patches the first pane before the second patch throws, leaving a partial resize. The host prevalidates the batch before writing either pane.",
+   "size": "function",
+   "cause": "placement validation interleaved with writes",
+   "confidence": "sure",
+   "fix": [
+    "src/test-utils/dispatch-strategy-affordance.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D68",
+    "sightings": [
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Sort-list equivalence checks pass when the result maps come back in a different order",
+   "where": "src/test-utils/pack-contract.ts:453 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer handles scalar 'height' using its normal input-ordered result map, but builds the map in descending-height order when given ['height']. If each key still has the same rect, Map equality passes and the suite accepts a result order that violates the packer contract. The same suite's expectSameLayout helper compares key order explicitly.",
+   "size": "line",
+   "cause": "order-insensitive Map equality",
+   "confidence": "sure",
+   "recurs": "D52",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D73",
+    "sightings": [
+     14,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A finite batch queued by one timer trips the same-time runaway guard",
+   "where": "src/test-utils/fake-clock.ts:81 (FakeClock.advance)",
+   "severity": "low",
+   "scenario": "Take the existing 10,001 independent same-deadline timers case in fake-clock.test.ts and queue that batch from a single timer at t=10 with delay zero, as a deferred fan-out. advance(10) fires only the first 10,000 independent callbacks, then throws and leaves the last pending, even though none of those callbacks schedules more work.",
+   "size": "design",
+   "cause": "same-time budget counts independent callbacks as recursive work",
+   "confidence": "sure",
+   "recurs": "D59",
+   "sightings": [
+    1,
+    2,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     5
+    ]
+   },
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D74",
+    "sightings": [
+     14,
+     15,
+     18,
+     23,
+     24,
+     25,
+     27
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D38",
+   "claim": "The sort-list equivalence check can pass vacuously when the packer returns shared mutable layout results",
+   "where": "src/test-utils/pack-contract.ts:451 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer reuses one result and updates its placements in place. Its handling of ['height'] differs from 'height', but the test's saved height result is the same object rewritten by the next call → the equality assertion compares the latest result to itself and misses the regression. The expected result needs a snapshot and any promised placement order needs an explicit key comparison.",
+   "size": "function",
+   "cause": "multiple layout calls share an uncloned expected result",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D80",
+    "sightings": [
+     15,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "The bounded-placement contract lets stream packers skip ahead past items instead of placing them in order",
+   "where": "src/test-utils/pack-contract.ts:244 (describePackContract)",
+   "severity": "low",
+   "scenario": "A regression in the bounded justified packer skips an otherwise valid photo that does not fit the remaining height and places a later photo. The bounded assertions accept the original input order within each output list, so they accept a gap in the placed prefix. A stream packer's contract should detect that gap while still allowing sizeless items to be skipped.",
+   "size": "function",
+   "cause": "bounded assertions check partition and order but omit prefix membership for stream packers",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D86",
+    "sightings": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "The bounded contract checks coverage against the input list, which the packer may already have shortened, so dropped items go unnoticed",
+   "where": "src/test-utils/pack-contract.ts:246 (describePackContract)",
+   "severity": "low",
+   "scenario": "A bounded scaling packer saves the bare item for `unplaced`, then splices the over-capacity suffix out of the input array and omits its IDs from the result. The coverage assertion reads its expected IDs from the shortened array, so the result passes. Snapshot the IDs before invoking layout.",
+   "size": "line",
+   "cause": "expected IDs are derived after the call being checked",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D87",
+    "sightings": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "The sort case of the packing contract passes a packer that drops every box",
+   "where": "src/test-utils/pack-contract.ts:395 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer returns empty placements for a sorted list of sized items while still implementing the tested order for three- and four-item sorting fixtures and the mixed list containing an unsized item. The size loop and gap check for the ordinary 40-box sorted fixture pass on the empty map, and the determinism test also accepts it. This fixture should require every sized box to be placed before testing its size and spacing.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "line",
+   "cause": "shape checks over returned placements only",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D90",
+    "sightings": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "The packing contract requires rotation from packers that only support sorting",
+   "where": "src/test-utils/pack-contract.ts:288 (describePackContract)",
+   "severity": "low",
+   "scenario": "Pass a packer that supports sort and preserves dimensions, but does not implement rotate. With rearranges true the suite requires rotation channels and expects an oversized box to fit after turning. Setting rearranges false also skips its supported sort coverage. Sort and rotation capabilities need independent switches.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "design",
+   "cause": "shared capability flag for unrelated features",
+   "confidence": "sure",
+   "recurs": "D29",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D91",
+    "sightings": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A strategy that mutates the shared box fixtures can corrupt later packing-contract cases",
+   "where": "src/test-utils/pack-contract.ts:102 (describePackContract)",
+   "severity": "low",
+   "scenario": "A candidate packer sorts its input array in place for rotate or another packing option. Multiple cases pass the same boxes array, so a later case builds expected order or a comparison fixture using the previously mutated order. The original order is lost and results depend on which cases ran first. Each case should have its own inputs and check input order against a snapshot where it matters.",
+   "size": "function",
+   "cause": "mutable layout fixtures shared across test cases",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D94",
+    "sightings": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "The direct affordance helper can commit only one half of a paired resize",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:17 (dispatchStrategyAffordance)",
+   "severity": "medium",
+   "scenario": "Dispatch the paired size patches used by the helper's own seam test with both panes initially unlocked. A synchronous placementChanged listener locks the right pane after the left write. Both patches pass the initial checks, then the second patch throws and the left pane stays resized. ContainerHost freezes the authorized resize decisions before beginning its writes.",
+   "fix": [
+    "src/test-utils/dispatch-strategy-affordance.ts"
+   ],
+   "size": "function",
+   "cause": "each write rechecks locks after prevalidation",
+   "confidence": "sure",
+   "recurs": "D68",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D105",
+    "sightings": [
+     19,
+     21,
+     22,
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "The packing contract requires skip-ahead even from packers with rearranges disabled",
+   "where": "src/test-utils/pack-contract.ts:264 (describePackContract)",
+   "severity": "low",
+   "scenario": "Run the suite with bounded true, scales false and rearranges false for a fixed-size streaming packer that stops placing at the first box that cannot fit. The bounded oversized-box fixture starts with a 120 px tall box in a 100 px bin, then requires that the third box be placed anyway. This rejects the stream behavior that the option documents, and the earlier bounded ordering test itself expects a placed prefix.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "function",
+   "cause": "oversized-box fixture assumes a capability its option disables",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D106",
+    "sightings": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "A packer that throws can leave the shared container fixture corrupted for later contract cases",
+   "where": "src/test-utils/pack-contract.ts:104 (describePackContract)",
+   "severity": "low",
+   "scenario": "Run the contract against a custom layout that mutates the input container while trying to normalize geometry, then throws. The repeated pack calls clone items but share the container, so other cases in the same suite now read the damaged fixture and may fail independently of their own inputs. The harness should isolate the geometry as well as the items.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "line",
+   "cause": "only item fixtures are cloned",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D110",
+    "sightings": [
+     20,
+     21,
+     22,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Direct affordance test helper exposes intermediate placement patches that the host never publishes",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:17 (dispatchStrategyAffordance)",
+   "severity": "low",
+   "scenario": "A custom affordance returns a size patch and a separate position patch for the same pane in one dispatch. The test helper emits two placement changes, exposing the intermediate size with the old position to observers. ContainerHost merges proposals by pane and emits a single placement change. The fixture driver can therefore exercise observer behavior that the corresponding hosted gesture cannot produce.",
+   "fix": [
+    "src/test-utils/dispatch-strategy-affordance.ts"
+   ],
+   "size": "function",
+   "cause": "proposals are applied individually instead of being merged by node",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D113",
+    "sightings": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "The rotation contract accepts arbitrary rotation angles for upright boxes",
+   "where": "src/test-utils/pack-contract.ts:301 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer emits rotation 180 for ordinary upright nonsquare boxes while retaining 0 for squares and 90 for quarter turns. The shape assertion treats every value other than 90 as upright and the map-size assertion only counts channel entries. The suite accepts the malformed metadata even though the strategy contract permits 0 or 90.",
+   "size": "line",
+   "cause": "upright branch never checks the actual channel value",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D125",
+    "sightings": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "The no-rotation equivalence check can pass vacuously by comparing a reused, mutable layout result with itself",
+   "where": "src/test-utils/pack-contract.ts:373 (describePackContract)",
+   "severity": "low",
+   "scenario": "A candidate packer reuses its result object or placement map and produces different geometry for rotate:false and an omitted rotate option. The second call changes the first result before toEqual sees it, so the test passes despite an observable difference between the two calls. Other equivalence clauses in the same suite snapshot the first result.",
+   "size": "line",
+   "cause": "first result remains aliased across layout calls",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D126",
+    "sightings": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "The oversized-width fixture accepts an item that is reported as both placed and unplaced",
+   "where": "src/test-utils/pack-contract.ts:141 (describePackContract)",
+   "severity": "low",
+   "scenario": "A fixed-size packer places the two ordinary boxes and the wide box as requested and also lists the wide box in unplaced. The test checks the wide rect, overflow and gap and accepts the contradictory result. The bounded-mode partition assertion uses a separate bin and does not cover the scroll-mode width overflow case.",
+   "size": "line",
+   "cause": "overflow fixture omits the unplaced assertion",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D127",
+    "sightings": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "The direct affordance harness throws on a cascade hold for a window that was removed during a reorder",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:16 (dispatchStrategyAffordance)",
+   "severity": "medium",
+   "scenario": "Dispatch desktop raise/lower in a cascade where a move-locked window needs an x/y hold, and unregister that window from a synchronous node.reordered listener. Desktop's atomic callback has already committed setChildOrder when the harness calls assertPlacementPatch for the now absent window. It throws and skips any other holds, leaving the reorder committed. The hosted path skips writes to children that have departed.",
+   "size": "function",
+   "cause": "applying stale proposals after an observable reorder",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D128",
+    "sightings": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "The no-rotation equivalence check in the packing contract misses a change in placement order",
+   "where": "src/test-utils/pack-contract.ts:373 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer preserves input order with rotate omitted but builds its map in packing order only when rotate is explicitly false, with identical rectangles for all IDs. The assertion compares Maps using toEqual, which ignores their iteration order, so the false branch passes despite violating the packers' input-order result contract. The other equivalent-option checks use expectSameLayout to verify key order explicitly.",
+   "size": "line",
+   "cause": "unordered map equality for an ordered result",
+   "confidence": "sure",
+   "recurs": "D52",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D130",
+    "sightings": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "The fixture dispatcher throws on a stale proposal that the live host discards",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:23 (dispatchStrategyAffordance)",
+   "severity": "low",
+   "scenario": "A strategy proposes a resize for a pane that has already left the fixture parent and is now resize-locked in its new parent. The helper validates the patch and throws before it reaches its membership filter, while the live placement pipeline skips the foreign pane before checking resize permission and can still apply proposals for remaining children.",
+   "size": "line",
+   "cause": "validation precedes membership filtering",
+   "confidence": "sure",
+   "recurs": "D128",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D131",
+    "sightings": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "The packing contract can pass a sorter that rewrites the input items",
+   "where": "src/test-utils/pack-contract.ts:392 (describePackContract)",
+   "severity": "low",
+   "scenario": "Change a sorted packer to round each item's preferred width in place after building its result. The fixture checks only the IDs after the call, so it passes despite the strategy mutating its caller's sizing data. The other sorted cases supply fresh clones, preventing the mutation from showing up on a later call.",
+   "size": "line",
+   "cause": "input purity assertion compares IDs only",
+   "confidence": "sure",
+   "recurs": "D60",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D132",
+    "sightings": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Atomic fixture writes can resize a replacement pane that never supplied geometry",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:26 (dispatchStrategyAffordance)",
+   "severity": "low",
+   "scenario": "Extend the atomic reorder fixture in src/test-utils/dispatch-strategy-affordance.test.ts so its reorder listener unregisters the left pane and registers a new pane with the same ID under the same parent. The helper forces the old pane's size patch onto the new pane because the ID and parent still match. The live host checks lifecycle identity and leaves the replacement untouched.",
+   "size": "function",
+   "cause": "write guard checks parent identity without pane identity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D138",
+    "sightings": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "The affordance test driver lets store listeners see one half of a paired resize before the other half is applied",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:48 (dispatchStrategyAffordance)",
+   "severity": "medium",
+   "scenario": "Drive an ordinary paired strip seam in the fixture helper with a listener on the left pane's placement change. Strip returns two patches without an atomic hook, so the listener runs after the left patch and sees the old right size. A listener can also move the right pane out and make the helper skip its write. ContainerHost transacts multiple proposals and delivers the notification with both sizes committed.",
+   "size": "function",
+   "cause": "transaction selected only by the atomic hook",
+   "confidence": "sure",
+   "recurs": "D113",
+   "fix": [
+    "src/test-utils/dispatch-strategy-affordance.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D140",
+    "sightings": [
+     26,
+     27,
+     28,
+     29,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "The affordance test driver drops stale targets and still applies the remaining subset of the proposal, so only part of it is committed",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:23 (dispatchStrategyAffordance)",
+   "severity": "medium",
+   "scenario": "Use paired strip fixture geometry captured before one pane moves to another container. The strategy proposes both resize patches, but the helper silently drops the moved pane and changes the remaining pane's size. ContainerHost rejects the batch if either proposed pane is already outside the parent.",
+   "size": "function",
+   "cause": "stale membership filtered per proposal",
+   "confidence": "sure",
+   "recurs": "D105",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D141",
+    "sightings": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "The packing contract accepts a placement map in reversed order for ordinary scroll layouts",
+   "where": "src/test-utils/pack-contract.ts:205 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer computes correct rects but reverses its map entries on unsorted, unrotated, gap-zero scroll layouts that overflow vertically. The gap-zero contract tests check the number of rects, their dimensions, spacing and depth, while the iteration-order assertions cover other inputs such as the exact-fit row, sorting and bounded mode. This regression passes even though output must stay in input order.",
+   "size": "line",
+   "cause": "geometric order tested in place of iteration order",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D142",
+    "sightings": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "The rotated oversize case of the packing contract still passes when the packer drops an ordinary box",
+   "where": "src/test-utils/pack-contract.ts:334 (describePackContract)",
+   "severity": "low",
+   "scenario": "Run the shared contract on a packer that clears the placements accumulated so far only when it turns a too-wide item to fit. In the rotation fixture, `a` disappears when `long` turns, but the case passes because it examines only `long` and width overflow. The shared rotate coverage should require both boxes to remain placed.",
+   "size": "line",
+   "cause": "oversize rotation case checks only the turned item",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D148",
+    "sightings": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Turning off the bounded cases also skips the explicit scroll-mode contract",
+   "where": "src/test-utils/pack-contract.ts:287 (describePackContract)",
+   "severity": "low",
+   "scenario": "Register a scroll-only packer with the documented bounded:false option. It works for omitted overflowMode but returns an empty layout for explicit overflowMode:'scroll'. The contract skips the explicit scroll comparison along with tests that require bounded bins, so the broken scroll path can pass.",
+   "size": "line",
+   "cause": "scroll assertion nested in the unplaced-only suite",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D150",
+    "sightings": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "The packing contract's depth test still passes when the strategy drops every box",
+   "where": "src/test-utils/pack-contract.ts:205 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packing strategy returns an empty placements map, empty affordances, and no unplaced for the 40-box fixture → the test named \"emits every rect at z 0\" passes because every on the empty array is true. It should require a rect for each input before checking depth.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "line",
+   "cause": "vacuous every assertion",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D152",
+    "sightings": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "The bounded-mode packing contract still passes when the packer discards every box because one box lacks a size",
+   "where": "src/test-utils/pack-contract.ts:245 (describePackContract)",
+   "severity": "low",
+   "scenario": "A bounded packer encounters a bare item and returns every input id in unplaced without laying out the valid ones. The bounded fixture with a bare item accepts this result, even for the order-preserving justified packer, because the empty list passes the prefix check. The other bounded fixtures have no bare item, and the mixed-validity size test runs only in default mode. The fixture should require the valid leading box that fits the bin to be placed.",
+   "size": "line",
+   "cause": "bounded id accounting asserts no successful placement for mixed inputs",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D157",
+    "sightings": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "The packing contract hides a packer's mutations of its input items in default and rotate modes",
+   "where": "src/test-utils/pack-contract.ts:104 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer sorts the caller's items array in place under rotate or changes a preferred size after computing the result. The rotate tests compare geometry with the untouched original fixture, and the determinism test gives every call a fresh copy, so both pass if the computed result is correct. A real layout caller gets back a changed input array or hints. Only the explicit sort tests verify that the passed fixture survives the call.",
+   "size": "function",
+   "cause": "the copied inputs are discarded without checking the strategy left them intact",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D159",
+    "sightings": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "The affordance test driver drops the desktop move permission",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:32 (dispatchStrategyAffordance)",
+   "severity": "low",
+   "scenario": "Drive a desktop title-band drag with fixture geometry and an item whose Store node is now move-locked. Desktop's dispatch emits x/y proposals marked REQUIRES_UNLOCKED_MOVE. ContainerHost checks the marker at commit, but the test driver ignores it and applies the coordinates, so direct layout tests exercise a move that the same production affordance refuses.",
+   "size": "function",
+   "cause": "proposal move-permission metadata is ignored",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D163",
+    "sightings": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "The packing contract accepts max-side sorting that is actually implemented as height sorting",
+   "where": "src/test-utils/pack-contract.ts:411 (describePackContract)",
+   "severity": "low",
+   "scenario": "Regress the shared packQueue max-side key to height. Both orders pick box-9 (42 by 155) as the first item in assortedBoxes(40), and both order the proportional single-row fixture identically. The equal-key fixture uses identical squares and the sort-list tests never use max-side. Every max-side check still passes even though a 140-by-25 box should precede a 42-by-100 box under max-side.",
+   "size": "function",
+   "cause": "fixtures never distinguish max-side from height",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.tear-testkit",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D164",
+    "sightings": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Overlapping event lists record the same emission twice",
+   "where": "src/test-utils/record-events.ts:29 (recordEvents)",
+   "severity": "low",
+   "scenario": "A store test combines common store events with specific events via two spread arrays, both including node.transitioned. One showNode call is recorded twice for that name, so an assertion on the number of lifecycle transitions fails even though the store emitted once.",
+   "size": "line",
+   "cause": "one listener is registered per argument rather than per event name",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D19",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "RecordedEvent's event name does not narrow the type of the recorded payload",
+   "where": "src/test-utils/record-events.ts:5 (RecordedEvent)",
+   "severity": "low",
+   "scenario": "Record node.moved and transaction.begin, then iterate the combined log to assert the sequence. Checking that entry.name is node.moved still leaves entry.payload typed as the union, so accessing payload.id fails to typecheck and the test has to cast or use a different API. The pair can be represented as a discriminated union.",
+   "size": "design",
+   "cause": "independent unions for correlated name and payload",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D22",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "The event recorder can record nested emissions in reverse order",
+   "where": "src/test-utils/record-events.ts:28 (recordEvents)",
+   "severity": "low",
+   "scenario": "Register a node.registered listener that calls showNode, then record node.registered and node.transitioned and register a node. The earlier listener synchronously emits node.transitioned before the recorder receives node.registered → the log places the transition before registration, despite promising emission order.",
+   "fix": [
+    "src/events.ts"
+   ],
+   "size": "design",
+   "cause": "using ordinary listener delivery order to record emission order",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D25",
+    "sightings": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "If an event recorder is stopped before an emit spy is restored, the recorder's wrapper stays installed on emit",
+   "where": "src/test-utils/record-events.ts:42 (recordEvents)",
+   "severity": "low",
+   "scenario": "Start a recorder on a shared test store, wrap store.events.emit with a call-through spy, call recorder.stop(), then restore the spy in test cleanup. Stop drops the binding because emit is currently the spy. Restoring the spy puts back the stopped recorder's wrapper. Repeating that sequence on the same store adds one forwarding wrapper per test, so emission cost and retained closures grow with teardown count. Cleanup should release the capture without leaving an accumulating method chain.",
+   "size": "design",
+   "cause": "recorder teardown depends on owning the current emit method",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D63",
+    "sightings": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Restoring an emit spy that was installed before the first event recorder removes the recorder's wrapper, so later recordings capture nothing",
+   "where": "src/test-utils/record-events.ts:38 (recordEvents)",
+   "severity": "low",
+   "scenario": "Set up vi.spyOn(store.events, 'emit') in a test fixture, create and stop a recorder in the test, then restore the fixture spy. Create a second recorder on the same store and register a node → restoring the spy removed the forwarding method, but the WeakMap still says it is installed, so the second recorder sees no node.registered event.",
+   "size": "design",
+   "cause": "cached forwarding installation can be overwritten by spy restoration",
+   "confidence": "sure",
+   "fix": [
+    "src/store/events.ts",
+    "src/test-utils/record-events.ts",
+    "src/test-utils/record-events.test.ts"
+   ],
+   "late": [
+    17,
+    18,
+    19,
+    20,
+    21
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D64",
+    "sightings": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "Restoring an emit spy silently disconnects an event recorder that is still active, so it stops capturing emissions",
+   "where": "src/test-utils/record-events.ts:36 (recordEvents)",
+   "severity": "medium",
+   "scenario": "Install vi.spyOn(store.events, 'emit'), start a recorder, register a node, then restore the spy while continuing to use the recorder. The restoration replaces the forwarding method with the original method. Subsequent registrations go missing from the log until a new recorder is created, so an assertion that no event fired can pass incorrectly even though stop() was never called.",
+   "fix": [
+    "src/store/events.ts"
+   ],
+   "size": "design",
+   "cause": "capture depends on replacing a method owned by the spy",
+   "confidence": "sure",
+   "recurs": "D64",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D76",
+    "sightings": [
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "Captured store state leaves out pending publications for unregistered IDs",
+   "where": "src/test-utils/store-state.ts:38 (captureStoreState)",
+   "severity": "low",
+   "scenario": "In a store with a throttle notify window, publish a node and unregister it before the next flush. The node is absent from nodesTruth while the publisher still has a pending deletion. The capture includes the stale published node but drops its getPending value, so a rollback assertion cannot detect a change to that publication episode.",
+   "fix": [
+    "src/throttle/publisher/Publisher.ts",
+    "src/test-utils/store-state.test.ts"
+   ],
+   "size": "function",
+   "cause": "pending entries enumerated from the truth node map",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D96",
+    "sightings": [
+     32,
+     33,
+     35,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Capturing store state for rollback loses the order of pending turns",
+   "where": "src/test-utils/store-state.ts:31 (captureStoreState)",
+   "severity": "low",
+   "scenario": "Register A then B and schedule otherwise identical turns in B-then-A order or A-then-B order → captureStoreState gives the same turns value because it enumerates the node map. tick advances the turns in their own map order, which determines which node's listener can retarget the other before it is sampled. A rollback check using these captures would miss a change in turn order.",
+   "size": "line",
+   "cause": "turn entries captured in node order",
+   "confidence": "sure",
+   "fix": [
+    "src/test-utils/store-state.test.ts",
+    "src/test-utils/store-state.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D104",
+    "sightings": [
+     34,
+     36,
+     37
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Capturing store state throws on valid runtime metadata",
+   "where": "src/test-utils/store-state.ts:27 (captureStoreState)",
+   "severity": "low",
+   "scenario": "Use `store.setMeta(id, { onOpen: () => openEditor(id) })` in an in-memory store and capture its state before a rollback assertion → capture calls `serialize`, whose structured clone throws on the callback. The store API accepts arbitrary metadata for runtime use, and the comparison helper should capture it without requiring that the store be persistable.",
+   "fix": [
+    "src/test-utils/store-state.test.ts"
+   ],
+   "size": "function",
+   "cause": "internal state comparison depends on snapshot serialization",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D113",
+    "sightings": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "Drop fixtures collide with a wrapper that already has an automatically generated name",
+   "where": "src/test-utils/drop-outcome.ts:21 (planOf)",
+   "severity": "medium",
+   "scenario": "Perform a wrapped split with no explicit wrapper IDs after another split has already created split-1 or stack-1. The helper plans to reuse the occupied ID and fails on a duplicate if it needs to create that wrapper. The controller and hand-preview planner allocate an unused ID.",
+   "size": "function",
+   "cause": "hard-coded default wrapper IDs",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "A custom source wrapper can be previewed, but the paired commit helper cannot commit it",
+   "where": "src/test-utils/drop-outcome.ts:35 (commitDrop)",
+   "severity": "medium",
+   "scenario": "Use the wrapped split request in src/dnd/structuralDrop.test.ts with w1 as the source wrapper. withDropOutcome puts the source under w1, but passing the same request and registry to commitDrop creates stack-1 instead. The commit helper has no argument for the wrapper ID already supplied to the trial helper, so tests cannot compare those two paths using the matching ID.",
+   "size": "function",
+   "cause": "source wrapper override exposed only on the trial path",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "The packing contract does not catch a packer that mutates the container or options it is given",
+   "where": "src/test-utils/pack-contract.ts:104 (describePackContract)",
+   "severity": "medium",
+   "scenario": "A packer temporarily uses container.h as scratch space and leaves it changed, or sorts the supplied ['height', 'width'] array in place after consuming it. The shared pack helper checks only the items and discards the container copy without comparing it. It also passes options directly and never checks them, so these violations of layout input purity can pass the contract.",
+   "size": "function",
+   "cause": "mutation assertion covers only items",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "The oversized-box test accepts a placement for an ID that is not in its input",
+   "where": "src/test-utils/pack-contract.ts:150 (describePackContract)",
+   "severity": "low",
+   "scenario": "In the non-scaling wide-box case, a candidate places a, wide, and b and reports the expected overflow but also places a spurious extra rect outside the bin, for example from stale packing state. Neither repeated check of unplaced checks the placement IDs. The test is meant to check the result for the three supplied boxes, yet it accepts the extra rect if it does not crowd them.",
+   "size": "line",
+   "cause": "duplicate unplaced assertion in place of a placement partition check",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "The stable-sort check cannot detect a secondary size sort applied to items with equal keys",
+   "where": "src/test-utils/pack-contract.ts:435 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer given sort: 'width' breaks equal-width ties by descending height instead of preserving input order. The stability test only supplies identical 60-by-60 squares, so the unwanted tie-breaker has no effect. For the ordinary input of a short and a tall box of the same width, it should verify that the short box stays first when supplied first.",
+   "size": "function",
+   "cause": "equal-key fixtures have identical dimensions",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "Rollback snapshots leave out the store version that drop-preview caching depends on",
+   "where": "src/test-utils/store-state.ts:24 (captureStoreState)",
+   "severity": "low",
+   "scenario": "A failing move or trial restores the node records but leaves the store version incremented. Before and after snapshots still compare equal in callers such as src/store.rollback.test.ts, even though DropTrials treats the version change as an invalidation and discards its cached outcome. The state comparison should distinguish those snapshots.",
+   "size": "line",
+   "cause": "snapshot omits the store version",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "Fixture affordance dispatch lets gestures through even when an arrange lock should block them",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:15 (dispatchStrategyAffordance)",
+   "severity": "medium",
+   "scenario": "Dispatch a strip resize against valid pane geometry with `lock.arrange` set on the strip parent and the panes unlocked. The helper runs the hook and applies the size proposals. The host refuses before calling the hook, as required by the affordance lock rule. A fixture can therefore report that a locked seam moved.",
+   "size": "line",
+   "cause": "no parent arrange check before strategy dispatch",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "Rotation contract accepts placements returned in the wrong result order",
+   "where": "src/test-utils/pack-contract.ts:303 (describePackContract)",
+   "severity": "low",
+   "scenario": "A column or skyline packer returns rotated placements in geometry traversal order while preserving input order when rotation is off. The rotation checks on the forty-box fixture verify count, per-ID geometry and channels, overlap, and repeatability, so they accept the reordered map. The only rotation check on placement keys in order uses two boxes that naturally stay in order. The documented input-order guarantee applies to rotated results too.",
+   "size": "line",
+   "cause": "rotation fixture checks placement count in place of ordered IDs",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Store-state snapshots omit whether the next tab registration will activate, so rollback loses it",
+   "where": "src/test-utils/store-state.ts:24 (captureStoreState)",
+   "severity": "medium",
+   "scenario": "Capture a store just after registering a stack with `show: 'dropped'`, then capture again after its initial population microtask closes. The captures compare equal if nothing else happened, yet registering a tab in the first state preserves the active tab and registering it in the second activates the new tab. A rollback comparison can also miss losing the population window early.",
+   "size": "line",
+   "cause": "capture omits the container population-window map",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Commit fixture moves a drag source within its grid even when its cell is locked",
+   "where": "src/test-utils/drop-outcome.ts:42 (commitDrop)",
+   "severity": "medium",
+   "scenario": "A grid child has `lock.move` and an existing cell. Commit a preview targeting a different cell in the same grid. The helper patches the child to the new cell, since that apply path calls `patchPlacement` and does not pass through `moveNode`. Releasing a real drag refuses the same source in `siteFor`. This makes a fixture advertised as committing like a release accept a forbidden move.",
+   "size": "function",
+   "cause": "commit helper calls the unchecked apply stage directly",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "Direct affordance dispatch publishes a config change before its placement patches fail, so the gesture is left partly applied",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:15 (dispatchStrategyAffordance)",
+   "severity": "medium",
+   "scenario": "A fixture strategy adjusts track config through the dispatch context's store and returns a paired size patch, using the same config setter as the grid dispatch hook. If one pane is resize-locked, patch validation throws after the config change has already reached listeners, because the helper's transaction starts after the hook. A failed dispatch should leave the config and placements as they were, with no committed config event.",
+   "size": "function",
+   "cause": "dispatch hook runs before transaction",
+   "confidence": "sure",
+   "recurs": "D35",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "The oversized-box packing case does not check that ordinary boxes are placed or kept from overlapping, so a packer that overlaps or drops them passes",
+   "where": "src/test-utils/pack-contract.ts:150 (describePackContract)",
+   "severity": "low",
+   "scenario": "In the fixed-size case for a=100×50, wide=500×40 and b=100×50, a packer can report a or b with a zero-width rect outside the others, or shrink it to avoid a collision. Both unplaced assertions check the same field, and the ordinary boxes are only checked for their right edge. The case should require each input to be present at its requested size, including both ordinary boxes beside the oversized one.",
+   "size": "function",
+   "cause": "ordinary box extents unchecked on oversized-input path",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "A nested clock advance can return with a timer that is due at the current time still unfired",
+   "where": "src/test-utils/fake-clock.ts:70 (advance)",
+   "severity": "low",
+   "scenario": "In advance(15), a callback due at 10 calls advance(20) and then schedules a zero-delay timer. The nested advance leaves now() at 30. The outer advance returns with now() still at 30 and the timer due at 30 still pending. A further advance(0) is required to drain work already due at the time the clock reached.",
+   "size": "line",
+   "cause": "outer scan keeps its original deadline after time moves past it",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "The rotation contract accepts boxes placed above the container's top edge",
+   "where": "src/test-utils/pack-contract.ts:317 (describePackContract)",
+   "severity": "low",
+   "scenario": "A rotation implementation shifts the whole rotated layout for the assorted boxes up by 8 pixels while preserving shapes, horizontal bounds, channels and pairwise gaps. Every rotation assertion on that input still passes because none checks the top edge. A pack result can therefore clip its first row while passing the rotation contract.",
+   "size": "line",
+   "cause": "rotated placements only checked against horizontal edges",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "Fixture affordance dispatch throws on a size hold that the live host permits",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:40 (dispatchStrategyAffordance)",
+   "severity": "medium",
+   "scenario": "Drive a redistribute seam beside a resize-locked pane through the fixture with a real Store. When the strategy proposes holding that pane at its rendered size while redistributing the other panes, the helper validates the hold as an ordinary resize and throws LockedError. ContainerHost allows the hold and applies the unlocked panes' changes.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "function",
+   "cause": "placement preflight omits rendered-size lock exception",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "carried": {
+  "area": "core.tear-testkit",
+  "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+  "reviewAt": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.22204120000000002,
+    "minutes": 1.7371166666666666,
+    "at": "2026-12-14T01:51:01.716Z",
+    "findings": 18
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.39942679999999997,
+    "minutes": 1.9285666666666668,
+    "at": "2026-12-14T01:52:57.518Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 14
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.3895268,
+    "minutes": 1.7033166666666668,
+    "at": "2026-12-14T01:54:39.787Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.3792547,
+    "minutes": 2.05345,
+    "at": "2026-12-14T23:03:00.311Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 5,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/05-codex.md",
+    "costUsd": 0.3607971,
+    "minutes": 2.0709333333333335,
+    "at": "2026-12-14T23:05:04.742Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 11
+   },
+   {
+    "n": 6,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/06-codex.md",
+    "costUsd": 0.338065,
+    "minutes": 1.9602166666666667,
+    "at": "2026-12-15T03:49:44.562Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 7,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/07-codex.md",
+    "costUsd": 0.4040834,
+    "minutes": 2.2671666666666663,
+    "at": "2026-12-15T03:52:01.186Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 8,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/08-codex.md",
+    "costUsd": 0.31966320000000004,
+    "minutes": 1.60935,
+    "at": "2026-12-15T03:53:38.415Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 9,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/09-codex.md",
+    "costUsd": 0.39493829999999996,
+    "minutes": 2.0218166666666666,
+    "at": "2026-12-15T10:54:51.204Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 10,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/10-codex.md",
+    "costUsd": 0.43688569999999993,
+    "minutes": 2.7939499999999997,
+    "at": "2026-12-15T10:57:39.491Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 11,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/11-codex.md",
+    "costUsd": 0.43248850000000005,
+    "minutes": 2.6323833333333333,
+    "at": "2026-12-15T11:00:18.069Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 12,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/12-codex.md",
+    "costUsd": 0.422918,
+    "minutes": 2.2516,
+    "at": "2026-12-15T11:02:33.581Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 13,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/13-codex.md",
+    "costUsd": 0.41683319999999996,
+    "minutes": 2.8792,
+    "at": "2026-12-15T11:05:26.887Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 14,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/14-codex.md",
+    "costUsd": 0.4787928,
+    "minutes": 2.98935,
+    "at": "2026-12-15T16:30:49.825Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 15,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/15-codex.md",
+    "costUsd": 0.49345819999999996,
+    "minutes": 2.8596166666666667,
+    "at": "2026-12-15T16:33:41.854Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 14
+   },
+   {
+    "n": 16,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/16-codex.md",
+    "costUsd": 0.4464787,
+    "minutes": 3.1398,
+    "at": "2026-12-15T16:36:50.691Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 17,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/17-codex.md",
+    "costUsd": 0.47090259999999995,
+    "minutes": 2.4435,
+    "at": "2026-12-15T16:39:17.705Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 18,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/18-codex.md",
+    "costUsd": 0.40694450000000004,
+    "minutes": 2.2093333333333334,
+    "at": "2026-12-15T16:41:30.710Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   },
+   {
+    "n": 19,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/19-codex.md",
+    "costUsd": 0.5310603,
+    "minutes": 2.60745,
+    "at": "2026-12-15T23:38:06.715Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 20,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/20-codex.md",
+    "costUsd": 0.4551181,
+    "minutes": 2.389483333333333,
+    "at": "2026-12-15T23:40:30.462Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 21,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/21-codex.md",
+    "costUsd": 0.6006133,
+    "minutes": 3.03735,
+    "at": "2026-12-15T23:43:33.295Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   },
+   {
+    "n": 22,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/22-codex.md",
+    "costUsd": 0.4915864,
+    "minutes": 2.8181666666666665,
+    "at": "2026-12-15T23:46:22.951Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 23,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/23-codex.md",
+    "costUsd": 0.43635329999999994,
+    "minutes": 2.2978333333333336,
+    "at": "2026-12-15T23:48:41.484Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 24,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/24-codex.md",
+    "costUsd": 0.5924178999999999,
+    "minutes": 3.18275,
+    "at": "2026-12-15T23:51:53.059Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 25,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/25-codex.md",
+    "costUsd": 0.5412651,
+    "minutes": 3.1285166666666666,
+    "at": "2026-12-16T03:12:38.417Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 26,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/26-codex.md",
+    "costUsd": 0.5187418,
+    "minutes": 2.67185,
+    "at": "2026-12-17T03:25:11.971Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 27,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/27-codex.md",
+    "costUsd": 0.6318075,
+    "minutes": 2.8256666666666663,
+    "at": "2026-12-17T03:28:02.253Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 28,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/28-codex.md",
+    "costUsd": 0.7014087,
+    "minutes": 4.250566666666667,
+    "at": "2026-12-17T03:32:18.537Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 29,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/29-codex.md",
+    "costUsd": 0.5890648,
+    "minutes": 3.4985166666666667,
+    "at": "2026-12-17T03:36:04.303Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 30,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/30-codex.md",
+    "costUsd": 0.552434,
+    "minutes": 2.90675,
+    "at": "2026-12-17T03:38:59.675Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   }
+  ],
+  "after": 30,
+  "lines": 691
+ },
+ "lines": 858
+}
