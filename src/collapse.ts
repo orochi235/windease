@@ -127,26 +127,6 @@ export function resolveLiveCollapse(
   );
 }
 
-/** @internal Reuse projected records while laying out one prospective arrangement. */
-export function liveCollapseProjection(
-  store: Store,
-  departing: ReadonlySet<NodeId>,
-  replacement?: DepartureReplacement,
-  arrival?: { parent: Node; child?: Node },
-): (input: CollapseQuery) => CollapseAnswer | null {
-  return collapseProjection(
-    store,
-    (id) => {
-      if (id === arrival?.parent.id) return arrival.parent;
-      if (id === arrival?.child?.id) return arrival.child;
-      return store.getNodeTruth(id);
-    },
-    departing,
-    replacement,
-    arrival,
-  );
-}
-
 /** @internal Consult the collapse policy against a caller's projected records. */
 export function collapseProjection(
   store: Store,

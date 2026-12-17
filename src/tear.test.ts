@@ -23,7 +23,6 @@ import {
   floatAncestor,
   floatContext,
   floatNode,
-  floatPlacementFor,
   naturalSizeFromHosts,
   registerFloatHost,
 } from './tear.js';
@@ -118,7 +117,7 @@ describe('floatNode', () => {
     expect(s.getPlacement(a)).toEqual({ pinned: 0 });
   });
 
-  it('gives preview and commit the source measurement and mounted destination viewport', () => {
+  it('gives the commit the source measurement and mounted destination viewport', () => {
     const s = makeStore('custom');
     const a = id('a');
     const natural = { w: 210, h: 150 };
@@ -140,10 +139,6 @@ describe('floatNode', () => {
     target.setViewport(viewport);
     const input = { at: { x: 30, y: 55 } };
 
-    expect(floatPlacementFor(s, strategy, a, ROOT, input).patch.sample).toEqual([
-      natural,
-      viewport,
-    ]);
     floatNode(s, strategy, a, ROOT, input);
     expect(s.getPlacement(a).sample).toEqual([natural, viewport]);
 
@@ -228,7 +223,6 @@ describe('floatNode', () => {
     const input = { at: { x: 20, y: 30 } };
     const expected = { residents: [STACK, resident], seed: [STACK, resident] };
 
-    expect(floatPlacementFor(s, strategy, a, ROOT, input).patch).toEqual(expected);
     floatNode(s, strategy, a, ROOT, input);
     expect(s.getPlacement(a)).toEqual(expected);
     host.destroy();

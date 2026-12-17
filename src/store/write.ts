@@ -65,9 +65,12 @@ export class Journal {
     return this.#entries.length;
   }
 
-  /** The collection and key of each write kept, oldest first. */
-  *written(): Iterable<readonly [group: object, key: unknown]> {
-    for (const { group, key } of this.#entries) yield [group, key];
+  /** The collection and key of each write kept from entry `from` on, oldest first. */
+  *written(from = 0): Iterable<readonly [group: object, key: unknown]> {
+    for (let i = from; i < this.#entries.length; i++) {
+      const { group, key } = this.#entries[i]!;
+      yield [group, key];
+    }
   }
 
   mark(): number {
@@ -201,7 +204,7 @@ export class NodeRanks {
   }
 
   /** Put the map back in rank order, if an undo re-added a node. */
-  settle(nodes: Map<NodeId, Node>): void {
+  settle<V>(nodes: Map<NodeId, V>): void {
     if (!this.#stale) return;
     this.#stale = false;
     const inOrder = [...nodes].sort(([a], [b]) => this.#ranks.get(a)! - this.#ranks.get(b)!);
@@ -263,7 +266,30 @@ export function writeFocusedId(c: StoreCore, id: NodeId | null): void {
 }
 
 export function writeTurn(c: StoreCore, id: NodeId, turn: PendingTurn | undefined): void {
-  writeEntry(c, truthOf(c).turning, id, turn);
+  const map = truthOf(c).turning;
+  const { turnRanks } = c;
+  if (c.journal.keeping) {
+    const prior = map.get(id);
+    const rank = turnRanks.get(id);
+    c.journal.note(map, id, () => {
+      putEntry(map, id, prior);
+      if (rank === undefined) turnRanks.delete(id);
+      else turnRanks.restore(id, rank);
+    });
+  }
+  if (turn === undefined) turnRanks.delete(id);
+  else turnRanks.add(id);
+  putEntry(map, id, turn);
+}
+
+export function beginTurnTick(c: StoreCore): number {
+  if (c.journal.keeping) {
+    const generation = c.turnTickGeneration;
+    c.journal.note(c, 'turnTickGeneration', () => {
+      c.turnTickGeneration = generation;
+    });
+  }
+  return ++c.turnTickGeneration;
 }
 
 /** Move a turn on to `now`. With nothing to undo it is edited in place: this runs per turn per frame. */
@@ -337,14 +363,6 @@ export function noteMachine<S extends string, E extends string>(
 ): void {
   bump(c);
   c.journal.note(MACHINES, machine, captureMachineState(machine));
-}
-
-function writeEntry<V>(c: StoreCore, map: Map<NodeId, V>, id: NodeId, value: V | undefined): void {
-  if (c.journal.keeping) {
-    const prior = map.get(id);
-    c.journal.note(map, id, () => putEntry(map, id, prior));
-  }
-  putEntry(map, id, value);
 }
 
 function putEntry<V>(map: Map<NodeId, V>, id: NodeId, value: V | undefined): void {

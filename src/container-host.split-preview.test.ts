@@ -78,7 +78,12 @@ describe('ContainerHost split preview', () => {
   });
 
   it('refreshes a reused split preview when a nested divider option changes', () => {
-    const divider = { gap: 10, adjust: (gap: number) => gap };
+    const url = new URL('https://example.test/');
+    const divider = {
+      gap: 10,
+      url,
+      adjust: (gap: number, source: URL) => gap + Number(source.searchParams.get('gap')),
+    };
     const config = { divider };
     const h = host(
       build(),
@@ -91,7 +96,10 @@ describe('ContainerHost split preview', () => {
               const nested = (input.options as { divider?: typeof divider }).divider;
               return stripStrategy.layout(
                 nested
-                  ? { ...input, options: { ...input.options, gap: nested.adjust(nested.gap) } }
+                  ? {
+                      ...input,
+                      options: { ...input.options, gap: nested.adjust(nested.gap, nested.url) },
+                    }
                   : input,
               );
             },
@@ -105,6 +113,9 @@ describe('ContainerHost split preview', () => {
     divider.gap = 30;
     h.setPreview(preview);
     expect(h.layout().placements.get(A)?.h).toBe(35);
+    url.searchParams.set('gap', '20');
+    h.setPreview(preview);
+    expect(h.layout().placements.get(A)?.h).toBe(25);
     h.destroy();
   });
 

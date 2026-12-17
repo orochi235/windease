@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { wraps } from './dnd/DragEngine/tree.js';
+import { dropStack } from './dnd/structuralDrop.js';
 import { readFloatSizeRecord } from './layout/float-size-record.js';
 import { FLOATING_DRAG_PREFIX, floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
+import { stackStrategy } from './layout/stack.js';
 import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
@@ -12,6 +15,46 @@ import { FakeClock } from './test-utils/fake-clock.js';
 import { recordEvents } from './test-utils/record-events.js';
 
 describe('replacing a floating slot with a wrapper', () => {
+  it.each(['store', 'drop'] as const)(
+    'stacks a floating target in its own slot through %s',
+    (path) => {
+      const store = new Store();
+      const parent = asNodeId('parent');
+      const outside = asNodeId('outside');
+      const tiled = asNodeId('tiled');
+      const target = asNodeId('target');
+      const source = asNodeId('source');
+      const wrapper = asNodeId('wrapper');
+      store.registerNode(
+        createNode({ id: parent, container: { strategyId: 'floating-tabs', config: {} } }),
+      );
+      store.registerNode(
+        createNode({ id: outside, container: { strategyId: 'grid', config: {} } }),
+      );
+      store.registerNode(createNode({ id: tiled, parentId: parent }));
+      store.registerNode(
+        createNode({ id: target, parentId: parent, placement: { floating: true } }),
+      );
+      store.registerNode(createNode({ id: source, parentId: outside }));
+      for (const id of [parent, outside, tiled, target, source]) store.showNode(id);
+      const host = new ContainerHost(
+        store,
+        parent,
+        new Map([['floating-tabs', floatingStrategy(stackStrategy) as never]]),
+      );
+      host.setViewport({ w: 400, h: 300 });
+      try {
+        expect(wraps({ store }, { kind: 'stack', ontoId: target })).toBe(true);
+        if (path === 'drop') dropStack(store, source, target, wrapper, undefined);
+        else store.stackNodes(source, target, { id: wrapper });
+        expect(store.getContainerView(parent)?.childOrder).toEqual([tiled, wrapper]);
+        expect(store.getContainerView(wrapper)?.childOrder).toEqual([target, source]);
+        expect(store.getPlacement(wrapper).floating).toBe(true);
+      } finally {
+        host.destroy();
+      }
+    },
+  );
   it('checks restored docked hints before admitting a strict split', () => {
     const store = new Store();
     const floats = asNodeId('floats');

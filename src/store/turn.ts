@@ -3,7 +3,7 @@ import { trace } from '../trace.js';
 import { requireNode, type StoreCore } from './core.js';
 import type { Ease, TurnOptions } from './options.js';
 import { askPolicy, assertMayChange, markDirty, mutate, reportWrite } from './transaction.js';
-import { advanceTurn, writeNode, writeTurn } from './write.js';
+import { advanceTurn, beginTurnTick, writeNode, writeTurn } from './write.js';
 
 /** A running turn. Only `advanceTurn` moves it on. */
 export interface PendingTurn {
@@ -48,7 +48,7 @@ export function turnTo(c: StoreCore, id: NodeId, deg: number, opts: TurnOptions 
 export function tick(c: StoreCore, now: number): boolean {
   if (!Number.isFinite(now)) return c.turning.size > 0;
   assertMayChange(c);
-  const generation = ++c.turnTickGeneration;
+  const generation = beginTurnTick(c);
   for (const [id, turn] of [...c.turning]) {
     if (generation !== c.turnTickGeneration) break;
     if (c.turning.get(id) !== turn) continue;

@@ -5,6 +5,25 @@ For the next session in this repo. Branch: `main`, which carries 3.0.0 unrelease
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
+## Drop projection: step 3 on `main`, step 4 planned (2026-12-17)
+
+Mike, 2026-12-17: "go" on step 3 of the [drop projection design](superpowers/specs/2026-12-16-drop-projection-design.md)
+(accept from the trial). After it was reported built: "go", read as approval of the merge and the 3.0.0 wording, and,
+per his rule that "go" on a plan writes the plan and stops, a plan for step 4.
+
+Done:
+- Step 3 merged into `main` (`2408950b`); the design's step 3 entry says what changed and what was decided. The
+  post-merge `onto test` passed. D223 and D69 are re-ruled `fixed --in 0337d94c`.
+- Merge choices: `liveCollapseProjection` stays deleted (accept no longer projects), keeping `main`'s `store`
+  parameter on `collapseProjection`; `dropStack` keeps throwing and uses `stackIncludes(parent, onto)` from `main`;
+  `policyWorld` in `move.ts` gained `main`'s mounted-host fallback for natural sizes.
+
+Next:
+- **Step 4 waits for Mike's go to build.** Plan: [`plans/2026-12-17-drop-projection-step4.md`](superpowers/plans/2026-12-17-drop-projection-step4.md).
+  Its "Decisions this plan makes" section lists the three calls he may overrule (destination-only preview, benchmark
+  before deleting `getDropPreview`, tear unchanged until step 6).
+- Unpushed commits on `main`: `git log --oneline @{u}..HEAD`. Push only when Mike asks.
+
 ## Store transactions: merged into 3.0.0, unreleased (2026-12-16)
 
 Mike, 2026-12-15 evening: "can we look through the list of windease defects and see if patterns emerge that suggest we
@@ -46,7 +65,7 @@ Decided while building, not in the plan:
 - Two leftovers that look removable: `includePotential` in `focus.ts` opens a `raise` pair when nothing raises (kept, to
   keep today's events), and the second `moveSlot` in `tear.ts`'s `replaceSlot`.
 
-**After transactions,** two more patterns from the same defect read, filed in `TODO.md`. The first is approved and part-built ([drop projection](superpowers/specs/2026-12-16-drop-projection-design.md), 2026-12-16): steps 1 (store trials, `src/store/trial.ts`, within budget) and 2 (`planDrop` / `applyDrop` in `src/dnd/DragEngine/commit/`) landed 2026-12-17; step 3, accept from the trial, is next. **3.0.0 is held until it lands** (Mike: "hold the release so everything goes out at once"). Ten queued fixes in the code it deletes were ruled `fixed` against the design, which pauses three areas' delves until the build re-rules them with its commit: previews, accept checks, focus
+**After transactions,** two more patterns from the same defect read, filed in `TODO.md`. The first is approved and part-built ([drop projection](superpowers/specs/2026-12-16-drop-projection-design.md), 2026-12-16): steps 1 (store trials, `src/store/trial.ts`, within budget) and 2 (`planDrop` / `applyDrop` in `src/dnd/DragEngine/commit/`) landed 2026-12-17; step 3 merged 2026-12-17 and step 4 is planned (above). **3.0.0 is held until it lands** (Mike: "hold the release so everything goes out at once"). Ten queued fixes in the code it deletes were ruled `fixed` against the design, which pauses three areas' delves until the build re-rules them with its commit: previews, accept checks, focus
 succession and the commit each project a drop separately (about 18% of library defects by keyword; dry runs on the
 journal would answer it, if a `moveNode` benchmark allows), and nothing gives one answer to whether a pane is showing
 (about 9%).

@@ -7,6 +7,7 @@ export function isRecord(v: unknown): v is Record<string, unknown> {
     typeof v === 'object' &&
     v !== null &&
     !Array.isArray(v) &&
+    !(v instanceof URL) &&
     !(v instanceof Date) &&
     !(v instanceof RegExp) &&
     !(v instanceof Map) &&
@@ -28,6 +29,7 @@ export function snapshotConfig(config: Record<string, unknown>): Record<string, 
     if (value instanceof Map)
       return new Map([...value].map(([key, item]) => [key, snapshot(item)]));
     if (value instanceof Set) return new Set(value);
+    if (value instanceof URL) return new URL(value.href);
     if (value instanceof Date) return new Date(value);
     if (value instanceof RegExp) return new RegExp(value);
     if (isRecord(value)) {
@@ -47,6 +49,9 @@ export function snapshotConfig(config: Record<string, unknown>): Record<string, 
  *  values does not rewrite the store and notify its way into a render loop. */
 export function sameConfig(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
+  if (a instanceof URL || b instanceof URL) {
+    return a instanceof URL && b instanceof URL && a.href === b.href;
+  }
   if (a instanceof Date || b instanceof Date) {
     return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime());
   }
