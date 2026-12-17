@@ -292,7 +292,9 @@ describe('ContainerHost collapse beside a split preview', () => {
     });
     build('strip', store);
     // `a` alone in `g`: the drop empties `g`, so only the outcome holds an empty container.
-    store.registerNode(createNode({ id: G, parentId: Z, container: { strategyId: 'strip' } }));
+    store.registerNode(
+      createNode({ id: G, parentId: Z, container: { strategyId: 'strip', config: {} } }),
+    );
     store.showNode(G);
     store.moveNode(A, G);
     const h = host(store);
