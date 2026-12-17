@@ -18,7 +18,7 @@ import { composedParent, isOrdinaryInline } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
 import { preventNativeDrag } from './nativeDrag.js';
-import { type TrackedPress, trackPress } from './pointerDrag.js';
+import { insideGrip, pressElement, type TrackedPress, trackPress } from './pointerDrag.js';
 
 /** What a child's wrapper spreads to become a `reorder` drag source. */
 export interface ReorderSourceProps {
@@ -152,28 +152,23 @@ function bindHandlePolicy(
 }
 
 function isReorderGrip(
-  target: EventTarget,
+  target: Element | null,
   wrapper: Element,
   mode: true | 'handle' | undefined,
 ): boolean {
+  if (!target || !wrapper.hasAttribute('data-windease-reorder')) return false;
+  const path = insideGrip(target, wrapper);
   if (
-    !(target instanceof (wrapper.ownerDocument?.defaultView?.Element ?? Element)) ||
-    target.closest('[data-windease-reorder]') !== wrapper
-  )
-    return false;
-  if (
-    within(target, '[data-affordance], [data-affordance-hit], [data-windease-drag-handle]', wrapper)
+    !path ||
+    path.some((element) =>
+      element.matches(
+        '[data-windease-reorder], [data-affordance], [data-affordance-hit], [data-windease-drag-handle]',
+      ),
+    )
   )
     return false;
   if (isEditable(target, wrapper)) return false;
   return mode === true || (mode === 'handle' && ownHandle(target, wrapper));
-}
-
-/** A nested reorder source owns its region, including its editable descendants. */
-export function hasNestedReorderSource(target: EventTarget, outer: Element): boolean {
-  if (!(target instanceof (outer.ownerDocument?.defaultView?.Element ?? Element))) return false;
-  const source = target.closest('[data-windease-reorder]');
-  return source !== null && source !== outer && outer.contains(source);
 }
 
 /**
@@ -227,16 +222,17 @@ export function useReorderSources(
       if (touchScroll === true && e.pointerType === 'touch') return;
       if (!canReorder(childId)) return;
       if (press.current?.blocksTouch(e)) return;
-      if (!isReorderGrip(e.target, e.currentTarget, mode)) {
-        const { target, currentTarget } = e;
+      const grip = e.currentTarget;
+      const target = pressElement(e.nativeEvent, grip);
+      if (!isReorderGrip(target, grip, mode)) {
         if (
           e.pointerType === 'touch' &&
           !touchScroll &&
           mode === 'handle' &&
-          target instanceof (currentTarget.ownerDocument?.defaultView?.Element ?? Element) &&
-          target.closest('[data-windease-reorder]') === currentTarget &&
-          isEditable(target, currentTarget) &&
-          ownHandle(target, currentTarget)
+          target &&
+          target.closest('[data-windease-reorder]') === grip &&
+          isEditable(target, grip) &&
+          ownHandle(target, grip)
         ) {
           trace(
             'dnd',
@@ -247,20 +243,25 @@ export function useReorderSources(
       }
       trace('dnd', `pointerDown on reorder child ${childId} at (${e.clientX},${e.clientY})`);
       press.current?.dispose();
-      const { currentTarget: grip, target } = e;
-      press.current = trackPress(controller, childId, e, threshold, {
-        ...(touchScroll === 'hold' ? { touchHold } : {}),
-        canBegin: () => {
-          const child = store.getNodeTruth(childId);
-          return (
-            grip.isConnected &&
-            isReorderGrip(target, grip, mode) &&
-            canReorder(childId) &&
-            child?.lifecycle.state === 'visible' &&
-            child.membership?.parentId === parentId
-          );
+      press.current = trackPress(
+        controller,
+        childId,
+        { ...e, currentTarget: grip, target },
+        threshold,
+        {
+          ...(touchScroll === 'hold' ? { touchHold } : {}),
+          canBegin: () => {
+            const child = store.getNodeTruth(childId);
+            return (
+              grip.isConnected &&
+              isReorderGrip(target, grip, mode) &&
+              canReorder(childId) &&
+              child?.lifecycle.state === 'visible' &&
+              child.membership?.parentId === parentId
+            );
+          },
         },
-      });
+      );
     },
     [controller, threshold, touchHold, mode, touchScroll, store, parentId, canReorder],
   );
@@ -281,7 +282,14 @@ export function useReorderSources(
             onPointerDown: onPress(childId),
             draggable: false,
             onDragStart: (event) => {
-              if (canReorder(childId) && isReorderGrip(event.target, event.currentTarget, mode)) {
+              if (
+                canReorder(childId) &&
+                isReorderGrip(
+                  pressElement(event.nativeEvent, event.currentTarget),
+                  event.currentTarget,
+                  mode,
+                )
+              ) {
                 preventNativeDrag(event);
               }
             },

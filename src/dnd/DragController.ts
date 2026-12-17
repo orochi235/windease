@@ -323,7 +323,10 @@ export class DragController {
       }
       this.reflectHover(state);
       if (state) {
-        this.unbindEscape ??= cancelOnEscape(() => this.cancel('escape'), this.targetWindow);
+        this.unbindEscape ??= cancelOnEscape((event) => {
+          event.preventDefault();
+          this.cancel('escape');
+        }, this.targetWindow);
         this.bindWindowUp();
         this.bindWindowScroll();
       } else {
