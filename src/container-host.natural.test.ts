@@ -39,6 +39,40 @@ function host(store: Store): ContainerHost {
 }
 
 describe('ContainerHost content sizing', () => {
+  it('remeasures padding when natural content and chrome share an element', () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const h = host(build());
+    let padding = 4;
+    const el = {
+      ownerDocument: { defaultView: { getComputedStyle: () => ({ paddingLeft: `${padding}px` }) } },
+    } as unknown as Element;
+    try {
+      h.observeNatural(P1, el, el);
+      callbacks[0]?.(
+        [{ target: el, contentRect: { width: 100, height: 40 } } as ResizeObserverEntry],
+        {} as never,
+      );
+      expect(h.naturalSize(P1)?.w).toBe(104);
+      padding = 12;
+      callbacks[1]?.([], {} as never);
+      expect(h.naturalSize(P1)?.w).toBe(112);
+    } finally {
+      h.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('observes chrome decoration through both of its sizing boxes', () => {
     const observe = vi.fn();
     vi.stubGlobal(
@@ -153,6 +187,80 @@ describe('ContainerHost content sizing', () => {
       expect(h.naturalSize(P1)).toEqual({ w: 240, h: 40 });
     } finally {
       h.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('remeasures a genuine nested change without leaking temporary style mutations', async () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const observers: Observer[] = [];
+    class Observer {
+      records: MutationRecord[] = [];
+      constructor() {
+        observers.push(this);
+      }
+      observe() {}
+      disconnect() {}
+      takeRecords() {
+        return this.records.splice(0);
+      }
+    }
+    const recordMutation = () => {
+      for (const observer of observers)
+        observer.records.push({ type: 'attributes' } as MutationRecord);
+    };
+    const view = {
+      MutationObserver: Observer,
+      getComputedStyle: (el: { width: number }) => ({ width: `${el.width}px` }),
+    };
+    const makeElement = (width: number, parentElement?: Element) =>
+      Object.assign(new EventTarget(), {
+        ownerDocument: { defaultView: view },
+        parentElement,
+        width,
+        style: { setProperty: recordMutation },
+        getAttribute: () => null,
+        removeAttribute: recordMutation,
+      });
+    const outer = makeElement(150);
+    const inner = makeElement(160, outer as unknown as Element);
+    const hosts = [host(build()), host(build())];
+    const resize = (which: number, el: EventTarget) =>
+      callbacks[which]?.(
+        [{ target: el, contentRect: { width: 100, height: 40 } } as ResizeObserverEntry],
+        {} as never,
+      );
+    try {
+      hosts[0]!.observeNatural(P1, outer as unknown as Element, undefined, {
+        width: 'max-content',
+      });
+      hosts[1]!.observeNatural(P1, inner as unknown as Element, undefined, {
+        width: 'max-content',
+      });
+      resize(0, outer);
+      resize(1, inner);
+      expect(hosts[1]!.naturalSize(P1)?.w).toBe(160);
+
+      inner.width = 220;
+      observers[1]!.records.push({ type: 'attributes' } as MutationRecord);
+      resize(0, outer);
+      expect(observers.flatMap(({ records }) => records)).toEqual([]);
+      await Promise.resolve();
+      expect(hosts[1]!.naturalSize(P1)?.w).toBe(220);
+      expect(observers.flatMap(({ records }) => records)).toEqual([]);
+    } finally {
+      for (const h of hosts) h.destroy();
       vi.unstubAllGlobals();
     }
   });
