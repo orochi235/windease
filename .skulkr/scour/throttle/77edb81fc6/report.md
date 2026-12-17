@@ -5,7 +5,7 @@ Repeated blind reviews of the area `throttle` (11 files, 862 lines) at the froze
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (4.0%); the next defect would cost about $0.74, over the limit of $0.36 (4× the $0.09 going rate). The next defect should cost about $0.74. `skulkr scour report throttle` rewrites this file from the ledger.
+Stopped: the next occasion's chance of a new finding is under 20% (8.4%); the next defect would cost about $0.40, over the limit of $0.36 (4× the $0.09 going rate). The next defect should cost about $0.40. `skulkr scour report throttle` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -25,6 +25,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   8 | codex  |        6 |   4 |       35 |  13 |  10 |       42.4 |    7.4 |    15.4% | $0.39 |    $0.08 |     2.9 |
 |   9 | codex  |        6 |   2 |       37 |  12 |  12 |       42.3 |    5.3 |    12.8% | $0.35 |    $0.08 |     3.1 |
 |  10 | codex  |        6 |   0 |       37 |   7 |  16 |       38.4 |    1.4 |     5.7% | $0.33 |    $0.09 |     2.1 |
+|  11 | codex  |        4 |   4 |       41 |  11 |  16 |       44.4 |    3.4 |     9.9% | $0.37 |    $0.09 |     2.3 |
+|  12 | codex  |        6 |   5 |       46 |  15 |  17 |       52.1 |    6.1 |    13.5% | $0.39 |    $0.09 |     2.5 |
+|  13 | codex  |        6 |   3 |       49 |  16 |  18 |       55.6 |    6.6 |    13.7% | $0.36 |    $0.09 |     1.9 |
+|  14 | codex  |        8 |   2 |       51 |  14 |  21 |       55.3 |    4.3 |    10.7% | $0.45 |    $0.10 |     3.1 |
 
 ## Estimates
 
@@ -33,8 +37,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         4 |       10 |       10.0 |    0.0 |     0.0% |       – |
-| all sources | Chao2     |        13 |       37 |       10.0 |    1.1 |     4.0% |       – |
+| codex       | Chao2     |         4 |       14 |       17.7 |    3.7 |    19.8% |       – |
+| all sources | Chao2     |        17 |       51 |       14.0 |    4.0 |     8.4% |       – |
 
 ## Defects
 
@@ -79,3 +83,17 @@ Each source's column counts the occasions that found the defect.
 | D35 | Registration groups that link to each other can stop publication permanently                                                               | src/throttle/publisher/flush.ts:234 (scheduleNextWave)                                                       |     8 |     2 | high     |
 | D36 | When a focus handoff involves the empty node ID, two records can be published as focused                                                   | src/throttle/publisher/globals.ts:38 (linkedEntries)                                                         |     9 |     2 | low      |
 | D37 | A full stagger wave can publish an edit a subscriber made before that edit's notify window ends                                            | src/throttle/publisher/flush.ts:220 (scheduleNextWave)                                                       |     9 |     2 | medium   |
+| D38 | Hydration can publish a child before its newly registered destination parent is published                                                  | src/throttle/publisher/drain.ts:76 (reset)                                                                   |    11 |     4 | medium   |
+| D39 | A staggered root deletion moves surviving roots out of order in the published globals                                                      | src/throttle/publisher/globals.ts:85 (publishGlobals)                                                        |    11 |     2 | medium   |
+| D40 | A staggered child can be held back by an unrelated dwell on its parent                                                                     | src/throttle/publisher/globals.ts:57 (pendingParent)                                                         |    11 |     2 | medium   |
+| D41 | Publishing a burst of roots does cubic work before subscribers are notified                                                                | src/throttle/publisher/globals.ts:85 (publishGlobals)                                                        |    11 |     2 | low      |
+| D42 | A reentrant move can let queued overflow publish without waiting out its stagger interval                                                  | src/throttle/publisher/flush.ts:278 (scheduleNextWave)                                                       |    12 |     1 | medium   |
+| D43 | A parent edit can trigger a second subscriber notification for the same ready wave                                                         | src/throttle/publisher/flush.ts:154 (publishWave)                                                            |    12 |     1 | low      |
+| D44 | Re-registering a root moves its old published record in the globals before the replacement publishes                                       | src/throttle/publisher/globals.ts:82 (publishGlobals)                                                        |    12 |     2 | low      |
+| D45 | Unthrottled mutations still read the throttle clock                                                                                        | src/throttle/publisher/flush.ts:85 (schedule)                                                                |    12 |     3 | low      |
+| D46 | Changing unrelated keys in a shared dwell configuration alters the starvation cap                                                          | src/throttle/publisher/state.ts:112 (createPublisherState)                                                   |    12 |     1 | low      |
+| D47 | Hydration can leave the published focus index pointing at a record whose published machine is blurred                                      | src/throttle/publisher/drain.ts:70 (reset)                                                                   |    13 |     1 | medium   |
+| D48 | A reentrant flush can notify subscribers before it delivers its publication event                                                          | src/throttle/publisher/flush.ts:188 (publishWave)                                                            |    13 |     1 | medium   |
+| D49 | When hydration absorbs a reentrant edit, a notification timer is left armed with nothing to publish                                        | src/throttle/publisher/drain.ts:86 (reset)                                                                   |    13 |     2 | low      |
+| D50 | A pinned reorder joined to structural changes waits out an unrelated lifecycle dwell before publishing                                     | src/throttle/publisher/mark.ts:104 (joinStructuralChanges)                                                   |    14 |     1 | medium   |
+| D51 | A burst of metadata edits rescans the entire sibling order on each record sync, giving superlinear cost                                    | src/throttle/publisher/flush.ts:50 (syncPublishedRecord)                                                     |    14 |     1 | low      |

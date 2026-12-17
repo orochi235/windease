@@ -124,6 +124,50 @@
    "at": "2026-12-16T00:43:50.632Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3730574,
+   "minutes": 2.2568333333333332,
+   "at": "2026-12-16T06:09:42.667Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.391861,
+   "minutes": 2.5054,
+   "at": "2026-12-16T06:12:16.071Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3551781,
+   "minutes": 1.8723333333333334,
+   "at": "2026-12-16T06:14:09.483Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.44877259999999997,
+   "minutes": 3.1059,
+   "at": "2026-12-16T06:17:16.691Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -1116,6 +1160,331 @@
      10
     ]
    }
+  },
+  {
+   "id": "D38",
+   "claim": "Hydration can publish a child before its newly registered destination parent is published",
+   "where": "src/throttle/publisher/drain.ts:76 (reset)",
+   "severity": "medium",
+   "scenario": "Serialize two roots, one of which has a child. Dirty the standalone root first and then the child, and deserialize the snapshot into the same store. When the standalone root's throttle.published event fires during reset, register a new container and move the child into it. When reset reaches the child's original episode, its filter excludes the new container from the move group but publishes the child and its old parent. The child's published membership then names a missing container until the next wave. Deferring a registration should defer its dependent move as well.",
+   "size": "function",
+   "cause": "reset filters individual members out of an atomic publication group",
+   "confidence": "sure",
+   "recurs": "D32",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14
+    ]
+   },
+   "fix": [
+    "src/throttle/publisher/globals.ts"
+   ]
+  },
+  {
+   "id": "D39",
+   "claim": "A staggered root deletion moves surviving roots out of order in the published globals",
+   "where": "src/throttle/publisher/globals.ts:85 (publishGlobals)",
+   "severity": "medium",
+   "scenario": "Publish roots A, B, C in that order with a stagger batch of one, then unregister A and B in one notify window. When A's deletion publishes first, truth's root list is [C] and B is still published. Inserting B at its old absolute index of 1 produces [C, B] until the next wave. Removing just A from the published list should leave [B, C].",
+   "size": "function",
+   "cause": "retained roots are inserted at indices that still count already-deleted roots",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "A staggered child can be held back by an unrelated dwell on its parent",
+   "where": "src/throttle/publisher/globals.ts:57 (pendingParent)",
+   "severity": "medium",
+   "scenario": "Under batch-one stagger, register two children under an already published container. The first wave publishes the parent with the first child and saves the full intended order for the second. Hide the parent before the next wave, with a lifecycle dwell longer than the stagger interval. The second child's registration waits for that dwell and getPending reports the parent's gate, although its slot was already published in the intended order and can be projected without revealing the parent's hidden state.",
+   "fix": [
+    "src/throttle/publisher/globals.ts",
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "parent dependency checks dirty status without checking whether the published order already covers the child",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Publishing a burst of roots does cubic work before subscribers are notified",
+   "where": "src/throttle/publisher/globals.ts:85 (publishGlobals)",
+   "severity": "low",
+   "scenario": "Cold-load 1,000 standalone nodes into a throttled Store without stagger. Every single-root publication recomputes globals, then calls truth.rootIds.includes for each previously published root. The repeated linear searches make about 167 million ID comparisons in one flush, delaying subscribers even though building the root list needs only one pass per group.",
+   "size": "function",
+   "cause": "repeated linear membership lookups inside per-group root projection",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A reentrant move can let queued overflow publish without waiting out its stagger interval",
+   "where": "src/throttle/publisher/flush.ts:278 (scheduleNextWave)",
+   "severity": "medium",
+   "scenario": "Set `notifyMs: 10` and `stagger: { batch: 1, ms: 40 }`. Start with a published root, two containers, and a pane. In a single window, edit the root and then the pane. When the root publishes at 10 ms, move the still-pending pane into the other container from the root's `throttle.published` listener. The move joins both newly dirty containers to the pane's existing overflow episode. The next-wave check drops the stagger delay because those containers were missing from the wave snapshot and their notify deadline is 20 ms. The whole group publishes at 20 ms, although the pending pane had already been carried over by a full batch and the next stagger wave is due at 50 ms.",
+   "fix": [
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "function",
+   "cause": "overflow eligibility is recomputed after callbacks mutate group membership",
+   "confidence": "sure",
+   "recurs": "D7",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A parent edit can trigger a second subscriber notification for the same ready wave",
+   "where": "src/throttle/publisher/flush.ts:154 (publishWave)",
+   "severity": "low",
+   "scenario": "With `notifyMs: 10` and `stagger: { batch: 3, ms: 40 }`, flush a root, then register three children in one burst. The first wave publishes the parent and two children. Edit the parent's metadata before the second wave. At 50 ms both episodes are ready and fit in the batch, but the older child's entry is skipped because the parent is still dirty at the time it is visited. Publishing the parent does not revisit the child. Subscribers first see the parent edit without the child, then get an extra zero-delay timer and notification for the child. Both updates fit in the same ready wave.",
+   "fix": [
+    "src/throttle/publisher/globals.ts"
+   ],
+   "size": "function",
+   "cause": "one-pass traversal skips dependencies that settle later in the wave",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "Re-registering a root moves its old published record in the globals before the replacement publishes",
+   "where": "src/throttle/publisher/globals.ts:82 (publishGlobals)",
+   "severity": "low",
+   "scenario": "Publish roots A and B in that order. With a stagger batch of one, dirty B, then unregister and re-register A at a later time before the first flush. The first wave publishes B and leaves the old A record in place. The published root list already becomes [B, A] because the truth list names the new A and the check accepts the old record with the same ID. The root's old position should stay until the replacement publishes.",
+   "fix": [
+    "src/throttle/publisher/state.ts",
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "root ordering matches unpublished replacements by ID alone",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    14
+   ],
+   "sources": {
+    "codex": [
+     12,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Unthrottled mutations still read the throttle clock",
+   "where": "src/throttle/publisher/flush.ts:85 (schedule)",
+   "severity": "low",
+   "scenario": "Use `new Store({ clock })` without a throttle policy, for example a test fixture that toggles throttling while retaining the same instrumented clock. Registering a node or editing its metadata calls `clock.now()` on every scheduling attempt, and arming the microtask calls it again. The documented passthrough path uses a plain coalesced microtask and incurs no throttle bookkeeping. The system clock reads and the injected clock calls are unnecessary for this path.",
+   "fix": [
+    "src/throttle/publisher/state.ts"
+   ],
+   "size": "function",
+   "cause": "passthrough shares timestamped scheduling with throttled mode",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Changing unrelated keys in a shared dwell configuration alters the starvation cap",
+   "where": "src/throttle/publisher/state.ts:112 (createPublisherState)",
+   "severity": "low",
+   "scenario": "A host keeps a shared configuration such as `const dwell = { lifecycle: 100, tooltip: 1500 }` and passes `{ dwell }` to the store. The variable typechecks structurally. The publisher never uses `tooltip` to gate a machine, but its default starvation cap becomes 6000 ms instead of 400 ms. Repeated lifecycle changes can therefore withhold the node well past the cap implied by its only configured machine.",
+   "fix": [
+    "src/throttle/policy.ts"
+   ],
+   "size": "function",
+   "cause": "cap calculation counts keys that cannot gate machines",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Hydration can leave the published focus index pointing at a record whose published machine is blurred",
+   "where": "src/throttle/publisher/drain.ts:70 (reset)",
+   "severity": "medium",
+   "scenario": "Hydrate a snapshot with A focused, with dirty episodes for A and an unrelated X inserted first. In X's published listener, register a focus-capable root B, show it, and focus it. The drain can publish A's blur but excludes the new B. The focus index still reports A because B's focused record has not published, even though A's published machine reads blurred. The focus handoff should publish both sides together.",
+   "fix": [
+    "src/throttle/publisher/globals.ts"
+   ],
+   "size": "function",
+   "cause": "drain excludes the new side of a linked focus handoff",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "A reentrant flush can notify subscribers before it delivers its publication event",
+   "where": "src/throttle/publisher/flush.ts:188 (publishWave)",
+   "severity": "medium",
+   "scenario": "Keep two registered nodes A and B pending and call flushNow from A's throttle.published listener. The nested flush installs B, queues B's throttle.published edge behind A's listeners, and immediately invokes store subscribers. A subscriber sees B's new record while its event-driven pending indicator still contains B. The documented event-before-subscriber order should hold for B as well.",
+   "fix": [
+    "src/throttle/publisher/state.ts",
+    "src/throttle/publisher/drain.ts"
+   ],
+   "size": "design",
+   "cause": "episode delivery is queued during reentrancy but subscriber notification is immediate",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "When hydration absorbs a reentrant edit, a notification timer is left armed with nothing to publish",
+   "where": "src/throttle/publisher/drain.ts:86 (reset)",
+   "severity": "low",
+   "scenario": "On a store with notifyMs of 10, make roots A and B pending and hydrate. In A's throttle.published listener, call setMeta on B. This schedules a fresh timer, but reset then publishes B's existing episode with that edit and notifies subscribers. Ten milliseconds later, the timer fires with no work and notifies subscribers again. Once the reset has absorbed the edit, there should be no scheduled notification for it.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "reset cancels before callbacks but never checks whether their scheduled work was drained",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "A pinned reorder joined to structural changes waits out an unrelated lifecycle dwell before publishing",
+   "where": "src/throttle/publisher/mark.ts:104 (joinStructuralChanges)",
+   "severity": "medium",
+   "scenario": "Publish a container that allows pinning with A followed by visible, pinned B. Configure lifecycle dwell of 500 ms and notifyMs of 10 ms, hide B, then reorder B into slot 0 before the notify window expires. The parent order gets a bypass mark but the dependent pin update on B keeps B's lifecycle dwell. Joining those records makes the parent order wait roughly 500 ms. The reorder should take effect on its notify window with a consistent pin slot.",
+   "fix": [
+    "src/store/move/reorder.ts",
+    "src/store/pins.ts"
+   ],
+   "size": "function",
+   "cause": "the structural order bypass is absent from its linked pin update",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "A burst of metadata edits rescans the entire sibling order on each record sync, giving superlinear cost",
+   "where": "src/throttle/publisher/flush.ts:50 (syncPublishedRecord)",
+   "severity": "low",
+   "scenario": "A live data feed updates metadata on every pane in a container with hundreds of children. Even when every edit preserves membership, each singleton publication adds the same parent to affectedOrders and projectPublishedOrder traverses every child. The burst takes quadratic work in the number of panes. Updating an existing leaf's metadata should leave the parent projection untouched when the membership and pin are unchanged.",
+   "size": "function",
+   "cause": "order projection treats every member write as a structural change",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1160,7 +1529,7 @@
   "lines": 1450
  },
  "lines": 862,
- "reviewAt": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
+ "reviewAt": "fc2986100c35a03127a0f344c8557a9683cc3d95",
  "fixMoves": [
   {
    "run": 176,
@@ -1189,6 +1558,13 @@
    "from": "f1abe4ee8a9b6c8f4dc32fe3de2ec88add2a1746",
    "to": "474b35fbadd38546083179c957c2d262925f41a5",
    "changed": true
+  },
+  {
+   "run": 258,
+   "after": 10,
+   "from": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
+   "to": "43eabfd349920c653df63515ae4b050a1820838b",
+   "changed": true
   }
  ],
  "drifts": [
@@ -1196,6 +1572,12 @@
    "after": 6,
    "from": "474b35fbadd38546083179c957c2d262925f41a5",
    "to": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
+   "kept": 1
+  },
+  {
+   "after": 10,
+   "from": "43eabfd349920c653df63515ae4b050a1820838b",
+   "to": "fc2986100c35a03127a0f344c8557a9683cc3d95",
    "kept": 1
   }
  ]
