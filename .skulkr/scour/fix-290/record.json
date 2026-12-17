@@ -1,0 +1,284 @@
+{
+ "run": 290,
+ "areas": [
+  {
+   "area": "focus",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 17,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ff44d1a066f72e24491892990bd823501aac5e83",
+     "defects": [
+      {
+       "id": "D183",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D189",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D188",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D196",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D158",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D181",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D186",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D190",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D192",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D195",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D184",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D187",
+       "recurrent": false,
+       "files": [
+        "src/run-strategy.ts",
+        "src/store/container.ts"
+       ]
+      },
+      {
+       "id": "D180",
+       "recurrent": false,
+       "files": [
+        "src/run-strategy.ts"
+       ]
+      },
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/run-strategy.ts"
+       ]
+      },
+      {
+       "id": "D185",
+       "recurrent": false,
+       "files": [
+        "src/store/events.ts",
+        "src/store/move/move-node.ts",
+        "src/store/move/move-nodes.ts"
+       ]
+      },
+      {
+       "id": "D182",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D183",
+       "verdict": "fixed",
+       "line": "[D183] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D189",
+       "verdict": "fixed",
+       "line": "[D189] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D188",
+       "verdict": "fixed",
+       "line": "[D188] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D196",
+       "verdict": "fixed",
+       "line": "[D196] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D158",
+       "verdict": "fixed",
+       "line": "[D158] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D181",
+       "verdict": "fixed",
+       "line": "[D181] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D186",
+       "verdict": "fixed",
+       "line": "[D186] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D190",
+       "verdict": "fixed",
+       "line": "[D190] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D192",
+       "verdict": "fixed",
+       "line": "[D192] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D195",
+       "verdict": "fixed",
+       "line": "[D195] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D184",
+       "verdict": "fixed",
+       "line": "[D184] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D187",
+       "verdict": "fixed",
+       "line": "[D187] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D180",
+       "verdict": "fixed",
+       "line": "[D180] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D185",
+       "verdict": "fixed",
+       "line": "[D185] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      },
+      {
+       "id": "D182",
+       "verdict": "fixed",
+       "line": "[D182] (scour): fixed 61e74eecda (guided)",
+       "sha": "61e74eecda"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour290-focus-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": 0.6938133,
+     "minutes": 5.8754,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "61e74eecdadab1b80570709e2139e01874fb5978",
+     "defects": [
+      {
+       "id": "D194",
+       "recurrent": false,
+       "files": [
+        "src/layout/page.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D194",
+       "verdict": "fixed",
+       "line": "[D194] (scour): fixed 84b3f3bad5 (guided)",
+       "sha": "84b3f3bad5"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour290-focus-b2",
+     "verify": {
+      "ok": true,
+      "files": 18,
+      "testFiles": {
+       "failed": 0,
+       "passed": 209,
+       "total": 209
+      },
+      "tip": "e1fa8a742333e3ebb5092040909b92b9543dbd02"
+     },
+     "repairs": 0,
+     "costUsd": 0.5717087000000001,
+     "minutes": 2.5243,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "ff44d1a066f72e24491892990bd823501aac5e83",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-17T21:56:39.574Z"
+ },
+ "started": "2026-12-17T21:50:47.015Z"
+}

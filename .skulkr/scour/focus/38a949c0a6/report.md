@@ -5,7 +5,7 @@ Repeated blind reviews of the area `focus` (9 files, 470 lines) at the frozen co
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D166 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.18. `skulkr scour report focus` rewrites this file from the ledger.
+Stopped: D181 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.17. `skulkr scour report focus` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -62,6 +62,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  45 | codex  |        7 |   3 |      177 | 105 |  34 |      335.5 |  158.5 |    33.7% | $0.61 |    $0.13 |     3.2 |
 |  46 | codex  |        6 |   0 |      177 | 103 |  34 |      329.6 |  152.6 |    32.4% | $0.59 |    $0.13 |     2.9 |
 |  47 | codex  |        7 |   1 |      178 | 103 |  34 |      330.7 |  152.7 |    31.7% | $0.53 |    $0.13 |     2.3 |
+|  48 | codex  |        9 |   9 |      187 | 112 |  34 |      367.6 |  180.6 |    33.6% | $0.55 |    $0.13 |     2.6 |
+|  49 | codex  |        8 |   4 |      191 | 112 |  38 |      352.7 |  161.7 |    32.8% | $0.47 |    $0.13 |     2.1 |
+|  50 | codex  |        7 |   1 |      192 | 109 |  40 |      337.5 |  145.5 |    31.2% | $0.49 |    $0.13 |     2.2 |
+|  51 | codex  |        6 |   0 |      192 | 109 |  36 |      353.8 |  161.8 |    30.7% | $0.54 |    $0.13 |     2.3 |
+|  52 | codex  |        8 |   3 |      195 | 111 |  37 |      358.3 |  163.3 |    30.6% | $0.66 |    $0.13 |     3.2 |
+|  53 | codex  |        6 |   1 |      196 | 111 |  36 |      363.9 |  167.9 |    30.1% | $0.51 |    $0.14 |     2.3 |
 
 ## Estimates
 
@@ -70,8 +76,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       17 |       20.0 |    3.0 |    11.3% |       – |
-| all sources | Chao2     |        47 |      178 |       47.0 |  152.7 |    31.7% |       – |
+| codex       | Chao2     |         6 |       18 |       31.3 |   13.3 |    16.5% |       – |
+| all sources | Chao2     |        53 |      196 |       53.0 |  167.9 |    30.1% |       – |
 
 ## Defects
 
@@ -257,3 +263,21 @@ Each source's column counts the occasions that found the defect.
 | D176 | A round-trip move changes the focused pane's visible ordinal at the same structural index, and the change goes unannounced                                      | src/focus/announcer.ts:138 (bindAnnouncer)                                                                        |    45 |     1 | low      |
 | D177 | Dropping the focused pane into a collapsed empty dock produces no move announcement                                                                             | src/focus/announcer.ts:137 (bindAnnouncer)                                                                        |    45 |     1 | medium   |
 | D178 | If the focus projection's host child filter throws, unregister can stop partway through after it has already changed the stack's active tab                     | src/focus/strategy-visibility.ts:261 (shownChildren)                                                              |    47 |     1 | medium   |
+| D179 | Focus projection ignores the strategy state that a headless renderer supplies                                                                                   | src/focus/strategy-visibility.ts:399 (shownChildren)                                                              |    48 |     4 | medium   |
+| D180 | Headless focus projection drops the renderer's child filter                                                                                                     | src/focus/strategy-visibility.ts:342 (shownChildren)                                                              |    48 |     3 | medium   |
+| D181 | Navigation rejects drag-opened rails when only the attached host, not the geometry, reports the drag                                                            | src/focus/strategy-visibility.ts:359 (shownChildren)                                                              |    48 |     6 | medium   |
+| D182 | A throwing child filter escapes directional navigation before the fallback can run                                                                              | src/focus/resolve.ts:136 (builtinResolve)                                                                         |    48 |     2 | medium   |
+| D183 | A strategy override's result is validated against a different layout strategy from the one that produced it                                                     | src/focus/resolve.ts:130 (builtinResolve)                                                                         |    48 |     2 | medium   |
+| D184 | An atomic reorder that restores the original position is announced as a move                                                                                    | src/focus/announcer.ts:234 (bindAnnouncer)                                                                        |    48 |     4 | medium   |
+| D185 | Moving an unfocused pane and then focusing it in the same transaction is announced as a relocation                                                              | src/focus/announcer.ts:214 (bindAnnouncer)                                                                        |    48 |     1 | low      |
+| D186 | A departure hook that throws discards the visibility check that succession uses                                                                                 | src/focus/strategy-visibility.ts:408 (shownChildren)                                                              |    48 |     5 | medium   |
+| D187 | Rolling back a headless strategy swap loses the previous focus projection                                                                                       | src/focus/strategy-visibility.ts:101 (noteHeadlessStrategy)                                                       |    48 |     1 | low      |
+| D188 | On a throttled store, published navigation loses the layout information that a headless layout recorded                                                         | src/focus/strategy-visibility.ts:109 (notedLayout)                                                                |    49 |     3 | medium   |
+| D189 | Directional navigation ignores the strategy that a headless layout recorded                                                                                     | src/focus/resolve.ts:130 (builtinResolve)                                                                         |    49 |     4 | medium   |
+| D190 | Move announcements give a visible position to a pane that arrives collapsed                                                                                     | src/focus/announcer.ts:180 (bindAnnouncer)                                                                        |    49 |     1 | medium   |
+| D191 | Headless focus projection drops the inputs used to produce the layout                                                                                           | src/focus/strategy-visibility.ts:83 (noteHeadlessStrategy)                                                        |    49 |     3 | medium   |
+| D192 | A peer newly shown in the move is left out of the announced position and total because its geometry is stale                                                    | src/focus/announcer.ts:182 (bindAnnouncer)                                                                        |    50 |     1 | low      |
+| D193 | An atomic sequence of reorders announces the focused pane's final position repeatedly, once per reorder, instead of once                                        | src/focus/announcer.ts:227 (bindAnnouncer)                                                                        |    52 |     1 | medium   |
+| D194 | A provisional visibility query can veto a pane that the full layout actually drew, so succession rejects a visible pane                                         | src/focus/strategy-visibility.ts:416 (shownChildren)                                                              |    52 |     1 | medium   |
+| D195 | Move announcements count a newly shown peer in the position and total even when geometry reports it as collapsed                                                | src/focus/announcer.ts:183 (bindAnnouncer)                                                                        |    52 |     1 | low      |
+| D196 | When a headless strip with no attached host changes its capacity, panes it now withholds stay in the keyboard navigation ring                                   | src/focus/strategy-visibility.ts:126 (hasCurrentFocusLayout)                                                      |    53 |     1 | medium   |
