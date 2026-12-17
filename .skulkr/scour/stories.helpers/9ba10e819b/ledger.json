@@ -86,6 +86,83 @@
    "at": "2026-12-16T00:59:10.364Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.466156,
+   "minutes": 2.4497666666666666,
+   "at": "2026-12-16T13:57:35.418Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4629128,
+   "minutes": 2.1420666666666666,
+   "at": "2026-12-16T13:59:44.251Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5129831,
+   "minutes": 2.7911833333333336,
+   "at": "2026-12-16T14:02:32.034Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3920655,
+   "minutes": 1.8381333333333334,
+   "at": "2026-12-16T14:04:22.607Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.4716965,
+   "minutes": 2.7544166666666663,
+   "at": "2026-12-16T14:07:08.153Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.4157301,
+   "minutes": 2.1193666666666666,
+   "at": "2026-12-16T14:09:15.884Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.4069158,
+   "minutes": 1.9110666666666667,
+   "at": "2026-12-16T14:11:10.806Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -717,12 +794,394 @@
      7
     ]
    }
+  },
+  {
+   "id": "D25",
+   "claim": "The 60px drift control cannot demonstrate a limited move",
+   "where": "src/react/stories/Repel.stories.tsx:172 (Repel.argTypes)",
+   "severity": "low",
+   "scenario": "Leave the gap at 8px, select 60px drift, and add two windows at Center. The 120×72px windows need at least 80px of travel to separate, so the second window stays exactly on the first as it does at 0px drift. Different anchors are already far enough apart at the default gap. The limited setting should let the second window move and still show some later window staying put when the limit is exhausted.",
+   "size": "line",
+   "cause": "drift preset below the shortest escape distance",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     10,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Repel reports a negative gap while laying out with the default gap",
+   "where": "src/react/stories/Repel.stories.tsx:160 (RepelZone)",
+   "severity": "low",
+   "scenario": "Enter -1 in Ladle's numeric gap control and add two windows at Center. The story says the windows keep -1px from one another. The strategy rejects the negative gap and separates them by 8px. The story should display the effective gap or constrain the control to supported values.",
+   "size": "function",
+   "cause": "help text interpolates the raw control value",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    11,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     11,
+     13,
+     14
+    ]
+   },
+   "fix": [
+    "src/react/stories/Repel.stories.tsx"
+   ]
+  },
+  {
+   "id": "D27",
+   "claim": "Unsplit silently does nothing after a horizontal split at the root",
+   "where": "src/react/stories/SplitOperation.stories.tsx:136 (unsplit)",
+   "severity": "low",
+   "scenario": "Open the story, click split x, then click unsplit. The root is already an x strip, so split inserts p2 in the root without creating the supplied group. The unsplit button stays enabled, but its group stack is empty and pressing it has no effect or feedback. The control should indicate that there is no group to dissolve.",
+   "size": "function",
+   "cause": "unsplit availability is never reflected in the control",
+   "confidence": "sure",
+   "recurs": "D24",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "The edge-scroll example gives a stale drop-registration rule",
+   "where": "src/react/stories/Scrolling.stories.tsx:198 (RAMPS)",
+   "severity": "low",
+   "scenario": "Follow the story as an integration example and pass edgeScroll as an inline object to Container. The comment says this re-registers the drop target on every render. useDropIntentTarget creates a stable registration and reads the current edgeScroll through a getter backed by useCommittedOptions, so changing the object alone updates the ramp without re-registering.",
+   "size": "line",
+   "cause": "comment describes an older registration dependency",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "After a two-axis split, Unsplit loses track of the surviving column groups, so they cannot be dissolved",
+   "where": "src/react/stories/SplitOperation.stories.tsx:69 (SplitAndUnsplit, attempt)",
+   "severity": "medium",
+   "scenario": "Click split both on the initial pane, then click unsplit twice. The first unsplit dissolves g1 and promotes g1-c0 and g1-c1 into the root, leaving both vertical splits visible. The second click does nothing because the story recorded only g1. The story should let the user dissolve the remaining column groups with the same control.",
+   "fix": [
+    "src/react/stories/SplitOperation.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "only the outer group is tracked for a multi-group split",
+   "confidence": "sure",
+   "recurs": "D18",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    13
+   ],
+   "sources": {
+    "codex": [
+     9,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Stories that should only scroll vertically get a horizontal scrollbar when the platform's native scrollbars are wider",
+   "where": "src/react/stories/Scrolling.stories.tsx:181 (ScrollAwareNavigation), :240 (DragToTheEdgeToScroll), :300 (PresetDragToTheEdgeToScroll), :403 (GridOverflowModes)",
+   "severity": "low",
+   "scenario": "Open the dock demos or switch the grid to scroll mode in a browser with a 17px classic vertical scrollbar. The 300px dock scroller has 283px left for its fixed 284px container, and the 460px grid scroller has 443px left for its 444px container. Each gains horizontal overflow even though the fixture is demonstrating vertical overflow, and the horizontal scrollbar takes height from the usable viewport.",
+   "fix": [
+    "src/react/stories/Scrolling.stories.tsx",
+    "src/react/stories/capabilities.css"
+   ],
+   "size": "function",
+   "cause": "fixed layout widths assume at most 16px of scrollbar space",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    14
+   ],
+   "sources": {
+    "codex": [
+     9,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "The folder selector shows which folder is selected only visually and does not expose the selection to assistive technology",
+   "where": "src/react/stories/Reorder.stories.tsx:158 (Handle)",
+   "severity": "low",
+   "scenario": "Tab to Drafts and activate it. The highlight changes through data-selected, while the focused button's accessible state stays the same. The updated output names the selection separately, but returning to the button later still gives no indication that it is selected. The folder button should expose its current selection state.",
+   "size": "line",
+   "cause": "selection stored in a CSS-only attribute",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Native text-selection scrolling can still scroll the pane when the edge-scroll demo is set to Off",
+   "where": "src/react/stories/Scrolling.stories.tsx:148 (paneChrome)",
+   "severity": "medium",
+   "scenario": "In Chromium, select off, start a mouse drag on the selectable pane title, and hold close to the scroller's bottom edge. The browser's native selection autoscroll can move the scroller even though maxRate is zero. The preset story's draggable panel at line 310 exposes the same selectable text. The existing Playwright fixture in e2e/capabilities.spec.ts explicitly avoids the last 10px to avoid this behavior.",
+   "fix": [
+    "src/react/stories/capabilities.css"
+   ],
+   "size": "line",
+   "cause": "selectable text on the whole-pane drag surface",
+   "confidence": "likely",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     10,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Showing a hidden pane removes the control that has keyboard focus, so the keyboard user loses their place",
+   "where": "src/react/stories/SeamBury.stories.tsx:211 (HiddenPanes)",
+   "severity": "low",
+   "scenario": "Hide Sidebar with the seam keyboard controls, tab to Show Sidebar, and press Enter. Showing the pane removes the focused button from the document. The story supplies no focus destination, so the user loses their position instead of returning to the restored pane's seam or another surviving control.",
+   "size": "function",
+   "cause": "conditional removal of the focused restore button",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "The Unsplit button stays enabled when there is no group it can dissolve",
+   "where": "src/react/stories/SplitOperation.stories.tsx:183 (SplitAndUnsplit)",
+   "severity": "low",
+   "scenario": "Click split x on the initial panel. The root already runs an x-axis strip, so the operation inserts a sibling directly and attempt records no group. Unsplit is still enabled and silently does nothing. After split both and one Unsplit, the two column groups also remain on screen without a tracked group. The control should show when a group can be dissolved and account for surviving groups that the demo created.",
+   "size": "function",
+   "cause": "enabled control backed by a partial group list",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    12,
+    14
+   ],
+   "sources": {
+    "codex": [
+     10,
+     12,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Trays starts with empty trays when embedded in the guide",
+   "where": "src/react/stories/RecursiveZones.stories.tsx:25 (Trays)",
+   "severity": "medium",
+   "scenario": "Open the Nesting and recursion or The capabilities in full guide. Each renders <Trays /> directly, so the Ladle story metadata supplies no props. The loop compares its index with undefined and creates no Item panes, and the undefined second-tray flag creates Solo. The embedded example should show the two populated recursive panels the story demonstrates.",
+   "size": "line",
+   "cause": "defaults exist only in Ladle story metadata",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "The stackStrategy guide demo shows every pane at once instead of one at a time",
+   "where": "src/react/stories/Stack.stories.tsx:10 (STRATEGIES)",
+   "severity": "medium",
+   "scenario": "Open the stackStrategy guide. Its embedded Stack registers stripStrategy under the stack key and renders all three panes vertically, while the guide promises one active pane and withholds the others. The demo should use stackStrategy and let the reader switch active panes.",
+   "size": "design",
+   "cause": "legacy vertical strip bound to the stack strategy ID",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "The automatic-unsplit guide demo offers no way to trigger automatic unsplitting",
+   "where": "src/react/stories/SplitOperation.stories.tsx:136 (SplitAndUnsplit)",
+   "severity": "medium",
+   "scenario": "Follow the Unsplitting a group left with one pane guide to its embedded SplitAndUnsplit. After split y, the only way to remove the wrapper is the unsplit button, which manually dissolves the group while preserving both panes. The demo has no way to enable autoUnsplit and remove one pane to observe the remaining pane promoted automatically.",
+   "fix": [
+    "src/guide/04-06-auto-unsplit.stories.mdx"
+   ],
+   "size": "design",
+   "cause": "automatic transition illustrated with a manual group-dissolve demo",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Some Trays control values make the item labels clip",
+   "where": "src/react/stories/RecursiveZones.stories.tsx:152 (Trays.argTypes)",
+   "severity": "low",
+   "scenario": "Set cols to 1 and trayChildren to 6. The two outer panels share the 480px height in two rows, giving each 222px before its own title and borders. Tray 1 then divides the remaining height after its padding and five gaps into six panes of about 24px each. The inner title boxes require about 30px and the panels hide overflow, so the layout clips the item chrome at valid control settings.",
+   "size": "function",
+   "cause": "fixed tray height and no minimum space for item chrome",
+   "confidence": "likely",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "All three Recursive Zones controls leave the rendered tree unchanged",
+   "where": "src/react/stories/RecursiveZones.stories.tsx:129 (Trays)",
+   "severity": "medium",
+   "scenario": "Open Trays and turn off Show Second Tray, raise the column count from 2 to 3, or change the item count from 3 to 4 → the story builds a fresh Store, but the mounted Provider retains its original Store, so Tray 2, the old grid and the original three items remain on screen.",
+   "size": "line",
+   "cause": "replacing the store prop on a provider that captures its initial store",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Stack's Gap and Padding controls leave the rendered layout unchanged",
+   "where": "src/react/stories/Stack.stories.tsx:60 (Stack)",
+   "severity": "medium",
+   "scenario": "Slide Gap from 8px to 24px or Padding from 8px to 24px → the story seeds a fresh Store with the new value, but its mounted Provider retains the first Store, so the spacing stays at 8px.",
+   "size": "line",
+   "cause": "replacing the store prop on a provider that captures its initial store",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Touch Hold says scrolling is disabled even when a swipe that starts between songs scrolls the list",
+   "where": "src/react/stories/Reorder.stories.tsx:227 (TouchHold)",
+   "severity": "low",
+   "scenario": "In touch emulation, choose the unset option and start a vertical swipe in the phone's 8px side padding or a 4px gap between songs. The list scrolls because the touch claim applies only to the song wrappers. The option says the entire list cannot scroll by touch.",
+   "size": "line",
+   "cause": "mode label describes the scroller instead of the drag sources",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "The destroy story's keyboard directions can lead the user to a seam that cannot arm the overshoot gesture",
+   "where": "src/react/stories/SeamBury.stories.tsx:123 (DestroyOnOvershoot)",
+   "severity": "low",
+   "scenario": "Follow the instruction to tab to a seam and press Right on the Preview–Console seam. This shrinks Console, which is destroy-locked, so the seam stops at its floor and Enter does nothing. The recipe needs to identify the Editor–Preview seam for Right or specify Left on the Preview–Console seam.",
+   "size": "line",
+   "cause": "the instructions leave the seam unspecified",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1246,
- "reviewAt": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+ "reviewAt": "fc2986100c35a03127a0f344c8557a9683cc3d95",
  "drifts": [
   {
    "after": 4,
@@ -731,6 +1190,21 @@
    "kept": 0.884,
    "gained": 7,
    "lost": 3
+  },
+  {
+   "after": 7,
+   "from": "188568873668a371634d42716363ca360ca95314",
+   "to": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+   "kept": 1
+  }
+ ],
+ "fixMoves": [
+  {
+   "run": 256,
+   "after": 7,
+   "from": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+   "to": "188568873668a371634d42716363ca360ca95314",
+   "changed": true
   }
  ]
 }

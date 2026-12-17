@@ -318,6 +318,61 @@
    "at": "2026-12-16T00:17:16.721Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.4577485,
+   "minutes": 2.6879999999999997,
+   "at": "2026-12-16T20:57:41.680Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.45751440000000004,
+   "minutes": 2.3262833333333335,
+   "at": "2026-12-16T21:00:02.241Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.5967137,
+   "minutes": 3.37545,
+   "at": "2026-12-16T21:03:25.683Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.4911867,
+   "minutes": 2.5324,
+   "at": "2026-12-16T21:05:58.279Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.5929989,
+   "minutes": 3.1811333333333334,
+   "at": "2026-12-16T21:09:10.338Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -2666,13 +2721,15 @@
    "sightings": [
     25,
     26,
-    27
+    27,
+    29
    ],
    "sources": {
     "codex": [
      25,
      26,
-     27
+     27,
+     29
     ]
    }
   },
@@ -2853,12 +2910,445 @@
      28
     ]
    }
+  },
+  {
+   "id": "D110",
+   "claim": "React gestures ignore interruptible commits, bypassing the store's commit/transaction guard",
+   "where": "src/react/useGesture.ts:33 (useGesture)",
+   "severity": "medium",
+   "scenario": "A React host passes interruptibleCommit: true and its commit callback calls cancel when final admission fails. The wrapper never forwards the flag, so Gesture refuses cancellation during commit and release reports a commit.",
+   "fix": [
+    "src/react/useGesture.ts"
+   ],
+   "size": "line",
+   "cause": "option omitted by the live-options adapter",
+   "confidence": "sure",
+   "recurs": "D92",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30,
+    31,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30,
+     31,
+     32,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "A Suspense subtree that is hidden but still holds its handle can start a gesture",
+   "where": "src/react/useGesture.ts:26 (useGesture)",
+   "severity": "medium",
+   "scenario": "A visible component exposes its Gesture to a parent shortcut handler. An urgent update suspends the component and displays the fallback. Layout cleanup cancels any current gesture, but the insertion effect stays connected, so the parent can start, arm, and release a new gesture against the hidden UI.",
+   "fix": [
+    "src/react/useGesture.ts"
+   ],
+   "size": "function",
+   "cause": "admission tracks insertion lifetime while cancellation tracks layout visibility",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     29,
+     31,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Replacing the scroller can leave the new scroller's scroll origin without overflow-origin compensation",
+   "where": "src/react/useContainerLayout.ts:868 (useOverflowOrigin)",
+   "severity": "medium",
+   "scenario": "A scroll wrapper is replaced by a child-only update while a window extends 60px past the layout's left edge. The old element's detach wakes the binding observer, which switches listeners and records the new element's scrollLeft of 0. The compensation runs only from the hook owner's layout effect, so the new element displays the layout origin 60px farther right until the owner commits again.",
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "listener attachment and origin compensation use different element-change triggers",
+   "confidence": "likely",
+   "recurs": "D6",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "Depending on unmount order, a JSX pane that is also being deleted can be rehomed",
+   "where": "src/react/useNodeBinding.ts:354 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Render a Zone with rehome followed by a sibling Panel with explicit parentId pointing at that Zone. Remove both siblings in one update. The Zone's insertion cleanup runs first, and its JSX ancestry check treats the still-registered Panel as a survivor. The destination gets a move and runs its arrival behavior for the Panel, which the next cleanup immediately unregisters. Reversing the sibling order avoids that move.",
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "synchronous rehome classifies siblings before the commit's remaining deletions",
+   "confidence": "sure",
+   "recurs": "D49",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    33
+   ],
+   "sources": {
+    "codex": [
+     29,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Replacing the pointer surface leaves the layout preview at the old coordinates",
+   "where": "src/react/useContainerLayout.ts:324 (useDropContainerLayout)",
+   "severity": "low",
+   "scenario": "A hook consumer holds a ScreenDropPreview during a drag and swaps a ref-backed pointer surface for a different element at a different screen offset. useElementBinding detects the new surface, but the preview effect depends on the stable ref object and unchanged preview and view. A cursor-sensitive strategy continues to render at coordinates converted through the removed element until a new preview sample arrives.",
+   "size": "function",
+   "cause": "effect tracks ref identity instead of the bound surface",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "A zoomed-out scroll frame sizes itself from the unscaled flex basis",
+   "where": "src/react/useContainerLayout.ts:729 (zoomedScrollFrame)",
+   "severity": "medium",
+   "scenario": "Put a fixed-viewport 600px container in a horizontal flex scroller and give it style={{ flex: '0 0 600px' }}. At scale 0.5 the frame computes a 300px footprint, then applies the original 600px flex basis. The frame still occupies 600px, leaving 300px of scrollable blank space after the rendered container.",
+   "size": "function",
+   "cause": "unscaled flex sizing overrides the computed frame footprint",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "A recovered pane can inherit a hidden prop that its committed JSX has removed",
+   "where": "src/react/useNodeBinding.ts:318 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Replace a keyed Zone while retaining an explicitly parented Panel after it in JSX, outside any Zone context. In the same update, remove the Panel's hidden={true} prop. The replacement Zone wakes the retained Panel before its insertion effect updates latest, so recovery captures the old hidden lifecycle callback. The recovery queue hides the newly registered pane, and the current unset lifecycle only shows newly mounted panes, leaving this one hidden.",
+   "size": "function",
+   "cause": "queued recovery applies props captured before the binding's insertion effect",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Resize suppression stays published after its two-frame hold ends",
+   "where": "src/react/useSettle.ts:61 (useResizePaintPending)",
+   "severity": "low",
+   "scenario": "Resize a Container, then leave it idle. The second frame clears a ref without scheduling a render. A child reading the public useLayoutContext still receives settleMs: 0 after the hold has expired, even if the child independently rerenders to animate its own chrome using the container's settle duration.",
+   "size": "function",
+   "cause": "timer expiry changes a ref without publishing the restored duration",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "Responsive direction changes can leave generated margins on an authored side",
+   "where": "src/react/useContainerLayout.ts:597 (useOverflowExtent)",
+   "severity": "low",
+   "scenario": "Give a fixed-viewport scrolling container left overflow and style={{ marginInlineStart: 12 }}. Start with inherited LTR direction, then let a viewport media query switch an ancestor to RTL while the fixed box keeps its dimensions. The direction observer sees neither an attribute mutation nor a relevant render, so the hook keeps suppressing the generated left margin after the authored margin has moved to the right. The leftmost panes remain unreachable.",
+   "size": "function",
+   "cause": "CSS axis tracking only observes ancestor attribute mutations",
+   "confidence": "likely",
+   "recurs": "D108",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Revealing a suspended layout can leave it disconnected from host updates",
+   "where": "src/react/useContainerLayout.ts:243 (useDropContainerLayout)",
+   "severity": "medium",
+   "scenario": "A mounted container inside Suspense is hidden by a fallback, then revealed with the same ID and registry. Hiding runs the layout-effect cleanup, which destroys the host and clears its listeners. The external-store subscription is a passive effect, so a Suspense hide/reveal that preserves passive effects never reinstalls that listener. Later host changes, such as pointer-driven layout or a scroll offset, can sit undisplayed until another React update renders the container.",
+   "fix": [
+    "src/container-host/host.ts"
+   ],
+   "size": "function",
+   "cause": "host teardown clears a subscription owned by a different effect lifetime",
+   "confidence": "likely",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     31,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "A replaced scroller keeps its old listener and misses the new scroller's scroll offset",
+   "where": "src/react/useContainerLayout.ts:155 (useElementBinding)",
+   "severity": "medium",
+   "scenario": "A child that owns the scroller swaps a keyed element behind the same ref while the component using useContainerLayout or useScrollOffset stays mounted without rendering. If the old element is already display:none and has reported zero size, detaching it need not deliver another resize. The hook observes only the old element and keeps its listener there, so scrolling the replacement does not update sticky placements or focus geometry.",
+   "size": "design",
+   "cause": "ref replacement is inferred from a resize of the old element",
+   "confidence": "likely",
+   "recurs": "D3",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "Zoomed scroll frames discard trailing margins declared in CSS classes",
+   "where": "src/react/useContainerLayout.ts:691 (zoomedScrollFrame)",
+   "severity": "medium",
+   "scenario": "Give a scrollable Container a class with margin-right: 24px and margin-bottom: 12px, then change its view scale from 1 to 0.5. The content box becomes absolute and the new frame contributes neither trailing margin to the parent layout, so neighboring items and the scroll extent lose that space. The same margins passed through the style prop are carried by the frame.",
+   "size": "function",
+   "cause": "measured CSS margins cover only left and top",
+   "confidence": "sure",
+   "recurs": "D80",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     31,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "Zoomed layout freezes CSS-driven flex/grid placement until the next render or resize",
+   "where": "src/react/useContainerLayout.ts:781 (useZoomedScrollFrame)",
+   "severity": "medium",
+   "scenario": "A scrollable zoomed Container uses a class with order: -1 under a media query and order: 1 outside it. The viewport and box have fixed dimensions. Crossing the breakpoint updates the computed order on the absolute inner box, but neither size observer fires and the flex-item frame keeps its old inline order. The container stays on the wrong side of its siblings.",
+   "size": "function",
+   "cause": "a size-only observer drives a cache of computed item styles",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     31,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "Overflow-origin compensation uses a stale scroll range when overflow changes independently of a resize",
+   "where": "src/react/useContainerLayout.ts:851 (useOverflowOrigin)",
+   "severity": "medium",
+   "scenario": "In an RTL scroller of fixed width, an image in a neighboring item loads and increases the horizontal scroll range from 200 to 300 without rendering the Container or resizing the scroller. The user scrolls to -50. A later container update adds 20px of leading margin and grows the range to 320. Compensation uses the cached range of 200 and requests -150 instead of retaining -50, moving the layout origin by 100px.",
+   "size": "function",
+   "cause": "previous scroll range is tracked only on scroller resize or React commit",
+   "confidence": "sure",
+   "recurs": "D88",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     31,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "A nested container can animate the final update of its ancestor's resize",
+   "where": "src/react/useSettle.ts:102 (useSettle)",
+   "severity": "medium",
+   "scenario": "A parent seam controls a pane through onPlacementChange. The host uses the final callback to change layout options in a nested container whose designed viewport stays fixed. On pointerup the ancestor suppresses its own settle while applying the final update, but publishes resizing=false immediately. The descendant sees neither a viewport change nor a final-resize revision of its own, so its children ease to the final layout while the parent snaps into place.",
+   "fix": [
+    "src/react/resize-gesture.ts"
+   ],
+   "size": "function",
+   "cause": "the resize context drops suppression before the ancestor's final paint",
+   "confidence": "sure",
+   "recurs": "D89",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     31,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "A registration listener can remove a preset before its initial reconcile",
+   "where": "src/react/useNodeBinding.ts:294 (useNodeBinding, attempt)",
+   "severity": "medium",
+   "scenario": "A store listener enforces a limit by unregistering a newly registered Panel as soon as it receives node.registered. With a declared meta prop, registerNode returns after that listener has committed the removal, but the binding calls its initial reconcile anyway. The reconcile calls setMeta on the missing ID and the binding rethrows the error from its layout effect. If the listener supplied an imperative replacement under the same ID, reconcile instead writes the departing JSX panel's props onto that replacement.",
+   "size": "function",
+   "cause": "initial reconciliation assumes the registered record survives synchronous event delivery",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "Zooming resolves a logical margin against the wrong writing direction",
+   "where": "src/react/useContainerLayout.ts:729 (zoomedScrollFrame)",
+   "severity": "medium",
+   "scenario": "In an LTR scroller, supply a Container with a class that sets direction: rtl, style={{ marginInlineStart: 24 }}, and scrollRef. At scale 1 the authored margin is on the right. At scale 0.5 the hook moves it to the frame, which inherits LTR because it copies direction only from inline style. The margin appears on the left even though the container is still RTL.",
+   "size": "function",
+   "cause": "frame drops the class-resolved writing direction",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "Registration reconciles a preset's props onto an imperative replacement node that has the same ID",
+   "where": "src/react/useNodeBinding.ts:294 (useNodeBinding, attempt)",
+   "severity": "medium",
+   "scenario": "A host listens for node.registered for a particular Panel ID and replaces the registered record with an imperative node at the same ID, for example when restoring a saved pane. The listener completes its own store operations before registerNode returns. The hook then marks itself mounted and runs the Panel's reconcile callback against the replacement, applying the JSX pane's metadata, hints, placement or lock to a record it does not own. The layout and cleanup paths already check for ownership before touching the record.",
+   "size": "function",
+   "cause": "ownership assumed across a call that delivers store events",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "Recreating a parent at the same ID can recover a retained child into the old parent",
+   "where": "src/react/useNodeBinding.ts:211 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "In one commit, replace a Zone with a keyed Zone at the same ID and retarget a separately mounted Panel from that ID to another existing Zone. If the replacement Zone's insertion effect runs before the retained Panel's, it drains the parent waiter using the Panel's prior committed parentId. The Panel registers again under the replacement Zone and clears its retry callback. Its insertion effect then sees the new parentId but has no callback left, so it stays under the old ID. Recovery should place it under the new declaration, as it does when the old ID remains absent.",
+   "size": "function",
+   "cause": "recovery completes before retained binding publishes its new parent",
+   "confidence": "likely",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "A rehoming preset fails to unmount when one of its children has already been destroyed",
+   "where": "src/react/useNodeBinding.ts:396 (useNodeBinding insertion cleanup)",
+   "severity": "medium",
+   "scenario": "Register an imperative child in a JSX Zone with a live rehome destination. Send destroy directly to the child's registered lifecycle, as the binding tests do for a destination, then remove the Zone from JSX. The still-registered destroyed child remains in childOrder and is included in the rehome move. moveNodes rejects destroyed sources even with force, so cleanup throws and rolls back the unregister after the binding has removed its owner entry. The live children should rehome and the destroyed child and its Zone should be unregistered.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "rehome includes records whose lifecycle forbids moves",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1161,
- "reviewAt": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+ "reviewAt": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
  "fixMoves": [
   {
    "run": 15,
@@ -2943,6 +3433,13 @@
    "from": "860910b966179443b92863331fcaa5473a2ed415",
    "to": "b939310ddc1847582cc33d766497e10b4377aad5",
    "changed": true
+  },
+  {
+   "run": 244,
+   "after": 28,
+   "from": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+   "to": "a0058e73b5089a0bab470446606673639f3af23c",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -3026,6 +3523,15 @@
    "from": "b939310ddc1847582cc33d766497e10b4377aad5",
    "to": "b068cff074f5055012087758d8030dd1b4d96a07",
    "changed": false
+  },
+  {
+   "id": "D95",
+   "run": null,
+   "verdict": "fixed",
+   "after": 28,
+   "from": "a0058e73b5089a0bab470446606673639f3af23c",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": true
   }
  ],
  "drifts": [
@@ -3039,6 +3545,12 @@
    "after": 23,
    "from": "b068cff074f5055012087758d8030dd1b4d96a07",
    "to": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+   "kept": 1
+  },
+  {
+   "after": 28,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
    "kept": 1
   }
  ]

@@ -108,8 +108,10 @@ test.describe("reorder: 'handle' — presets", () => {
     await drag(page, label, { x: label.x, y: sent.y + sent.h * 0.9 });
     expect(await orderIn(page, 'folders')).toEqual(initial);
 
-    await page.getByTestId('row-drafts').click();
+    await page.getByTestId('row-drafts').press('Enter');
     await expect(page.getByTestId('selected')).toHaveText('drafts');
+    await expect(page.getByTestId('row-drafts')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('row-inbox')).toHaveAttribute('aria-pressed', 'false');
     expect(await orderIn(page, 'folders')).toEqual(initial);
 
     const grip = centerOf(await settledBox(page.getByTestId('grip-inbox')));

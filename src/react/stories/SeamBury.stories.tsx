@@ -1,7 +1,7 @@
 export default { title: 'Seam bury' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useSyncExternalStore } from 'react';
+import { type RefObject, useMemo, useRef, useSyncExternalStore } from 'react';
 import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
 import {
   type ChromeMap,
@@ -120,9 +120,10 @@ export const DestroyOnOvershoot: Story = () => {
             to 24px or less, or press <kbd>Escape</kbd> mid-drag, and nothing is destroyed.
           </p>
           <p>
-            From the keyboard: <kbd>Tab</kbd> to a seam, then <kbd>→</kbd> past the floor until it
-            arms. <kbd>Enter</kbd> closes the pane, <kbd>Escape</kbd> or <kbd>←</kbd> backs out, and{' '}
-            <kbd>End</kbd> goes to the far edge without ever arming.
+            From the keyboard: <kbd>Tab</kbd> to the seam between <b>Editor</b> and <b>Preview</b>,
+            then press <kbd>→</kbd> past Preview's floor until the seam arms. <kbd>Enter</kbd>{' '}
+            closes Preview. Press <kbd>Escape</kbd> or <kbd>←</kbd> to back out, or <kbd>End</kbd>{' '}
+            to go to the far edge without arming.
           </p>
           <p>
             <b>Console</b> is destroy-locked, so pushing the seam on its left toward Console stops
@@ -192,7 +193,23 @@ function useLifecycles(store: Store): string {
   );
 }
 
-function HiddenPanes({ store }: { store: Store }) {
+function HiddenPanes({ store, frame }: { store: Store; frame: RefObject<HTMLDivElement | null> }) {
+  const readout = useRef<HTMLSpanElement>(null);
+  const show = (id: string, button: HTMLButtonElement) => {
+    const doc = button.ownerDocument;
+    const wasFocused = doc.activeElement === button;
+    store.showNode(asNodeId(id));
+    const fallback = readout.current;
+    if (!wasFocused || !fallback) return;
+    fallback.focus({ preventScroll: true });
+    doc.defaultView?.requestAnimationFrame(() => {
+      if (doc.activeElement !== fallback) return;
+      const seam =
+        frame.current?.querySelector<HTMLElement>(`[data-affordance-hit="resize-x-${id}"]`) ??
+        frame.current?.querySelector<HTMLElement>('[role="separator"]');
+      seam?.focus({ preventScroll: true });
+    });
+  };
   const hidden = useLifecycles(store)
     .split('|')
     .filter((entry) => entry.endsWith(':hidden'))
@@ -200,7 +217,7 @@ function HiddenPanes({ store }: { store: Store }) {
   return (
     <p className="sj-readout">
       Hidden:{' '}
-      <span className="sj-readout__value" data-testid="sj-hidden">
+      <span className="sj-readout__value" data-testid="sj-hidden" ref={readout} tabIndex={-1}>
         {hidden.length === 0 ? '(nothing)' : hidden.join(', ')}
       </span>{' '}
       {hidden.map((id) => (
@@ -208,7 +225,7 @@ function HiddenPanes({ store }: { store: Store }) {
           key={id}
           type="button"
           data-testid={`sj-show-${id}`}
-          onClick={() => store.showNode(asNodeId(id))}
+          onClick={(event) => show(id, event.currentTarget)}
         >
           Show {String(store.getNode(asNodeId(id))?.meta?.title ?? id)}
         </button>
@@ -232,10 +249,11 @@ const hideChrome: ChromeMap = {
  */
 export const HideOnOvershoot: Story = () => {
   const store = useMemo(() => makeHideStore(), []);
+  const frame = useRef<HTMLDivElement>(null);
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div className="sj-frame">
+        <div className="sj-frame" ref={frame}>
           <Container
             parentId={HIDE_ROOT}
             chrome={hideChrome}
@@ -244,7 +262,7 @@ export const HideOnOvershoot: Story = () => {
             className="windease-zone sj-zone"
           />
         </div>
-        <HiddenPanes store={store} />
+        <HiddenPanes store={store} frame={frame} />
         <div className="sj-prose">
           <p>
             Drag the seam right of <b>Sidebar</b> to the left. Sidebar stops at its {HIDE_MIN_W}px
