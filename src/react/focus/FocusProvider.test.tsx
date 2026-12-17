@@ -507,6 +507,65 @@ describe('FocusProvider — the caret across a remount', () => {
 });
 
 describe('FocusProvider', () => {
+  it.each(['visibility', 'inert'])(
+    'restores the entry when an outer %s restriction is removed',
+    async (restriction) => {
+      const store = makeStore();
+      const host = document.createElement('div');
+      document.body.append(host);
+      if (restriction === 'inert') host.setAttribute('inert', '');
+      else host.style.visibility = 'hidden';
+      const { unmount } = render(tree(store), { container: host });
+      try {
+        expect(host.querySelector('[data-node][tabindex="0"]')).toBeNull();
+        if (restriction === 'inert') host.removeAttribute('inert');
+        else host.style.visibility = '';
+        await waitFor(() => expect(host.querySelector('[data-node][tabindex="0"]')).not.toBeNull());
+      } finally {
+        unmount();
+        host.remove();
+      }
+    },
+  );
+
+  it('gives a parent the entry stop when its placed children are concealed', async () => {
+    const store = makeStore();
+    const a = asNodeId('a');
+    store.ensureContainer(a, 'strip', {});
+    const inner = asNodeId('inner');
+    store.registerNode(createNode({ id: inner, parentId: a, focus: true }));
+    store.showNode(inner);
+    store.hideNode(asNodeId('b'));
+    const { container, getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <FocusProvider>
+              <Container
+                parentId={asNodeId('z')}
+                viewport={{ w: 200, h: 100 }}
+                chrome={() => (
+                  <details data-testid="drawer">
+                    <summary>Show pane</summary>
+                    <Container parentId={a} viewport={{ w: 200, h: 100 }} chrome={() => null} />
+                  </details>
+                )}
+              />
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const tabStop = () =>
+      container.querySelector('[data-node][tabindex="0"]')?.getAttribute('data-node');
+    await waitFor(() => expect(tabStop()).toBe('a'));
+    const details = getByTestId('drawer');
+    details.setAttribute('open', '');
+    await waitFor(() => expect(tabStop()).toBe('inner'));
+    details.style.contentVisibility = 'hidden';
+    await waitFor(() => expect(tabStop()).toBe('a'));
+  });
+
   it('presents store focus inside a pane portaled through nested open shadows', async () => {
     const store = makeStore();
     const host = document.createElement('div');

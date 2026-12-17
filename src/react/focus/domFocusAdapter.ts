@@ -98,8 +98,21 @@ export function isVisibleFocusTarget<T extends Element>(wrapper: T | null): wrap
   const view = wrapper.ownerDocument.defaultView;
   const visibility = view?.getComputedStyle(wrapper).visibility;
   if (visibility === 'hidden' || visibility === 'collapse') return false;
+  let child: Element | null = null;
   for (let node: Element | null = wrapper; node; node = composedParent(node)) {
-    if (node.hasAttribute('inert') || view?.getComputedStyle(node).display === 'none') return false;
+    const css = view?.getComputedStyle(node);
+    if (
+      node.hasAttribute('inert') ||
+      css?.display === 'none' ||
+      (child && css?.contentVisibility === 'hidden') ||
+      (child &&
+        node.localName === 'details' &&
+        !node.hasAttribute('open') &&
+        node.querySelector(':scope > summary') !== child)
+    ) {
+      return false;
+    }
+    child = node;
   }
   return true;
 }
