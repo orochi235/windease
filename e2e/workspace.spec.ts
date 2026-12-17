@@ -221,7 +221,7 @@ test.describe('workspace: roots the host lays out', () => {
   test('zoom covers a workspace under a quarter-turn transform', async ({ page }) => {
     await openStory(page, STORY);
     await page.addStyleTag({ content: '.ws-shell { transform: rotate(90deg); }' });
-    await page.getByTestId('ws-zoom').click();
+    await page.getByTestId('ws-zoom').press('Enter');
     const main = root(page, 'main');
     await expect(main).toHaveAttribute('data-workspace-state', 'zoomed');
     await expect
