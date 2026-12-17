@@ -25,6 +25,7 @@ export interface LayoutInfo {
    *  which is what lets membership here mean "render nothing" rather than
    *  "nobody placed me". */
   unplaced: ReadonlyArray<NodeId>;
+  unplacedMeasureWidths?: ReadonlyMap<NodeId, number>;
   /** Settle animation duration in ms — children should transition between
    *  placements over this duration. 0 = no transition. */
   settleMs: number;

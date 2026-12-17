@@ -1,5 +1,5 @@
 import { MIN_NAVIGABLE_PX } from '../focus/minimum-extent.js';
-import type { LayoutResult, LayoutStrategy, Rect } from '../layout-types.js';
+import type { LayoutItem, LayoutResult, LayoutStrategy, Rect } from '../layout-types.js';
 import { trace } from '../trace.js';
 import {
   fitsWithin,
@@ -13,8 +13,32 @@ import {
   packQueue,
   packResult,
   packRotate,
+  packSize,
   packTurns,
 } from './pack.js';
+
+function keepWrappingWidths(
+  items: LayoutItem[],
+  result: LayoutResult<string>,
+): LayoutResult<string> {
+  if (!result.unplaced?.length) return result;
+  const withheld = new Set(result.unplaced);
+  const widths = new Map<string, number>();
+  for (const item of items) {
+    if (!withheld.has(item.id)) continue;
+    const preferred = item.hints?.preferredSize?.w;
+    const fixed =
+      item.hints?.sizing?.h === 'content' &&
+      item.hints.sizing.w !== 'content' &&
+      preferred !== undefined &&
+      Number.isFinite(preferred) &&
+      preferred > 0;
+    const width = fixed ? preferred : packSize(item)?.w;
+    if (width !== undefined) widths.set(item.id, width);
+  }
+  if (widths.size) result.unplacedMeasureWidths = widths;
+  return result;
+}
 
 /**
  * Packs items at their own size into rows, left to right, starting a new row
@@ -60,7 +84,7 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
   },
   layout({ items, container, options }): LayoutResult<string> {
     const pocket = packPocketPass(shelfStrategy, { items, container, options });
-    if (pocket) return pocket;
+    if (pocket) return keepWrappingWidths(items, pocket);
 
     const gap = packGap(options);
     const bounded = packBounded(options);
@@ -108,7 +132,10 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
       x += turn.w + gap;
     }
 
-    const result = packResult(items, placed, container, rotate ? turned : null);
+    const result = keepWrappingWidths(
+      items,
+      packResult(items, placed, container, rotate ? turned : null),
+    );
     trace(
       'layout',
       `shelf: ${placed.size} of ${items.length} in ${rows} rows at w=${container.w}, gap ${gap}, sort ${String(options.sort ?? 'none')}${rotate ? `, ${turned.size} turned` : ''}`,

@@ -225,7 +225,7 @@ describe('content sizing in the declarative path', () => {
         );
         store.showNode(Z);
       }
-      const view = (w: number, h: number) => (
+      const view = (w: number, h: number, padding = 0) => (
         <Provider store={store}>
           <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
             {mode === 'container' ? (
@@ -234,7 +234,7 @@ describe('content sizing in the declarative path', () => {
               <Zone
                 id={Z}
                 strategyId="strip"
-                config={config}
+                config={{ ...config, padding }}
                 viewport={{ w, h }}
                 {...(mode === 'imperative' ? { renderImperative: () => paragraph } : {})}
               >
@@ -272,6 +272,15 @@ describe('content sizing in the declarative path', () => {
       });
       rerender(view(140, 100));
       expect(probe()?.style.width).toBe('140px');
+      if (mode === 'container') {
+        act(() => {
+          store.updateContainerConfig(Z, { padding: 10 });
+          store.flushNow();
+        });
+      } else {
+        rerender(view(140, 100, 10));
+      }
+      expect(probe()?.style.width).toBe('120px');
     },
   );
 

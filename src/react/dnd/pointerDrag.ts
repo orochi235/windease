@@ -29,6 +29,8 @@ export interface PressStart {
   pointerType?: string;
   currentTarget?: Element;
   target?: EventTarget | null;
+  /** The native path below currentTarget, captured during pointerdown. */
+  path?: readonly Element[];
 }
 
 /** How {@link trackPress} starts a drag beyond the travel threshold. */
@@ -46,11 +48,36 @@ const CLICK_SLOP_PX = 4;
 
 type ClickPoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
 
-/** Resolve the deepest element that the native press exposes to this root. */
-export function pressElement(event: Event, wrapper: Element): Element | null {
-  const target = event.composedPath()[0] ?? event.target;
-  const ElementType = wrapper.ownerDocument.defaultView?.Element ?? Element;
-  return target instanceof ElementType ? target : null;
+const claimedPointerDown = new WeakSet<Event>();
+
+/** Reserve a native press even if another React root can't see this grip. */
+export function claimPointerDown(event: Event): boolean {
+  if (claimedPointerDown.has(event)) return false;
+  claimedPointerDown.add(event);
+  return true;
+}
+
+/** The elements this handler can see below its grip, including closed slots. */
+export function gripEventPath(event: Event, grip: Element): Element[] | null {
+  const path = event.composedPath();
+  const at = path.indexOf(grip);
+  const ElementType = grip.ownerDocument.defaultView?.Element ?? Element;
+  return at < 0
+    ? null
+    : path.slice(0, at).filter((entry): entry is Element => entry instanceof ElementType);
+}
+
+/** Check that the captured route still belongs to this grip. */
+export function currentGripPath(path: readonly Element[], grip: Element): boolean {
+  if (!grip.isConnected) return false;
+  return path.every((element, index) => {
+    if (!element.isConnected) return false;
+    const parent = path[index + 1] ?? grip;
+    return (
+      composedParent(element) === parent ||
+      (parent.localName === 'slot' && (parent as HTMLSlotElement).assignedNodes().includes(element))
+    );
+  });
 }
 
 /** The composed elements below the grip, or null when the press is elsewhere. */
@@ -209,7 +236,15 @@ export function trackPress(
     const target = event.composedPath()[0] ?? event.target;
     if (!grip || !ElementType || !(target instanceof ElementType)) return;
     const origin = pressed instanceof ElementType ? pressed : grip;
-    if (origin !== target && !insideGrip(origin, target) && !insideGrip(target, origin)) return;
+    if (
+      origin !== target &&
+      target !== grip &&
+      !start.path?.includes(target) &&
+      !event.composedPath().includes(origin) &&
+      !insideGrip(origin, target) &&
+      !insideGrip(target, origin)
+    )
+      return;
     if (!begun && options?.canBegin?.() === false) return;
     event.preventDefault();
   };
@@ -340,6 +375,7 @@ export function trackPress(
     targetWindow.removeEventListener('contextmenu', suppressHoldMenu, true);
     shadow?.removeEventListener('contextmenu', suppressShadowMenu, true);
     targetWindow.removeEventListener('blur', onBlur);
+    targetWindow.removeEventListener('pagehide', onPageHide);
     unbindEscape();
     releaseClaim?.();
     releaseClaim = null;
@@ -427,11 +463,13 @@ export function trackPress(
     else cancelPress('pointercancel — the browser scrolled');
   };
   const onBlur = () => cancelPress('drag window blurred');
+  const onPageHide = () => cancelPress('drag window left its page');
   const unbindEscape = cancelOnEscape((event) => {
     if (ours()) event.preventDefault();
     cancelPress('escape', true);
   }, targetWindow);
   targetWindow.addEventListener('blur', onBlur);
+  targetWindow.addEventListener('pagehide', onPageHide);
 
   targetWindow.addEventListener('pointermove', onMove, true);
   targetWindow.addEventListener('pointerout', onOut, true);
@@ -480,8 +518,7 @@ export function trackPress(
         !stopped &&
         !begun &&
         start.pointerType === 'touch' &&
-        other.pointerType === 'touch' &&
-        start.pointerId !== other.pointerId
+        (other.pointerType === 'touch' ? start.pointerId !== other.pointerId : hold !== null)
       );
     },
   };

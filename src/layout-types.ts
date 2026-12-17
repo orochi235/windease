@@ -437,6 +437,8 @@ export interface LayoutResult<TId extends string = string, TMeta = unknown> {
    * is capped). Consumers may render these in an overflow tray or hide them.
    */
   unplaced?: TId[];
+  /** Wrapping widths for offscreen measurement of withheld children, in layout pixels. */
+  unplacedMeasureWidths?: ReadonlyMap<TId, number>;
   /**
    * How far the placed content exceeds the container, per axis; absent when it
    * fits. A strategy sets this instead of shrinking children past what their

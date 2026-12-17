@@ -536,6 +536,26 @@ it('drops pending and active presses when the window loses focus', () => {
   expect(blocked('selectstart')).toBe(false);
 });
 
+it('cancels an active press when its iframe receives pagehide', () => {
+  const drag = controller();
+  const iframe = document.body.appendChild(document.createElement('iframe'));
+  try {
+    const doc = iframe.contentDocument!;
+    const grip = doc.body.appendChild(doc.createElement('button'));
+    trackPress(drag, A, { ...start, currentTarget: grip }, 0);
+    expect(drag.state()?.draggingId).toBe(A);
+
+    iframe.contentWindow!.dispatchEvent(new Event('pagehide'));
+    expect(drag.state()).toBeNull();
+
+    trackPress(drag, B, start, 0);
+    expect(drag.state()?.draggingId).toBe(B);
+    fireEvent.pointerCancel(window, start);
+  } finally {
+    iframe.remove();
+  }
+});
+
 it('releases only the guards belonging to the press that ended', () => {
   vi.useFakeTimers();
   const drag = controller();
