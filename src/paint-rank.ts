@@ -34,7 +34,12 @@ export function placedPaint(placements: ReadonlyMap<NodeId, Rect>) {
   return {
     depths: new Map([...placements].map(([id, rect]) => [id, depth.get(rect.z)!])),
     affordanceDepth(value: number) {
-      return levels.findLastIndex((z) => z <= value);
+      let below = -1;
+      for (const z of levels) {
+        if (z > value) break;
+        below++;
+      }
+      return below;
     },
   };
 }

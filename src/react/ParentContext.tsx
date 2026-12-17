@@ -86,8 +86,8 @@ export const ChildRegistryContext = createContext<ChildRegistryAPI>(NOOP_REGISTR
 function compareComposedOrder(left: Element, right: Element): number {
   const ancestry = (shell: Element) => {
     const path: Element[] = [];
-    for (let el: Element | null = shell; el; el = composedParent(el)) path.unshift(el);
-    return path;
+    for (let el: Element | null = shell; el; el = composedParent(el)) path.push(el);
+    return path.reverse();
   };
   const a = ancestry(left);
   const b = ancestry(right);
@@ -149,15 +149,18 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       },
       bind(host) {
         parent = host;
+        const syncOrder = () => {
+          const next = compareOrder(committed, host);
+          if (next.every((id, index) => id === committed[index])) return;
+          committed = next;
+          onChange();
+        };
         const Observer = host.ownerDocument.defaultView?.MutationObserver;
         const observer =
           Observer &&
           new Observer(() => {
             observeRoots?.();
-            const next = compareOrder(committed, host);
-            if (next.every((id, index) => id === committed[index])) return;
-            committed = next;
-            onChange();
+            syncOrder();
           });
         let previousRoots = new Set<Node>();
         const updateRoots = () => {
@@ -189,11 +192,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
           previousRoots = roots;
           if (pending.length > 0)
             queueMicrotask(() => {
-              if (observeRoots !== updateRoots) return;
-              const next = compareOrder(committed, host);
-              if (next.every((id, index) => id === committed[index])) return;
-              committed = next;
-              onChange();
+              if (observeRoots === updateRoots) syncOrder();
             });
         };
         observeRoots = updateRoots;
