@@ -1796,9 +1796,9 @@ See the **Floating** story for both handle modes.
 
 ## Desktop windows
 
-`desktopStrategy(inner?)` places each window where its placement says, lets
-windows overlap, and stacks them in child order: later is on top. Items marked
-`icon` are tiled underneath by `inner`.
+`desktopStrategy(inner?)` places each window at its requested position and
+sets its stacking depth from its paint rank. Items marked `icon` are tiled
+underneath by `inner`.
 
 ```ts
 import { desktopStrategy, shelfStrategy } from 'windease';
