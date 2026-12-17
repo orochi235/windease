@@ -38,6 +38,23 @@ describe('ContainerHost — view', () => {
     expect(host.layout().view).toEqual({ x: 10, y: 5, scale: 0.5 });
   });
 
+  it('lets callers edit and resubmit a view without mutating a published snapshot', () => {
+    const { host } = seeded();
+    const identity = host.view();
+    identity.scale = 2;
+    host.setView(identity);
+    const published = host.layout().view;
+    const listener = vi.fn();
+    host.subscribe(listener);
+    const edited = host.view();
+    edited.scale += 1;
+    expect(published.scale).toBe(2);
+    expect(Object.isFrozen(published)).toBe(true);
+    host.setView(edited);
+    expect(listener).toHaveBeenCalledOnce();
+    expect(host.layout().view.scale).toBe(3);
+  });
+
   it('leaves placements alone — layout runs in layout pixels', () => {
     const { host } = seeded();
     const before = host.layout().placements;

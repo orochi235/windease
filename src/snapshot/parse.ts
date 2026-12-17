@@ -2,7 +2,33 @@ import { WindeaseError } from '../errors.js';
 import { normalizeLegacyChildOrder, normalizeLegacyMembership } from './migrate/renames.js';
 import { foldLegacyPlacementLock, migrateToV4 } from './migrate/v4.js';
 import { migrateToV5 } from './migrate/v5.js';
-import type { SerializedStore } from './types.js';
+import type { SerializedNode, SerializedStore } from './types.js';
+
+/** Older serializers kept links to destroyed records they omitted. */
+function pruneOmittedBranches(nodes: SerializedNode[], rootIds: readonly string[]): Set<string> {
+  const saved = new Set(nodes.map(({ id }) => id));
+  const children = new Map<string, string[]>();
+  const pending = rootIds.filter((id) => !saved.has(id));
+  for (const node of nodes) {
+    for (const id of node.container?.childOrder ?? []) {
+      if (!saved.has(id)) pending.push(id);
+    }
+    if (!node.membership) continue;
+    const parentId = node.membership.parentId;
+    const siblings = children.get(parentId);
+    if (siblings) siblings.push(node.id);
+    else children.set(parentId, [node.id]);
+  }
+  const omitted = new Set<string>();
+  while (pending.length > 0) {
+    const id = pending.pop()!;
+    if (omitted.has(id)) continue;
+    omitted.add(id);
+    saved.delete(id);
+    for (const child of children.get(id) ?? []) pending.push(child);
+  }
+  return saved;
+}
 
 /** Version-check, clone, and migrate to v5. The clone matters: the caller
  *  may reuse the snapshot object they passed in. */
@@ -19,15 +45,15 @@ export function parseSnapshot(snap: unknown, graftIds?: Iterable<string>): Seria
     throw new WindeaseError('unsupported-snapshot-version', `unknown snapshot version: ${version}`);
   }
   const src = snap as SerializedStore;
-  const nodes = src.nodes.map((sn) => structuredClone(sn));
+  let nodes = src.nodes.map((sn) => structuredClone(sn));
   let rootIds = [...src.rootIds];
   let focusedId = src.focusedId ?? null;
   normalizeLegacyChildOrder(nodes);
   normalizeLegacyMembership(nodes);
   if (version < 4) migrateToV4(nodes);
   if (version < 5) {
-    // Older serializers omitted destroyed nodes but kept their links.
-    const saved = new Set(nodes.map(({ id }) => id));
+    const saved = pruneOmittedBranches(nodes, rootIds);
+    nodes = nodes.filter(({ id }) => saved.has(id));
     for (const node of nodes) {
       if (node.container)
         node.container.childOrder = node.container.childOrder.filter((id) => saved.has(id));

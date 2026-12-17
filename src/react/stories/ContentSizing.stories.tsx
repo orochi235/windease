@@ -165,6 +165,46 @@ export const ContentSizedFlowZone: Story = () => (
   </Provider>
 );
 
+export const ContentSizedFlowAxes: Story = () => (
+  <Provider>
+    <StrategyRegistryProvider strategies={STRATEGIES}>
+      <Zone strategyId="strip" config={{ axis: 'x' }} viewport={{ w: 320, h: 300 }} settleMs={0}>
+        <Zone
+          hints={{ render: 'flow', sizing: { w: 'content' } }}
+          style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+          data-testid="width-only-flex"
+        >
+          <Panel style={{ width: 80, height: 20 }} data-testid="flex-first" />
+          <Panel style={{ width: 80, height: 20 }} data-testid="flex-last" />
+        </Zone>
+        <Zone
+          hints={{ render: 'flow', sizing: { w: 'content' } }}
+          style={{ display: 'grid', gridTemplateRows: '1fr 1fr' }}
+          data-testid="width-only-grid"
+        >
+          <Panel style={{ width: 80, height: 20 }} data-testid="grid-first" />
+          <Panel style={{ width: 80, height: 20 }} data-testid="grid-last" />
+        </Zone>
+      </Zone>
+      <Zone
+        strategyId="strip"
+        config={{ axis: 'y' }}
+        viewport={{ w: 240, h: 180 }}
+        style={{ marginTop: 320 }}
+        settleMs={0}
+      >
+        <Zone
+          hints={{ render: 'flow', sizing: { h: 'content' } }}
+          style={{ display: 'block' }}
+          data-testid="block-flow"
+        >
+          <div style={{ marginTop: 18, height: 24 }}>Block with a top margin</div>
+        </Zone>
+      </Zone>
+    </StrategyRegistryProvider>
+  </Provider>
+);
+
 const NOTE_ROW = asNodeId('note-row');
 const NOTE = asNodeId('note');
 const NOTE_CAP = { w: 140, h: 1000 };

@@ -82,6 +82,7 @@ export interface ContainerLayout extends HostLayout {
     written?: Set<NodeId>,
     held?: Set<NodeId>,
     permits?: (live: Affordance | undefined) => boolean,
+    onDispatched?: (live: Affordance) => void,
   ) => boolean | void;
   /**
    * Measure `el` as `id`'s content extent for `hints.sizing`. Returns a
@@ -795,7 +796,7 @@ export function useZoomedScrollFrame(
           gridRowEnd: style.gridRowEnd,
           gridColumnStart: style.gridColumnStart,
           gridColumnEnd: style.gridColumnEnd,
-          zIndex: style.zIndex,
+          zIndex: style.zIndex === 'auto' ? undefined : style.zIndex || undefined,
         }
       : {};
     setMeasured((previous) =>

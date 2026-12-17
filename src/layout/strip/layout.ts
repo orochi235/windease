@@ -138,6 +138,7 @@ export function layoutStrip(
       : undefined;
     return {
       childId: item.id,
+      sharedPaint: true as const,
       affects,
       bounds,
       ...(bury ? { bury } : {}),

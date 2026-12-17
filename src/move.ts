@@ -125,7 +125,8 @@ function admitsMove(
       store,
       getStrategy: (strategyId) =>
         strategies?.get(strategyId) ?? focusHost(store, parentId)?.registry.get(strategyId),
-      naturalSizeOf,
+      naturalSizeOf: (container, child) =>
+        naturalSizeOf?.(container, child) ?? focusHost(store, container)?.natural().get(child),
     },
     id,
     parentId,
@@ -150,7 +151,11 @@ export function resolveMove({
   orderControlFor,
   allowsSiblingReorder,
 }: ResolveMoveInput): MovePlan | null {
-  if (store.getNodeTruth(from)?.membership === undefined || store.isLocked(from, 'move'))
+  if (
+    store.getNodeTruth(from)?.membership === undefined ||
+    store.isLocked(from, 'move') ||
+    !isShownInAncestors(store, from)
+  )
     return null;
 
   const target = resolveNavigation({

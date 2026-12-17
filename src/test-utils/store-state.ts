@@ -1,5 +1,4 @@
 import type { Node } from '../node.js';
-import { serialize } from '../snapshot/index.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
 
@@ -24,7 +23,6 @@ export function captureStoreState(store: Store): unknown {
   const ids = [...store.nodesTruth.keys()];
   const { turning, publisher } = coreOf(store);
   return {
-    snapshot: serialize(store),
     order: ids,
     nodes: [...store.nodesTruth.values()].map(plainNode),
     // Copied: a turn with nothing to undo is edited in place.

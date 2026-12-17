@@ -14,10 +14,13 @@ type WrapperOptions = 'shared' | 'flat';
 
 type ForwardedItems = (items: LayoutItem[], options: Record<string, unknown>) => LayoutItem[];
 
-const flatInnerOptionKeys = new WeakMap<ConfigSpec, ReadonlySet<string>>();
+const flatInnerOptions = new WeakMap<
+  ConfigSpec,
+  { keys: ReadonlySet<string>; own?: ReadonlySet<string> }
+>();
 
-export function forwardedFlatOptionKeys(spec: ConfigSpec | undefined): ReadonlySet<string> {
-  return (spec && flatInnerOptionKeys.get(spec)) ?? new Set();
+export function forwardedFlatOptions(spec: ConfigSpec | undefined) {
+  return (spec && flatInnerOptions.get(spec)) ?? { keys: new Set<string>() };
 }
 
 const wrapped = new WeakMap<
@@ -123,6 +126,11 @@ export function compositeSpec(
   }
   const configSpec = { ...innerSpec, ...own, inner: optionBagSpec(inner.configSpec) };
   registerSharedFlatFields(configSpec, own, inner);
-  flatInnerOptionKeys.set(configSpec, new Set(flatOnly));
+  flatInnerOptions.set(configSpec, {
+    keys: new Set(flatOnly),
+    ...(inner.configSpec === undefined || flatInnerOptions.get(inner.configSpec)?.own
+      ? { own: new Set(Object.keys(own)) }
+      : {}),
+  });
   return { configSpec, configConflicts: [...unique.values()] };
 }

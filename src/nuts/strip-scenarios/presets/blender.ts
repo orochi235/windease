@@ -21,6 +21,7 @@ function blenderSplits(depth: number, level = 0): PresetNode {
   return {
     id: `split-${level}`,
     strategy: 'strip',
+    lock: { destroy: true },
     config: { axis, fill: true, ...BLENDER_SEAM },
     hints: { minSize: { w: BLENDER_AREA_MIN_X, h: BLENDER_HEADER } },
     children: [
@@ -81,7 +82,7 @@ export const BLENDER_PRESETS: Preset[] = [
             strategy: 'strip',
             config: { axis: 'x', fill: true, ...BLENDER_SEAM },
             placement: { share: BLENDER_MAIN },
-            hints: { minSize: h(BLENDER_HEADER) },
+            hints: { minSize: h(2 * BLENDER_HEADER + BLENDER_SEAM.gap) },
             children: [
               {
                 id: 'bl-viewport',

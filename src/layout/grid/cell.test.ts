@@ -93,6 +93,39 @@ describe('grid cell capacity', () => {
     expect(out.unplaced).toEqual(['b']);
   });
 
+  it('lets a compact arrival use cells beside a span that is already unplaced', () => {
+    const options = { cols: 2, maxRows: 2, compact: 'up' };
+    const fixed = ['first', 'hidden'].map((id) => ({
+      id,
+      placement: { cell: { col: 0, row: 0 }, span: { rows: 2 } },
+    }));
+    const ctx = { sourceId: 'incoming' };
+    for (const placement of [{}, { cell: { col: 1, row: 0 } }]) {
+      const items = [...fixed, { id: 'incoming', placement }];
+      expect(gridStrategy.canAccept?.(items, options, ctx)).toBe(true);
+      const out = gridStrategy.layout({ items, container, options, state: undefined });
+      expect([...out.placements.keys()]).toEqual(['first', 'incoming']);
+      expect(out.unplaced).toEqual(['hidden']);
+    }
+    expect(
+      gridStrategy.canAccept?.(
+        [...fixed, { id: 'incoming', placement: { cell: { col: 0, row: 1 } } }],
+        options,
+        ctx,
+      ),
+    ).toBe(false);
+  });
+
+  it('skips a colliding span when only part of its rectangle overlaps', () => {
+    const items = [
+      { id: 'a', placement: { cell: { col: 0, row: 0 }, span: { cols: 2, rows: 2 } } },
+      { id: 'overlap', placement: { cell: { col: 1, row: 1 }, span: { cols: 2, rows: 2 } } },
+      { id: 'adjacent', placement: { cell: { col: 2, row: 0 }, span: { rows: 3 } } },
+      { id: 'incoming', placement: { span: { cols: 2 } } },
+    ];
+    expect(gridStrategy.canAccept?.(items, { cols: 3, maxRows: 3 })).toBe(true);
+  });
+
   it('counts the span clipped to the edge when checking capacity', () => {
     const items = [
       { id: 'edge', placement: { cell: { col: 2, row: 0 }, span: { cols: 3 } } },

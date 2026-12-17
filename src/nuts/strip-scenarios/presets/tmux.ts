@@ -5,10 +5,13 @@ import { w } from '../helpers.js';
 const TMUX_CELL = 8;
 
 const TMUX_CSS = `
-& { width: fit-content; font: 12px 'DejaVu Sans Mono', Menlo, monospace; }
+& { width: fit-content; font: 12px 'DejaVu Sans Mono', Menlo, monospace; background: #00b000; }
 &::after {
   content: '[0] 0:bash*  1:vim-  2:htop';
   display: block;
+  position: sticky;
+  inset-inline-start: 0;
+  width: max-content;
   padding: 0 4px;
   background: #00b000;
   color: #000;
@@ -20,10 +23,13 @@ const TMUX_CSS = `
 `;
 
 const TMUX_ZOOMED_CSS = `
-& { width: fit-content; font: 12px 'DejaVu Sans Mono', Menlo, monospace; }
+& { width: fit-content; font: 12px 'DejaVu Sans Mono', Menlo, monospace; background: #00b000; }
 &::after {
   content: '[0] 0:dev*';
   display: block;
+  position: sticky;
+  inset-inline-start: 0;
+  width: max-content;
   padding: 0 4px;
   background: #00b000;
   color: #000;
