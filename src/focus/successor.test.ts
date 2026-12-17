@@ -1417,6 +1417,7 @@ it('keeps a headless strategy’s persisted state when deciding succession', () 
   const depart = vi.fn(() => 'after');
   const strategy: LayoutStrategy<string> = {
     name: 'headless departure',
+    initialState: () => 'before',
     depart,
     layout: ({ items, state }) => ({
       placements: new Map(

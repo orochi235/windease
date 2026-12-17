@@ -432,7 +432,10 @@ describe('bindAnnouncer', () => {
     );
     host.setViewport({ w: 300, h: 200 });
     const adapter = spyAdapter();
-    const off = bindAnnouncer(store, adapter);
+    const off = bindAnnouncer(store, adapter, {
+      rectOf: (node) => (node === id('shown') ? { x: 0, y: 0, z: 0, w: 120, h: 80 } : null),
+      isPlaced: (node) => (node === id('editor') ? false : undefined),
+    });
     store.focusNode(id('editor'));
     try {
       store.moveNode(id('editor'), id('destination'));
