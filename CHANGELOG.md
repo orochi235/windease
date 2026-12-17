@@ -6,6 +6,24 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
+## Unreleased
+
+- Drag hit testing respects viewport clipping and hidden content. Edge scrolling
+  stops when it cannot advance and releases listeners on detached shadow roots.
+- Drop and tear admission see the projected placement, measurements, and
+  collapse order. Stale targets and replaced nodes no longer commit a drop.
+  Controlled order updates join the same store transaction as the drop.
+- Roving focus and keyboard reveal respect hidden, inert, and slotted panes.
+  A delayed reveal preserves the user's newer focus choice.
+- Workspace seams track scrolling and resizing across shadow boundaries.
+  Sticky and fixed frames use their current geometry, and replacing the store
+  clears an active resize.
+- Mouse, touch, and pen presses stay with the handle that started them. Nested
+  controls keep their gestures, and Escape cancels a drag inside a dialog.
+- Changing drag defaults updates the current preview without replacing the drag
+  session. Shadow roots and dialogs keep their drag cursor and overlay, and
+  touch grips stay usable when their display changes.
+
 ## 3.0.0
 
 ### Breaking changes
