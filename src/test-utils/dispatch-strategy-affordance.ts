@@ -3,8 +3,8 @@ import {
   type AtomicPlacementProposals,
   REQUIRES_UNLOCKED_MOVE,
 } from '../layout/placement-proposal.js';
-import type { LayoutStrategy } from '../layout-types.js';
-import type { NodeId } from '../node.js';
+import type { LayoutStrategy, PlacementProposal } from '../layout-types.js';
+import type { Node, NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 
 /** Drive a strategy directly against fixture geometry, applying its proposed patches. */
@@ -19,7 +19,7 @@ export function dispatchStrategyAffordance<TState, TMeta>(
   const { parentId } = context;
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
-  const writes = [];
+  const writes: (PlacementProposal & { lifecycle: Node['lifecycle'] | undefined })[] = [];
   for (const [id, patch] of patches) {
     const node = store.getNodeTruth?.(id);
     if (store.getNodeTruth && node?.membership?.parentId !== parentId) return;
