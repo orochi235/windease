@@ -2,11 +2,13 @@ import { type CollapseDrag, resolveCollapse } from '../../collapse.js';
 import { Gesture } from '../../gesture.js';
 import type { Size } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
+import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
 import { trace } from '../../trace.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
 import { forgetTargetRejections } from '../reject-trace.js';
 import { checkAccept } from './accept/check.js';
+import { AcceptVerdicts } from './accept/verdicts.js';
 import { commitDrop, createIdMaker, type GroupMakers } from './commit/drop.js';
 import { tearSizeReader } from './commit/tear.js';
 import { sameCandidate, traceHover, withHover } from './hover.js';
@@ -47,6 +49,12 @@ export class DragEngine {
   private readonly samples: SampleQueue;
   private readonly world: DropWorld;
   private readonly makers: GroupMakers;
+  private readonly verdicts = new AcceptVerdicts(
+    () => coreOf(this.store).transaction !== null,
+    (id) => {
+      this.inFlight?.accepts(id);
+    },
+  );
   private autoScrolling = false;
   private lastSample: Point | null = null;
   private scrollTargetId: NodeId | undefined;
@@ -80,6 +88,7 @@ export class DragEngine {
     });
     this.stackConfig = options.stackConfig;
     const readStackConfig = () => this.stackConfig;
+    const readSplitConfig = () => this.makers.splitConfig;
     this.world = {
       rejectTraces: new Set(),
       store,
@@ -89,6 +98,9 @@ export class DragEngine {
       orderControls: this.orderControls,
       get newStackConfig() {
         return readStackConfig();
+      },
+      get newSplitConfig() {
+        return readSplitConfig();
       },
       readTearSize: () => this.readTearSize?.(),
       readCollapseDrag: () => this.inFlight,
@@ -317,21 +329,23 @@ export class DragEngine {
     };
     this.inFlight = {
       ids: [sourceId],
-      accepts: (targetId) => {
-        const current = this.gesture === gesture;
-        const candidate = current ? this.collapseCandidate : undefined;
-        if (candidate?.targetId === targetId) return checkAccept(this.world, sourceId, candidate);
-        const world = current
-          ? this.world
-          : { ...this.world, readTearSize, readCollapseDrag: () => null };
-        const cursor = current ? this.lastSample : null;
-        return checkAccept(world, sourceId, {
-          targetId,
-          ...(tearStrategyFor(world, sourceId, targetId)
-            ? { tear: true, ...(cursor ? { cursor } : {}) }
-            : {}),
-        });
-      },
+      accepts: (targetId) =>
+        this.verdicts.answer(targetId, this.gesture === gesture, () => acceptsDuringDrag(targetId)),
+    };
+    const acceptsDuringDrag = (targetId: NodeId): boolean => {
+      const current = this.gesture === gesture;
+      const candidate = current ? this.collapseCandidate : undefined;
+      if (candidate?.targetId === targetId) return checkAccept(this.world, sourceId, candidate);
+      const world = current
+        ? this.world
+        : { ...this.world, readTearSize, readCollapseDrag: () => null };
+      const cursor = current ? this.lastSample : null;
+      return checkAccept(world, sourceId, {
+        targetId,
+        ...(tearStrategyFor(world, sourceId, targetId)
+          ? { tear: true, ...(cursor ? { cursor } : {}) }
+          : {}),
+      });
     };
     trace(
       'dnd',
@@ -467,7 +481,7 @@ export class DragEngine {
   }
 
   private checkAccept(drop: DropCandidate): boolean {
-    return checkAccept(this.world, this.active?.draggingId, drop);
+    return this.verdicts.settle(() => checkAccept(this.world, this.active?.draggingId, drop));
   }
 
   private setHover(hover: NonNullable<DragState['hover']> | null, cursor: Point): void {
@@ -578,6 +592,7 @@ export class DragEngine {
 
   private clear(): void {
     this.samples.clear();
+    this.verdicts.clear();
     this.world.rejectTraces.clear();
     this.wrapperIds.clear();
     this.refreshGeometry = false;

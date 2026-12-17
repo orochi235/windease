@@ -5,6 +5,19 @@ For the next session in this repo. Branch: `main`, which carries 3.0.0 unrelease
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
+## Drop projection step 3, built on `drop-step3` (2026-12-17)
+
+Mike said go on step 3 of the [drop projection design](superpowers/specs/2026-12-16-drop-projection-design.md):
+accept from the trial. It is built on `drop-step3` (`0337d94c` on top of the work-in-progress commit); the design's
+step 3 entry says what changed and what was decided. **Step 4 waits for Mike's go.**
+
+Open:
+- **Merge to `main`, on Mike's say.** The full `onto test` passed at `0337d94c` (lint, typecheck, vitest, Playwright
+  in Chromium), so fast-forwarding `main` onto the branch tip needs no second run.
+- D223 (`dnd_1`) and D69 (`core.containers`) are re-ruled `fixed --in 0337d94c`; their delves stay paused until it
+  is on `main`. Their scenarios are in `DragEngine.intent.test.ts` ("floating slot and its state") and
+  `DragEngine.live-admission.test.ts` ("unsplit survivor").
+
 ## Store transactions: merged into 3.0.0, unreleased (2026-12-16)
 
 Mike, 2026-12-15 evening: "can we look through the list of windease defects and see if patterns emerge that suggest we
@@ -46,7 +59,7 @@ Decided while building, not in the plan:
 - Two leftovers that look removable: `includePotential` in `focus.ts` opens a `raise` pair when nothing raises (kept, to
   keep today's events), and the second `moveSlot` in `tear.ts`'s `replaceSlot`.
 
-**After transactions,** two more patterns from the same defect read, filed in `TODO.md`. The first is approved and part-built ([drop projection](superpowers/specs/2026-12-16-drop-projection-design.md), 2026-12-16): steps 1 (store trials, `src/store/trial.ts`, within budget) and 2 (`planDrop` / `applyDrop` in `src/dnd/DragEngine/commit/`) landed 2026-12-17; step 3, accept from the trial, is next. **3.0.0 is held until it lands** (Mike: "hold the release so everything goes out at once"). Ten queued fixes in the code it deletes were ruled `fixed` against the design, which pauses three areas' delves until the build re-rules them with its commit: previews, accept checks, focus
+**After transactions,** two more patterns from the same defect read, filed in `TODO.md`. The first is approved and part-built ([drop projection](superpowers/specs/2026-12-16-drop-projection-design.md), 2026-12-16): steps 1 (store trials, `src/store/trial.ts`, within budget) and 2 (`planDrop` / `applyDrop` in `src/dnd/DragEngine/commit/`) landed 2026-12-17; step 3, accept from the trial, is built on `drop-step3` (above). **3.0.0 is held until it lands** (Mike: "hold the release so everything goes out at once"). Ten queued fixes in the code it deletes were ruled `fixed` against the design, which pauses three areas' delves until the build re-rules them with its commit: previews, accept checks, focus
 succession and the commit each project a drop separately (about 18% of library defects by keyword; dry runs on the
 journal would answer it, if a `moveNode` benchmark allows), and nothing gives one answer to whether a pane is showing
 (about 9%).
