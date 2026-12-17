@@ -388,6 +388,57 @@ describe('config.reorder on <Container>', () => {
     expect(order(store)).toEqual(['a', 'b', 'c']);
   });
 
+  it('leaves a press on a text field inside an open shadow root alone', async () => {
+    const { getByTestId, controller } = containerTree(
+      makeStore(true),
+      tabChrome(() => {}),
+    );
+    const host = getByTestId('label-a');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const field = document.createElement('textarea');
+    shadow.appendChild(field);
+    const started = vi.fn();
+    const unsubscribe = controller().subscribe((state) => {
+      if (state) started();
+    });
+    await press(field, { x: 50, y: 50 }, [{ x: 290, y: 50 }]);
+    expect(started).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('leaves a scrollable DragHandle in charge of its marked descendant', () => {
+    const { getByTestId } = containerTree(makeStore('handle'), ({ node }) => (
+      <DragHandle nodeId={asNodeId(node.id)} touchScroll>
+        <span data-windease-handle data-testid={`nested-${node.id}`} />
+      </DragHandle>
+    ));
+    const grip = getByTestId('nested-a');
+    expect(grip.hasAttribute('data-windease-grip-policy')).toBe(false);
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+  });
+
+  it('does not start a pending reorder of a replacement with the same id', async () => {
+    const store = makeStore(true);
+    const { getByTestId, controller } = containerTree(
+      store,
+      tabChrome(() => {}),
+    );
+    const a = asNodeId('a');
+    const wrapper = getByTestId('tab-a').closest('[data-windease-reorder]')!;
+    fireEvent.pointerDown(wrapper, { clientX: 30, clientY: 25, pointerId: 1, button: 0 });
+    await act(async () => {
+      store.transact(() => {
+        store.unregisterNode(a);
+        store.registerNode(createNode({ id: a, kind: 'panel', parentId: Z }));
+        store.showNode(a);
+      });
+    });
+    expect(getByTestId('tab-a').closest('[data-windease-reorder]')).toBe(wrapper);
+    fireEvent.pointerMove(window, { clientX: 70, clientY: 25, pointerId: 1, buttons: 1 });
+    expect(controller().state()).toBeNull();
+    fireEvent.pointerUp(window, { clientX: 70, clientY: 25, pointerId: 1 });
+  });
+
   it('moves a child out to another container that accepts it', async () => {
     const store = makeStore(true);
     store.registerNode(
