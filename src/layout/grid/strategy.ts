@@ -29,7 +29,7 @@ function previewLayout(
   >,
 ) {
   const projected = projectGridDrop(items, preview);
-  const fits = preview.reorder !== false || fitsCapacity(cfg, projected);
+  const fits = preview.reorder !== false || fitsCapacity(cfg, projected, preview.insertId);
   if (fits) {
     const result = layoutGrid(projected, container, cfg, true);
     if (preview.split || result.placements.has(preview.insertId)) {
@@ -80,8 +80,8 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     { kind: 'ignored', key: 'maxRows', when: ['rows'] },
     { kind: 'ignored', key: 'orientation', when: ['cols', 'rows'] },
   ],
-  canAccept(items, options): boolean {
-    return fitsCapacity(options as GridConfig, items);
+  canAccept(items, options, context): boolean {
+    return fitsCapacity(options as GridConfig, items, context?.sourceId);
   },
   shownChildren({ items, options, container }) {
     const cfg = options as GridConfig;

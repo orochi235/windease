@@ -19,6 +19,20 @@ export function cellPriority(item: LayoutItem): number {
   return Number.isFinite(priority) ? priority : 0;
 }
 
+/** One past the rightmost column the explicit cells reach, spans included. */
+export function explicitReach(items: LayoutItem[], rowCap: number | undefined): number {
+  let reach = 0;
+  for (const item of items) {
+    const at = explicitCell(item);
+    if (at && (rowCap === undefined || at.row < rowCap))
+      reach = Math.max(
+        reach,
+        at.col + wholeSpan(placementOf(item).span?.cols, undefined, item.id, 'cols'),
+      );
+  }
+  return reach;
+}
+
 /** One span axis as a whole cell count: at least 1, at most `limit`. An
  *  infinite span fills a bounded axis; any other non-finite value reads as 1. */
 export function wholeSpan(
@@ -175,29 +189,18 @@ export function reserveCells(
   return placed;
 }
 
-/**
- * Gravity over the celled items: in order of their stated row, drop priority,
- * column, then `order`, each lands on the lowest row its columns leave free beneath
- * the items already landed — up into empty rows, or down below one that grew
- * into it. A skyline of each column's lowest landed edge answers that without
- * searching, and nothing landed later can sit above anything landed earlier
- * in the same column, so no two blocks overlap. Returns whether any item flows.
- */
-function compactCells(
-  packer: CellPacker,
+/** The explicit reservation order shared by packing and compact admission. */
+function orderedCompactCells(
   order: LayoutItem[],
-  itemCap: number,
-  placed: Map<string, ReservedCell>,
+  cols: number,
   prioritizePins: boolean,
   displace: boolean,
-  flowed?: ReadonlySet<string>,
-): void {
-  const { cols, rowCap } = packer;
+) {
   const celled: { item: LayoutItem; col: number; row: number; index: number }[] = [];
   for (let index = 0; index < order.length; index++) {
     const item = order[index] as LayoutItem;
     const at = explicitCell(item);
-    if (at && at.col < cols && !placed.has(item.id)) celled.push({ item, ...at, index });
+    if (at && at.col < cols) celled.push({ item, ...at, index });
   }
   celled.sort((a, b) => {
     const priority = prioritizePins ? Number(isPinned(b.item)) - Number(isPinned(a.item)) : 0;
@@ -223,6 +226,71 @@ function compactCells(
       celled.splice(celled.indexOf(target), 0, entry);
     }
   }
+  return celled;
+}
+
+/** Pinned items win capacity in child order, followed by the unpinned items. */
+export function byCapacityPriority(items: LayoutItem[]): LayoutItem[] {
+  const pinned = items.filter(isPinned);
+  if (pinned.length === 0) return items;
+  return [...pinned, ...items.filter((item) => !isPinned(item))];
+}
+
+/** Check whether the incoming pane has room after the preceding compact residents.
+ * The skyline handles explicit spans without enumerating their covered rows. */
+export function fitsCompactArrival(
+  items: LayoutItem[],
+  cols: number,
+  rowCap: number,
+  sourceId: string,
+  displace: boolean,
+): boolean {
+  const skyline = new Map<number, number>();
+  let space = cols * rowCap;
+  for (const { item, col } of orderedCompactCells(items, cols, false, displace)) {
+    const span = clampSpan(item, cols - col, rowCap);
+    let top = 0;
+    for (let x = col; x < col + span.cols; x++) top = Math.max(top, skyline.get(x) ?? 0);
+    const bottom = top + span.rows;
+    if (item.id === sourceId) return bottom <= rowCap;
+    if (bottom > rowCap) continue;
+    for (let x = col; x < col + span.cols; x++) skyline.set(x, bottom);
+    space -= span.cols * span.rows;
+  }
+  for (const item of byCapacityPriority(items)) {
+    if (explicitCell(item)) continue;
+    const { cols: width, rows: height } = clampSpan(item, cols, rowCap);
+    const area = width * height;
+    if (item.id === sourceId) return area <= space;
+    if (area <= space) space -= area;
+  }
+  return false;
+}
+
+/**
+ * Gravity over the celled items: in order of their stated row, drop priority,
+ * column, then `order`, each lands on the lowest row its columns leave free beneath
+ * the items already landed — up into empty rows, or down below one that grew
+ * into it. A skyline of each column's lowest landed edge answers that without
+ * searching, and nothing landed later can sit above anything landed earlier
+ * in the same column, so no two blocks overlap.
+ */
+function compactCells(
+  packer: CellPacker,
+  order: LayoutItem[],
+  itemCap: number,
+  placed: Map<string, ReservedCell>,
+  prioritizePins: boolean,
+  displace: boolean,
+  flowed?: ReadonlySet<string>,
+): void {
+  const { cols, rowCap } = packer;
+  const celled = orderedCompactCells(
+    placed.size > 0 ? order.filter((item) => !placed.has(item.id)) : order,
+    cols,
+    prioritizePins,
+    displace,
+  );
   const skyline = new Array<number>(cols).fill(0);
   for (const [id, cell] of placed) {
     if (flowed?.has(id)) continue;
