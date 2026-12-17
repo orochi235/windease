@@ -151,7 +151,9 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
   const kids =
     rehome === undefined
       ? []
-      : (node.container?.childOrder ?? []).filter((kid) => !removed.has(kid));
+      : (node.container?.childOrder ?? []).filter(
+          (kid) => !removed.has(kid) && c.nodes.get(kid)?.lifecycle.state !== 'destroyed',
+        );
   if (rehome !== undefined) assertRehome(c, id, rehome, kids, opts);
   // Rehomed children leave before the cascade, so only the node itself can block.
   assertUnlocked(c, id, 'destroy', 'unregisterNode', opts);
@@ -182,7 +184,9 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
           !rehomeKeepsTarget(c.nodes, id, to, rehome, removed)
         )
           continue;
-        const children = from.childOrder.filter((child) => !owned.has(child));
+        const children = from.childOrder.filter(
+          (child) => !owned.has(child) && c.nodes.get(child)?.lifecycle.state !== 'destroyed',
+        );
         if (children.length > 0) c.store.moveNodes(children, to, undefined, moveOptions);
       }
     }

@@ -7,6 +7,7 @@ import {
   useRef,
 } from 'react';
 import { type Node, type NodeId, reconcilePinned, type Store, trace } from '../index.js';
+import type { LifecycleCap } from '../node.js';
 import {
   type BindingRehomeOptions,
   DEFER_PARENT_COALESCENCE,
@@ -86,9 +87,16 @@ function hasPendingContainer(scope: BindingScope, parent: NodeId): boolean {
 }
 
 function finishRecoveries(scope: BindingScope): void {
-  const recovered = [...scope.pendingRecovery];
-  scope.pendingRecovery.clear();
-  for (const finish of recovered) finish();
+  while (scope.pendingRecovery.size > 0) {
+    const recovered = [...scope.pendingRecovery];
+    scope.pendingRecovery.clear();
+    for (const finish of recovered) finish();
+  }
+}
+
+function deferRecovery(scope: BindingScope, finish: Register): void {
+  if (scope.pendingRecovery.size === 0) queueMicrotask(() => finishRecoveries(scope));
+  scope.pendingRecovery.add(finish);
 }
 
 function belongsToJSXParent(scope: BindingScope, id: NodeId, parent: NodeId): boolean {
@@ -214,6 +222,9 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   });
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const mounted = useRef<Store | null>(null);
+  const mountedLifecycle = useRef<LifecycleCap | null>(null);
+  const owns = (node: Node | undefined): node is Node =>
+    node?.lifecycle === mountedLifecycle.current && node.meta?.[JSX_OWNER_META_KEY] === ownerToken;
   const attemptedLayout = useRef(false);
   const waiting = useRef<'parent' | 'owner' | null>(null);
   const registrationError = useRef<{ error: unknown } | null>(null);
@@ -246,7 +257,10 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       retryParent.current = null;
       if (!live) return;
       const { opts: current, parentId: parent } = latest.current;
-      const again = () => attempt(recovery || attemptedLayout.current);
+      const again = () => {
+        if (recovery || attemptedLayout.current) deferRecovery(scope, () => attempt(true));
+        else attempt(false);
+      };
       try {
         const existing = store.getNodeTruth(id);
         if (existing) {
@@ -293,12 +307,14 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         const node = current.factory(id, parent);
         store.registerNode({ ...node, meta: { ...node.meta, [JSX_OWNER_META_KEY]: ownerToken } });
         mounted.current = store;
+        mountedLifecycle.current = node.lifecycle;
+        if (!owns(store.getNodeTruth(id))) return;
         scope.mounted.set(id, {
           owner: ownerToken,
           jsxParent: () => latest.current.jsxParent,
           declaredAt: (from) => parent === from || latest.current.parentId === from,
           rehome: () => latest.current.opts.rehome,
-          recover: () => attempt(true),
+          recover: () => deferRecovery(scope, () => attempt(true)),
         });
         // Arrange locks must be in place before any declared child reconciles.
         current.reconcile?.(store, id);
@@ -310,12 +326,13 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       if (recovery) {
         // A replacement can register through a parent waiter before later
         // siblings run their insertion effects. Pins need the final slot count.
-        scope.pendingRecovery.add(() => {
+        deferRecovery(scope, () => {
           const node = store.getNodeTruth(id);
-          if (!live || node?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
+          if (!live || !owns(node)) return;
           try {
-            if (current.pinned !== undefined) reconcilePinned(store, id, current.pinned);
-            current.lifecycle?.(store, id, latest.current.deferInitialHide);
+            const { opts, deferInitialHide } = latest.current;
+            if (opts.pinned !== undefined) reconcilePinned(store, id, opts.pinned);
+            opts.lifecycle?.(store, id, deferInitialHide);
           } catch (error) {
             registrationError.current = { error };
           }
@@ -333,13 +350,15 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       waiting.current = null;
       retryParent.current = null;
       const node = store.getNodeTruth(id);
+      const owned = owns(node);
+      mountedLifecycle.current = null;
       const parent = node?.membership?.parentId;
       const departsJSXParent = parent !== undefined && belongsToJSXParent(scope, id, parent);
       if (scope.mounted.get(id)?.owner === ownerToken) {
         scope.mounted.delete(id);
         scope.pendingContainers.delete(id);
       }
-      if (node?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) {
+      if (!owned) {
         if (!node) writeDuringRender(() => ready(scope.owners, id));
         return;
       }
@@ -409,13 +428,18 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     const scope = scopeFor(store);
     if (scope.mounted.get(id)?.owner !== ownerToken) return;
     const node = store.getNodeTruth(id);
-    if (node?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
+    if (!owns(node)) return;
     writeDuringRender(() => {
       if (opts.prepareContainer && !node.container) {
         scope.pendingContainers.add(id);
         opts.prepareContainer(store, id);
       }
-      const hasContainer = store.getNodeTruth(id)?.container !== undefined;
+      const live = store.getNodeTruth(id);
+      if (!owns(live)) {
+        scope.pendingContainers.delete(id);
+        return;
+      }
+      const hasContainer = live.container !== undefined;
       if (hasContainer) ready(scope.parents, id);
       opts.reconcileLock?.(store, id);
       if (!opts.prepareContainer || hasContainer) scope.pendingContainers.delete(id);
@@ -447,8 +471,9 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       throw new Error(`windease: cannot register node "${id}" with missing parent "${parentId}".`);
     }
     const before = store.getNodeTruth(id);
-    if (before?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
+    if (!owns(before)) return;
     opts.reconcile?.(store, id);
+    if (!owns(store.getNodeTruth(id))) return;
     if (opts.pinned !== undefined) reconcilePinned(store, id, opts.pinned);
     opts.lifecycle?.(store, id, deferInitialHide);
     // The initial render had no store record for this preset even if its
