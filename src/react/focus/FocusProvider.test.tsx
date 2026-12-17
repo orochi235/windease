@@ -255,29 +255,61 @@ function FlowGeometryFixture({ children }: { children?: ReactNode }) {
   return <div ref={element}>{children}</div>;
 }
 
-it('removes and restores a flow pane’s geometry as its inert state changes', async () => {
-  const store = makeStore();
-  let registry!: ReturnType<typeof useGeometryRegistry>;
-  function Capture() {
-    registry = useGeometryRegistry();
-    return null;
-  }
-  const { getByTestId } = render(
-    <Provider store={store}>
-      <GeometryProvider>
-        <Capture />
-        <FlowGeometryFixture>
-          <div data-node="b" data-testid="flow-pane" />
-        </FlowGeometryFixture>
-      </GeometryProvider>
-    </Provider>,
-  );
-  await waitFor(() => expect(registry?.rects.has('b')).toBe(true));
-  const pane = getByTestId('flow-pane');
-  pane.setAttribute('inert', '');
-  await waitFor(() => expect(registry?.rects.has('b')).toBe(false));
-  pane.removeAttribute('inert');
-  await waitFor(() => expect(registry?.rects.has('b')).toBe(true));
+it.each([false, true])(
+  'tracks flow pane geometry and inert state in a shadow=%s',
+  async (portal) => {
+    const store = makeStore();
+    let registry!: ReturnType<typeof useGeometryRegistry>;
+    function Capture() {
+      registry = useGeometryRegistry();
+      return null;
+    }
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const child = <div data-node="b" data-testid="flow-pane" />;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <Capture />
+          <FlowGeometryFixture>
+            {portal ? (
+              <div
+                ref={(el) => {
+                  el?.append(host);
+                }}
+              >
+                {createPortal(child, shadow)}
+              </div>
+            ) : (
+              child
+            )}
+          </FlowGeometryFixture>
+        </GeometryProvider>
+      </Provider>,
+    );
+    await waitFor(() => expect(registry?.rects.has('b')).toBe(true));
+    const pane = portal ? shadow.querySelector('[data-node="b"]')! : getByTestId('flow-pane');
+    pane.setAttribute('inert', '');
+    await waitFor(() => expect(registry?.rects.has('b')).toBe(false));
+    pane.removeAttribute('inert');
+    await waitFor(() => expect(registry?.rects.has('b')).toBe(true));
+  },
+);
+
+it('moves the keyboard entry when a measured flow pane shrinks to zero', async () => {
+  const store = twoZoneStore();
+  store.setHints(asNodeId('z1'), { render: 'flow' });
+  store.focusNode(asNodeId('a'));
+  const { container } = render(twoZoneTree(store));
+  const a = container.querySelector<HTMLElement>('[data-node="a"]')!;
+  const b = container.querySelector<HTMLElement>('[data-node="b"]')!;
+  expect(a.tabIndex).toBe(0);
+  const box = new DOMRect(0, 0, 0, 100);
+  vi.spyOn(a, 'getBoundingClientRect').mockReturnValue(box);
+  vi.spyOn(a, 'getClientRects').mockReturnValue([box] as unknown as DOMRectList);
+  fireEvent(window, new Event('resize'));
+  await waitFor(() => expect(b.tabIndex).toBe(0));
+  expect(a.tabIndex).toBe(-1);
 });
 
 it('keeps a surviving renderer’s sibling-reorder policy', () => {

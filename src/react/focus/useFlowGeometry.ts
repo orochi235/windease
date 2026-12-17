@@ -14,6 +14,35 @@ import {
   useGeometryRegistry,
 } from './useGeometrySource.js';
 
+/** Include flow panes that are rendered through a host's composed children. */
+function flowPaneElements(container: Element, shadows = new Set<ShadowRoot>()) {
+  const panes = childElementsForContainer(container);
+  const seen = new Set(panes.map(({ element }) => element));
+  const walk = (element: Element, projected: boolean) => {
+    if (element !== container) {
+      const id = element.getAttribute('data-node');
+      if (id) {
+        if (projected && !seen.has(element)) {
+          seen.add(element);
+          panes.push({ id, element });
+        }
+        return;
+      }
+      if (element.hasAttribute('data-node-container-root')) return;
+    }
+    const shadow = element.shadowRoot;
+    if (shadow) shadows.add(shadow);
+    const assigned =
+      element.localName === 'slot'
+        ? (element as HTMLSlotElement).assignedElements({ flatten: true })
+        : [];
+    const children = assigned.length > 0 ? assigned : (shadow?.children ?? element.children);
+    for (const child of children) walk(child, projected || Boolean(shadow) || assigned.length > 0);
+  };
+  walk(container, false);
+  return panes;
+}
+
 /**
  * Report the children of a container the browser arranged, for the focus
  * resolver to score by position. In flow there are no placements to publish,
@@ -93,7 +122,7 @@ export function useFlowGeometry(
     const originY =
       isRoot || !selfOrigin ? (window?.scrollY ?? 0) : selfOrigin.y - (outer?.y ?? self.y - shiftY);
     const current = new Map<string, Rect>();
-    for (const { id, element } of childElementsForContainer(el)) {
+    for (const { id, element } of flowPaneElements(el)) {
       const box = element.getBoundingClientRect();
       if (box.width <= 0 || box.height <= 0 || !isVisibleFocusTarget(element)) continue;
       const rect = markFlowRect({
@@ -144,13 +173,31 @@ export function useFlowGeometry(
       for (const ancestor of ancestors) ancestor.addEventListener('scroll', measure);
       const ro = win?.ResizeObserver ? new win.ResizeObserver(measure) : undefined;
       const observed = new Set<Element>();
+      const shadows = new Set<ShadowRoot>();
       const measureChildren = () => {
+        const nextShadows = new Set<ShadowRoot>();
+        const children = new Set(flowPaneElements(el, nextShadows).map(({ element }) => element));
         if (ro) {
-          const children = new Set(el.querySelectorAll('[data-node]'));
           for (const child of observed) if (!children.has(child)) ro.unobserve(child);
           for (const child of children) if (!observed.has(child)) ro.observe(child);
           observed.clear();
           for (const child of children) observed.add(child);
+        }
+        if (
+          shadows.size !== nextShadows.size ||
+          [...nextShadows].some((tree) => !shadows.has(tree))
+        ) {
+          for (const tree of shadows) {
+            tree.removeEventListener('scroll', measure, true);
+            tree.removeEventListener('slotchange', measureChildren);
+          }
+          shadows.clear();
+          for (const tree of nextShadows) {
+            shadows.add(tree);
+            tree.addEventListener('scroll', measure, { capture: true, passive: true });
+            tree.addEventListener('slotchange', measureChildren);
+          }
+          observeMutations();
         }
         measure();
       };
@@ -170,12 +217,14 @@ export function useFlowGeometry(
         attributeFilter: ['class', 'style', 'hidden', 'inert', 'open', 'data-node', 'slot', 'name'],
         attributes: true,
       };
-      mutations?.observe(el, {
-        ...visibilityAttributes,
-        childList: true,
-        subtree: true,
-      });
-      for (const ancestor of ancestors) mutations?.observe(ancestor, visibilityAttributes);
+      const observeMutations = () => {
+        mutations?.disconnect();
+        const options = { ...visibilityAttributes, childList: true, subtree: true };
+        mutations?.observe(el, options);
+        for (const tree of shadows) mutations?.observe(tree, options);
+        for (const ancestor of ancestors) mutations?.observe(ancestor, visibilityAttributes);
+      };
+      observeMutations();
       measureChildren();
       const unregister = registerElementMeasurement(registry, el, measure);
       return () => {
@@ -186,6 +235,10 @@ export function useFlowGeometry(
         win?.removeEventListener('resize', measure);
         win?.removeEventListener('scroll', measure);
         for (const ancestor of ancestors) ancestor.removeEventListener('scroll', measure);
+        for (const tree of shadows) {
+          tree.removeEventListener('scroll', measure, true);
+          tree.removeEventListener('slotchange', measureChildren);
+        }
         clear(true);
       };
     };

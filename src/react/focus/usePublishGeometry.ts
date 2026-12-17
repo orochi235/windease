@@ -95,8 +95,8 @@ function scrolledSlots(
   childIds: ReadonlySet<string>,
   layoutScroller: Element | null | undefined,
   shadowRoots: Set<Node>,
-): ReadonlyMap<string, { x: number; y: number }> {
-  const offsets = new Map<string, { x: number; y: number }>();
+): ReadonlyMap<string, { x: number; y: number; screenX?: number; screenY?: number }> {
+  const offsets = new Map<string, { x: number; y: number; screenX?: number; screenY?: number }>();
   const visit = (parent: Element) => {
     const shadow = parent.shadowRoot;
     if (shadow) shadowRoots.add(shadow);
@@ -110,8 +110,16 @@ function scrolledSlots(
         visit(el);
         continue;
       }
-      const { x, y } = placementScroll(el, shell, layoutScroller);
-      if (x !== 0 || y !== 0) offsets.set(id, { x, y });
+      const { x, y, stickyX, stickyY } = placementScroll(el, shell, layoutScroller);
+      const box = stickyX || stickyY ? el.getBoundingClientRect() : undefined;
+      const positioned = box && (box.width > 0 || box.height > 0);
+      if (x !== 0 || y !== 0 || positioned)
+        offsets.set(id, {
+          x,
+          y,
+          ...(positioned && stickyX ? { screenX: box.x } : {}),
+          ...(positioned && stickyY ? { screenY: box.y } : {}),
+        });
     }
   };
   if (childIds.size > 0) visit(shell);
@@ -407,8 +415,12 @@ export function usePublishGeometry(
           const offset = offsets?.get(key);
           const next: PlacedRect = {
             ...p,
-            x: originX + p.x - (offset?.x ?? 0),
-            y: originY + p.y - (offset?.y ?? 0),
+            x:
+              originX +
+              (offset?.screenX === undefined ? p.x - (offset?.x ?? 0) : offset.screenX - project.x),
+            y:
+              originY +
+              (offset?.screenY === undefined ? p.y - (offset?.y ?? 0) : offset.screenY - project.y),
             z: 0,
           };
           if (placed.collapsed) next.collapsed = true;

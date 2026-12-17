@@ -628,9 +628,9 @@ export function Workspace({
   }, [els, remeasure, zoomId]);
 
   const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
-    (event, written, _held, permits) => {
+    (event, written, _held, permits, onDispatched) => {
       if (latest.current.owner === owner) {
-        dispatchWorkspaceSeam(latest.current.input, event, written, permits);
+        dispatchWorkspaceSeam(latest.current.input, event, written, permits, onDispatched);
       }
     },
     [owner],
