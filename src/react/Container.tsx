@@ -519,7 +519,14 @@ function StoreContainer({
 
   const isFlow = layout.mode === 'flow';
   const parentLayout = useLayoutContext();
-  useFlowGeometry(parentId, ref, active && isFlow, layout.view, parentLayout.mode === 'placed');
+  useFlowGeometry(
+    parentId,
+    ref,
+    active && isFlow,
+    layout.view,
+    parentLayout.mode === 'placed',
+    geometryOwner,
+  );
 
   useScrollOffset(scrollRef, layout.observeScroll);
 
@@ -772,7 +779,7 @@ function StoreContainer({
           isReal && chrome ? (
             <MeasuredContent
               id={id}
-              lifecycle={child?.lifecycle}
+              lifecycle={store.getNodeTruth(id)?.lifecycle}
               widthByContent={sizing?.w === 'content'}
               observe={sizing ? layout.observeNatural : undefined}
               markContainer={sizing !== undefined}

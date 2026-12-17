@@ -17,6 +17,23 @@ test.describe('content-driven sizing', () => {
     expect(Math.round(b.y - a.y)).toBe(0);
   });
 
+  test('retains allocated cross-axis layouts and measures margins in block flow', async ({
+    page,
+  }) => {
+    await openStory(page, 'content-sizing--content-sized-flow-axes');
+    const flex = page.getByTestId('width-only-flex');
+    const grid = page.getByTestId('width-only-grid');
+    await expect.poll(async () => (await boxOf(flex)).h).toBe(300);
+    await expect.poll(async () => (await boxOf(grid)).h).toBe(300);
+    const flexStart = await settledBox(page.getByTestId('flex-first'));
+    const flexEnd = await settledBox(page.getByTestId('flex-last'));
+    expect(Math.round(flexEnd.y - flexStart.y)).toBe(280);
+    const gridStart = await settledBox(page.getByTestId('grid-first'));
+    const gridEnd = await settledBox(page.getByTestId('grid-last'));
+    expect(Math.round(gridEnd.y - gridStart.y)).toBe(150);
+    await expect.poll(async () => (await boxOf(page.getByTestId('block-flow'))).h).toBe(42);
+  });
+
   test('measures a grid-styled panel at its natural height', async ({ page }) => {
     await openStory(page, 'content-sizing--grid-styled-panel');
     const panel = page.locator('[data-node="grid-palette"]');

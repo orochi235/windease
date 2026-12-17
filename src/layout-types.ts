@@ -235,6 +235,10 @@ export interface Affordance<TMeta = unknown> {
   id: string;
   kind: BuiltinAffordanceKind | string;
   rect: Rect;
+  /** @internal Draw this seam at its own depth even when one pane supplies its size. */
+  sharedPaint?: true;
+  /** @internal CSS paint layer after a preset expands strategy depth ties. */
+  paintDepth?: number;
   /** @internal Position within a band partitioned among coincident resize handles. */
   seamSlice?: { index: number; count: number };
   /** @internal Displayed edge when different from the edge encoded in a resize id. */

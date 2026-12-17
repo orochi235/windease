@@ -117,7 +117,12 @@ export function hitArea(
   if (affordance.cursor) outerStyle.cursor = affordance.cursor;
   // A handle over a stacked child sits at that child's depth; later in the DOM,
   // it wins over its own child and loses to the ones above.
-  if (childAffordanceOwner(affordance) !== undefined || affordance.rect.z > 1) {
+  if (affordance.paintDepth !== undefined) {
+    outerStyle.zIndex = affordance.paintDepth;
+  } else if (
+    (!affordance.sharedPaint && childAffordanceOwner(affordance) !== undefined) ||
+    affordance.rect.z > 1
+  ) {
     outerStyle.zIndex = Math.round(affordance.rect.z);
   }
   const innerStyle: CSSProperties = {

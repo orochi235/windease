@@ -6,6 +6,7 @@ import type { DropIntent, NodeId, View } from '../../../index.js';
 import type { ElementInput } from '../../../view-dom.js';
 import type { DragHandleHandlers } from '../../dnd/useDragHandle.js';
 import type { DropIntentContext, DropIntentTargetOptions } from '../../dnd/useDropIntentTarget.js';
+import type { GeometryOwner } from '../../focus/useGeometrySource.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
 import type { ChildRegistryAPI } from '../../ParentContext.js';
 import type { ContainerLayout } from '../../useContainerLayout.js';
@@ -52,7 +53,11 @@ export interface PresetShellProps {
   /** Wraps this preset's content in a measurement box reporting its natural
    *  extent, for a node whose `hints.sizing` asked to be measured. */
   measure?:
-    | { observe: ContainerLayout['observeNatural'] | undefined; widthByContent: boolean }
+    | {
+        observe: ContainerLayout['observeNatural'] | undefined;
+        widthByContent: boolean;
+        heightByContent: boolean;
+      }
     | undefined;
   /** The pane an armed seam would bury, for a shell that owns an
    *  affordance layer. Published to descendants, never read for this shell —
@@ -71,6 +76,7 @@ export interface PresetShellProps {
   provide?: LayoutInfo | undefined;
   /** The transform applied to content the browser arranges. */
   flowView?: View | undefined;
+  geometryOwner?: GeometryOwner | null;
   /** A clipping frame around the wrapper, for a fitted zone: measured for the
    *  fit, and placed where the wrapper would have been. */
   frame?: { ref: RefObject<HTMLDivElement | null>; style: CSSProperties } | undefined;

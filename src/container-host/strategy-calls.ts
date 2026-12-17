@@ -257,6 +257,7 @@ export function dispatchAffordance(
   written?: Set<NodeId>,
   held?: Set<NodeId>,
   permits?: (live: Affordance | undefined) => boolean,
+  onDispatched?: (live: Affordance) => void,
 ): boolean {
   if (s.destroyed) return false;
   const node = s.store.getNodeTruth(s.parentId);
@@ -358,6 +359,7 @@ export function dispatchAffordance(
     prepareState,
     held,
   );
+  onDispatched?.(aff);
   return configChanged;
 }
 
