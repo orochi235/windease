@@ -75,22 +75,39 @@ const headless = new WeakMap<
     {
       strategy: AnyStrategy;
       isCurrent: () => boolean;
+      viewport: Size;
     }
   >
 >();
 
-export function noteHeadlessStrategy(store: Store, parent: Node, strategy: AnyStrategy): void {
+export function noteHeadlessStrategy(
+  store: Store,
+  parent: Node,
+  strategy: AnyStrategy,
+  viewport: Size,
+): void {
   let containers = headless.get(store);
   if (!containers) {
     containers = new WeakMap();
     headless.set(store, containers);
   }
   const previous = containers.get(parent.lifecycle);
-  if (previous?.strategy === strategy && previous.isCurrent()) return;
+  if (previous?.strategy === strategy && previous.isCurrent()) {
+    if (previous.viewport.w !== viewport.w || previous.viewport.h !== viewport.h) {
+      previous.viewport = { ...viewport };
+    }
+    return;
+  }
   containers.set(parent.lifecycle, {
     strategy,
     isCurrent: captureContainerStrategy(store, parent.id),
+    viewport: { ...viewport },
   });
+}
+
+function notedLayout(store: Store, node: Node) {
+  const noted = headless.get(store)?.get(node.lifecycle);
+  return noted?.isCurrent() ? noted : undefined;
 }
 
 function knownStrategy(
@@ -99,10 +116,19 @@ function knownStrategy(
   registry?: StrategyRegistry,
 ): AnyStrategy | undefined {
   if (!node.container) return undefined;
-  const attachedStrategy = registry?.get(node.container.strategyId);
-  if (attachedStrategy) return attachedStrategy;
-  const noted = headless.get(store)?.get(node.lifecycle);
-  return noted?.isCurrent() ? noted.strategy : undefined;
+  // An attached host owns the layout even if it has no strategy for this ID.
+  if (registry) return registry.get(node.container.strategyId);
+  return notedLayout(store, node)?.strategy;
+}
+
+export function hasCurrentFocusLayout(store: Store, parent: Node): boolean {
+  if (focusHost(store, parent.id) || knownStrategy(store, parent)) return true;
+  const container = parent.container;
+  return (
+    container?.strategyId === STACK_STRATEGY_ID ||
+    (container?.strategyId === SPLIT_STRATEGY_ID &&
+      typeof strategyOptions(container.config).zoom === 'string')
+  );
 }
 
 /** Resolve the registered strategy through the mounted or headless host. */
@@ -206,7 +232,7 @@ export interface FocusDeparture {
 
 export interface VisibilityProjection extends Partial<FocusDeparture> {
   published?: boolean;
-  navigationDrag?: CollapseDrag;
+  navigationDrag?: CollapseDrag | null;
   order?: readonly NodeId[];
   replacement?: DepartureReplacement;
   placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
@@ -230,6 +256,18 @@ export function focusChildOrder(
   return order.map((id) => (id === replacement.group.id ? replacement.survivor.id : id));
 }
 
+export function focusOrderAfterRemoval(
+  store: Store,
+  order: readonly NodeId[],
+  departing: NodeId,
+  allowsPinning: boolean,
+): readonly NodeId[] {
+  const remaining = order.filter((id) => id !== departing);
+  return allowsPinning
+    ? preservePinsAfterRemoval(remaining, (id) => store.getPinnedIndex(id))
+    : remaining;
+}
+
 /** Children the strategy can show in the current or projected arrangement. */
 export function shownChildren(
   store: Store,
@@ -244,114 +282,116 @@ export function shownChildren(
     (host ? undefined : fallbackStrategies.get(container.strategyId));
   if (host && !strategy) return new Set();
   if (!strategy) return undefined;
-  const viewport = host?.viewport();
-  if (!strategy.shownChildren && !viewport && !host?.includeChild) return undefined;
-  const { departing, order = container.childOrder, published } = projection;
-  const read = published
-    ? (id: NodeId) => store.getNode(id)
-    : (id: NodeId) => store.getNodeTruth(id);
-  const drag = projection.navigationDrag ?? host?.drag();
-  const omitted = departing === undefined ? undefined : new Set([departing]);
-  const natural = host?.natural();
-  const promotion = projection.replacement ?? projectedFocusPromotion(store, projection);
-  const replacement = promotion?.group.membership?.parentId === parent.id ? promotion : undefined;
-  const sourceNatural = replacement && focusHost(store, replacement.group.id)?.natural();
-  const settlePins =
-    projection.removeSlot === true &&
-    container.allowsPinning &&
-    departing !== undefined &&
-    order.includes(departing);
-  const pinnedOrder = settlePins
-    ? preservePinsAfterRemoval(
-        order.filter((id) => id !== departing),
-        (id) => store.getPinnedIndex(id),
-      )
-    : order;
-  const projected = focusChildOrder(pinnedOrder, replacement);
-  const projectedParent =
-    projected === container.childOrder
-      ? parent
-      : { ...parent, container: { ...container, childOrder: [...projected] } };
-  const collapse = collapseProjection(
-    (id) => (id === parent.id ? projectedParent : read(id)),
-    omitted,
-    replacement,
-  );
-  const hidden: HiddenItem[] = [];
-  const openedByDrag = new Set<NodeId>();
-  let visibleCount = 0;
-  const items = projected.flatMap((id, index) => {
-    const promoted = replacement?.survivor.id === id;
-    const child =
-      id === departing && projection.removeSlot
-        ? undefined
-        : promoted
-          ? replacement.survivor
-          : read(id);
-    if (!child || host?.includeChild?.(child) === false) return [];
-    const placement = projection.placements?.get(id) ?? child.membership?.placement;
-    if (
-      child.lifecycle.state === 'hidden' ||
-      (id === departing && child.lifecycle.state === 'visible')
-    ) {
-      hidden.push({ id, before: visibleCount, ...(placement ? { placement } : {}) });
-    }
-    if (child.lifecycle.state !== 'visible' || id === departing) return [];
-    visibleCount++;
-    const item = nodeToLayoutItem(
-      placement !== child.membership?.placement && placement && child.membership
-        ? { ...child, membership: { ...child.membership, placement } }
-        : child,
-    );
-    if (settlePins && typeof item.placement?.pinned === 'number') item.placement.pinned = index;
-    const measured = (promoted ? sourceNatural?.get(id) : undefined) ?? natural?.get(id);
-    if (measured && item.hints?.sizing) item.natural = measured;
-    const held = collapse({ store, id, parentId: parent.id, ...(drag ? { drag } : {}) });
-    if (held) {
-      item.collapse = held;
-      if (projection.navigationDrag && held.extent >= MIN_NAVIGABLE_PX) {
-        const resting = collapse({ store, id, parentId: parent.id });
-        if (resting && held.extent > resting.extent) openedByDrag.add(id);
-      }
-    }
-    return [item];
-  });
-  let options = strategyOptions(container.config);
-  let stack = effectiveStack(store, parent, options);
-  if (replacement) {
-    const { group, survivor } = replacement;
-    const selection = wrappedSelectionConfig(store, parent, options);
-    if (selection) {
-      const patch = {
-        ...(selection.stack && selection.options.activeId === group.id
-          ? { activeId: survivor.id }
-          : {}),
-        ...(selection.options.zoom === group.id ? { zoom: survivor.id } : {}),
-      };
-      if (Object.keys(patch).length) {
-        options = mergeConfigRecord(options, selection.patch(patch));
-        stack = effectiveStack(store, parent, options);
-      }
-    }
-  }
-  if (departing !== undefined && stack && order.includes(departing)) {
-    const child = read(departing);
-    if (child?.lifecycle.state === 'visible' && stack.includes(child)) {
-      const visible = new Set(stack.items(items).map(({ id }) => id as NodeId));
-      const active = effectiveStackActive(
-        stack.options,
-        order,
-        (id) => id === departing || visible.has(id),
-      );
-      const selection = stackFallback(stack.options, departing, order, visible, active);
-      if (selection)
-        options = mergeConfigRecord(options, stack.patch({ activeId: selection.activeId }));
-    }
-  }
-
   try {
+    const viewport = host ? host.viewport() : notedLayout(store, parent)?.viewport;
+    if (!strategy.shownChildren && !viewport && !host?.includeChild) return undefined;
+    const { departing, order = container.childOrder, published } = projection;
+    const read = published
+      ? (id: NodeId) => store.getNode(id)
+      : (id: NodeId) => store.getNodeTruth(id);
+    const drag = projection.navigationDrag === undefined ? host?.drag() : projection.navigationDrag;
+    const omitted =
+      departing !== undefined && projection.removeSlot ? new Set([departing]) : undefined;
+    const natural = host?.natural();
+    const promotion = projection.replacement ?? projectedFocusPromotion(store, projection);
+    const replacement = promotion?.group.membership?.parentId === parent.id ? promotion : undefined;
+    const sourceNatural = replacement && focusHost(store, replacement.group.id)?.natural();
+    const remove =
+      projection.removeSlot === true && departing !== undefined && order.includes(departing);
+    const pinnedOrder = remove
+      ? focusOrderAfterRemoval(store, order, departing, container.allowsPinning)
+      : order;
+    const projected = focusChildOrder(pinnedOrder, replacement);
+    const projectedParent =
+      projected === container.childOrder
+        ? parent
+        : { ...parent, container: { ...container, childOrder: [...projected] } };
+    const projectedNodes = new Map<NodeId, Node>();
+    for (const [index, id] of projected.entries()) {
+      const child = replacement?.survivor.id === id ? replacement.survivor : read(id);
+      if (!child) continue;
+      const original = child.membership?.placement;
+      let placement = projection.placements?.get(id) ?? original;
+      if (remove && container.allowsPinning && typeof placement?.pinned === 'number') {
+        placement = { ...placement, pinned: index };
+      }
+      projectedNodes.set(
+        id,
+        placement && placement !== original && child.membership
+          ? { ...child, membership: { ...child.membership, placement } }
+          : child,
+      );
+    }
+    const collapse = collapseProjection(
+      (id) => (id === parent.id ? projectedParent : (projectedNodes.get(id) ?? read(id))),
+      omitted,
+      replacement,
+    );
+    const hidden: HiddenItem[] = [];
+    const openedByDrag = new Set<NodeId>();
+    let visibleCount = 0;
+    const items = projected.flatMap((id) => {
+      const promoted = replacement?.survivor.id === id;
+      const child = projectedNodes.get(id);
+      if (!child || host?.includeChild?.(child) === false) return [];
+      const placement = child.membership?.placement;
+      if (
+        child.lifecycle.state === 'hidden' ||
+        (id === departing && child.lifecycle.state === 'visible')
+      ) {
+        hidden.push({ id, before: visibleCount, ...(placement ? { placement } : {}) });
+      }
+      if (child.lifecycle.state !== 'visible' || id === departing) return [];
+      visibleCount++;
+      const item = nodeToLayoutItem(child);
+      const measured = (promoted ? sourceNatural?.get(id) : undefined) ?? natural?.get(id);
+      if (measured && item.hints?.sizing) item.natural = measured;
+      const held = collapse({ store, id, parentId: parent.id, ...(drag ? { drag } : {}) });
+      if (held) {
+        item.collapse = held;
+        if (projection.navigationDrag && held.extent >= MIN_NAVIGABLE_PX) {
+          const resting = collapse({ store, id, parentId: parent.id });
+          if (resting && held.extent > resting.extent) openedByDrag.add(id);
+        }
+      }
+      return [item];
+    });
+    let options = strategyOptions(container.config);
+    let stack = effectiveStack(store, parent, options);
+    if (replacement) {
+      const { group, survivor } = replacement;
+      const selection = wrappedSelectionConfig(store, parent, options);
+      if (selection) {
+        const patch = {
+          ...(selection.stack && selection.options.activeId === group.id
+            ? { activeId: survivor.id }
+            : {}),
+          ...(selection.options.zoom === group.id ? { zoom: survivor.id } : {}),
+        };
+        if (Object.keys(patch).length) {
+          options = mergeConfigRecord(options, selection.patch(patch));
+          stack = effectiveStack(store, parent, options);
+        }
+      }
+    }
+    if (departing !== undefined && stack && order.includes(departing)) {
+      const child = read(departing);
+      if (child?.lifecycle.state === 'visible' && stack.includes(child)) {
+        const visible = new Set(stack.items(items).map(({ id }) => id as NodeId));
+        const active = effectiveStackActive(
+          stack.options,
+          order,
+          (id) => id === departing || visible.has(id),
+        );
+        const selection = stackFallback(stack.options, departing, order, visible, active);
+        if (selection)
+          options = mergeConfigRecord(options, stack.patch({ activeId: selection.activeId }));
+      }
+    }
+
     let state = published ? container.state : store.getContainerState(parent.id);
     if (
+      host &&
       state !== undefined &&
       strategy.depart &&
       projection.removeSlot &&
@@ -361,7 +401,7 @@ export function shownChildren(
     ) {
       state = strategy.depart(departing, state);
     }
-    if (state !== undefined && strategy.depart && replacement) {
+    if (host && state !== undefined && strategy.depart && replacement) {
       state = strategy.depart(replacement.group.id, state);
     }
     if (state === undefined) state = strategy.initialState?.(items, options);

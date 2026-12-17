@@ -37,6 +37,9 @@ section below.
 - Floating panes preserve their measured size, position, and placement slot
   through moves and wrapping. Float hooks keep state and placement together,
   respect resize locks, and use the destination viewport.
+- Keyboard navigation uses current visibility in headless and mounted layouts.
+  Focus succession follows the settled pin order, and move announcements
+  include the destination's projected peers while measurements catch up.
 
 ## 3.0.0
 

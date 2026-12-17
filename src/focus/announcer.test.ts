@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { gridStrategy } from '../layout/grid/index.js';
@@ -336,6 +337,8 @@ describe('bindAnnouncer', () => {
     row('dest', ['group'], s);
     row('final', [], s);
     s.ensureContainer(id('group'), 'strip', {});
+    s.registerNode(createNode({ id: id('unmeasured'), parentId: id('group') }));
+    s.showNode(id('unmeasured'));
     s.setMeta(id('group'), { title: 'Group' });
     s.setMeta(id('final'), { title: 'Final' });
     const adapter = spyAdapter();
@@ -343,7 +346,7 @@ describe('bindAnnouncer', () => {
     const report = vi.spyOn(console, 'error').mockImplementation(() => {});
     const off = bindAnnouncer(s, adapter, {
       rectOf: (id) => {
-        if (id === 'editor') throw failure;
+        if (id === 'unmeasured') throw failure;
         return { x: 0, y: 0, z: 0, w: 80, h: 60 };
       },
     });
@@ -429,7 +432,10 @@ describe('bindAnnouncer', () => {
     );
     host.setViewport({ w: 300, h: 200 });
     const adapter = spyAdapter();
-    const off = bindAnnouncer(store, adapter);
+    const off = bindAnnouncer(store, adapter, {
+      rectOf: (node) => (node === id('shown') ? { x: 0, y: 0, z: 0, w: 120, h: 80 } : null),
+      isPlaced: (node) => (node === id('editor') ? false : undefined),
+    });
     store.focusNode(id('editor'));
     try {
       store.moveNode(id('editor'), id('destination'));
@@ -679,7 +685,7 @@ describe('bindAnnouncer', () => {
     expect(adapter.spoken).toEqual(['Editor moved to position 2 of 2']);
   });
 
-  it('uses measurable sibling geometry when the binding supplies it', () => {
+  it('includes a peer with no measurement when the projection admits it', () => {
     const s = row('z', ['a', 'b', 'c']);
     const adapter = spyAdapter();
     bindAnnouncer(s, adapter, {
@@ -687,7 +693,7 @@ describe('bindAnnouncer', () => {
     });
     s.focusNode(id('a'));
     s.reorderInParent(id('a'), 2);
-    expect(adapter.spoken).toEqual(['panel 3 moved to position 2 of 2']);
+    expect(adapter.spoken).toEqual(['panel 3 moved to position 3 of 3']);
   });
 
   it.each(['hidden sibling', 'collapsed sibling', 'withheld geometry', 'bulk reorder'])(
@@ -701,6 +707,7 @@ describe('bindAnnouncer', () => {
             id === 'b' && caseName === 'withheld geometry'
               ? null
               : { x: 0, y: 0, z: 0, w: 100, h: 100 },
+          isPlaced: (id) => (id === 'b' && caseName === 'withheld geometry' ? false : undefined),
           isCollapsed: (id) => id === 'b' && caseName === 'collapsed sibling',
         });
       } else {
@@ -772,3 +779,103 @@ describe('bindAnnouncer', () => {
     expect(adapter.spoken).toEqual([]);
   });
 });
+
+it('includes batch arrivals and a peer the geometry has not measured yet', async () => {
+  const store = row('source', ['editor', 'logs']);
+  row('destination', ['notes', 'search'], store);
+  store.updateContainerConfig(id('source'), { maxItems: 1 });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.setMeta(id('destination'), { title: 'Destination' });
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: (node) => (node === id('notes') ? { x: 0, y: 0, z: 0, w: 100, h: 100 } : null),
+    isPlaced: (node) => (node === id('logs') ? false : undefined),
+  });
+  const host = new ContainerHost(
+    store,
+    id('destination'),
+    new Map([['strip', stripStrategy as never]]),
+  );
+  store.updateContainerConfig(id('destination'), { fill: true });
+  host.setViewport({ w: 400, h: 100 });
+  store.focusNode(id('editor'));
+  store.moveNodes([id('editor'), id('logs')], id('destination'));
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual(['Editor moved to Destination, position 3 of 4']);
+  host.destroy();
+});
+
+it('announces an arrival below a dock whose last geometry was collapsed', async () => {
+  const store = row('source', ['editor'], new Store({ collapsePolicy: collapse({ to: 24 }) }));
+  row('root', ['dock'], store);
+  store.ensureContainer(id('dock'), 'strip', { fill: true });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.setMeta(id('dock'), { title: 'Dock' });
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: (node) =>
+      node === id('dock') ? { x: 0, y: 0, z: 0, w: 24, h: 100, collapsed: true } : null,
+  });
+  store.focusNode(id('editor'));
+  store.moveNode(id('editor'), id('dock'));
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual(['Editor moved to Dock, position 1 of 1']);
+});
+
+it('remembers the original visible position when a round trip releases a grid cell', async () => {
+  const store = row('grid', ['timeline', 'editor', 'notes', 'logs']);
+  const root = id('grid');
+  row('side', [], store);
+  store.setStrategy(root, 'grid');
+  store.updateContainerConfig(root, { cols: 3, maxRows: 1 });
+  store.patchPlacement(id('timeline'), { span: { cols: 2 } });
+  store.patchPlacement(id('editor'), { cell: { col: 1, row: 0 } });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.setMeta(root, { title: 'Grid' });
+  const host = new ContainerHost(store, root, new Map([['grid', gridStrategy as never]]));
+  host.setViewport({ w: 300, h: 100 });
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter);
+  store.focusNode(id('editor'));
+  store.transact(() => {
+    store.moveNode(id('editor'), id('side'));
+    store.moveNode(id('editor'), root, 1);
+  });
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual(['Editor moved to Grid, position 2 of 2']);
+  host.destroy();
+});
+
+it.each(['collapse', 'filter'])(
+  'uses historical cell placement in the %s before a reorder',
+  (kind) => {
+    const editor = id('editor');
+    const drawer = id('drawer');
+    const root = id('z');
+    const store = row(
+      'z',
+      ['editor', 'drawer', 'notes'],
+      new Store({
+        collapsePolicy: ({ id, getNode }) =>
+          kind === 'collapse' && id === drawer && getNode(drawer)?.membership?.placement.cell
+            ? { extent: 0 }
+            : null,
+      }),
+    );
+    store.ensureContainer(drawer, 'strip', {});
+    store.setStrategy(root, 'grid');
+    store.updateContainerConfig(root, { cols: 3 });
+    store.patchPlacement(drawer, { cell: { col: 1, row: 0 } });
+    store.setMeta(editor, { title: 'Editor' });
+    const host = new ContainerHost(store, root, new Map([['grid', gridStrategy as never]]), {
+      includeChild: (node) => kind !== 'filter' || node.membership?.placement.cell === undefined,
+    });
+    host.setViewport({ w: 300, h: 100 });
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.focusNode(editor);
+    store.reorderInParent(drawer, 2);
+    expect(adapter.spoken).toEqual(['Editor moved to position 1 of 3']);
+    host.destroy();
+  },
+);

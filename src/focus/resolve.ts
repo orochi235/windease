@@ -5,7 +5,13 @@ import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { askPolicy } from '../store/transaction.js';
 import { trace } from '../trace.js';
-import { canNavigateTo, isNavigationFocusable, navigableLeaves } from './navigable.js';
+import {
+  canNavigateTo,
+  isNavigationFocusable,
+  type NavigationCheck,
+  navigableLeaves,
+  navigationCheck,
+} from './navigable.js';
 import { focusHost } from './strategy-visibility.js';
 import type { GeometrySource, NavDirection, NavIntent } from './types.js';
 
@@ -29,13 +35,14 @@ function directional(
   from: NodeId,
   direction: NavDirection,
   geometry: GeometrySource,
+  check: NavigationCheck,
 ): NodeId | null {
   const source = geometry.rectOf(from);
   if (!source) return null;
   const origin = center(source);
 
   let best: { id: NodeId; score: number } | null = null;
-  for (const candidate of navigableLeaves(store, geometry)) {
+  for (const candidate of navigableLeaves(store, geometry, check)) {
     if (candidate === from) continue;
     const r = geometry.rectOf(candidate);
     if (!r) continue;
@@ -80,9 +87,13 @@ function siblingsOf(store: Store, from: NodeId): readonly NodeId[] {
 }
 
 /** Independent of stacking order: a raise changes z and childOrder, not x/y. */
-export function cycleOrder(store: Store, geometry: GeometrySource): NodeId[] {
+export function cycleOrder(
+  store: Store,
+  geometry: GeometrySource,
+  check = navigationCheck(geometry),
+): NodeId[] {
   const created = new Map([...store.nodesTruth.keys()].map((id, index) => [id, index]));
-  return navigableLeaves(store, geometry)
+  return navigableLeaves(store, geometry, check)
     .map((id) => ({ id, rect: geometry.rectOf(id), index: created.get(id) ?? 0 }))
     .sort((a, b) => {
       if (a.rect && b.rect) {
@@ -93,15 +104,12 @@ export function cycleOrder(store: Store, geometry: GeometrySource): NodeId[] {
     .map(({ id }) => id);
 }
 
-function builtinResolve({
-  store,
-  from,
-  intent,
-  geometry,
-  strategies,
-}: ResolveInput): NodeId | null {
+function builtinResolve(
+  { store, from, intent, geometry, strategies }: ResolveInput,
+  check: NavigationCheck,
+): NodeId | null {
   if (intent === 'cycleNext' || intent === 'cyclePrev') {
-    const all = cycleOrder(store, geometry);
+    const all = cycleOrder(store, geometry, check);
     if (all.length === 0) return null;
     const at = from === null ? -1 : all.indexOf(from);
     if (at < 0) return (intent === 'cycleNext' ? all[0] : all.at(-1)) ?? null;
@@ -128,7 +136,7 @@ function builtinResolve({
           store,
           parentId,
           host?.natural(),
-          geometry.activeDrag ? (geometry.activeDrag() ?? undefined) : host?.drag(),
+          check.drag === undefined ? host?.drag() : (check.drag ?? undefined),
           host?.includeChild,
         );
         let chosen: string | null | undefined;
@@ -151,7 +159,7 @@ function builtinResolve({
             .find((node) => node.membership?.parentId === parentId);
           if (
             items.some((item) => item.id === (branch?.id ?? id)) &&
-            canNavigateTo(store, geometry, id)
+            canNavigateTo(store, geometry, id, check)
           )
             return id;
           trace(
@@ -160,7 +168,7 @@ function builtinResolve({
           );
         }
       }
-      return directional(store, from, intent, geometry);
+      return directional(store, from, intent, geometry, check);
     }
     case 'next':
     case 'prev': {
@@ -168,12 +176,12 @@ function builtinResolve({
       const at = row.indexOf(from);
       if (at < 0 || !isNavigationFocusable(store, from)) return null;
       const candidates = intent === 'next' ? row.slice(at + 1) : row.slice(0, at).reverse();
-      return candidates.find((id) => canNavigateTo(store, geometry, id)) ?? null;
+      return candidates.find((id) => canNavigateTo(store, geometry, id, check)) ?? null;
     }
     case 'first':
     case 'last': {
       if (!isNavigationFocusable(store, from)) return null;
-      const row = siblingsOf(store, from).filter((id) => canNavigateTo(store, geometry, id));
+      const row = siblingsOf(store, from).filter((id) => canNavigateTo(store, geometry, id, check));
       const to = intent === 'first' ? row[0] : row[row.length - 1];
       return to !== undefined && to !== from ? to : null;
     }
@@ -208,8 +216,9 @@ const consulting = new WeakSet<Store>();
  */
 export function resolveNavigation(input: ResolveInput): NodeId | null {
   const { store } = input;
+  const check = navigationCheck(input.geometry);
   const policy = store.navigationPolicy;
-  if (!policy || consulting.has(store)) return builtinResolve(input);
+  if (!policy || consulting.has(store)) return builtinResolve(input, check);
   let chosen: NodeId | null | undefined;
   consulting.add(store);
   try {
@@ -224,10 +233,10 @@ export function resolveNavigation(input: ResolveInput): NodeId | null {
   } finally {
     consulting.delete(store);
   }
-  if (chosen != null && !canNavigateTo(store, input.geometry, chosen)) {
+  if (chosen != null && !canNavigateTo(store, input.geometry, chosen, check)) {
     trace('workspace', `navigation policy returned unusable ${chosen}, using built-in`);
     chosen = undefined;
   }
   if (chosen !== undefined) return chosen;
-  return builtinResolve(input);
+  return builtinResolve(input, check);
 }
