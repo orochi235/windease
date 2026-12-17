@@ -184,6 +184,7 @@ export function coordinatedSeamWriter(write: SeamWriter): SeamWriter {
  * is controlled passes one that hands them over (`ContainerHost.writePlacement`).
  * `held` lists panes whose rendered sizes the host temporarily pinned during
  * the gesture. Restore those size holds even if their resize locks still apply.
+ * Returns false when the action is refused.
  *
  * @group Layout
  */

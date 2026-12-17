@@ -7,8 +7,7 @@ import { type GroupMakers, planDrop } from './plan.js';
 
 export { createIdMaker, type GroupMakers } from './plan.js';
 
-/** Carry out the drop the gesture armed. A store refusal is traced, reported
- *  to the gesture so it can end as a cancellation. */
+/** Carry out the armed drop and report whether it committed. */
 export function commitDrop(
   world: DropWorld,
   makers: GroupMakers,
