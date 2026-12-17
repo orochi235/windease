@@ -6,7 +6,7 @@ import { machineIdentity } from './fsm.js';
 import { guardChildFilter, runStrategyWithOptions } from './layout-node-adapter.js';
 import { publishedTree } from './layout-tree.js';
 import type {
-  LayoutPreview,
+  HostPreview,
   LayoutResult,
   LayoutStrategy,
   Size,
@@ -41,7 +41,7 @@ export function runStrategyForContainer<TState>(
   viewport: Size,
   strategy: LayoutStrategy<TState, string, unknown>,
   state: TState,
-  preview?: LayoutPreview,
+  preview?: HostPreview,
   natural?: ReadonlyMap<string, Size>,
   pointer?: { x: number; y: number },
   drag?: CollapseDrag,

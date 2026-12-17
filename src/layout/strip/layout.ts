@@ -13,11 +13,48 @@ import { boundsFor, fullEndFloor, seamPositionBounds, trailingBounds } from './b
 import type { StripConfig } from './config.js';
 import { neighborResize, reachableSeamBounds } from './drag/admission.js';
 import { overlapResizeTarget, overlapSeamAt } from './drag/travel.js';
+import { collapseOf } from './extent.js';
 import { buryFor, revealHandles, stickTo } from './handles.js';
 import { placedOf, seamed } from './placed.js';
 import { justified, mainSizes, overlapSpacing, resizesTrailing } from './row.js';
 import { crossOf, placedRect, zoomedStripRect } from './shape.js';
 import { EPS, stepOf, stepUp } from './step.js';
+
+function measurementWidths(
+  items: LayoutItem[],
+  unplaced: readonly string[],
+  cfg: StripConfig,
+  container: Size,
+  hinted?: boolean,
+): ReadonlyMap<string, number> {
+  const axis = cfg.axis ?? 'x';
+  const padding = cfg.padding ?? 0;
+  const width = Math.max(0, container.w - 2 * padding);
+  const height = Math.max(0, container.h - 2 * padding);
+  const withheld = new Set(unplaced);
+  const open = items.filter((item) => collapseOf(item) !== 0);
+  const main = axis === 'x' ? width : height;
+  const fullCross = axis === 'x' ? height : width;
+  // Size the row with all open children so a held pane gets the same kind
+  // of width as its neighbors, including a share of any fill space.
+  const usable = main - (cfg.gap ?? 0) * Math.max(0, open.length - 1);
+  const sizes = mainSizes(open, cfg, axis, usable, hinted);
+  const widths = new Map<string, number>();
+  for (const [index, item] of open.entries()) {
+    if (!withheld.has(item.id)) continue;
+    const main = sizes[index] ?? 0;
+    const { extent: cross } = crossOf(item, cfg, axis, main, fullCross);
+    const rect = placedRect(item, {
+      x: 0,
+      y: 0,
+      z: 0,
+      w: axis === 'x' ? main : cross,
+      h: axis === 'x' ? cross : main,
+    });
+    widths.set(item.id, rect.turn?.w ?? rect.w);
+  }
+  return widths;
+}
 
 /** `stripStrategy.layout`: places the row's panes and emits a seam between each pair. */
 export function layoutStrip(
@@ -58,6 +95,14 @@ export function layoutStrip(
     const result = zoomLayout(items, zoomed, container, padding, (rect) =>
       zoomedStripRect(zoomed, rect),
     );
+    if (result.unplaced?.length)
+      result.unplacedMeasureWidths = measurementWidths(
+        items,
+        result.unplaced,
+        cfg,
+        container,
+        hinted,
+      );
     if (preview) result.isPreview = result.placements.has(preview.insertId);
     return result;
   }
@@ -232,7 +277,10 @@ export function layoutStrip(
         ? { w: excess, h: 0, ...(leading === undefined ? {} : { left: leading }) }
         : { w: 0, h: excess, ...(leading === undefined ? {} : { top: leading }) };
   }
-  if (unplaced.length > 0) result.unplaced = unplaced;
+  if (unplaced.length > 0) {
+    result.unplaced = unplaced;
+    result.unplacedMeasureWidths = measurementWidths(items, unplaced, cfg, container, hinted);
+  }
   if (preview) result.isPreview = result.placements.has(preview.insertId);
   return result;
 }

@@ -78,6 +78,73 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     expect(dragStart()).toBe(true);
   });
 
+  it('gives an inline child of a contents grip a touch-action box', () => {
+    const store = new Store();
+    const id = asNodeId('p');
+    store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+    store.showNode(id);
+    const { getByTestId, unmount } = render(
+      <Provider store={store}>
+        <DragProvider>
+          <DragHandle nodeId={id} style={{ display: 'contents' }}>
+            <span style={{ display: 'contents' }}>
+              <span data-testid="label" style={{ display: 'inline' }}>
+                Grip
+              </span>
+            </span>
+          </DragHandle>
+        </DragProvider>
+      </Provider>,
+    );
+    const label = getByTestId('label');
+    expect(label.hasAttribute('data-windease-inline-grip-content')).toBe(true);
+    unmount();
+    expect(label.hasAttribute('data-windease-inline-grip-content')).toBe(false);
+  });
+
+  it('keeps a waiting touch hold when a mouse also presses the grip', () => {
+    const store = new Store();
+    const id = asNodeId('p');
+    store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+    store.showNode(id);
+    let controller!: ReturnType<typeof useDragController>;
+    function Grip() {
+      controller = useDragController();
+      return (
+        <DragHandle nodeId={id} touchScroll="hold">
+          <span data-testid="label" style={{ display: 'inline' }}>
+            Grip
+          </span>
+        </DragHandle>
+      );
+    }
+    vi.useFakeTimers();
+    try {
+      const { getByTestId } = render(
+        <Provider store={store}>
+          <DragProvider dragThreshold={0} dragOverlay={null}>
+            <Grip />
+          </DragProvider>
+        </Provider>,
+      );
+      const label = getByTestId('label');
+      const touch = { pointerType: 'touch', pointerId: 1, button: 0, buttons: 1 };
+      const mouse = { ...touch, pointerType: 'mouse', pointerId: 2 };
+      fireEvent.pointerDown(label, touch);
+      fireEvent.pointerDown(label, mouse);
+      expect(controller.state()).toBeNull();
+      act(() => vi.advanceTimersByTime(500));
+      expect(controller.state()?.draggingId).toBe(id);
+      fireEvent.pointerCancel(window, mouse);
+      expect(controller.state()?.draggingId).toBe(id);
+      fireEvent.pointerCancel(window, touch);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(['replace node', 'replace target'])(
     'abandons a pending explicit press after %s',
     (change) => {

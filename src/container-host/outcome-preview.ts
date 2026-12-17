@@ -1,15 +1,17 @@
 import type { CollapseDrag } from '../collapse.js';
 import type { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import { tryHandPreview } from '../dnd/hand-preview.js';
+import { mapChannelRects } from '../layout/channel-rects.js';
 import { projectContainerChildren, runStrategyWithOptions } from '../layout-node-adapter.js';
 import { type LayoutTree, outcomeTree, type PreviewOutcome } from '../layout-tree.js';
 import type {
   Affordance,
-  LayoutPreview,
+  HostPreview,
   LayoutResult,
   LayoutStrategy,
   PlacedRect,
   Size,
+  StickyInset,
 } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
@@ -31,7 +33,7 @@ export interface OutcomeLayoutInputs {
   readonly drag?: CollapseDrag;
   readonly pointer?: { x: number; y: number };
   /** The sample's cursor, handed on only while the dragged child is laid out here. */
-  readonly preview?: Pick<LayoutPreview, 'insertId' | 'cursor'>;
+  readonly preview?: Pick<HostPreview, 'insertId' | 'cursor'>;
 }
 
 /** Lay out `parentId` as `tree` holds it: the post-drop layout when `tree` is a trial's outcome. */
@@ -51,19 +53,25 @@ export function layoutOutcome(
   }
   const options = strategyOptions(container.config);
   const { items } = projectContainerChildren(tree, parentId, natural, drag, includeChild);
-  return runStrategyWithOptions(
+  const localPreview = preview && items.some(({ id }) => id === preview.insertId);
+  const result = runStrategyWithOptions(
     tree,
     parentId,
     viewport,
     strategy,
     strategyStateFor(container, strategy, items, options),
     options,
-    preview && { insertId: preview.insertId, cursor: preview.cursor },
+    localPreview ? preview : undefined,
     natural,
     pointer,
     drag,
     includeChild,
   );
+  if (!localPreview && result.isPreview !== undefined) {
+    const { isPreview: _, ...layout } = result;
+    return layout;
+  }
+  return result;
 }
 
 /**
@@ -118,7 +126,7 @@ export interface PreviewRun {
 export function runPreview(
   store: Store,
   parentId: NodeId,
-  preview: LayoutPreview,
+  preview: HostPreview,
   inputs: OutcomeLayoutInputs,
   trials: () => DropTrials,
 ): PreviewRun | undefined {
@@ -187,40 +195,84 @@ export function previewLayout(
     }
     return out ?? natural;
   };
+  const { includeChild, drag, preview } = inputs;
+  const hostFilter =
+    includeChild &&
+    ((child: Node) => {
+      if (!created(child.id)) return includeChild(child);
+      // The new wrapper takes an existing host child's slot.
+      const held = store
+        .getChildrenTruth(parentId)
+        .find(
+          ({ id }) =>
+            id !== sourceId && trial.reader.getAncestors(id).some(({ id }) => id === child.id),
+        );
+      return held !== undefined && includeChild(held);
+    });
+  const measured = withWrapperSizes();
+  const result = layoutOutcome(tree, parentId, {
+    ...inputs,
+    ...(measured ? { natural: measured } : {}),
+    ...(hostFilter ? { includeChild: hostFilter } : {}),
+  });
   const placements = new Map<NodeId, PlacedRect>();
+  const inheritedSlots = new Map<NodeId, { id: NodeId; rect: PlacedRect }>();
+  let sourcePreview: boolean | undefined;
+  let showsSplit = false;
   let dropsChild = false;
-  const place = (id: NodeId, rect: PlacedRect) => {
+  const place = (
+    id: NodeId,
+    rect: PlacedRect,
+    verdict?: boolean,
+    slot?: { id: NodeId; rect: PlacedRect },
+  ) => {
     if (created(id)) {
       // `includeChild` filters the host's own children, and these are the wrapper's.
       const inner = layoutOutcome(tree, id, {
         viewport: { w: rect.w, h: rect.h },
         registry,
         ...(natural ? { natural } : {}),
+        ...(drag ? { drag } : {}),
+        ...(preview
+          ? {
+              preview: {
+                insertId: preview.insertId,
+                cursor: { x: preview.cursor.x - rect.x, y: preview.cursor.y - rect.y },
+              },
+            }
+          : {}),
       });
       trace('layout', `preview: new wrapper ${id} places ${inner.placements.size}`);
       // A split's group shows both panes; a stack withholds its other tabs by design.
-      if (tree.getNode(id)?.container?.strategyId === SPLIT_STRATEGY_ID && inner.unplaced?.length) {
-        trace('layout', `preview: new wrapper ${id} leaves ${inner.unplaced.join(', ')} unplaced`);
-        dropsChild = true;
+      if (tree.getNode(id)?.container?.strategyId === SPLIT_STRATEGY_ID) {
+        showsSplit = true;
+        if (inner.unplaced?.length) {
+          trace(
+            'layout',
+            `preview: new wrapper ${id} leaves ${inner.unplaced.join(', ')} unplaced`,
+          );
+          dropsChild = true;
+        }
       }
       for (const [child, r] of inner.placements) {
         // Drawn in this host, a wrapper's child stacks where the wrapper would.
-        place(child, { ...r, x: rect.x + r.x, y: rect.y + r.y, z: rect.z });
+        place(
+          child,
+          { ...r, x: rect.x + r.x, y: rect.y + r.y, z: rect.z },
+          inner.isPreview,
+          slot ?? { id, rect },
+        );
       }
       return;
     }
     const drawn = drawnAs(id)!;
     if (drawn !== id) trace('layout', `preview: survivor ${id} drawn as ${drawn}`);
     placements.set(drawn, rect);
+    if (slot) inheritedSlots.set(drawn, slot);
+    if (id === sourceId) sourcePreview = verdict;
   };
-  const measured = withWrapperSizes();
-  const result = layoutOutcome(
-    tree,
-    parentId,
-    measured ? { ...inputs, natural: measured } : inputs,
-  );
-  for (const [id, rect] of result.placements) place(id, rect);
-  if (dropsChild) return undefined;
+  for (const [id, rect] of result.placements) place(id, rect, result.isPreview);
+  if (dropsChild || (showsSplit && !placements.has(sourceId))) return undefined;
   const keyed = <V>(map: ReadonlyMap<NodeId, V> | undefined) => {
     if (!map) return undefined;
     const out = new Map<NodeId, V>();
@@ -250,11 +302,46 @@ export function previewLayout(
       return drawn === undefined ? [] : [drawn];
     });
   }
+  if (sourcePreview === undefined) delete out.isPreview;
+  else out.isPreview = sourcePreview;
   const channels = keyed(result.channels);
-  if (channels) out.channels = channels;
   const sticky = keyed(result.sticky);
+  for (const [id, { id: slotId, rect: slot }] of inheritedSlots) {
+    const values = result.channels?.get(slotId);
+    if (values) channels?.set(id, { ...values });
+    const inset = result.sticky?.get(slotId);
+    if (inset) sticky?.set(id, insetWithinSlot(inset, slot, placements.get(id)!));
+  }
+  if (channels) {
+    out.channels = channels;
+    const projected = mapChannelRects(out, (rect, id) => {
+      const slot = inheritedSlots.get(id as NodeId)?.rect;
+      const pane = placements.get(id as NodeId);
+      return slot && pane
+        ? {
+            ...rect,
+            x: rect.x + pane.x - slot.x,
+            y: rect.y + pane.y - slot.y,
+            w: rect.w + pane.w - slot.w,
+            h: rect.h + pane.h - slot.h,
+          }
+        : rect;
+    });
+    if (projected) out.channels = projected as typeof channels;
+  }
   if (sticky) out.sticky = sticky;
   return out;
+}
+
+function insetWithinSlot(inset: StickyInset, slot: PlacedRect, pane: PlacedRect): StickyInset {
+  const projected = { ...inset };
+  if (inset.x !== undefined) {
+    projected.x = inset.x + (inset.trailingX ? slot.x + slot.w - pane.x - pane.w : pane.x - slot.x);
+  }
+  if (inset.y !== undefined) {
+    projected.y = inset.y + (inset.trailingY ? slot.y + slot.h - pane.y - pane.h : pane.y - slot.y);
+  }
+  return projected;
 }
 
 /**

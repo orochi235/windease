@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CollapsePolicy } from '../collapse.js';
 import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
 import type { DropPlan } from '../dnd/DragEngine/commit/plan.js';
+import { DragEngine } from '../dnd/DragEngine/index.js';
 import { asNodeId, createNode, type Node, Store, stackStrategy, stripStrategy } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { outcomeTree, publishedTree } from '../layout-tree.js';
-import type { LayoutPreview, LayoutStrategy } from '../layout-types.js';
+import type { HostPreview, LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { runTrial } from '../store/trial.js';
 import { ContainerHost } from './host.js';
@@ -155,6 +156,51 @@ describe('previewLayout', () => {
     expectSibling(store, z, b, preview);
   });
 
+  it('shows both halves in the filtered slot with its sticky inset and visual channels', () => {
+    const { store, z, a, b, p } = sideBySide();
+    store.setStrategy(z, 'outer');
+    const outer: LayoutStrategy<unknown, string, unknown> = {
+      name: 'outer',
+      layout: ({ items, preview }) => {
+        const placements = new Map(
+          items.map(({ id }) => [id, { x: 40, y: 60, w: 400, h: 100, z: 1 }] as const),
+        );
+        const channels = new Map(
+          items.map(({ id }) => [id, { angle: 6, opacity: 0.5, L: 40, T: 60, W: 400, H: 100 }]),
+        );
+        const sticky = new Map(items.map(({ id }) => [id, { y: 8, trailingY: true }]));
+        return {
+          placements,
+          channels,
+          sticky,
+          affordances: [],
+          isPreview: Boolean(preview),
+          channelRects: [{ x: 'L', y: 'T', w: 'W', h: 'H' }],
+        };
+      },
+    };
+    const host = new ContainerHost(store, z, new Map([...registry, ['outer', outer]]), {
+      includeChild: ({ id }) => id === a,
+    });
+    host.setViewport(viewport);
+    host.setPreview({
+      insertId: p,
+      cursor: { x: 45, y: 80 },
+      split: { ontoId: a, edge: 'start', axis: 'y', config: { fill: true } },
+    });
+    const layout = host.layout();
+    expect(layout.isPreview).toBe(true);
+    expect([...layout.placements.keys()].sort()).toEqual([a, p].sort());
+    expect(layout.placements.has(b)).toBe(false);
+    for (const id of [a, p]) {
+      const { x, y, w, h } = layout.placements.get(id)!;
+      expect(layout.channels?.get(id)).toEqual({ angle: 6, opacity: 0.5, L: x, T: y, W: w, H: h });
+      expect(layout.sticky?.get(id)).toEqual({ y: 168 - y - h, trailingY: true });
+    }
+    expect(layout.channels?.get(a)).not.toBe(layout.channels?.get(p));
+    host.destroy();
+  });
+
   it('places a new stack’s active tab in its body, below the header', async () => {
     const { store, z, a, b, p } = sideBySide();
     const plan = {
@@ -259,7 +305,7 @@ describe('a host previewing a drop from its trial outcome', () => {
   async function hostPreviewAndCommit(
     store: Store,
     plan: DropPlan,
-    request: Omit<LayoutPreview, 'outcome'>,
+    request: Omit<HostPreview, 'outcome'>,
     parentId: NodeId,
     host = new ContainerHost(store, parentId, registry),
   ) {
@@ -460,4 +506,109 @@ describe('which hosts lay out a trial outcome', () => {
     expect(layout.mock.lastCall?.[0].preview).toBeUndefined();
     host.destroy();
   });
+});
+
+describe('hand-set drop previews', () => {
+  it('appends an insert with no index even when the cursor is at the first edge', () => {
+    const store = new Store();
+    const [target, source, a, b, moving] = ids('target', 'source', 'a', 'b', 'moving');
+    container(store, target);
+    container(store, source);
+    pane(store, a, target);
+    pane(store, b, target);
+    pane(store, moving, source);
+    const host = new ContainerHost(store, target, registry);
+    host.setViewport(viewport);
+    host.setPreview({ insertId: moving, cursor: { x: 0, y: 0 } });
+
+    const result = host.layout();
+    expect(result.isPreview).toBe(true);
+    expect(result.placements.get(moving)?.x).toBeGreaterThan(result.placements.get(b)?.x ?? 0);
+    expect(store.getParentTruth(moving)?.id).toBe(source);
+    host.destroy();
+  });
+
+  it('stops previewing a split when its onto-child leaves the host branch', () => {
+    const store = new Store();
+    const [target, other, onto, moving] = ids('target', 'other', 'onto', 'moving');
+    container(store, target);
+    container(store, other);
+    pane(store, onto, target);
+    pane(store, moving, target);
+    const host = new ContainerHost(store, target, registry);
+    host.setViewport(viewport);
+    host.setPreview({
+      insertId: moving,
+      cursor: { x: 0, y: 0 },
+      split: { ontoId: onto, edge: 'start', axis: 'x' },
+    });
+
+    expect(host.layout().isPreview).toBe(true);
+    store.moveNode(onto, other);
+    const result = host.layout();
+    expect(result.isPreview).toBeFalsy();
+    expect(result.placements.has(moving)).toBe(true);
+    expect(store.getParentTruth(moving)?.id).toBe(target);
+    host.destroy();
+  });
+
+  it.each(['hand', 'drag'] as const)(
+    'retries a %s preview when the landing hook’s measurements change',
+    (mode) => {
+      const store = new Store();
+      const [target, source, moving, resident] = ids('target', 'source', 'moving', 'resident');
+      container(store, target);
+      container(store, source);
+      pane(store, moving, source);
+      pane(store, resident, target);
+      store.setHints(resident, { sizing: { w: 'content' } });
+      const widths: number[] = [];
+      const strategy: LayoutStrategy<undefined> = {
+        name: 'measured',
+        land: ({ ids, items, store, container, state }) => {
+          const width =
+            ((container?.w ?? 0) < 400 ? 45 : 95) +
+            (items.find(({ id }) => id === resident)?.natural?.w ?? 0);
+          const child = ids[0];
+          if (child !== undefined) store.patchPlacement(child, { size: { w: width } });
+          widths.push(width);
+          return state;
+        },
+        layout: ({ items }) => ({
+          placements: new Map(
+            items.map((item) => [
+              item.id,
+              { x: 0, y: 0, z: 0, w: item.placement?.size?.w ?? 0, h: 50 },
+            ]),
+          ),
+          affordances: [],
+        }),
+      };
+      const host = new ContainerHost(store, target, new Map([['strip', strategy as never]]));
+      const engine = new DragEngine(store, { getStrategy: () => strategy });
+      engine.addDropTarget(target, { bounds: () => ({ x: 0, y: 0, w: 500, h: 100, z: 0 }) });
+      if (mode === 'drag') engine.tryBegin(moving);
+      const sample = (x: number) => {
+        const cursor = { x, y: 10 };
+        if (mode === 'drag') {
+          engine.updateHoverByPoint(cursor.x, cursor.y);
+          const outcome = engine.previewOutcome;
+          expect(outcome).toBeDefined();
+          host.setPreview({ insertId: moving, cursor, outcome: outcome! });
+        } else host.setPreview({ insertId: moving, cursor });
+        return host.layout().placements.get(moving)?.w;
+      };
+      host.setViewport({ w: 350, h: 100 });
+      expect(sample(10)).toBe(45);
+      expect(sample(11)).toBe(45);
+      host.setViewport({ w: 450, h: 100 });
+      expect(sample(12)).toBe(95);
+      host.setNaturalSize(resident, { w: 17, h: 50 });
+      expect(sample(13)).toBe(112);
+      expect(widths).toEqual([45, 95, 112]);
+      expect(store.getParentTruth(moving)?.id).toBe(source);
+      engine.cancel();
+      host.destroy();
+    },
+  );
 });

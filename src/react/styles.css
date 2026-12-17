@@ -132,11 +132,13 @@
 /* Reorder sources mark their own handles so nested sources keep separate policies. */
 [data-windease-grip-policy="claim"][data-windease-handle],
 [data-windease-contents-grip] > *,
-[data-windease-contents-grip] > [data-windease-measure-contents] > * {
+[data-windease-contents-grip] > [data-windease-measure-contents] > *,
+[data-windease-grip-content] {
   touch-action: none;
 }
 
-[data-windease-inline-grip] {
+[data-windease-inline-grip],
+[data-windease-inline-grip-content] {
   /* biome-ignore lint/complexity/noImportantStyles: a non-replaced inline grip needs a box for touch-action, even with authored inline display. */
   display: inline-block !important;
 }

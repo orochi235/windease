@@ -1,9 +1,16 @@
 import { readDropConfig } from '../../container-config.js';
-import { effectiveStack, focusHost, stackIncludes } from '../../focus/strategy-visibility.js';
+import {
+  effectiveStack,
+  focusHost,
+  layoutStrategyFor,
+  noteHeadlessStrategy,
+  stackIncludes,
+} from '../../focus/strategy-visibility.js';
+import { stackStrategy } from '../../layout/stack.js';
 import { nodeToLayoutItem } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { Node, NodeId } from '../../node.js';
-import { STACK_STRATEGY_ID, type Store } from '../../store/index.js';
+import type { Store } from '../../store/index.js';
 import { floatAncestor } from '../../tear.js';
 import { trace } from '../../trace.js';
 import type { DropIntent } from '../dropIntent.js';
@@ -11,7 +18,11 @@ import { orderIndexOfSeam } from '../seamIndex.js';
 import type { DropWorld } from './types.js';
 
 /** A registered destination cannot receive drops inside a closed subtree. */
-export function dropBranchVisible(store: Store, id: NodeId): boolean {
+export function dropBranchVisible(
+  store: Store,
+  id: NodeId,
+  world?: Pick<DropWorld, 'store' | 'getStrategy'>,
+): boolean {
   let child = store.getNodeTruth(id);
   if (!child || child.lifecycle.state === 'hidden' || child.lifecycle.state === 'destroyed')
     return false;
@@ -19,6 +30,20 @@ export function dropBranchVisible(store: Store, id: NodeId): boolean {
     const parent = store.getNodeTruth(child.membership.parentId);
     if (!parent || parent.lifecycle.state === 'hidden' || parent.lifecycle.state === 'destroyed') {
       return false;
+    }
+    const stack = world && dropStackSelection(world, parent);
+    if (stack?.includes(child)) {
+      const items = store
+        .getChildrenTruth(parent.id)
+        .filter((tab) => tab.lifecycle.state === 'visible' && stack.includes(tab))
+        .map((tab) => nodeToLayoutItem(tab));
+      const shown = stackStrategy.shownChildren?.({
+        items,
+        state: undefined,
+        options: stack.options,
+      });
+      // A registered headless target can mount before its stack first shows a tab.
+      if (items.length > 0 && shown && !shown.includes(child.id)) return false;
     }
     child = parent;
   }
@@ -67,10 +92,13 @@ export function tearStrategyFor(
 ): LayoutStrategy<unknown, string, unknown> | undefined {
   const { store } = world;
   if (draggingId === undefined) return undefined;
-  const stackId = store.getNodeTruth(draggingId)?.membership?.parentId;
+  const source = store.getNodeTruth(draggingId);
+  const stackId = source?.membership?.parentId;
   if (stackId === undefined || stackId === targetId) return undefined;
   const stack = store.getNodeTruth(stackId);
-  if (!stack || dropStackSelection(world, stack)?.options.tear !== 'float') return undefined;
+  const selection = stack && dropStackSelection(world, stack);
+  if (!source || selection?.options.tear !== 'float' || !selection.includes(source))
+    return undefined;
   if (floatAncestor(store, (_id, node) => dropStrategyAt(world, node), stackId) !== targetId)
     return undefined;
   return dropStrategyAt(world, store.getNodeTruth(targetId));
@@ -101,15 +129,21 @@ export function splitDockingFrom(
   draggingId: NodeId,
   parentId: NodeId,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
-  const wrap = readDropConfig(world.store.getNodeTruth(parentId)?.container?.config).wrap;
-  if (
-    wrap?.strategyId === STACK_STRATEGY_ID &&
-    wrap.config?.tear === 'float' &&
-    world.store.getNodeTruth(draggingId)?.container?.strategyId !== STACK_STRATEGY_ID
-  ) {
-    return sourceFloatStrategy(world, draggingId);
-  }
-  return undefined;
+  const { store, getStrategy } = world;
+  const parent = store.getNodeTruth(parentId);
+  if (!parent?.container) return undefined;
+  const wrap = readDropConfig(parent.container.config).wrap;
+  if (!wrap || store.getNodeTruth(draggingId)?.container?.strategyId === wrap.strategyId)
+    return undefined;
+  const strategy =
+    focusHost(store, parentId)?.registry.get(wrap.strategyId) ?? getStrategy?.(wrap.strategyId);
+  const group = {
+    ...parent,
+    container: { ...parent.container, strategyId: wrap.strategyId, config: wrap.config },
+  };
+  return effectiveStack(store, group, wrap.config, strategy)?.options.tear === 'float'
+    ? sourceFloatStrategy(world, draggingId)
+    : undefined;
 }
 
 /** The strategy of `draggingId`'s current parent when it floats children and
@@ -134,14 +168,22 @@ export function sourceFloatStrategy(
 /** Whether committing `intent` wraps the onto-child in a new group, rather
  *  than adding the source to the hovered target's own children. A stack onto
  *  a child of a stack is the exception: `stackNodes` moves the source in. */
-export function wraps(world: Pick<DropWorld, 'store'>, intent: DropIntent): boolean {
+export function wraps(
+  world: Pick<DropWorld, 'store'> & Partial<Pick<DropWorld, 'getStrategy'>>,
+  intent: DropIntent,
+): boolean {
   if (intent.kind === 'insert' || intent.kind === 'cell' || intent.kind === 'reject') return false;
   if (intent.kind === 'split') return true;
   const { store } = world;
   const onto = store.getNodeTruth(intent.ontoId as NodeId);
   const parentId = onto?.membership?.parentId;
   const parent = parentId === undefined ? undefined : store.getNodeTruth(parentId);
-  return !parent || !onto || !stackIncludes(store, parent, onto);
+  if (!parent?.container || !onto || parent.hints?.render === 'flow') return true;
+  if (!focusHost(store, parent.id) && !layoutStrategyFor(store, parent)) {
+    const strategy = world.getStrategy?.(parent.container.strategyId);
+    if (strategy) noteHeadlessStrategy(store, parent, strategy);
+  }
+  return !stackIncludes(store, parent, onto);
 }
 
 /** Where in `targetId`'s `childOrder` a drop at `seam` inserts. The one

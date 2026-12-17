@@ -184,6 +184,7 @@ export function coordinatedSeamWriter(write: SeamWriter): SeamWriter {
  * is controlled passes one that hands them over (`ContainerHost.writePlacement`).
  * `held` lists panes whose rendered sizes the host temporarily pinned during
  * the gesture. Restore those size holds even if their resize locks still apply.
+ * Returns false when the action is refused.
  *
  * @group Layout
  */
@@ -195,14 +196,14 @@ export function commitBury(
   write?: SeamWriter,
   written?: ReadonlySet<NodeId>,
   held?: ReadonlySet<NodeId>,
-): void {
+): boolean {
   if (affordance.bury?.action !== 'hide') {
     trace('store', `bury: ${affordance.id} destroys ${victimId}`);
     store.unregisterNode(victimId);
-    return;
+    return true;
   }
   const victim = store.getNodeTruth(victimId);
-  if (victim?.lifecycle.state !== 'visible' || store.isLocked(victimId, 'hide')) return;
+  if (victim?.lifecycle.state !== 'visible' || store.isLocked(victimId, 'hide')) return false;
   const hints = new Map<NodeId, NodeHints['size']>();
   const placements = new Map<NodeId, Record<string, unknown>>();
   const holds = new Map<NodeId, Record<string, unknown>>();
@@ -231,8 +232,8 @@ export function commitBury(
   }
   const parent = victim.membership?.parentId;
   const restoreIds = [...hints.keys(), ...placements.keys()];
-  if (restoreIds.some((id) => store.isLocked(id, 'resize'))) return;
-  if (parent !== undefined && store.isLocked(parent, 'arrange')) return;
+  if (restoreIds.some((id) => store.isLocked(id, 'resize'))) return false;
+  if (parent !== undefined && store.isLocked(parent, 'arrange')) return false;
   const deferred: (() => void)[] = [];
   const restore: SeamWriter = write ?? ((id, patch, opts) => store.patchPlacement(id, patch, opts));
   const beforeHide = !write || coordinatedWriters.has(write);
@@ -268,6 +269,7 @@ export function commitBury(
     }
     if (failure) throw failure.error;
   }, 'seam-hide');
+  return true;
 }
 
 /**

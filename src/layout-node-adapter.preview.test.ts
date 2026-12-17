@@ -10,7 +10,7 @@ import { pageStrategy } from './layout/page.js';
 import { shelfStrategy } from './layout/shelf.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
-import type { LayoutPreview, LayoutStrategy } from './layout-types.js';
+import type { HostPreview, LayoutStrategy } from './layout-types.js';
 import { asNodeId, type Node, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
@@ -36,7 +36,7 @@ function previewIn<TState>(
   parentId: NodeId,
   viewport: { w: number; h: number },
   strategy: LayoutStrategy<TState, string, unknown>,
-  request: LayoutPreview | undefined,
+  request: HostPreview | undefined,
   options: {
     /** Strategies by id, beside `strategy` for `parentId`'s own. */
     strategies?: Record<string, LayoutStrategy<void, string, unknown>>;
@@ -137,7 +137,7 @@ describe('a drop preview laid out from its outcome', () => {
       cursor,
     });
     expect(result.isPreview).toBe(true);
-    expect(seen).toEqual([local ? true : undefined]);
+    expect(seen).toEqual([local]);
   });
 
   it.each([
@@ -448,7 +448,7 @@ describe('a drop preview laid out from its outcome', () => {
     const source = add('source', from, strip);
     store.patchPlacement(source, { cell: { col: 0, row: 0 } });
 
-    const layout = (preview?: LayoutPreview) =>
+    const layout = (preview?: HostPreview) =>
       previewIn(store, target, viewport, stripStrategy, preview);
     layout({ insertId: source, cursor });
     expect(new Set(observed)).toEqual(new Set([undefined]));
@@ -477,7 +477,7 @@ describe('a drop preview laid out from its outcome', () => {
     const target = add('target', wrapper, strip);
     const tray = add('tray', target, strip);
 
-    const layout = (preview?: LayoutPreview) =>
+    const layout = (preview?: HostPreview) =>
       previewIn(store, target, viewport, stripStrategy, preview);
     // Asked about the tree as it is too, which has no arrival.
     expect(layout({ insertId: source, cursor }).placements.get(tray)?.w).toBe(24);
@@ -524,7 +524,7 @@ describe('a drop preview laid out from its outcome', () => {
     const root = add('root', undefined, strip);
     const source = add('incoming', root);
     const target = add('target', root);
-    const preview: LayoutPreview = {
+    const preview: HostPreview = {
       insertId: source,
       cursor,
       split: { ontoId: target, axis: 'x', edge: 'start' },
@@ -1006,7 +1006,6 @@ describe('a drop preview laid out from its outcome', () => {
       const proposed = previewIn(store, root, viewport, strategy, {
         insertId: source,
         insertIndex: projected ? 0 : 1,
-        ...(projected ? {} : { insertOrder: [b, source] }),
         cursor,
       });
       store.moveNode(source, root, projected ? 0 : 2);
@@ -1582,7 +1581,6 @@ describe('a drop preview laid out from its outcome', () => {
     addGhost(store);
     const result = previewIn(store, asNodeId('z'), { w: 100, h: 200 }, stripStrategy, {
       insertId: 'ghost',
-      insertItem: { id: 'ghost' },
       cursor: { x: 50, y: 50 },
     });
     expect(Array.from(result.placements.keys())).toEqual(['a', 'ghost']);

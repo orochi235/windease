@@ -269,6 +269,8 @@ export class Store {
 
   // ===== Register / unregister =====
 
+  /** Register a node and take ownership of its state machines.
+   *  Throws if another store already owns any of those machines. */
   registerNode(node: Node): void {
     mutate(this.#c, () => lifecycle.registerNode(this.#c, node));
   }

@@ -18,6 +18,8 @@ export interface ContainerLayout {
   placements: Map<NodeId, PlacedRect>;
   affordances: Affordance[];
   unplaced: NodeId[];
+  /** Width hints for measuring withheld children. See `LayoutResult.unplacedMeasureWidths`. */
+  unplacedMeasureWidths?: ReadonlyMap<NodeId, number>;
   viewport: { w: number; h: number } | null;
   /** True when these placements came from a `preview` input. */
   isPreview: boolean;

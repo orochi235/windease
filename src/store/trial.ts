@@ -1,3 +1,4 @@
+import type { Size } from '../layout-types.js';
 import type { LockAxis, LockSet } from '../lock.js';
 import type { Node, NodeId } from '../node.js';
 import { coreOf, type StoreCore } from './core.js';
@@ -46,6 +47,48 @@ export type TrialOutcome<T> =
   | (Read & { readonly ok: false; readonly refusal: unknown });
 
 const TAKE_BACK = Symbol('take back');
+
+type TrialInput = () => boolean;
+const observedInputs = new WeakMap<Store, TrialInput[]>();
+
+/** Capture external measurements read during a drop trial. */
+export function captureTrialInputs<T>(store: Store, run: () => T) {
+  const previous = observedInputs.get(store);
+  const inputs: TrialInput[] = [];
+  observedInputs.set(store, inputs);
+  try {
+    return { outcome: run(), inputs };
+  } finally {
+    if (previous) {
+      observedInputs.set(store, previous);
+      previous.push(...inputs);
+    } else observedInputs.delete(store);
+  }
+}
+
+/** A nested trial that reuses its result still depends on the original inputs. */
+export function trialInputsCurrent(store: Store, inputs: readonly TrialInput[]): boolean {
+  if (!inputs.every((isCurrent) => isCurrent())) return false;
+  observedInputs.get(store)?.push(...inputs);
+  return true;
+}
+
+/** Read a size and track its value while a cached drop trial is being recorded. */
+export function readTrialSize<T extends Size | null | undefined>(store: Store, read: () => T): T {
+  const size = read();
+  const inputs = observedInputs.get(store);
+  if (inputs) {
+    const w = size?.w;
+    const h = size?.h;
+    inputs.push(() => {
+      const current = read();
+      return current == null || size == null
+        ? current === size
+        : current.w === w && current.h === h;
+    });
+  }
+  return size;
+}
 
 /**
  * Run `fn` as one operation, read what it did, and take all of it back. No

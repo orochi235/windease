@@ -3,7 +3,7 @@ export default { title: 'Hand-set preview' };
 import type { Story } from '@ladle/react';
 import { useMemo, useRef, useState } from 'react';
 import { createNode } from '../../constructors.js';
-import { asNodeId, type LayoutPreview, Store, stripStrategy } from '../../index.js';
+import { asNodeId, type HostPreview, Store, stripStrategy } from '../../index.js';
 import { Provider, StrategyRegistryProvider, useContainerLayout } from '../index.js';
 import { rectVars } from './rect-vars.js';
 import './hand-preview.css';
@@ -16,8 +16,8 @@ const VIEWPORT = { w: 600, h: 120 };
 const STRATEGIES = { strip: stripStrategy as never };
 const cursor = { x: 0, y: 0 };
 
-/** The drops a consumer can ask to see, each as the `LayoutPreview` it hands the hook. */
-const DROPS: Record<string, LayoutPreview | undefined> = {
+/** The drops a consumer can ask to see, each as the `HostPreview` it hands the hook. */
+const DROPS: Record<string, HostPreview | undefined> = {
   none: undefined,
   'insert at 0': { insertId: SOURCE, insertIndex: 0, cursor },
   'insert at 1': { insertId: SOURCE, insertIndex: 1, cursor },
@@ -44,7 +44,7 @@ function createScene(): Store {
 }
 
 /** Draws the zone's layout, previewing `preview` when one is set. */
-function Surface({ preview }: { preview: LayoutPreview | undefined }) {
+function Surface({ preview }: { preview: HostPreview | undefined }) {
   const ref = useRef<HTMLDivElement>(null);
   const layout = useContainerLayout(ZONE, ref, VIEWPORT, preview);
   return (

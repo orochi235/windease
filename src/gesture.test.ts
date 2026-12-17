@@ -579,6 +579,34 @@ describe('Gesture — undo', () => {
     expect(g.release()).toBe(false);
     expect(commit).not.toHaveBeenCalled();
   });
+  it('cancels if opening the undo step changes the same target’s label', () => {
+    let label = 'move pane';
+    const { g, commit } = make({
+      undo: {
+        label: () => label,
+        transact: (apply) => {
+          label = 'move pane somewhere else';
+          apply();
+        },
+      },
+    });
+    g.begin();
+    g.offer('pane');
+    expect(g.release()).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('announces a cancellation when the final commit declines the action', () => {
+    const onEnd = vi.fn();
+    const commit = vi.fn(() => false);
+    const { g } = make({ commit, onEnd });
+    g.begin();
+    g.offer('pane');
+    expect(g.release()).toBe(false);
+    expect(commit).toHaveBeenCalledExactlyOnceWith('pane');
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith('cancel');
+  });
+
   it('runs the commit inside one labeled transaction', () => {
     const events: string[] = [];
     const transact = (fn: () => void, label?: string): undefined => {

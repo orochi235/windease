@@ -3,7 +3,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';
-import type { LayoutPreview, StrategyRegistry } from './layout-types.js';
+import type { HostPreview, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
@@ -44,7 +44,7 @@ function hostOn(store: Store, id = Z): ContainerHost {
 }
 
 /** What `host` lays out once `preview`'s drop commits. */
-function committed(store: Store, host: ContainerHost, preview: LayoutPreview) {
+function committed(store: Store, host: ContainerHost, preview: HostPreview) {
   commitDrop(store, Z, preview, REGISTRY);
   host.setPreview(null);
   return host.layout().placements;
@@ -82,7 +82,7 @@ describe('a preview set by hand', () => {
     const store = scene();
     const host = hostOn(store);
     const plain = host.layout().placements;
-    const preview: LayoutPreview = {
+    const preview: HostPreview = {
       insertId: P,
       cursor,
       split: { ontoId: B, edge: 'start', axis: 'y' },
@@ -169,7 +169,7 @@ describe('a preview set by hand', () => {
   it('lays out through runStrategyForContainer as the commit does', () => {
     const store = scene();
     const preview = { insertId: P, insertIndex: 2, cursor };
-    const run = (p?: LayoutPreview) =>
+    const run = (p?: HostPreview) =>
       runStrategyForContainer(store, Z, VIEWPORT, stripStrategy, undefined, p).placements;
     const plain = run();
     const shown = run(preview);

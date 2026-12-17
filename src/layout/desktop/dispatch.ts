@@ -1,6 +1,6 @@
 import type { LayoutItem, LayoutStrategy, PlacementProposal } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
-import { placeRespectingPins } from '../../pinning.js';
+import { paintOrderFor, paintRankOf } from '../../paint-rank.js';
 import { trace } from '../../trace.js';
 import {
   dispatchControl,
@@ -11,11 +11,7 @@ import {
 import { dragDelta, itemSize, itemWant } from '../item-place.js';
 import { onTopLayer } from '../layer.js';
 import { placementOf, withPlacement } from '../placement-of.js';
-import {
-  APPLY_ATOMIC_PLACEMENT,
-  type AtomicPlacementProposals,
-  REQUIRES_UNLOCKED_MOVE,
-} from '../placement-proposal.js';
+import { APPLY_ATOMIC_PLACEMENT, REQUIRES_UNLOCKED_MOVE } from '../placement-proposal.js';
 import {
   DEFAULT_HANDLE_SIZE,
   DEFAULT_SHADE_HEIGHT,
@@ -193,71 +189,29 @@ export function dispatchDesktop(
         trace('layout', `desktop: ${id} depth refused (shaded icon fallback)`);
         return;
       }
-      const windows = shown.filter(({ item }) => !shaded.has(item.id)).map(({ item }) => item);
-      const window = windows.find((item) => item.id === id);
-      const parent = store.getNodeTruth(ctx.parentId)?.container;
-      if (
-        !window ||
-        !parent?.childOrder.includes(id) ||
-        store.isLocked(ctx.parentId, 'arrange') ||
-        store.getPinnedIndex(id) !== null
-      )
+      const window = shown.find(({ item }) => item.id === id);
+      if (!window || store.isLocked(ctx.parentId, 'arrange') || store.getPinnedIndex(id) !== null)
         return;
-      const peers = windows.filter((item) => onTopLayer(item) === onTopLayer(window));
+      const childOrder = store.getNodeTruth(ctx.parentId)?.container?.childOrder;
+      if (!childOrder) return;
+      const windowIds = new Set(
+        shown
+          .filter(
+            ({ item }) => !shaded.has(item.id) && onTopLayer(item) === onTopLayer(window.item),
+          )
+          .map(({ item }) => item.id),
+      );
+      const rankOf = (child: NodeId) => paintRankOf(store.getNodeTruth(child));
+      const peers = paintOrderFor(
+        childOrder.filter((child) => windowIds.has(child)),
+        rankOf,
+      );
       const back = peers[0];
       const front = peers.at(-1);
-      if (!back || !front || back === front) return;
-      const direction = front === window ? -1 : 1;
-      const target = direction < 0 ? back : front;
-      const order = parent.childOrder;
-      const visibleWindows = new Set(windows.map(({ id }) => id));
-      const windowOrder = order.filter((child) => visibleWindows.has(child));
-      const windowSlots = new Map(windowOrder.map((child, index) => [child, index]));
-      const pinnedWindowSlot = (child: NodeId) =>
-        store.getPinnedIndex(child) === null ? null : (windowSlots.get(child) ?? null);
-      let index = windowOrder.indexOf(asNodeId(target.id));
-      while (
-        index >= 0 &&
-        index < windowOrder.length &&
-        pinnedWindowSlot(windowOrder[index]!) !== null
-      ) {
-        index += direction;
-      }
-      if (index < 0 || index >= windowOrder.length) {
-        const eligible = (peer: LayoutItem) =>
-          peer !== window && pinnedWindowSlot(asNodeId(peer.id)) === null;
-        const alternate =
-          direction < 0 ? peers.find(eligible) : [...peers].reverse().find(eligible);
-        index = alternate ? windowOrder.indexOf(asNodeId(alternate.id)) : -1;
-      }
-      if (index >= 0 && index < windowOrder.length) {
-        const nextWindows = placeRespectingPins(windowOrder, id, index, pinnedWindowSlot);
-        const next = order.map((child) => {
-          const slot = windowSlots.get(child);
-          return slot === undefined ? child : nextWindows[slot]!;
-        });
-        if (next.every((child, i) => child === order[i])) return;
-        const held = holdCascade(ctx, shown, next);
-        const reorder = (write: () => void) => {
-          if (
-            store.getNodeTruth(ctx.parentId)?.container?.childOrder !== order ||
-            store.isLocked(ctx.parentId, 'arrange') ||
-            store.getPinnedIndex(id) !== null
-          )
-            return;
-          store.setChildOrder(ctx.parentId, next);
-          write();
-        };
-        if (held.size > 0) {
-          const proposals: AtomicPlacementProposals = Object.assign(
-            Array.from(held, ([id, hold]) => ({ id, patch: { ...hold } })),
-            { [APPLY_ATOMIC_PLACEMENT]: reorder },
-          );
-          return proposals;
-        }
-        reorder(() => {});
-      }
-      return;
+      if (!back || !front || back === front || !peers.includes(id)) return;
+      const direction = front === id ? -1 : 1;
+      const edge = direction < 0 ? back : front;
+      return [{ id, patch: { rank: rankOf(edge) + direction } }];
     }
     if (control.control === 'minimize' && (ctx.options as DesktopConfig).minimize === 'icon') {
       const toggle = dispatchControl(

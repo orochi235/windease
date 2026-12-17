@@ -117,7 +117,8 @@ describe("Container with config raise: 'click'", () => {
   it('raises a child that has no focus capability when it is clicked', async () => {
     const { store, click } = renderDesktop({ raise: 'click' });
     await click('a');
-    expect(store.getContainerView(ZONE)?.childOrder).toEqual(['b', 'a']);
+    expect(store.getContainerView(ZONE)?.childOrder).toEqual(['a', 'b']);
+    expect(store.getPlacement(asNodeId('a')).rank).toBe(1);
   });
 
   it("does nothing on click under 'focus'", async () => {
@@ -136,13 +137,15 @@ describe("Container with config raise: 'click'", () => {
   it('raises a window whose title band is pressed', async () => {
     const { store, pressOn } = renderDesktop({ raise: 'click', drag: true });
     await pressOn('[data-affordance-hit="desktop:drag:a"]');
-    expect(store.getContainerView(ZONE)?.childOrder).toEqual(['b', 'a']);
+    expect(store.getContainerView(ZONE)?.childOrder).toEqual(['a', 'b']);
+    expect(store.getPlacement(asNodeId('a')).rank).toBe(1);
   });
 
   it('raises a window whose minimize box is clicked', async () => {
     const { store, clickOn } = renderDesktop({ raise: 'click', minimizable: true });
     await clickOn('[data-affordance-hit="desktop:minimize:a"]');
-    expect(store.getContainerView(ZONE)?.childOrder).toEqual(['b', 'a']);
+    expect(store.getContainerView(ZONE)?.childOrder).toEqual(['a', 'b']);
+    expect(store.getPlacement(asNodeId('a')).rank).toBe(1);
   });
 
   it('leaves the order alone when the parent does not raise', async () => {

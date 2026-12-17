@@ -1,6 +1,7 @@
 import { CapabilityMissingError } from '../../errors.js';
 import {
   type FocusDeparture,
+  layoutStrategyFor,
   shownChildren,
   type VisibilityProjection,
 } from '../../focus/strategy-visibility.js';
@@ -107,15 +108,19 @@ function wouldRaise(
   id: NodeId,
   departure?: FocusDeparture,
 ): boolean {
-  return isFlowParent(c, parentId)
-    ? raisedRank(c, order, id, departure?.departing) !== null
+  const rankMode = raiseRankMode(c, parentId);
+  return rankMode
+    ? raisedRank(c, order, id, rankMode, departure?.departing) !== null
     : raisedOrder(c, order, id) !== null;
 }
 
-/** A flow container's `childOrder` is the on-screen order, so a raise there
- *  ranks the pane instead of moving it. */
-function isFlowParent(c: StoreCore, parentId: NodeId): boolean {
-  return c.nodes.get(parentId)?.hints?.render === 'flow';
+/** Flow rows and desktop cascades use child order for geometry. */
+function raiseRankMode(c: StoreCore, parentId: NodeId): 'flow' | 'desktop' | undefined {
+  const parent = c.nodes.get(parentId);
+  if (!parent) return undefined;
+  if (parent.hints?.render === 'flow') return 'flow';
+  const name = layoutStrategyFor(c.store, parent)?.name;
+  return name === 'desktop' || name?.startsWith('desktop(') ? 'desktop' : undefined;
 }
 
 /** The rank that paints `id` above every sibling in `order`; null when it
@@ -124,23 +129,26 @@ function raisedRank(
   c: StoreCore,
   order: readonly NodeId[],
   id: NodeId,
+  mode: 'flow' | 'desktop',
   departing?: NodeId,
 ): number | null {
   if (c.nodes.get(id)?.lifecycle.state !== 'visible') return null;
+  if (mode === 'desktop' && getPinnedIndex(c.nodes, id) !== null) return null;
   const rankOf = (child: NodeId) => paintRankOf(c.nodes.get(child));
-  const visible = order.filter(
-    (child) => child !== departing && c.nodes.get(child)?.lifecycle.state === 'visible',
-  );
+  const layer = c.nodes.get(id)?.membership?.placement.layer === 'top';
+  const peers = order.filter((child) => {
+    const node = c.nodes.get(child);
+    return (
+      child !== departing &&
+      node?.lifecycle.state !== 'destroyed' &&
+      (mode === 'flow' || (node?.membership?.placement.layer === 'top') === layer)
+    );
+  });
+  const visible = peers.filter((child) => c.nodes.get(child)?.lifecycle.state === 'visible');
   const top = paintOrderFor(visible, rankOf).at(-1);
   if (top === undefined || top === id) return null;
   // A hidden sibling can return at its existing rank.
-  const highest = order.reduce(
-    (rank, child) =>
-      child !== departing && c.nodes.get(child)?.lifecycle.state !== 'destroyed'
-        ? Math.max(rank, rankOf(child))
-        : rank,
-    rankOf(top),
-  );
+  const highest = peers.reduce((rank, child) => Math.max(rank, rankOf(child)), rankOf(top));
   return highest + 1;
 }
 
@@ -169,11 +177,12 @@ function raiseIn(
   const parent = c.nodes.get(parentId);
   const order = parent?.container?.childOrder;
   if (!order?.includes(id)) return;
-  if (isFlowParent(c, parentId)) {
-    const rank = raisedRank(c, order, id, focusProjection?.departing);
+  const rankMode = raiseRankMode(c, parentId);
+  if (rankMode) {
+    const rank = raisedRank(c, order, id, rankMode, focusProjection?.departing);
     if (rank === null) return;
     applyPlacementPatch(c, id, { rank });
-    trace('store', `raise: ${id} in ${parentId} rank → ${rank} (flow keeps childOrder)`);
+    trace('store', `raise: ${id} in ${parentId} rank → ${rank} (${rankMode} keeps childOrder)`);
     return;
   }
   const next = raisedOrder(c, order, id);

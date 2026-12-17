@@ -121,7 +121,6 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
     host.setPreview({
       insertId: source,
       insertIndex: hover?.insertIndex ?? 3,
-      insertOrder: hover?.insertOrder ?? [],
       cursor: { x: 550, y: 50 },
       outcome: engine.previewOutcome!,
     });
@@ -210,7 +209,7 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
     try {
       host.setPreview({
         insertId: source,
-        ...hover,
+        ...(hover?.insertIndex === undefined ? {} : { insertIndex: hover.insertIndex }),
         cursor: { x: 150, y: 50 },
         outcome: engine.previewOutcome!,
       });

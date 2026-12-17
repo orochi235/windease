@@ -1,9 +1,9 @@
 import type { CollapseDrag } from '../collapse.js';
 import type {
   Affordance,
+  HostPreview,
   LayoutCell,
   LayoutEvent,
-  LayoutPreview,
   Size,
   StrategyCommand,
   StrategyRegistry,
@@ -190,7 +190,7 @@ export class ContainerHost {
     return { ...this.#s.view };
   }
 
-  setPreview(p: LayoutPreview | null): void {
+  setPreview(p: HostPreview | null): void {
     setPreview(this.#s, p);
   }
 

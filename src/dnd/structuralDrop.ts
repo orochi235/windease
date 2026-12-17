@@ -58,11 +58,12 @@ export interface SplitDrop {
 
 /** The geometry a split-drop wrapper carries from the pane inside it. */
 export function splitWrapperHints(hints: NodeHints | undefined): NodeHints {
-  const { minSize, maxSize, preferredSize, aspect } = hints ?? {};
+  const { minSize, maxSize, preferredSize, aspect, sizing } = hints ?? {};
   return {
     ...(minSize ? { minSize } : {}),
     ...(maxSize ? { maxSize } : {}),
     ...(preferredSize ? { preferredSize } : {}),
+    ...(sizing ? { sizing } : {}),
     ...(aspect !== undefined ? { aspect } : {}),
   };
 }

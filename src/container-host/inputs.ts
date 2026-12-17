@@ -1,7 +1,7 @@
 import type { CollapseDrag } from '../collapse.js';
 import { projectContainerChildren } from '../layout-node-adapter.js';
 import { outcomeTree, publishedTree } from '../layout-tree.js';
-import type { LayoutPreview } from '../layout-types.js';
+import type { HostPreview } from '../layout-types.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
@@ -62,7 +62,7 @@ export function setView(s: HostState, v: View): void {
   republish(s);
 }
 
-export function setPreview(s: HostState, p: LayoutPreview | null): void {
+export function setPreview(s: HostState, p: HostPreview | null): void {
   const a = s.preview;
   // A host lays out only the outcome, at the cursor; the rest of the request is the outcome's to settle.
   const same =
@@ -96,7 +96,7 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
 }
 
 /** Whether two previews set by hand name the same drop: what the host plans its trial from. */
-function sameHandDrop(a: LayoutPreview, p: LayoutPreview): boolean {
+function sameHandDrop(a: HostPreview, p: HostPreview): boolean {
   return (
     a.insertIndex === p.insertIndex &&
     a.cell?.col === p.cell?.col &&

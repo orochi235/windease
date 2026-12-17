@@ -263,10 +263,11 @@ Two things to know:
   cross-parent drop is controlled, `moveNode` does not run and each controlled
   parent gets its own call. Moving the record — including into an uncontrolled
   zone — is yours. For a cross-parent drop, the callback's `toOrder` contains
-  the settled destination order. Use it to apply the host's move, for example
-  with `store.moveNode(movedId, toParentId, toOrder.indexOf(movedId))`.
+  the settled destination order. To replay the move through the Store, use
+  `store.moveNode(movedId, toParentId, insertIndex)` with the callback's
+  pre-departure index.
 - A gesture refuses automatic pruning or unsplitting when it would dissolve
-  a controlled destination or rewrite a controlled ancestor outside the
+  the destination of a transfer controlled at either end or rewrite a controlled ancestor outside the
   destination's order callback.
 - **Only library-mediated gestures are intercepted.** `store.reorderInParent`
   and `store.moveNode` called directly still commit; that is you acting on your
@@ -1817,12 +1818,13 @@ Positions are not clamped unless `clamp` says so: a window past the edge comes b
 as `overflow`.
 
 **Stacking is `z`.** Icons keep the depths their strategy assigns. Window
-depth increases in child order, starting above the icon layer and its handles.
-`<Container>` and the presets turn a nonzero `z` into `z-index`, and a 3D host
-reads it as depth. A window whose placement has `layer: 'top'` ranks after every
-window without it, keeping child order within each layer, so a dock or palette
-stays above whatever is raised. A window is raised by moving it to the end of
-its parent, which `store.raise(windowId)` does.
+depth uses `placement.rank`, with ties in child order, starting above the icon
+layer and its handles. `<Container>` and the presets turn a nonzero `z` into
+`z-index`, and a 3D host reads it as depth. A window with `placement.layer: 'top'`
+paints above the normal layer, so a dock or palette stays above a normal window.
+`store.raise(windowId)` raises a desktop window within its layer by writing its
+rank. The Depth control changes rank too. Both preserve cascade positions and
+emit `node.placementChanged`.
 
 `raise` in the container's config does it for you: `'focus'` raises a window
 when it takes focus, and `'click'` also raises on a click that moves no focus.
@@ -2867,6 +2869,7 @@ tree it left.
 | A drop that unsplits its target being judged by that target | The hovered ancestor's policy is asked about the tree after the unsplit |
 | `land` running only when a drop commits | It also runs while a drop is tried during hover, and while a host lays out a preview set by hand. Its store writes are taken back; keep it free of other effects |
 | A preview set by hand on `ContainerHost.setPreview`, `useContainerLayout`'s `preview`, or `runStrategyForContainer` projecting the drop over the store | It runs a trial of the drop it names and lays out the tree that leaves, as a drag's preview does. Accept policies are not asked; a drop the store refuses lays out the children as they are. A split's new group is laid out with its registered strategy, which `runStrategyForContainer` takes as a new optional trailing `registry` |
+| `LayoutPreview` as the input to a host preview | Use `HostPreview` with a registered pane id, cursor, and optional index, cell, or split. Pass `LayoutPreview` to strategies. |
 | `getDropPreview` on a custom strategy | Removed; the preview is the strategy's ordinary `layout` over the tree the drop leaves. The `DropPreview` type goes with it |
 
 ### 3.0.0 — deprecated names removed

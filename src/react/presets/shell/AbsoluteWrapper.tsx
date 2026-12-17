@@ -57,7 +57,8 @@ export function AbsoluteWrapper({
   armed?: boolean | undefined;
   children: ReactNode;
 }) {
-  const { settleMs, sticky, scroll, viewport, placedDepth, splitShade } = useLayoutContext();
+  const { settleMs, sticky, scroll, viewport, placedDepth, splitShade, unplacedMeasureWidths } =
+    useLayoutContext();
   const wrapperRef = useRef<HTMLDivElement>(null);
   usePaneFocusScope(wrapperRef, useFocusBinding());
   const lastWidth = useRef<({ parent: NodeId | undefined } & PlacedMeasureWidth) | undefined>(
@@ -99,7 +100,11 @@ export function AbsoluteWrapper({
     const width =
       measureUnplaced === 'width'
         ? 'auto'
-        : unplacedMeasureWidth(prior?.parent === parentId ? prior : undefined, viewport?.w);
+        : unplacedMeasureWidth(
+            prior?.parent === parentId ? prior : undefined,
+            viewport?.w,
+            unplacedMeasureWidths?.get(selfId),
+          );
     box = (
       <div inert aria-hidden="true" style={unplacedMeasureStyle(width)}>
         {children}

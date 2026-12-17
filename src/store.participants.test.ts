@@ -224,7 +224,7 @@ it.each(['policy', 'built-in'] as const)(
 );
 
 describe('container hosts taking part in a raise', () => {
-  it('holds positions before a reorder listener registered ahead of the host', () => {
+  it('holds custom cascade positions before a reorder listener registered ahead of the host', () => {
     const store = new Store();
     const desk = asNodeId('desk');
     store.registerNode(
@@ -245,11 +245,14 @@ describe('container hosts taking part in a raise', () => {
     store.events.on('node.reordered', () => {
       positioned.push('x' in (store.getNodeTruth(PANE)?.membership?.placement ?? {}));
     });
-    new ContainerHost(
+    const host = new ContainerHost(
       store,
       desk,
-      new Map([['desktop', desktopStrategy() as LayoutStrategy<unknown>]]),
-    ).setViewport({
+      new Map([
+        ['desktop', { ...desktopStrategy(), name: 'custom-cascade' } as LayoutStrategy<unknown>],
+      ]),
+    );
+    host.setViewport({
       w: 800,
       h: 600,
     });
@@ -257,5 +260,6 @@ describe('container hosts taking part in a raise', () => {
     store.raise(PANE);
 
     expect(positioned).toEqual([true]);
+    host.destroy();
   });
 });

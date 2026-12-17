@@ -46,8 +46,8 @@ export interface PendingPublish {
    * flush past this moment. Expressed in the domain of the clock the
    * store was constructed with (monotonic epoch milliseconds by default).
    *
-   * Each record's gate opens immediately on `bypass`, or when its dwell
-   * or `maxWaitMs` expires. `eligibleAt` is the latest of those times.
+   * Each record's gate opens immediately when a member of its structural
+   * group has `bypass`, or when its dwell or `maxWaitMs` expires. `eligibleAt` is the latest of those times.
    * Other fields describe this node's own episode.
    */
   eligibleAt: number;

@@ -36,6 +36,26 @@ function panel(store: Store, key: string, parentId?: NodeId) {
 }
 
 describe('Store structural observers', () => {
+  it('refuses a node with a shared machine before writing either node or root order', () => {
+    const owner = new Store();
+    const other = new Store();
+    const owned = panel(owner, 'owned');
+    const node = { ...createNode({ id: id('other') }), focus: owned.focus! };
+    const registered = vi.fn();
+    other.events.on('node.registered', registered);
+
+    expect(() => other.registerNode(node)).toThrow(
+      expect.objectContaining({ code: 'machine-already-owned' }),
+    );
+    expect(other.getNodeTruth(node.id)).toBeUndefined();
+    expect(registered).not.toHaveBeenCalled();
+    expect(owner.getNodeTruth(owned.id)).toBeDefined();
+
+    owner.unregisterNode(owned.id);
+    other.registerNode(node);
+    expect(other.getNodeTruth(node.id)?.focus).toBe(owned.focus);
+  });
+
   it.each(['hide', 'moveNode', 'moveNodes'] as const)(
     'keeps the next tab selected when %s removes the implicitly active tab',
     (method) => {

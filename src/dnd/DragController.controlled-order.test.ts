@@ -71,6 +71,7 @@ describe('controlled child order', () => {
       movedId: 'c',
       fromParentId: Z1,
       toParentId: Z1,
+      insertIndex: 0,
     });
   });
 
@@ -97,6 +98,7 @@ describe('controlled child order', () => {
       movedId: moved,
       fromParentId: Z1,
       toParentId: Z1,
+      insertIndex: 0,
       clearsCell: true,
     });
     expect(s.getPlacement(moved).cell).toEqual(cell);
@@ -215,6 +217,7 @@ describe('controlled child order', () => {
       movedId: 'b',
       fromParentId: Z1,
       toParentId: Z2,
+      insertIndex: seam,
       toOrder: expected,
     });
     expect(orderOf(s, Z2)).toEqual(['first', 'last']);

@@ -435,7 +435,8 @@ describe('desktop affordances in <Container>', () => {
     expect(nodes()).toEqual(['a', 'b']);
     const a = document.querySelector<HTMLElement>('[data-node="a"]') as HTMLElement;
     fireEvent.click(a);
-    expect(store.getNode(ZONE)?.container?.childOrder).toEqual(['b', 'a']);
+    expect(store.getNode(ZONE)?.container?.childOrder).toEqual(['a', 'b']);
+    expect(placementOf(store, 'a').rank).toBe(1);
     // The same element, still in its slot: a press that raises must not move
     // the node it is pressing.
     expect(document.querySelector('[data-node="a"]')).toBe(a);

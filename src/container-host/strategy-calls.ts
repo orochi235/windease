@@ -5,7 +5,7 @@ import type { StripConfig } from '../layout/strip/config.js';
 import { placedOf } from '../layout/strip/placed.js';
 import { unwarpedPlacement } from '../layout/warp.js';
 import { layoutItemFor, nodeToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
-import { publishedTree } from '../layout-tree.js';
+import { liveLayoutTree, publishedTree } from '../layout-tree.js';
 import type {
   Affordance,
   LayoutCell,
@@ -16,6 +16,7 @@ import type {
 } from '../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import { captureContainerStrategy } from '../store/container.js';
+import { readTrialSize } from '../store/trial.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import { toLayoutScroll } from '../view.js';
@@ -168,7 +169,7 @@ function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affo
   if (!strategy) return undefined;
   const isCurrent = captureHostStrategy(s, container, strategy);
   const { items, hidden } = projectLayoutChildren(
-    publishedTree(s.store),
+    liveLayoutTree(s.store),
     renderedChildren(s),
     s.natural,
     s.drag ?? undefined,
@@ -198,7 +199,7 @@ function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affo
       row.splice(
         slot.before,
         0,
-        layoutItemFor(publishedTree(s.store), victim, s.drag ?? undefined, s.natural),
+        layoutItemFor(liveLayoutTree(s.store), victim, s.drag ?? undefined, s.natural),
       );
       const axis = cfg.axis ?? 'x';
       if (
@@ -296,7 +297,7 @@ export function dispatchAffordance(
     return false;
   }
   const { items, hidden } = projectLayoutChildren(
-    publishedTree(s.store),
+    liveLayoutTree(s.store),
     renderedChildren(s),
     s.natural,
     s.drag ?? undefined,
@@ -397,7 +398,12 @@ export function command(s: HostState, cmd: StrategyCommand): void {
   s.store.setContainerState(s.parentId, next);
 }
 
-export function land(s: HostState, ids: NodeId[], promotedId?: NodeId): void {
+export function land(
+  s: HostState,
+  ids: NodeId[],
+  promotedId: NodeId | undefined,
+  includes: (child: Node) => boolean,
+): void {
   if (s.destroyed) return;
   const parent = s.store.getNodeTruth(s.parentId);
   const container = parent?.container;
@@ -407,7 +413,9 @@ export function land(s: HostState, ids: NodeId[], promotedId?: NodeId): void {
   const isCurrent = captureHostStrategy(s, container, strategy);
   const arriving = new Set(ids);
   const residents = s.store.getChildrenTruth(s.parentId).filter((child) => !arriving.has(child.id));
-  const items = visibleItems(s, residents, resolveLiveCollapse);
+  const items = visibleItems(s, residents, resolveLiveCollapse, includes, (read) =>
+    readTrialSize(s.store, read),
+  );
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
   const next = strategy.land({
@@ -416,7 +424,7 @@ export function land(s: HostState, ids: NodeId[], promotedId?: NodeId): void {
     state: current as never,
     store: s.store,
     parentId: s.parentId,
-    container: s.viewport,
+    container: readTrialSize(s.store, () => (s.destroyed ? undefined : s.viewport)) ?? null,
     options,
     items,
   });

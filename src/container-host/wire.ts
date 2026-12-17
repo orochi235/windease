@@ -17,7 +17,8 @@ function participant(s: HostState): Participant {
       return s.destroyed || !strategy?.[hook] ? undefined : strategy;
     },
     depart: (id) => depart(s, id),
-    land: (ids, promotedId) => land(s, ids, promotedId),
+    includes: (child) => !s.destroyed && (s.includeChild?.(child) ?? true),
+    land: (ids, promotedId, includes) => land(s, ids, promotedId, includes),
     raised: (previousOrder, force) => {
       if (!s.destroyed) holdRaisedPlacement(s, previousOrder, force);
     },

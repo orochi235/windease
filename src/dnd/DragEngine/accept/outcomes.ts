@@ -2,7 +2,7 @@ import type { Size } from '../../../layout-types.js';
 import type { NodeId } from '../../../node.js';
 import { coreOf } from '../../../store/core.js';
 import type { Store } from '../../../store/index.js';
-import type { TrialOutcome } from '../../../store/trial.js';
+import { captureTrialInputs, type TrialOutcome, trialInputsCurrent } from '../../../store/trial.js';
 import type { DropPlan } from '../commit/plan.js';
 import type { DragEngineOptions } from '../types.js';
 
@@ -17,6 +17,7 @@ export interface DropTrial {
   readonly outcome: TrialOutcome<boolean>;
   readonly plan: DropPlan;
   readonly naturalReads: readonly NaturalRead[];
+  readonly inputs: readonly (() => boolean)[];
 }
 
 type KeyPart = string | number | boolean | object | undefined;
@@ -50,7 +51,9 @@ export class DropTrials {
       this.clear();
       this.#version = version;
     }
-    if (plan.kind === 'tear') return { outcome: run(naturalSizeOf), plan, naturalReads: [] };
+    if (plan.kind === 'tear') {
+      return { outcome: run(naturalSizeOf), plan, naturalReads: [], inputs: [] };
+    }
     const scene = typeof scope === 'string' ? [scope] : scope;
     const key = JSON.stringify([scene.map(this.#keyPart), planParts(plan).map(this.#keyPart)]);
     const cached = this.#byKey.get(key);
@@ -62,7 +65,8 @@ export class DropTrials {
           return current === undefined || size === undefined
             ? current === size
             : current.w === size.w && current.h === size.h;
-        })
+        }) &&
+        trialInputsCurrent(this.store, cached.inputs)
       ) {
         this.#byKey.set(key, cached);
         return cached;
@@ -70,15 +74,17 @@ export class DropTrials {
     }
     const generation = this.#generation;
     const naturalReads: NaturalRead[] = [];
-    const outcome = run(
-      naturalSizeOf &&
-        ((parent, child) => {
-          const size = naturalSizeOf(parent, child);
-          naturalReads.push({ parent, child, size: size && { ...size } });
-          return size;
-        }),
+    const { outcome, inputs } = captureTrialInputs(this.store, () =>
+      run(
+        naturalSizeOf &&
+          ((parent, child) => {
+            const size = naturalSizeOf(parent, child);
+            naturalReads.push({ parent, child, size: size && { ...size } });
+            return size;
+          }),
+      ),
     );
-    const trial = { outcome, plan, naturalReads };
+    const trial = { outcome, plan, naturalReads, inputs };
     if (this.#generation === generation && keep()) {
       this.#byKey.set(key, trial);
       if (this.#byKey.size > MAX_TRIALS) this.#byKey.delete(this.#byKey.keys().next().value!);

@@ -417,7 +417,7 @@ describe('ContainerHost', () => {
     h.destroy();
   });
 
-  it('holds a raised window in place before a listener that destroys the desktop host', () => {
+  it('writes the paint rank before a listener destroys the desktop host', () => {
     const store = new Store();
     store.registerNode(
       createNode({
@@ -438,14 +438,13 @@ describe('ContainerHost', () => {
       );
       store.showNode(id);
     }
-    const removeListener = store.events.on('node.reordered', () => h.destroy());
+    const removeListener = store.events.on('node.placementChanged', () => h.destroy());
     const h = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy() as never]]));
     h.setViewport({ w: 400, h: 400 });
-    const before = h.layout().placements;
     store.raise(a);
-    expect(store.getChildrenTruth(Z).map(({ id }) => id)).toEqual([b, a]);
-    expect(store.getPlacement(a)).toEqual({ x: before.get(a)?.x, y: before.get(a)?.y });
-    expect(store.getPlacement(b)).toEqual({ x: before.get(b)?.x, y: before.get(b)?.y });
+    expect(store.getChildrenTruth(Z).map(({ id }) => id)).toEqual([a, b]);
+    expect(store.getPlacement(a)).toEqual({ rank: 1 });
+    expect(store.getPlacement(b)).toEqual({});
     removeListener();
   });
 

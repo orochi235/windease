@@ -46,8 +46,17 @@ export function applyDrop(world: DropApplyWorld, plan: DropPlan, checks: DropChe
     if (!tried.ok) throw tried.refusal;
     if (!tried.result) return refused();
     const { draggingId, targetId } = plan as Extract<DropPlan, { kind: 'insert' | 'cell' }>;
+    const index = plan.kind === 'insert' ? plan.index : undefined;
     const cell = plan.kind === 'cell' ? plan.cell : undefined;
-    return commitControlled(store, world.orderControlFor, draggingId, targetId, tried.reader, cell);
+    return commitControlled(
+      store,
+      world.orderControlFor,
+      draggingId,
+      targetId,
+      tried.reader,
+      index,
+      cell,
+    );
   }
   try {
     mutate(coreOf(store), () => {

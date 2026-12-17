@@ -383,6 +383,35 @@ describe('ContainerHost land', () => {
     h.destroy();
   });
 
+  it.each([true, false])(
+    'lands on the page shown by either host (filtered first: %s)',
+    (filteredFirst) => {
+      const store = build();
+      const excluded = asNodeId('b');
+      const arrival = asNodeId('stray');
+      store.updateContainerConfig(DESK, { pages: undefined });
+      store.patchPlacement(excluded, { page: 3 });
+      store.setContainerState(DESK, { page: 3 });
+      const makeHost = (filtered: boolean) => {
+        const host = new ContainerHost(store, DESK, REGISTRY, {
+          ...(filtered ? { includeChild: ({ id }: { id: string }) => id !== excluded } : {}),
+        });
+        host.setViewport({ w: 200, h: 200 });
+        return host;
+      };
+      const first = makeHost(filteredFirst);
+      const second = makeHost(!filteredFirst);
+
+      store.moveNode(arrival, DESK);
+
+      expect(store.getPlacement(arrival).page).toBe(3);
+      expect(shown(first)).toContain(arrival);
+      expect(shown(second)).toContain(arrival);
+      first.destroy();
+      second.destroy();
+    },
+  );
+
   it('clamps an arrival page after its former group auto-prunes', () => {
     const store = build();
     const group = asNodeId('pruned');

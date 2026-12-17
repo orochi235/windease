@@ -13,7 +13,12 @@ import {
 import { createPortal } from 'react-dom';
 import { DragController, type DragState } from '../../dnd/DragController.js';
 import type { TouchHoldOptions } from '../../dnd/touchHold.js';
-import { composedParent } from '../../view-dom.js';
+import {
+  composedContains,
+  composedParent,
+  elementTransform,
+  establishesPositionedBlock,
+} from '../../view-dom.js';
 import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
@@ -157,7 +162,6 @@ function DragOverlayPortal({
     const cursor = target.head.appendChild(style());
     const styles = new Map<ShadowRoot, HTMLStyleElement>();
     const unwatch = controller.watchDragShadows((root, present) => {
-      if (root.mode !== 'open') return;
       if (present && !styles.has(root)) styles.set(root, root.appendChild(style()));
       if (!present) {
         styles.get(root)?.remove();
@@ -170,7 +174,7 @@ function DragOverlayPortal({
       for (const element of styles.values()) element.remove();
     };
   }, [controller, render, rejected, pointerType, target]);
-  const mount = useOverlayMount(target, controller);
+  const mount = useOverlayMount(target, controller, cursor);
   const overlay = render({
     draggingId: state.draggingId,
     cursor,
@@ -182,7 +186,10 @@ function DragOverlayPortal({
   return target?.body ? null : overlay;
 }
 
+const dragOverlays = new WeakSet<HTMLElement>();
+
 function isModal(element: Element): boolean {
+  if (!element.isConnected) return false;
   try {
     return element.matches('dialog:modal');
   } catch {
@@ -190,12 +197,43 @@ function isModal(element: Element): boolean {
   }
 }
 
-function useOverlayMount(target: Document | null, controller: DragController): HTMLElement | null {
-  const [layer, setLayer] = useState<{ document: Document; host: HTMLElement } | null>(null);
+/** Keep the fallback portal's fixed coordinate system aligned to the viewport. */
+function alignFallback(host: HTMLElement, view: Window): void {
+  host.style.transform = '';
+  host.style.width = '0';
+  host.style.height = '0';
+  let transformed = false;
+  for (let node = composedParent(host); node; node = composedParent(node)) {
+    if (!establishesPositionedBlock(node, view.getComputedStyle(node))) continue;
+    transformed = true;
+    break;
+  }
+  if (!transformed) return;
+  host.style.width = `${view.innerWidth}px`;
+  host.style.height = `${view.innerHeight}px`;
+  host.style.transformOrigin = '0 0';
+  const { a, b, c, d, x, y } = elementTransform(host);
+  const determinant = a * d - b * c;
+  if (!determinant || !Number.isFinite(determinant)) return;
+  const inverse = [d, -b, -c, a, c * y - d * x, b * x - a * y].map((v) => v / determinant);
+  host.style.transform = `matrix(${inverse.join(',')})`;
+}
+
+function useOverlayMount(
+  target: Document | null,
+  controller: DragController,
+  cursor: DragState['cursor'],
+): HTMLElement | null {
+  const [layer, setLayer] = useState<{
+    document: Document;
+    host: HTMLElement;
+    align: () => void;
+  } | null>(null);
   useLayoutEffect(() => {
     const body = target?.body;
     if (!target || !body) return;
     const host = target.createElement('div');
+    dragOverlays.add(host);
     Object.assign(host.style, {
       position: 'fixed',
       inset: '0 auto auto 0',
@@ -209,27 +247,39 @@ function useOverlayMount(target: Document | null, controller: DragController): H
       pointerEvents: 'none',
       zIndex: '2147483647',
     });
+    const view = target.defaultView;
     const shadows = new Set<ShadowRoot>();
-    const fallback = (opened?: Element) => {
-      let modal = opened;
+    const openedModals: Element[] = [];
+    let popover = typeof host.showPopover === 'function';
+    const align = () => {
+      if (!popover && view) alignFallback(host, view);
+    };
+    const fallback = () => {
+      const fullscreen =
+        [...shadows].map((root) => root.fullscreenElement).find(Boolean) ??
+        target.fullscreenElement;
+      const usable = (element: Element) =>
+        isModal(element) && (!fullscreen || composedContains(fullscreen, element));
+      let modal = [...openedModals].reverse().find(usable);
+      if (!modal && host.parentElement && usable(host.parentElement)) modal = host.parentElement;
       for (
         let node = controller.dragSourceElement;
         !modal && node;
         node = composedParent(node) ?? undefined
       ) {
-        if (isModal(node)) modal = node;
+        if (usable(node)) modal = node;
       }
       if (!modal) {
         for (const root of [target, ...shadows]) {
           for (const dialog of root.querySelectorAll('dialog[open]')) {
-            if (isModal(dialog)) modal = dialog;
+            if (usable(dialog)) modal = dialog;
           }
         }
       }
-      const mount = modal ?? body;
-      if (host.parentNode !== mount) mount.append(host);
+      const mount = modal ?? fullscreen ?? target.body;
+      if (mount && host.parentNode !== mount) mount.append(host);
+      align();
     };
-    let popover = typeof host.showPopover === 'function';
     if (popover) {
       host.setAttribute('popover', 'manual');
       body.append(host);
@@ -249,14 +299,17 @@ function useOverlayMount(target: Document | null, controller: DragController): H
         // The document or popover can be removed while a modal is opening.
       }
     };
-    const view = target.defaultView;
+    const onFullscreen = () => {
+      if (popover) raise();
+      else fallback();
+    };
     const onToggle = (event: Event) => {
       const toggled = event.composedPath()[0];
       if (
         (event as ToggleEvent).newState === 'open' &&
-        toggled !== host &&
         view &&
         toggled instanceof view.HTMLElement &&
+        !dragOverlays.has(toggled) &&
         toggled.hasAttribute('popover')
       )
         raise();
@@ -272,12 +325,22 @@ function useOverlayMount(target: Document | null, controller: DragController): H
               );
             if (popover) {
               if (dialogs.some((dialog) => dialog.open)) raise();
-            } else if (dialogs.length) {
-              fallback(dialogs.filter(isModal).at(-1));
+            } else if (dialogs.length || !host.isConnected) {
+              for (const dialog of dialogs) {
+                const at = openedModals.indexOf(dialog);
+                if (at >= 0) openedModals.splice(at, 1);
+                if (isModal(dialog)) openedModals.push(dialog);
+              }
+              fallback();
             }
           })
         : null;
-    const options = { subtree: true, attributes: true, attributeFilter: ['open'] };
+    const options = {
+      subtree: true,
+      childList: !popover,
+      attributes: true,
+      attributeFilter: ['open'],
+    };
     observer?.observe(target, options);
     target.addEventListener('toggle', onToggle, true);
     const unwatch = controller.watchDragShadows((root, present) => {
@@ -295,17 +358,21 @@ function useOverlayMount(target: Document | null, controller: DragController): H
       if (!popover) fallback();
     });
     if (!popover) fallback();
-    setLayer({ document: target, host });
-    target.addEventListener('fullscreenchange', raise);
+    setLayer({ document: target, host, align });
+    target.addEventListener('fullscreenchange', onFullscreen);
     return () => {
       unwatch();
       observer?.disconnect();
       target.removeEventListener('toggle', onToggle, true);
-      target.removeEventListener('fullscreenchange', raise);
+      target.removeEventListener('fullscreenchange', onFullscreen);
       for (const shadow of shadows) shadow.removeEventListener('toggle', onToggle, true);
       host.remove();
     };
   }, [controller, target]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The fallback containing block can move between cursor samples.
+  useLayoutEffect(() => {
+    if (layer?.document === target) layer?.align();
+  }, [layer, target, cursor]);
   return layer?.document === target ? layer.host : null;
 }
 

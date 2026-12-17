@@ -1113,7 +1113,8 @@ describe('declarative presets', () => {
       store.focusNode(first);
       store.flushNow();
     });
-    expect(store.getContainerView(zone)?.childOrder).toEqual([second, first]);
+    expect(store.getContainerView(zone)?.childOrder).toEqual([first, second]);
+    expect(store.getPlacement(first).rank).toBe(1);
     expect(pane(first)).toBe(firstBox);
     expect(domOrder()).toEqual([first, second]);
     expect(Number(pane(first).style.zIndex)).toBeGreaterThan(Number(pane(second).style.zIndex));

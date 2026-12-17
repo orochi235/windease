@@ -77,7 +77,7 @@ describe('ContainerHost with a collapse policy', () => {
     store.showNode(SIDE);
     const host = new ContainerHost(store, ROOT, new Map([['grid', gridStrategy as never]]));
     host.setViewport({ w: 100, h: 100 });
-    host.setPreview({ insertId: DOC, insertItem: { id: DOC }, cursor: { x: 0, y: 0 } });
+    host.setPreview({ insertId: DOC, cursor: { x: 0, y: 0 } });
     expect(host.layout().isPreview).toBe(false);
     expect(host.layout().placements.get(SIDE)?.w).toBe(20);
     host.setDrag(dragging(true));

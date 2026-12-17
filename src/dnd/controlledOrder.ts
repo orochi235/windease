@@ -15,6 +15,8 @@ export interface ChildOrderChange {
   toParentId: NodeId;
   /** The settled destination order of a cross-parent drop. */
   toOrder?: NodeId[];
+  /** The requested destination index before departure pruning and pin routing. */
+  insertIndex: number;
   /** This insert releases the source’s fixed grid cell. Apply with the order. */
   clearsCell?: true;
   /** The destination cell for a cross-parent cell drop. Apply with the order. */
@@ -37,7 +39,8 @@ export function controlsDeparture(
   destination: NodeId,
   controlled: (id: NodeId) => boolean,
 ): boolean {
-  if (store.getNodeTruth(source)?.membership?.parentId === destination) return false;
+  const sourceParent = store.getNodeTruth(source)?.membership?.parentId;
+  if (sourceParent === destination) return false;
   const { removed, replacement } = projectDeparture(store, source, destination);
   const rewritesControlledParent = (id: NodeId | undefined) => {
     if (id === undefined) return false;
@@ -46,7 +49,8 @@ export function controlsDeparture(
     return parent !== undefined && parent !== destination && controlled(parent);
   };
   return (
-    (replacement?.group.id === destination && controlled(destination)) ||
+    (replacement?.group.id === destination &&
+      (controlled(destination) || (sourceParent !== undefined && controlled(sourceParent)))) ||
     rewritesControlledParent(replacement?.group.id) ||
     [...removed].some((id) => id !== source && rewritesControlledParent(id))
   );
@@ -68,6 +72,7 @@ export function commitControlled(
   movedId: NodeId,
   toParentId: NodeId,
   reader: TruthReader,
+  insertIndex?: number,
   cell?: LayoutCell,
 ): boolean {
   const membership = store.getNodeTruth(movedId)?.membership;
@@ -77,6 +82,8 @@ export function commitControlled(
   const fromCommit = fromParentId === toParentId ? undefined : orderControlFor(fromParentId);
   if (!toCommit && !fromCommit) return false;
 
+  const current = store.getNodeTruth(toParentId)?.container?.childOrder ?? [];
+  const available = current.filter((id) => id !== movedId).length;
   const destinationOrder = [...(reader.getNode(toParentId)?.container?.childOrder ?? [])];
   const sourceOrder = [...(reader.getNode(fromParentId)?.container?.childOrder ?? [])];
   const clearsCell =
@@ -86,6 +93,7 @@ export function commitControlled(
     movedId,
     fromParentId,
     toParentId,
+    insertIndex: Math.max(0, Math.min(insertIndex ?? available, available)),
     ...(fromParentId !== toParentId ? { toOrder: [...destinationOrder] } : {}),
     ...(cell !== undefined ? { cell: { ...cell } } : clearsCell ? { clearsCell: true } : {}),
   };

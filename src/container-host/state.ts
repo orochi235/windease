@@ -9,8 +9,8 @@ import {
 } from '../layout-node-adapter.js';
 import { type PreviewOutcome, publishedTree } from '../layout-tree.js';
 import type {
+  HostPreview,
   LayoutItem,
-  LayoutPreview,
   LayoutResult,
   LayoutStrategy,
   Size,
@@ -48,7 +48,7 @@ export interface HostState {
   checkedConfig:
     | { strategy: LayoutStrategy<unknown>; config: unknown; options: Record<string, unknown> }
     | undefined;
-  preview: LayoutPreview | null;
+  preview: HostPreview | null;
   /** Trials of a hand-set preview's drop, made on first use. */
   handTrials: DropTrials | undefined;
   /** The trial the last layout showed its preview from, if it showed one. */
@@ -146,12 +146,14 @@ export function visibleItems(
   s: HostState,
   children?: readonly Node[],
   collapse?: CollapseOf,
+  includeChild = s.includeChild,
+  readNatural?: (read: () => Size | undefined) => Size | undefined,
 ): LayoutItem[] {
   const tree = publishedTree(s.store);
   return (children ?? tree.getChildren(s.parentId))
-    .filter((child) => tree.stateOf(child) === 'visible' && (s.includeChild?.(child) ?? true))
+    .filter((child) => tree.stateOf(child) === 'visible' && (includeChild?.(child) ?? true))
     .map((child) =>
-      layoutItemFor(tree, child, s.drag ?? undefined, s.natural, undefined, collapse),
+      layoutItemFor(tree, child, s.drag ?? undefined, s.natural, undefined, collapse, readNatural),
     );
 }
 

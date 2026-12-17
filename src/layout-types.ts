@@ -342,8 +342,10 @@ export interface Affordance<TMeta = unknown> {
 /**
  * Optional "preview" hint passed into `LayoutStrategy.layout()` when the host
  * (e.g. `<Container>`) is showing a live drop preview. The strategy should lay
- * out as if `insertId` were inserted at the cursor (or at `insertIndex` when
- * the host knows the prospective slot). Cursor is in container-relative coords.
+ * out as if `insertId` were inserted at `insertIndex`, or appended when the
+ * index is omitted. Cursor is in container-relative coordinates and passed
+ * to the strategy. To insert at a seam under the cursor, use
+ * `insertionIndexByMidpoint` or `resolveDropIntent` to choose the index first.
  *
  * For a reorder preview, the host passes `layout()` the children already in
  * the prospective order. Direct callers of `layout()` must also splice the
@@ -385,6 +387,21 @@ export interface LayoutPreview {
 }
 
 /**
+ * A request to try a registered pane's drop for a host preview.
+ * The host reads the pane from the store and settles child order in the trial.
+ */
+export interface HostPreview
+  extends Pick<
+    LayoutPreview,
+    'insertId' | 'cursor' | 'insertIndex' | 'cell' | 'split' | 'outcome'
+  > {
+  insertItem?: never;
+  insertOrder?: never;
+  reorder?: never;
+  originalCell?: never;
+}
+
+/**
  * Excess extent in layout pixels beyond each edge of the viewport.
  * `w` and `h` extend past the right and bottom edges. `left` and `top`
  * extend past the origin and can be omitted when zero.
@@ -420,6 +437,8 @@ export interface LayoutResult<TId extends string = string, TMeta = unknown> {
    * is capped). Consumers may render these in an overflow tray or hide them.
    */
   unplaced?: TId[];
+  /** Wrapping widths for offscreen measurement of withheld children, in layout pixels. */
+  unplacedMeasureWidths?: ReadonlyMap<TId, number>;
   /**
    * How far the placed content exceeds the container, per axis; absent when it
    * fits. A strategy sets this instead of shrinking children past what their
@@ -570,8 +589,8 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     options: Record<string, unknown>;
     /**
      * When set, the strategy should lay out as if `preview.insertId` were
-     * inserted at `preview.insertIndex` (or at the cursor when index is
-     * undefined). The strategy MAY ignore this and return the regular
+     * inserted at `preview.insertIndex`, or appended when the index is
+     * omitted. The strategy MAY ignore this and return the regular
      * layout — the host falls back gracefully. When honored, set
      * `result.isPreview = true`.
      */

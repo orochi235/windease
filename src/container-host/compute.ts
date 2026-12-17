@@ -111,6 +111,7 @@ function layoutOf(
     view: s.view,
   };
   if (result.overflow) out.overflow = result.overflow;
+  if (result.unplacedMeasureWidths) out.unplacedMeasureWidths = result.unplacedMeasureWidths;
   if (result.channels) out.channels = result.channels as Map<NodeId, Record<string, number>>;
   if (result.channelRects) out.channelRects = result.channelRects;
   if (result.sticky) out.sticky = result.sticky as Map<NodeId, StickyInset>;
