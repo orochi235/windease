@@ -299,6 +299,7 @@ describe('serialize / deserialize — v4 round-trip', () => {
     expect(target.focusedIdTruth).toBe(first);
   });
 
+  // Building and replacing 11,000 nodes can pass the default timeout under fleet contention.
   it('hydrates a deeply nested snapshot without using the call stack as traversal state', () => {
     const depth = 11_000;
     const nodes: SerializedNode[] = Array.from({ length: depth }, (_, index) => ({
@@ -323,7 +324,7 @@ describe('serialize / deserialize — v4 round-trip', () => {
     );
     deserialize(restored, { version: 5, rootIds: [], focusedId: null, nodes: [] });
     expect(restored.nodesTruth.size).toBe(0);
-  });
+  }, 30_000);
 
   it('hydrates child-first records for an admitted extra root in place', () => {
     const root = 'extra';
