@@ -75,12 +75,17 @@ export class Store {
     this.collapsePolicy = options.collapsePolicy;
     const nodes = new Map<NodeId, Node>();
     const ranks = new NodeRanks();
+    const turning = new Map<NodeId, turn.PendingTurn>();
+    const turnRanks = new NodeRanks();
     const subscribers = new Set<() => void>();
     const c: StoreCore = {
       store: this,
       nodes,
       ranks,
-      journal: new Journal(() => ranks.settle(nodes)),
+      journal: new Journal(() => {
+        ranks.settle(nodes);
+        turnRanks.settle(turning);
+      }),
       rootIds: [],
       focusedId: null,
       transaction: null,
@@ -127,7 +132,8 @@ export class Store {
         afterEvents: (notify) => notifyAfterDelivery(c, notify),
       }),
       locksSuspended: 0,
-      turning: new Map(),
+      turning,
+      turnRanks,
       turnTickGeneration: 0,
       populating: new Map(),
       lifecycleSubscriptions: new Map(),

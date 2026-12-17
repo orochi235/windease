@@ -1,10 +1,7 @@
 import { type ChildSort, defaultChildSort } from './child-sort.js';
-import {
-  forwardedFlatOptionKeys,
-  mergeConfigRecord,
-  wrappedStrategy,
-} from './layout/inner-config.js';
-import { isPageStrategy } from './layout/page.js';
+import { CONTAINER_CONFIG_KEYS } from './container-config.js';
+import { forwardedFlatOptions, mergeConfigRecord, wrappedStrategy } from './layout/inner-config.js';
+import { pageInnerStrategy } from './layout/page.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeHints, NodeId } from './node.js';
 import { isRecord, sameConfig } from './same-config.js';
@@ -90,20 +87,26 @@ export function reconcileHints(store: Store, id: NodeId, hints: NodeHints): void
 }
 
 /** How a wrapping strategy receives live options when a declaration changes shape. */
-export type ReconcileInnerOptions =
-  | { mode: 'flat'; keys: ReadonlySet<string> }
-  | { mode: 'nested' | 'shared' };
+export type ReconcileInnerOptions = (
+  | { mode: 'flat'; keys: ReadonlySet<string>; own?: ReadonlySet<string> }
+  | { mode: 'nested' | 'shared' }
+) & { inner?: ReconcileInnerOptions | undefined };
 
 /** Resolve the options scope used by a registered strategy. */
 export function reconciliationOptionsFor(
   strategy: (object & Pick<LayoutStrategy, 'configSpec'>) | undefined,
 ): ReconcileInnerOptions | undefined {
   if (!strategy) return undefined;
-  if (isPageStrategy(strategy)) return { mode: 'nested' };
+  const pageInner = pageInnerStrategy(strategy);
+  if (pageInner) return { mode: 'nested', inner: reconciliationOptionsFor(pageInner) };
   const wrapped = wrappedStrategy(strategy);
   if (!wrapped) return undefined;
   if (wrapped.options === 'flat')
-    return { mode: 'flat', keys: forwardedFlatOptionKeys(strategy.configSpec) };
+    return {
+      mode: 'flat',
+      ...forwardedFlatOptions(strategy.configSpec),
+      inner: reconciliationOptionsFor(wrapped.inner),
+    };
   return reconciliationOptionsFor(wrapped.inner) ?? { mode: 'shared' };
 }
 
@@ -188,12 +191,61 @@ function reconcileOptions(
   const declared = isRecord(next) ? next : {};
   const before = isRecord(prev) ? prev : {};
   if (!isRecord(current)) return configPatch(declared, before, current);
+  return scopedConfigPatch(declared, before, current, innerOptions);
+}
+
+function scopedConfigPatch(
+  declared: Record<string, unknown>,
+  before: Record<string, unknown>,
+  current: Record<string, unknown>,
+  innerOptions: ReconcileInnerOptions | undefined,
+): Record<string, unknown> {
   const nextInner = isRecord(declared.inner) ? declared.inner : undefined;
   const beforeInner = isRecord(before.inner) ? before.inner : undefined;
   const currentInner = isRecord(current.inner) ? current.inner : {};
   const flatKey = (key: string) =>
-    key !== 'inner' && (innerOptions?.mode !== 'flat' || innerOptions.keys.has(key));
+    key !== 'inner' &&
+    !CONTAINER_CONFIG_KEYS.has(key) &&
+    (innerOptions?.mode !== 'flat' ||
+      innerOptions.keys.has(key) ||
+      (innerOptions.own !== undefined && !innerOptions.own.has(key)));
+  const forwarded = (bag: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(bag).filter(([key]) => flatKey(key)));
+
+  if (nextInner && innerOptions) {
+    const { inner: _next, ...nextOuter } = declared;
+    const { inner: _before, ...beforeOuter } = before;
+    const entering = !beforeInner && innerOptions.mode === 'flat';
+    const moved = entering ? forwarded(current) : {};
+    const live = { ...currentInner, ...preserveOptions(moved, currentInner) };
+    const prior = beforeInner ?? (entering ? forwarded(beforeOuter) : {});
+    const updated = scopedConfigPatch(nextInner, prior, live, innerOptions.inner);
+    const removed = Object.fromEntries(
+      Object.keys(moved)
+        .filter((key) => !Object.hasOwn(nextOuter, key))
+        .map((key) => [key, undefined]),
+    );
+    return {
+      ...configPatch(nextOuter, beforeOuter, current),
+      ...removed,
+      inner: mergeConfigRecord(live, updated),
+    };
+  }
+
   if (beforeInner && !nextInner) {
+    if (innerOptions?.mode === 'flat') {
+      const { inner: _before, ...beforeOuter } = before;
+      const moved = forwarded(currentInner);
+      return {
+        ...moved,
+        ...configPatch(
+          declared,
+          { ...beforeOuter, ...forwarded(beforeInner) },
+          { ...current, ...moved },
+        ),
+        inner: undefined,
+      };
+    }
     const remaining = unownedOptions(currentInner, beforeInner);
     if (innerOptions?.mode === 'nested' || innerOptions?.mode === 'shared') {
       return {
@@ -201,29 +253,11 @@ function reconcileOptions(
         inner: Object.keys(remaining).length === 0 ? undefined : remaining,
       };
     }
-    const moved = preserveOptions(
-      Object.fromEntries(Object.entries(remaining).filter(([key]) => flatKey(key))),
-      current,
-    );
+    const moved = preserveOptions(forwarded(remaining), current);
     return {
       ...moved,
       ...configPatch(declared, before, { ...current, ...moved }),
       inner: undefined,
-    };
-  }
-  if (nextInner && !beforeInner && innerOptions?.mode === 'flat') {
-    const moved = Object.fromEntries(
-      Object.entries(unownedOptions(current, before)).filter(([key]) => flatKey(key)),
-    );
-    const inner = { ...currentInner, ...preserveOptions(moved, currentInner) };
-    const updated = configPatch(declared, before, { ...current, inner });
-    return {
-      ...updated,
-      ...Object.fromEntries(
-        Object.keys(moved)
-          .filter((key) => !Object.hasOwn(declared, key))
-          .map((key) => [key, undefined]),
-      ),
     };
   }
   return configPatch(declared, before, current);

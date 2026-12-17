@@ -11,6 +11,7 @@ import {
 } from './index.js';
 import { floatingStrategy } from './layout/floating.js';
 import { stackStrategy } from './layout/stack.js';
+import { stripStrategy } from './layout/strip/index.js';
 import { serialize } from './snapshot/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { recordEvents } from './test-utils/record-events.js';
@@ -388,6 +389,35 @@ describe('Store.stackNodes', () => {
 
     expect(activations).toEqual([[b, a]]);
     expect(s.getContainerView(stack)?.config).toMatchObject({ activeId: b });
+  });
+
+  it('keeps an explicit new-stack tab chosen by the source’s depart hook', () => {
+    const { s, z, a, b } = seeded();
+    const stack = id('stack');
+    s.setContainerState(z, {});
+    const host = new ContainerHost(
+      s,
+      z,
+      new Map([
+        [
+          'strip',
+          {
+            ...stripStrategy,
+            depart: (leaving: string, state: unknown) => {
+              if (leaving === a) s.setActiveChild(stack, b);
+              return state;
+            },
+          } as never,
+        ],
+      ]),
+    );
+    try {
+      s.stackNodes(a, b, { id: stack, config: { show: 'dropped' } });
+      expect(order(s, stack)).toEqual([b, a]);
+      expect(s.getContainerView(stack)?.config).toMatchObject({ activeId: b });
+    } finally {
+      host.destroy();
+    }
   });
 
   it.each([undefined, 'dropped'])(

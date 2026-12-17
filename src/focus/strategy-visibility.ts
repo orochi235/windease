@@ -152,9 +152,9 @@ export function effectiveStack(
   return selection?.stack ? selection : undefined;
 }
 
-/** Recognize stacks even when a host registers them under a wrapper or alias. */
-export function usesStackStrategy(store: Store, node: Node): boolean {
-  return effectiveStack(store, node) !== undefined;
+/** A composite stack owns only the children forwarded to its tiled strategy. */
+export function stackIncludes(store: Store, parent: Node, child: Node): boolean {
+  return effectiveStack(store, parent)?.includes(child) === true;
 }
 
 /** Settings of the stack or strip that owns a replaceable layout slot. */
