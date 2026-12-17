@@ -47,7 +47,7 @@ export function wire(s: HostState): void {
   const previewParticipant = (id: string) => {
     if (!s.preview) return false;
     if (id === s.preview.insertId) return true;
-    const outcome = s.preview.outcome ?? s.handOutcome;
+    const outcome = s.shownOutcome ?? s.preview.outcome;
     return (
       outcome !== undefined &&
       (outcome.touched.has(id as NodeId) ||

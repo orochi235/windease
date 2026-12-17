@@ -1,6 +1,5 @@
 import { type CollapseDrag, resolveLiveCollapse } from '../collapse.js';
-import { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
-import { tryHandPreview } from '../dnd/hand-preview.js';
+import type { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import {
   type CollapseOf,
@@ -23,7 +22,6 @@ import type { Store } from '../store/index.js';
 import { containerStateFor } from '../tear.js';
 import { trace } from '../trace.js';
 import { IDENTITY_VIEW, type View } from '../view.js';
-import { usableOutcomeFor } from './outcome-preview.js';
 import type { ContainerLayout, PlacementCommit } from './types.js';
 
 export const NO_SCROLL = Object.freeze({ x: 0, y: 0 });
@@ -53,8 +51,8 @@ export interface HostState {
   preview: LayoutPreview | null;
   /** Trials of a hand-set preview's drop, made on first use. */
   handTrials: DropTrials | undefined;
-  /** The last trial of a hand-set preview, for reads that must not run one. */
-  handOutcome: PreviewOutcome | undefined;
+  /** The trial the last layout showed its preview from, if it showed one. */
+  shownOutcome: PreviewOutcome | undefined;
   pointer: { x: number; y: number } | null;
   drag: CollapseDrag | null;
   collapsed: string;
@@ -92,7 +90,7 @@ export function createHostState(
     checkedConfig: undefined,
     preview: null,
     handTrials: undefined,
-    handOutcome: undefined,
+    shownOutcome: undefined,
     pointer: null,
     drag: null,
     collapsed: '',
@@ -189,25 +187,6 @@ export function hostOptions(
     }
   }
   return options;
-}
-
-/**
- * The trial behind this host's preview: the drag's, or for a preview set by
- * hand, which names a drop but carries no trial, one this host runs itself.
- */
-export function previewTrialOf(s: HostState): PreviewOutcome | undefined {
-  const { preview } = s;
-  if (!preview) return undefined;
-  if (preview.outcome) return preview.outcome;
-  s.handTrials ??= new DropTrials(s.store);
-  s.handOutcome = tryHandPreview(s.store, s.parentId, preview, s.registry, s.handTrials);
-  return s.handOutcome;
-}
-
-/** The trial this host lays its preview out from, when it can. See {@link usableOutcomeFor}. */
-export function previewOutcomeOf(s: HostState): PreviewOutcome | undefined {
-  const outcome = previewTrialOf(s);
-  return outcome && usableOutcomeFor(s.store, s.parentId, s.registry, outcome);
 }
 
 export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undefined {

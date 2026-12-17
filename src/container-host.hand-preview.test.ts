@@ -150,6 +150,22 @@ describe('a preview set by hand', () => {
     host.destroy();
   });
 
+  it('falls back alike on the host and through runStrategyForContainer', () => {
+    const store = scene();
+    store.setLock(A, { move: true });
+    const preview = { insertId: A, insertIndex: 2, cursor: { x: 150, y: 10 } };
+    const host = hostOn(store);
+    const plain = host.layout().placements;
+    host.setPreview(preview);
+    const hosted = host.layout();
+    const run = runStrategyForContainer(store, Z, VIEWPORT, stripStrategy, undefined, preview);
+    expect(hosted.isPreview).toBe(false);
+    expect(hosted.placements).toEqual(plain);
+    expect(run.placements).toEqual(hosted.placements);
+    expect(run.isPreview ?? false).toBe(false);
+    host.destroy();
+  });
+
   it('lays out through runStrategyForContainer as the commit does', () => {
     const store = scene();
     const preview = { insertId: P, insertIndex: 2, cursor };

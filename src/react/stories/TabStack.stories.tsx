@@ -8,7 +8,6 @@ import {
   createNode,
   type Node,
   type NodeId,
-  type Rect,
   Store,
   stackStrategy,
   stripStrategy,
@@ -28,6 +27,7 @@ import {
 } from '../index.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import '../styles.css';
+import { rectVars } from './rect-vars.js';
 import './tab-stack.css';
 
 const STRATEGIES = { stack: stackStrategy as never, strip: stripStrategy as never };
@@ -450,10 +450,6 @@ function makeSidedStore(tabs: Tabs, side: Side): Store {
   }
   return s;
 }
-
-/** A rect as custom properties; the stylesheet positions the element with them. */
-const rectVars = ({ x, y, w, h }: Rect) =>
-  ({ '--x': `${x}px`, '--y': `${y}px`, '--w': `${w}px`, '--h': `${h}px` }) as CSSProperties;
 
 /**
  * Draws the tabs into the band the strategy reserved. Rendered from the stack's

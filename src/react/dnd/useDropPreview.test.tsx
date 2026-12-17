@@ -1,11 +1,12 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
+import { ContainerHost } from '../../container-host/index.js';
 import { DragController } from '../../dnd/DragController.js';
 import { asNodeId, createNode, type NodeId, Store, stripStrategy } from '../../index.js';
 import { coreOf } from '../../store/core.js';
 import { Provider } from '../Provider.js';
 import { DragContext } from './DragProvider.js';
-import { type DropPreviewState, useDropPreview } from './useDropPreview.js';
+import { type DropPreviewState, previewInLayout, useDropPreview } from './useDropPreview.js';
 
 afterEach(() => {
   cleanup();
@@ -101,4 +102,45 @@ it('hands a fresh trial once the store moves under a still pointer', async () =>
   expect(after?.version).toBe(coreOf(store).version);
   expect(after?.version).not.toBe(before?.version);
   expect(after?.reader.getChildren(T).map((node) => node.id)).toContain(asNodeId('n'));
+});
+
+it('hands no preview for an accepted hover the engine has no trial of', async () => {
+  const store = new Store();
+  for (const id of [T, O]) {
+    store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+  }
+  for (const [id, parentId] of [
+    [A, T],
+    [B, T],
+    [P, O],
+  ] as const) {
+    store.registerNode(createNode({ id, parentId }));
+    store.showNode(id);
+  }
+  const controller = new DragController(store, () => stripStrategy as never);
+  controller.registerDropTarget(T, element(400, 100), { getInsertionIndex: () => 1 });
+  // An accepted hover whose trial the engine could not hand on, as when a host's policy throws.
+  Object.defineProperty(controller, 'previewOutcome', { get: () => undefined });
+  const seen = new Map<NodeId, DropPreviewState>();
+  render(
+    <Provider store={store}>
+      <DragContext.Provider value={controller}>
+        <Probe id={T} seen={seen} />
+      </DragContext.Provider>
+    </Provider>,
+  );
+  await act(async () => {
+    controller.tryBegin(P);
+    controller.updateHoverByPoint(10, 10);
+  });
+  await settle();
+  expect(controller.state()?.hover).toMatchObject({ targetId: T, accepted: true });
+  const handed = seen.get(T)?.preview;
+  expect(handed).toBeUndefined();
+  // Handed on, it would read as set by hand, and the host would run the drop's trial itself.
+  const host = new ContainerHost(store, T, new Map([['strip', stripStrategy as never]]));
+  host.setViewport({ w: 400, h: 100 });
+  host.setPreview(handed ? previewInLayout(handed, null) : null);
+  expect(host.layout().isPreview).toBe(false);
+  host.destroy();
 });

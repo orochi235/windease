@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { createNode } from '../../constructors.js';
 import { asNodeId, type LayoutPreview, Store, stripStrategy } from '../../index.js';
 import { Provider, StrategyRegistryProvider, useContainerLayout } from '../index.js';
+import { rectVars } from './rect-vars.js';
 import './hand-preview.css';
 
 const ZONE = asNodeId('hand-zone');
@@ -48,21 +49,19 @@ function Surface({ preview }: { preview: LayoutPreview | undefined }) {
   const layout = useContainerLayout(ZONE, ref, VIEWPORT, preview);
   return (
     <>
-      <div ref={ref} className="hand-preview__surface" data-preview={layout.isPreview}>
+      <div
+        ref={ref}
+        className="hand-preview__surface"
+        style={rectVars({ x: 0, y: 0, z: 0, ...VIEWPORT })}
+        data-preview={layout.isPreview}
+      >
         {[...layout.placements].map(([id, r]) => (
           <div
             key={id}
             className="hand-preview__pane"
             data-placement-box={id}
             data-source={id === SOURCE ? '' : undefined}
-            style={
-              {
-                '--x': `${r.x}px`,
-                '--y': `${r.y}px`,
-                '--w': `${r.w}px`,
-                '--h': `${r.h}px`,
-              } as never
-            }
+            style={rectVars(r)}
           >
             {id}
           </div>
@@ -83,11 +82,11 @@ function Surface({ preview }: { preview: LayoutPreview | undefined }) {
 export const HandSetPreview: Story = () => {
   const store = useMemo(createScene, []);
   const [drop, setDrop] = useState('insert at 1');
-  const [pinned, setPinnedB] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const togglePin = () => {
     if (pinned) store.unpin(asNodeId('b'));
     else store.setPinned(asNodeId('b'), 1);
-    setPinnedB(!pinned);
+    setPinned(!pinned);
   };
   return (
     <div className="hand-preview">

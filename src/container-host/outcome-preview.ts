@@ -1,4 +1,6 @@
 import type { CollapseDrag } from '../collapse.js';
+import type { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
+import { tryHandPreview } from '../dnd/hand-preview.js';
 import { projectContainerChildren, runStrategyWithOptions } from '../layout-node-adapter.js';
 import { type LayoutTree, outcomeTree, type PreviewOutcome } from '../layout-tree.js';
 import type {
@@ -99,6 +101,42 @@ export function usableOutcomeFor(
     return undefined;
   }
   return outcome;
+}
+
+/** A preview laid out: the trial it shows, and the layout that trial leaves `parentId`. */
+export interface PreviewRun {
+  readonly outcome: PreviewOutcome;
+  readonly result: LayoutResult<NodeId, unknown>;
+}
+
+/**
+ * Lay out `preview` for `parentId` from the trial of its drop: the drag's, or
+ * for a preview set by hand, which carries none, one run here through
+ * `trials`. Undefined when no usable trial can be laid out whole; the caller
+ * then lays out the tree as it is, handing the strategy no preview.
+ */
+export function runPreview(
+  store: Store,
+  parentId: NodeId,
+  preview: LayoutPreview,
+  inputs: OutcomeLayoutInputs,
+  trials: () => DropTrials,
+): PreviewRun | undefined {
+  const { registry } = inputs;
+  const trial = preview.outcome ?? tryHandPreview(store, parentId, preview, registry, trials());
+  const outcome = trial && usableOutcomeFor(store, parentId, registry, trial);
+  if (!outcome) return undefined;
+  trace(
+    'layout',
+    `preview: ${parentId} from the outcome of ${preview.insertId} → ${outcome.targetId}`,
+  );
+  const result = previewLayout(store, outcome, {
+    ...inputs,
+    sourceId: preview.insertId as NodeId,
+    parentId,
+    preview: { insertId: preview.insertId, cursor: preview.cursor },
+  });
+  return result && { outcome, result };
 }
 
 /** What {@link previewLayout} lays out: `parentId` as the drop of `sourceId` leaves it. */

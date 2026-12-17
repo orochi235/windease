@@ -1,7 +1,6 @@
 import type { CollapseDrag } from './collapse.js';
-import { previewLayout, usableOutcomeFor } from './container-host/outcome-preview.js';
+import { runPreview } from './container-host/outcome-preview.js';
 import { DropTrials } from './dnd/DragEngine/accept/outcomes.js';
-import { tryHandPreview } from './dnd/hand-preview.js';
 import { noteHeadlessStrategy } from './focus/strategy-visibility.js';
 import { guardChildFilter, runStrategyWithOptions } from './layout-node-adapter.js';
 import { publishedTree } from './layout-tree.js';
@@ -59,24 +58,21 @@ export function runStrategyForContainer<TState>(
   if (preview && parent?.container) {
     const strategies = new Map(registry);
     strategies.set(parent.container.strategyId, erased);
-    const trial =
-      preview.outcome ??
-      tryHandPreview(store, parentId, preview, strategies, new DropTrials(store));
-    const outcome = trial && usableOutcomeFor(store, parentId, strategies, trial);
-    const previewed =
-      outcome &&
-      previewLayout(store, outcome, {
-        sourceId: preview.insertId as NodeId,
-        parentId,
+    const run = runPreview(
+      store,
+      parentId,
+      preview,
+      {
         viewport,
         registry: strategies,
-        preview: { insertId: preview.insertId, cursor: preview.cursor },
         ...(natural ? { natural } : {}),
         ...(filter ? { includeChild: filter } : {}),
         ...(drag ? { drag } : {}),
         ...(pointer ? { pointer } : {}),
-      });
-    if (previewed) return previewed;
+      },
+      () => new DropTrials(store),
+    );
+    if (run) return run.result;
   }
   return runStrategyWithOptions(
     tree,
@@ -85,7 +81,7 @@ export function runStrategyForContainer<TState>(
     strategy,
     state,
     strategyOptions(parent?.container?.config),
-    preview,
+    undefined,
     natural,
     pointer,
     drag,

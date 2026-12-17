@@ -6,7 +6,7 @@ import { sameConfig, snapshotConfig } from '../same-config.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
-import { type HostState, invalidate, previewOutcomeOf, republish } from './state.js';
+import { type HostState, invalidate, republish } from './state.js';
 
 export function writeNatural(
   s: HostState,
@@ -88,7 +88,10 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
         }
       : {}),
   };
-  if (!p) s.handOutcome = undefined;
+  if (!p) {
+    s.handTrials = undefined;
+    s.shownOutcome = undefined;
+  }
   invalidate(s);
 }
 
@@ -134,7 +137,8 @@ export function collapseKey(s: HostState): string {
     drag ?? undefined,
     includeChild,
   ).items;
-  const outcome = previewOutcomeOf(s);
+  // The trial the last layout showed, so a rejected one proposes nothing here either.
+  const outcome = s.shownOutcome;
   const proposed =
     outcome &&
     projectContainerChildren(

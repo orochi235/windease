@@ -175,9 +175,8 @@ section below.
 - A drop preview lays out the tree the drop would leave, as a trial of it
   left it. A preview set by hand on `ContainerHost.setPreview`,
   `useContainerLayout`, or `runStrategyForContainer` runs that trial itself,
-  without asking accept policies. `runStrategyForContainer` takes a strategy
-  registry in place of its split strategy, and `CollapseInput.splitWith` is
-  gone. See
+  without asking accept policies. `runStrategyForContainer` takes a new
+  optional trailing `registry` for the containers a drop creates. See
   [the migration note](README.md#300--accept-policies-see-the-drops-result).
 
 ### Added
@@ -233,8 +232,7 @@ section below.
 ### Fixed
 
 - Collapse policies receive the evaluated parent's strategy and config as
-  `CollapseInput.parent`, including prospective splits. Split previews also
-  pass the other pane's ID as `splitWith`.
+  `CollapseInput.parent`, including prospective splits.
 
 - Headless hosts can use `frozenPaneRects` with `clipUnderBands` to keep
   exposed seam segments between individually frozen panes.

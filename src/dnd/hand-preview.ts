@@ -34,7 +34,7 @@ export function createDropWorld(
 }
 
 /** The hover a drag controller reports for the drop `preview` describes over `targetId`. */
-export function hoverOf(targetId: NodeId, preview: LayoutPreview): DropCandidate {
+export function hoverFor(targetId: NodeId, preview: LayoutPreview): DropCandidate {
   const { split, cell, insertIndex } = preview;
   const intent = split
     ? ({ kind: 'split', ontoId: split.ontoId, edge: split.edge, axis: split.axis } as const)
@@ -73,7 +73,7 @@ export function tryHandPreview(
   const plan = planDrop(
     world,
     draggingId,
-    hoverOf(parentId, preview),
+    hoverFor(parentId, preview),
     wrapperId === undefined
       ? {}
       : { makers: { makeSplitId: () => wrapperId, makeStackId: createIdMaker(store, 'stack') } },

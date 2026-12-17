@@ -1,6 +1,6 @@
 import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
 import { type DropPlan, planDrop } from '../dnd/DragEngine/commit/plan.js';
-import { createDropWorld, hoverOf } from '../dnd/hand-preview.js';
+import { createDropWorld, hoverFor } from '../dnd/hand-preview.js';
 import type { LayoutPreview, LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
@@ -21,7 +21,7 @@ export function planOf(
   sourceWrapperId = 'stack-1' as NodeId,
 ): DropPlan {
   const world = createDropWorld(store, registry, preview.split?.config);
-  const plan = planDrop(world, preview.insertId as NodeId, hoverOf(targetId, preview), {
+  const plan = planDrop(world, preview.insertId as NodeId, hoverFor(targetId, preview), {
     makers: {
       makeSplitId: () => (preview.split?.wrapperId ?? 'split-1') as NodeId,
       makeStackId: () => sourceWrapperId,
