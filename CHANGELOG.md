@@ -36,6 +36,11 @@ section below.
   rotated bounds and concurrent pointers.
 - Host layouts expose rectangle channel definitions. Split previews refresh
   when nested strategy options change.
+- Strict splits preserve outer slot sizing and check the projected layout
+  after collapse and config changes.
+- Snapshot restore handles wide and deep trees, selects grafted tabs after
+  registering their children, and preserves pinned slots and first-pane
+  sizing in legacy splits.
 
 - Drag hit testing respects viewport clipping and hidden content. Edge scrolling
   stops when it cannot advance and releases listeners on detached shadow roots.
