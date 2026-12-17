@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createNode } from './constructors.js';
 import { InvalidThrottlePolicyError } from './errors.js';
 import { createLifecycleMachine } from './machines/lifecycle.js';
 import type { Node, NodeId } from './node.js';
@@ -1261,6 +1262,100 @@ describe('Publisher — throttle.published event', () => {
 });
 
 describe('Publisher — reset drains pending', () => {
+  it('defers a whole move made during reset when its destination has just registered', () => {
+    const first = nid('first');
+    const from = nid('from');
+    const to = nid('to');
+    const child = nid('child');
+    const region = (id: NodeId) =>
+      createNode({ id, container: { strategyId: 'strip', config: {} } });
+    const source = region(from);
+    const item = createNode({ id: child, parentId: from });
+    const truth = new Map([
+      [first, makeNode(first)],
+      [from, { ...source, container: { ...source.container!, childOrder: [child] } }],
+      [child, item],
+    ]);
+    const clock = new FakeClock();
+    const pub: Publisher = new Publisher({
+      truth,
+      policy: { notifyMs: 10 },
+      clock,
+      readGlobals: () => ({
+        rootIds: truth.has(to) ? [first, from, to] : [first, from],
+        focusedId: null,
+      }),
+      notify: () => {},
+      onPublished: ({ id }) => {
+        if (id !== first) return;
+        const target = region(to);
+        truth.set(from, source);
+        truth.set(to, { ...target, container: { ...target.container!, childOrder: [child] } });
+        truth.set(child, { ...item, membership: { ...item.membership!, parentId: to } });
+        pub.commitChanges(
+          [from, to, child].map((id) => ({ id, bypass: true, machines: [] })),
+          [{ ids: [from, to, child] }],
+          true,
+        );
+      },
+    });
+    pub.markDirty(first);
+    pub.markDirty(child);
+    pub.reset();
+
+    expect(pub.nodes.get(child)?.membership?.parentId).toBe(from);
+    expect(pub.nodes.get(from)?.container?.childOrder).toEqual([child]);
+    expect(pub.nodes.has(to)).toBe(false);
+    clock.advance(10);
+    expect(pub.nodes.get(child)?.membership?.parentId).toBe(to);
+    expect(pub.nodes.get(to)?.container?.childOrder).toEqual([child]);
+  });
+
+  it('keeps the prior published focus until a newly registered focus owner can publish', () => {
+    const first = nid('first');
+    const a = nid('a');
+    const b = nid('b');
+    const former = createNode({ id: a, focus: true });
+    former.focus?.send('focus');
+    const truth = new Map([
+      [first, makeNode(first)],
+      [a, former],
+    ]);
+    let focusedId = a;
+    const clock = new FakeClock();
+    const pub: Publisher = new Publisher({
+      truth,
+      policy: { notifyMs: 10 },
+      clock,
+      readGlobals: () => ({ rootIds: [...truth.keys()], focusedId }),
+      notify: () => {},
+      onPublished: ({ id }) => {
+        if (id !== first) return;
+        former.focus?.send('blur');
+        const incoming = createNode({ id: b, focus: true });
+        incoming.focus?.send('focus');
+        truth.set(b, incoming);
+        focusedId = b;
+        pub.commitChanges(
+          [a, b].map((id) => ({ id, bypass: true, machines: [] })),
+          [],
+          true,
+        );
+      },
+    });
+    pub.markDirty(first);
+    pub.markDirty(a);
+    pub.reset();
+
+    expect(pub.focusedId).toBe(a);
+    expect(pub.nodes.get(a)?.focus?.state).toBe('focused');
+    expect(pub.nodes.has(b)).toBe(false);
+    clock.advance(10);
+    expect(pub.focusedId).toBe(b);
+    expect(pub.nodes.get(a)?.focus?.state).toBe('blurred');
+    expect(pub.nodes.get(b)?.focus?.state).toBe('focused');
+  });
+
   it('cancels a timer whose reentrant edit was absorbed by the drain', () => {
     const a = nid('a');
     const b = nid('b');
