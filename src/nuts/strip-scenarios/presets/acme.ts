@@ -13,6 +13,8 @@ const acmeWindow = (id: string, size: number, extra: Partial<PresetNode> = {}): 
 const ACME_CSS = `
 .xs-zone { background: #fff; }
 [data-affordance] { background: #8888cc; }
+/* Keep the layout box reachable even when a window is only one or two pixels tall. */
+[data-affordance-hit^="resize-y-"] { clip-path: inset(0 0 0 22px); }
 .xs-pane {
   border: 0;
   background: #ffffea;
@@ -20,7 +22,7 @@ const ACME_CSS = `
   color: #000;
   font: 12px 'Lucida Grande', 'Lucida Sans Unicode', 'Go', sans-serif;
 }
-.xs-pane__title { background: #eaffff; border-bottom: 1px solid #8888cc; font-weight: normal; }
+.xs-pane__title { padding-block: 0; line-height: 17px; background: #eaffff; border-bottom: 1px solid #8888cc; font-weight: normal; }
 .xs-pane__title::before {
   content: '';
   display: inline-block;

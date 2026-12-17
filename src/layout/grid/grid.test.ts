@@ -93,6 +93,18 @@ describe('gridStrategy', () => {
       expect(colsOf(6, 200, 1200)).toBe(1);
     });
 
+    it('scores the packed rows when wide spans cannot share a candidate row', () => {
+      const items = Array.from({ length: 4 }, (_, i) => ({
+        id: `span-${i}`,
+        placement: { span: { cols: 2 } },
+      }));
+      const options = { orientation: 'fit' };
+      const container = { w: 400, h: 300 };
+      expect(gridTiling(items, options, container)).toEqual({ cols: 4, rows: 2 });
+      const drawn = gridStrategy.layout({ items, container, options, state: undefined });
+      expect(drawn.placements.get('span-1')).toMatchObject({ x: 200, y: 0, w: 200, h: 150 });
+    });
+
     it('takes the narrower grid where two counts tie', () => {
       expect(colsOf(12, 400, 400)).toBe(3);
     });

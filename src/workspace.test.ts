@@ -57,6 +57,15 @@ const drag = (id: string, dx: number, dy = 0) =>
   ({ affordanceId: id, kind: 'drag', payload: { dx, dy } }) as const;
 
 describe('workspace seam visibility', () => {
+  it('keeps a seam usable where two root clips meet edge to edge', () => {
+    const rects = new Map([
+      [SIDE, rect(0, 0, 200, 400)],
+      [MAIN, rect(200, 10, 600, 300)],
+    ]);
+    const workspace = input(build(), { rects, clips: rects });
+    expect(arrangeWorkspace(workspace).affordances[0]?.rect).toEqual(rect(198, 10, 4, 300));
+  });
+
   it('keeps the handle over an exposed gap even when the nearby frame clips overlap', () => {
     const workspace = input(build(), {
       rects: new Map([
