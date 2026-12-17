@@ -17,12 +17,18 @@ interface Args {
   showSecondTray: boolean;
 }
 
+const TRAY_DEFAULTS = { cols: 2, trayChildren: 3, showSecondTray: true };
+
 /**
  * Headline demo: a zone hosting two recursive panels, each of which
  * hosts its own children via the `container` capability. Demonstrates
  * arbitrary-depth recursion using the same primitives.
  */
-export const Trays: Story<Args> = ({ cols, trayChildren, showSecondTray }) => {
+export const Trays: Story<Partial<Args>> = ({
+  cols = TRAY_DEFAULTS.cols,
+  trayChildren = TRAY_DEFAULTS.trayChildren,
+  showSecondTray = TRAY_DEFAULTS.showSecondTray,
+}) => {
   const store = useMemo(() => {
     const s = new Store();
     s.registerNode(
@@ -125,14 +131,20 @@ export const Trays: Story<Args> = ({ cols, trayChildren, showSecondTray }) => {
     [],
   );
 
+  // Keep each title and its border visible even with one column and six items.
+  const rows = Math.ceil(2 / cols);
+  const children = Math.max(trayChildren, showSecondTray ? 2 : 0);
+  const trayHeight = 32 + 16 + children * 32 + Math.max(0, children - 1) * 6;
+  const height = Math.max(480, 24 + (rows - 1) * 12 + rows * trayHeight);
+
   return (
-    <Provider store={store}>
+    <Provider key={`${cols}:${trayChildren}:${showSecondTray}`} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div style={{ width: 720, height: 480 }}>
+        <div style={{ width: 720, height }}>
           <Container
             parentId={asNodeId('z')}
             chrome={chrome}
-            viewport={{ w: 720, h: 480 }}
+            viewport={{ w: 720, h: height }}
             className="windease-zone"
           />
         </div>
@@ -141,11 +153,7 @@ export const Trays: Story<Args> = ({ cols, trayChildren, showSecondTray }) => {
   );
 };
 
-Trays.args = {
-  cols: 2,
-  trayChildren: 3,
-  showSecondTray: true,
-};
+Trays.args = TRAY_DEFAULTS;
 
 Trays.argTypes = {
   cols: { control: { type: 'range', min: 1, max: 4, step: 1 } },

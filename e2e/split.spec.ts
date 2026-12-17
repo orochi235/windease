@@ -74,6 +74,39 @@ test.describe('split operation', () => {
     expect(after.reduce((sum, b) => sum + b.w, 0)).toBeCloseTo(totalBefore, 0);
   });
 
+  test('unsplit is unavailable after a flat split and dissolves every group after a two-axis split', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    const unsplit = page.getByTestId('unsplit');
+    await expect(unsplit).toBeDisabled();
+    await page.getByTestId('split-x').click();
+    await expect(unsplit).toBeDisabled();
+
+    await page.getByTestId('split-both').click();
+    const columns = page.locator('[data-node$="-c0"], [data-node$="-c1"]');
+    await expect(columns).toHaveCount(2);
+    await unsplit.click();
+    await expect(columns).toHaveCount(2);
+    await unsplit.click();
+    await expect(columns).toHaveCount(1);
+    await unsplit.click();
+    await expect(columns).toHaveCount(0);
+    await expect(unsplit).toBeDisabled();
+    await expect(panels(page)).toHaveCount(5);
+  });
+
+  test('removing a pane promotes the survivor when auto-unsplit is enabled', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByTestId('split-y').click();
+    await expect(panels(page)).toHaveCount(2);
+    await page.getByRole('checkbox', { name: 'auto-unsplit' }).check();
+    await page.getByTestId('remove-pane').click();
+    await expect(panels(page)).toHaveCount(1);
+    await expect(page.locator('[data-node="g1"]')).toHaveCount(0);
+    await expect(page.getByTestId('unsplit')).toBeDisabled();
+  });
+
   test('unsplit returns the tree to its previous shape', async ({ page }) => {
     await openStory(page, STORY);
     await expect(panels(page)).toHaveCount(1);

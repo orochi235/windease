@@ -8,6 +8,7 @@ import {
   anchorOrigin,
   asNodeId,
   createNode,
+  DEFAULT_REPEL_GAP,
   repelStrategy,
   Store,
 } from '../../index.js';
@@ -28,7 +29,7 @@ const STAGE = { x: 0, y: 0, z: 0, w: 480, h: 360 };
 const SIZE = { w: 120, h: 72 };
 const INSET = 12;
 
-type Drift = 'unbounded' | '0' | '60';
+type Drift = 'unbounded' | '0' | '100';
 
 interface Args {
   gap: number;
@@ -99,10 +100,11 @@ function RepelZone({ gap, drift }: Args) {
     );
     return s;
   }, []);
+  const effectiveGap = Number.isFinite(gap) && gap >= 0 ? gap : DEFAULT_REPEL_GAP;
   // Args patch the config in place, so the windows survive a tweak.
   useEffect(() => {
-    store.updateContainerConfig(ZONE_ID, { gap, drift: driftOf(drift) });
-  }, [store, gap, drift]);
+    store.updateContainerConfig(ZONE_ID, { gap: effectiveGap, drift: driftOf(drift) });
+  }, [store, effectiveGap, drift]);
   const [anchor, setAnchor] = useState<Anchor>('center');
   const [padding, setPadding] = useState(EMPTY_PADDING);
 
@@ -157,7 +159,7 @@ function RepelZone({ gap, drift }: Args) {
         <p className="repel-hint">
           Each window asks for the spot <code>anchorOrigin</code> gives its anchor. Add several at
           one anchor: the first gets the spot, and each later one moves to the nearest place that
-          keeps {gap}px from the rest
+          keeps {effectiveGap}px from the rest
           {drift === 'unbounded' ? '' : `, or stays and overlaps when that is over ${drift}px away`}
           .
         </p>
@@ -169,7 +171,7 @@ function RepelZone({ gap, drift }: Args) {
 /** Windows ask for the same spot and are pushed apart, nearest free spot first. */
 export const Repel: Story<Args> = (args) => <RepelZone {...args} />;
 Repel.args = { gap: 8, drift: 'unbounded' };
-Repel.argTypes = { drift: { options: ['unbounded', '0', '60'], control: { type: 'radio' } } };
+Repel.argTypes = { drift: { options: ['unbounded', '0', '100'], control: { type: 'radio' } } };
 
 /** `drift: 0`: nothing moves, so windows that ask for one spot stack on it. */
 export const NoDrift: Story<Args> = (args) => <RepelZone {...args} />;

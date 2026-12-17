@@ -156,6 +156,7 @@ export const Handle: Story = () => {
                   className="ro-row__label"
                   data-testid={`row-${row.id}`}
                   data-selected={selected === row.id ? 'true' : undefined}
+                  aria-pressed={selected === row.id}
                   onClick={() => setSelected(row.id)}
                 >
                   {row.title}
@@ -224,7 +225,7 @@ const HOLD_DELAYS = [200, TOUCH_HOLD_DELAY, 800];
 const TOUCH_MODES: Array<{ value: string; label: string; mode: TouchScrollMode | undefined }> = [
   { value: 'hold', label: "'hold': swipe scrolls, press and hold drags", mode: 'hold' },
   { value: 'true', label: 'true: swipe scrolls, touch never drags', mode: true },
-  { value: 'off', label: 'unset: touch drags, the list cannot scroll by touch', mode: undefined },
+  { value: 'off', label: 'unset: swiping a song drags it', mode: undefined },
 ];
 
 /**
