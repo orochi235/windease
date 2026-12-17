@@ -1025,7 +1025,7 @@ describe('DragEngine — wrap drops', () => {
 
   it('a stack onto a child of a full container is accepted', () => {
     const { seen, accepted } = seenBy({ kind: 'stack', ontoId: 'a' }, fullStore());
-    expect(seen).toEqual(['a', 'b']);
+    expect(seen).toEqual(['stack-1', 'b']);
     expect(accepted).toBe(true);
   });
 
@@ -1034,7 +1034,7 @@ describe('DragEngine — wrap drops', () => {
       { kind: 'split', ontoId: 'b', edge: 'start', axis: 'y' },
       fullStore(),
     );
-    expect(seen).toEqual(['a', 'b']);
+    expect(seen).toEqual(['a', 'split-1']);
     expect(accepted).toBe(true);
   });
 
@@ -1051,7 +1051,7 @@ describe('DragEngine — wrap drops', () => {
     const e = engineWith(s, { getDropIntent: () => intent, acceptPolicy });
 
     expect(acceptPolicy.mock.lastCall?.[0].items).toContainEqual({
-      id: 'a',
+      id: `${intent.kind}-1`,
       hints: { minSize },
     });
     expect(e.state()?.hover?.accepted).toBe(false);
@@ -1069,7 +1069,7 @@ describe('DragEngine — wrap drops', () => {
 
   it('a wrap of two siblings takes the source out of the list', () => {
     const { seen } = seenBy({ kind: 'stack', ontoId: 'b' }, fullStore(), 'a');
-    expect(seen).toEqual(['b']);
+    expect(seen).toEqual(['stack-1']);
   });
 
   it('a stack intent on a container that is itself a stack adds a child', () => {
@@ -1236,7 +1236,7 @@ describe('DragEngine — wrap drops', () => {
     expect(wrapper?.membership?.parentId).toBe(inner);
   });
 
-  it('keeps the nested wrapper parent in the hovered policy’s projected children', () => {
+  it('shows the hovered policy the wrapper that replaced an unsplit target', () => {
     const store = fullStore();
     const outer = asNodeId('z2');
     const inner = asNodeId('inner');
@@ -1256,20 +1256,21 @@ describe('DragEngine — wrap drops', () => {
       getDropIntent: () => ({ kind: 'split', ontoId: 'a', axis: 'y', edge: 'start' }),
       acceptPolicy: ({ items }) => {
         orders.push(items.map(({ id }) => id));
-        return items.some(({ id }) => id === inner);
+        return items.some(({ id }) => id === 'split-1');
       },
     });
 
     expect(engine.state()?.hover?.accepted).toBe(true);
     engine.drop();
-    expect(orders.at(-1)).toEqual(['b', inner]);
+    // `inner` unsplits around the new wrapper, which takes its slot.
+    expect(orders.at(-1)).toEqual(['b', 'split-1']);
     const wrapper = store.getParentTruth(source)?.id;
     expect(wrapper).toBeDefined();
     expect(store.getParentTruth(asNodeId('a'))?.id).toBe(wrapper);
     expect(store.getContainerView(outer)?.childOrder).toEqual(['b', wrapper]);
   });
 
-  it('restores the projected wrapper slot around a pinned sibling and colliding synthetic ids', () => {
+  it('shows the policy the wrapper in its slot around a pinned sibling and colliding ids', () => {
     const store = fullStore();
     const destination = asNodeId('z2');
     const source = asNodeId('p');
@@ -1292,9 +1293,9 @@ describe('DragEngine — wrap drops', () => {
 
     engine.drop();
 
-    expect(proposals.at(-1)).toEqual(expected);
     const wrapper = store.getParentTruth(asNodeId('b'))?.id;
-    expect(wrapper).toBeDefined();
+    expect(wrapper).toBe('split-1');
+    expect(proposals.at(-1)?.map((id) => (id === wrapper ? 'b' : id))).toEqual(expected);
     expect(
       store.getContainerView(destination)?.childOrder.map((id) => (id === wrapper ? 'b' : id)),
     ).toEqual(expected);
@@ -1343,7 +1344,7 @@ describe('DragEngine — wrap drops', () => {
     );
     e.tryBegin(asNodeId('a'));
     e.updateHoverByPoint(50, 50);
-    expect(canAccept.mock.calls[0]?.[0].map(({ id }) => id)).toEqual(['b']);
+    expect(canAccept.mock.calls[0]?.[0].map(({ id }) => id)).toEqual(['split-1']);
     expect(e.state()?.hover?.accepted).toBe(false);
   });
 

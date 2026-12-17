@@ -276,6 +276,61 @@
    "at": "2026-12-16T02:50:17.370Z",
    "matcher": "claude-opus-5-5",
    "findings": 2
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.3072783,
+   "minutes": 1.5900333333333334,
+   "at": "2026-12-17T03:45:54.065Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.3134966,
+   "minutes": 1.6307500000000001,
+   "at": "2026-12-17T03:47:33.782Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.25502670000000005,
+   "minutes": 1.2457,
+   "at": "2026-12-17T03:48:50.081Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.2860539,
+   "minutes": 1.3217166666666667,
+   "at": "2026-12-17T03:50:11.092Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.2932804,
+   "minutes": 1.4604833333333334,
+   "at": "2026-12-17T03:51:39.157Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -1360,6 +1415,217 @@
      23
     ]
    }
+  },
+  {
+   "id": "D46",
+   "claim": "Reusing an earlier printing of a name replaces the card kind already dealt for that slot",
+   "where": "src/react/stories/board-cards/pool.ts:120 (cardPool)",
+   "severity": "medium",
+   "scenario": "Generate the normal 1,200-card Dad Jokes test pool. There are 156 slots and only 18 names in that set. Once every name has a first printing and a slot rolls a kind with no compatible first printing, the fallback picks from all names and emits the chosen name's old kind. The slot should retain its dealt kind while copies retain a consistent printed identity. Core cards have the same failure on any cross-kind name collision because the artifact and unit grammars overlap and the Core path never checks compatibility.",
+   "fix": [
+    "src/react/stories/board-cards/generators.ts"
+   ],
+   "size": "design",
+   "cause": "printing identity assigned after the kind draw, without a compatible-name guarantee",
+   "confidence": "sure",
+   "recurs": "D40",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Dad Jokes auras, which stay attached, can print an instruction to untap themselves, which the board cannot carry out",
+   "where": "src/react/stories/board-cards/themes/people.ts:98 (DAD_JOKES)",
+   "severity": "low",
+   "scenario": "A Dad Jokes aura can print “Untap this whenever anyone says they are done,” and a Cookout aura can print “Sacrifice a beer: untap this.” Both pass the permanent filter. Once attached, the card renders as an AuraTab with no turn action or independent tapped state, so these lines should only appear on kinds that can tap.",
+   "fix": [
+    "src/react/stories/board-cards/themes/things.ts",
+    "src/react/stories/board-cards/themes/people.ts"
+   ],
+   "size": "line",
+   "cause": "untap effects tagged as general permanent effects",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    27,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     27,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Marginalia one-shot spells can print text about an ongoing controller, which only a permanent has",
+   "where": "src/react/stories/board-cards/themes/things.ts:81 (MARGINALIA)",
+   "severity": "low",
+   "scenario": "When a Marginalia slot rolls spell, its eligible text includes “Its controller has read the thread. Its controller has not read the thread.” This gives a one-shot spell the same persistent-controller copy the other themes reserve for cards that stay in play.",
+   "size": "line",
+   "cause": "controller-dependent line bypasses the permanent filter",
+   "confidence": "sure",
+   "recurs": "D35",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     25,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "After a theme is added, the pool's slot plan and the open-expansion set selection no longer agree",
+   "where": "src/react/stories/board-cards/pool.ts:21 (OPEN_EXPANSIONS)",
+   "severity": "low",
+   "scenario": "Add a 1% Core theme through THEMES.push after importing cardPool, using the same setup pattern as the existing over-allocation test. The revised total remains valid and themePlan deals the new run, but ordinary nonlands still use Core because the open expansion list was captured before the addition. A set assigned to a live theme should be reserved for that theme's nonlands.",
+   "size": "function",
+   "cause": "expansion eligibility cached while theme quotas read live configuration",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Departures one-shot spells can print instructions that only work while the card is in play",
+   "where": "src/react/stories/board-cards/themes/things.ts:166 (DEPARTURES)",
+   "severity": "low",
+   "scenario": "When a Departures spell draws “Return this to its owner,” the one-shot rule refers to returning the spell itself as if it were in play. The same bank lets a spell exile itself, Marginalia can tell a spell to return itself to its author, and Under the Sink can give a spell an ongoing lose-the-game restriction for combining it with another solvent. These lines are eligible for spells because they are bare strings. A themed spell should use one-shot copy that can resolve without the card in play.",
+   "size": "line",
+   "cause": "self-referential and ongoing rules left untagged",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    28
+   ],
+   "sources": {
+    "codex": [
+     26,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Cookout auras stay attached but can print instructions to turn or untap themselves, which the board cannot carry out",
+   "where": "src/react/stories/board-cards/themes/things.ts:136 (COOKOUT)",
+   "severity": "low",
+   "scenario": "A Cookout aura can print “Attach to a unit you control” followed by “Only its controller may turn it” or “Sacrifice a beer: untap this.” Once attached, the story renders the aura as a tab without a turn control. These lines should be eligible only on kinds that can turn in play, like the same bank’s explicit Tap line.",
+   "fix": [
+    "src/react/stories/board-cards/themes/people.ts",
+    "src/react/stories/board-cards/themes/things.ts"
+   ],
+   "size": "line",
+   "cause": "turn-dependent rules tagged as any permanent",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     26,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Hole mana is described as a payment requirement that the story never checks",
+   "where": "src/react/stories/board-cards/card.ts:62 (MANA.hole)",
+   "severity": "low",
+   "scenario": "A player with enough mana of other types and zero Hole mana can play an affordable Hole unit. The card faces print the Hole glyph next to the cost and the mana definition says the card is paid with Hole, but the story checks only total mana and spends from the available types. The payment description should match the cost the story actually enforces.",
+   "size": "line",
+   "cause": "mana legend describes a typed cost",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "When no compatible themed name is left, the slot is silently dealt as a different card kind",
+   "where": "src/react/stories/board-cards/pool.ts:105 (cardPool)",
+   "severity": "medium",
+   "scenario": "A large deal such as the 1,200-card Dad Jokes fixture can assign every name before a rare kind gets a printing. On a subsequent roll of that kind, the empty compatible list falls back to all names, and the first-printing lookup replaces the slot with a different kind. Even when all five kinds have appeared, any kind with no assigned name loses every later roll. Name assignment should preserve the dealt kind while keeping copies of a printing consistent.",
+   "size": "design",
+   "cause": "incompatible fallback reuses the first printing",
+   "confidence": "sure",
+   "recurs": "D40",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     27,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Under the Sink one-shot spells can print a lasting prohibition on combining cards, which only a permanent could maintain",
+   "where": "src/react/stories/board-cards/themes/things.ts:196 (UNDER_THE_SINK)",
+   "severity": "low",
+   "scenario": "The generator can draft a Special Hazard spell and select “Do not combine this with another solvent. A player who does loses the game.” This rule refers to the card itself and penalizes a later action involving it. Its string entry passes the spell filter as unrestricted flavor, despite the spell bank's one-shot contract and the changelog's restriction on ongoing effects on themed spells.",
+   "fix": [
+    "src/react/stories/board-cards/themes/things.ts"
+   ],
+   "size": "line",
+   "cause": "ongoing restriction entered as unrestricted text",
+   "confidence": "likely",
+   "recurs": "D43",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1404,7 +1670,7 @@
   "lines": 1246
  },
  "lines": 1091,
- "reviewAt": "5d25c49a34bbd4fbfb632018b16b33dd76ba599d",
+ "reviewAt": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
  "fixMoves": [
   {
    "run": 152,
@@ -1440,6 +1706,13 @@
    "from": "7a362c907a917450c0a3429c195fb538ccb3824f",
    "to": "474b35fbadd38546083179c957c2d262925f41a5",
    "changed": true
+  },
+  {
+   "run": 254,
+   "after": 24,
+   "from": "5d25c49a34bbd4fbfb632018b16b33dd76ba599d",
+   "to": "0ebf5a6cb3d6259b23ca88f06348e0d4ec31fc41",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1469,6 +1742,15 @@
    "from": "f1abe4ee8a9b6c8f4dc32fe3de2ec88add2a1746",
    "to": "7a362c907a917450c0a3429c195fb538ccb3824f",
    "changed": false
+  },
+  {
+   "id": "D40",
+   "run": null,
+   "verdict": "fixed",
+   "after": 24,
+   "from": "0ebf5a6cb3d6259b23ca88f06348e0d4ec31fc41",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1476,6 +1758,12 @@
    "after": 17,
    "from": "474b35fbadd38546083179c957c2d262925f41a5",
    "to": "5d25c49a34bbd4fbfb632018b16b33dd76ba599d",
+   "kept": 1
+  },
+  {
+   "after": 24,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "35f09b2d8adf4ef1a32d9051b2e413085a558bb5",
    "kept": 1
   }
  ]

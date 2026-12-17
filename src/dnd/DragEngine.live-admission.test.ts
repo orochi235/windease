@@ -527,7 +527,11 @@ describe('float wrapper admission', () => {
     (kind) => {
       const { store, host } = floatSlot();
       try {
-        const engine = new DragEngine(store);
+        const wrapperId = asNodeId(`new-${kind}`);
+        const engine = new DragEngine(store, {
+          makeStackId: () => wrapperId,
+          makeSplitId: () => wrapperId,
+        });
         engine.addDropTarget(zone, {
           bounds: () => bounds,
           getDropIntent: () =>
@@ -537,7 +541,7 @@ describe('float wrapper admission', () => {
           acceptPolicy: ({ items }) =>
             items.some(
               (item) =>
-                item.id === onto &&
+                item.id === wrapperId &&
                 item.hints?.preferredSize?.w === 130 &&
                 readFloatSizeRecord(item.placement ?? {})?.record.wrote.w === 130,
             ),
@@ -548,6 +552,7 @@ describe('float wrapper admission', () => {
         engine.drop();
 
         const wrapper = store.getParentTruth(onto);
+        expect(wrapper?.id).toBe(wrapperId);
         expect(wrapper?.hints?.preferredSize).toEqual({ w: 130, h: 110 });
         expect(readFloatSizeRecord(wrapper?.membership?.placement ?? {})).toMatchObject({
           record: { wrote: { w: 130, h: 110 }, prior: null },
@@ -586,6 +591,47 @@ describe('float wrapper admission', () => {
     expect(engine.state()?.hover?.accepted).toBe(true);
     expect(engine.collapseDrag()?.accepts(zone)).toBe(true);
   });
+});
+
+it('admits an unsplit survivor at the float size its group hands it', () => {
+  const store = setup('desktop');
+  const group = asNodeId('group');
+  const desktop = desktopStrategy();
+  store.registerNode(
+    createNode({
+      id: group,
+      parentId: other,
+      container: { strategyId: 'stack', config: { tear: 'float' }, autoUnsplit: true },
+    }),
+  );
+  store.showNode(group);
+  store.moveNode(onto, group);
+  store.moveNode(pane, group);
+  store.setHints(onto, { preferredSize: { w: 100, h: 50 } });
+  floatNode(store, desktop as never, group, zone, {
+    at: { x: 20, y: 20 },
+    size: { w: 300, h: 200 },
+  });
+  const seen: unknown[] = [];
+  const engine = new DragEngine(store, {
+    getStrategy: (id) => (id === 'desktop' ? (desktop as never) : undefined),
+  });
+  engine.addDropTarget(zone, {
+    bounds: () => bounds,
+    acceptPolicy: ({ items }) => {
+      seen.push(items.find((item) => item.id === onto)?.hints?.preferredSize);
+      return undefined;
+    },
+  });
+  engine.tryBegin(pane);
+  engine.updateHoverByPoint(150, 100);
+  expect(engine.state()?.hover?.accepted).toBe(true);
+  engine.drop();
+
+  expect(store.getNodeTruth(group)).toBeUndefined();
+  expect(store.getParentTruth(onto)?.id).toBe(zone);
+  expect(store.getNodeTruth(onto)?.hints?.preferredSize).toEqual({ w: 300, h: 200 });
+  expect(seen.at(-1)).toEqual({ w: 300, h: 200 });
 });
 
 it('releases after a subscriber registers an unrelated target at the same sample point', () => {
@@ -792,18 +838,14 @@ it('uses the wrapper and the projected order when collapse affects a structural 
   });
   for (const parent of [zone, other])
     store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
-  store.registerNode(createNode({ id: onto, parentId: zone, hints: { sizing: { w: 'content' } } }));
+  store.registerNode(createNode({ id: onto, parentId: zone }));
   store.registerNode(
     createNode({ id: tray, parentId: zone, container: { strategyId: 'strip', config: {} } }),
   );
   store.registerNode(createNode({ id: pane, parentId: other }));
   for (const id of [onto, tray, pane]) store.showNode(id);
   const accept = vi.fn(() => undefined);
-  const engine = new DragEngine(store, {
-    makeSplitId: () => wrapper,
-    naturalSizeOf: (parent, child) =>
-      parent === zone && child === onto ? { w: 125, h: 80 } : undefined,
-  });
+  const engine = new DragEngine(store, { makeSplitId: () => wrapper });
   engine.addDropTarget(zone, {
     bounds: () => bounds,
     getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'y', edge: 'end' }),
@@ -814,7 +856,7 @@ it('uses the wrapper and the projected order when collapse affects a structural 
   expect(accept).toHaveBeenLastCalledWith(
     expect.objectContaining({
       items: [
-        expect.objectContaining({ id: onto, natural: { w: 125, h: 80 } }),
+        expect.objectContaining({ id: wrapper }),
         expect.objectContaining({ id: tray, collapse: { extent: 72 } }),
       ],
     }),

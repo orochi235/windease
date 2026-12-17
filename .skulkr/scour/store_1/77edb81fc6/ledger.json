@@ -2,14 +2,14 @@
  "area": "store_1",
  "commit": "77edb81fc61138432414a376b43f93d82123aabf",
  "files": [
+  "src/store/changes.ts",
   "src/store/container.ts",
   "src/store/core.ts",
   "src/store/events.ts",
   "src/store/fallback.ts",
   "src/store/focus/focus.ts",
   "src/store/focus/succession.ts",
-  "src/store/index.ts",
-  "src/store/lifecycle.ts"
+  "src/store/index.ts"
  ],
  "occasions": [
   {
@@ -385,6 +385,116 @@
    "at": "2026-12-15T15:31:25.066Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.5927602000000001,
+   "minutes": 3.2223,
+   "at": "2026-12-16T00:01:11.401Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.5515888,
+   "minutes": 2.6910166666666666,
+   "at": "2026-12-16T00:03:53.631Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.5304959,
+   "minutes": 2.947216666666667,
+   "at": "2026-12-16T00:06:51.254Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.5032506000000001,
+   "minutes": 2.81295,
+   "at": "2026-12-16T00:09:40.992Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.5546522,
+   "minutes": 2.613783333333333,
+   "at": "2026-12-16T00:12:18.749Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.5802317,
+   "minutes": 3.0527,
+   "at": "2026-12-16T21:00:12.714Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 41,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/41-codex.md",
+   "costUsd": 0.4433207,
+   "minutes": 2.0693166666666665,
+   "at": "2026-12-16T21:02:18.013Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 42,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/42-codex.md",
+   "costUsd": 0.4713213,
+   "minutes": 1.7434666666666667,
+   "at": "2026-12-16T21:04:03.359Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 43,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/43-codex.md",
+   "costUsd": 0.5305797,
+   "minutes": 2.647733333333333,
+   "at": "2026-12-16T21:06:43.250Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 44,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/44-codex.md",
+   "costUsd": 0.5021622,
+   "minutes": 2.3070000000000004,
+   "at": "2026-12-16T21:09:02.385Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -410,6 +520,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D126"
    }
   },
   {
@@ -434,6 +548,10 @@
     "sightings": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D127"
    }
   },
   {
@@ -474,7 +592,11 @@
     7,
     8,
     9
-   ]
+   ],
+   "movedTo": {
+    "area": "store_2",
+    "id": "D128"
+   }
   },
   {
    "id": "D4",
@@ -605,6 +727,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D129"
    }
   },
   {
@@ -4011,16 +4137,18 @@
    "where": "src/store/container.ts:98 (markPopulating)",
    "severity": "medium",
    "scenario": "Queue a microtask to register tab B in a stack, then synchronously create that stack with activeId A and show: 'dropped' and add A before the microtask runs. B registers after the documented synchronous build, but its callback runs before the cleanup scheduled by markPopulating. The store leaves A selected instead of activating the arriving B.",
-   "size": "function",
+   "size": "design",
    "cause": "population lifetime depends on microtask queue order",
    "confidence": "sure",
    "firstOccasion": 30,
    "sightings": [
-    30
+    30,
+    37
    ],
    "sources": {
     "codex": [
-     30
+     30,
+     37
     ]
    }
   },
@@ -4352,12 +4480,16 @@
    "firstOccasion": 33,
    "sightings": [
     33,
-    34
+    34,
+    37,
+    39
    ],
    "sources": {
     "codex": [
      33,
-     34
+     34,
+     37,
+     39
     ]
    },
    "fix": [
@@ -4375,11 +4507,25 @@
    "confidence": "sure",
    "firstOccasion": 33,
    "sightings": [
-    33
+    33,
+    35,
+    36,
+    37,
+    39,
+    40,
+    42,
+    44
    ],
    "sources": {
     "codex": [
-     33
+     33,
+     35,
+     36,
+     37,
+     39,
+     40,
+     42,
+     44
     ]
    }
   },
@@ -4466,6 +4612,560 @@
      34
     ]
    }
+  },
+  {
+   "id": "D166",
+   "claim": "A transaction started by a registration listener can make focus events for the same node arrive in reverse order",
+   "where": "src/store/core.ts:238 (transact)",
+   "severity": "medium",
+   "scenario": "Focus A, then register B with its focus machine already focused. In B's node.registered listener, call store.transact(() => store.focusNode(A)). Registration already blurred A and queued that transition. The nested transaction reports A becoming focused and ends, then registration reports A becoming blurred. An event consumer ends with A blurred while the store has A focused.",
+   "fix": [
+    "src/store/focus/focus.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "transaction suspends an older focus queue before it starts draining",
+   "confidence": "sure",
+   "recurs": "D147",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    36,
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     35,
+     36,
+     37,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D167",
+   "claim": "A blur listener can split a raise triggered by focus across separate undo steps",
+   "where": "src/store/focus/focus.ts:44 (focusNode)",
+   "severity": "medium",
+   "scenario": "A and B share a placed parent with raise set to focus and arrange locked. Focus A, then have A's blur listener unlock arrangement. With B behind A, focus B. The first raise scan skips the locked parent, so A blurs before transaction.begin. The second scan raises B inside the transaction. A history consumer bracketing changes on the transaction events captures a starting snapshot with no focus, so undo of the raise fails to restore A's original focus.",
+   "size": "function",
+   "cause": "potential raise scan excludes parents a blur observer can unlock",
+   "confidence": "sure",
+   "recurs": "D134",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
+  },
+  {
+   "id": "D168",
+   "claim": "If a stack's config is replaced during a move, the arrival can override the active tab the replacement selected",
+   "where": "src/store/container.ts:105 (stageContainerConfig)",
+   "severity": "low",
+   "scenario": "Move a visible pane into a stack whose config has an explicit activeId and show set to dropped. A node.moved listener resets the destination config with updateContainerConfig(stack, null), then writes { show: 'dropped' } to restore the policy with the default first-tab selection. Neither patch advances activeSelectionWrites, so captureArrivalSelection still treats the old selection as untouched and activates the arriving pane over the listener's default selection. Clearing activeId with an explicit undefined field in a merge patch preserves the listener's choice.",
+   "size": "function",
+   "cause": "selection token tracks patch keys and misses activeId cleared by config replacement",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    37,
+    38,
+    39
+   ],
+   "sources": {
+    "codex": [
+     35,
+     37,
+     38,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D169",
+   "claim": "Previous-tab fallback can skip a displayed neighbor when the host filters out a child",
+   "where": "src/store/fallback.ts:37 (stackFallback)",
+   "severity": "medium",
+   "scenario": "Attach a stack ContainerHost with includeChild excluding X. The store order is A, D, X, B, C, activeId is B, and fallback is prev. Hide B. The store sees X as lifecycle-visible and writes activeId X. The host filters X out and displays A as its default, although D is the previous tab in the host's layout.",
+   "fix": [
+    "src/store/move/settle.ts",
+    "src/focus/strategy-visibility.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "design",
+   "cause": "fallback uses lifecycle visibility without the host's child filter",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    39
+   ],
+   "sources": {
+    "codex": [
+     35,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D170",
+   "claim": "An arriving tab that the host excludes can still switch the stack's visible tab",
+   "where": "src/store/container.ts:175 (stageArrival)",
+   "severity": "medium",
+   "scenario": "Attach a stack ContainerHost whose includeChild excludes utility panes. A and B are displayed as tabs, B is selected, and show is set to dropped. Move a visible utility pane into the stack. The store selects the utility pane, but the host omits it and falls back to A. A pane that never appears as a tab has displaced B.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "arrival eligibility checks lifecycle and membership without the host's child filter",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
+  },
+  {
+   "id": "D171",
+   "claim": "Disabling pinning loses a pin-clear notification when the child moves",
+   "where": "src/store/container.ts:414 (setAllowsPinning)",
+   "severity": "medium",
+   "scenario": "Disable pinning on a parent with a pinned child. In the allowsPinningChanged listener, move that child into a second container. Its pin is already gone when moveNode runs, so the move has no pin change to report. The original setter then skips the pin-clear event because the parent changed. A listener tracking that surviving child's pin never learns that the held slot was released.",
+   "size": "function",
+   "cause": "deferred pin reporting checks the original parent",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "D172",
+   "claim": "A raise can publish a desktop's new order before its cascade positions are preserved",
+   "where": "src/store/focus/focus.ts:155 (raiseIn)",
+   "severity": "medium",
+   "scenario": "Use a throttled store with two unpositioned desktop windows and attach a ContainerHost. A node.reordered listener registered before the host calls flushNow() when a window is raised. The parent order has already been staged, but the host's listener has yet to write the old cascade positions. Publication subscribers can lay out the new order at swapped coordinates even though a raise should change depth while preserving position.",
+   "fix": [
+    "src/container-host/strategy-calls.ts",
+    "src/store/core.ts"
+   ],
+   "size": "function",
+   "cause": "reordered observers can flush before dependent placement writes",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    39
+   ],
+   "sources": {
+    "codex": [
+     36,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D173",
+   "claim": "A destroyed pane can take focus back from the successor that replaced it",
+   "where": "src/store/focus/focus.ts:218 (adoptFocus)",
+   "severity": "medium",
+   "scenario": "Focus visible pane A, then destroy it through `A.lifecycle.send('destroy')`, as exercised in `src/store.structural-observers.test.ts`. The store moves focus to B and retains A's destroyed record. A later `store.focusNode(A.id)` or raw `A.focus.send('focus')` blurs B and gives focus to the destroyed record. B should keep focus.",
+   "size": "function",
+   "cause": "focus eligibility only excludes departures while they are in progress",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D174",
+   "claim": "A flow raise writes the wrong rank when every sibling has a negative rank",
+   "where": "src/store/focus/focus.ts:114 (raisedRank)",
+   "severity": "low",
+   "scenario": "Give two children in a flow container ranks -3 and -2, then raise the first. The documented rule writes one above the highest sibling, which is -1. The store writes 1 because the reduction starts at 0 even though both children have explicit ranks. The resulting placement and its change event carry the wrong rank.",
+   "size": "line",
+   "cause": "implicit zero rank is included even when every child has an explicit rank",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D175",
+   "claim": "When two hosts handle the same arrival, both apply it to the same strategy state, so it is applied twice",
+   "where": "src/store/events.ts:189 (reportMovesSettled)",
+   "severity": "medium",
+   "scenario": "Mount two `ContainerHost` instances for the same store container, for example a primary view and a preview. Use a strategy whose `land` returns state with an arrival count increased by `ids.length`. Moving one child into the container invokes both hosts' completion subscriptions. The second host reads the first host's committed state and counts the same child again. The store should apply the arrival once to its shared strategy state.",
+   "fix": [
+    "src/container-host/wire.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "every attached host handles a store-wide arrival as a state writer",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D176",
+   "claim": "Reopening the departing pane during blur can suppress an actual focus handoff event",
+   "where": "src/store/focus/succession.ts:98 (succeedFocus)",
+   "severity": "low",
+   "scenario": "Hide focused pane A. Its blur listener shows A again and explicitly focuses visible pane B. The early restore branch returns because A is shown, the caller declines restoration because B already holds focus, and `focus.successor` is never emitted. If the blur listener focuses B without also reopening A, the same handoff is reported with `to: B`.",
+   "size": "line",
+   "cause": "restoration shortcut ignores the focus already chosen by a blur observer",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D132",
+    "sightings": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "A successor's raise can steal focus from the pane that just reopened",
+   "where": "src/store/focus/succession.ts:116 (succeedFocus)",
+   "severity": "low",
+   "scenario": "In a visible strip with raise set to focus, focus A, then set child order to A, B, C. On the successor's raise transaction.begin, show A again. Hiding A still focuses B and emits focus.successor for a hidden departure, even though A is visible and eligible again. Reopening A in the preceding blur notification already restores its focus and suppresses the handoff.",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "function",
+   "cause": "departure is rechecked after blur but never at the successor's focus commit",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D143",
+    "sightings": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "A successor policy can leave focus on a pane it moves into a hidden container",
+   "where": "src/store/focus/succession.ts:81 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "Hide a group whose child holds focus. The successor policy moves that child into a different, already hidden group and returns the ID of an available visible pane. The early return sees that the focused child left the original group and skips succession, leaving focus in the hidden destination. The corresponding path after a blur callback checks whether the moved pane can actually be shown before restoring it.",
+   "size": "function",
+   "cause": "leaving the original scope is treated as proof of visibility",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D148",
+    "sightings": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D179",
+   "claim": "A flow raise skips the dwell configured for the focused pane",
+   "where": "src/store/focus/focus.ts:138 (raiseIn)",
+   "severity": "medium",
+   "scenario": "Configure a focus dwell, publish two visible panes in a flow parent with `raise: 'focus'`, then focus the lower-ranked pane. The focus transition and rank write mark the same record dirty, and the rank's bypass opens its dwell gate. The publisher can expose the pane's new focus at the next notification instead of waiting for the configured dwell. Focusing the already-top pane takes the normal dwell path.",
+   "size": "line",
+   "cause": "a placement write carries the structural dwell bypass",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
+  },
+  {
+   "id": "D180",
+   "claim": "Raising the top visible flow pane still writes a new rank when a hidden sibling ranks above it",
+   "where": "src/store/focus/focus.ts:105 (raisedRank)",
+   "severity": "medium",
+   "scenario": "In a flow parent with A followed by B and equal ranks, hide B and raise A. A is already the top visible pane, but the store counts B and writes a rank to A, emitting a placement change and changing the order in which the panes paint when B is shown again. The flow renderer ranks only visible panes, and raising the top pane should be a no-op.",
+   "size": "function",
+   "cause": "store and renderer use different sets of paintable children",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40,
+    41,
+    42,
+    43,
+    44
+   ],
+   "sources": {
+    "codex": [
+     40,
+     41,
+     42,
+     43,
+     44
+    ]
+   }
+  },
+  {
+   "id": "D181",
+   "claim": "A host attached during an unregister listener settles a removal it never observed",
+   "where": "src/store/changes.ts:39 (ChangeChannel.settled)",
+   "severity": "medium",
+   "scenario": "A node.unregistered listener replaces the removed pane with a new node under the same ID, then attaches a ContainerHost and registers the replacement pane's placement control. The old unregister event settles against the current watcher set, so the new host receives it and deletes the replacement's control. A later affordance writes to the store instead of calling the newly registered control. A watcher added during delivery should only settle changes it received.",
+   "fix": [
+    "src/store/events.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "design",
+   "cause": "settlement uses a fresh watcher list unrelated to the change notification",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40,
+    41
+   ],
+   "sources": {
+    "codex": [
+     40,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D182",
+   "claim": "An inner raise can lock an outer container before the outer raise edits that container's order",
+   "where": "src/store/focus/focus.ts:43 (focusNode)",
+   "severity": "medium",
+   "scenario": "Put a desktop group with two implicitly positioned windows inside a raising outer parent, with a sibling after the group. Give both containers `raise: 'focus'`. Attach a desktop host with a viewport and register a placement control that locks the outer parent's `arrange` when the desktop asks it to preserve a window's position during a raise. Focusing the first window plans both raises while the outer parent is unlocked. The inner raise invokes the control and the outer raise then reorders the now-locked parent using the cached plan. The outer order should remain unchanged after the lock takes effect.",
+   "size": "function",
+   "cause": "ancestor raise eligibility is checked before earlier raises invoke in-transaction callbacks",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40,
+    43
+   ],
+   "sources": {
+    "codex": [
+     40,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D183",
+   "claim": "A flat activeId that is ignored still ends the initial build window for a nested stack",
+   "where": "src/store/container.ts:110 (writeContainerConfig)",
+   "severity": "medium",
+   "scenario": "In one synchronous build, register a floating wrapper around a stack with `config.inner = { activeId: A, show: 'dropped' }` and register A. Apply a flat config patch containing `activeId: A`, then register B. The nested bag still owns selection, so this flat field has no effect on what the stack reads. The store resolves the patch in isolation, treats the flat field as an explicit selection, and ends the build window. B then takes over the nested activeId during initial registration, where the declared selection of A should survive.",
+   "size": "function",
+   "cause": "a partial patch is interpreted without the effective config's nesting",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40,
+    42,
+    43,
+    44
+   ],
+   "sources": {
+    "codex": [
+     40,
+     42,
+     43,
+     44
+    ]
+   },
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ]
+  },
+  {
+   "id": "D184",
+   "claim": "A second stack can lose its initial build window when the first stack's cleanup runs",
+   "where": "src/store/container.ts:123 (markPopulating)",
+   "severity": "medium",
+   "scenario": "Queue a microtask that first queues B's child registrations and then registers stack B with `show: 'dropped'` and declared `activeId: b1`. Before that microtask runs, register stack A synchronously. A's cleanup is already queued when B registers, so it clears both stack IDs before b1 and b2 register. B selects b2 on arrival even though the child registrations were queued before B registered and should be part of its initial build.",
+   "fix": [
+    "src/store/write.ts"
+   ],
+   "size": "function",
+   "cause": "shared cleanup deadline for all populating containers",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41,
+    42,
+    44
+   ],
+   "sources": {
+    "codex": [
+     41,
+     42,
+     44
+    ]
+   }
+  },
+  {
+   "id": "D185",
+   "claim": "Clearing a stack's config with undefined does not report the change to the active tab",
+   "where": "src/store/container.ts:109 (writeContainerConfig)",
+   "severity": "medium",
+   "scenario": "A move into a stack configured with `{show: 'dropped', activeId: 'a'}` runs a strategy land hook that resets the config with `updateContainerConfig(id, undefined)`, then reinstates only `{show: 'dropped'}`. The explicit reset should supersede the in-flight arrival selection. Instead `effectiveStack` treats the passed undefined as a request to read the old config for both the patch and the next value. The reset leaves the selection token unchanged, so arrival writes its own active ID over the host's reset to default selection.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "default config argument conflates undefined replacement with omitted argument",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D186",
+   "claim": "A policy can queue a close request that changes the store after the policy guard has ended",
+   "where": "src/store/events.ts:236 (StoreEmitter emit-around)",
+   "severity": "medium",
+   "scenario": "A successor policy handling a hide calls the public `requestClose(store, otherPane)` for a visible unlocked pane, then returns undefined. With a normal close listener that unregisters the requested pane, the emitter queues the request without checking the active policy. The listener runs after commit, outside the policy guard, and removes the other pane. The policy's attempt to cause a store change should be refused before the request enters the queue.",
+   "fix": [
+    "src/close.ts"
+   ],
+   "size": "function",
+   "cause": "event requests bypass the policy-mutation guard",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41,
+    42
+   ],
+   "sources": {
+    "codex": [
+     41,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D187",
+   "claim": "Nested departures can pick a successor pane that is already being removed, which leaves focus empty",
+   "where": "src/store/focus/succession.ts:71 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "A visible flow parent has children B, A, C in that order. A is a container with children D and E, and D is focused. Unregistering A hands focus to C or B. In the attached strategy's depart hook for D, unregister that newly focused sibling, and have the successor policy return E for that nested removal. E is still visible and outside the nested removal's scope, so the policy answer passes validation. The focus handoff refuses E because A is already in the departure stack, and succession leaves focus empty despite the surviving sibling being eligible.",
+   "fix": [
+    "src/focus/successor.ts"
+   ],
+   "size": "function",
+   "cause": "successor validation and selection omit disjoint pending departures",
+   "confidence": "likely",
+   "recurs": "D89",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D188",
+   "claim": "A host attached while an event is being delivered receives stale cleanup for the old child",
+   "where": "src/store/events.ts:267 (StoreEmitter.deliver)",
+   "severity": "medium",
+   "scenario": "In a node.unregistered listener for a pane, register a replacement pane with the same ID under the surviving parent, attach a ContainerHost to the parent, and call setNaturalSize for the replacement. The new host never received the old change, but the emitter calls settled on the current watcher set after the listener returns. The cleanup in src/container-host/wire.ts drops the replacement's measurement.",
+   "fix": [
+    "src/store/changes.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "design",
+   "cause": "settlement dispatched to watchers added after the change",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D189",
+   "claim": "A forced desktop raise can move windows instead of keeping their positions",
+   "where": "src/store/focus/focus.ts:123 (raise)",
+   "severity": "medium",
+   "scenario": "Put two windows with implicit cascade positions in a hosted desktop and set arrange on the desktop's lock. Call store.raise on the back window with force: true. The force bypasses the initial guard and the order changes, but the raise participant's placement writes still hit the arrange guard in src/container-host/placement.ts. The windows now occupy each other's cascade slots instead of keeping their positions while the back window comes forward. The same raise inside withLocksSuspended preserves the positions.",
+   "fix": [
+    "src/store/participants.ts",
+    "src/container-host/wire.ts",
+    "src/container-host/strategy-calls.ts",
+    "src/container-host/placement.ts"
+   ],
+   "size": "design",
+   "cause": "per-call lock override dropped at the raise participant boundary",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -4511,7 +5211,7 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "244e6486503afa778932592b1f429cc1f29ff3e7",
+ "reviewAt": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
  "fixMoves": [
   {
    "run": 36,
@@ -4609,6 +5309,20 @@
    "after": 34,
    "from": "a4c4a9fd7413c0af52a55ce2beacb1ce6f4767c3",
    "to": "244e6486503afa778932592b1f429cc1f29ff3e7",
+   "changed": true
+  },
+  {
+   "run": 226,
+   "after": 34,
+   "from": "244e6486503afa778932592b1f429cc1f29ff3e7",
+   "to": "8096dec61f7e1316264178631e6e77633868930a",
+   "changed": true
+  },
+  {
+   "run": 257,
+   "after": 39,
+   "from": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+   "to": "6e11f3e6a315b3782a3ed421056c2f1db7a1ce35",
    "changed": true
   }
  ],
@@ -4765,6 +5479,15 @@
    "from": "a4c4a9fd7413c0af52a55ce2beacb1ce6f4767c3",
    "to": "a4c4a9fd7413c0af52a55ce2beacb1ce6f4767c3",
    "changed": false
+  },
+  {
+   "id": "D161",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 39,
+   "from": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+   "to": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+   "changed": false
   }
  ],
  "drifts": [
@@ -4773,6 +5496,20 @@
    "from": "12dcb871df6e72b6de94be8d0bcb30c0c67853e4",
    "to": "6a2bd71ec0a3c7c7334b34f61d2044f69e16c15e",
    "kept": 0.974
+  },
+  {
+   "after": 34,
+   "from": "8096dec61f7e1316264178631e6e77633868930a",
+   "to": "7220fe723cb7dd970739ec597e79d694d3bc2454",
+   "kept": 0.986,
+   "lost": 2
+  },
+  {
+   "after": 39,
+   "from": "6e11f3e6a315b3782a3ed421056c2f1db7a1ce35",
+   "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+   "kept": 0.809,
+   "gained": 2
   }
  ]
 }
