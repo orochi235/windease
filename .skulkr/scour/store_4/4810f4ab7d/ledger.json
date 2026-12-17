@@ -2,9 +2,10 @@
  "area": "store_4",
  "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
  "files": [
-  "src/store/store.ts",
+  "src/store/transaction.ts",
   "src/store/turn.ts",
-  "src/store/wrap.ts"
+  "src/store/wrap.ts",
+  "src/store/write.ts"
  ],
  "occasions": [
   {
@@ -61,6 +62,61 @@
    "at": "2026-12-15T23:26:16.226Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.5876348,
+   "minutes": 3.2164166666666665,
+   "at": "2026-12-16T14:50:23.046Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.42807110000000004,
+   "minutes": 1.804,
+   "at": "2026-12-16T14:52:11.750Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.513404,
+   "minutes": 2.745333333333333,
+   "at": "2026-12-16T14:54:56.907Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5793052000000001,
+   "minutes": 3.147883333333333,
+   "at": "2026-12-16T14:58:06.244Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5537365,
+   "minutes": 2.9260333333333333,
+   "at": "2026-12-16T15:01:02.400Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -361,6 +417,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D121"
    }
   },
   {
@@ -431,6 +491,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D122"
    }
   },
   {
@@ -588,6 +652,10 @@
       4
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D123"
    }
   },
   {
@@ -615,6 +683,10 @@
       2
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D124"
    }
   },
   {
@@ -712,6 +784,10 @@
       2
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D125"
    }
   },
   {
@@ -798,6 +874,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D126"
    }
   },
   {
@@ -841,6 +921,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D127"
    }
   },
   {
@@ -967,6 +1051,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D128"
    }
   },
   {
@@ -988,6 +1076,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D129"
    }
   },
   {
@@ -1101,6 +1193,10 @@
     "sightings": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D130"
    }
   },
   {
@@ -1172,6 +1268,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D131"
    }
   },
   {
@@ -1416,6 +1516,10 @@
     "sightings": [
      7
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D132"
    }
   },
   {
@@ -1444,6 +1548,10 @@
      8,
      9
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D133"
    }
   },
   {
@@ -1604,6 +1712,10 @@
     "sightings": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D134"
    }
   },
   {
@@ -1627,6 +1739,10 @@
     "sightings": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D135"
    }
   },
   {
@@ -1651,6 +1767,10 @@
      12,
      13
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D136"
    }
   },
   {
@@ -1982,6 +2102,10 @@
     "sightings": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D137"
    }
   },
   {
@@ -2500,6 +2624,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D138"
    }
   },
   {
@@ -2521,6 +2649,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D139"
    }
   },
   {
@@ -2565,6 +2697,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D140"
    }
   },
   {
@@ -2638,6 +2774,271 @@
    "movedTo": {
     "area": "store_2",
     "id": "D130"
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "A stack can lose its initial registration window when another container's microtask clears the populating state first",
+   "where": "src/store/write.ts:295 (clearPopulating)",
+   "severity": "medium",
+   "scenario": "Register container A, queue a microtask that registers the second tab of stack B, then synchronously register B with `show: 'dropped'` and its first visible tab. A's already-queued clear erases B's window before the second tab registers and makes that tab active. The second tab was queued before B was registered, so it belongs to B's initial build. The same early clear can come from a container registration that rolled back.",
+   "fix": [
+    "src/store/container.ts"
+   ],
+   "size": "design",
+   "cause": "shared clear microtask has no registration identity",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "When a reentrant tick is rolled back, the rest of the committed frame is skipped",
+   "where": "src/store/turn.ts:51 (tick)",
+   "severity": "medium",
+   "scenario": "After `tick(0)` establishes the clocks for two 100 ms turns, let A's `turn.frame` listener run `store.transact(() => { store.tick(75); throw new Error('cancel'); })` and catch it. During `tick(50)`, the nested rollback restores the angles and baselines but leaves the generation increment. The outer tick then skips B, leaving B at its initial angle instead of its 50 ms sample.",
+   "fix": [
+    "src/store/write.ts",
+    "src/store/core.ts"
+   ],
+   "size": "function",
+   "cause": "reentrant generation is written outside the journal",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "The event-loop cutoff in abandon can deliver a transaction end event without its matching begin",
+   "where": "src/store/transaction.ts:281 (abandon)",
+   "severity": "low",
+   "scenario": "A `transaction.end` listener starts another transaction every time it runs. Eventually the next `transaction.begin` exceeds the response limit and is discarded. Since commit already set `session.pair`, the cutoff still emits an end for that undelivered begin. A history listener receives an extra end and can close a bracket it never opened.",
+   "fix": [
+    "src/store/transaction.ts"
+   ],
+   "size": "function",
+   "cause": "queued and delivered begins share the same pair state",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "Subscribers notified by deferred publication run with the writer's locks still suspended",
+   "where": "src/store/transaction.ts:247 (holdDelivery)",
+   "severity": "medium",
+   "scenario": "Lock pane B against hiding, then run a transaction inside `withLocksSuspended` that changes pane A and requests `flushNow`. A store subscriber responding to that flush can successfully hide B without `force`, because the suspended lock count is restored before the subscriber runs. An event listener responding to the same commit runs with lock guards in force.",
+   "fix": [
+    "src/store/transaction.ts"
+   ],
+   "size": "function",
+   "cause": "lock suspension is restored before deferred subscriber delivery",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "Rolling back a cancelled turn changes the delivery order of the next frame",
+   "where": "src/store/write.ts:231 (writeTurn)",
+   "severity": "medium",
+   "scenario": "Start turns on A and then B. A's frame listener retargets B. In a transaction, use setHints(A, { turn: 0 }) to cancel A, then throw and catch the rollback. Restoring the deleted turn via Map.set appends A after B. The next tick now advances and reports B's old turn before A can retarget it, whereas without the failed operation A's listener retargets B before B is sampled.",
+   "size": "design",
+   "cause": "undo restores turn values but loses insertion order",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "Stacking onto a floating pane treats it as a tab of the parent's inner stack",
+   "where": "src/store/wrap.ts:160 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Attach a host with floatingStrategy(stackStrategy), give it a floating target pane, and call stackNodes with an ordinary source from another parent. The existing-stack branch moves the source into the parent's tiled stack and leaves the target floating separately. The target belongs to the floating layer, so the call should create a stack in its floating slot containing both panes.",
+   "fix": [
+    "src/dnd/DragEngine/tree.ts",
+    "src/dnd/structuralDrop.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "existing-stack detection checks strategy identity without checking target inclusion",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "Policies can request a publication reset even though the mutation guard should block it",
+   "where": "src/store/transaction.ts:386 (resetPublished)",
+   "severity": "low",
+   "scenario": "With a throttled store holding a pending update, an easing callback calls store.resetPublished() before returning progress. The reset drains the update and can call observers during the policy, and askPolicy accepts the progress as though no mutation was attempted. A reset request from a policy should be refused just like flushNow and cause default easing to be used.",
+   "size": "line",
+   "cause": "reset lacks the policy mutation guard",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "When a new stack is created, the wrap applies its drop-time tab selection after a strategy hook has already chosen a tab, and overwrites that choice",
+   "where": "src/store/wrap.ts:219 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Stack visible A onto visible B with show: 'dropped', taking A from a container with a depart hook. When A leaves, that hook calls setActiveChild on the new stack to show B, which has already joined it. The wrap then unconditionally auto-selects A. The existing-stack move path preserves the same hook's explicit choice through captureArrivalSelection.",
+   "size": "function",
+   "cause": "the new-stack arrival lost its explicit-selection guard",
+   "confidence": "sure",
+   "recurs": "D64",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Wrap acceptance walks the auto-pruning chain on every pointer move, so the canAccept hot path is no longer O(items)",
+   "where": "src/store/wrap.ts:517 (wrapKeepsTarget), src/store/wrap.ts:494 (stackKeepsDestination)",
+   "severity": "low",
+   "scenario": "Drag one pane out of a chain of nested single-child auto-pruning groups while hovering a wrap target. The pointermove intent check calls wrapKeepsTarget and walks each ancestor until the chain ends. The existing-stack check does the same up to a candidate stack. Acceptance work for one item grows with tree depth, even when the attempted source and target have not changed.",
+   "fix": [
+    "src/dnd/DragEngine/accept/intent.ts"
+   ],
+   "size": "design",
+   "cause": "pointermove acceptance repeats structural departure analysis",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "A turn frame's pending event is reported after the pending event for a write a listener made later, so pending events arrive out of order",
+   "where": "src/store/transaction.ts:345 (reportWrite)",
+   "severity": "low",
+   "scenario": "On a throttled store with clean A and B, listen for A's turn.frame and update B's title in that listener. A's frame stages its pending episode first, but reportWrite drains the frame's entire delivery session before announcing the episode. Observers receive turn.frame for A, B's metadata and pending events, and only then throttle.pending for A. Commit delivery normally queues the initiating change's pending event before the listener's response.",
+   "size": "function",
+   "cause": "the frame and its pending notification use separate delivery sessions",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "An aborted removal can restore a node whose focused machine is no longer tracked",
+   "where": "src/store/write.ts:251 (writeSubscription)",
+   "severity": "medium",
+   "scenario": "With A blurred and B focused, keep A's focus machine, then unregister A inside transact, send focus to the retained machine, and throw. Unregister detached the machine owner, so the send bypasses the journal and can call subscribers synchronously. Rollback restores A's node and reattaches its machine, but A and B are now both focused while focusedId still names B. The abort should restore A blurred and deliver no intermediate subscription callback.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/store/transaction.ts"
+   ],
+   "size": "design",
+   "cause": "removing a subscription releases machine ownership before commit",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
    }
   }
  ],
@@ -2915,6 +3316,26 @@
    "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "to": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
    "changed": false
+  }
+ ],
+ "reviewAt": "6a6b52cd5e73af58791d7e1abad2554465c1f3ad",
+ "fixMoves": [
+  {
+   "run": 255,
+   "after": 5,
+   "from": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "to": "601b1605acb613edee4a2db2072e19c1afe22953",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 5,
+   "from": "601b1605acb613edee4a2db2072e19c1afe22953",
+   "to": "6a6b52cd5e73af58791d7e1abad2554465c1f3ad",
+   "kept": 0.527,
+   "gained": 2,
+   "lost": 1
   }
  ]
 }
