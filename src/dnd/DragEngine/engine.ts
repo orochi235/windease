@@ -52,6 +52,7 @@ export class DragEngine {
   private readonly world: DropWorld;
   private readonly makers: GroupMakers;
   private readonly trials: DropTrials;
+  private verdictVersion = -1;
   private readonly verdicts = new AcceptVerdicts(
     () => coreOf(this.store).transaction !== null,
     (id) => {
@@ -61,7 +62,7 @@ export class DragEngine {
   );
   private autoScrolling = false;
   private lastSample: Point | null = null;
-  private scrollTargetId: NodeId | undefined;
+  private scrollTarget: { id: NodeId; scroll: NonNullable<DropTarget['scroll']> } | undefined;
   private emission = 0;
   private refreshGeometry = false;
   private readTearSize: (() => Size | undefined) | undefined;
@@ -149,6 +150,7 @@ export class DragEngine {
   /** @internal The accepted hover's trial outcome, for the destination's hosts. */
   get previewOutcome(): PreviewOutcome | undefined {
     const { active, world, collapseCandidate, verdicts } = this;
+    this.checkVerdictVersion();
     return active ? hoverOutcome(world, active, collapseCandidate, verdicts) : undefined;
   }
 
@@ -341,8 +343,12 @@ export class DragEngine {
     };
     this.inFlight = {
       ids: [sourceId],
-      accepts: (targetId) =>
-        this.verdicts.answer(targetId, this.gesture === gesture, () => acceptsDuringDrag(targetId)),
+      accepts: (targetId) => {
+        this.checkVerdictVersion();
+        return this.verdicts.answer(targetId, this.gesture === gesture, () =>
+          acceptsDuringDrag(targetId),
+        );
+      },
     };
     const acceptsDuringDrag = (targetId: NodeId): boolean => {
       const current = this.gesture === gesture;
@@ -384,6 +390,7 @@ export class DragEngine {
    *  in one render is back before it runs. Clears the cached trials: a
    *  registration change alters the policies they asked. */
   private resample(): void {
+    this.verdicts.invalidate();
     this.trials.clear();
     if (this.active && this.lastSample) this.samples.pushUnlessQueued(this.lastSample);
   }
@@ -453,13 +460,11 @@ export class DragEngine {
   /** Take one scroll step and report whether fresh geometry is needed. */
   private autoScroll(hit: NodeId | undefined, point: Point, current: () => boolean): boolean {
     if (this.autoScrolling) return false;
-    const previous = this.scrollTargetId;
-    const previousScroll =
-      previous === undefined ? undefined : this.dropTargets.get(previous)?.scroll;
-    const first = hit ?? previous;
-    let continued: NodeId | undefined;
+    const previous = this.scrollTarget;
+    const first = hit ?? previous?.id;
+    let continued: NonNullable<DropTarget['scroll']> | undefined;
     try {
-      this.scrollTargetId = undefined;
+      this.scrollTarget = undefined;
       if (first === undefined || !dropBranchVisible(this.store, first)) return false;
       for (
         let id: NodeId | undefined = first;
@@ -472,16 +477,17 @@ export class DragEngine {
         const target = registered?.present?.() === false || this.shut(id) ? undefined : registered;
         const step = scrollStepFor(target, point, hit === undefined);
         if (!current()) return false;
-        if (this.scrollTargetId === undefined && (step || target?.scroll?.bounds()) && current()) {
-          this.scrollTargetId = id;
+        const scroll = step?.scroll ?? target?.scroll;
+        if (this.scrollTarget === undefined && scroll && (step || scroll.bounds()) && current()) {
+          this.scrollTarget = { id, scroll };
         }
         if (!step || !current()) continue;
         this.autoScrolling = true;
         try {
           if (step.scroll.by(step.dx, step.dy) === false) continue;
           if (current()) {
-            continued = id;
-            this.scrollTargetId = id;
+            continued = step.scroll;
+            this.scrollTarget = { id, scroll: step.scroll };
           }
           return true;
         } finally {
@@ -490,11 +496,19 @@ export class DragEngine {
       }
       return false;
     } finally {
-      if (previous !== continued) previousScroll?.reset?.();
+      if (previous && previous.scroll !== continued) previous.scroll.reset?.();
     }
   }
 
+  private checkVerdictVersion(): void {
+    const { transaction, version } = coreOf(this.store);
+    if (transaction || version === this.verdictVersion) return;
+    this.verdictVersion = version;
+    this.verdicts.invalidate();
+  }
+
   private checkAccept(drop: DropCandidate): boolean {
+    this.checkVerdictVersion();
     return this.verdicts.settle(() => checkAccept(this.world, this.active?.draggingId, drop));
   }
 
@@ -516,6 +530,8 @@ export class DragEngine {
     // intents can change between the last move and the release.
     const latest = point ?? this.samples.queued() ?? this.lastSample;
     this.samples.clear();
+    this.trials.clear();
+    this.verdicts.clear();
     const release = latest && { ...latest };
     try {
       if (release) this.sample(release, false);
@@ -595,7 +611,12 @@ export class DragEngine {
       );
       return sameCandidate(current, release) && sameRelease();
     };
-    commitDrop(this.world, this.makers, source, hover, live);
+    const stillUnderPointer = () =>
+      !cursor ||
+      (hitTargetAt(this.world, cursor.x, cursor.y, (id, bounds) => this.shut(id, bounds))?.id ===
+        hover.targetId &&
+        sameRelease());
+    commitDrop(this.world, this.makers, source, hover, live, stillUnderPointer);
   }
 
   cancel(reason: DragCancelReason = 'outside'): void {
@@ -620,9 +641,14 @@ export class DragEngine {
     this.collapseCandidate = undefined;
     this.inFlight = null;
     this.gesture = null;
-    this.scrollTargetId = undefined;
+    const scroller = this.scrollTarget?.scroll;
+    this.scrollTarget = undefined;
     this.readTearSize = undefined;
-    this.emit();
+    try {
+      scroller?.reset?.();
+    } finally {
+      this.emit();
+    }
   }
 
   private emit(): void {

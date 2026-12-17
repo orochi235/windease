@@ -1,43 +1,83 @@
+import type { Size } from '../../../layout-types.js';
+import type { NodeId } from '../../../node.js';
 import { coreOf } from '../../../store/core.js';
 import type { Store } from '../../../store/index.js';
 import type { TrialOutcome } from '../../../store/trial.js';
 import type { DropPlan } from '../commit/plan.js';
+import type { DragEngineOptions } from '../types.js';
+
+interface NaturalRead {
+  readonly parent: NodeId;
+  readonly child: NodeId;
+  readonly size: Size | undefined;
+}
 
 /** A trial of one plan and what the policies answered about it. */
 export interface DropTrial {
   readonly outcome: TrialOutcome<boolean>;
   readonly plan: DropPlan;
+  readonly naturalReads: readonly NaturalRead[];
 }
 
-/** The trials of one drag, reused while the plan and the store's version hold. */
+type KeyPart = string | number | boolean | object | undefined;
+const MAX_TRIALS = 32;
+
+/** The trials of one drag, reused while the plan, store and measured inputs hold. */
 export class DropTrials {
   #version = -1;
   readonly #byKey = new Map<string, DropTrial>();
+  readonly #identities = new WeakMap<object, number>();
+  #nextIdentity = 0;
 
   constructor(private readonly store: Store) {}
 
   /**
    * The cached trial of `plan`, or `run`'s, kept unless the plan is a tear.
-   * `scope` names what else the verdict reads that the plan does not carry,
-   * such as the hovered container. A trial `keep` refuses is returned, not cached.
+   * `scope` names inputs the plan does not carry, such as the hovered registration.
    */
   reuseOrRun(
     plan: DropPlan,
-    scope: string,
-    run: () => TrialOutcome<boolean>,
-    keep: () => boolean = () => true,
+    scope: string | readonly KeyPart[],
+    run: (readNatural: DragEngineOptions['naturalSizeOf']) => TrialOutcome<boolean>,
+    {
+      naturalSizeOf,
+      keep = () => true,
+    }: { naturalSizeOf?: DragEngineOptions['naturalSizeOf']; keep?: () => boolean } = {},
   ): DropTrial {
     const version = coreOf(this.store).version;
     if (version !== this.#version) {
       this.#byKey.clear();
       this.#version = version;
     }
-    if (plan.kind === 'tear') return { outcome: run(), plan };
-    const key = `${scope}|${keyOf(plan)}`;
-    let trial = this.#byKey.get(key);
-    if (!trial) {
-      trial = { outcome: run(), plan };
-      if (keep()) this.#byKey.set(key, trial);
+    if (plan.kind === 'tear') return { outcome: run(naturalSizeOf), plan, naturalReads: [] };
+    const scene = typeof scope === 'string' ? [scope] : scope;
+    const key = JSON.stringify([scene.map(this.#keyPart), planParts(plan).map(this.#keyPart)]);
+    const cached = this.#byKey.get(key);
+    if (cached) {
+      this.#byKey.delete(key);
+      if (
+        cached.naturalReads.every(({ parent, child, size }) => {
+          const current = naturalSizeOf?.(parent, child);
+          return current?.w === size?.w && current?.h === size?.h;
+        })
+      ) {
+        this.#byKey.set(key, cached);
+        return cached;
+      }
+    }
+    const naturalReads: NaturalRead[] = [];
+    const outcome = run(
+      naturalSizeOf &&
+        ((parent, child) => {
+          const size = naturalSizeOf(parent, child);
+          naturalReads.push({ parent, child, size: size && { ...size } });
+          return size;
+        }),
+    );
+    const trial = { outcome, plan, naturalReads };
+    if (keep()) {
+      this.#byKey.set(key, trial);
+      if (this.#byKey.size > MAX_TRIALS) this.#byKey.delete(this.#byKey.keys().next().value!);
     }
     return trial;
   }
@@ -46,8 +86,41 @@ export class DropTrials {
     this.#byKey.clear();
     this.#version = -1;
   }
+
+  // Configuration and strategy objects are opaque. Their owning registrations
+  // invalidate the cache when configuration is replaced.
+  #keyPart = (part: KeyPart): string | number | boolean | readonly [number] | undefined => {
+    if (typeof part !== 'object') return part;
+    let id = this.#identities.get(part);
+    if (id === undefined) {
+      id = this.#nextIdentity++;
+      this.#identities.set(part, id);
+    }
+    return [id];
+  };
 }
 
-function keyOf(plan: DropPlan): string {
-  return JSON.stringify(plan, (_key, value) => (value instanceof Map ? [...value] : value));
+function planParts(plan: Exclude<DropPlan, { kind: 'tear' }>): KeyPart[] {
+  const common = [plan.kind, plan.draggingId];
+  switch (plan.kind) {
+    case 'insert':
+      return [...common, plan.targetId, plan.index, plan.clearCell, plan.dock];
+    case 'cell': {
+      const { col, row, priority, before } = plan.cell;
+      return [...common, plan.targetId, col, row, priority, before];
+    }
+    case 'stack':
+      return [...common, plan.parentId, plan.ontoId, plan.wrapperId, plan.config];
+    case 'split':
+      return [
+        ...common,
+        plan.parentId,
+        plan.ontoId,
+        plan.axis,
+        plan.edge,
+        plan.wrapperId,
+        plan.sourceWrapperId,
+        plan.config,
+      ];
+  }
 }

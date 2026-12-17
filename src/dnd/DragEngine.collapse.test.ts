@@ -140,3 +140,32 @@ it('offers the active collapse drag when a neighboring tray affects capacity', (
   expect(seen).toBe(80);
   expect(engine.state()?.hover).toMatchObject({ targetId: ROOT, accepted: false });
 });
+
+it.each(['store', 'registration'] as const)(
+  'refreshes a kept collapse verdict after a %s change',
+  (kind) => {
+    const { engine, store } = scene(collapse({ dragTo: 80 }));
+    let seen: number | undefined;
+    engine.addDropTarget(ROOT, {
+      depth: () => 2,
+      bounds: () => MAIN_RECT,
+      acceptPolicy: ({ items }) => {
+        seen = items.find(({ id }) => id === SIDE)?.collapse?.extent;
+        return seen === 0;
+      },
+    });
+    const side = engine.addDropTarget(SIDE, { bounds: () => SHUT_RECT });
+    engine.tryBegin(DOC);
+    expect(engine.collapseDrag()?.accepts(SIDE)).toBe(true);
+    engine.updateHoverByPoint(200, 100);
+    expect(seen).toBe(80);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+
+    if (kind === 'store') store.updateContainerConfig(SIDE, { accepts: false });
+    else side.update({ bounds: () => SHUT_RECT, acceptPolicy: () => false });
+    engine.updateHoverByPoint(201, 100);
+
+    expect(seen).toBe(0);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+  },
+);

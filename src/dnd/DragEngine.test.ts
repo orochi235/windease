@@ -839,6 +839,23 @@ describe('DragEngine — auto-scroll', () => {
     return { target, by };
   }
 
+  it.each(['cancel', 'drop'] as const)('resets a headless scroller on %s', (end) => {
+    const store = buildStore();
+    const engine = new DragEngine(store);
+    const reset = vi.fn();
+    engine.addDropTarget(asNodeId('z2'), {
+      bounds: () => SQUARE,
+      scroll: { bounds: () => SQUARE, by: () => true, reset },
+    });
+    engine.tryBegin(asNodeId('p'));
+    engine.updateHoverByPoint(SQUARE.x + SQUARE.w - 1, SQUARE.y + SQUARE.h / 2);
+    expect(reset).not.toHaveBeenCalled();
+
+    engine[end]();
+
+    expect(reset).toHaveBeenCalledOnce();
+  });
+
   it('scrolls the box when the cursor nears its edge', () => {
     const s = buildStore();
     const e = new DragEngine(s);

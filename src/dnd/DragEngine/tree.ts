@@ -35,16 +35,24 @@ export function isWithin(world: Pick<DropWorld, 'store'>, id: NodeId, ancestor: 
   return false;
 }
 
-export function dropStackSelection(
+/** A mounted layout host owns the strategy for this container's ID. */
+export function dropStrategyAt(
   { store, getStrategy }: Pick<DropWorld, 'store' | 'getStrategy'>,
-  stack: Node,
-) {
+  node: Node | undefined,
+): LayoutStrategy<unknown, string, unknown> | undefined {
+  const id = node?.container?.strategyId;
+  if (id === undefined || !node || node.hints?.render === 'flow') return undefined;
+  const host = focusHost(store, node.id);
+  return host ? host.registry.get(id) : getStrategy?.(id);
+}
+
+export function dropStackSelection(world: Pick<DropWorld, 'store' | 'getStrategy'>, stack: Node) {
   const { container } = stack;
   if (!container) return undefined;
-  const { strategyId, config } = container;
-  const strategy =
-    focusHost(store, stack.id)?.registry.get(strategyId) ?? getStrategy?.(strategyId);
-  return effectiveStack(store, stack, config, strategy);
+  const strategy = dropStrategyAt(world, stack);
+  if (!strategy && (stack.hints?.render === 'flow' || focusHost(world.store, stack.id)))
+    return undefined;
+  return effectiveStack(world.store, stack, container.config, strategy);
 }
 
 /**
@@ -57,15 +65,15 @@ export function tearStrategyFor(
   draggingId: NodeId | undefined,
   targetId: NodeId,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
-  const { store, getStrategy } = world;
-  if (draggingId === undefined || !getStrategy) return undefined;
+  const { store } = world;
+  if (draggingId === undefined) return undefined;
   const stackId = store.getNodeTruth(draggingId)?.membership?.parentId;
   if (stackId === undefined || stackId === targetId) return undefined;
   const stack = store.getNodeTruth(stackId);
   if (!stack || dropStackSelection(world, stack)?.options.tear !== 'float') return undefined;
-  if (floatAncestor(store, getStrategy, stackId) !== targetId) return undefined;
-  const strategyId = store.getNodeTruth(targetId)?.container?.strategyId;
-  return strategyId === undefined ? undefined : getStrategy(strategyId);
+  if (floatAncestor(store, (_id, node) => dropStrategyAt(world, node), stackId) !== targetId)
+    return undefined;
+  return dropStrategyAt(world, store.getNodeTruth(targetId));
 }
 
 /** The strategy of the source's floating parent, when this drop docks it
@@ -111,15 +119,15 @@ export function sourceFloatStrategy(
   draggingId: NodeId,
   targetId?: NodeId,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
-  const { store, getStrategy } = world;
+  const { store } = world;
   const child = store.getNodeTruth(draggingId);
   const parentId = child?.membership?.parentId;
   if (!child || parentId === undefined || parentId === targetId) return undefined;
-  const parent = store.getNodeTruth(parentId)?.container;
-  const strategy = parent ? getStrategy?.(parent.strategyId) : undefined;
+  const parent = store.getNodeTruth(parentId);
+  const strategy = dropStrategyAt(world, parent);
   const float = strategy?.float;
-  if (!parent || !float) return undefined;
-  const options = (parent.config ?? {}) as Record<string, unknown>;
+  if (!parent?.container || !float) return undefined;
+  const options = (parent.container.config ?? {}) as Record<string, unknown>;
   return float.floats?.(nodeToLayoutItem(child), options) === false ? undefined : strategy;
 }
 

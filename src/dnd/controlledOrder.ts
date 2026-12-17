@@ -1,8 +1,8 @@
 import { projectDeparture } from '../drop-departure.js';
 import type { LayoutCell } from '../layout-types.js';
 import type { NodeId } from '../node.js';
-import { placeRespectingPins, preservePinsAfterRemoval } from '../pinning.js';
 import type { Store } from '../store/index.js';
+import type { TruthReader } from '../store/trial.js';
 import { trace } from '../trace.js';
 
 /** What changed about a controlled parent's order, alongside the new list. */
@@ -52,21 +52,6 @@ export function controlsDeparture(
   );
 }
 
-/** Settle departure against a tentative order, using the source’s new pin. */
-export function settleInsertOrder(
-  ordered: NodeId[],
-  sourceId: NodeId,
-  removed: ReadonlySet<NodeId>,
-  pinnedIndexOf: (id: NodeId) => number | null,
-): NodeId[] {
-  const retained = ordered.filter((id) => id === sourceId || !removed.has(id));
-  if (retained.length === ordered.length) return ordered;
-  const arrivalPin = pinnedIndexOf(sourceId) === null ? null : ordered.indexOf(sourceId);
-  return preservePinsAfterRemoval(retained, (id) =>
-    id === sourceId ? arrivalPin : pinnedIndexOf(id),
-  );
-}
-
 /**
  * Hand a controlled parent the order this drop would have produced, and
  * report whether the store write was suppressed.
@@ -82,7 +67,7 @@ export function commitControlled(
   orderControlFor: (parentId: NodeId) => ChildOrderCommit | undefined,
   movedId: NodeId,
   toParentId: NodeId,
-  insertIndex: number | undefined,
+  reader: TruthReader,
   cell?: LayoutCell,
 ): boolean {
   const membership = store.getNodeTruth(movedId)?.membership;
@@ -92,61 +77,22 @@ export function commitControlled(
   const fromCommit = fromParentId === toParentId ? undefined : orderControlFor(fromParentId);
   if (!toCommit && !fromCommit) return false;
 
+  const destinationOrder = [...(reader.getNode(toParentId)?.container?.childOrder ?? [])];
+  const sourceOrder = [...(reader.getNode(fromParentId)?.container?.childOrder ?? [])];
+  const clearsCell =
+    membership.placement.cell !== undefined &&
+    reader.getNode(movedId)?.membership?.placement.cell === undefined;
   const change: ChildOrderChange = {
     movedId,
     fromParentId,
     toParentId,
-    ...(cell !== undefined
-      ? { cell: { ...cell } }
-      : membership?.placement.cell !== undefined
-        ? { clearsCell: true }
-        : {}),
+    ...(fromParentId !== toParentId ? { toOrder: [...destinationOrder] } : {}),
+    ...(cell !== undefined ? { cell: { ...cell } } : clearsCell ? { clearsCell: true } : {}),
   };
-  const pinnedIndexOf = (id: NodeId) => store.getPinnedIndex(id);
-  const departure =
-    fromParentId === toParentId ? undefined : projectDeparture(store, movedId, toParentId);
-  const replacement = departure?.replacement;
-  const dissolves = replacement?.group.id === fromParentId || departure?.removed.has(fromParentId);
-  const sourceOrder = fromCommit
-    ? dissolves
-      ? []
-      : preservePinsAfterRemoval(
-          (store.getNodeTruth(fromParentId)?.container?.childOrder ?? []).filter(
-            (id) => id !== movedId,
-          ),
-          pinnedIndexOf,
-        )
-    : undefined;
-
-  let destinationOrder: NodeId[] | undefined;
-  if (toCommit || fromParentId !== toParentId) {
-    const current = store.getNodeTruth(toParentId)?.container?.childOrder ?? [];
-    const without = current.filter((cid) => cid !== movedId);
-    const at = Math.max(0, Math.min(insertIndex ?? without.length, without.length));
-    const spliced = [...without];
-    spliced.splice(at, 0, movedId);
-    // Same helper the store uses, so a controlled parent and an uncontrolled
-    // one resolve a pinned prefix identically.
-    const ordered = placeRespectingPins(spliced, movedId, at, pinnedIndexOf);
-    const settled = departure
-      ? settleInsertOrder(ordered, movedId, departure.removed, (id) =>
-          id === movedId && store.getNodeTruth(toParentId)?.container?.allowsPinning === false
-            ? null
-            : pinnedIndexOf(id),
-        )
-      : ordered;
-    destinationOrder = settled.map((id) =>
-      id === replacement?.group.id ? replacement.survivor.id : id,
-    );
-    if (fromParentId !== toParentId) change.toOrder = [...destinationOrder];
-  }
   store.transact(() => {
-    if (destinationOrder) toCommit?.(destinationOrder, change);
-    if (sourceOrder) fromCommit?.(sourceOrder, change);
+    toCommit?.(destinationOrder, change);
+    fromCommit?.(sourceOrder, change);
   }, 'controlledDrop');
-  trace(
-    'dnd',
-    `drop: ${movedId} → ${toParentId}@${insertIndex ?? 'append'} (controlled; store not written)`,
-  );
+  trace('dnd', `drop: ${movedId} → ${toParentId} (controlled; store not written)`);
   return true;
 }

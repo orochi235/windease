@@ -1,4 +1,5 @@
-import type { NodeId } from '../../../node.js';
+import { projectDeparture } from '../../../drop-departure.js';
+import type { ContainerCap, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
@@ -18,6 +19,10 @@ export interface DropSite {
   readonly withinParent: boolean;
   /** The drop wraps the onto-child in a new group. */
   readonly structural: boolean;
+  /** Original destination options still apply if the drop dissolves it. */
+  readonly originalTarget: ContainerCap;
+  /** Host that measured a promoted child, before its wrapper disappeared. */
+  readonly promoted?: { id: NodeId; parent: NodeId };
 }
 
 /** The checks that read the tree before the drop. `undefined` refuses it. */
@@ -107,10 +112,15 @@ export function siteFor(
       return undefined;
     }
   }
+  const replacement =
+    world.naturalSizeOf && projectDeparture(store, draggingId, targetId).replacement;
+  const promoted = replacement && { id: replacement.survivor.id, parent: replacement.group.id };
   return {
     targetId,
     hoveredId,
     sourceParentId: parentId,
+    originalTarget: container,
+    ...(promoted ? { promoted } : {}),
     withinParent: parentId === targetId,
     structural: intent !== undefined && wraps(world, intent),
   };
