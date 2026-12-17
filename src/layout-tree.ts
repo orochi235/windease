@@ -1,3 +1,4 @@
+import type { LifecycleState } from './machines/lifecycle.js';
 import type { Node, NodeId } from './node.js';
 import type { Store } from './store/index.js';
 import type { TruthReader } from './store/trial.js';
@@ -13,6 +14,8 @@ export interface LayoutTree {
   /** Every child in `childOrder`, whatever its lifecycle state. */
   getChildren(parentId: NodeId): readonly Node[];
   getPinnedIndex(id: NodeId): number | null;
+  /** A node's lifecycle state. A trial's records hold the live machine, so read it here. */
+  stateOf(node: Node): LifecycleState;
 }
 
 /** @internal Read child order and records from the same published tree. */
@@ -36,6 +39,7 @@ export function publishedTree(store: Store): LayoutTree {
     getNode: (id) => store.getNode(id),
     getChildren: (id) => getPublishedChildren(store, id),
     getPinnedIndex: (id) => store.getPinnedIndex(id),
+    stateOf: (node) => node.lifecycle.state,
   };
 }
 
@@ -46,5 +50,6 @@ export function outcomeTree(store: Store, reader: TruthReader): LayoutTree {
     getNode: (id) => reader.getNode(id),
     getChildren: (id) => reader.getChildren(id),
     getPinnedIndex: (id) => reader.getPinnedIndex(id),
+    stateOf: (node) => reader.stateOf(node.lifecycle),
   };
 }

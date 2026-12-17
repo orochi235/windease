@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { asNodeId, createNode, Store } from './index.js';
+import { projectContainerChildren } from './layout-node-adapter.js';
 import { type LayoutTree, outcomeTree, publishedTree } from './layout-tree.js';
 import { runTrial } from './store/trial.js';
 
@@ -19,4 +20,16 @@ it('reads an outcome as the store reads after the same operation', () => {
   store.moveNode(a, z, 0);
   expect(projected).toEqual(childrenOf(publishedTree(store)));
   expect(projected).toEqual([[a], []]);
+});
+
+it('lays out a child the outcome shows', () => {
+  const store = new Store();
+  const z = asNodeId('z');
+  const a = asNodeId('a');
+  store.registerNode(createNode({ id: z, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(createNode({ id: a, parentId: z }));
+  const trial = runTrial(store, () => store.showNode(a));
+  const ids = (tree: LayoutTree) => projectContainerChildren(tree, z).items.map(({ id }) => id);
+  expect(ids(publishedTree(store))).toEqual([]);
+  expect(ids(outcomeTree(store, trial.reader))).toEqual([a]);
 });

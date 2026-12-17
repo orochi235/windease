@@ -18,7 +18,7 @@ import { projectedArrivalPage } from './layout/page.js';
 import { placementOf } from './layout/placement-of.js';
 import { withPreviewItem } from './layout/preview-items.js';
 import { splitPreviewOptions, splitPreviewPlacements } from './layout/split-preview.js';
-import { getPublishedChildren, type LayoutTree, publishedTree } from './layout-tree.js';
+import { type LayoutTree, publishedTree } from './layout-tree.js';
 import type {
   HiddenItem,
   LayoutCell,
@@ -30,6 +30,7 @@ import type {
   Size,
   StrategyRegistry,
 } from './layout-types.js';
+import type { LifecycleState } from './machines/lifecycle.js';
 import type { Node, NodeId } from './node.js';
 import { placeRespectingPins, projectWrappedOrder } from './pinning.js';
 import { sameConfig, strategyOptions } from './same-config.js';
@@ -95,7 +96,7 @@ export function childToLayoutItem(
   replacement?: DepartureReplacement,
   collapse?: typeof resolveCollapse,
 ): LayoutItem {
-  return layoutItemIn(
+  return layoutItemFor(
     publishedTree(store),
     child,
     drag,
@@ -111,7 +112,7 @@ export function childToLayoutItem(
  * @internal `childToLayoutItem` over a {@link LayoutTree}. `collapse` defaults
  * to `resolveCollapse` reading the tree.
  */
-export function layoutItemIn(
+export function layoutItemFor(
   tree: LayoutTree,
   child: Node,
   drag?: CollapseDrag,
@@ -120,7 +121,7 @@ export function layoutItemIn(
   parentId = child.membership?.parentId,
   replacement?: DepartureReplacement,
   collapse: typeof resolveCollapse = (input, departing, replacement) =>
-    resolveCollapse(input, departing, replacement, (id) => tree.getNode(id)),
+    resolveCollapse(input, departing, replacement, tree),
 ): LayoutItem {
   const item = nodeToLayoutItem(child);
   const parent = parentId === undefined ? undefined : tree.getNode(parentId);
@@ -169,7 +170,7 @@ function hasLockedStripDescendant(
     // Resizing a strip also changes the cross-axis extent of its children.
     if (!isLayoutStrip(tree.store, node, registry)) continue;
     for (const child of tree.getChildren(node.id)) {
-      if (child.lifecycle.state !== 'visible') continue;
+      if (tree.stateOf(child) !== 'visible') continue;
       if (child.lock?.resize) return true;
       pending.push(child);
     }
@@ -257,7 +258,7 @@ export function previewFilterChild(
       const { removed, replacement } = projectDeparture(tree.store, child.id, parentId);
       const staying = tree.getChildren(parentId).flatMap((node) => {
         const resident = node.id === replacement?.group.id ? replacement.survivor : node;
-        return !removed.has(node.id) && resident.lifecycle.state === 'visible'
+        return !removed.has(node.id) && tree.stateOf(resident) === 'visible'
           ? [nodeToLayoutItem(resident)]
           : [];
       });
@@ -277,10 +278,10 @@ export function previewFilterChild(
  * A child that is hidden, destroyed, or registered and never shown is excluded.
  */
 export function getLayoutNodes(store: Store, parentId: NodeId): LayoutNode[] {
-  const children = getPublishedChildren(store, parentId);
+  const tree = publishedTree(store);
   const out: LayoutNode[] = [];
-  for (const child of children) {
-    if (child.lifecycle.state !== 'visible') continue;
+  for (const child of tree.getChildren(parentId)) {
+    if (tree.stateOf(child) !== 'visible') continue;
     out.push(nodeToLayoutNode(child));
   }
   return out;
@@ -329,12 +330,15 @@ export function projectLayoutChildren(
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
   for (const child of children) {
-    if (child.lifecycle.state === 'hidden') {
+    const state = tree.stateOf(child);
+    if (state === 'hidden') {
       const placement = child.membership?.placement;
       hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
     }
-    if (child.lifecycle.state !== 'visible') continue;
-    items.push(layoutItemIn(tree, child, drag, natural, undefined, undefined, undefined, collapse));
+    if (state !== 'visible') continue;
+    items.push(
+      layoutItemFor(tree, child, drag, natural, undefined, undefined, undefined, collapse),
+    );
   }
   return { items, hidden };
 }
@@ -401,7 +405,7 @@ function projectDropChildren(
   const childOrder =
     ontoId === undefined
       ? settleInsertOrder(
-          projectedInsertOrder(children, preview, pinForDestination, removed),
+          projectedInsertOrder(children, preview, pinForDestination, tree.stateOf, removed),
           sourceId,
           removed,
           pinForDestination,
@@ -423,6 +427,7 @@ function projectDropChildren(
     projectedParent
       ? { parent: projectedParent, ...(projectedSource ? { child: projectedSource } : {}) }
       : undefined,
+    tree.stateOf,
   );
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
@@ -434,7 +439,7 @@ function projectDropChildren(
       (includeChild && !includeChild(id === sourceId ? (projectedSource ?? child) : child))
     )
       continue;
-    if (child?.lifecycle.state === 'hidden') {
+    if (tree.stateOf(child) === 'hidden') {
       const placement = child.membership?.placement;
       const item = { id: child.id, ...(placement ? { placement } : {}) };
       const pinned = pinOf(id) === null ? null : index;
@@ -446,7 +451,7 @@ function projectDropChildren(
       });
       hiddenSlots.set(child.id, id);
     }
-    if (child?.lifecycle.state !== 'visible') continue;
+    if (tree.stateOf(child) !== 'visible') continue;
     if (id === ontoId) {
       const placement = { ...child.membership?.placement };
       const floating = floatWrapProjection(
@@ -474,7 +479,7 @@ function projectDropChildren(
       continue;
     }
     const losesChild = child.container?.childOrder.some((childId) => removed.has(childId));
-    const item = layoutItemIn(
+    const item = layoutItemFor(
       tree,
       child,
       losesChild ? undefined : drag,
@@ -508,15 +513,17 @@ function isAvailablePreview(
   const sourceId = preview.insertId as NodeId;
   const source = tree.store.getNodeTruth(sourceId);
   if (!source && !preview.insertItem) return false;
-  if (source && source.lifecycle.state !== 'visible') return false;
+  if (source && tree.stateOf(source) !== 'visible') return false;
   const split = preview.split;
   if (split) {
     const ontoId = split.ontoId as NodeId;
+    const onto = tree.getNode(ontoId);
     return (
       hasSplitStrategy &&
       sourceId !== ontoId &&
       tree.getNode(parentId)?.container?.childOrder.includes(ontoId) === true &&
-      tree.getNode(ontoId)?.lifecycle.state === 'visible' &&
+      onto !== undefined &&
+      tree.stateOf(onto) === 'visible' &&
       wrapKeepsTarget(tree.store, sourceId, ontoId) &&
       !splitDissolvesTarget(tree, parentId, sourceId, ontoId)
     );
@@ -581,9 +588,9 @@ function splitPreviewItems(
         { ...input, parent: splitParent, splitWith: peer as NodeId },
         departing,
         undefined,
-        (nodeId) => tree.getNode(nodeId),
+        tree,
       );
-    const projected = layoutItemIn(
+    const projected = layoutItemFor(
       tree,
       child,
       undefined,
@@ -624,14 +631,13 @@ function projectedInsertOrder(
   children: readonly Node[],
   preview: LayoutPreview,
   pinOf: (id: NodeId) => number | null,
+  stateOf: (node: Node) => LifecycleState,
   removed?: ReadonlySet<NodeId>,
 ) {
   const sourceId = preview.insertId as NodeId;
   const incumbents = children.filter((child) => child.id !== sourceId);
   const original = incumbents.map((child) => child.id);
-  const visible = incumbents
-    .filter((child) => child.lifecycle.state === 'visible')
-    .map(({ id }) => id);
+  const visible = incumbents.filter((child) => stateOf(child) === 'visible').map(({ id }) => id);
   const seam = preview.cell ? undefined : preview.insertIndex;
   const slot =
     seam === undefined ? original.length : orderIndexOfVisibleSeam(visible, original, seam);
@@ -679,8 +685,11 @@ export function previewIncomingPin(
   )
     return item;
   if (tree.getNode(parentId)?.container?.allowsPinning === false) return withLandedPin(item, null);
-  const landed = projectedInsertOrder(tree.getChildren(parentId), preview, (id) =>
-    tree.getPinnedIndex(id),
+  const landed = projectedInsertOrder(
+    tree.getChildren(parentId),
+    preview,
+    (id) => tree.getPinnedIndex(id),
+    tree.stateOf,
   );
   return withLandedPin(item, landed.indexOf(preview.insertId as NodeId));
 }
@@ -751,7 +760,8 @@ export function runStrategyForContainer<TState>(
   splitStrategy?: LayoutStrategy<unknown, string, unknown>,
   includeChild?: (node: Node) => boolean,
 ): LayoutResult<NodeId, unknown> {
-  const parent = store.getNode(parentId);
+  const tree = publishedTree(store);
+  const parent = tree.getNode(parentId);
   const live = store.getNodeTruth(parentId);
   if (parent?.container && live?.container?.strategyId === parent.container.strategyId) {
     noteHeadlessStrategy(
@@ -762,12 +772,12 @@ export function runStrategyForContainer<TState>(
     );
   }
   return runStrategyWithOptions(
-    publishedTree(store),
+    tree,
     parentId,
     viewport,
     strategy,
     state,
-    strategyOptions(store.getNode(parentId)?.container?.config),
+    strategyOptions(parent?.container?.config),
     preview,
     natural,
     pointer,
@@ -819,7 +829,7 @@ export function runStrategyWithOptions<TState>(
       children
         .filter(
           (child) =>
-            child.lifecycle.state === 'visible' &&
+            tree.stateOf(child) === 'visible' &&
             includeChild?.(child) !== false &&
             (!stackSelection || stackSelection.items([nodeToLayoutItem(child)]).length > 0),
         )
@@ -849,7 +859,7 @@ export function runStrategyWithOptions<TState>(
     const { insertOrder: _settled, ...request } = resolvedPreview;
     const before = items.findIndex((item) => item.id === insertId);
     if (source && before === -1 && !resolvedPreview.insertItem) {
-      const insertItem = layoutItemIn(
+      const insertItem = layoutItemFor(
         tree,
         source,
         drag,
@@ -865,7 +875,13 @@ export function runStrategyWithOptions<TState>(
 
     const allowsPinning = parent?.container?.allowsPinning !== false;
     const pinOf = (id: NodeId) => (allowsPinning ? tree.getPinnedIndex(id) : null);
-    const landed = projectedInsertOrder(drop.children, resolvedPreview, pinOf, drop.removed);
+    const landed = projectedInsertOrder(
+      drop.children,
+      resolvedPreview,
+      pinOf,
+      tree.stateOf,
+      drop.removed,
+    );
     const order = settleInsertOrder(landed, insertId as NodeId, drop.removed, pinOf);
     const spliced = withPreviewItem(items, resolvedPreview);
     const nextById = new Map(spliced.map((item) => [item.id, item]));
@@ -920,7 +936,7 @@ export function runStrategyWithOptions<TState>(
       // order for the same next/previous fallback the store applies.
       const beforeDeparture = landed.some((id) => id !== sourceId && drop.removed.has(id))
         ? landed
-        : projectedInsertOrder(drop.children, request, pinOf);
+        : projectedInsertOrder(drop.children, request, pinOf, tree.stateOf);
       config = previewDepartureOptions(
         config,
         stack,

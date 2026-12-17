@@ -29,7 +29,7 @@ export interface TruthReader {
    * The state a machine was left in. A record holds the live machine, whose
    * state the rollback restored, so read machine states through this.
    */
-  stateOf(machine: { readonly state: string }): string;
+  stateOf<S extends string>(machine: { readonly state: S }): S;
 }
 
 interface Read {
@@ -194,7 +194,7 @@ class Reader implements TruthReader {
     return this.getLock(id)[axis] === true;
   }
 
-  stateOf(machine: { readonly state: string }): string {
-    return this.#machines.get(machine) ?? machine.state;
+  stateOf<S extends string>(machine: { readonly state: S }): S {
+    return (this.#machines.get(machine) as S | undefined) ?? machine.state;
   }
 }

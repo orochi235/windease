@@ -164,7 +164,7 @@ export function compute(s: HostState): ContainerLayout {
       // fast preview receives only the items this host actually draws.
       insertIndex = tree
         .getChildren(s.parentId)
-        .filter((child) => child.id !== preview.insertId && child.lifecycle.state === 'visible')
+        .filter((child) => child.id !== preview.insertId && tree.stateOf(child) === 'visible')
         .slice(0, insertIndex)
         .filter(s.includeChild).length;
     }

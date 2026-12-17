@@ -1,6 +1,7 @@
 import type { DepartureReplacement } from './drop-departure.js';
 import { wrappedSelectionConfig } from './focus/strategy-visibility.js';
 import { mergeConfigRecord } from './layout/inner-config.js';
+import type { LifecycleState } from './machines/lifecycle.js';
 import type { Node, NodeId } from './node.js';
 import { preservePinsAfterRemoval } from './pinning.js';
 import type { Store } from './store/index.js';
@@ -41,6 +42,16 @@ export interface CollapseInput {
 
 type CollapseQuery = Omit<CollapseInput, 'getNode'>;
 
+type StateRead = (node: Node) => LifecycleState;
+
+const liveState: StateRead = (node) => node.lifecycle.state;
+
+/** @internal Where collapse reads records and their lifecycle states. */
+export interface CollapseSource {
+  getNode(id: NodeId): Node | undefined;
+  stateOf: StateRead;
+}
+
 /**
  * Decides what an empty container does with the room it held. Return
  * `{ extent }` to lay it out at that many main-axis pixels, `null` to leave it
@@ -67,6 +78,7 @@ function emptyContainer(
   read: (id: NodeId) => Node | undefined,
   id: NodeId,
   departing?: ReadonlySet<NodeId>,
+  stateOf = liveState,
 ): boolean {
   const container = read(id)?.container;
   if (!container) return false;
@@ -74,7 +86,8 @@ function emptyContainer(
   // at the first shown child rather than building the child list.
   for (const cid of container.childOrder) {
     if (departing?.has(cid)) continue;
-    if (read(cid)?.lifecycle.state === 'visible') return false;
+    const child = read(cid);
+    if (child && stateOf(child) === 'visible') return false;
   }
   return true;
 }
@@ -89,24 +102,25 @@ const consulting = new WeakMap<Store, Set<NodeId>>();
  *
  * A policy that throws, or answers with an extent that is not a finite
  * non-negative number, is traced and read as `undefined`. Records are read
- * through `read`, the published store by default.
+ * from `source`, the published store by default.
  */
 export function resolveCollapse(
   input: CollapseQuery,
   departing?: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
-  read: (id: NodeId) => Node | undefined = (id) => input.store.getNode(id),
+  source: CollapseSource = { getNode: (id) => input.store.getNode(id), stateOf: liveState },
 ): CollapseAnswer | null {
   return resolveCollapseFor(
     input,
     projectCollapseNodes(
       input.store,
-      read,
+      (id) => source.getNode(id),
       departing,
       replacement,
       undefined,
       input.parentId === undefined ? undefined : input.id,
     ),
+    source.stateOf,
   );
 }
 
@@ -115,9 +129,9 @@ export function resolveLiveCollapse(
   input: CollapseQuery,
   departing?: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
-  read: (id: NodeId) => Node | undefined = (id) => input.store.getNodeTruth(id),
+  source: CollapseSource = { getNode: (id) => input.store.getNodeTruth(id), stateOf: liveState },
 ): CollapseAnswer | null {
-  return resolveCollapse(input, departing, replacement, read);
+  return resolveCollapse(input, departing, replacement, source);
 }
 
 /** @internal Consult the collapse policy against a caller's projected records. */
@@ -127,9 +141,10 @@ export function collapseProjection(
   departing?: ReadonlySet<NodeId>,
   replacement?: DepartureReplacement,
   arrival?: { parent: Node; child?: Node },
+  stateOf = liveState,
 ): (input: CollapseQuery) => CollapseAnswer | null {
   const projected = projectCollapseNodes(store, read, departing, replacement, arrival);
-  return (input) => resolveCollapseFor(input, projected);
+  return (input) => resolveCollapseFor(input, projected, stateOf);
 }
 
 function projectCollapseNodes(
@@ -211,13 +226,14 @@ function projectCollapseNodes(
 function resolveCollapseFor(
   input: CollapseQuery,
   read: (id: NodeId) => Node | undefined,
+  stateOf: StateRead,
 ): CollapseAnswer | null {
   const { store, id } = input;
   const policy = store.collapsePolicy;
   if (!policy) return null;
   const node = read(id);
   const parentId = input.parentId ?? node?.membership?.parentId;
-  if (parentId === undefined || !emptyContainer(read, id)) return null;
+  if (parentId === undefined || !emptyContainer(read, id, undefined, stateOf)) return null;
   const membership = node?.membership;
   const projected =
     node && membership && membership.parentId !== parentId

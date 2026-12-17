@@ -1,6 +1,6 @@
 import { type CollapseDrag, type resolveCollapse, resolveLiveCollapse } from '../collapse.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
-import { guardChildFilter, layoutItemIn, runStrategyWithOptions } from '../layout-node-adapter.js';
+import { guardChildFilter, layoutItemFor, runStrategyWithOptions } from '../layout-node-adapter.js';
 import { publishedTree } from '../layout-tree.js';
 import type {
   LayoutItem,
@@ -141,9 +141,9 @@ export function visibleItems(
 ): LayoutItem[] {
   const tree = publishedTree(s.store);
   return (children ?? tree.getChildren(s.parentId))
-    .filter((child) => child.lifecycle.state === 'visible' && (s.includeChild?.(child) ?? true))
+    .filter((child) => tree.stateOf(child) === 'visible' && (s.includeChild?.(child) ?? true))
     .map((child) =>
-      layoutItemIn(
+      layoutItemFor(
         tree,
         child,
         s.drag ?? undefined,
@@ -202,7 +202,7 @@ export function previewDepartureAncestors(s: HostState): readonly Node[] {
 export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undefined {
   const node = s.store.getNodeTruth(id);
   if (!node || node.membership?.parentId === s.parentId) return undefined;
-  const item = layoutItemIn(
+  const item = layoutItemFor(
     publishedTree(s.store),
     node,
     s.drag ?? undefined,

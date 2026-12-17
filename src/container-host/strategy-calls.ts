@@ -4,7 +4,7 @@ import { withPlacement } from '../layout/placement-of.js';
 import type { StripConfig } from '../layout/strip/config.js';
 import { placedOf } from '../layout/strip/placed.js';
 import { unwarpedPlacement } from '../layout/warp.js';
-import { layoutItemIn, nodeToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
+import { layoutItemFor, nodeToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
 import { publishedTree } from '../layout-tree.js';
 import type {
   Affordance,
@@ -191,7 +191,7 @@ function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affo
       row.splice(
         slot.before,
         0,
-        layoutItemIn(publishedTree(s.store), victim, s.drag ?? undefined, s.natural),
+        layoutItemFor(publishedTree(s.store), victim, s.drag ?? undefined, s.natural),
       );
       const axis = cfg.axis ?? 'x';
       if (
