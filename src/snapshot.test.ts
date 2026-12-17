@@ -3,6 +3,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { DuplicateNodeError, InvariantViolationError, WindeaseError } from './errors.js';
 import { HistoryController } from './history.js';
+import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { asNodeId, type NodeHints } from './node.js';
 import {
@@ -224,6 +225,43 @@ describe('serialize / deserialize — v4 round-trip', () => {
     expect(() => deserialize(snapshot)).toThrow(InvariantViolationError);
   });
 
+  it('drops the saved descendants of a root omitted by a legacy serializer', () => {
+    const snapshot = serialize(buildSampleStore());
+    snapshot.rootIds.push('survivor');
+    snapshot.nodes.push({ id: 'survivor', lifecycle: 'visible' });
+    snapshot.nodes = snapshot.nodes.filter(({ id }) => id !== 'z');
+    snapshot.focusedId = 'p1';
+
+    const restored = deserialize({ ...snapshot, version: 4 });
+    expect([...restored.nodesTruth.keys()]).toEqual(['survivor']);
+    expect(restored.focusedIdTruth).toBeNull();
+  });
+
+  it('selects a grafted tab after its saved children are registered', () => {
+    const target = buildSampleStore();
+    const root = asNodeId('z');
+    const source = new Store();
+    const incoming = asNodeId('incoming');
+    source.registerNode(
+      createNode({ id: incoming, container: { strategyId: 'strip', config: {} } }),
+    );
+    const nested = asNodeId('nested');
+    source.registerNode(createNode({ id: nested, parentId: incoming }));
+    source.showNode(incoming);
+    source.showNode(nested);
+
+    const host = new ContainerHost(target, root, new Map([['stack', stackStrategy as never]]), {
+      includeChild: (node) => !node.container || node.container.childOrder.length > 0,
+    });
+    target.updateContainerConfig(root, { show: 'dropped' });
+    target.showNode(asNodeId('p1'));
+    target.setActiveChild(root, asNodeId('p1'));
+
+    graft(target, serialize(source, { root: incoming }), root);
+    expect(target.getContainerView(root)?.config).toMatchObject({ activeId: incoming });
+    host.destroy();
+  });
+
   it('preserves the active tab selected by a hydration observer', () => {
     const source = buildSampleStore();
     const root = asNodeId('z');
@@ -262,7 +300,7 @@ describe('serialize / deserialize — v4 round-trip', () => {
   });
 
   it('hydrates a deeply nested snapshot without using the call stack as traversal state', () => {
-    const depth = 4500;
+    const depth = 11_000;
     const nodes: SerializedNode[] = Array.from({ length: depth }, (_, index) => ({
       id: String(index),
       lifecycle: 'visible',
@@ -283,6 +321,8 @@ describe('serialize / deserialize — v4 round-trip', () => {
     expect(restored.getNodeTruth(asNodeId(String(depth - 1)))?.membership?.parentId).toBe(
       String(depth - 2),
     );
+    deserialize(restored, { version: 5, rootIds: [], focusedId: null, nodes: [] });
+    expect(restored.nodesTruth.size).toBe(0);
   });
 
   it('hydrates child-first records for an admitted extra root in place', () => {
@@ -1435,6 +1475,42 @@ describe('v4 → v5 split migration', () => {
     expect(store.getNodeTruth(hidden)?.lifecycle.state).toBe('hidden');
     store.showNode(hidden);
     expect(store.getNodeTruth(hidden)?.lifecycle.state).toBe('visible');
+  });
+
+  it('keeps the held slot of a pinned child omitted from the saved split tree', () => {
+    const snap = v4WithSplit();
+    const container = snap.nodes[0]!.container!;
+    container.allowsPinning = true;
+    container.childOrder.unshift('hidden');
+    snap.nodes.push({
+      id: 'hidden',
+      kind: 'panel',
+      lifecycle: 'hidden',
+      membership: { parentId: 'z', placement: { pinned: 0 } },
+      focus: 'blurred',
+    });
+    const store = deserialize(snap);
+    const hidden = asNodeId('hidden');
+    expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual([hidden, 'a', 'z:s1']);
+    expect(store.getPinnedIndex(hidden)).toBe(0);
+  });
+
+  it('gives the first explicit legacy split width priority and retains cross sizes', () => {
+    const snap = v4WithSplit();
+    const container = snap.nodes[0]!.container!;
+    container.childOrder = ['a', 'b'];
+    Object.assign(container.state, { b: { kind: 'leaf', id: 'b' } });
+    snap.nodes = snap.nodes.filter(({ id }) => id !== 'c');
+    for (const pane of snap.nodes.slice(1))
+      Object.assign(pane.membership!.placement, { size: { w: 240, h: 80 } });
+    const store = deserialize(snap);
+    const root = asNodeId('z');
+    const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 800, h: 100 });
+    expect(host.layout().placements.get(asNodeId('a'))?.w).toBe(240);
+    expect(host.layout().placements.get(asNodeId('b'))?.w).toBe(556);
+    expect(store.getNodeTruth(asNodeId('b'))?.membership?.placement.size).toEqual({ h: 80 });
+    host.destroy();
   });
 
   it('retains a strict legacy split’s cap on incoming panes', () => {

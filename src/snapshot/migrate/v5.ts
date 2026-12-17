@@ -1,4 +1,5 @@
-import type { NodeHints } from '../../node.js';
+import { asNodeId, type NodeHints } from '../../node.js';
+import { placeRunRespectingPins } from '../../pinning.js';
 import { isRecord } from '../../same-config.js';
 import { trace } from '../../trace.js';
 import type { SerializedNode } from '../types.js';
@@ -129,6 +130,29 @@ function splitGroupHints(
   };
 }
 
+/** A legacy split used the first explicit size when both leaves specified one. */
+function preserveFirstExplicitSize(
+  split: Extract<LegacySplitTree, { kind: 'split' }>,
+  byId: ReadonlyMap<string, SerializedNode>,
+): void {
+  if (split.a.kind !== 'leaf' || split.b.kind !== 'leaf') return;
+  const axis = split.direction === 'horizontal' ? 'w' : 'h';
+  const first = byId.get(split.a.id)?.membership?.placement.size;
+  const secondPlacement = byId.get(split.b.id)?.membership?.placement;
+  const second = secondPlacement?.size;
+  if (
+    !isRecord(first) ||
+    !isRecord(second) ||
+    !secondPlacement ||
+    !Number.isFinite(first[axis]) ||
+    !Number.isFinite(second[axis])
+  )
+    return;
+  const { [axis]: _ignored, ...crossSize } = second;
+  if (Object.keys(crossSize).length === 0) delete secondPlacement.size;
+  else secondPlacement.size = crossSize;
+}
+
 /**
  * v4 → v5: the removed split strategy's containers carried a binary tree in
  * `container.state`. Rebuild it as nested strip groups so the leaves survive
@@ -235,6 +259,7 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
         convert(node.a, [...path, 0], groupId, 0),
         convert(node.b, [...path, 1], groupId, 1),
       ];
+      preserveFirstExplicitSize(node, byId);
       const [a, b] = childOrder.map((id) => byId.get(id));
       const hints = splitGroupHints(node.direction, gap, a?.hints, b?.hints);
       const lock = {
@@ -261,10 +286,25 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
       return groupId;
     };
 
-    container.childOrder = [
-      convert(state.a, [0], sn.id, 0),
-      convert(state.b, [1], sn.id, 1),
-      ...omitted,
-    ];
+    preserveFirstExplicitSize(state, byId);
+    const order = [convert(state.a, [0], sn.id, 0), convert(state.b, [1], sn.id, 1), ...omitted];
+    if (!container.allowsPinning || omitted.length === 0) {
+      container.childOrder = order;
+      continue;
+    }
+    const outsideTree = new Set(omitted);
+    const held = new Map<string, number>();
+    for (const [slot, id] of originalChildOrder.entries()) {
+      if (!outsideTree.has(id)) continue;
+      const pin = byId.get(id)?.membership?.placement.pinned;
+      if (pin === true) held.set(id, slot);
+      else if (typeof pin === 'number' && Number.isInteger(pin)) held.set(id, pin);
+    }
+    container.childOrder = placeRunRespectingPins(
+      order.map(asNodeId),
+      [],
+      0,
+      (id) => held.get(id) ?? null,
+    );
   }
 }

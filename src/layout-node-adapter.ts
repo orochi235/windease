@@ -441,7 +441,7 @@ function projectDropChildren(
           else placement[key] = value;
         }
       }
-      const baseHints = replacementSizingHints(child);
+      const baseHints = replacementSizingHints(store, child);
       const hints = floating?.size ? { ...baseHints, preferredSize: floating.size } : baseHints;
       const measured = hints?.sizing && !floating?.size ? natural?.get(child.id) : undefined;
       const item = {

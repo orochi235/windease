@@ -650,7 +650,10 @@ describe('Store.splitInto', () => {
         id: wrapper,
         axis: 'x',
         edge: 'start',
-        strict: { size: { w: extent === 0 ? 100 : 300, h: 100 }, minSize: { w: 80, h: 40 } },
+        strict: {
+          size: { w: extent === 0 ? 100 : 300, h: 100 },
+          minSize: { w: extent === 0 ? 0 : 80, h: 40 },
+        },
       });
 
       expect(store.getParentTruth(source)?.id).toBe(wrapper);

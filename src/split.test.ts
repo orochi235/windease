@@ -14,6 +14,7 @@ import {
   type SerializedStore,
   Store,
   serialize,
+  shelfStrategy,
   stackStrategy,
   stripStrategy,
 } from './index.js';
@@ -84,7 +85,7 @@ describe('split slot handoff', () => {
       }
       expect(store.getNodeTruth(wrapper)?.hints).toEqual({
         preferredSize: { w: 80, h: 120 },
-        minSize: { w: 30, h: 40 },
+        minSize: { w: 40, h: 30 },
       });
       expect(layoutOf(store, root).placements.get(wrapper)).toMatchObject({ w: 80 });
       expect(layoutOf(store, root).placements.get(wrapper)).not.toHaveProperty('turn');
@@ -96,6 +97,34 @@ describe('split slot handoff', () => {
       }
     },
   );
+
+  it('preserves the unturned outer slot when the shelf ignores pane turns', () => {
+    const store = seeded();
+    store.setStrategy(root, 'shelf-alias');
+    store.setHints(pane, { preferredSize: { w: 200, h: 100 }, turn: 90 });
+    store.showNode(pane);
+    const host = new ContainerHost(store, root, new Map([['shelf-alias', shelfStrategy as never]]));
+    host.setViewport({ w: 500, h: 400 });
+
+    const before = host.layout().placements.get(pane);
+    expect(before).toMatchObject({ w: 200, h: 100 });
+    store.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
+    expect(host.layout().placements.get(wrapper)).toEqual(before);
+    expect(store.getNodeTruth(pane)?.hints?.turn).toBe(90);
+    host.destroy();
+  });
+
+  it('refuses to split a retained destroyed pane into siblings', () => {
+    const store = seeded();
+    store.showNode(pane);
+    store.getNodeTruth(pane)!.lifecycle.send('destroy');
+
+    expect(() => store.split(pane, { direction: 'x', newIds: [first] })).toThrow(
+      'cannot split destroyed target',
+    );
+    expect(store.getContainerViewTruth(root)?.childOrder).toEqual([pane]);
+    expect(store.getNodeTruth(first)).toBeUndefined();
+  });
 
   it.each([false, true])(
     'replaces an incompatible inherited cap when switching a root to grid (strict: %s)',

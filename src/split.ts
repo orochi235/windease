@@ -9,7 +9,7 @@ import {
   NodeNotFoundError,
   NoSpaceError,
 } from './errors.js';
-import { wrappedSelectionConfig } from './focus/strategy-visibility.js';
+import { focusHost, wrappedSelectionConfig } from './focus/strategy-visibility.js';
 import { readCount } from './layout/capacity.js';
 import { readFloatSizeRecord } from './layout/float-size-record.js';
 import { hasHeldTrack } from './layout/grid/axis.js';
@@ -18,9 +18,11 @@ import { gridGeometry } from './layout/grid/geometry.js';
 import { layoutGrid } from './layout/grid/layout.js';
 import { resolveTiling } from './layout/grid/tiling.js';
 import { listedTracks } from './layout/grid/tracks.js';
+import { mergeConfigRecord } from './layout/inner-config.js';
 import { explicitAxis } from './layout/strip/extent.js';
 import { layoutStrip } from './layout/strip/layout.js';
 import { sizedByHints } from './layout/strip/row.js';
+import { turns } from './layout/turn.js';
 import { zoomedOf } from './layout/zoom.js';
 import { nodeToLayoutItem } from './layout-node-adapter.js';
 import type { LayoutItem, Size } from './layout-types.js';
@@ -87,8 +89,14 @@ export function resolveMode(store: Store, id: NodeId, input: SplitInput): SplitM
 }
 
 export function validateSplit(store: Store, id: NodeId, input: SplitInput): SplitMode {
-  if (!store.getNodeTruth(id)) {
-    throw new NodeNotFoundError(id);
+  const node = store.getNodeTruth(id);
+  if (!node) throw new NodeNotFoundError(id);
+  if (node.lifecycle.state === 'destroyed') {
+    throw new InvariantViolationError(
+      'split-destroyed-target',
+      `cannot split destroyed target ${id}`,
+      { id },
+    );
   }
 
   const mode = resolveMode(store, id, input);
@@ -371,11 +379,12 @@ function checkedFloor(
   axes: readonly ('x' | 'y')[],
 ): Size {
   const floor = floorOf(node?.hints?.minSize, minSize);
+  const footprintFloor = turns(node?.hints?.turn) ? floorOf(minSize) : floor;
   for (const axis of axes) {
     const key = axis === 'x' ? 'w' : 'h';
     const max = node?.hints?.maxSize?.[key];
-    if (typeof max === 'number' && Number.isFinite(max) && max >= 0 && floor[key] > max) {
-      refuse(id, operation, { axis, needed: floor[key], available: max });
+    if (typeof max === 'number' && Number.isFinite(max) && max >= 0 && footprintFloor[key] > max) {
+      refuse(id, operation, { axis, needed: footprintFloor[key], available: max });
     }
   }
   return floor;
@@ -403,7 +412,7 @@ function proposedPane(
   floor: Size,
   retainPlacement: boolean,
   naturalSizes: SplitStrict['naturalSizes'],
-  departing?: ReadonlySet<NodeId>,
+  departure?: ReturnType<typeof projectDeparture>,
   prospective?: ProspectiveParent,
   requestedFloor?: Partial<Size>,
   readCollapse?: ReturnType<typeof collapseProjection>,
@@ -412,7 +421,9 @@ function proposedPane(
   const dock = retainPlacement ? undefined : splitDockProjection(store, node.id);
   const hints = dock ? dock.hints : item.hints;
   const query = { store, id: node.id, ...prospective };
-  const collapse = readCollapse ? readCollapse(query) : resolveLiveCollapse(query, departing);
+  const collapse = readCollapse
+    ? readCollapse(query)
+    : resolveLiveCollapse(query, departure?.removed, departure?.replacement);
   const natural = hints?.sizing ? naturalSizes?.get(node.id) : undefined;
   return {
     ...item,
@@ -441,7 +452,7 @@ function stripFloor(axis: 'x' | 'y') {
     const collapsed = pane.collapse?.extent;
     // An explicit floor on this split is still part of its admission request.
     const explicit = pane.requestedFloor?.[key] ?? 0;
-    if (collapsed === 0) return 0;
+    if (collapsed === 0) return explicit;
     if (collapsed !== undefined && key === (axis === 'x' ? 'w' : 'h')) return explicit;
     return (turned && pane.requestedFloor ? pane.expandedFloor : pane.hints?.minSize)?.[key] ?? 0;
   };
@@ -676,10 +687,10 @@ function assertSplitFits(
       ? liveWrapper.config
       : {}
     : mode === 'reconfigure'
-      ? {
-          ...retainedOptions,
-          ...(expectedStrategy === 'grid' ? reconfiguredGridPatch(config, retained) : config),
-        }
+      ? mergeConfigRecord(
+          retainedOptions,
+          expectedStrategy === 'grid' ? reconfiguredGridPatch(config, retained) : config,
+        )
       : config;
   const prospective: ProspectiveParent | undefined =
     mode === 'flatten'
@@ -782,6 +793,30 @@ function assertSplitFits(
       { ...(isRecord(parentConfig) ? parentConfig : {}), axis, padding: 0 },
       sizedByHints(parentItems, axis),
     );
+    const parentSize = focusHost(store, parentId)?.viewport();
+    if (
+      !short &&
+      parentSize &&
+      isRecord(parentConfig) &&
+      parentConfig.overflowMode === 'unplaced'
+    ) {
+      const order = store.getContainerViewTruth(parentId)?.childOrder ?? [];
+      const placed = placeRunRespectingPins(
+        [...order, ...input.newIds],
+        input.newIds,
+        order.indexOf(id) + 1,
+        (childId) => store.getPinnedIndex(childId),
+      );
+      const byId = new Map([...parentItems, ...newItems].map((item) => [item.id, item]));
+      const row = placed.flatMap((childId) => {
+        const item = byId.get(childId);
+        return item ? [item] : [];
+      });
+      const { placements } = strictStripLayout(row, parentSize, parentConfig);
+      const available = items.filter((item) => placements.has(item.id)).length;
+      if (available < items.length)
+        short = { axis, needed: items.length, available, unit: 'panes' };
+    }
   } else {
     assertStripCapacity(
       id,
@@ -810,7 +845,7 @@ function splitIntoCollapseProjection(
   wrapperId: NodeId,
   childOrder: NodeId[],
   config: Record<string, unknown>,
-  removed: ReadonlySet<NodeId>,
+  departure: ReturnType<typeof projectDeparture>,
 ) {
   const target = store.getNodeTruth(targetId)!;
   const wrapper = createNode({
@@ -845,8 +880,8 @@ function splitIntoCollapseProjection(
       if (id === targetId) return onto;
       return store.getNodeTruth(id);
     },
-    removed,
-    undefined,
+    departure.removed,
+    departure.replacement,
     { parent, child },
   );
 }
@@ -864,11 +899,11 @@ export function assertSplitIntoFits(
   strict: SplitStrict,
 ): void {
   const ids = edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
-  const { removed } = projectDeparture(store, sourceId, ontoId);
+  const departure = projectDeparture(store, sourceId, ontoId);
   const options = stripConfig(axis, config);
   const prospective = { parentId: wrapperId, parent: { strategyId: 'strip', config: options } };
   const readCollapse = store.collapsePolicy
-    ? splitIntoCollapseProjection(store, sourceId, ontoId, wrapperId, ids, options, removed)
+    ? splitIntoCollapseProjection(store, sourceId, ontoId, wrapperId, ids, options, departure)
     : undefined;
   const panes = ids.flatMap((id) => {
     const node = store.getNodeTruth(id)!;
@@ -883,7 +918,7 @@ export function assertSplitIntoFits(
         checkedFloor(id, 'splitInto', node, strict.minSize, [axis]),
         false,
         strict.naturalSizes,
-        removed,
+        departure,
         prospective,
         strict.minSize,
         readCollapse,
@@ -975,7 +1010,7 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
   const floating = prepareFloatWrap(store, id, id, groupId, true);
   delete placement.pinned;
   floating.applyWrapperRecord(placement);
-  const hintsForSlot = replacementSizingHints(node, input.strict);
+  const hintsForSlot = replacementSizingHints(store, node, input.strict);
   const outerHints = floating.size
     ? { ...hintsForSlot, preferredSize: floating.size }
     : hintsForSlot;

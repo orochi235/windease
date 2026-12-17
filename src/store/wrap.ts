@@ -188,7 +188,7 @@ export function stackNodes(
       false,
       opts[APPLY_DOCK_METADATA] !== undefined,
     );
-    const hints = replacementSizingHints(t.onto);
+    const hints = replacementSizingHints(store, t.onto);
     floating.applyWrapperRecord(placement);
     const activateWrapper = registerVisibleWrapper(
       c,
@@ -328,7 +328,7 @@ export function splitInto(
       true,
       sourceWrapper?.applyMetadata !== undefined,
     );
-    const hints = replacementSizingHints(t.onto, opts.strict);
+    const hints = replacementSizingHints(store, t.onto, opts.strict);
     floating.applyWrapperRecord(placement);
     const activateWrapper = registerVisibleWrapper(
       c,
