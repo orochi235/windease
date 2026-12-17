@@ -558,6 +558,8 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     state: TState;
     options: Record<string, unknown>;
     container?: Size;
+    /** The pointer used by the matching full layout, if any. */
+    pointer?: { x: number; y: number };
   }): readonly TId[] | undefined;
   layout(input: {
     items: LayoutItem[];

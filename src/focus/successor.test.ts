@@ -17,6 +17,7 @@ import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { recordEvents } from '../test-utils/record-events.js';
+import { resolveNavigation } from './resolve.js';
 import { chooseSuccessor } from './successor.js';
 
 function id(s: string): NodeId {
@@ -1410,6 +1411,58 @@ it('uses the remembered canvas viewport to skip a headless flowed page’s withh
   const next = runStrategyForContainer(store, root, { w: 300, h: 100 }, strategy, state);
   expect([...next.placements.keys()]).toEqual(['first']);
 });
+
+it.each(['attached', 'headless'] as const)(
+  'uses the pane a pointer-sensitive pager drew %s',
+  (renderer) => {
+    const store = row(['editor', 'resting', 'near']);
+    const root = id('z');
+    const strategy = pageStrategy({
+      name: 'pointer-sensitive',
+      layout: ({ items, pointer }) => ({
+        placements: new Map(
+          items
+            .filter(({ id }) => id === 'editor' || id === (pointer?.y === 40 ? 'near' : 'resting'))
+            .map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 100, h: 100 }]),
+        ),
+        affordances: [],
+      }),
+    });
+    store.setStrategy(root, 'page');
+    const options = { bar: 20, barSide: 'top' };
+    const viewport = { w: 300, h: 160 };
+    const pointer = { x: 20, y: 60 };
+    store.updateContainerConfig(root, options);
+    const host =
+      renderer === 'attached'
+        ? new ContainerHost(store, root, new Map([['page', strategy as never]]))
+        : undefined;
+    host?.setViewport(viewport);
+    host?.setPointer(pointer);
+    const rendered =
+      host?.layout() ??
+      runStrategyForContainer(
+        store,
+        root,
+        viewport,
+        strategy,
+        strategy.initialState([], options),
+        undefined,
+        undefined,
+        pointer,
+      );
+    const geometry = { rectOf: (pane: NodeId) => rendered.placements.get(pane) ?? null };
+    expect([...rendered.placements.keys()]).toEqual([id('editor'), id('near')]);
+    expect(resolveNavigation({ store, from: id('editor'), intent: 'next', geometry })).toBe(
+      id('near'),
+    );
+
+    store.focusNode(id('editor'));
+    store.hideNode(id('editor'));
+    expect(store.focusedIdTruth).toBe(id('near'));
+    host?.destroy();
+  },
+);
 
 it('uses the recorded headless child filter when deciding succession', () => {
   const store = row(['editor', 'inspector', 'notes']);

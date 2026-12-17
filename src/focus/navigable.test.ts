@@ -11,6 +11,7 @@ import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { navigableLeaves } from './navigable.js';
 import { resolveNavigation } from './resolve.js';
+import { noteHeadlessStrategy } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
 function id(s: string): NodeId {
@@ -526,6 +527,21 @@ it.each([false, true])('uses the recorded caller-managed page under throttle %s'
   store.setContainerState(root, { page: 0, inner: undefined });
   store.flushNow();
   expect(navigableLeaves(store, geometry)).toEqual([id('first')]);
+});
+
+it('keeps the recorded layout when a strategy-only note arrives later', () => {
+  const store = row(['first', 'second']);
+  const root = id('z');
+  const strategy = pageStrategy(stripStrategy);
+  store.setStrategy(root, 'page');
+  store.updateContainerConfig(root, { inner: { fill: true } });
+  store.patchPlacement(id('second'), { page: 1 });
+  const geometry = rects({ first: [0, 0, 100, 60], second: [105, 0, 100, 60] });
+  runStrategyForContainer(store, root, { w: 300, h: 100 }, strategy, { page: 1, inner: undefined });
+
+  noteHeadlessStrategy(store, store.getNodeTruth(root)!, stripStrategy as never);
+
+  expect(navigableLeaves(store, geometry)).toEqual([id('second')]);
 });
 
 it('restores the remembered layout if a strategy swap and its render are rolled back', () => {

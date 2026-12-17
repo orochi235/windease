@@ -77,6 +77,7 @@ interface HeadlessInputs {
   storedState: unknown;
   natural: ReadonlyMap<string, Size> | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
+  pointer: { x: number; y: number } | undefined;
 }
 interface HeadlessLayout {
   strategy: AnyStrategy;
@@ -100,8 +101,10 @@ export function noteHeadlessStrategy(
   const entries = containers;
   const lifecycle = machineIdentity(parent.lifecycle);
   const previous = entries.get(lifecycle);
-  const current = previous?.strategy === strategy && previous.isCurrent() ? previous : undefined;
-  if (current && !inputs) return;
+  const current = previous?.isCurrent() ? previous : undefined;
+  // A strategy-only note can seed a container before its first render. Once
+  // drawn, keep the layout inputs even if that hint nominates another strategy.
+  if (!inputs && current && (current.inputs || current.strategy === strategy)) return;
   coreOf(store).journal.note(entries, lifecycle, () => {
     if (previous) entries.set(lifecycle, previous);
     else entries.delete(lifecycle);
@@ -115,6 +118,7 @@ export function noteHeadlessStrategy(
             ...inputs,
             viewport: { ...inputs.viewport },
             natural: inputs.natural && new Map(inputs.natural),
+            pointer: inputs.pointer && { ...inputs.pointer },
           },
         }
       : {}),
@@ -154,6 +158,7 @@ export function focusLayoutInputs(store: Store, parent: Node, supplied?: Strateg
     viewport: host ? host.viewport() : noted?.inputs?.viewport,
     natural: host ? host.natural() : noted?.inputs?.natural,
     includeChild: host ? host.includeChild : noted?.inputs?.includeChild,
+    pointer: host ? host.pointer() : noted?.inputs?.pointer,
   };
 }
 
@@ -328,7 +333,7 @@ export function shownChildren(
 ): ReadonlySet<NodeId> | undefined {
   const container = parent.container;
   if (!container || parent.hints?.render === 'flow') return undefined;
-  const { host, strategy, viewport, natural, includeChild, noted } = focusLayoutInputs(
+  const { host, strategy, viewport, natural, includeChild, noted, pointer } = focusLayoutInputs(
     store,
     parent,
     projection.strategies,
@@ -469,11 +474,11 @@ export function shownChildren(
       state,
       options,
       ...(viewport ? { container: viewport } : {}),
+      ...(pointer ? { pointer } : {}),
     });
     const shown = eligible && new Set(eligible as readonly NodeId[]);
     if (!viewport)
       return shown ?? (includeChild ? new Set(items.map(({ id }) => id as NodeId)) : undefined);
-    const pointer = host?.pointer();
     const result = strategy.layout({
       items,
       state,

@@ -640,17 +640,26 @@ export function pageStrategy<TInner>(
 
     initialState,
 
-    shownChildren({ items, state, options, container }) {
+    shownChildren({ items, state, options, container, pointer }) {
       const cfg = options as PageConfig;
       const safe = state ?? initialState(items, options);
-      const body = container ? areaOf(container, cfg).size : undefined;
+      const area = container ? areaOf(container, cfg) : undefined;
+      const body = area?.size;
+      const localPointer = pointer && { x: pointer.x, y: pointer.y - (area?.dy ?? 0) };
       if (cfg.mode === 'flowed' && !body) return undefined;
       const paged =
-        cfg.mode === 'flowed' && body ? paginate(inner, items, body, safe, options) : undefined;
+        cfg.mode === 'flowed' && body
+          ? paginate(inner, items, body, safe, options, undefined, localPointer)
+          : undefined;
       const shown = paged
         ? (paged.pages[paged.shown] ?? [])
         : shownWithSource(items, cfg, safe.page, undefined);
-      const query = { items: shown, state: safe.inner, options: innerOptions(options, inner) };
+      const query = {
+        items: shown,
+        state: safe.inner,
+        options: innerOptions(options, inner),
+        ...(localPointer ? { pointer: localPointer } : {}),
+      };
       const ids = inner.shownChildren?.({ ...query, ...(body ? { container: body } : {}) });
       if (!body) return ids ?? shown.map(({ id }) => id);
       const result =

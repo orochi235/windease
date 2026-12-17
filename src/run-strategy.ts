@@ -65,6 +65,7 @@ export function runStrategyForContainer<TState>(
       storedState: parent.container.state,
       natural,
       includeChild: filter,
+      pointer,
     });
   }
   if (preview && parent?.container) {
