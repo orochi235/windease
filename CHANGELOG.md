@@ -8,6 +8,10 @@ section below.
 
 ## Unreleased
 
+- A drop preview in the destination container lays out the tree the drop
+  would leave, so collapse extents, a `show: 'dropped'` stack's active tab, an
+  arriving empty group's size, and a cell-based `includeChild` filter match
+  the layout after release.
 - Hydration and staggered publication preserve visible focus, root order, and
   parent membership. Reentrant updates honor pending publication deadlines.
 - Tilted layouts preserve floating grab points and keep frozen grid tracks

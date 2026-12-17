@@ -79,6 +79,8 @@ export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPr
     : null;
   const laidOut = mode === 'layout' && split !== null;
   const previewLayout = hover.intent?.kind !== 'stack' && (split === null || laidOut);
+  // The cached trial keeps its reader while the plan holds, so the host can tell it is unchanged.
+  const outcome = previewLayout ? controller?.previewOutcome : undefined;
 
   return {
     preview: previewLayout
@@ -90,6 +92,7 @@ export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPr
             cursor: dragState.cursor,
             ...(hover.intent?.kind === 'cell' ? { cell: hover.intent.cell } : {}),
             ...(laidOut && split ? { split } : {}),
+            ...(outcome ? { outcome } : {}),
           },
         }
       : undefined,

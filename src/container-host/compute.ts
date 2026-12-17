@@ -7,12 +7,21 @@ import {
   withPreviewNaturalSize,
 } from '../layout-node-adapter.js';
 import { publishedTree } from '../layout-tree.js';
-import type { Affordance, PlacedRect, StickyInset } from '../layout-types.js';
+import type {
+  Affordance,
+  LayoutResult,
+  PlacedRect,
+  PreviewOutcome,
+  Size,
+  StickyInset,
+} from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { dockedWrapperHints } from '../tear.js';
+import { trace } from '../trace.js';
 import { IDENTITY_VIEW } from '../view.js';
 import { collapseKey } from './inputs.js';
+import { previewLayout } from './outcome-preview.js';
 import { affectsResizeLocked } from './placement.js';
 import {
   type HostState,
@@ -20,6 +29,7 @@ import {
   incomingLayoutItem,
   NO_SCROLL,
   previewDepartureAncestors,
+  previewOutcomeOf,
   runStrategy,
 } from './state.js';
 import type { ContainerLayout } from './types.js';
@@ -67,6 +77,8 @@ export function compute(s: HostState): ContainerLayout {
       view: s.view,
     };
   }
+  const outcome = previewOutcomeOf(s);
+  if (outcome) return fromOutcome(s, outcome, viewport);
   const options = hostOptions(s, strategy, container.config);
   const tree = publishedTree(s.store);
 
@@ -204,19 +216,46 @@ export function compute(s: HostState): ContainerLayout {
   }
 
   const result = runStrategy(s, viewport, strategy, state, options, preview ?? undefined);
+  return layoutOf(s, result, viewport, result.isPreview ?? false);
+}
+
+/** The layout a drop's trial leaves this host, with the sample's cursor for its marker. */
+function fromOutcome(s: HostState, outcome: PreviewOutcome, viewport: Size): ContainerLayout {
+  const { insertId, cursor } = s.preview!;
+  trace('layout', `preview: ${s.parentId} from the outcome of ${insertId} → ${outcome.targetId}`);
+  const result = previewLayout(s.store, outcome, {
+    sourceId: insertId as NodeId,
+    parentId: s.parentId,
+    viewport,
+    registry: s.registry,
+    natural: s.natural,
+    preview: { insertId, cursor },
+    ...(s.includeChild ? { includeChild: s.includeChild } : {}),
+    ...(s.drag ? { drag: s.drag } : {}),
+    ...(s.pointer ? { pointer: s.pointer } : {}),
+  });
+  return layoutOf(s, result, viewport, true);
+}
+
+function layoutOf(
+  s: HostState,
+  result: LayoutResult<NodeId, unknown>,
+  viewport: Size,
+  isPreview: boolean,
+): ContainerLayout {
   const out: ContainerLayout = {
     placements: result.placements,
     affordances: permitted(s, result.affordances),
     unplaced: result.unplaced ?? [],
     viewport,
-    isPreview: result.isPreview ?? false,
+    isPreview,
     mode: 'placed',
     scroll: s.scroll,
     view: s.view,
   };
   if (result.overflow) out.overflow = result.overflow;
-  if (result.channels) out.channels = result.channels;
+  if (result.channels) out.channels = result.channels as Map<NodeId, Record<string, number>>;
   if (result.channelRects) out.channelRects = result.channelRects;
-  if (result.sticky) out.sticky = result.sticky;
+  if (result.sticky) out.sticky = result.sticky as Map<NodeId, StickyInset>;
   return out;
 }

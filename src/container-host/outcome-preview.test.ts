@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest';
+import type { CollapsePolicy } from '../collapse.js';
 import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
 import type { DropPlan } from '../dnd/DragEngine/commit/plan.js';
-import { asNodeId, createNode, Store, stackStrategy, stripStrategy } from '../index.js';
+import { asNodeId, createNode, type Node, Store, stackStrategy, stripStrategy } from '../index.js';
+import { gridStrategy } from '../layout/grid/index.js';
+import { withPreviewItem } from '../layout/preview-items.js';
 import { outcomeTree, publishedTree } from '../layout-tree.js';
-import type { LayoutStrategy } from '../layout-types.js';
+import type { LayoutPreview, LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { runTrial } from '../store/trial.js';
+import { ContainerHost } from './host.js';
 import { layoutOutcome, previewPlacements } from './outcome-preview.js';
 
 const viewport = { w: 400, h: 100 };
 const registry = new Map<string, LayoutStrategy<unknown, string, unknown>>([
   ['strip', stripStrategy as never],
   ['stack', stackStrategy as never],
+  ['grid', gridStrategy as never],
 ]);
 const world = (store: Store) => ({
   store,
@@ -20,6 +25,8 @@ const world = (store: Store) => ({
   orderControlFor: () => undefined,
 });
 const admits = { admits: () => true };
+const ids = <const T extends readonly string[]>(...names: T) =>
+  names.map(asNodeId) as { [K in keyof T]: NodeId };
 const inputs = { viewport, registry };
 
 function container(store: Store, id: NodeId, parentId?: NodeId): void {
@@ -51,7 +58,7 @@ async function previewAndCommit(store: Store, plan: DropPlan, parentId: NodeId) 
 describe('layoutOutcome', () => {
   it('places an insert among pins where the commit leaves it', async () => {
     const store = new Store();
-    const [z, o, p] = ['z', 'o', 'p'].map(asNodeId);
+    const [z, o, p] = ids('z', 'o', 'p');
     container(store, z);
     container(store, o);
     for (const id of ['a', 'b', 'c']) pane(store, asNodeId(id), z);
@@ -71,7 +78,7 @@ describe('layoutOutcome', () => {
 
   it('places the survivor of an unsplit group where the commit leaves it', async () => {
     const store = new Store();
-    const [z, o, g, p, s] = ['z', 'o', 'g', 'p', 's'].map(asNodeId);
+    const [z, o, g, p, s] = ids('z', 'o', 'g', 'p', 's');
     container(store, z);
     container(store, o);
     container(store, g, z);
@@ -95,7 +102,7 @@ describe('layoutOutcome', () => {
 describe('previewPlacements', () => {
   function sideBySide() {
     const store = new Store();
-    const [z, o, a, b, p] = ['z', 'o', 'a', 'b', 'p'].map(asNodeId);
+    const [z, o, a, b, p] = ids('z', 'o', 'a', 'b', 'p');
     container(store, z);
     container(store, o);
     // `a` second, so the wrapper that replaces it is offset from `z`'s origin.
@@ -159,8 +166,9 @@ describe('previewPlacements', () => {
     const preview = previewPlacements(store, trial, { ...inputs, sourceId: p, parentId: z });
     applyDrop(world(store), plan, admits);
     await Promise.resolve();
-    const [[active, rect], ...rest] = insideWrapper(store, z);
+    const [placed, ...rest] = insideWrapper(store, z);
     expect(rest).toEqual([]);
+    const [active, rect] = placed!;
     expect(rect.y).toBe(20);
     expect(preview.get(active)).toMatchObject(rect);
     expect(preview.has(asNodeId('w'))).toBe(false);
@@ -169,7 +177,7 @@ describe('previewPlacements', () => {
 
   function column() {
     const store = new Store();
-    const [z, o, g, p, s, t] = ['z', 'o', 'g', 'p', 's', 't'].map(asNodeId);
+    const [z, o, g, p, s, t] = ids('z', 'o', 'g', 'p', 's', 't');
     container(store, z);
     container(store, o);
     container(store, g, z);
@@ -225,5 +233,152 @@ describe('previewPlacements', () => {
         [p, after.get(p)],
       ]),
     );
+  });
+});
+
+/** A stack whose fast hook lays out the spliced items with the options it is handed. */
+const fastStack: LayoutStrategy<unknown, string, unknown> = {
+  ...(stackStrategy as LayoutStrategy<unknown, string, unknown>),
+  getDropPreview({ items, container, options, state, insertId, insertIndex, insertItem }) {
+    const spliced = withPreviewItem(items, {
+      insertId,
+      ...(insertIndex !== undefined ? { insertIndex } : {}),
+      ...(insertItem ? { insertItem } : {}),
+    });
+    const { placements } = stackStrategy.layout({
+      items: spliced,
+      container,
+      options,
+      state: state as void,
+    });
+    return { placements, affordances: [], accepted: true };
+  },
+};
+
+describe('a host previewing a drop from its trial outcome', () => {
+  /**
+   * The host's layout of `request` with `plan`'s trial attached, and its layout
+   * once `plan` commits.
+   */
+  async function hostPreviewAndCommit(
+    store: Store,
+    plan: DropPlan,
+    request: Omit<LayoutPreview, 'outcome'>,
+    parentId: NodeId,
+    host = new ContainerHost(store, parentId, registry),
+  ) {
+    host.setViewport(viewport);
+    const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
+    const targetId = plan.kind === 'stack' || plan.kind === 'split' ? plan.parentId : plan.targetId;
+    host.setPreview({
+      ...request,
+      outcome: { reader: trial.reader, touched: trial.touched, targetId, hoveredId: targetId },
+    });
+    const preview = host.layout();
+    expect(applyDrop(world(store), plan, admits)).toBe(true);
+    host.setPreview(null);
+    await Promise.resolve();
+    const after = host.layout();
+    host.destroy();
+    return { preview, after };
+  }
+
+  it('holds collapse extents at the child order after the drop (container-host_1 D103)', async () => {
+    const [z, o, u, p] = ids('z', 'o', 'u', 'p');
+    // An empty utility pane stays open first in its parent and shrinks anywhere else.
+    const policy: CollapsePolicy = ({ id, parentId, getNode }) => {
+      if (id !== u || parentId === undefined) return undefined;
+      return getNode(parentId)?.container?.childOrder[0] === u ? null : { extent: 24 };
+    };
+    const store = new Store({ collapsePolicy: policy });
+    store.registerNode(
+      createNode({ id: z, container: { strategyId: 'grid', config: { cols: 1 } } }),
+    );
+    container(store, o);
+    store.registerNode(
+      createNode({ id: u, parentId: z, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(u);
+    pane(store, p, o);
+    const plan = {
+      kind: 'insert',
+      draggingId: p,
+      targetId: z,
+      index: 0,
+      clearCell: false,
+    } as const;
+    const request = { insertId: p, insertIndex: 0, cursor: { x: 0, y: 0 } };
+    const { preview, after } = await hostPreviewAndCommit(store, plan, request, z);
+    expect(after.placements.get(u)?.h).toBe(24);
+    expect(preview.isPreview).toBe(true);
+    expect([...preview.placements]).toEqual([...after.placements]);
+  });
+
+  it('shows the arriving tab of a show-dropped stack (container-host_1 D112)', async () => {
+    const [z, o, a, p] = ids('z', 'o', 'a', 'p');
+    const store = new Store();
+    store.registerNode(
+      createNode({
+        id: z,
+        container: { strategyId: 'stack', config: { show: 'dropped', activeId: a } },
+      }),
+    );
+    container(store, o);
+    pane(store, a, z);
+    pane(store, p, o);
+    const host = new ContainerHost(store, z, new Map([...registry, ['stack', fastStack]]));
+    const plan = {
+      kind: 'insert',
+      draggingId: p,
+      targetId: z,
+      index: 1,
+      clearCell: false,
+    } as const;
+    const request = { insertId: p, insertIndex: 1, cursor: { x: 0, y: 0 } };
+    const { preview, after } = await hostPreviewAndCommit(store, plan, request, z, host);
+    expect([...after.placements.keys()]).toEqual([p]);
+    expect([...preview.placements]).toEqual([...after.placements]);
+  });
+
+  it('sizes an arriving empty group from the order after the drop (container-host_1 D113)', async () => {
+    const [z, o, g, b] = ids('z', 'o', 'g', 'b');
+    const policy: CollapsePolicy = ({ id, parentId, getNode }) =>
+      id === g && parentId !== undefined && getNode(parentId)?.container?.childOrder.includes(g)
+        ? { extent: 24 }
+        : undefined;
+    const store = new Store({ collapsePolicy: policy });
+    container(store, z);
+    container(store, o);
+    container(store, g, o);
+    pane(store, b, z);
+    const plan = {
+      kind: 'insert',
+      draggingId: g,
+      targetId: z,
+      index: 0,
+      clearCell: false,
+    } as const;
+    const request = { insertId: g, insertIndex: 0, cursor: { x: 0, y: 0 } };
+    const { preview, after } = await hostPreviewAndCommit(store, plan, request, z);
+    expect(after.placements.get(g)?.w).toBe(24);
+    expect([...preview.placements]).toEqual([...after.placements]);
+  });
+
+  it('filters the dragged child on the cell the drop writes (container-host_1 D115)', async () => {
+    const [z, a, p] = ids('z', 'a', 'p');
+    const store = new Store();
+    store.registerNode(
+      createNode({ id: z, container: { strategyId: 'grid', config: { cols: 2, rows: 2 } } }),
+    );
+    pane(store, a, z);
+    pane(store, p, z);
+    const uncelled = (node: Node) => node.membership?.placement?.cell === undefined;
+    const host = new ContainerHost(store, z, registry, { includeChild: uncelled });
+    const cell = { col: 1, row: 1 };
+    const plan = { kind: 'cell', draggingId: p, targetId: z, cell } as const;
+    const request = { insertId: p, cell, cursor: { x: 0, y: 0 } };
+    const { preview, after } = await hostPreviewAndCommit(store, plan, request, z, host);
+    expect(after.placements.has(p)).toBe(false);
+    expect([...preview.placements]).toEqual([...after.placements]);
   });
 });

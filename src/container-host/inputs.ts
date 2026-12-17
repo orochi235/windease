@@ -1,6 +1,6 @@
 import type { CollapseDrag } from '../collapse.js';
 import { previewCollapseItems, projectContainerChildren } from '../layout-node-adapter.js';
-import { publishedTree } from '../layout-tree.js';
+import { outcomeTree, publishedTree } from '../layout-tree.js';
 import type { LayoutPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';
@@ -9,7 +9,13 @@ import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
 import { placementEqual } from './placement.js';
-import { type HostState, incomingLayoutItem, invalidate, republish } from './state.js';
+import {
+  type HostState,
+  incomingLayoutItem,
+  invalidate,
+  previewOutcomeOf,
+  republish,
+} from './state.js';
 
 export function writeNatural(
   s: HostState,
@@ -73,6 +79,7 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
       p !== null &&
       a.insertId === p.insertId &&
       a.insertIndex === p.insertIndex &&
+      a.outcome?.reader === p.outcome?.reader &&
       (a.insertOrder === p.insertOrder ||
         (a.insertOrder?.length === p.insertOrder?.length &&
           a.insertOrder?.every((id, i) => p.insertOrder?.[i] === id) === true)) &&
@@ -134,17 +141,25 @@ export function collapseKey(s: HostState): string {
     drag ?? undefined,
     includeChild,
   ).items;
-  const proposed =
-    preview &&
-    previewCollapseItems(
-      tree,
-      parentId,
-      preview,
-      drag ?? undefined,
-      includeChild,
-      s.registry.has(SPLIT_STRATEGY_ID),
-      () => incomingLayoutItem(s, preview.insertId as NodeId),
-    );
+  const outcome = previewOutcomeOf(s);
+  const proposed = outcome
+    ? projectContainerChildren(
+        outcomeTree(store, outcome.reader),
+        parentId,
+        undefined,
+        drag ?? undefined,
+        includeChild,
+      ).items
+    : preview &&
+      previewCollapseItems(
+        tree,
+        parentId,
+        preview,
+        drag ?? undefined,
+        includeChild,
+        s.registry.has(SPLIT_STRATEGY_ID),
+        () => incomingLayoutItem(s, preview.insertId as NodeId),
+      );
   return JSON.stringify(
     [base, proposed ?? []].map((items) =>
       items.flatMap(({ id, collapse }) => (collapse ? [[id, collapse.extent]] : [])),

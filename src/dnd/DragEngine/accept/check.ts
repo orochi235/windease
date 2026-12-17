@@ -1,10 +1,11 @@
 import { resolveLiveCollapse } from '../../../collapse.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
+import type { PreviewOutcome } from '../../../layout-types.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
-import { runTrial } from '../../../store/trial.js';
+import { runTrial, type TrialOutcome } from '../../../store/trial.js';
 import type { FloatInput } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
@@ -46,10 +47,50 @@ export function checkAccept(
   preparedTear?: FloatInput,
 ): boolean {
   if (draggingId === undefined) return false;
+  const tried = trialFor(world, draggingId, drop, preparedTear);
+  if (!tried) return false;
+  const { site, outcome } = tried;
+  if (!outcome.ok) {
+    traceReject(world.rejectTraces, site.targetId, String(outcome.refusal));
+    return false;
+  }
+  return outcome.result;
+}
+
+/**
+ * @internal The tree an accepted drop of `draggingId` leaves, from the trial
+ * `checkAccept` cached, for the hosts on the destination side to lay out.
+ * Undefined for a tear, whose float point moves every sample, and for a drop
+ * the checks refuse.
+ */
+export function dropOutcomeFor(
+  world: DropWorld,
+  draggingId: NodeId,
+  drop: DropCandidate,
+): PreviewOutcome | undefined {
+  if (drop.tear) return undefined;
+  const tried = trialFor(world, draggingId, drop);
+  if (!tried?.outcome.ok || !tried.outcome.result) return undefined;
+  const { outcome, site } = tried;
+  return {
+    reader: outcome.reader,
+    touched: outcome.touched,
+    targetId: site.targetId,
+    hoveredId: site.hoveredId,
+  };
+}
+
+/** Where `drop` lands and its trial, reused from `world.trials` while its plan holds. */
+function trialFor(
+  world: DropWorld,
+  draggingId: NodeId,
+  drop: DropCandidate,
+  preparedTear?: FloatInput,
+): { site: DropSite; outcome: TrialOutcome<boolean> } | undefined {
   const site = siteFor(world, draggingId, drop);
-  if (!site) return false;
+  if (!site) return undefined;
   const plan = planDrop(world, draggingId, drop, preparedTear ? { tear: preparedTear } : {});
-  if (!plan) return false;
+  if (!plan) return undefined;
   // A host's policy or strategy that throws is a fault to report, not a refusal.
   let hostError: { readonly error: unknown } | undefined;
   const run = () =>
@@ -74,11 +115,7 @@ export function checkAccept(
     ) ?? { outcome: run() }
   ).outcome;
   if (hostError) throw hostError.error;
-  if (!outcome.ok) {
-    traceReject(world.rejectTraces, site.targetId, String(outcome.refusal));
-    return false;
-  }
-  return outcome.result;
+  return { site, outcome };
 }
 
 /** The checks a committed drop runs: `ready` before it writes, `admits` on what it wrote. */

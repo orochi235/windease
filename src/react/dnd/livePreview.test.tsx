@@ -263,8 +263,8 @@ describe('Container — live drop preview', () => {
   });
 });
 
-describe('Container — getDropPreview fast path', () => {
-  it('uses strategy.getDropPreview when defined', async () => {
+describe('Container — preview cursor', () => {
+  it('hands the strategy the cursor in scrolled content space', async () => {
     const store = new Store();
     store.registerNode(
       createNode({
@@ -300,7 +300,7 @@ describe('Container — getDropPreview fast path', () => {
     store.showNode(asNodeId('src'));
     store.showNode(asNodeId('a'));
 
-    const spy = vi.spyOn(gridStrategy, 'getDropPreview');
+    const spy = vi.spyOn(gridStrategy, 'layout');
     let controller: ReturnType<typeof useDragController> | null = null;
     const { container } = render(
       <Provider store={store}>
@@ -339,7 +339,7 @@ describe('Container — getDropPreview fast path', () => {
       controller!.updateHoverByPoint(50, 50);
       await new Promise((r) => setTimeout(r, 20));
     });
-    expect(spy.mock.lastCall?.[0].cursor).toEqual({ x: 50, y: 150 });
+    expect(spy.mock.lastCall?.[0].preview?.cursor).toEqual({ x: 50, y: 150 });
     spy.mockRestore();
   });
 });

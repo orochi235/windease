@@ -7,6 +7,7 @@ import type {
   LayoutPreview,
   LayoutResult,
   LayoutStrategy,
+  PreviewOutcome,
   Size,
   StrategyRegistry,
 } from '../layout-types.js';
@@ -188,6 +189,32 @@ export function hostOptions(
     }
   }
   return options;
+}
+
+/**
+ * The trial this host lays its preview out from: on the drop's destination
+ * side, its container is the target, the hovered container, or one between.
+ * A drop that creates a container with no registered strategy has nothing to
+ * lay its children out with, so the host keeps its projection.
+ */
+export function previewOutcomeOf(s: HostState): PreviewOutcome | undefined {
+  const outcome = s.preview?.outcome;
+  if (!outcome) return undefined;
+  const { targetId, hoveredId, reader } = outcome;
+  if (s.parentId !== targetId && s.parentId !== hoveredId) {
+    // Root first, ending at the target.
+    const path = reader.getAncestors(targetId);
+    const top = path.findIndex((node) => node.id === hoveredId);
+    if (top < 0 || !path.slice(top + 1).some((node) => node.id === s.parentId)) return undefined;
+  }
+  for (const id of outcome.touched) {
+    const strategyId = reader.getNode(id)?.container?.strategyId;
+    if (strategyId === undefined || s.store.getNodeTruth(id) || s.registry.has(strategyId))
+      continue;
+    trace('layout', `preview: ${s.parentId} projects, new ${id} has no strategy ${strategyId}`);
+    return undefined;
+  }
+  return outcome;
 }
 
 /** The source's ancestor records that can change what departure settles. */

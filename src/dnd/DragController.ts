@@ -1,6 +1,6 @@
 import type { CollapseDrag } from '../collapse.js';
 import { cancelOnEscape, watchRelease } from '../gesture-dom.js';
-import type { Size } from '../layout-types.js';
+import type { PreviewOutcome, Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { sameConfig } from '../same-config.js';
 import type { Store } from '../store/index.js';
@@ -404,6 +404,11 @@ export class DragController {
   /** @internal The wrapper reserved by the engaged split, if any. */
   get splitWrapperId(): NodeId | undefined {
     return this.engine.splitWrapperId;
+  }
+
+  /** @internal The tree the accepted hover's drop leaves, for the destination's hosts. */
+  get previewOutcome(): PreviewOutcome | undefined {
+    return this.engine.previewOutcome;
   }
 
   state(): DragState | null {
