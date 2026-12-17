@@ -62,7 +62,7 @@ function createRegistry(): GeometryRegistry {
   const unplaced = new Map<NodeId, readonly NodeId[]>();
   const subscribers = new Set<() => void>();
   const flowMeasurements = new Set<() => void>();
-  const siblingReorders = new Map<NodeId, { allowed: boolean }>();
+  const siblingReorders = new Map<NodeId, { allowed: boolean }[]>();
   let published = '';
   return {
     rects,
@@ -88,13 +88,18 @@ function createRegistry(): GeometryRegistry {
     },
     registerSiblingReorder(id, allowed) {
       const binding = { allowed };
-      siblingReorders.set(id, binding);
+      const bindings = siblingReorders.get(id) ?? [];
+      bindings.push(binding);
+      siblingReorders.set(id, bindings);
       return () => {
-        if (siblingReorders.get(id) === binding) siblingReorders.delete(id);
+        const index = bindings.indexOf(binding);
+        if (index < 0) return;
+        bindings.splice(index, 1);
+        if (bindings.length === 0) siblingReorders.delete(id);
       };
     },
     allowsSiblingReorder(id) {
-      return siblingReorders.get(id)?.allowed ?? true;
+      return siblingReorders.get(id)?.at(-1)?.allowed ?? true;
     },
     refreshFlowGeometry() {
       // Effects attach deepest-first. A descendant composing against its

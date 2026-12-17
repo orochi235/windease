@@ -101,10 +101,16 @@ export function isVisibleFocusTarget<T extends Element>(wrapper: T | null): wrap
   let child: Element | null = null;
   for (let node: Element | null = wrapper; node; node = composedParent(node)) {
     const css = view?.getComputedStyle(node);
+    const parent = node.parentElement;
     if (
       node.hasAttribute('inert') ||
       css?.display === 'none' ||
+      (!child && css?.display === 'contents') ||
       (child && css?.contentVisibility === 'hidden') ||
+      (parent?.shadowRoot && !node.assignedSlot) ||
+      (parent?.localName === 'slot' &&
+        'assignedNodes' in parent &&
+        (parent as HTMLSlotElement).assignedNodes().length > 0) ||
       (child &&
         node.localName === 'details' &&
         !node.hasAttribute('open') &&
@@ -129,7 +135,7 @@ export function activeElementFor(root: HTMLElement): Element | null {
   const scope = root.getRootNode();
   let active =
     'activeElement' in scope
-      ? (scope as Document | ShadowRoot).activeElement
+      ? ((scope as Document | ShadowRoot).activeElement ?? root.ownerDocument.activeElement)
       : root.ownerDocument.activeElement;
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
   return active;

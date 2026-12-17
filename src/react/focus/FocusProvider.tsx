@@ -38,6 +38,7 @@ import {
   inFocusScope,
   isVisibleFocusTarget,
   visibleFocusWrapper,
+  WITHHELD_ROOT,
 } from './domFocusAdapter.js';
 import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
 
@@ -397,6 +398,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
           'hidden',
           'inert',
           'open',
+          'slot',
+          'name',
         ],
       };
       const options = {

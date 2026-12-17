@@ -96,7 +96,8 @@ export function useFlowGeometry(
       el.addEventListener('scroll', measure, true);
       const win = el.ownerDocument.defaultView;
       win?.addEventListener('resize', measure);
-      const ancestors: EventTarget[] = win ? [win] : [];
+      win?.addEventListener('scroll', measure);
+      const ancestors: Element[] = [];
       for (let parent = composedParent(el); parent; parent = composedParent(parent)) {
         ancestors.push(parent);
       }
@@ -125,12 +126,16 @@ export function useFlowGeometry(
             } else measure();
           })
         : undefined;
-      mutations?.observe(el, {
-        attributeFilter: ['class', 'style', 'hidden', 'data-node'],
+      const visibilityAttributes = {
+        attributeFilter: ['class', 'style', 'hidden', 'inert', 'open', 'data-node', 'slot', 'name'],
         attributes: true,
+      };
+      mutations?.observe(el, {
+        ...visibilityAttributes,
         childList: true,
         subtree: true,
       });
+      for (const ancestor of ancestors) mutations?.observe(ancestor, visibilityAttributes);
       measureChildren();
       const unregister = registerElementMeasurement(registry, el, measure);
       return () => {
@@ -139,6 +144,7 @@ export function useFlowGeometry(
         mutations?.disconnect();
         el.removeEventListener('scroll', measure, true);
         win?.removeEventListener('resize', measure);
+        win?.removeEventListener('scroll', measure);
         for (const ancestor of ancestors) ancestor.removeEventListener('scroll', measure);
         let removed = false;
         for (const [id, rect] of published.current) {
