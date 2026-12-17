@@ -66,7 +66,12 @@ export function checkAccept(
       }),
     );
   const outcome = (
-    world.trials?.trialOf(plan, `${drop.targetId}|${drop.asked}`, run) ?? { outcome: run() }
+    world.trials?.reuseOrRun(
+      plan,
+      `${drop.targetId}|${drop.asked}`,
+      run,
+      () => hostError === undefined,
+    ) ?? { outcome: run() }
   ).outcome;
   if (hostError) throw hostError.error;
   if (!outcome.ok) {

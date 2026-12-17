@@ -19,9 +19,14 @@ export class DropTrials {
   /**
    * The cached trial of `plan`, or `run`'s, kept unless the plan is a tear.
    * `scope` names what else the verdict reads that the plan does not carry,
-   * such as the hovered container.
+   * such as the hovered container. A trial `keep` refuses is returned, not cached.
    */
-  trialOf(plan: DropPlan, scope: string, run: () => TrialOutcome<boolean>): DropTrial {
+  reuseOrRun(
+    plan: DropPlan,
+    scope: string,
+    run: () => TrialOutcome<boolean>,
+    keep: () => boolean = () => true,
+  ): DropTrial {
     const version = coreOf(this.store).version;
     if (version !== this.#version) {
       this.#byKey.clear();
@@ -32,7 +37,7 @@ export class DropTrials {
     let trial = this.#byKey.get(key);
     if (!trial) {
       trial = { outcome: run(), plan };
-      this.#byKey.set(key, trial);
+      if (keep()) this.#byKey.set(key, trial);
     }
     return trial;
   }

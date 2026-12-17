@@ -373,8 +373,8 @@ export class DragEngine {
 
   /** Sample again where the cursor last was, unless a newer point is queued.
    *  Deferred like any sample, so a target that unregisters and re-registers
-   *  in one render is back before it runs. */
-  /** Registrations answer for the policies a trial asked, so a change to one voids the trials. */
+   *  in one render is back before it runs. Clears the cached trials: a
+   *  registration change alters the policies they asked. */
   private resample(): void {
     this.trials.clear();
     if (this.active && this.lastSample) this.samples.pushUnlessQueued(this.lastSample);
