@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.container` (6 files, 1347 lines) at th
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D89 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.25. `skulkr scour report react.container` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.20. `skulkr scour report react.container` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -45,6 +45,7 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  28 | codex  |        9 |   2 |       99 |  52 |  22 |      158.3 |   59.3 |    24.6% | $0.77 |    $0.16 |     4.0 |
 |  29 | codex  |        6 |   2 |      101 |  54 |  21 |      168.0 |   67.0 |    24.9% | $0.55 |    $0.16 |     2.8 |
 |  30 | codex  |        6 |   1 |      102 |  55 |  20 |      175.1 |   73.1 |    24.7% | $0.50 |    $0.16 |     2.3 |
+|  31 | codex  |        9 |   8 |      110 |  63 |  19 |      211.1 |  101.1 |    27.3% | $0.60 |    $0.16 |     3.7 |
 
 ## Estimates
 
@@ -53,8 +54,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       16 |       32.2 |   16.2 |    23.1% |       – |
-| all sources | Chao2     |        30 |      102 |       30.0 |   73.1 |    24.7% |       – |
+| codex       | Chao2     |         1 |        9 |          – |      – |        – |       – |
+| all sources | Chao2     |        31 |      110 |       31.0 |  101.1 |    27.3% |       – |
 
 ## Defects
 
@@ -157,10 +158,18 @@ Each source's column counts the occasions that found the defect.
 | D93  | A dormant strategy's axis overrides the CSS direction in flow mode                                                                                              | src/react/Container.tsx:493 (StoreContainer)                          |    26 |     4 | medium   |
 | D94  | The first flow raise can move absolutely positioned chrome                                                                                                      | src/react/Container.tsx:672 (StoreContainer)                          |    26 |     1 | low      |
 | D95  | A hidden reorder preview can intercept the drop with its own nested Container                                                                                   | src/react/Container.tsx:492 (StoreContainer)                          |    26 |     1 | medium   |
-| D96  | Swapping between chrome handlers that share a name can throw a hook-order error, because the handlers share one slot                                            | src/react/NodeRenderer.tsx:43 (resolveChrome)                         |    27 |     2 | medium   |
+| D96  | Swapping between chrome handlers that share a name can throw a hook-order error, because the handlers share one slot                                            | src/react/NodeRenderer.tsx:43 (resolveChrome)                         |    27 |     3 | medium   |
 | D97  | If the layout strategy is swapped while a strip seam is held, the gesture goes on to resize a grid span                                                         | src/react/AffordanceHandle.tsx:69 (samePress)                         |    27 |     1 | medium   |
 | D98  | A grid track's last pointer sample is applied after the drag ends, so the track keeps animating after release                                                   | src/react/AffordanceHandle.tsx:173 (AffordanceHandle.dispatch)        |    28 |     1 | low      |
 | D99  | Fitting a Container drops its inline flex and grid item placement styles                                                                                        | src/react/Container.tsx:559 (StoreContainer)                          |    28 |     1 | medium   |
 | D100 | Reordering a memoized pane list does not update the registry, so the store's child order stays stale                                                            | src/react/ParentContext.tsx:55 (useChildRegistry)                     |    29 |     1 | medium   |
 | D101 | NodeRenderer keeps the previous store's chrome/editor state after its store is swapped for one with matching node IDs                                           | src/react/NodeRenderer.tsx:87 (NodeRenderer)                          |    29 |     1 | medium   |
 | D102 | Declarative Container loses the paint rank (raise order) of its flow children                                                                                   | src/react/Container.tsx:323 (DeclarativeContainer)                    |    30 |     1 | medium   |
+| D103 | After a Suspense retry, a pressed affordance keeps holding a gesture that was already cancelled                                                                 | src/react/AffordanceHandle.tsx:550 (AffordanceHandle)                 |    31 |     1 | medium   |
+| D104 | If a move callback throws, the resize stays active                                                                                                              | src/react/AffordanceHandle.tsx:406 (movePointer)                      |    31 |     1 | low      |
+| D105 | A container renders controls for panes that its chrome map leaves out                                                                                           | src/react/Container.tsx:856 (StoreContainer)                          |    31 |     1 | medium   |
+| D106 | Raised panes and their controls are given different depths, so the controls do not stack with their panes                                                       | src/react/Container.tsx:856 (StoreContainer)                          |    31 |     1 | medium   |
+| D107 | Fresh drop hit tests read the base layout, so they can disagree with the raised CSS paint order                                                                 | src/react/Container.tsx:509 (readRenderedBaseLayout)                  |    31 |     1 | medium   |
+| D108 | Registry order does not follow shells rendered inside an open shadow root                                                                                       | src/react/ParentContext.tsx:93 (compareOrder)                         |    31 |     1 | low      |
+| D109 | When a strategy moves panes through state, the final pointer sample is still animated                                                                           | src/react/AffordanceHandle.tsx:196 (dispatch)                         |    31 |     1 | low      |
+| D110 | A keyboard hide can restore a replaced sibling's old size onto the pane that replaced it                                                                        | src/react/AffordanceHandle.tsx:612 (onKeyDown)                        |    31 |     1 | medium   |

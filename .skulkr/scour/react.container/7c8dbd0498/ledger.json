@@ -338,6 +338,17 @@
    "at": "2026-12-16T02:33:12.121Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.5988015,
+   "minutes": 3.698,
+   "at": "2026-12-16T05:24:08.164Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -2621,12 +2632,14 @@
    "firstOccasion": 27,
    "sightings": [
     27,
-    28
+    28,
+    31
    ],
    "sources": {
     "codex": [
      27,
-     28
+     28,
+     31
     ]
    },
    "fix": [
@@ -2760,12 +2773,179 @@
      30
     ]
    }
+  },
+  {
+   "id": "D103",
+   "claim": "After a Suspense retry, a pressed affordance keeps holding a gesture that was already cancelled",
+   "where": "src/react/AffordanceHandle.tsx:550 (AffordanceHandle)",
+   "severity": "medium",
+   "scenario": "Press a gutter, then show a Suspense fallback around its container while the pointer is still held. The layout cleanup in useGesture cancels the gesture, but the passive cleanup here does not run when Suspense hides the subtree. Pointer state, fallback window listeners if capture was unavailable, and the host's resizing flag can survive the hide. On reveal the old press can dispatch again or reject the next press if its release was missed. Hiding should end the press and release its resources.",
+   "size": "function",
+   "cause": "pointer cleanup has a different effect lifetime from gesture cleanup",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "If a move callback throws, the resize stays active",
+   "where": "src/react/AffordanceHandle.tsx:406 (movePointer)",
+   "severity": "low",
+   "scenario": "A controlled pane's onPlacementChange throws when a pointer move attempts to write a new size. The move has already advanced last.current and leaves the pointer capture, active resize flag, and gesture alive. The next move can dispatch another write, and a later release can commit an earlier armed bury. Release already uses finally to cancel on a failed final sample. A failed earlier sample should also end the press without committing a bury.",
+   "size": "function",
+   "cause": "movement dispatch lacks the failure cleanup used on release",
+   "confidence": "likely",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "A container renders controls for panes that its chrome map leaves out",
+   "where": "src/react/Container.tsx:856 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Use desktop layout with drag and close controls, enable affordances, and supply chrome for editor nodes only. A visible store child of another kind has no pane wrapper, but its title-band handle and close button still appear in the pointer and tab order and can move the invisible child or request its closure. The same issue leaves laid-out controls over a locally dragged pane while its preview wrapper is inert. Child-owned controls should follow the pane that owns them.",
+   "fix": [
+    "src/react/presets/shell/SplitPreview.tsx"
+   ],
+   "size": "function",
+   "cause": "unfiltered strategy affordances render independently of the drawn panes",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "Raised panes and their controls are given different depths, so the controls do not stack with their panes",
+   "where": "src/react/Container.tsx:856 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Enable raise and affordances for a strategy with overlapping panes at the same depth and a child-owned title-band affordance for each. The pane renderer allocates a separate depth per pane, but both handles use the upper depth for the shared layer. A covered pane's title band can intercept a press on the visible pane. Preset hosts already map child-owned controls to their own pane's depth. Fractional depths can also get out of sync without raise because the pane depths are remapped while affordance depths are left in strategy units.",
+   "fix": [
+    "src/react/presets/shell/SplitPreview.tsx"
+   ],
+   "size": "function",
+   "cause": "paint depth is converted per pane and per affordance layer using different rules",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "Fresh drop hit tests read the base layout, so they can disagree with the raised CSS paint order",
+   "where": "src/react/Container.tsx:509 (readRenderedBaseLayout)",
+   "severity": "medium",
+   "scenario": "Overlap two panes at the same strategy z in a container with raise, splitOnDrop enabled, and a custom drop intent that picks the highest z. In ordinary hover the callback receives measured CSS depths, which distinguish the raised pane from the lower pane. Once an accepted preview displaces the panes, the callback sees reconstructed base rectangles with both original z values. The same point can resolve to another pane while the preview is active. The reconstructed base should preserve the ordering of the base DOM.",
+   "fix": [
+    "src/react/presets/shell/SplitPreview.tsx"
+   ],
+   "size": "function",
+   "cause": "base hit-test rectangles omit the effective CSS depths",
+   "confidence": "sure",
+   "recurs": "D21",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Registry order does not follow shells rendered inside an open shadow root",
+   "where": "src/react/ParentContext.tsx:93 (compareOrder)",
+   "severity": "low",
+   "scenario": "Portal a preset's keyed children into an open shadow root on a descendant element of the preset, then reorder those keyed children in JSX. The preset shell contains the shadow host, but ordinary contains does not cross into its shadow root, and the observer on the shell cannot see mutations there. Once the shell is bound, snapshot also skips the render-observation fallback. The children keep their old registry order and a preset reconciling childOrder from it does not follow the rendered order.",
+   "size": "design",
+   "cause": "bound registry only observes and compares the light DOM",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "When a strategy moves panes through state, the final pointer sample is still animated",
+   "where": "src/react/AffordanceHandle.tsx:196 (dispatch)",
+   "severity": "low",
+   "scenario": "Drag a floating pane and release at a position beyond the last delivered pointermove. The handler applies that final sample through floatingStrategy.reduce, which changes container state alone. The host reports no config or placement write, so release passes false for finalResize and the last movement can ease over settleMs after resizing is cleared. The final sample should stay under the same settle suppression as moves taken while holding the handle.",
+   "fix": [
+    "src/container-host/strategy-calls.ts",
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "the resize result omits state-only placement changes",
+   "confidence": "sure",
+   "recurs": "D98",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "A keyboard hide can restore a replaced sibling's old size onto the pane that replaced it",
+   "where": "src/react/AffordanceHandle.tsx:612 (onKeyDown)",
+   "severity": "medium",
+   "scenario": "Start a keyboard resize on an overshoot-hide strip, then replace the non-victim pane in the store with a new pane of the same ID and a different size in one update. Keep focus on the unchanged seam, press arrows until the other pane arms, then press Enter. The keyboard path reuses the capture taken before the replacement, and the subsequent resize adds the replacement's ID to the written set. Hiding restores the original pane's size onto the replacement. Keyboard capture should be invalidated when the participating pane identities change, as a held pointer press is.",
+   "size": "function",
+   "cause": "keyboard capture tracks the victim identity only once armed",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1347,
- "reviewAt": "61254e8e5104526235e73ce5972344adbd5e5b18",
+ "reviewAt": "ab8cd22ca44fa00eb1aef0d95b9f1f4fc5e14411",
  "fixMoves": [
   {
    "run": 11,
@@ -2835,6 +3015,13 @@
    "after": 25,
    "from": "5f76fb389d0dbf61f9d79b3983a3b3414a47d3c0",
    "to": "13aa00dc29b51623b19449b4c83694dfaf01e768",
+   "changed": true
+  },
+  {
+   "run": 251,
+   "after": 30,
+   "from": "61254e8e5104526235e73ce5972344adbd5e5b18",
+   "to": "e997b7d33e73f081085857de8967f128b8b1cc04",
    "changed": true
   }
  ],
@@ -2937,6 +3124,33 @@
    "from": "238b4076859d8072f30dfce9e5fc7a95df0431d4",
    "to": "320a5f0d276aeb779babfd0bf2292aac796342ed",
    "changed": true
+  },
+  {
+   "id": "D89",
+   "run": null,
+   "verdict": "fixed",
+   "after": 31,
+   "from": "e997b7d33e73f081085857de8967f128b8b1cc04",
+   "to": "ab8cd22ca44fa00eb1aef0d95b9f1f4fc5e14411",
+   "changed": false
+  },
+  {
+   "id": "D90",
+   "run": null,
+   "verdict": "fixed",
+   "after": 31,
+   "from": "ab8cd22ca44fa00eb1aef0d95b9f1f4fc5e14411",
+   "to": "ab8cd22ca44fa00eb1aef0d95b9f1f4fc5e14411",
+   "changed": false
+  },
+  {
+   "id": "D91",
+   "run": null,
+   "verdict": "fixed",
+   "after": 31,
+   "from": "ab8cd22ca44fa00eb1aef0d95b9f1f4fc5e14411",
+   "to": "ab8cd22ca44fa00eb1aef0d95b9f1f4fc5e14411",
+   "changed": false
   }
  ],
  "drifts": [
