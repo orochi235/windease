@@ -1,8 +1,4 @@
-import {
-  type ChildOrderCommit,
-  controlsDeparture,
-  settleInsertOrder,
-} from './dnd/controlledOrder.js';
+import { type ChildOrderCommit, controlsDeparture } from './dnd/controlledOrder.js';
 import { checkReparentPolicy, reparentChecks } from './dnd/DragEngine/accept/check.js';
 import { applyDrop } from './dnd/DragEngine/commit/apply.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
@@ -13,7 +9,7 @@ import { isFocusable, isShownInAncestors, isWithin } from './focus/successor.js'
 import type { GeometrySource, NavDirection } from './focus/types.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeId } from './node.js';
-import { placeRespectingPins } from './pinning.js';
+import { placeRespectingPins, preservePinsAfterRemoval } from './pinning.js';
 import type { Store } from './store/index.js';
 import { trace } from './trace.js';
 
@@ -99,10 +95,14 @@ function transferSlots(
   const inserted = placeRespectingPins(draft, id, at, pinOf);
   const { removed } = projectDeparture(store, id, parentId);
   const keepsPin = store.getNodeTruth(parentId)?.container?.allowsPinning;
-  const settled = settleInsertOrder(inserted, id, removed, (child) =>
-    child === id && !keepsPin ? null : pinOf(child),
-  );
-  return { insertionAt: inserted.indexOf(id), finalAt: settled.indexOf(id) };
+  const remaining = inserted.filter((child) => child === id || !removed.has(child));
+  const landing = inserted.indexOf(id);
+  const arrivalPin = keepsPin && pinOf(id) !== null ? landing : null;
+  const settled =
+    inserted.length === remaining.length
+      ? inserted
+      : preservePinsAfterRemoval(remaining, (child) => (child === id ? arrivalPin : pinOf(child)));
+  return { insertionAt: landing, finalAt: settled.indexOf(id) };
 }
 
 function allowsMoveBetween(store: Store, from: NodeId, to: NodeId): boolean {

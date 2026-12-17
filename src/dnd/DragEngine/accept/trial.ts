@@ -7,7 +7,9 @@ import { traceReject } from '../../reject-trace.js';
 import { applyDrop } from '../commit/apply.js';
 import { planDrop } from '../commit/plan.js';
 import { sameCandidate } from '../hover.js';
-import type { DragState, DropCandidate, DropWorld } from '../types.js';
+import { effectiveTarget } from '../targets.js';
+import { dropStrategyAt } from '../tree.js';
+import type { DragEngineOptions, DragState, DropCandidate, DropWorld } from '../types.js';
 import { admitsOutcome, applyWorldOf } from './check.js';
 import { type DropSite, siteFor } from './site.js';
 import type { AcceptVerdicts } from './verdicts.js';
@@ -106,12 +108,13 @@ function trialFor(
   if (!plan) return undefined;
   // A host's policy or strategy that throws is a fault to report, not a refusal.
   let hostError: { readonly error: unknown } | undefined;
-  const run = () =>
-    runTrial(world.store, () =>
-      applyDrop(applyWorldOf(world), plan, {
+  const run = (readNatural: DragEngineOptions['naturalSizeOf']) => {
+    const measured = { ...world, naturalSizeOf: readNatural };
+    return runTrial(world.store, () =>
+      applyDrop(applyWorldOf(measured), plan, {
         admits: () => {
           try {
-            return admitsOutcome(world, draggingId, drop, site);
+            return admitsOutcome(measured, draggingId, drop, site);
           } catch (error) {
             hostError = { error };
             throw error;
@@ -119,14 +122,20 @@ function trialFor(
         },
       }),
     );
-  const outcome = (
+  };
+  const outcome =
     world.trials?.reuseOrRun(
       plan,
-      `${drop.targetId}|${drop.asked}`,
+      [
+        drop.targetId,
+        drop.asked,
+        effectiveTarget(world.dropTargets.get(site.hoveredId)),
+        effectiveTarget(world.dropTargets.get(site.targetId)),
+        dropStrategyAt(world, world.store.getNodeTruth(site.targetId)),
+      ],
       run,
-      () => hostError === undefined,
-    ) ?? { outcome: run() }
-  ).outcome;
+      { naturalSizeOf: world.naturalSizeOf, keep: () => hostError === undefined },
+    ).outcome ?? run(world.naturalSizeOf);
   if (hostError) throw hostError.error;
   return { site, outcome };
 }

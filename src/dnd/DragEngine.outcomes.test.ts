@@ -12,7 +12,7 @@ vi.mock('../store/trial.js', async (importOriginal) => {
   };
 });
 
-import { asNodeId, createNode, type LayoutStrategy, Store } from '../index.js';
+import { asNodeId, createNode, type LayoutItem, type LayoutStrategy, Store } from '../index.js';
 import { runTrial } from '../store/trial.js';
 import { DropTrials } from './DragEngine/accept/outcomes.js';
 import { checkAccept } from './DragEngine/accept/trial.js';
@@ -131,6 +131,129 @@ describe('trial outcomes', () => {
     expect(runs).toBe(1);
     trials.reuseOrRun(plan(after), 'scope', run);
     expect(runs).toBe(2);
+  });
+
+  it('invalidates the same hover plan when a natural-size read changes', () => {
+    const { store } = scene();
+    const pane = asNodeId('p');
+    store.setHints(pane, { sizing: { w: 'content' } });
+    const size = { w: 80, h: 40 };
+    let known = false;
+    const canAccept = vi.fn((items: LayoutItem[]) => (items[0]?.natural?.w ?? 0) <= 100);
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'measurement',
+      canAccept,
+      layout: () => ({ placements: new Map(), affordances: [] }),
+    };
+    const engine = new DragEngine(store, {
+      getStrategy: () => strategy,
+      naturalSizeOf: () => (known ? size : undefined),
+    });
+    engine.addDropTarget(asNodeId('z2'), { bounds: () => BOUNDS });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.updateHoverByPoint(51, 50);
+    expect(canAccept).toHaveBeenCalledTimes(1);
+
+    known = true;
+    engine.updateHoverByPoint(52, 50);
+    expect(canAccept).toHaveBeenCalledTimes(2);
+    size.w = 140;
+    engine.updateHoverByPoint(53, 50);
+    expect(canAccept).toHaveBeenCalledTimes(3);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+  });
+
+  it('re-asks a stable external policy at release even after refusing the hover', () => {
+    const { store } = scene();
+    const pane = asNodeId('p');
+    const to = asNodeId('z2');
+    let allowed = false;
+    const policy = vi.fn(() => allowed);
+    const engine = new DragEngine(store);
+    engine.addDropTarget(to, { bounds: () => BOUNDS, acceptPolicy: policy });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    allowed = true;
+    engine.updateHoverByPoint(51, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    expect(policy).toHaveBeenCalledOnce();
+
+    engine.drop();
+
+    expect(store.getParentTruth(pane)?.id).toBe(to);
+    expect(policy).toHaveBeenCalledTimes(3);
+  });
+
+  it('rechecks a lower drop layer when the upper layer becomes unavailable', () => {
+    const { store } = scene();
+    const pane = asNodeId('p');
+    const to = asNodeId('z2');
+    const engine = new DragEngine(store);
+    let shown = true;
+    engine.addDropTarget(to, {
+      bounds: () => BOUNDS,
+      getInsertionIndex: () => 0,
+      acceptPolicy: () => true,
+    });
+    engine.addDropTarget(to, {
+      bounds: () => BOUNDS,
+      present: () => shown,
+      acceptPolicy: () => false,
+    });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+
+    shown = false;
+    engine.updateHoverByPoint(51, 50);
+
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(store.getParentTruth(pane)?.id).toBe(to);
+  });
+
+  it('keeps recent cell trials while evicting old auto-scroll rows', () => {
+    const { store } = scene();
+    const trials = new DropTrials(store);
+    const draggingId = asNodeId('p');
+    const targetId = asNodeId('z2');
+    const run = vi.fn(() => runTrial(store, () => true));
+    const row = (row: number) =>
+      trials.reuseOrRun({ kind: 'cell', targetId, draggingId, cell: { col: 0, row } }, 'grid', run);
+    for (let index = 0; index < 48; index++) row(index);
+
+    row(47);
+    expect(run).toHaveBeenCalledTimes(48);
+    row(0);
+    expect(run).toHaveBeenCalledTimes(49);
+  });
+
+  it('stacks with a cyclic option object without serializing it', () => {
+    const { store } = scene();
+    const pane = asNodeId('p');
+    const to = asNodeId('z2');
+    const onto = asNodeId('onto');
+    store.registerNode(createNode({ id: onto, parentId: to }));
+    store.showNode(onto);
+    const config: Record<string, unknown> = {};
+    config.custom = config;
+    const engine = new DragEngine(store, { stackConfig: config });
+    engine.addDropTarget(to, {
+      bounds: () => BOUNDS,
+      getDropIntent: () => ({ kind: 'stack', ontoId: onto }),
+    });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+
+    engine.drop();
+
+    const stack = store.getParentTruth(pane);
+    expect(stack?.id).toBe(store.getParentTruth(onto)?.id);
+    expect(stack?.container?.strategyId).toBe('stack');
   });
 
   it('runs a fresh trial once the store changes', () => {

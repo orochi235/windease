@@ -754,7 +754,8 @@ export class DragController {
       this.engine.refreshHoverGeometry();
     };
     const roots = this.dragShadows;
-    this.syncShadowScroll = () => {
+    const sync = () => {
+      const current = () => this.syncShadowScroll === sync;
       const wanted = new Set<ShadowRoot>();
       const addRoots = (element: Element | null | undefined) => {
         if (
@@ -774,20 +775,25 @@ export class DragController {
       for (const layers of this.elements.values()) {
         for (const layer of layers) {
           addRoots(layer.readElement());
+          if (!current()) return;
           addRoots(layer.scrollElement());
+          if (!current()) return;
         }
       }
       for (const root of roots) {
+        if (!current()) return;
         if (wanted.has(root)) continue;
         root.removeEventListener('scroll', refresh, true);
         this.publishDragShadow(root, false);
       }
       for (const root of wanted) {
+        if (!current()) return;
         if (roots.has(root)) continue;
         root.addEventListener('scroll', refresh, true);
         this.publishDragShadow(root, true);
       }
     };
+    this.syncShadowScroll = sync;
     view?.addEventListener('scroll', refresh, true);
     this.unbindScroll = () => {
       this.syncShadowScroll = null;

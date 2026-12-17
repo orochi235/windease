@@ -9,6 +9,7 @@ import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
 import { traceReject } from '../../reject-trace.js';
 import { applyDrop, type DropApplyWorld, type DropChecks } from '../commit/apply.js';
+import { dropStrategyAt } from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { type DropSite, siteFor } from './site.js';
 
@@ -54,8 +55,7 @@ export function admitsOutcome(
           if (!hovered) return false;
           const options = strategyOptions(hovered.config);
           let items: AcceptItem[] | undefined;
-          const prospective = () =>
-            (items ??= itemsIn(world, hoveredId, draggingId, site.sourceParentId, tear));
+          const prospective = () => (items ??= itemsIn(world, hoveredId, draggingId, site, tear));
           if (
             !acceptsConfigAdmits({
               traced: world.rejectTraces,
@@ -79,22 +79,19 @@ export function admitsOutcome(
             })
           );
         };
-  if (!container) {
-    // A tear or a cell drop names a place in the destination; an insert's survivor joins the parent it unsplit into.
-    if (tear || drop.intent?.kind === 'cell' || redirectedVerdict?.() === false) {
-      traceReject(world.rejectTraces, targetId, 'the drop dissolves its destination');
-      return false;
-    }
-    trace('dnd', `checkAccept ${targetId}: the drop dissolves its destination`);
-    return true;
+  // A tear or cell drop names a place in the destination. An insert may
+  // dissolve it, but still goes through the destination's rejection policy.
+  if (!container && (tear || drop.intent?.kind === 'cell')) {
+    traceReject(world.rejectTraces, targetId, 'the drop dissolves its destination');
+    return false;
   }
   return admitsTarget(
     world,
     draggingId,
     targetId,
-    container,
+    container ?? site.originalTarget,
     site,
-    world.dropTargets.get(targetId)?.acceptPolicy,
+    container ? world.dropTargets.get(targetId)?.acceptPolicy : site.originalPolicy,
     drop,
     redirectedVerdict,
   );
@@ -136,11 +133,13 @@ export function reparentChecks(
   parent: NodeId,
   acceptPolicy: AcceptPolicy | undefined,
 ): DropChecks {
-  const sourceParentId = world.store.getNodeTruth(source)?.membership?.parentId;
+  const { store } = world;
+  const sourceParentId = store.getNodeTruth(source)?.membership?.parentId;
+  const originalTarget = store.getNodeTruth(parent)?.container;
   return {
     admits: () => {
-      const container = world.store.getNodeTruth(parent)?.container;
-      if (!container || sourceParentId === undefined) return false;
+      const container = store.getNodeTruth(parent)?.container;
+      if (!container || !originalTarget || sourceParentId === undefined) return false;
       return admitsTarget(
         world,
         source,
@@ -150,6 +149,8 @@ export function reparentChecks(
           targetId: parent,
           hoveredId: parent,
           sourceParentId,
+          originalTarget,
+          originalPolicy: acceptPolicy,
           withinParent: sourceParentId === parent,
           structural: false,
         },
@@ -165,7 +166,7 @@ function itemsIn(
   world: PolicyWorld,
   parentId: NodeId,
   draggingId: NodeId,
-  sourceParentId: NodeId,
+  site: Pick<DropSite, 'sourceParentId' | 'promoted'>,
   tear: boolean,
 ): AcceptItem[] {
   const { store } = world;
@@ -178,8 +179,10 @@ function itemsIn(
     if (held) item.collapse = held;
     const arriving = child.id === draggingId;
     if (item.hints?.sizing && !(arriving && tear)) {
-      const natural = world.naturalSizeOf?.(arriving ? sourceParentId : parentId, child.id);
-      if (natural) item.natural = natural;
+      const natural = world.naturalSizeOf?.(arriving ? site.sourceParentId : parentId, child.id);
+      const promoted = site.promoted?.id === child.id ? site.promoted : undefined;
+      const measured = natural ?? (promoted && world.naturalSizeOf?.(promoted.parent, child.id));
+      if (measured) item.natural = measured;
     }
     items.push(item);
   }
@@ -203,7 +206,7 @@ function admitsTarget(
   // Build the child list at most once, only when a policy needs it.
   let items: AcceptItem[] | undefined;
   const prospective = (): AcceptItem[] =>
-    (items ??= itemsIn(world, targetId, draggingId, site.sourceParentId, tear));
+    (items ??= itemsIn(world, targetId, draggingId, site, tear));
 
   if (
     !acceptsConfigAdmits({
@@ -233,10 +236,7 @@ function admitsTarget(
     return false;
   }
   const override = hovered === true || verdict === true;
-  const strategy =
-    store.getNodeTruth(targetId)?.hints?.render === 'flow'
-      ? undefined
-      : world.getStrategy?.(container.strategyId);
+  const strategy = dropStrategyAt(world, store.getNodeTruth(targetId));
   if (
     !override &&
     (!withinParent ||
@@ -280,7 +280,7 @@ function policyVerdict(
   try {
     return askPolicy(
       store,
-      () => policy({ ...context, options: copyPolicyData(context.options) }),
+      () => policy(copyPolicyData(context)),
       () => undefined,
     );
   } catch (err) {
@@ -296,11 +296,11 @@ function copyPolicyData<T>(value: T, seen = new WeakMap<object, unknown>()): T {
   if (prior !== undefined) return prior as T;
   if (value instanceof Date) return new Date(value.getTime()) as T;
   if (value instanceof RegExp) return new RegExp(value) as T;
+  if (value instanceof URL) return new URL(value.href) as T;
   if (value instanceof Map) {
     const copy = new Map();
     seen.set(value, copy);
-    for (const [key, entry] of value)
-      copy.set(copyPolicyData(key, seen), copyPolicyData(entry, seen));
+    for (const [key, entry] of value) copy.set(key, copyPolicyData(entry, seen));
     return copy as T;
   }
   if (value instanceof Set) {
