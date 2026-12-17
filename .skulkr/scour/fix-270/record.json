@@ -1,0 +1,351 @@
+{
+ "run": 270,
+ "areas": [
+  {
+   "area": "react.dnd_1",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 22,
+   "batches": [
+    {
+     "n": 1,
+     "on": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+     "defects": [
+      {
+       "id": "D90",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D72",
+       "recurrent": true,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D77",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D85",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDragHandle.ts",
+        "src/react/dnd/useReorderSources.ts",
+        "docs/concepts.md"
+       ]
+      },
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDragHandle.ts"
+       ]
+      },
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDragHandle.ts",
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDragHandle.ts"
+       ]
+      },
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDragHandle.ts"
+       ]
+      },
+      {
+       "id": "D74",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts",
+        "src/dnd/DragController.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D90",
+       "verdict": "fixed",
+       "line": "[D90] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      },
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "[D93] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      },
+      {
+       "id": "D72",
+       "verdict": "fixed",
+       "line": "[D72] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      },
+      {
+       "id": "D77",
+       "verdict": "fixed",
+       "line": "[D77] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      },
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      },
+      {
+       "id": "D85",
+       "verdict": "fixed",
+       "line": "[D85] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      },
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      },
+      {
+       "id": "D88",
+       "verdict": "fixed",
+       "line": "[D88] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      },
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "[D91] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      },
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "[D92] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      },
+      {
+       "id": "D74",
+       "verdict": "fixed",
+       "line": "[D74] (scour): fixed a94a214fef (guided)",
+       "sha": "a94a214fef"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour270-react.dnd_1-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": 0.2957691,
+     "minutes": 4.25585,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "a94a214fefaa2e23006c7577b8d6551c77a37105",
+     "defects": [
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D76",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D73",
+       "recurrent": true,
+       "files": [
+        "src/react/dnd/DragHandle.tsx"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragHandle.tsx"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragHandle.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "[D94] (scour): fixed 1d3603b8c1 (guided)",
+       "sha": "1d3603b8c1"
+      },
+      {
+       "id": "D87",
+       "verdict": "fixed",
+       "line": "[D87] (scour): fixed 1d3603b8c1 (guided)",
+       "sha": "1d3603b8c1"
+      },
+      {
+       "id": "D76",
+       "verdict": "fixed",
+       "line": "[D76] (scour): fixed 1d3603b8c1 (guided)",
+       "sha": "1d3603b8c1"
+      },
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "[D78] (scour): fixed 1d3603b8c1 (guided)",
+       "sha": "1d3603b8c1"
+      },
+      {
+       "id": "D73",
+       "verdict": "fixed",
+       "line": "[D73] (scour): fixed 1d3603b8c1 (guided)",
+       "sha": "1d3603b8c1"
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] (scour): fixed 1d3603b8c1 (guided)",
+       "sha": "1d3603b8c1"
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "[D84] (scour): fixed 1d3603b8c1 (guided)",
+       "sha": "1d3603b8c1"
+      }
+     ],
+     "commits": 68,
+     "branch": "scour270-react.dnd_1-b2",
+     "verify": {
+      "ok": true,
+      "files": 44,
+      "testFiles": {
+       "failed": 0,
+       "passed": 235,
+       "total": 235
+      },
+      "tip": "07bcc56381b8199e4445d718ae4d4560ba6d7847"
+     },
+     "repairs": 0,
+     "costUsd": 2.6400733999999995,
+     "minutes": 12.0622,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-17T03:24:09.759Z"
+ },
+ "started": "2026-12-17T03:19:54.377Z",
+ "verifyRefused": "2026-12-17T03:35:23.957Z",
+ "relanded": "2026-12-17T03:36:13.713Z"
+}
