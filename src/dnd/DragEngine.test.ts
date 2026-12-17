@@ -288,6 +288,8 @@ describe('DragEngine', () => {
       e.updateHoverByPoint(50, 50);
       expect(e.state()?.hover?.accepted).toBe(true);
       invalid = true;
+      // A write moves the store's version, so the next sample runs a fresh trial.
+      s.patchPlacement(asNodeId('p'), { tag: 1 });
 
       if (sample === 'release') expect(() => e.drop()).not.toThrow();
       else e.updateHoverByPoint(51, 50);
