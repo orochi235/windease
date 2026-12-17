@@ -387,6 +387,31 @@ describe('reveal handle — keyboard', () => {
     expect(stateOf(store, SIDE)).toBe('visible');
   });
 
+  it('releases the focus subscription when the revealed pane has no focus capability', () => {
+    const store = seed(['side']);
+    const off = vi.fn();
+    const subscribe = vi.spyOn(store, 'subscribe').mockReturnValue(off);
+    const { getByRole } = render(
+      <RevealHandle
+        affordance={{
+          id: 'reveal-x-side',
+          kind: 'resize-x',
+          rect: { x: 0, y: 0, w: 4, h: 100, z: 0 },
+          reveal: { id: SIDE, threshold: 24, direction: 1 },
+        }}
+        store={store}
+        hitPad={0}
+        tabStop
+        label="Reveal sidebar"
+        onActiveChange={() => {}}
+      />,
+    );
+    fireEvent.keyDown(getByRole('button', { name: 'Reveal sidebar' }), { key: 'Enter' });
+    expect(stateOf(store, SIDE)).toBe('visible');
+    expect(off).toHaveBeenCalledOnce();
+    subscribe.mockRestore();
+  });
+
   it('focuses the active tab when the revealed pane contains a stack', () => {
     const store = seed(['side'], 'x', true);
     for (const name of ['first', 'second']) {

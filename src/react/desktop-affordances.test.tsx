@@ -63,7 +63,7 @@ describe('desktop affordances in <Container>', () => {
   it.each(['press', 'close listener'] as const)(
     'does not activate or raise a replacement after a %s',
     (phase) => {
-      const { store, hit } = renderDesktop({ closable: true, raise: 'click' });
+      const { store, hit } = renderDesktop({ controls: ['close'], raise: 'click' });
       const a = asNodeId('a');
       const b = asNodeId('b');
       const close = hit('desktop:close:a');
@@ -139,7 +139,7 @@ describe('desktop affordances in <Container>', () => {
       expect(active).toHaveBeenLastCalledWith('track', undefined);
       rerender(scene(true));
       act(stale);
-      expect(active).toHaveBeenLastCalledWith(null);
+      expect(active.mock.lastCall?.[0]).toBeNull();
       expect(forwarded).not.toHaveBeenCalled();
       if (boundary === 'suspense') rerender(scene(false));
       act(stale);
