@@ -1,5 +1,7 @@
 import { type CollapseDrag, collapseProjection } from '../collapse.js';
 import { type DepartureReplacement, projectDeparture } from '../drop-departure.js';
+import { machineIdentity } from '../fsm.js';
+import { readCount } from '../layout/capacity.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import {
   innerConfig,
@@ -22,6 +24,7 @@ import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
 import { isRecord, strategyOptions } from '../same-config.js';
 import { captureContainerStrategy } from '../store/container.js';
+import { coreOf } from '../store/core.js';
 import { effectiveStackActive, stackFallback } from '../store/fallback.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
@@ -68,45 +71,58 @@ export function focusHost(store: Store, parentId: NodeId): AttachedHost | undefi
 }
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
-const headless = new WeakMap<
-  Store,
-  WeakMap<
-    Node['lifecycle'],
-    {
-      strategy: AnyStrategy;
-      isCurrent: () => boolean;
-      viewport: Size | undefined;
-    }
-  >
->();
+interface HeadlessInputs {
+  viewport: Size;
+  state: unknown;
+  storedState: unknown;
+  natural: ReadonlyMap<string, Size> | undefined;
+  includeChild: ((node: Node) => boolean) | undefined;
+}
+interface HeadlessLayout {
+  strategy: AnyStrategy;
+  isCurrent: () => boolean;
+  inputs?: HeadlessInputs;
+}
+
+const headless = new WeakMap<Store, WeakMap<object, HeadlessLayout>>();
 
 export function noteHeadlessStrategy(
   store: Store,
   parent: Node,
   strategy: AnyStrategy,
-  viewport?: Size,
+  inputs?: HeadlessInputs,
 ): void {
   let containers = headless.get(store);
   if (!containers) {
     containers = new WeakMap();
     headless.set(store, containers);
   }
-  const previous = containers.get(parent.lifecycle);
-  if (previous?.strategy === strategy && previous.isCurrent()) {
-    if (viewport && (previous.viewport?.w !== viewport.w || previous.viewport?.h !== viewport.h)) {
-      previous.viewport = { ...viewport };
-    }
-    return;
-  }
-  containers.set(parent.lifecycle, {
+  const entries = containers;
+  const lifecycle = machineIdentity(parent.lifecycle);
+  const previous = entries.get(lifecycle);
+  const current = previous?.strategy === strategy && previous.isCurrent() ? previous : undefined;
+  if (current && !inputs) return;
+  coreOf(store).journal.note(entries, lifecycle, () => {
+    if (previous) entries.set(lifecycle, previous);
+    else entries.delete(lifecycle);
+  });
+  entries.set(lifecycle, {
     strategy,
-    isCurrent: captureContainerStrategy(store, parent.id),
-    viewport: viewport && { ...viewport },
+    isCurrent: current?.isCurrent ?? captureContainerStrategy(store, parent.id),
+    ...(inputs
+      ? {
+          inputs: {
+            ...inputs,
+            viewport: { ...inputs.viewport },
+            natural: inputs.natural && new Map(inputs.natural),
+          },
+        }
+      : {}),
   });
 }
 
 function notedLayout(store: Store, node: Node) {
-  const noted = headless.get(store)?.get(node.lifecycle);
+  const noted = headless.get(store)?.get(machineIdentity(node.lifecycle));
   return noted?.isCurrent() ? noted : undefined;
 }
 
@@ -116,18 +132,46 @@ function knownStrategy(
   registry?: StrategyRegistry,
 ): AnyStrategy | undefined {
   if (!node.container) return undefined;
-  // An attached host owns the layout even if it has no strategy for this ID.
   if (registry) return registry.get(node.container.strategyId);
   return notedLayout(store, node)?.strategy;
 }
 
-export function hasCurrentFocusLayout(store: Store, parent: Node): boolean {
-  if (focusHost(store, parent.id) || knownStrategy(store, parent)) return true;
+/** Inputs from whichever renderer owns this pane's parent layout. */
+export function focusLayoutInputs(store: Store, parent: Node, supplied?: StrategyRegistry) {
+  const host = focusHost(store, parent.id);
+  const noted = host ? undefined : notedLayout(store, parent);
+  const id = parent.container?.strategyId;
+  const strategy =
+    id === undefined
+      ? undefined
+      : host
+        ? host.registry.get(id)
+        : (noted?.strategy ?? supplied?.get(id) ?? fallbackStrategies.get(id));
+  return {
+    host,
+    noted: noted?.inputs,
+    strategy,
+    viewport: host ? host.viewport() : noted?.inputs?.viewport,
+    natural: host ? host.natural() : noted?.inputs?.natural,
+    includeChild: host ? host.includeChild : noted?.inputs?.includeChild,
+  };
+}
+
+export function hasCurrentFocusLayout(
+  store: Store,
+  parent: Node,
+  supplied?: StrategyRegistry,
+): boolean {
+  const { host, strategy, viewport, includeChild } = focusLayoutInputs(store, parent, supplied);
+  if (host || viewport || includeChild) return true;
   const container = parent.container;
+  if (!container || !strategy?.shownChildren) return false;
+  if (notedLayout(store, parent) || supplied?.has(container.strategyId)) return true;
+  if (container.strategyId === STACK_STRATEGY_ID) return true;
+  const options = strategyOptions(container.config);
   return (
-    container?.strategyId === STACK_STRATEGY_ID ||
-    (container?.strategyId === SPLIT_STRATEGY_ID &&
-      typeof strategyOptions(container.config).zoom === 'string')
+    container.strategyId === SPLIT_STRATEGY_ID &&
+    (typeof options.zoom === 'string' || readCount(options.maxItems) !== undefined)
   );
 }
 
@@ -166,7 +210,7 @@ export function wrappedSelectionConfig(
   const [config, previewStrategy] = configAndStrategy;
   const container = node.container;
   if (!container) return undefined;
-  const host = focusHost(store, node.id);
+  const { includeChild } = focusLayoutInputs(store, node);
   let strategy: object | undefined = previewStrategy ?? layoutStrategyFor(store, node);
   const outer = strategyOptions(configAndStrategy.length ? config : container.config);
   let options = outer;
@@ -220,7 +264,7 @@ export function wrappedSelectionConfig(
       );
     },
     includes(child: Node): boolean {
-      return host?.includeChild?.(child) !== false && items([nodeToLayoutItem(child)]).length > 0;
+      return includeChild?.(child) !== false && items([nodeToLayoutItem(child)]).length > 0;
     },
   };
 }
@@ -238,7 +282,9 @@ export interface FocusDeparture {
 
 export interface VisibilityProjection extends Partial<FocusDeparture> {
   published?: boolean;
-  navigationDrag?: CollapseDrag | null;
+  /** Navigation follows the visible drag, while succession predicts the resting layout. */
+  navigation?: { drag: CollapseDrag | null | undefined };
+  strategies?: StrategyRegistry | undefined;
   order?: readonly NodeId[];
   replacement?: DepartureReplacement;
   placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
@@ -282,26 +328,26 @@ export function shownChildren(
 ): ReadonlySet<NodeId> | undefined {
   const container = parent.container;
   if (!container || parent.hints?.render === 'flow') return undefined;
-  const host = focusHost(store, parent.id);
-  const strategy =
-    knownStrategy(store, parent, host?.registry) ??
-    (host ? undefined : fallbackStrategies.get(container.strategyId));
+  const { host, strategy, viewport, natural, includeChild, noted } = focusLayoutInputs(
+    store,
+    parent,
+    projection.strategies,
+  );
   if (host && !strategy) return new Set();
   if (!strategy) return undefined;
   try {
-    const viewport = host ? host.viewport() : notedLayout(store, parent)?.viewport;
-    if (!strategy.shownChildren && !viewport && !host?.includeChild) return undefined;
+    if (!strategy.shownChildren && !viewport && !includeChild) return undefined;
     const { departing, order = container.childOrder, published } = projection;
     const read = published
       ? (id: NodeId) => store.getNode(id)
       : (id: NodeId) => store.getNodeTruth(id);
-    const drag = projection.navigationDrag === undefined ? host?.drag() : projection.navigationDrag;
+    const navigation = projection.navigation;
+    const drag = navigation && (navigation.drag === undefined ? host?.drag() : navigation.drag);
     const omitted =
       departing !== undefined && projection.removeSlot ? new Set([departing]) : undefined;
-    const natural = host?.natural();
     const promotion = projection.replacement ?? projectedFocusPromotion(store, projection);
     const replacement = promotion?.group.membership?.parentId === parent.id ? promotion : undefined;
-    const sourceNatural = replacement && focusHost(store, replacement.group.id)?.natural();
+    const sourceNatural = replacement && focusLayoutInputs(store, replacement.group).natural;
     const remove =
       projection.removeSlot === true && departing !== undefined && order.includes(departing);
     const pinnedOrder = remove
@@ -340,7 +386,7 @@ export function shownChildren(
     const items = projected.flatMap((id) => {
       const promoted = replacement?.survivor.id === id;
       const child = projectedNodes.get(id);
-      if (!child || host?.includeChild?.(child) === false) return [];
+      if (!child || includeChild?.(child) === false) return [];
       const placement = child.membership?.placement;
       if (
         child.lifecycle.state === 'hidden' ||
@@ -356,7 +402,7 @@ export function shownChildren(
       const held = collapse({ store, id, parentId: parent.id, ...(drag ? { drag } : {}) });
       if (held) {
         item.collapse = held;
-        if (projection.navigationDrag && held.extent >= MIN_NAVIGABLE_PX) {
+        if (drag && held.extent >= MIN_NAVIGABLE_PX) {
           const resting = collapse({ store, id, parentId: parent.id });
           if (resting && held.extent > resting.extent) openedByDrag.add(id);
         }
@@ -396,21 +442,26 @@ export function shownChildren(
       }
     }
 
-    let state = published ? container.state : store.getContainerState(parent.id);
+    const stored = published ? container.state : store.getContainerState(parent.id);
+    let state =
+      noted?.state !== undefined && Object.is(stored, noted.storedState) ? noted.state : stored;
+    const depart = (id: NodeId) => {
+      if (state === undefined || !host || !strategy.depart) return;
+      try {
+        state = strategy.depart(id, state);
+      } catch (error) {
+        trace('workspace', `${strategy.name}.depart threw during focus projection: ${error}`);
+      }
+    };
     if (
-      host &&
-      state !== undefined &&
-      strategy.depart &&
       projection.removeSlot &&
       departing !== undefined &&
       container.childOrder.includes(departing) &&
       read(departing)?.lifecycle.state !== 'destroyed'
     ) {
-      state = strategy.depart(departing, state);
+      depart(departing);
     }
-    if (host && state !== undefined && strategy.depart && replacement) {
-      state = strategy.depart(replacement.group.id, state);
-    }
+    if (replacement) depart(replacement.group.id);
     if (state === undefined) state = strategy.initialState?.(items, options);
 
     const eligible = strategy.shownChildren?.({
@@ -421,9 +472,7 @@ export function shownChildren(
     });
     const shown = eligible && new Set(eligible as readonly NodeId[]);
     if (!viewport)
-      return (
-        shown ?? (host?.includeChild ? new Set(items.map(({ id }) => id as NodeId)) : undefined)
-      );
+      return shown ?? (includeChild ? new Set(items.map(({ id }) => id as NodeId)) : undefined);
     const pointer = host?.pointer();
     const result = strategy.layout({
       items,

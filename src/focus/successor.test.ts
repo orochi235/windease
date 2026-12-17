@@ -729,7 +729,7 @@ describe('focus successor', () => {
     host.destroy();
   });
 
-  it('passes the active drag into projected collapse for succession', () => {
+  it('chooses a successor in the resting layout even while the host opens a drag target', () => {
     const s = row(['editor', 'open', 'search'], {
       collapsePolicy: collapse({ to: 0, dragTo: 120 }),
     });
@@ -752,7 +752,7 @@ describe('focus successor', () => {
     expect(host.layout().placements.has(id('open'))).toBe(true);
     s.focusNode(id('editor'));
     s.hideNode(id('editor'));
-    expect(s.focusedIdTruth).toBe(id('open'));
+    expect(s.focusedIdTruth).toBe(id('search'));
     host.destroy();
   });
 
@@ -1409,6 +1409,60 @@ it('uses the remembered canvas viewport to skip a headless flowed page’s withh
   expect(store.focusedIdTruth).toBe(id('first'));
   const next = runStrategyForContainer(store, root, { w: 300, h: 100 }, strategy, state);
   expect([...next.placements.keys()]).toEqual(['first']);
+});
+
+it('uses the recorded headless child filter when deciding succession', () => {
+  const store = row(['editor', 'inspector', 'notes']);
+  const root = id('z');
+  store.updateContainerConfig(root, { fill: true, maxItems: 1 });
+  runStrategyForContainer(
+    store,
+    root,
+    { w: 300, h: 100 },
+    stripStrategy,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    (node) => node.id !== 'inspector',
+  );
+  store.focusNode(id('editor'));
+
+  store.hideNode(id('editor'));
+
+  expect(store.focusedIdTruth).toBe(id('notes'));
+});
+
+it('keeps using persisted visibility when a projected departure hook throws', () => {
+  const store = row(['editor', 'inspector', 'notes']);
+  const root = id('z');
+  const strategy: LayoutStrategy<string> = {
+    name: 'persisted visibility',
+    initialState: () => 'inspector',
+    depart: () => {
+      throw new Error('departure failed');
+    },
+    layout: ({ items, state }) => ({
+      placements: new Map(
+        items
+          .filter(({ id }) => id !== state)
+          .map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 100, h: 100 }]),
+      ),
+      affordances: [],
+    }),
+  };
+  store.setStrategy(root, strategy.name);
+  store.setContainerState(root, 'inspector');
+  const host = new ContainerHost(store, root, new Map([[strategy.name, strategy as never]]));
+  host.setViewport({ w: 300, h: 100 });
+  store.focusNode(id('editor'));
+
+  store.unregisterNode(id('editor'));
+
+  expect(store.focusedIdTruth).toBe(id('notes'));
+  expect(host.layout().placements.has(id('inspector'))).toBe(false);
+  host.destroy();
 });
 
 it('keeps a headless strategy’s persisted state when deciding succession', () => {

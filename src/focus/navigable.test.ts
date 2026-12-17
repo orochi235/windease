@@ -370,6 +370,21 @@ describe('navigableLeaves', () => {
       host.destroy();
     });
 
+    it('navigates into a rail opened by the attached host without a geometry drag override', () => {
+      const store = withSide(collapse({ dragTo: 32 }));
+      const root = id('z');
+      store.updateContainerConfig(root, { fill: true });
+      const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
+      host.setViewport({ w: 200, h: 100 });
+      host.setDrag({ ids: [id('a')], accepts: (target) => target === id('side') });
+      const geometry = { rectOf: (id: NodeId) => host.layout().placements.get(id) ?? null };
+
+      expect(geometry.rectOf(id('side'))).toMatchObject({ w: 32, collapsed: true });
+      expect(navigableLeaves(store, geometry)).toEqual([id('a'), id('side')]);
+      expect(navigableLeaves(store, { ...geometry, activeDrag: () => null })).toEqual([id('a')]);
+      host.destroy();
+    });
+
     it('keeps measured grid tracks open when both are shared with open panes', () => {
       const store = row(
         [],
@@ -490,6 +505,57 @@ it('uses the current headless page to exclude stale measured panes', () => {
   expect(resolveNavigation({ store, from: id('editor'), intent: 'next', geometry })).toBe(
     id('notes'),
   );
+});
+
+it.each([false, true])('uses the recorded caller-managed page under throttle %s', (throttled) => {
+  const store = row(
+    ['first', 'second'],
+    throttled ? new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() }) : new Store(),
+  );
+  const root = id('z');
+  const strategy = pageStrategy(stripStrategy);
+  store.setStrategy(root, 'page');
+  store.updateContainerConfig(root, { inner: { fill: true } });
+  store.patchPlacement(id('second'), { page: 1 });
+  store.flushNow();
+  const geometry = rects({ first: [0, 0, 100, 60], second: [105, 0, 100, 60] });
+
+  runStrategyForContainer(store, root, { w: 300, h: 100 }, strategy, { page: 1, inner: undefined });
+  expect(navigableLeaves(store, geometry)).toEqual([id('second')]);
+
+  store.setContainerState(root, { page: 0, inner: undefined });
+  store.flushNow();
+  expect(navigableLeaves(store, geometry)).toEqual([id('first')]);
+});
+
+it('restores the remembered layout if a strategy swap and its render are rolled back', () => {
+  const store = row(['first', 'second']);
+  const root = id('z');
+  const strategy = pageStrategy(stripStrategy);
+  store.setStrategy(root, 'page');
+  store.updateContainerConfig(root, { inner: { fill: true } });
+  store.patchPlacement(id('second'), { page: 1 });
+  const geometry = rects({ first: [0, 0, 100, 60], second: [105, 0, 100, 60] });
+  const viewport = { w: 300, h: 100 };
+  runStrategyForContainer(store, root, viewport, strategy, { page: 1, inner: undefined });
+
+  expect(() =>
+    store.transact(() => {
+      store.setStrategy(root, 'strip');
+      runStrategyForContainer(store, root, viewport, stripStrategy, undefined);
+      throw new Error('undo swap');
+    }),
+  ).toThrow('undo swap');
+
+  expect(navigableLeaves(store, geometry)).toEqual([id('second')]);
+});
+
+it('excludes stale rectangles beyond an unhosted strip’s current capacity', () => {
+  const store = row(['a', 'b']);
+  const geometry = rects({ a: [0, 0, 100, 60], b: [105, 0, 100, 60] });
+  expect(navigableLeaves(store, geometry)).toEqual([id('a'), id('b')]);
+  store.updateContainerConfig(id('z'), { maxItems: 1 });
+  expect(navigableLeaves(store, geometry)).toEqual([id('a')]);
 });
 
 it('excludes stale panes withheld by headless strip zoom', () => {

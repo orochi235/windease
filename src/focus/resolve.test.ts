@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { stripStrategy } from '../layout/strip/index.js';
 import type { LayoutStrategy, Rect } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
+import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { cycleOrder, resolveNavigation } from './resolve.js';
@@ -112,6 +114,72 @@ describe('resolveNavigation — directional', () => {
     } finally {
       host.destroy();
     }
+  });
+
+  it('validates a supplied stack strategy’s answer with the same strategy', () => {
+    const { store, geometry } = grid();
+    store.setStrategy(id('z'), 'stack');
+    const strategy: LayoutStrategy = {
+      name: 'two visible tabs',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      navigate: () => 'b',
+    };
+    const strategies = new Map([['stack', strategy]]);
+    expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry, strategies })).toBe(
+      id('b'),
+    );
+  });
+
+  it('honors a recorded headless strategy’s refusal before looking at geometry', () => {
+    const { store, geometry } = grid();
+    store.setStrategy(id('z'), 'canvas');
+    const strategy = { ...stripStrategy, navigate: () => null };
+    runStrategyForContainer(store, id('z'), { w: 300, h: 100 }, strategy, undefined);
+    expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBeNull();
+  });
+
+  it('passes the headless renderer’s child filter and content measurements to navigation', () => {
+    const { store, geometry } = grid();
+    store.setStrategy(id('z'), 'canvas');
+    store.updateContainerConfig(id('z'), { fill: true });
+    store.setHints(id('b'), { sizing: { w: 'content' } });
+    const strategy: typeof stripStrategy = {
+      ...stripStrategy,
+      navigate: ({ items }) =>
+        items.some((item) => item.id === 'c') ||
+        items.find((item) => item.id === 'b')?.natural?.w !== 80
+          ? null
+          : 'b',
+    };
+    runStrategyForContainer(
+      store,
+      id('z'),
+      { w: 300, h: 100 },
+      strategy,
+      undefined,
+      undefined,
+      new Map([['b', { w: 80, h: 60 }]]),
+      undefined,
+      undefined,
+      (node) => node.id !== 'c',
+    );
+    expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBe(id('b'));
+  });
+
+  it('falls back to geometry when an attached navigation filter throws', () => {
+    const { store, geometry } = grid();
+    const strategy: LayoutStrategy = {
+      name: 'throwing filter',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      navigate: () => null,
+    };
+    const host = new ContainerHost(store, id('z'), new Map([['grid', strategy]]), {
+      includeChild: () => {
+        throw new Error('missing application record');
+      },
+    });
+    expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBe(id('b'));
+    host.destroy();
   });
 
   it('charges less for cross-axis drift than forward travel', () => {

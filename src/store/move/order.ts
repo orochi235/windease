@@ -23,7 +23,9 @@ export function emitOrderChanges(
   for (const [toIndex, id] of after.entries()) {
     const fromIndex = previous.get(id);
     if (fromIndex !== undefined && fromIndex !== toIndex) {
-      emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, before);
+      emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, before, {
+        focusedId: c.focusedId,
+      });
     }
   }
 }

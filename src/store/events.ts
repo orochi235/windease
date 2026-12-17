@@ -137,6 +137,7 @@ type Reordered = StoreEvents['node.reordered'];
 // public payload. Keyed by the event, so it lasts as long as the event does.
 interface ReorderContext {
   previousOrder: readonly NodeId[];
+  focusedId: NodeId | null;
   raised?: boolean;
   previousPlacements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
 }
@@ -147,7 +148,7 @@ export function emitReordered(
   events: TypedEmitter<StoreEvents>,
   event: Reordered,
   previousOrder: readonly NodeId[],
-  details: Omit<ReorderContext, 'previousOrder'> = {},
+  details: Omit<ReorderContext, 'previousOrder'>,
   inside?: () => void,
 ): void {
   reorderContext.set(event, { previousOrder, ...details });
@@ -165,6 +166,10 @@ export function previousPlacementsOfReorder(
   return reorderContext.get(event)?.previousPlacements;
 }
 
+export function focusBeforeReorder(event: Reordered): NodeId | null {
+  return reorderContext.get(event)?.focusedId ?? null;
+}
+
 export function reorderWasRaise(event: Reordered): boolean {
   return reorderContext.get(event)?.raised ?? false;
 }
@@ -173,6 +178,7 @@ type Moved = StoreEvents['node.moved'];
 
 interface MoveOrigin {
   order: readonly NodeId[];
+  focusedId: NodeId | null;
   placements: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
 }
 

@@ -74,6 +74,7 @@ export function reorderInParent(
   if (finalIndex !== fromIndex) {
     emitReordered(c.store.events, { parentId, id, fromIndex, toIndex: finalIndex }, previous, {
       previousPlacements: new Map([[id, node.membership.placement]]),
+      focusedId: c.focusedId,
     });
   }
 }

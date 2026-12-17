@@ -2,6 +2,7 @@ import type { CollapseDrag } from './collapse.js';
 import { runPreview } from './container-host/outcome-preview.js';
 import { DropTrials } from './dnd/DragEngine/accept/outcomes.js';
 import { noteHeadlessStrategy } from './focus/strategy-visibility.js';
+import { machineIdentity } from './fsm.js';
 import { guardChildFilter, runStrategyWithOptions } from './layout-node-adapter.js';
 import { publishedTree } from './layout-tree.js';
 import type {
@@ -51,10 +52,21 @@ export function runStrategyForContainer<TState>(
   const parent = tree.getNode(parentId);
   const live = store.getNodeTruth(parentId);
   const erased = strategy as LayoutStrategy<unknown, string, unknown>;
-  if (parent?.container && live?.container?.strategyId === parent.container.strategyId) {
-    noteHeadlessStrategy(store, live, erased, viewport);
-  }
   const filter = guardChildFilter(store, includeChild);
+  if (
+    !preview &&
+    parent?.container &&
+    live?.container?.strategyId === parent.container.strategyId &&
+    machineIdentity(live.lifecycle) === machineIdentity(parent.lifecycle)
+  ) {
+    noteHeadlessStrategy(store, live, erased, {
+      viewport,
+      state,
+      storedState: parent.container.state,
+      natural,
+      includeChild: filter,
+    });
+  }
   if (preview && parent?.container) {
     const strategies = new Map(registry);
     strategies.set(parent.container.strategyId, erased);
