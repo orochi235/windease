@@ -193,8 +193,9 @@ describe('<Zone splitPreview>', () => {
     expect(previewEl(container)).toMatchObject({
       style: { left: '100px', top: '0px', width: '100px', height: '50px' },
     });
-    expect(previewEl(container)?.previousElementSibling?.getAttribute('data-node')).toBe(B);
-    controller.cancel();
+    const onto = container.querySelector(`[data-node="${B}"]`);
+    expect(previewEl(container)?.previousElementSibling).toBe(onto?.parentElement);
+    act(() => controller.cancel());
   });
 
   it('renders the dragged pane hidden while the ghost stands in for it', async () => {
