@@ -8,12 +8,14 @@ import {
   InvariantViolationError,
 } from '../errors.js';
 import { effectiveStack, stackIncludes } from '../focus/arrangement.js';
-import { focusHost } from '../focus/strategy-visibility.js';
+import { focusHost, layoutStrategyFor } from '../focus/strategy-visibility.js';
 import { mergeConfigRecord } from '../layout/inner-config.js';
+import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
+import { strategyOptions } from '../same-config.js';
 import { applyStrictFloor, assertSplitIntoFits } from '../split.js';
 import type { SplitStrict } from '../split-types.js';
-import { assertFloatWrapPlacement, prepareWrapDock } from '../tear.js';
+import { assertFloatWrapPlacement, prepareDock, prepareWrapDock } from '../tear.js';
 import { trace } from '../trace.js';
 import { captureArrivalSelection } from './container.js';
 import { assertUnlocked, isDescendantOf, requireNode, type StoreCore } from './core.js';
@@ -124,8 +126,28 @@ export function stackNodes(
   if (stackIncludes(store.truth, t.parent, t.onto)) {
     assertStackKept(store, sourceId, ontoId, parentId);
     assertMoveUnlocked(c, sourceId, t.sourceParentId, parentId, operation, opts);
-    const arrival: WrapperMoveOptions = { ...opts, [STACK_ARRIVAL]: true };
-    store.transact(() => store.moveNode(sourceId, parentId, undefined, arrival), operation);
+    const strategy =
+      t.sourceParentId === parentId && !opts[APPLY_DOCK_METADATA]
+        ? layoutStrategyFor(store, t.parent)
+        : undefined;
+    const float = strategy?.float;
+    const dock =
+      float &&
+      float.floats?.(
+        layoutItem(store.truth, t.source, layoutContextOf(store, t.parent)),
+        strategyOptions(t.parent.container?.config),
+      ) !== false
+        ? prepareDock(store, sourceId, parentId, strategy, opts, true)
+        : undefined;
+    const arrival: WrapperMoveOptions = {
+      ...opts,
+      [STACK_ARRIVAL]: true,
+      ...(dock ? { [APPLY_DOCK_METADATA]: dock.applyMetadata } : {}),
+    };
+    store.transact(() => {
+      store.moveNode(sourceId, parentId, undefined, arrival);
+      dock?.release();
+    }, operation);
     trace('store', `stack: ${sourceId} into existing ${parentId}`);
     return;
   }

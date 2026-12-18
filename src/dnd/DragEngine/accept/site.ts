@@ -135,7 +135,12 @@ export function siteFor(
     const from =
       intent?.kind === 'split'
         ? splitDockingFrom(world, draggingId, targetId)
-        : dockingFromFor(world, draggingId, targetId, newStack);
+        : dockingFromFor(
+            world,
+            draggingId,
+            targetId,
+            newStack ? 'newStack' : intent?.kind === 'stack' ? 'stack' : 'insert',
+          );
     if (from && orderControls.has(parentId)) {
       traceReject(world.rejectTraces, targetId, `dock from a controlled parent`);
       return undefined;

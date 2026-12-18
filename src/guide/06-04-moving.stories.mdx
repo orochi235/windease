@@ -23,8 +23,9 @@ Focus rides along with the pane, and the move announces itself
 ## A move that cannot happen does nothing at all
 
 The key is inert at the edge of the tree, on a `move`-locked pane, into an
-`accept`-locked container, out of a `dragOut`-locked one, inside an
-`arrange`-locked parent, or anywhere that would put a node inside itself.
+`accept`-locked container, out of a `dragOut`-locked one, or anywhere that
+would put a node inside itself. A same-parent keyboard reorder can still run
+under `lock.arrange`, following the saved-reorder rule.
 
 Silence, not an error — which is the right behavior for a key press and the
 reason `resolveMove` returns `null` rather than throwing.

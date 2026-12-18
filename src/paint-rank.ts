@@ -1,4 +1,4 @@
-import type { Rect } from './layout-types.js';
+import type { Affordance, Rect } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 
 /** A reserved paint rank, with 0 for an unset or invalid value. */
@@ -28,9 +28,18 @@ export function paintDepthsFor(
 
 /** CSS cannot paint fractional z-index values. Keep their order and ties
  * by mapping the distinct layers to consecutive integer depths. */
-export function placedPaint(placements: ReadonlyMap<NodeId, Rect>) {
+export function placedPaint(
+  placements: ReadonlyMap<NodeId, Rect>,
+  affordances: readonly Affordance[] = [],
+) {
   const levels = [...new Set([...placements.values()].map((rect) => rect.z))];
-  if (levels.every(Number.isInteger)) return undefined;
+  if (levels.every(Number.isInteger)) {
+    if (affordances.every((affordance) => Number.isInteger(affordance.rect.z))) return undefined;
+    return {
+      depths: new Map([...placements].map(([id, rect]) => [id, rect.z])),
+      affordanceDepth: Math.floor,
+    };
+  }
   levels.sort((a, b) => a - b);
   const depth = new Map(levels.map((z, i) => [z, i]));
   return {

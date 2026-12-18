@@ -43,6 +43,8 @@ export interface StoreCore {
   trial: boolean;
   /** Counts writes to truth, so a cache of what truth implies can tell it is stale. */
   version: number;
+  /** Last allocated tree version, including discarded speculative versions. */
+  nextVersion: number;
   readonly changes: ChangeChannel;
   emitter: StoreEmitter;
   /** Makes a raw `send` to a registered node's machine a mutation like any other. */

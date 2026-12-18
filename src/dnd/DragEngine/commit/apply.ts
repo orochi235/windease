@@ -109,12 +109,12 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
     case 'stack': {
       const { ontoId, parentId, wrapperId } = plan;
       if (wrapperId !== undefined) {
-        const from = dockingFromFor(world, draggingId, parentId, true);
+        const from = dockingFromFor(world, draggingId, parentId, 'newStack');
         dropStack(store, draggingId, ontoId, wrapperId, plan.config, from);
         return;
       }
       assertStackKept(store, draggingId, ontoId, parentId);
-      const from = dockingFromFor(world, draggingId, parentId);
+      const from = dockingFromFor(world, draggingId, parentId, 'stack');
       const arrival: WrapperMoveOptions = { [STACK_ARRIVAL]: true };
       store.transact(
         () => {

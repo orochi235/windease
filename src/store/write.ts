@@ -174,6 +174,44 @@ export class Journal {
   }
 }
 
+/** Preserve traversal progress when rollback has to rebuild the live map. */
+export class TruthNodeMap extends Map<NodeId, Node> {
+  override keys() {
+    return this.#iterate((id) => id);
+  }
+
+  override values() {
+    return this.#iterate((_id, node) => node);
+  }
+
+  override entries() {
+    return this.#iterate((id, node): [NodeId, Node] => [id, node]);
+  }
+
+  override [Symbol.iterator]() {
+    return this.entries();
+  }
+
+  override forEach(
+    callback: (node: Node, id: NodeId, map: Map<NodeId, Node>) => void,
+    own?: unknown,
+  ) {
+    for (const [id, node] of this) callback.call(own, node, id, this);
+  }
+
+  #iterate<T>(read: (id: NodeId, node: Node) => T) {
+    const ids = [...super.keys()];
+    const map = this;
+    return (function* (): Generator<T, undefined, unknown> {
+      for (const id of ids) {
+        const node = map.get(id);
+        if (node) yield read(id, node);
+      }
+      return undefined;
+    })();
+  }
+}
+
 /** Each node's place in the map, so one removed and restored goes back to it. */
 export class NodeRanks {
   readonly #ranks = new Map<NodeId, number>();
@@ -215,7 +253,7 @@ export class NodeRanks {
 
 /** Turns are left out: one advances every frame, and nothing that caches on the version reads them. */
 function bump(c: StoreCore): void {
-  c.version += 1;
+  c.version = ++c.nextVersion;
 }
 
 export function writeNode(c: StoreCore, id: NodeId, node: Node): void {

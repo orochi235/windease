@@ -6,6 +6,7 @@ import { stripStrategy } from './layout/strip/index.js';
 import type { Rect } from './layout-types.js';
 import { applyMove, resolveMove } from './move.js';
 import { asNodeId, type NodeId } from './node.js';
+import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
 
 function id(s: string): NodeId {
@@ -755,6 +756,22 @@ describe('live keyboard move admission', () => {
     applyMove(store, plan);
     expect(order(store, 'z2')).toEqual(['c', 'd']);
     destination.destroy();
+  });
+
+  it('uses a headless destination’s known acceptance strategy at hover and commit', () => {
+    const { store, geometry } = twoZones();
+    const input = { store, from: id('b'), direction: 'right' as const, geometry };
+    const plan = resolveMove(input)!;
+    runStrategyForContainer(
+      store,
+      id('z2'),
+      { w: 200, h: 100 },
+      { ...stripStrategy, canAccept: () => false },
+      undefined,
+    );
+    expect(resolveMove(input)).toBeNull();
+    applyMove(store, plan);
+    expect(order(store, 'z2')).toEqual(['c', 'd']);
   });
 
   it.each(['order', 'acceptance'] as const)(

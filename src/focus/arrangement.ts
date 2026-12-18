@@ -19,7 +19,7 @@ export function effectiveStack(
 
 /** A composite stack owns only the children forwarded to its tiled strategy. */
 export function stackIncludes(view: StoreView, parent: Node, child: Node): boolean {
-  return effectiveStack(view, parent)?.includes(child) === true;
+  return parent.hints?.render !== 'flow' && effectiveStack(view, parent)?.includes(child) === true;
 }
 
 /**

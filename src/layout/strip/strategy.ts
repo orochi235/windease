@@ -91,8 +91,8 @@ export const stripStrategy: LayoutStrategy<void, string> = {
       })
       .map(({ id }) => id);
   },
-  renameChild({ from, to, options }) {
-    const patch = renamedZoom(options, from, to);
+  renameChild({ from, to, options, items }) {
+    const patch = renamedZoom(items, options, from, to);
     return patch.zoom === undefined ? {} : { options: patch };
   },
   layout: layoutStrip,

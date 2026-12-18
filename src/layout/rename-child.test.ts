@@ -74,6 +74,40 @@ describe.each(WRAPPERS)('renameChild, %s', (_name, wrap, config, placement) => {
   });
 });
 
+it('retains the saved active tab on another page when its slot is taken over', () => {
+  const strategy = pageStrategy(stackStrategy) as Any;
+  const items = [
+    { id: 'a', placement: { page: 0 } },
+    { id: 'b', placement: { page: 1 } },
+  ];
+  const before = { inner: { activeId: 'b' } };
+  expect(rename(strategy, items, before, 'b')?.options).toMatchObject({ inner: { activeId: 'w' } });
+});
+
+it('keeps the saved hidden tab when replacing the currently displayed fallback', () => {
+  expect(
+    stackStrategy.renameChild?.({
+      from: 'b',
+      to: 'w',
+      items: [{ id: 'b' }],
+      state: undefined,
+      options: { activeId: 'a' },
+      hasChild: (id) => id === 'a' || id === 'b',
+    })?.options,
+  ).toBeUndefined();
+});
+
+it('does not turn a collapsed row slot into the active zoom', () => {
+  expect(
+    rename(
+      stripStrategy as Any,
+      [{ id: 'a', collapse: { extent: 24 } }, { id: 'b' }],
+      { zoom: 'a' },
+      'a',
+    )?.options,
+  ).toBeUndefined();
+});
+
 describe('renameChild, floating positions', () => {
   const floating = { floating: true };
   const items: LayoutItem[] = [
