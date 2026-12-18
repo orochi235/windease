@@ -1,11 +1,11 @@
 # stories.tear-workspace: saturation
 
-Repeated blind reviews of the area `stories.tear-workspace` (4 files, 1976 lines) at the frozen commit
+Repeated blind reviews of the area `stories.tear-workspace` (5 files, 1976 lines) at the frozen commit
 `3a19b3123e`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Stopped: D48 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr scour report stories.tear-workspace` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D58 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr scour report stories.tear-workspace` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -38,6 +38,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  21 | codex  |        5 |   0 |       55 |  26 |  15 |       76.5 |   21.5 |    23.6% | $0.53 |    $0.18 |     2.6 |
 |  22 | codex  |        5 |   2 |       57 |  27 |  15 |       80.2 |   23.2 |    23.5% | $0.52 |    $0.18 |     2.6 |
 |  23 | codex  |        2 |   0 |       57 |  27 |  15 |       80.2 |   23.2 |    23.2% | $0.51 |    $0.19 |     2.3 |
+|  24 | codex  |        4 |   4 |       61 |  31 |  15 |       91.7 |   30.7 |    25.9% | $0.46 |    $0.18 |     1.9 |
+|  25 | codex  |        4 |   1 |       62 |  29 |  18 |       84.4 |   22.4 |    23.2% | $0.49 |    $0.19 |     2.1 |
+|  26 | codex  |        6 |   3 |       65 |  32 |  15 |       97.8 |   32.8 |    24.7% | $0.64 |    $0.19 |     3.2 |
+|  27 | codex  |        5 |   1 |       66 |  32 |  16 |       96.8 |   30.8 |    23.7% | $0.47 |    $0.19 |     2.0 |
+|  28 | codex  |        3 |   0 |       66 |  31 |  17 |       93.3 |   27.3 |    22.4% | $0.44 |    $0.20 |     1.8 |
 
 ## Estimates
 
@@ -46,7 +51,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        23 |       57 |       23.0 |   23.2 |    23.2% |       – |
+| codex       | Chao2     |         5 |        9 |       12.2 |    3.2 |    14.5% |       – |
+| all sources | Chao2     |        28 |       66 |       28.0 |   27.3 |    22.4% |       – |
 
 ## Defects
 
@@ -111,3 +117,12 @@ Each source's column counts the occasions that found the defect.
 | D55 | The turnip motif draws its leaves disconnected from the root                                                                            | src/react/stories/board-art.ts:559 (MOTIFS.turnip)                                                 |    20 |     1 | low      |
 | D56 | On narrow screens the tear-out controls start outside the initial viewport                                                              | src/react/stories/TearOut.stories.tsx:332 (TearOut)                                                |    22 |     1 | medium   |
 | D57 | The flood wave guidance doesn't say that the parent record takes up one batch slot, so its wave count is wrong                          | src/react/stories/Throttling.stories.tsx:400 (FloodDemo)                                           |    22 |     1 | low      |
+| D58 | Keyboard tab navigation moves opposite to the visual direction in a right-to-left tab strip                                             | src/react/stories/TearOut.stories.tsx:289 (PanelStackTabs)                                         |    24 |     5 | medium   |
+| D59 | A keyboard tear during a dock preview can strand the tab without a visible palette                                                      | src/react/stories/TearOut.stories.tsx:276 (PanelStackTabs)                                         |    24 |     4 | medium   |
+| D60 | The dwell countdown uses a different clock from the gate deadline                                                                       | src/react/stories/Throttling.stories.tsx:147 (BounceDemo)                                          |    24 |     5 | low      |
+| D61 | Pointer-tearing the final focused tab leaves keyboard focus on the document body                                                        | src/react/stories/TearOut.stories.tsx:259 (PanelStackTabs)                                         |    24 |     2 | low      |
+| D62 | Bounce's source example describes coalesced as a count of internal writes                                                               | src/react/stories/Throttling.stories.tsx:110 (resolveRows)                                         |    25 |     1 | low      |
+| D63 | Repeated keyboard tears place palettes over earlier ones, leaving the earlier palettes' Dock controls covered                           | src/react/stories/TearOut.stories.tsx:280 (PanelStackTabs.onTabKeyDown)                            |    26 |     2 | medium   |
+| D64 | Workspace toggle names describe the opposite of their pressed states                                                                    | src/react/stories/Workspace.stories.tsx:124 (ResizeLock and ZoomToggle)                            |    26 |     1 | low      |
+| D65 | Themed card names containing boxes or keys fall back to the generic sigil instead of their motif                                        | src/react/stories/board-art.ts:592 (NOUN_ART)                                                      |    26 |     1 | low      |
+| D66 | Send to main drops keyboard focus when the move completes                                                                               | src/react/stories/Workspace.stories.tsx:168 (FocusedRoot)                                          |    27 |     1 | low      |

@@ -1,0 +1,155 @@
+{
+ "run": 327,
+ "areas": [
+  {
+   "area": "stories.tear-workspace",
+   "ledgerCommit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ef9748b0396bd1eba4cdd4fc555d19990a86162c",
+     "defects": [
+      {
+       "id": "D61",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TearOut.stories.tsx"
+       ]
+      },
+      {
+       "id": "D59",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TearOut.stories.tsx"
+       ]
+      },
+      {
+       "id": "D63",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TearOut.stories.tsx"
+       ]
+      },
+      {
+       "id": "D58",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TearOut.stories.tsx"
+       ]
+      },
+      {
+       "id": "D62",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Throttling.stories.tsx"
+       ]
+      },
+      {
+       "id": "D60",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Throttling.stories.tsx"
+       ]
+      },
+      {
+       "id": "D64",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Workspace.stories.tsx"
+       ]
+      },
+      {
+       "id": "D66",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Workspace.stories.tsx"
+       ]
+      },
+      {
+       "id": "D65",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-art.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D61",
+       "verdict": "fixed",
+       "line": "[D61] dragging out the last focused tab drops focus to the body (scour): fixed e4cb3bad. It was the rule D44 half-covered. Recovery now goes to the strip's tab stop, or to the torn tab's Dock button when the strip is empty.",
+       "sha": "e4cb3bad"
+      },
+      {
+       "id": "D59",
+       "verdict": "fixed",
+       "line": "[D59] a keyboard tear during a dock preview strands the tab (scour): fixed 53dfcce7. The size now comes from the stack's viewport, not from the tab's current placement.",
+       "sha": "53dfcce7"
+      },
+      {
+       "id": "D63",
+       "verdict": "fixed",
+       "line": "[D63] repeated keyboard tears cover earlier Dock buttons (scour): fixed 53dfcce7, in the same commit as D59 because both rewrite the same call. Each tear opens at the first spot clear of the other palettes, or failing that, clear of their Dock buttons. If neither exists (for example after palettes are dragged around), it falls back to the old spot and can still cover one. The search runs once per keypress.",
+       "sha": "53dfcce7"
+      },
+      {
+       "id": "D58",
+       "verdict": "fixed",
+       "line": "[D58] arrow keys run backward in a right-to-left strip (scour): fixed 0f30e117",
+       "sha": "0f30e117"
+      },
+      {
+       "id": "D62",
+       "verdict": "fixed",
+       "line": "[D62] the Bounce comment misdescribes `coalesced` (scour): fixed edf5b388. Comment only, no test.",
+       "sha": "edf5b388"
+      },
+      {
+       "id": "D60",
+       "verdict": "fixed",
+       "line": "[D60] the dwell countdown uses a different clock from the deadline (scour): fixed 623719a0. It now reads the public `systemClock`, the store's default clock.",
+       "sha": "623719a0"
+      },
+      {
+       "id": "D64",
+       "verdict": "fixed",
+       "line": "[D64] toggle names contradict their pressed state (scour): fixed 04185e3c. The names stay \"Lock sidebar size\" and \"Zoom main\". D15 is a related but separate case: the Show/Hide toggles change their label and carry no `aria-pressed`, so they are correct as they are.",
+       "sha": "04185e3c"
+      },
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] Send to main drops keyboard focus (scour): fixed 8e9b5988",
+       "sha": "8e9b5988"
+      },
+      {
+       "id": "D65",
+       "verdict": "fixed",
+       "line": "[D65] cards naming a box or key alone get the generic sigil (scour): fixed 5eee13ba. I checked the other theme titles for the same gap and also added Door, Towel and Hose.",
+       "sha": "5eee13ba"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour327-stories.tear-workspace-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 2,
+       "total": 2
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.6589933999999997,
+     "minutes": 13.562316666666666
+    }
+   ]
+  }
+ ],
+ "commit": "ef9748b0396bd1eba4cdd4fc555d19990a86162c",
+ "on": "main",
+ "started": "2026-12-18T21:07:10.492Z"
+}

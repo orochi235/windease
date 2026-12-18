@@ -5,7 +5,8 @@
   "src/react/stories/TearOut.stories.tsx",
   "src/react/stories/Throttling.stories.tsx",
   "src/react/stories/Workspace.stories.tsx",
-  "src/react/stories/board-art.ts"
+  "src/react/stories/board-art.ts",
+  "src/react/stories/nearestDropRect.ts"
  ],
  "occasions": [
   {
@@ -259,6 +260,61 @@
    "at": "2026-12-15T06:31:04.570Z",
    "matcher": "claude-opus-5-5",
    "findings": 2
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.4606720000000001,
+   "minutes": 1.9467666666666665,
+   "at": "2026-12-18T18:51:47.788Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.4917713,
+   "minutes": 2.09425,
+   "at": "2026-12-18T18:53:54.604Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.6428246000000001,
+   "minutes": 3.19625,
+   "at": "2026-12-18T18:57:06.910Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.4699696,
+   "minutes": 2.03185,
+   "at": "2026-12-18T18:59:09.315Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.4352556,
+   "minutes": 1.8178333333333334,
+   "at": "2026-12-18T19:00:58.858Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -1562,12 +1618,224 @@
      22
     ]
    }
+  },
+  {
+   "id": "D58",
+   "claim": "Keyboard tab navigation moves opposite to the visual direction in a right-to-left tab strip",
+   "where": "src/react/stories/TearOut.stories.tsx:289 (PanelStackTabs)",
+   "severity": "medium",
+   "scenario": "Set the stack to RTL as the story’s RTL drop test does. With Channels focused and Layers visually to its right, press Right Arrow. Focus moves left to Paths instead of right to Layers.",
+   "size": "function",
+   "cause": "Arrow keys use child order without reading strip direction.",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26,
+     27,
+     28
+    ]
+   },
+   "fix": [
+    "src/react/stories/TearOut.stories.tsx"
+   ]
+  },
+  {
+   "id": "D59",
+   "claim": "A keyboard tear during a dock preview can strand the tab without a visible palette",
+   "where": "src/react/stories/TearOut.stories.tsx:276 (PanelStackTabs)",
+   "severity": "medium",
+   "scenario": "Float Layers, leave keyboard focus on Channels, then hold the mouse while dragging the Layers chip over the stack. The incoming preview occupies the only body placement. Press Shift+Enter on Channels in body-size mode before releasing the mouse. Channels leaves the stack without a preferred size, so the floating strategy leaves it unplaced and there is no Dock button to get it back. The shortcut should supply the stack body size even if the tab has no current body placement.",
+   "size": "function",
+   "cause": "Float size depends on a preview placement for the selected source.",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "fix": [
+    "src/react/stories/TearOut.stories.tsx"
+   ]
+  },
+  {
+   "id": "D60",
+   "claim": "The dwell countdown uses a different clock from the gate deadline",
+   "where": "src/react/stories/Throttling.stories.tsx:147 (BounceDemo)",
+   "severity": "low",
+   "scenario": "Start Bounce and have the OS correct its wall clock forward or backward. The countdown drops prematurely to zero or reports a longer hold, while publication still follows the monotonic deadline. Compute the countdown using the same clock as eligibleAt.",
+   "size": "line",
+   "cause": "Subtracts wall-clock time from a monotonic epoch timestamp.",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26,
+     27,
+     28
+    ]
+   },
+   "fix": [
+    "src/react/stories/Throttling.stories.tsx"
+   ]
+  },
+  {
+   "id": "D61",
+   "claim": "Pointer-tearing the final focused tab leaves keyboard focus on the document body",
+   "where": "src/react/stories/TearOut.stories.tsx:259 (PanelStackTabs)",
+   "severity": "low",
+   "scenario": "Tear out two tabs, focus the final tab, and drag it onto the canvas. Its button unmounts and the focus recovery queries the now-empty tab strip for a replacement. Focus falls to the document body even though the new palette has a Dock button. The keyboard tear already hands off to that button when the final tab leaves.",
+   "size": "function",
+   "cause": "Focus recovery assumes that the stack still has a tab stop after a pointer tear.",
+   "confidence": "sure",
+   "recurs": "D44",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    27
+   ],
+   "sources": {
+    "codex": [
+     24,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "Bounce's source example describes coalesced as a count of internal writes",
+   "where": "src/react/stories/Throttling.stories.tsx:110 (resolveRows)",
+   "severity": "low",
+   "scenario": "Follow the example's claim that one showNode alone gives a coalesced count of one → the first show starts an episode at zero. Subsequent transactions that change the node add one each, regardless of how many dirty writes they made. The example gives readers the wrong interpretation of the published payload.",
+   "fix": [
+    "src/react/stories/Throttling.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "stale explanation of the publisher counter",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Repeated keyboard tears place palettes over earlier ones, leaving the earlier palettes' Dock controls covered",
+   "where": "src/react/stories/TearOut.stories.tsx:280 (PanelStackTabs.onTabKeyDown)",
+   "severity": "medium",
+   "scenario": "In fixed mode, tear Layers with Shift+Enter, focus Channels in the stack, and tear it too. Both 240×200 palettes originate at (40, 40), with Channels painted over Layers. Sequential keyboard focus can still reach Dock Layers underneath, where the button and focus indicator are fully covered. A keyboard user should be able to see which Dock button has focus.",
+   "size": "function",
+   "cause": "identical positions for successive keyboard tears",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    28
+   ],
+   "sources": {
+    "codex": [
+     26,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "Workspace toggle names describe the opposite of their pressed states",
+   "where": "src/react/stories/Workspace.stories.tsx:124 (ResizeLock and ZoomToggle)",
+   "severity": "low",
+   "scenario": "Lock the sidebar or zoom main. The respective control is exposed as “Unlock sidebar size, pressed” or “Unzoom main, pressed,” even though the sidebar is locked and main is zoomed. A toggle's pressed state needs a stable action name to identify the mode that is on.",
+   "size": "line",
+   "cause": "changing action labels combined with aria-pressed",
+   "confidence": "sure",
+   "recurs": "D15",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "Themed card names containing boxes or keys fall back to the generic sigil instead of their motif",
+   "where": "src/react/stories/board-art.ts:592 (NOUN_ART)",
+   "severity": "low",
+   "scenario": "Draw “Boxes In The Hall” from Divorce or “Keys, Found At Last” from Departures. The matcher includes “Bread Box” and “Radiator Key” and their plurals, but never recognizes the standalone nouns in these printed titles. Both receive the generic sigil despite having corresponding box and key motifs in the table.",
+   "size": "line",
+   "cause": "missing standalone noun aliases",
+   "confidence": "sure",
+   "recurs": "D47",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Send to main drops keyboard focus when the move completes",
+   "where": "src/react/stories/Workspace.stories.tsx:168 (FocusedRoot)",
+   "severity": "low",
+   "scenario": "Focus a Sidebar panel, tab to Send to main, and press Enter. The panel moves and stays focused in the store, but the button immediately becomes disabled. The browser drops DOM focus and the focus provider does not present the moved panel because the store's focused ID stayed the same and the button had the caret. Arrow navigation cannot continue from the moved panel.",
+   "size": "function",
+   "cause": "disables the focused button without transferring DOM focus",
+   "confidence": "likely",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1976,
- "reviewAt": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
+ "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
  "fixMoves": [
   {
    "run": 33,
@@ -1596,6 +1864,13 @@
    "from": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
    "to": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
    "changed": true
+  },
+  {
+   "run": 196,
+   "after": 23,
+   "from": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
+   "to": "f9a2490e9708089feec384d9b3d8e748567c7648",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1616,6 +1891,24 @@
    "from": "15dc0c9f9a8887f1b26db839cfeea921a2e67eb8",
    "to": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
    "changed": false
+  },
+  {
+   "id": "D48",
+   "run": null,
+   "verdict": "fixed",
+   "after": 23,
+   "from": "f9a2490e9708089feec384d9b3d8e748567c7648",
+   "to": "2612d5f0547fc2cc0c6b00a51f15aeb28217ace7",
+   "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 23,
+   "from": "2612d5f0547fc2cc0c6b00a51f15aeb28217ace7",
+   "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+   "kept": 0.988,
+   "gained": 1
   }
  ]
 }
