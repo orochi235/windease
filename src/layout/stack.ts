@@ -139,11 +139,14 @@ export const stackStrategy: LayoutStrategy<void, string> = {
     }
     return [active.id];
   },
-  renameChild({ from, to, items, options }) {
+  renameChild({ from, to, items, options, hasChild }) {
     const cfg = options as StackConfig;
-    const patch: Record<string, unknown> = renamedZoom(options, from, to);
+    const patch: Record<string, unknown> = renamedZoom(items, options, from, to);
     // A default tab is named too, so no step of the replacement picks another.
-    if (cfg.activeId === from || activeItem(items, cfg)?.id === from) patch.activeId = to;
+    const hasSavedTab = typeof cfg.activeId === 'string' && hasChild?.(cfg.activeId);
+    if (cfg.activeId === from || (!hasSavedTab && activeItem(items, cfg)?.id === from)) {
+      patch.activeId = to;
+    }
     return Object.keys(patch).length > 0 ? { options: patch } : {};
   },
   layout({

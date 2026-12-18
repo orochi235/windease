@@ -720,6 +720,8 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
   renameChild?(input: {
     from: TId;
     to: TId;
+    /** Whether a saved ID still belongs to this container, including hidden children. */
+    hasChild?: (id: TId) => boolean;
     items: LayoutItem[];
     state: TState;
     options: Record<string, unknown>;

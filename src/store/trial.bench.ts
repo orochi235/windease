@@ -2,7 +2,7 @@
  * Whether a drop trial fits the pointer's frame: the drop-projection design's budget is 1 ms at p95 for the
  * 500-node trial on the fleet's slowest node (docs/superpowers/specs/2026-12-16-drop-projection-design.md).
  *
- * Run as `npx vitest bench --run --project 'node (bench)' src/store/trial.bench.ts` through `onto do --kind bench --quiet --max-cores 1`.
+ * Run as `WINDEASE_TRIAL_BENCH=1 npx vitest run --project trial-bench` through `onto do --kind bench --quiet --max-cores 1`.
  * Every sample of every case goes to the JSON file it prints (TRIAL_BENCH_OUT, else the temp directory), so a
  * digest can be recomputed from the raw times.
  */
@@ -33,11 +33,13 @@ function build(size: number): { store: Store; groups: number } {
   const strip = (axis: 'x' | 'y') => ({ strategyId: 'strip', config: { axis } });
   const groups = Math.round((size - 3) / 3);
   store.registerNode(createNode({ kind: 'zone', id: Z, container: strip('x') }));
+  store.showNode(Z);
   for (let g = 0; g < groups; g++) {
     store.registerNode(
       createNode({ kind: 'group', id: group(g), parentId: Z, container: strip('y') }),
     );
     store.setAutoUnsplit(group(g), true);
+    store.showNode(group(g));
     for (let p = 0; p < 2; p++) {
       store.registerNode(
         createNode({ kind: 'panel', id: panel(g, p), parentId: group(g), focus: true }),
@@ -47,6 +49,7 @@ function build(size: number): { store: Store; groups: number } {
   }
   store.registerNode(createNode({ kind: 'group', id: SOURCE, parentId: Z, container: strip('y') }));
   store.setAutoPrune(SOURCE, true);
+  store.showNode(SOURCE);
   store.registerNode(createNode({ kind: 'panel', id: C, parentId: SOURCE, focus: true }));
   store.showNode(C);
   store.flushNow();
@@ -88,7 +91,7 @@ test('a drop trial', () => {
     const [p50, p95, p99] = [0.5, 0.95, 0.99].map((q) => quantile(sorted, q) * 1000);
     runs.push({ size, nodes: store.truth.nodes.size, name, ms });
     writeFileSync(out, JSON.stringify({ node: process.version, runs }));
-    const label = `${size} nodes, ${name}`.padEnd(44);
+    const label = `${store.truth.nodes.size} nodes, ${name}`.padEnd(44);
     console.log(
       `${at + 1}/${plan.length} ${label} p50 ${p50!.toFixed(1).padStart(7)} µs  p95 ${p95!.toFixed(1).padStart(7)} µs  p99 ${p99!.toFixed(1).padStart(7)} µs`,
     );

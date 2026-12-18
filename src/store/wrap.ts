@@ -124,8 +124,20 @@ export function stackNodes(
   if (stackIncludes(store.truth, t.parent, t.onto)) {
     assertStackKept(store, sourceId, ontoId, parentId);
     assertMoveUnlocked(c, sourceId, t.sourceParentId, parentId, operation, opts);
-    const arrival: WrapperMoveOptions = { ...opts, [STACK_ARRIVAL]: true };
-    store.transact(() => store.moveNode(sourceId, parentId, undefined, arrival), operation);
+    const applyDock = opts[APPLY_DOCK_METADATA];
+    const dock =
+      t.sourceParentId === parentId && !applyDock
+        ? prepareWrapDock(store, [sourceId], parentId, false)
+        : undefined;
+    const arrival: WrapperMoveOptions = {
+      ...opts,
+      [STACK_ARRIVAL]: true,
+      ...(dock ? { [APPLY_DOCK_METADATA]: dock.applyMetadata } : {}),
+    };
+    store.transact(() => {
+      store.moveNode(sourceId, parentId, undefined, arrival);
+      dock?.release();
+    }, operation);
     trace('store', `stack: ${sourceId} into existing ${parentId}`);
     return;
   }

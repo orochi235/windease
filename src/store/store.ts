@@ -40,7 +40,7 @@ import {
 import * as turn from './turn.js';
 import { LastPublished, LiveTruth, type PublishedView, type TruthView } from './view.js';
 import { type SplitWrapOptions, splitInto, stackNodes } from './wrap.js';
-import { Journal, NodeRanks, noteMachine } from './write.js';
+import { Journal, NodeRanks, noteMachine, TruthNodeMap } from './write.js';
 
 /**
  * Store — the unified-node-model store.
@@ -78,7 +78,7 @@ export class Store {
   constructor(options: StoreOptions = {}) {
     this.navigationPolicy = options.navigationPolicy;
     this.collapsePolicy = options.collapsePolicy;
-    const nodes = new Map<NodeId, Node>();
+    const nodes = new TruthNodeMap();
     const ranks = new NodeRanks();
     const turning = new Map<NodeId, turn.PendingTurn>();
     const turnRanks = new NodeRanks();
@@ -98,6 +98,7 @@ export class Store {
       question: null,
       trial: false,
       version: 0,
+      nextVersion: 0,
       changes: new ChangeChannel(),
       // Assigned below: a getter here would slow every read of the core.
       emitter: undefined as never,

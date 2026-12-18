@@ -109,16 +109,16 @@ export function dockingFromFor(
   world: Pick<DropWorld, 'store' | 'getStrategy' | 'newStackConfig'>,
   draggingId: NodeId,
   targetId: NodeId,
-  newStack = false,
+  mode: 'insert' | 'stack' | 'newStack' = 'insert',
 ): LayoutStrategy<unknown, string, unknown> | undefined {
-  if (newStack) {
+  if (mode === 'newStack') {
     return world.newStackConfig?.tear === 'float'
       ? sourceFloatStrategy(world, draggingId)
       : undefined;
   }
   const stack = world.store.truth.getNode(targetId);
   return stack && dropStackSelection(world, stack)?.options.tear === 'float'
-    ? sourceFloatStrategy(world, draggingId, targetId)
+    ? sourceFloatStrategy(world, draggingId, mode === 'insert' ? targetId : undefined)
     : undefined;
 }
 

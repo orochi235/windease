@@ -15,11 +15,12 @@ export function zoomedOf(items: LayoutItem[], zoom: unknown): LayoutItem | undef
 
 /** The config patch that keeps `zoom` on a slot whose child changes id. */
 export function renamedZoom(
+  items: LayoutItem[],
   options: Record<string, unknown>,
   from: string,
   to: string,
 ): { zoom?: string } {
-  return options.zoom === from ? { zoom: to } : {};
+  return options.zoom === from && zoomedOf(items, options.zoom)?.id === from ? { zoom: to } : {};
 }
 
 /** `zoomed` over `inset`, every other item withheld. Shared by strip and stack. */

@@ -15,6 +15,7 @@ import { arrange } from './move/order.js';
 import { pin, release } from './pins.js';
 import { getPinnedIndex } from './reads.js';
 import type { Store } from './store.js';
+import { readTrialSize } from './trial.js';
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
 
@@ -125,7 +126,9 @@ function captureRow(store: Store, parent: Node, from: NodeId, to: NodeId): Captu
   const host = layoutContextOf(store, parent);
   const ctx = { ...host, natural: float?.natural ?? host.natural };
   const options = () => strategyOptions(store.truth.getNode(parent.id)?.container?.config);
-  const row = layoutRow(store.truth, parent.id, ctx);
+  const readNatural = (read: () => Size | undefined) => readTrialSize(store, read);
+  const viewport = float && readTrialSize(store, () => floatContext(store, from)?.viewport);
+  const row = layoutRow(store.truth, parent.id, ctx, { readNatural });
   const { items } = row;
   let seeded: { state: unknown } | undefined;
   const state = () => {
@@ -138,9 +141,9 @@ function captureRow(store: Store, parent: Node, from: NodeId, to: NodeId): Captu
   };
   return {
     strategy,
-    float: float?.strategy.float && { hook: float.strategy.float, viewport: float.viewport },
+    float: float?.strategy.float && { hook: float.strategy.float, viewport },
     items,
-    itemOf: (child) => layoutItem(store.truth, child, ctx),
+    itemOf: (child) => layoutItem(store.truth, child, ctx, { readNatural }),
     inputAt: (container, state) => layoutInput(row, ctx, { container, state, options: options() }),
     isCurrent: captureContainerStrategy(store, parent.id),
     state,
@@ -150,6 +153,7 @@ function captureRow(store: Store, parent: Node, from: NodeId, to: NodeId): Captu
       const renamed = strategy.renameChild?.({
         from,
         to,
+        hasChild: (id) => parent.container?.childOrder.includes(id as NodeId) ?? false,
         items,
         state: before,
         options: options(),
