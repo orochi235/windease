@@ -1,6 +1,6 @@
 # One replacement takes over a child's slot
 
-**Status: designed, not built** 2026-12-18, for 3.0.0, under Mike's go-ahead for all seven scour optimizations. It ends
+**Status: built** 2026-12-18, for 3.0.0, under Mike's go-ahead for all seven scour optimizations. It ends
 the `[scour]` entry in `TODO.md` about replacing a slot's occupant (45 defects, 2 high).
 
 ## The problem
@@ -78,6 +78,14 @@ its config or state should add `renameChild`; without it, nothing changes for th
 - `lastFocusedId` names a descendant, and moving a pane into a wrapper keeps it a descendant. `clearDepartedFocus` and
   `rememberFocus` already handle it.
 - `autoUnsplit` deciding when to dissolve a group, and the wrap preflight. Those are about whether to replace, not how.
+
+## What the build changed
+
+- `captureSlot` runs inside the operation's transaction and includes the size record a float leaves. Clearing that record
+  from the panes going into a wrapper is a separate step, `prepareWrapDock`, since an unsplit has no such panes.
+- A third difference from the old store, found by `compare-stores.mjs`: when a stack's default tab sits beside a pinned
+  one, splitting it now names the wrapper in `activeId`, as it always did with no pin. The old code read the tabs after
+  the pin had shifted them.
 
 ## Build order
 

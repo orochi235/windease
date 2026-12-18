@@ -117,7 +117,8 @@ category, so filter on cause and claim, not category.
   silently; strategy-ID comparisons (`wrap.ts` against `STACK_STRATEGY_ID`) miss
   wrapped strategies. Change: a field schema giving each result, event, and
   config field its geometric kind, applied by one generic transformer, and
-  strategies recognized by capability rather than id.
+  strategies recognized by capability rather than id. Half built: see the
+  [design](docs/superpowers/specs/2026-12-18-frame-fields-design.md).
 - **[scour] [MED] Callers outside the host assemble strategy inputs
   themselves.** About 60 (d-fba2da471b `focus/resolve.ts`, d-978db06735
   `move.ts`, d-5ddda01499 `strategy-visibility.ts`). `nodeToLayoutItem` builds
@@ -125,13 +126,6 @@ category, so filter on cause and claim, not category.
   add measurements, viewport, collapse, and pointer, and miss some. Change: one
   layout-input builder the host owns. Overlaps drop projection; check what it
   leaves once that lands.
-- **[scour] [MED] Replacing a slot's occupant copies its state key by key.**
-  45 (~1%), 2 high (d-73125a0279 and d-54d0bcc748 `store/wrap.ts`,
-  d-0412ccf4ff `split.ts`). `transferWrappedSelection` copies only `zoom` and
-  `activeId`; other state keyed by the child's id is lost when wrap or unsplit
-  swaps the occupant. Change: a `replaceInSlot` primitive and a strategy
-  `renameChild` hook ([design](docs/superpowers/specs/2026-12-18-replace-in-slot-design.md)).
-
 Done, count to re-read once the areas have delved it:
 
 - **One pointer session** (2026-12-17): `startPointerSession`. Was about 60 to
@@ -156,6 +150,13 @@ Done, count to re-read once the areas have delved it:
   untransformed, ancestor transform/scale/scroll, footprint, drawn box, shadow
   root. Shadow-root defects about focus, press recognition, or popover order
   are in that count and were not addressed.
+
+- **Replacing a slot** (2026-12-18): `captureSlot` in
+  `src/store/replace-slot.ts` carries everything a parent keeps about a child,
+  and a strategy's `renameChild` renames the ids it keeps
+  ([design](docs/superpowers/specs/2026-12-18-replace-in-slot-design.md)).
+  Was 45. Filter: zoom, `activeId`, wrapper, unsplit, replaced, slot, in
+  `store/wrap.ts` and `split.ts`.
 
 Also seen: 107 observer and listener causes filed outside `reentrancy`, so the
 transactions measure above undercounts by category.

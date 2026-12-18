@@ -30,13 +30,20 @@ It can only be read again after the areas delve the changed code, so it won't mo
   `src/element-frame.ts` is the one mapper from the DOM; `scripts/one-space-mapper.grit` refuses a raw DOM position.
   Tell Mike what it breaks: `layout.scroll` became `layout.visible`, `stuckRect` and the frozen helpers take it, and
   `Point` and `WarpPoint` are gone. The README's "a point says which space it is in" has the table.
-- **Next, medium: replacing a slot's occupant.** [Design](superpowers/specs/2026-12-18-replace-in-slot-design.md),
-  written and not built. Start at step 2 of its build order. Step 1 found a live bug: a floating pane anchored to, or
-  filling, a pane you stack or split falls back to the container's corner. `src/replace-slot.test.ts` holds it under
-  `it.fails`.
-- **Then, medium: strategy wrappers** (`mirror.ts` and `warp.ts` remap results key by key; strategies recognized by
-  name). No design yet. `renameChild` from the entry before removes some of the name checks.
-- **Last: the layout-input builder.** Its entry says to check what drop projection leaves, and steps 5-7 are not built.
+- **Done: replacing a slot** (`ebf41b87`; [design](superpowers/specs/2026-12-18-replace-in-slot-design.md)).
+  `captureSlot` in `src/store/replace-slot.ts` is the one way a child takes another's slot;
+  `scripts/one-slot-replacement.grit` refuses another. Tell Mike it breaks `FloatHook.replace`, which became the
+  strategy hook `renameChild`, and that it fixed floating panes losing the pane they were anchored to or filling.
+- **In progress: strategy wrappers** ([design](superpowers/specs/2026-12-18-frame-fields-design.md)). Steps 1 to 3 of
+  its build order are built: `src/layout/frame-fields.ts` holds the field tables, mirror and page run through
+  `carryResult` / `carryAffordance` / `carryEvent`, and warp assembles by kind. That fixed a live page bug.
+  **Start at step 4**, `arranges` and `arrangementOf`; the design lists every call site. Then step 5, whose story and
+  browser test (a page with a top bar over a resizable grid) are also unwritten.
+- **Last: the layout-input builder.** No design yet. Its entry says to check what drop projection leaves, and steps 5-7
+  of that are not built. The assemblers seen so far: `captureRow` in `replace-slot.ts`, `projectFloatItems` and
+  `containerStateFor` in `tear.ts`, `focusLayoutInputs` in `focus/strategy-visibility.ts`, and `wrappedSelectionConfig`
+  there, which builds items with `nodeToLayoutItem` alone.
+- When all are done, run the full `onto test`, then settle kouhai t-1319.
 
 Mike, 2026-12-17 about 23:57: "do them all overnight, passing the baton as necessary". So work through all of them
 without asking, and hand off to a fresh session when context runs high.
@@ -55,6 +62,10 @@ How to work here, learned this session:
   `scripts`, as the two newest rules do.
 - jsdom reports `overflowY: visible` under the `overflow` shorthand. A test that needs a clip sets `overflowY`.
 - A GritQL filename regex must use `(?:...)`. A plain group makes the plugin error, which the lint reports only as info.
+- `compare-stores.mjs` needs `git archive <before> src` bundled with rolldown, per its header. It registers no floating
+  strategy and sets no `zoom`, so it can't see those.
+- Don't print a vitest `--reporter=dot` log: it is one enormous line. Write it to a file and grep.
+- A story that splits a pane needs a `group` entry in its chrome, or the group draws nothing.
 - `AGENTS.md` at the root is untracked and is not from this work. Leave it.
 - The blits entries belong to another session, in blits.
 
