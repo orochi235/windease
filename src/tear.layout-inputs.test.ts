@@ -1,0 +1,283 @@
+import { describe, expect, it } from 'vitest';
+import { projectDeparture } from './drop-departure.js';
+import {
+  asNodeId,
+  ContainerHost,
+  createNode,
+  desktopStrategy,
+  dockNode,
+  floatingStrategy,
+  floatNode,
+  type LayoutItem,
+  type LayoutStrategy,
+  type NodeId,
+  runStrategyForContainer,
+  type Size,
+  Store,
+  stackStrategy,
+  stripStrategy,
+} from './index.js';
+
+type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
+
+const id = asNodeId;
+const ROOT = id('root');
+const STACK = id('stack');
+const A = id('a');
+const B = id('b');
+const C = id('c');
+const WRAPPER = id('wrapper');
+const VIEWPORT = { w: 700, h: 500 };
+const CONTENT = { sizing: { w: 'content', h: 'content' } } as const;
+const desktop = desktopStrategy() as AnyStrategy;
+const floating = floatingStrategy(stripStrategy) as AnyStrategy;
+
+/** root → stack → a, b, c. */
+function makeStore(strategyId: string, config: Record<string, unknown> = {}, s = new Store()) {
+  s.registerNode(createNode({ id: ROOT, kind: 'zone', container: { strategyId, config } }));
+  s.registerNode(
+    createNode({ id: STACK, parentId: ROOT, container: { strategyId: 'stack', config: {} } }),
+  );
+  s.showNode(STACK);
+  for (const pane of [A, B, C]) {
+    s.registerNode(createNode({ id: pane, parentId: STACK }));
+    s.showNode(pane);
+  }
+  return s;
+}
+
+/** Desktop windows with no stored position, in child order. */
+function cascade(windows: readonly NodeId[]) {
+  const s = makeStore('desktop', { cascade: 30 });
+  for (const pane of windows) {
+    s.moveNode(pane, ROOT);
+    s.setHints(pane, { preferredSize: { w: 120, h: 80 } });
+  }
+  return s;
+}
+
+function draw(s: Store, strategy: AnyStrategy, natural?: ReadonlyMap<string, Size>) {
+  const state = s.truth.getContainerState(ROOT) ?? strategy.initialState?.([], {});
+  return runStrategyForContainer(s, ROOT, VIEWPORT, strategy, state, undefined, natural).placements;
+}
+
+/** A strategy that records what its float hook is handed, and draws nothing. */
+function recorder(place: (input: PlaceInput) => Record<string, unknown> = () => ({})) {
+  const seen: PlaceInput[] = [];
+  const strategy: AnyStrategy = {
+    name: 'custom',
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    float: {
+      keys: ['x'],
+      place: (input) => {
+        seen.push(input);
+        return { placement: place(input) };
+      },
+    },
+  };
+  return { seen, strategy };
+}
+type PlaceInput = Parameters<NonNullable<AnyStrategy['float']>['place']>[0];
+
+const itemIn = (items: readonly LayoutItem[] | undefined, pane: NodeId) =>
+  items?.find((item) => item.id === pane);
+
+describe('a container drawn headless', () => {
+  it('gives a float its viewport and the sizes it was drawn with', () => {
+    const s = makeStore('custom');
+    s.setHints(STACK, CONTENT);
+    const { seen, strategy } = recorder();
+    draw(s, strategy, new Map([[STACK, { w: 210, h: 40 }]]));
+
+    floatNode(s, strategy, A, ROOT, { at: { x: 5, y: 5 }, size: { w: 90, h: 60 } });
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.container).toEqual(VIEWPORT);
+    expect(itemIn(seen[0]?.items, STACK)?.natural).toEqual({ w: 210, h: 40 });
+  });
+
+  it('gives a float the size its source was drawn at, even once that source is pruned', () => {
+    const s = makeStore('custom');
+    for (const pane of [B, C]) s.unregisterNode(pane);
+    s.setAutoPrune(STACK, true);
+    s.setHints(A, CONTENT);
+    const size = { w: 130, h: 70 };
+    const stack = stackStrategy as AnyStrategy;
+    const natural = new Map([[A, size]]);
+    runStrategyForContainer(s, STACK, VIEWPORT, stack, undefined, undefined, natural);
+    const { seen, strategy } = recorder();
+
+    floatNode(s, strategy, A, ROOT, { at: { x: 5, y: 5 } });
+
+    expect(s.truth.getNode(STACK)).toBeUndefined();
+    expect(seen[0]?.incoming?.natural).toEqual(size);
+  });
+
+  it('keeps an implicit window position when its cascade moves', () => {
+    const s = cascade([A, B]);
+    const held = draw(s, desktop).get(B);
+    expect(held?.x).toBeGreaterThan(0);
+
+    s.stackNodes(A, B, { id: WRAPPER });
+
+    expect(draw(s, desktop).get(WRAPPER)).toMatchObject({ x: held?.x, y: held?.y });
+  });
+
+  it('docks both windows of a new stack', () => {
+    const s = cascade([A, B]);
+    s.patchPlacement(A, { x: 10, y: 15 });
+    s.patchPlacement(B, { x: 200, y: 90 });
+    draw(s, desktop);
+
+    s.stackNodes(A, B, { id: WRAPPER });
+
+    expect(s.getPlacement(A)).toEqual({});
+    expect(s.getPlacement(B)).toEqual({});
+    expect(s.getPlacement(WRAPPER)).toEqual({ x: 200, y: 90 });
+  });
+});
+
+describe('a container with mounted hosts', () => {
+  it('reads sibling sizes from the host whose viewport it uses', () => {
+    const s = makeStore('custom');
+    s.setHints(STACK, CONTENT);
+    const { seen, strategy } = recorder();
+    const registry = new Map([['custom', strategy]]);
+    const measured = new ContainerHost(s, ROOT, registry);
+    measured.setViewport(VIEWPORT);
+    measured.setNaturalSize(STACK, { w: 210, h: 40 });
+    const unmeasured = new ContainerHost(s, ROOT, registry);
+    unmeasured.setNaturalSize(STACK, { w: 55, h: 40 });
+
+    floatNode(s, strategy, A, ROOT, { at: { x: 5, y: 5 } });
+
+    expect(seen[0]?.container).toEqual(VIEWPORT);
+    expect(itemIn(seen[0]?.items, STACK)?.natural).toEqual({ w: 210, h: 40 });
+    measured.destroy();
+    unmeasured.destroy();
+  });
+
+  it('ignores an earlier headless float once a host tiles the container', () => {
+    const s = makeStore('custom');
+    const { strategy } = recorder(() => ({ x: 5 }));
+    floatNode(s, strategy, A, ROOT, { at: { x: 5, y: 5 } });
+    const host = new ContainerHost(s, ROOT, new Map([['custom', stripStrategy as AnyStrategy]]));
+    host.setViewport(VIEWPORT);
+
+    s.stackNodes(B, A, { id: WRAPPER });
+
+    expect(s.getPlacement(A)).toEqual({ x: 5 });
+    host.destroy();
+  });
+});
+
+describe('the fixed size of a floated pane', () => {
+  it('is what an unsized float of an unmeasured tab draws at', () => {
+    const s = makeStore('floating');
+    const size = { w: 240, h: 160 };
+    s.patchPlacement(A, { size });
+
+    floatNode(s, floating, A, ROOT, { at: { x: 20, y: 30 } });
+
+    expect(draw(s, floating).get(A)).toMatchObject({ x: 20, y: 30, ...size });
+  });
+
+  it('survives an unsized transfer when it was set after the tear', () => {
+    const s = makeStore('custom');
+    const { strategy } = recorder();
+    const source = { ...strategy, float: { ...strategy.float!, keys: ['size'] } };
+    const other = id('other');
+    s.registerNode(createNode({ id: other, container: { strategyId: 'desktop', config: {} } }));
+    floatNode(s, source, A, ROOT, { at: { x: 0, y: 0 }, size: { w: 300, h: 200 } });
+    s.patchPlacement(A, { size: { w: 180 } });
+
+    floatNode(s, desktop, A, other, { at: { x: 40, y: 50 }, from: source });
+
+    expect(s.getPlacement(A)).toMatchObject({ x: 40, y: 50, size: { w: 180 } });
+  });
+
+  it('comes back when the stack made around it docks', () => {
+    const s = makeStore('floating');
+    s.patchPlacement(A, { size: { w: 180 } });
+    floatNode(s, floating, A, ROOT, { at: { x: 0, y: 0 }, size: { w: 300, h: 200 } });
+    s.stackNodes(B, A, { id: WRAPPER });
+
+    dockNode(s, WRAPPER, STACK, { from: floating });
+
+    expect(s.getPlacement(WRAPPER)).toEqual({ size: { w: 180 } });
+  });
+});
+
+describe('a slot replaced in place', () => {
+  it('releases nothing for a child its strategy tiles', () => {
+    const s = makeStore('custom');
+    for (const pane of [A, B]) s.moveNode(pane, ROOT);
+    const strategy: AnyStrategy = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['floating'],
+        floats: (item) => item.placement?.floating === true,
+        place: () => ({ placement: { floating: true } }),
+        release: ({ id }) => {
+          throw new Error(`${id} has no floating position`);
+        },
+      },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy]]));
+    host.setViewport(VIEWPORT);
+
+    s.stackNodes(A, B, { id: WRAPPER });
+
+    expect(s.truth.getContainerView(WRAPPER)?.childOrder).toEqual([B, A]);
+    host.destroy();
+  });
+
+  it('leaves the next window of a cascade where it was', () => {
+    const s = cascade([A, B]);
+    const host = new ContainerHost(s, ROOT, new Map([['desktop', desktop]]));
+    host.setViewport(VIEWPORT);
+    const before = host.layout().placements;
+    const [first, next] = [before.get(A), before.get(B)];
+
+    s.split(A, { direction: 'x', groupId: WRAPPER, newIds: [id('new')] } as never);
+
+    const after = host.layout().placements;
+    expect(after.get(WRAPPER)).toMatchObject({ x: first?.x, y: first?.y });
+    expect(after.get(B)).toMatchObject({ x: next?.x, y: next?.y });
+    host.destroy();
+  });
+
+  it.each([
+    ['none', {}],
+    ['its own', { size: { w: 90 } }],
+  ])('is not handed to the survivor of its group, which docks with %s', (_, own) => {
+    const s = makeStore('floating');
+    const group = id('group');
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: ROOT,
+        container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+      }),
+    );
+    s.showNode(group);
+    s.moveNode(A, group);
+    s.moveNode(B, group);
+    s.patchPlacement(A, own);
+    s.patchPlacement(group, { size: { w: 140 } });
+    const host = new ContainerHost(s, ROOT, new Map([['floating', floating]]));
+    host.setViewport(VIEWPORT);
+    floatNode(s, floating, group, ROOT, { at: { x: 0, y: 0 }, size: { w: 300, h: 200 } });
+
+    const projected = projectDeparture(s.truth, B).replacement?.survivor;
+    s.unregisterNode(B);
+
+    expect(s.truth.getParent(A)?.id).toBe(ROOT);
+    expect(s.getPlacement(A)).toEqual(projected?.membership?.placement);
+    expect(s.truth.getNode(A)?.hints?.preferredSize).toEqual({ w: 300, h: 200 });
+    dockNode(s, A, STACK, { from: floating });
+    expect(s.getPlacement(A)).toEqual(own);
+    host.destroy();
+  });
+});

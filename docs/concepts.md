@@ -629,7 +629,8 @@ validates, then in one transaction writes `size` to `hints.preferredSize`
 placement, sets the state, and calls `moveNode`. `dockNode` is the reverse —
 `moveNode` into a stack, clear the old parent's `keys`, give back the replaced
 size if `preferredSize` still holds the one written, and `release` the child
-from the old parent's state.
+from the old parent's state. Either throws, and changes nothing, when emptying
+the pane's old parent would dissolve the container it is headed for.
 
 Supply `size` for an ordinary tab that has no usable fixed, preferred, or
 measured size. Use the stack body's dimensions to keep the same extent as a

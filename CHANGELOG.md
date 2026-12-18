@@ -8,6 +8,27 @@ section below.
 
 ## Unreleased
 
+- A float or wrap in a container drawn with `runStrategyForContainer` uses the
+  viewport and strategy it was drawn with: a stacked window keeps its place, and
+  the windows inside lose their desktop coordinates. Once a host is mounted, its
+  strategy decides, not that of an earlier headless float.
+- A `float.place` hook reads sibling sizes from the same host as its viewport, or
+  from the container's last headless layout. The incoming pane carries the size
+  `DragEngineOptions.naturalSizeOf` gives and the collapse extent of the drag.
+- `floatNode` without a `size` keeps a `placement.size` set after the pane was
+  torn, as docking does.
+- A stack or split made around a torn tab gets the tab's earlier `placement.size`
+  back when it docks.
+- The last pane of a floating group that unsplits docks with its own
+  `placement.size`, not the one the group had before it was torn.
+- Stacking or splitting a child its strategy tiles no longer calls `float.release`
+  for it.
+- Splitting a cascaded desktop window in place leaves the windows after it where
+  they were. A position is stored only when the cascade would move the new group.
+- `floatingStrategy` draws a pane with no measured or preferred size at its
+  `placement.size` instead of withholding it.
+- `floatNode` and `dockNode` throw an `InvariantViolationError`, and change
+  nothing, when emptying the pane's old parent would dissolve the destination.
 - Every icon in the Pixel grid presets has a saved cell, so removing one from the
   mixed or fragmented page no longer shifts the rest.
 - `presetGridScenarios` extracts a grid nested under a stack, or under any other
@@ -20,8 +41,7 @@ section below.
   wrapper, row, or column. A flatten or a root split used to ask about the tree
   before it.
 - Tearing a tab calls the strategy's `float.place` once, after the stack it left
-  has been pruned or unsplit. A pane whose arrival dissolves the container it
-  was torn into is not given a float position.
+  has been pruned or unsplit.
 - A torn tab takes its size from the stack as its host draws it.
 - The drag ghost rises above a modal opened in a shadow root before its drop
   target registered, or just before a shadow target left. Without popover
