@@ -16,7 +16,6 @@ import {
   type DropIntent as Intent,
   type Node,
   type NodeId,
-  resolveDropIntent,
   Store,
   stackStrategy,
   stripStrategy,
@@ -68,14 +67,14 @@ const NARROW_PANES: Pane[] = [
  *  usually one call plus a rule, not a reimplementation. */
 const MIN_STACK_W = 160;
 
-function noStackOnSlivers({ rects, point, axis, visibleIndex }: DropIntentContext): Intent {
-  let intent = resolveDropIntent(rects, point, axis, { stack: true, split: true });
+function noStackOnSlivers({ rects, resolve }: DropIntentContext): Intent {
+  const intent = resolve({ stack: true, split: true });
   if (intent.kind === 'stack') {
     const ontoId = intent.ontoId;
     const onto = rects.find((rect) => rect.id === ontoId);
-    if (onto && onto.rect.w < MIN_STACK_W) intent = resolveDropIntent(rects, point, axis, {});
+    if (onto && onto.rect.w < MIN_STACK_W) return resolve({ stack: false, split: false });
   }
-  return intent.kind === 'insert' ? { ...intent, index: visibleIndex(intent.index) } : intent;
+  return intent;
 }
 
 function PaneBody({ id, title }: { id: NodeId; title: string }) {
@@ -330,8 +329,8 @@ export const CustomDropIntent: Story = () => {
               Drop <b>Alpha</b> on the middle of <b>Bravo</b> and the two stack, as they would
               without the override. Drop it on the middle of the <b>Sliver</b> and it inserts beside
               it — the rule refuses a stack onto a pane too narrow to show a tab strip. The resolver
-              is the shipped <code>resolveDropIntent</code> called twice, once with stacking on and
-              once with it off.
+              uses the built-in <code>resolve</code> function twice, once with stacking on and once
+              with it off.
             </p>
           </div>
         </DragProvider>

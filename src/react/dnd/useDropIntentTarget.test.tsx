@@ -31,6 +31,7 @@ const SOURCE = asNodeId('source');
 const HEADER = asNodeId('header');
 const BODY = asNodeId('body');
 const THIRD = asNodeId('third');
+const FOURTH = asNodeId('fourth');
 
 function storeWithNodes(store = new Store()) {
   store.registerNode(
@@ -80,6 +81,7 @@ function Fixture({
   readBaseLayout,
   strategyId,
   measureThird,
+  measureFourth,
   stickyAxis = 'y',
   measureSource,
   previewCursor,
@@ -100,6 +102,7 @@ function Fixture({
   readBaseLayout?: () => ContainerLayout;
   strategyId?: string;
   measureThird?: boolean;
+  measureFourth?: boolean;
   stickyAxis?: 'x' | 'y';
   measureSource?: boolean;
   previewCursor?: (point: { x: number; y: number }) => void;
@@ -128,14 +131,15 @@ function Fixture({
       ? { isFlow: true, ...(flow === true ? { axis: 'x' as const } : {}) }
       : cellAt
         ? { cellAt, requireCell }
-        : useBuiltin
-          ? {}
-          : {
-              dropIntent: (ctx: DropIntentContext) => {
-                observe(ctx);
-                return resolve?.(ctx) ?? { kind: 'insert', index: 0 };
-              },
-            }),
+        : {}),
+    ...(resolve || (!flow && !cellAt && !useBuiltin)
+      ? {
+          dropIntent: (ctx: DropIntentContext) => {
+            observe(ctx);
+            return resolve?.(ctx) ?? { kind: 'insert', index: 0 };
+          },
+        }
+      : {}),
   });
   capture(useDragController());
   return (
@@ -152,6 +156,7 @@ function Fixture({
           <div data-testid="header" data-node={HEADER} />
           <div data-testid="body" data-node={BODY} />
           {measureThird && <div data-testid="third" data-node={THIRD} />}
+          {measureFourth && <div data-testid="fourth" data-node={FOURTH} />}
           {measureSource && <div data-testid="source" data-node={SOURCE} />}
         </div>
       </div>
@@ -1342,6 +1347,65 @@ it('returns the seam between rows when the cursor is in a wrapped cross-axis gap
   await sample(c, 5, 60);
   expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
 });
+
+it.each([false, true])(
+  'uses the active wrapped row when customizing bands, RTL=%s',
+  async (rtl) => {
+    const store = storeWithNodes();
+    for (const id of [THIRD, FOURTH]) {
+      store.registerNode(createNode({ id, parentId: Z }));
+      store.showNode(id);
+    }
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            preview={false}
+            observe={() => {}}
+            retarget={false}
+            flow="inferred"
+            measureThird
+            measureFourth
+            resolve={({ resolve }) => resolve({ split: true, band: 0.4 })}
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    Object.assign(target.style, {
+      display: 'flex',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      columnGap: '20px',
+      direction: rtl ? 'rtl' : 'ltr',
+    });
+    bounds(getByTestId('inner'), 0, 180, 200);
+    bounds(target, 0, 180, 200);
+    const first = rtl ? 100 : 0;
+    const second = rtl ? 0 : 100;
+    getByTestId('header').getBoundingClientRect = () => new DOMRect(first, 0, 80, 70);
+    getByTestId('body').getBoundingClientRect = () => new DOMRect(second, 0, 80, 70);
+    getByTestId('third').getBoundingClientRect = () => new DOMRect(first, 100, 80, 70);
+    getByTestId('fourth').getBoundingClientRect = () => new DOMRect(second, 100, 80, 70);
+    act(() => {
+      expect(controller.tryBegin(SOURCE)).toBe(true);
+    });
+
+    await sample(controller, 90, 130);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 3 });
+    await sample(controller, first + 40, 125);
+    expect(controller.state()?.hover?.intent).toEqual({
+      kind: 'split',
+      ontoId: THIRD,
+      axis: 'y',
+      edge: 'start',
+    });
+  },
+);
 
 it.each([
   { reverse: false, shortY: 0, sourceY: 130, point: { x: 25, y: 70 } },

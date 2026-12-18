@@ -764,6 +764,48 @@ describe('<Container splitPreview>', () => {
     expect(preview(container)).toBeNull();
   });
 
+  it('suppresses shade and relayout in a nested destination when the resolving container opts out', async () => {
+    const store = makeStore();
+    const inner = asNodeId('b');
+    const pane = asNodeId('nested');
+    store.ensureContainer(inner, 'strip', { fill: true });
+    store.registerNode(createNode({ id: pane, parentId: inner }));
+    store.showNode(pane);
+    let controller!: DragController;
+    const capture = (c: DragController) => {
+      controller = c;
+    };
+    const chrome: Chrome = ({ node }) =>
+      node.id === inner ? (
+        <Container parentId={inner} viewport={{ w: 100, h: 100 }} chrome={() => null} />
+      ) : null;
+    const dropIntent = (): DropIntent => ({
+      kind: 'split',
+      ontoId: pane,
+      axis: 'y',
+      edge: 'start',
+    });
+    const view = (splitPreview: 'layout' | 'none') =>
+      tree({ store, chrome, capture, dropIntent, splitPreview });
+    const { container, rerender } = render(view('none'));
+
+    await hover(controller, container, { x: 150, y: 5 });
+    expect(controller.state()?.hover).toMatchObject({
+      targetId: Z,
+      accepted: true,
+      intent: { kind: 'split', ontoId: pane },
+    });
+    expect(preview(container)).toBeNull();
+    expect(paneStyle(container, pane)).toMatchObject({ height: '100px' });
+
+    rerender(view('layout'));
+    await waitFor(() => expect(preview(container)).not.toBeNull());
+    expect(paneStyle(container, pane)).toMatchObject({ height: '50px' });
+    rerender(view('none'));
+    await waitFor(() => expect(preview(container)).toBeNull());
+    expect(paneStyle(container, pane)).toMatchObject({ height: '100px' });
+  });
+
   it('draws nothing for an insert hover', async () => {
     const store = makeStore();
     let controller!: DragController;

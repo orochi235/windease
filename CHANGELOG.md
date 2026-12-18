@@ -143,6 +143,10 @@ section below.
 - Drop seams follow grid spans, track alignment, wrapped flex lines, and
   rotated strips. Stationary offers refresh when target visibility or order
   changes.
+- Custom drop callbacks can tune the built-in resolver's bands while keeping
+  wrapped tracks and visible insertion indices. A split resolved by a
+  container with `splitPreview="none"` suppresses the shade and layout
+  preview in nested destinations.
 - Paged stacks expose tabs for the current page, and split shading follows
   the projected drop.
 - Controls release stale gestures when hidden or replaced. Workspace seams

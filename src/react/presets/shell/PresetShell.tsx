@@ -110,6 +110,7 @@ export function PresetShell({
     flowOrder: provide?.flowOrder,
     stackOnDrop: drop?.stackOnDrop ?? dropCfg.stack === true,
     splitOnDrop: drop?.splitOnDrop ?? dropCfg.split === true,
+    splitPreview: drop?.splitPreview,
     ...(drop?.dropIntent ? { dropIntent: drop.dropIntent } : {}),
     ...(drop?.cellAt && (dropCfg.cell === true || dropCfg.cell === 'displace')
       ? {
