@@ -327,6 +327,72 @@
    "at": "2026-12-16T06:06:57.355Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.4388744,
+   "minutes": 2.1646,
+   "at": "2026-12-17T20:59:14.812Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.4301132,
+   "minutes": 1.8336166666666665,
+   "at": "2026-12-17T21:01:06.963Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.4044337,
+   "minutes": 1.8505666666666667,
+   "at": "2026-12-17T21:02:58.485Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.38889919999999994,
+   "minutes": 1.61845,
+   "at": "2026-12-17T21:04:37.527Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.4698299000000001,
+   "minutes": 2.48405,
+   "at": "2026-12-17T21:07:07.579Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.511758,
+   "minutes": 2.269833333333333,
+   "at": "2026-12-17T21:09:24.371Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -1561,7 +1627,12 @@
     25,
     26,
     27,
-    29
+    29,
+    30,
+    31,
+    32,
+    33,
+    34
    ],
    "sources": {
     "codex": [
@@ -1584,7 +1655,12 @@
      25,
      26,
      27,
-     29
+     29,
+     30,
+     31,
+     32,
+     33,
+     34
     ]
    }
   },
@@ -2292,13 +2368,291 @@
      28
     ]
    }
+  },
+  {
+   "id": "D75",
+   "claim": "Collapse projection leaves out the active tab that is written when an implicit selection is promoted, so policies see no active child or the wrong one",
+   "where": "src/collapse.ts:206 (projectCollapseNodes)",
+   "severity": "medium",
+   "scenario": "A stack has no explicit activeId and its first visible tab is an autoUnsplit group. Moving one of that group's two children away promotes the survivor. A collapse policy that reads the stack's config through getNode sees activeId unset in the projection, while unsplit's transferReplacementSelection resolves the implicit active tab and writes the survivor's ID. For example, a policy that keeps the explicitly selected empty tab open can return a different extent for prospective layout and the committed tree.",
+   "fix": [
+    "src/split.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "projection copies only explicit selection",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    32,
+    33,
+    35
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31,
+     32,
+     33,
+     35
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "A projected departure reorders pinned children but leaves their placement.pinned indices stale in the projection",
+   "where": "src/collapse.ts:193 (projectCollapseNodes)",
+   "severity": "medium",
+   "scenario": "A strip contains an autoPrune wrapper at index 0 and a child pinned at index 1. Moving the wrapper's only child away prunes the wrapper, leaving the pinned child at index 0. A collapse policy that opens another empty pane when getNode(pinned).membership.placement.pinned is 0 still reads 1 in the projected tree, even though its projected parent already lists it at 0. After the move, clampPins writes 0 and the policy opens the pane.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "projected child order changes without corresponding pin writes",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    32,
+    34,
+    35
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31,
+     32,
+     34,
+     35
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "After a projected prune, collapse policies still see the stack's stale active tab",
+   "where": "src/collapse.ts:201 (projectCollapseNodes)",
+   "severity": "medium",
+   "scenario": "A stack has tabs A, G and B, with activeId G and fallback 'next'. G is an autoPrune group with one child. Moving that child out removes G. A collapse policy that reads this stack while sizing another empty container sees G missing from childOrder but still active in the projected config. Unregistering G on commit selects B. A policy whose extent depends on B being selected returns different answers before and after the move.",
+   "fix": [
+    "src/store/move/settle.ts",
+    "src/store/fallback.ts"
+   ],
+   "size": "function",
+   "cause": "projected removal skips stack fallback",
+   "confidence": "sure",
+   "recurs": "D74",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    32,
+    34,
+    35
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31,
+     32,
+     34,
+     35
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "Under a strict split, collapse policies can read the target's obsolete slot in its old parent",
+   "where": "src/collapse.ts:172 (projectCollapseNodes)",
+   "severity": "medium",
+   "scenario": "An autoUnsplit group contains exactly two siblings, source S and an empty container T, and the group has a fixed-width placement in its own parent. Call strict splitInto(S, T) with a collapse policy that keeps T at 24 px when its placement has a fixed width and 100 px otherwise. The departure projection predicts that removing S will promote T and supply the group's placement, then uses that record instead of the prepared T record in the new strip. The real split inserts its wrapper before moving S and T and clears both panes' old sizes. The policy can therefore cause strict preflight to refuse a split that fits after commit.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "standalone departure promotion overrides prospective split membership and placement",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "createNode keeps a reference to the caller's mutable placement object, so later changes by the caller leak into the node",
+   "where": "src/constructors.ts:77 (createNode)",
+   "severity": "medium",
+   "scenario": "Register a pane with a reusable placement object such as { size: { w: 200 } }. Updating that input object later, for example assigning placement.size = { w: 300 } before using the bag for another pane, directly changes the first pane's registered placement. A cached layout receives no invalidation, and a transaction that throws cannot undo the mutation. The same alias exists for container config, metadata and hints.",
+   "size": "design",
+   "cause": "constructor retains mutable caller-owned options in store records",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    33,
+    34,
+    35
+   ],
+   "sources": {
+    "codex": [
+     30,
+     33,
+     34,
+     35
+    ]
+   },
+   "fix": [
+    "src/store/lifecycle.ts"
+   ]
+  },
+  {
+   "id": "D80",
+   "claim": "Departure projection loses the floating size that automatic unsplit hands to the promoted survivor",
+   "where": "src/drop-departure.ts:70 (projectPromotion)",
+   "severity": "medium",
+   "scenario": "A sized autoUnsplit group was floated into a desktop, recording the floating size in its placement. Drag one of the group's two children away. The projection gives the survivor the group's old sizeRecord verbatim and keeps the survivor's original preferredSize. The actual unsplit gives the survivor the floating size and rewrites sizeRecord.prior to the survivor's own previous preferred size. A prospective collapse policy that sizes an empty promoted container from getNode(id).hints.preferredSize therefore reads the inner size where the committed layout reads the floated size.",
+   "fix": [
+    "src/split.ts",
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "promotion copies slot placement without transferring float size metadata",
+   "confidence": "sure",
+   "recurs": "D69",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    32,
+    34,
+    35
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31,
+     32,
+     34,
+     35
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "Under a strict split, the departure projection promotes the target even though the split wrap prevents that promotion, so the projection and the committed drop differ",
+   "where": "src/drop-departure.ts:45 (projectDeparture)",
+   "severity": "medium",
+   "scenario": "T is a parented autoUnsplit container with just one child W, an autoPrune wrapper holding the dragged pane. A strict split of that pane onto T passes T as destination to projectDeparture. The projection assumes the pane will land inside T and replace it as the sole child, so the collapse projection drops T's record. The actual wrap moves the pane into a new strip and keeps T through source settlement, then moves T into the strip empty. A collapse policy giving empty T zero extent is skipped by strict preflight, which can refuse a split whose two panes would fit.",
+   "fix": [
+    "src/split.ts",
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "reparent projection reused for a wrap",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32,
+    33,
+    34,
+    35
+   ],
+   "sources": {
+    "codex": [
+     32,
+     33,
+     34,
+     35
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "Collapse policies read trial records whose lifecycle state has been rolled back, so they judge against the wrong lifecycle",
+   "where": "src/collapse.ts:240 (resolveCollapseFor)",
+   "severity": "medium",
+   "scenario": "A drag preview trials a split that creates and shows a strip wrapper around an empty tray. The outcome tree can tell that the new strip is visible through stateOf, but a collapse policy that follows the tray to the strip using getNode(parentId) sees the wrapper's live machine after rollback. A policy that collapses the tray only under a visible parent therefore differs between the preview and the committed split.",
+   "fix": [
+    "src/layout-tree.ts",
+    "src/store/trial.ts"
+   ],
+   "size": "design",
+   "cause": "policy record reader exposes live machines",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Under a strict wrapping split, a collapse policy cannot read the prospective parent (the split group) the pane would land in",
+   "where": "src/collapse.ts:238 (resolveCollapseFor)",
+   "severity": "medium",
+   "scenario": "Split an empty visible tray in a grid using store.split and strict sizing, so split wraps the tray in a new strip. A policy uses the documented getNode(parentId) to see whether the parent is a strip and collapses the tray only in strips. The strict check passes the new strip's id and summary but getNode(newParentId) returns undefined because the wrapper has not been created. After the split the same read returns the strip, so strict admission can reject a layout whose collapsed tray would fit.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "prospective membership is projected without a parent record",
+   "confidence": "sure",
+   "recurs": "D71",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "A grid drop rule can require a cell while normal index/insert drops stay enabled, so those drops get around the cell requirement",
+   "where": "src/container-config.ts:43 (DropConfig)",
+   "severity": "medium",
+   "scenario": "Configure a grid with `drop: { fit: 'refuse' }` to require a valid cell and enough room for the incoming span, as the field's contract states. Both React drop registrations only read `fit` inside the branch enabled by `cell: true` or `cell: 'displace'`. The configuration type accepts a rule whose sole setting is ignored, so the grid still takes index drops.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/shell/PresetShell.tsx"
+   ],
+   "size": "design",
+   "cause": "fit is independently configurable but conditionally read",
+   "confidence": "sure",
+   "recurs": "D61",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1380,
  "firstArea": "core_1",
- "reviewAt": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+ "reviewAt": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
  "fixMoves": [
   {
    "run": 6,
@@ -2348,6 +2702,13 @@
    "from": "7220fe723cb7dd970739ec597e79d694d3bc2454",
    "to": "6fa5a199258b075b710fe908fff1facd0a0f06c9",
    "changed": true
+  },
+  {
+   "run": 282,
+   "after": 29,
+   "from": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+   "to": "4ac15c7419df2304139eb312d17febaf434c3668",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2395,6 +2756,15 @@
    "from": "6fa5a199258b075b710fe908fff1facd0a0f06c9",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "changed": false
+  },
+  {
+   "id": "D69",
+   "run": null,
+   "verdict": "fixed",
+   "after": 29,
+   "from": "4ac15c7419df2304139eb312d17febaf434c3668",
+   "to": "7b85b448c14c2740b7136c84d4ea3eaf90f3661f",
+   "changed": true
   }
  ],
  "drifts": [
@@ -2422,6 +2792,12 @@
    "after": 24,
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+   "kept": 1
+  },
+  {
+   "after": 29,
+   "from": "7b85b448c14c2740b7136c84d4ea3eaf90f3661f",
+   "to": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
    "kept": 1
   }
  ]
