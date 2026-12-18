@@ -16,7 +16,7 @@ import { overlapResizeTarget, overlapSeamAt } from './drag/travel.js';
 import { collapseOf } from './extent.js';
 import { buryFor, revealHandles, stickTo } from './handles.js';
 import { placedOf, seamed } from './placed.js';
-import { justified, mainSizes, overlapSpacing, resizesTrailing } from './row.js';
+import { anchorsEnd, justified, mainSizes, overlapSpacing, resizesTrailing } from './row.js';
 import { crossOf, placedRect, zoomedStripRect } from './shape.js';
 import { EPS, stepOf, stepUp } from './step.js';
 
@@ -185,6 +185,8 @@ export function layoutStrip(
       childId: item.id,
       sharedPaint: true as const,
       affects,
+      // What the seam resizes changes as the row fills; the press must not.
+      ...(anchorsEnd(cfg) ? { resizeParticipants: [item.id, next.id] } : {}),
       bounds,
       ...(bury ? { bury } : {}),
     };

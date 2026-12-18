@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A press on an `end`-aligned strip seam carries on when the drag fills the row.
+  It used to end there, because the panes the seam resizes changed.
 - In a scrolling strip with a negative gap, the handle that shows a pane hidden at
   the end opens back from the longest pane's edge rather than the last pane's.
 - A strip under `overflowMode: 'unplaced'` with a negative gap withholds a pane

@@ -170,11 +170,17 @@ export function justified(
   }
 }
 
+/** Whether a seam can resize the pane before it, the one after it, or both,
+ *  depending on how full the row is. */
+export function anchorsEnd(cfg: StripConfig): boolean {
+  return cfg.justify === 'end' && cfg.resizeMode !== 'neighbor';
+}
+
 /** Whether a seam resizes the pane after it. An `end` row with room to spare
  *  or filled exactly is anchored at its trailing edge, so a pane's own size cannot move the seam
  *  on that edge: only the panes after it can. */
 export function resizesTrailing(cfg: StripConfig, free: number): boolean {
-  return cfg.justify === 'end' && cfg.resizeMode !== 'neighbor' && free >= -PACK_EPSILON;
+  return anchorsEnd(cfg) && free >= -PACK_EPSILON;
 }
 
 /** The fraction of the row's free space `justify` places before the seam after
