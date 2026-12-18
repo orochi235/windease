@@ -816,3 +816,61 @@ describe('gridStrategy — fixed cell size (config cell)', () => {
     expect(s.getPlacement(asNodeId('a')).span).toEqual({ cols: 3 });
   });
 });
+
+it('fits a strict arrival into columns its reservation adds', () => {
+  expect(
+    gridStrategy.cellAt?.({
+      items: [
+        { id: 'a', placement: { cell: { col: 0, row: 0 } } },
+        { id: 'b', placement: { cell: { col: 1, row: 2 } } },
+      ],
+      options: { maxCols: 3, cell: { h: 100 }, drop: { cell: true, fit: 'refuse' } },
+      container: { w: 300, h: 300 },
+      point: { x: 20, y: 150 },
+      sourceId: 'arriving',
+      insertItem: { id: 'arriving', placement: { span: { cols: 3 } } },
+    }),
+  ).toEqual({ col: 0, row: 1 });
+});
+
+it('fits through an old pixel cutoff when the candidate pushes culled flow down', () => {
+  expect(
+    gridStrategy.cellAt?.({
+      items: [
+        { id: 'a', placement: { cell: { col: 0, row: 0 } } },
+        { id: 'wide', placement: { span: { cols: 2 } }, hints: { minSize: { w: 0, h: 120 } } },
+      ],
+      options: { cols: 2, overflowMode: 'unplaced', drop: { cell: true } },
+      container: { w: 200, h: 200 },
+      point: { x: 150, y: 20 },
+      sourceId: 'arriving',
+      insertItem: { id: 'arriving', placement: { span: { rows: 2 } } },
+    }),
+  ).toEqual({ col: 1, row: 0 });
+});
+
+it('grows a fragmented two-row grid by only the column it needs', () => {
+  const items = [
+    { id: 'fixed', placement: { cell: { col: 1, row: 0 } } },
+    { id: 'small' },
+    { id: 'large', placement: { span: { cols: 2, rows: 2 } } },
+  ];
+  expect(gridTiling(items, { rows: 2 })).toEqual({ cols: 4, rows: 2 });
+});
+
+it('refuses an incoming preview with no explicit reorder flag when the grid is full', () => {
+  const result = gridStrategy.layout({
+    items: [{ id: 'resident' }],
+    container: { w: 100, h: 100 },
+    options: { maxItems: 1 },
+    state: undefined,
+    preview: {
+      insertId: 'candidate',
+      insertIndex: 0,
+      insertItem: { id: 'candidate' },
+      cursor: { x: 0, y: 0 },
+    },
+  });
+  expect(result.isPreview).toBe(false);
+  expect([...result.placements.keys()]).toEqual(['resident']);
+});

@@ -504,3 +504,50 @@ it('keeps the current span when nudging to the right of the overlapping track un
     }),
   ).toBeUndefined();
 });
+
+it.each([
+  [{ w: 400, h: 100 }, 3],
+  [{ w: 400, h: 300 }, 3],
+] as const)('advertises only a fitted span dispatch can reach in %j', (container, maximum) => {
+  const panes = items(4);
+  const options = { resizable: true, orientation: 'fit' };
+  const affordance = gridStrategy
+    .layout({ items: panes, container, options, state: undefined })
+    .affordances.find(({ id }) => id === 'resize-x-w1')!;
+  expect(affordance.bounds?.valueMax).toBe(maximum);
+  expect(
+    gridStrategy.dispatchAffordance?.({
+      event: { affordanceId: affordance.id, kind: 'drag', payload: { dx: maximum - 1 } },
+      affordance,
+      store: new Store(),
+      items: panes,
+      container,
+      options,
+      parentId: asNodeId('z'),
+    }),
+  ).toEqual([{ id: 'w1', patch: { span: { cols: maximum } } }]);
+});
+
+it('shrinks a full-height span when each fitted candidate shares the far edge', () => {
+  const panes = [{ id: 'a', placement: { span: { rows: 2 } } }];
+  const options = { cols: 1, resizable: true };
+  const container = { w: 150, h: 200 };
+  const affordance = gridStrategy
+    .layout({ items: panes, container, options, state: undefined })
+    .affordances.find(({ id }) => id === 'resize-y-a')!;
+  expect(
+    gridStrategy.dispatchAffordance?.({
+      event: {
+        affordanceId: affordance.id,
+        kind: 'drag',
+        payload: { point: { x: 0, y: 140 }, dy: -60 },
+      },
+      affordance,
+      store: new Store(),
+      items: panes,
+      container,
+      options,
+      parentId: asNodeId('z'),
+    }),
+  ).toEqual([{ id: 'a', patch: { span: { rows: 1 } } }]);
+});

@@ -592,3 +592,17 @@ describe('strategy config validation uses the strategy’s supported option shap
     ]);
   });
 });
+
+it('lets tracked columns supersede column options without blocking the row cap', () => {
+  const check = (options: Record<string, unknown>) =>
+    checkStrategyConfig('grid', options, gridStrategy.configSpec!, gridStrategy.configConflicts);
+  expect(
+    check({ tracks: { cols: [100, 100] }, maxCols: 4, maxItems: 4, orientation: 'fit', rows: 2 }),
+  ).toEqual([
+    "grid: config 'maxCols' is ignored when 'tracks.cols' is set",
+    "grid: config 'orientation' is ignored when 'rows' and 'tracks.cols' is set",
+  ]);
+  expect(check({ tracks: { cols: [] }, maxCols: 4, maxItems: 4 })).toEqual([
+    "grid: config 'maxItems' and 'maxCols' are mutually exclusive — set one",
+  ]);
+});
