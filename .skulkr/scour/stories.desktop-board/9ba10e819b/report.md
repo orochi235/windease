@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.desktop-board` (4 files, 1521 lines)
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D52 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.24. `skulkr scour report stories.desktop-board` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.26. `skulkr scour report stories.desktop-board` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -20,22 +20,25 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   3 | codex  |       15 |   4 |       17 |   6 |   2 |       23.0 |    6.0 |    12.2% | $0.59 |    $0.07 |     3.2 |
 |   4 | codex  |        3 |   3 |       20 |   9 |   2 |       35.2 |   15.2 |    19.6% | $0.43 |    $0.08 |     2.2 |
 |   5 | codex  |        4 |   1 |       21 |   7 |   5 |       24.9 |    3.9 |    11.7% | $0.32 |    $0.10 |     1.5 |
-|   6 | codex  |        5 |   1 |       22 |   7 |   4 |       27.1 |    5.1 |    11.6% | $0.37 |    $0.11 |     2.1 |
-|   7 | codex  |        4 |   4 |       26 |  11 |   4 |       39.0 |   13.0 |    18.5% | $0.45 |    $0.11 |     2.6 |
-|   8 | codex  |        4 |   3 |       29 |  13 |   5 |       43.8 |   14.8 |    20.5% | $0.45 |    $0.11 |     2.2 |
-|   9 | codex  |        5 |   3 |       32 |  16 |   3 |       69.9 |   37.9 |    24.7% | $0.47 |    $0.12 |     2.6 |
-|  10 | codex  |        4 |   1 |       33 |  15 |   5 |       53.3 |   20.3 |    21.2% | $0.41 |    $0.13 |     2.2 |
-|  11 | codex  |        6 |   3 |       36 |  17 |   5 |       62.3 |   26.3 |    22.3% | $0.52 |    $0.13 |     2.5 |
-|  12 | codex  |        5 |   3 |       39 |  19 |   6 |       66.6 |   27.6 |    23.3% | $0.44 |    $0.13 |     2.4 |
-|  13 | codex  |        4 |   2 |       41 |  20 |   6 |       71.8 |   30.8 |    23.5% | $0.45 |    $0.14 |     2.4 |
-|  14 | codex  |        6 |   4 |       45 |  23 |   6 |       85.9 |   40.9 |    25.4% | $0.48 |    $0.13 |     4.7 |
-|  15 | codex  |        7 |   3 |       48 |  24 |   7 |       86.4 |   38.4 |    24.5% | $0.54 |    $0.14 |     4.5 |
-|  16 | codex  |        6 |   3 |       51 |  27 |   6 |      108.0 |   57.0 |    26.2% | $0.41 |    $0.14 |     2.9 |
-|  17 | codex  |        4 |   4 |       55 |  31 |   6 |      130.4 |   75.4 |    29.1% | $0.54 |    $0.14 |     2.7 |
-|  18 | codex  |        5 |   4 |       59 |  34 |   7 |      137.0 |   78.0 |    30.5% | $0.58 |    $0.14 |     3.5 |
-|  19 | codex  |        6 |   2 |       61 |  33 |   9 |      118.3 |   57.3 |    27.9% | $0.62 |    $0.14 |     3.6 |
-|  20 | codex  |        5 |   2 |       63 |  35 |   7 |      146.1 |   83.1 |    28.6% | $0.59 |    $0.15 |     3.3 |
-|  21 | codex  |        5 |   2 |       65 |  35 |   9 |      129.8 |   64.8 |    27.3% | $0.57 |    $0.15 |     4.4 |
+|   6 | codex  |        5 |   1 |       22 |   8 |   3 |       30.9 |    8.9 |    14.8% | $0.37 |    $0.11 |     2.1 |
+|   7 | codex  |        4 |   4 |       26 |  12 |   3 |       46.6 |   20.6 |    21.7% | $0.45 |    $0.11 |     2.6 |
+|   8 | codex  |        4 |   3 |       29 |  14 |   4 |       50.4 |   21.4 |    23.5% | $0.45 |    $0.11 |     2.2 |
+|   9 | codex  |        5 |   3 |       32 |  17 |   3 |       74.8 |   42.8 |    27.6% | $0.47 |    $0.12 |     2.6 |
+|  10 | codex  |        4 |   1 |       33 |  16 |   5 |       56.0 |   23.0 |    23.7% | $0.41 |    $0.13 |     2.2 |
+|  11 | codex  |        6 |   3 |       36 |  18 |   5 |       65.5 |   29.5 |    24.7% | $0.52 |    $0.13 |     2.5 |
+|  12 | codex  |        5 |   3 |       39 |  21 |   5 |       79.4 |   40.4 |    28.0% | $0.44 |    $0.13 |     2.4 |
+|  13 | codex  |        4 |   2 |       41 |  22 |   6 |       78.2 |   37.2 |    28.1% | $0.45 |    $0.14 |     2.4 |
+|  14 | codex  |        6 |   4 |       45 |  25 |   6 |       93.4 |   48.4 |    29.8% | $0.48 |    $0.13 |     4.7 |
+|  15 | codex  |        7 |   3 |       48 |  26 |   7 |       93.1 |   45.1 |    28.5% | $0.54 |    $0.14 |     4.5 |
+|  16 | codex  |        6 |   3 |       51 |  29 |   6 |      116.7 |   65.7 |    30.3% | $0.41 |    $0.14 |     2.9 |
+|  17 | codex  |        4 |   4 |       55 |  33 |   6 |      140.4 |   85.4 |    33.3% | $0.54 |    $0.14 |     2.7 |
+|  18 | codex  |        5 |   4 |       59 |  36 |   7 |      146.4 |   87.4 |    34.5% | $0.58 |    $0.14 |     3.5 |
+|  19 | codex  |        6 |   2 |       61 |  35 |   9 |      125.5 |   64.5 |    31.5% | $0.62 |    $0.14 |     3.6 |
+|  20 | codex  |        5 |   2 |       63 |  37 |   7 |      155.9 |   92.9 |    32.1% | $0.59 |    $0.15 |     3.3 |
+|  21 | codex  |        5 |   2 |       65 |  37 |   9 |      137.4 |   72.4 |    30.6% | $0.57 |    $0.15 |     4.4 |
+|  22 | codex  |        4 |   3 |       68 |  40 |   8 |      163.5 |   95.5 |    32.2% | $0.65 |    $0.15 |     3.5 |
+|  23 | codex  |        3 |   2 |       70 |  42 |   8 |      175.5 |  105.5 |    33.0% | $0.54 |    $0.16 |     3.1 |
+|  24 | codex  |        3 |   0 |       70 |  40 |  10 |      146.7 |   76.7 |    30.6% | $0.64 |    $0.17 |     3.0 |
 
 ## Estimates
 
@@ -44,8 +47,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       14 |       22.5 |    8.5 |    26.9% |       – |
-| all sources | Chao2     |        21 |       65 |       21.0 |   64.8 |    27.3% |       – |
+| codex       | Chao2     |         3 |        6 |        7.5 |    1.5 |    18.0% |       – |
+| all sources | Chao2     |        24 |       70 |       24.0 |   76.7 |    30.6% |       – |
 
 ## Defects
 
@@ -60,10 +63,10 @@ Each source's column counts the occasions that found the defect.
 | D5  | Costed cards can be played with an empty mana pool                                                              | src/react/stories/ExoticBoard.stories.tsx:1078 (DuelBoard)                   |     1 |     3 | medium   |
 | D6  | An aura can be played directly into a table row                                                                 | src/react/stories/ExoticBoard.stories.tsx:787 (Band)                         |     1 |     3 | medium   |
 | D7  | Dragging a resting aura tab moves its host unit                                                                 | src/react/stories/ExoticBoard.stories.tsx:650 (AuraSlot)                     |     1 |     3 | medium   |
-| D8  | A quick double-click on a land credits mana twice for one turn                                                  | src/react/stories/ExoticBoard.stories.tsx:718 (CardFace)                     |     1 |     4 | medium   |
+| D8  | A quick double-click on a land credits mana twice for one turn                                                  | src/react/stories/ExoticBoard.stories.tsx:718 (CardFace)                     |     1 |     3 | medium   |
 | D9  | Moving tapped lands out of the land row lets their mana be counted repeatedly                                   | src/react/stories/ExoticBoard.stories.tsx:720 (CardFace)                     |     1 |     3 | medium   |
 | D10 | The lightbox allows keyboard actions on the board behind it                                                     | src/react/stories/ExoticBoard.stories.tsx:1017 (Lightbox)                    |     1 |     3 | medium   |
-| D11 | Turning off window controls can leave an already-shaded window stranded with no way to unshade it               | src/react/stories/DesktopControls.stories.tsx:78 (useControlsStore)          |     2 |     3 | low      |
+| D11 | Turning off window controls can leave an already-shaded window stranded with no way to unshade it               | src/react/stories/DesktopControls.stories.tsx:78 (useControlsStore)          |     2 |     1 | low      |
 | D12 | Inside a newly created column, the edge-drop instructions describe the directions backwards                     | src/react/stories/DropOnEdge.stories.tsx:103 (SplitOnDrop)                   |     2 |     2 | low      |
 | D13 | Opponent units are highlighted as aura targets but then refuse the drop                                         | src/react/stories/ExoticBoard.stories.tsx:634 (AuraSlot)                     |     2 |     2 | low      |
 | D14 | The whole pane body acts as a drag handle, so pointer-down anywhere in a pane starts a drag                     | src/react/stories/DropOnEdge.stories.tsx:96 (SplitOnDrop)                    |     3 |     1 | low      |
@@ -76,15 +79,15 @@ Each source's column counts the occasions that found the defect.
 | D21 | The opponent's hand is fitted from the full-size field viewport                                                 | src/react/stories/ExoticBoard.stories.tsx:803 (Band)                         |     5 |     1 | low      |
 | D22 | A crowded table band keeps accepting dropped cards even though its fitted frame can hide them                   | src/react/stories/ExoticBoard.stories.tsx:804 (Band)                         |     6 |     1 | medium   |
 | D23 | Layout mode and element mode render the same split preview because CSS flow positions it the same way in both   | src/react/stories/DropOnEdge.stories.tsx:183 (SplitOnDrop)                   |     7 |     5 | low      |
-| D24 | When units overlap, an aura dropped on the visible target attaches to the unit behind it                        | src/react/stories/ExoticBoard.stories.tsx:660 (AuraSlot)                     |     7 |     2 | medium   |
+| D24 | When units overlap, an aura dropped on the visible target attaches to the unit behind it                        | src/react/stories/ExoticBoard.stories.tsx:660 (AuraSlot)                     |     7 |     5 | medium   |
 | D25 | Card faces have no standard keyboard action that opens the lightbox                                             | src/react/stories/ExoticBoard.stories.tsx:766 (CardFace)                     |     7 |     1 | low      |
 | D26 | A second close request silently replaces the confirmation still pending from the first                          | src/react/stories/DesktopControls.stories.tsx:137 (ControlsDesktop)          |     7 |     2 | low      |
-| D27 | Existing aura tabs stretch to their host's full height while another aura is being dragged                      | src/react/stories/ExoticBoard.stories.tsx:659 (AuraSlot)                     |     8 |     5 | medium   |
+| D27 | Existing aura tabs stretch to their host's full height while another aura is being dragged                      | src/react/stories/ExoticBoard.stories.tsx:659 (AuraSlot)                     |     8 |     3 | medium   |
 | D28 | The card lightbox cuts off the card in narrow portrait viewports                                                | src/react/stories/ExoticBoard.stories.tsx:1121 (Lightbox)                    |     8 |     1 | low      |
 | D29 | Opponent cards block reordering by pointer but allow the same move from the keyboard                            | src/react/stories/ExoticBoard.stories.tsx:811 (Band)                         |     8 |     1 | low      |
 | D30 | The deal documentation states the wrong rule for which drops a row accepts                                      | src/react/stories/ExoticBoard.stories.tsx:156 (DEAL)                         |     9 |     1 | low      |
 | D31 | The card's tap toggle does not tell assistive technology whether the card is tapped                             | src/react/stories/ExoticBoard.stories.tsx:763 (CardFace)                     |     9 |     1 | low      |
-| D32 | Closing and then reopening a window from the keyboard loses keyboard focus                                      | src/react/stories/DesktopControls.stories.tsx:139 (ControlsDesktop)          |     9 |     3 | medium   |
+| D32 | Closing and then reopening a window from the keyboard loses keyboard focus                                      | src/react/stories/DesktopControls.stories.tsx:139 (ControlsDesktop)          |     9 |     1 | medium   |
 | D33 | A regular pointer tap on a hand card cannot open its detail view (lightbox)                                     | src/react/stories/ExoticBoard.stories.tsx:766 (CardFace)                     |    10 |     1 | low      |
 | D34 | Tabbing to a clipped resize handle scrolls the fixed desktop                                                    | src/react/stories/DesktopControls.stories.tsx:171 (ControlsDesktop)          |    11 |     1 | medium   |
 | D35 | Keyboard focus is not moved into the close confirmation and stays outside it                                    | src/react/stories/DesktopControls.stories.tsx:136 (ControlsDesktop)          |    11 |     1 | low      |
@@ -118,3 +121,8 @@ Each source's column counts the occasions that found the defect.
 | D63 | A touch swipe that starts on an attached aura tab starts a drag instead of scrolling the page                   | src/react/stories/ExoticBoard.stories.tsx:761 (AuraTab)                      |    20 |     1 | low      |
 | D64 | A touch long press on a card can open the inspection view while the board is starting a drag                    | src/react/stories/ExoticBoard.stories.tsx:799 (CardFace)                     |    21 |     1 | medium   |
 | D65 | The board's instructions tell players to drop the opening aura onto targets that refuse it                      | src/react/stories/ExoticBoard.stories.tsx:1274 (DuelBoard)                   |    21 |     1 | low      |
+| D66 | Reopening an unregistered window can leave it completely covered by other windows                               | src/react/stories/DesktopControls.stories.tsx:265 (reopen)                   |    22 |     2 | medium   |
+| D67 | A completely obscured stoplight can still receive keyboard activation                                           | src/react/stories/DesktopControls.stories.tsx:62 (STRATEGIES.desktop.layout) |    22 |     1 | low      |
+| D68 | Starting an aura drag resets the scroll position of other units' aura tabs                                      | src/react/stories/ExoticBoard.stories.tsx:742 (AuraSlot)                     |    22 |     2 | low      |
+| D69 | The minimize control uses the legacy gray button instead of the yellow stoplight                                | src/react/stories/DesktopControls.stories.tsx:16 (story stylesheet imports)  |    23 |     1 | low      |
+| D70 | Moving the pointer onto the exposed top of a magnified hand card collapses the magnification                    | src/react/stories/ExoticBoard.stories.tsx:991 (YourHand)                     |    23 |     1 | medium   |

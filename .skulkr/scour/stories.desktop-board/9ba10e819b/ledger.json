@@ -237,6 +237,39 @@
    "at": "2026-12-16T03:58:43.815Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.6457035,
+   "minutes": 3.5375833333333335,
+   "at": "2026-12-18T18:27:29.075Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.5405591999999999,
+   "minutes": 3.0875166666666667,
+   "at": "2026-12-18T18:30:34.839Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.6409211,
+   "minutes": 3.025916666666667,
+   "at": "2026-12-18T18:33:36.966Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -428,19 +461,20 @@
    "sightings": [
     1,
     2,
-    3,
-    6
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     6
+     3
     ]
    },
    "fix": [
     "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "late": [
+    6
    ]
   },
   {
@@ -506,17 +540,17 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2,
-    6,
-    9
+    2
    ],
    "sources": {
     "codex": [
-     2,
-     6,
-     9
+     2
     ]
-   }
+   },
+   "late": [
+    6,
+    9
+   ]
   },
   {
    "id": "D12",
@@ -808,14 +842,23 @@
    "firstOccasion": 7,
    "sightings": [
     7,
-    11
+    11,
+    22,
+    23,
+    24
    ],
    "sources": {
     "codex": [
      7,
-     11
+     11,
+     22,
+     23,
+     24
     ]
-   }
+   },
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ]
   },
   {
    "id": "D25",
@@ -870,21 +913,21 @@
    "sightings": [
     8,
     10,
-    11,
-    12,
-    16
+    11
    ],
    "sources": {
     "codex": [
      8,
      10,
-     11,
-     12,
-     16
+     11
     ]
    },
    "fix": [
     "src/react/stories/exotic-board.css"
+   ],
+   "late": [
+    12,
+    16
    ]
   },
   {
@@ -977,17 +1020,17 @@
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
-    9,
-    12,
-    13
+    9
    ],
    "sources": {
     "codex": [
-     9,
-     12,
-     13
+     9
     ]
-   }
+   },
+   "late": [
+    12,
+    13
+   ]
   },
   {
    "id": "D33",
@@ -1696,12 +1739,129 @@
      21
     ]
    }
+  },
+  {
+   "id": "D66",
+   "claim": "Reopening an unregistered window can leave it completely covered by other windows",
+   "where": "src/react/stories/DesktopControls.stories.tsx:265 (reopen)",
+   "severity": "medium",
+   "scenario": "Select the unregister close action, close Notes, raise Mail by pressing its title bar and zoom it to fill the desktop, then activate Reopen notes. Notes is registered at its original position with rank zero, behind the raised Mail. The reopen button disappears and Notes is completely covered, so the requested window cannot be used until Mail is moved or unzoomed. Reopening a hidden Notes in the same setup raises it above Mail.",
+   "fix": [
+    "src/react/stories/DesktopControls.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "only the hidden-window reopen path raises the restored window",
+   "confidence": "sure",
+   "recurs": "D50",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    24
+   ],
+   "sources": {
+    "codex": [
+     22,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "A completely obscured stoplight can still receive keyboard activation",
+   "where": "src/react/stories/DesktopControls.stories.tsx:62 (STRATEGIES.desktop.layout)",
+   "severity": "low",
+   "scenario": "Drag Mail in front of the Notes close button so Mail covers its centered red light and all but a pixel of the button's outer square. The visibility filter retains the button because that pixel is uncovered. Tab can still land on Close notes and Enter can close Notes even though its red light is entirely hidden.",
+   "fix": [
+    "src/react/stories/DesktopControls.stories.tsx",
+    "src/react/stories/desktop-controls.css"
+   ],
+   "size": "function",
+   "cause": "keyboard visibility uses the hit square instead of the painted light",
+   "confidence": "sure",
+   "recurs": "D57",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "Starting an aura drag resets the scroll position of other units' aura tabs",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:742 (AuraSlot)",
+   "severity": "low",
+   "scenario": "Attach enough auras to a unit that its resting tab row scrolls, scroll to its later tabs, then start dragging an aura from a different unit and cancel. The first unit replaces its scrolled tab row with a live Container as soon as the drag begins, even if the pointer never reaches that unit. When the drag ends the resting row mounts at its start, losing the player's place despite no change to the attachments.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "drag toggles between unrelated tab row elements",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    24
+   ],
+   "sources": {
+    "codex": [
+     22,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "The minimize control uses the legacy gray button instead of the yellow stoplight",
+   "where": "src/react/stories/DesktopControls.stories.tsx:16 (story stylesheet imports)",
+   "severity": "low",
+   "scenario": "Open Window Controls with its default arguments. The unminimized Notes and Mail buttons have both desktop affordance attributes and labels beginning with \"minimize\". The more specific legacy rule in desktop.css paints their pseudo-elements as full-size gray minus buttons, overriding the circular yellow paint in desktop-controls.css. After shading, the label changes to \"restore\" and the same control finally uses the yellow light.",
+   "fix": [
+    "src/react/stories/desktop-controls.css"
+   ],
+   "size": "line",
+   "cause": "legacy minimize selector outranks the story's stoplight selector",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Moving the pointer onto the exposed top of a magnified hand card collapses the magnification",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:991 (YourHand)",
+   "severity": "medium",
+   "scenario": "Hover over a hand card until it grows above the dock, then move straight up toward the visible title or inspect button while staying on the printed face. The pointer sampler treats the protruding portion as outside its height-pinned box and clears the swell input. The face shrinks away before the pointer reaches the printed control. The card should stay magnified while the pointer is over its exposed face.",
+   "fix": [
+    "src/react/stories/exotic-board.css"
+   ],
+   "size": "design",
+   "cause": "hand card paint extends above the pointer sampling bounds",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1521,
- "reviewAt": "5555b97274bf6ee96433e0b03e8e0f0b4dbaacf6",
+ "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
  "fixMoves": [
   {
    "run": 25,
@@ -1737,6 +1897,13 @@
    "from": "1503169f41061b8c0490fba972eb979404a538d4",
    "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
    "changed": true
+  },
+  {
+   "run": 267,
+   "after": 21,
+   "from": "5555b97274bf6ee96433e0b03e8e0f0b4dbaacf6",
+   "to": "ab8cd22ca44fa00eb1aef0d95b9f1f4fc5e14411",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1766,6 +1933,24 @@
    "from": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
    "to": "1503169f41061b8c0490fba972eb979404a538d4",
    "changed": false
+  },
+  {
+   "id": "D52",
+   "run": null,
+   "verdict": "fixed",
+   "after": 21,
+   "from": "ab8cd22ca44fa00eb1aef0d95b9f1f4fc5e14411",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
+  },
+  {
+   "id": "D24",
+   "run": null,
+   "verdict": "filed",
+   "after": 24,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1775,6 +1960,12 @@
    "to": "5555b97274bf6ee96433e0b03e8e0f0b4dbaacf6",
    "kept": 0.943,
    "gained": 1
+  },
+  {
+   "after": 21,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "kept": 0.974
   }
  ]
 }

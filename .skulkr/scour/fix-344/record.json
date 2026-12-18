@@ -1,0 +1,104 @@
+{
+ "run": 344,
+ "areas": [
+  {
+   "area": "stories.desktop-board",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "cf52e7b100e48e044a5f845164578039a23e40ae",
+     "defects": [
+      {
+       "id": "D69",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/desktop-controls.css"
+       ]
+      },
+      {
+       "id": "D67",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx",
+        "src/react/stories/desktop-controls.css"
+       ]
+      },
+      {
+       "id": "D66",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D68",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D70",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/exotic-board.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D69",
+       "verdict": "fixed",
+       "line": "[D69] Minimize control painted as the gray button instead of the yellow light (scour): fixed 7df179ed. The legacy rule now applies only where `data-minimize-mode` is set, which only the Desktop story does.",
+       "sha": "7df179ed"
+      },
+      {
+       "id": "D67",
+       "verdict": "fixed",
+       "line": "[D67] A stoplight whose light is hidden stays keyboard-operable (scour): fixed 32810566. This is the rule behind D57 again, so the one visibility filter now decides by the painted circle for every click control. The light's size is defined once and shared with the CSS.",
+       "sha": "32810566"
+      },
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] A window reopened after unregistering stays behind its siblings (scour): fixed c444e6b1. Both reopen paths now share one raise.",
+       "sha": "c444e6b1"
+      },
+      {
+       "id": "D68",
+       "verdict": "fixed",
+       "line": "[D68] Starting an aura drag resets other units' aura row scroll (scour): fixed a82649c3.",
+       "sha": "a82649c3"
+      },
+      {
+       "id": "D70",
+       "verdict": "fixed",
+       "line": "[D70] Hovering up a magnified hand card collapses it (scour): fixed de872faf. I added the ruled opt-in, `pointer=\"panes\"` on `Container` and `observePointer(el, { over: 'panes' })`, and the board hand uses it. It hit-tests the point, so captured moves off the card still clear. README and CHANGELOG have notes. Cost: one `elementFromPoint` per sample, only with the opt-in and only while the pointer is outside the box.",
+       "sha": "de872faf"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour344-stories.desktop-board-b1",
+     "verify": {
+      "ok": true,
+      "files": 17,
+      "testFiles": {
+       "failed": 0,
+       "passed": 180,
+       "total": 180
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.8650924,
+     "minutes": 22.214133333333333
+    }
+   ]
+  }
+ ],
+ "commit": "cf52e7b100e48e044a5f845164578039a23e40ae",
+ "on": "main",
+ "started": "2026-12-18T22:40:56.023Z"
+}
