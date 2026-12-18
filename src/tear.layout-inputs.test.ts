@@ -82,6 +82,36 @@ const itemIn = (items: readonly LayoutItem[] | undefined, pane: NodeId) =>
   items?.find((item) => item.id === pane);
 
 describe('a container drawn headless', () => {
+  it('gives a float its viewport and the sizes it was drawn with', () => {
+    const s = makeStore('custom');
+    s.setHints(STACK, CONTENT);
+    const { seen, strategy } = recorder();
+    draw(s, strategy, new Map([[STACK, { w: 210, h: 40 }]]));
+
+    floatNode(s, strategy, A, ROOT, { at: { x: 5, y: 5 }, size: { w: 90, h: 60 } });
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.container).toEqual(VIEWPORT);
+    expect(itemIn(seen[0]?.items, STACK)?.natural).toEqual({ w: 210, h: 40 });
+  });
+
+  it('gives a float the size its source was drawn at, even once that source is pruned', () => {
+    const s = makeStore('custom');
+    for (const pane of [B, C]) s.unregisterNode(pane);
+    s.setAutoPrune(STACK, true);
+    s.setHints(A, CONTENT);
+    const size = { w: 130, h: 70 };
+    const stack = stackStrategy as AnyStrategy;
+    const natural = new Map([[A, size]]);
+    runStrategyForContainer(s, STACK, VIEWPORT, stack, undefined, undefined, natural);
+    const { seen, strategy } = recorder();
+
+    floatNode(s, strategy, A, ROOT, { at: { x: 5, y: 5 } });
+
+    expect(s.truth.getNode(STACK)).toBeUndefined();
+    expect(seen[0]?.incoming?.natural).toEqual(size);
+  });
+
   it('keeps an implicit window position when its cascade moves', () => {
     const s = cascade([A, B]);
     const held = draw(s, desktop).get(B);
@@ -107,6 +137,25 @@ describe('a container drawn headless', () => {
 });
 
 describe('a container with mounted hosts', () => {
+  it('reads sibling sizes from the host whose viewport it uses', () => {
+    const s = makeStore('custom');
+    s.setHints(STACK, CONTENT);
+    const { seen, strategy } = recorder();
+    const registry = new Map([['custom', strategy]]);
+    const measured = new ContainerHost(s, ROOT, registry);
+    measured.setViewport(VIEWPORT);
+    measured.setNaturalSize(STACK, { w: 210, h: 40 });
+    const unmeasured = new ContainerHost(s, ROOT, registry);
+    unmeasured.setNaturalSize(STACK, { w: 55, h: 40 });
+
+    floatNode(s, strategy, A, ROOT, { at: { x: 5, y: 5 } });
+
+    expect(seen[0]?.container).toEqual(VIEWPORT);
+    expect(itemIn(seen[0]?.items, STACK)?.natural).toEqual({ w: 210, h: 40 });
+    measured.destroy();
+    unmeasured.destroy();
+  });
+
   it('ignores an earlier headless float once a host tiles the container', () => {
     const s = makeStore('custom');
     const { strategy } = recorder(() => ({ x: 5 }));

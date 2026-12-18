@@ -29,6 +29,7 @@ import {
   type WrapperMoveOptions,
 } from './store/options.js';
 import type { CapturedRow } from './store/replace-slot.js';
+import { readTrialSize } from './store/trial.js';
 import type { TruthView } from './store/view.js';
 import { writeIdentity } from './store/write.js';
 import { trace } from './trace.js';
@@ -64,13 +65,29 @@ interface FloatHost {
 
 const floatHosts = new WeakMap<Store, Map<NodeId, Set<FloatHost>>>();
 
-/** @internal A mounted source host may already know an incoming pane's size. */
+/** @internal A mounted source host may already know an incoming pane's size. The newest host with
+ *  a viewport answers first, as it does for the rest of the layout. */
 export function naturalSizeFromHosts(store: Store, parentId: NodeId, id: NodeId): Size | undefined {
-  const hosts = floatHosts.get(store)?.get(parentId);
-  for (const host of [...(hosts ?? [])].reverse()) {
+  let drawn: Size | undefined;
+  let unmeasured: Size | undefined;
+  for (const host of floatHosts.get(store)?.get(parentId) ?? []) {
     const size = host.natural().get(id);
-    if (size) return size;
+    if (!size) continue;
+    if (host.viewport()) drawn = size;
+    else unmeasured = size;
   }
+  return drawn ?? unmeasured;
+}
+
+type Measure = (id: NodeId) => Size | undefined;
+
+/** Reads what `parent`'s children measured, even once a move has pruned `parent`. */
+function measurementsIn(store: Store, parent: Node, input: FloatInput): Measure {
+  const { noted } = focusLayoutInputs(store, parent);
+  return (id) =>
+    input.naturalSizeOf?.(parent.id, id) ??
+    naturalSizeFromHosts(store, parent.id, id) ??
+    noted?.natural?.get(id);
 }
 
 /** @internal Where a mounted, measured host of `parentId` draws its children. */
@@ -225,8 +242,8 @@ export interface FloatInput {
   size?: Size;
   container?: Size;
   items?: LayoutItem[];
-  /** @internal Use current host measurements when projecting the destination's children. */
-  naturalSizeOf?: (id: NodeId) => Size | undefined;
+  /** @internal What the caller measured a child of `parentId` at, when it measures for itself. */
+  naturalSizeOf?: ((parentId: NodeId, id: NodeId) => Size | undefined) | undefined;
   /** @internal The active drag used by the destination collapse policy. */
   drag?: CollapseDrag;
   /** The previous parent's strategy, so a transfer releases its old state. */
@@ -319,9 +336,12 @@ export function floatNode(
       if (store.truth.isLocked(gid, axis)) throw new LockedError(gid, axis, 'floatNode');
     }
   }
-  // A pane the departure promotes was measured by the group that goes away.
   const promoted =
     sourceId === parentId ? undefined : projectDeparture(store.truth, id, parentId).replacement;
+  // Both are measured where they are now, which the move may prune.
+  const source = store.truth.getNode(sourceId) ?? parent;
+  const measured = measurementsIn(store, source, input);
+  const promotedSize = promoted && measurementsIn(store, promoted.group, input);
   const release = prepareRelease(store, id, sourceId, parentId, input.from, opts);
   const isCurrent = captureContainerStrategy(store, parentId);
   const viewport = input.container ?? floatViewport(store, parent, strategy);
@@ -344,8 +364,11 @@ export function floatNode(
           id,
           parentId,
           input,
-          floatResidents(store, strategy, parentId, residents, input, promoted),
+          floatResidents(store, strategy, parentId, residents, input, (child) =>
+            child === promoted?.survivor.id ? promotedSize?.(child) : undefined,
+          ),
           sourceId,
+          measured,
         );
         // The pane's own permissions: only the steps around this one are forced.
         store.assertPlacementPatch(id, patch, opts);
@@ -373,22 +396,22 @@ function floatResidents(
   parentId: NodeId,
   children: readonly Node[],
   input: FloatInput,
-  promoted?: DepartureReplacement,
+  promotedSize: Measure,
 ): LayoutItem[] {
   const parent = store.truth.getNode(parentId);
   if (!parent) return [];
   const ctx = layoutContextOf(store, parent);
+  const { natural } = focusLayoutInputs(store, parent);
   const host = floatDestinationHost(store, parent, strategy);
   return layoutRow(
     store.truth,
     parentId,
     {
       natural: (id) =>
-        (id === promoted?.survivor.id
-          ? naturalSizeFromHosts(store, promoted.group.id, id)
-          : undefined) ??
-        input.naturalSizeOf?.(id) ??
-        naturalSizeFromHosts(store, parentId, id),
+        promotedSize(id) ??
+        (host
+          ? readTrialSize(store, () => host.natural().get(id))
+          : (input.naturalSizeOf?.(parentId, id) ?? natural?.get(id))),
       drag: input.drag ?? ctx.drag,
       includeChild: host ? host.includeChild : ctx.includeChild,
       pointer: ctx.pointer,
@@ -405,6 +428,7 @@ function evaluateFloatPlacement(
   input: FloatInput,
   projected: LayoutItem[],
   originalParent: NodeId,
+  measured: Measure,
 ): { patch: Record<string, unknown>; state?: unknown } {
   const options = strategyOptions(store.truth.getNode(parentId)?.container?.config);
   const node = store.truth.getNode(id);
@@ -416,16 +440,14 @@ function evaluateFloatPlacement(
   });
   const parent = store.truth.getNode(parentId);
   const container = input.container ?? (parent && floatViewport(store, parent, strategy));
+  const ctx = parent && layoutContextOf(store, parent);
   const arriving =
     node &&
-    parent &&
+    ctx &&
     layoutItem(
       store.truth,
       node,
-      {
-        ...layoutContextOf(store, parent),
-        natural: (child) => naturalSizeFromHosts(store, originalParent, child),
-      },
+      { ...ctx, natural: measured, drag: input.drag ?? ctx.drag },
       { parentId },
     );
   const placed = strategy.float?.place({

@@ -7,6 +7,7 @@ import {
   type FloatingState,
   floatingStrategy,
   floatNode,
+  type LayoutItem,
   type LayoutStrategy,
   type NodeId,
   type ScreenRectInput,
@@ -633,6 +634,35 @@ describe('DragEngine — tear: float', () => {
     expect(e.state()?.hover?.accepted).toBe(true);
     e.drop();
     expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual(size);
+  });
+
+  it('gives the float hook the dragged pane as the engine measures and collapses it', () => {
+    const source = id('a');
+    const size = { w: 180, h: 95 };
+    const seen: (LayoutItem | undefined)[] = [];
+    const floatStrategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: [],
+        place: ({ incoming }) => {
+          seen.push(incoming);
+          return { placement: {} };
+        },
+      },
+    };
+    const { s, e } = setup({
+      store: new Store({ collapsePolicy: ({ drag }) => ({ extent: drag ? 60 : 10 }) }),
+      floatStrategy,
+      naturalSizeOf: (parent, child) => (parent === STACK && child === 'a' ? size : undefined),
+    });
+    s.ensureContainer(source, 'strip', {});
+    s.setHints(source, { sizing: { w: 'content', h: 'content' } });
+    e.tryBegin(source);
+    e.drop({ x: 500, y: 200 });
+
+    expect(s.truth.getParent(source)?.id).toBe(ROOT);
+    expect(seen.at(-1)).toMatchObject({ natural: size, collapse: { extent: 60 } });
   });
 
   it('gives the strategy placement state projected by its float hook', () => {

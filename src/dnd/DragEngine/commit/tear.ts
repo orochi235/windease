@@ -43,9 +43,7 @@ export function tearInputAt(
     ...(frame ? { container: frame.container } : {}),
     ...(size ? { size } : {}),
     ...(from ? { from } : {}),
-    ...(world.naturalSizeOf
-      ? { naturalSizeOf: (id: NodeId) => world.naturalSizeOf?.(targetId, id) }
-      : {}),
+    naturalSizeOf: world.naturalSizeOf,
   };
 }
 
