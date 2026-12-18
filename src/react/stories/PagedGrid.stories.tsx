@@ -95,8 +95,8 @@ function DropPageDots({
   return <PageDots layout={layout} />;
 }
 
-/** Two pages of a 3×2 grid. The first is full and turns a drop away; on the
- *  second, a card lands in the empty cell it is dropped on. */
+/** Two pages of a 3×2 grid. The first starts full, and a full page turns a
+ *  drop away; on the second, a card lands in the empty cell it is dropped on. */
 export const CellDrop: Story = () => {
   const store = useMemo(() => makeBoard(), []);
   const inbox = useRef<HTMLElement>(null);
@@ -141,8 +141,8 @@ export const CellDrop: Story = () => {
               </div>
             </div>
             <p className="pages-hint">
-              Page 1 is full, so a card dragged onto it is refused. Switch to page 2 and drop a card
-              on an empty cell: it lands in that cell.
+              Page 1 starts full, and a full page refuses a card dragged onto it. Switch to page 2,
+              or drag a card off page 1, and drop a card on an empty cell: it lands in that cell.
             </p>
           </GeometryProvider>
         </DragProvider>
