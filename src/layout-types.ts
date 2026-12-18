@@ -375,6 +375,7 @@ export interface Affordance<TMeta = unknown> {
  */
 export interface LayoutPreview {
   insertId: string;
+  /** The seam to insert at. A cell drop ignores it. */
   insertIndex?: number;
   /** Full child order, when preserving pinned slots rearranges other children. */
   insertOrder?: readonly string[];
@@ -383,7 +384,11 @@ export interface LayoutPreview {
   /** Whether the child already belonged to this container before splicing. */
   reorder?: boolean;
   cursor: LayoutPoint;
-  /** Cell targeted by a cell drop (`drop.cell`). Ignored when `split` is present. */
+  /**
+   * Cell targeted by a cell drop (`drop.cell`). Ignored when `split` is present.
+   * A pane arriving from another parent joins the end of `childOrder` whatever
+   * `insertIndex` says, unless the cell carries `flowBefore`, which sets its position.
+   */
   cell?: LayoutCell;
   /** @internal The source's previous cell for a rejected local cell preview. */
   originalCell?: LayoutCell | null;
