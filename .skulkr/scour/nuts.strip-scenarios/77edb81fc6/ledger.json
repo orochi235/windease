@@ -150,6 +150,72 @@
    "at": "2026-12-17T04:52:12.378Z",
    "matcher": "claude-opus-5-5",
    "findings": 2
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.47070140000000005,
+   "minutes": 2.4770333333333334,
+   "at": "2026-12-18T18:46:51.576Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.3465732,
+   "minutes": 1.51935,
+   "at": "2026-12-18T18:48:24.022Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.3899171,
+   "minutes": 1.7460666666666667,
+   "at": "2026-12-18T18:50:09.399Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.3939655000000001,
+   "minutes": 2.0594166666666665,
+   "at": "2026-12-18T18:52:14.016Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.3422992,
+   "minutes": 1.5613333333333335,
+   "at": "2026-12-18T18:53:48.763Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.3065238,
+   "minutes": 1.21695,
+   "at": "2026-12-18T18:55:02.363Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -709,6 +775,208 @@
      10
     ]
    }
+  },
+  {
+   "id": "D26",
+   "claim": "Overshooting the Blender workspace seam can destroy several editors at once",
+   "where": "src/nuts/strip-scenarios/presets/blender.ts:81 (BLENDER_PRESETS)",
+   "severity": "medium",
+   "scenario": "Open `blender-layout-workspace`, drag the seam above Timeline upward until the main region hits 54px, then continue upward more than 24px and release. The destroy gesture can unregister `bl-main` and cascade through 3D Viewport, Outliner, and Properties. Dragging the vertical seam right past the right column's 29px floor can similarly destroy Outliner and Properties together. The preset describes merging adjacent areas, and its recursive split preset protects subdivided neighbors from this gesture.",
+   "size": "line",
+   "cause": "workspace split containers lack destroy locks",
+   "confidence": "sure",
+   "recurs": "D24",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     17,
+     18
+    ]
+   },
+   "fix": [
+    "src/nuts/strip-scenarios/presets/blender.ts"
+   ]
+  },
+  {
+   "id": "D27",
+   "claim": "Blender keeps a two-header height floor after the right column is down to one editor",
+   "where": "src/nuts/strip-scenarios/presets/blender.ts:85 (BLENDER_PRESETS)",
+   "severity": "low",
+   "scenario": "Merge Outliner into Properties using their seam. Then raise the Timeline seam to shrink the main region. The seam stops at 54px because the main region still reserves two 26px headers and their gap, even though 3D Viewport and the remaining Properties editor sit side by side and need only 26px vertically.",
+   "size": "design",
+   "cause": "fixed parent floor assumes both right-hand editors survive",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    18
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     18
+    ]
+   },
+   "fix": [
+    "src/react/stories/ExoticStrip.stories.tsx",
+    "src/nuts/strip-scenarios/presets/blender.ts"
+   ]
+  },
+  {
+   "id": "D28",
+   "claim": "An Acme sliver can intercept a neighboring movable seam",
+   "where": "src/nuts/strip-scenarios/presets/acme.ts:17 (ACME_CSS)",
+   "severity": "low",
+   "scenario": "Reorder the 2px `dat.h` window immediately after `main.c`, ahead of a tag-line-height window. Grab the visible divider just below `main.c` outside the layout-box column and drag upward to grow `dat.h`. The divider after `dat.h` is only 3px away (the sliver and a 1px gap). Its padded hit box paints later and covers the center of the wanted divider, so the drag starts on the divider between two floor-bound windows and neither window grows. The preset's clip only reserves the left 22px for reordering and leaves the vertically overlapping hit areas in place.",
+   "size": "function",
+   "cause": "sliver preset clips hit areas horizontally only",
+   "confidence": "likely",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Merging an area in the recursive Blender preset leaves a blank strip",
+   "where": "src/nuts/strip-scenarios/presets/blender.ts:25 (blenderSplits)",
+   "severity": "medium",
+   "scenario": "Open `blender-recursive-split` and drag the outermost seam left until `area-0` reaches 29px, then continue more than 24px and release. The drag writes pixel widths to both sides because neither has a share. Destroying `area-0` leaves `split-1` at its last written width, about 31px short of the viewport. The surviving side should fill the merged area, including the former seam.",
+   "fix": [
+    "src/nuts/strip-scenarios/presets/blender.ts"
+   ],
+   "size": "function",
+   "cause": "mergeable siblings start without shares, so resize stores fixed widths",
+   "confidence": "sure",
+   "recurs": "D5",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "The preferred-size cap fixture yields the same layout when the preferred size is dropped, so it does not exercise the cap",
+   "where": "src/nuts/strip-scenarios/pathological.ts:65 (PATHOLOGICAL)",
+   "severity": "low",
+   "scenario": "Lay out max-below-preferred in its 1000px row. Capping the sidebar's 400px preferred width at 300px produces widths of 300px and 700px. If the strategy drops preferredSize, the two fill panes would start at 500px each, so the sidebar still caps at 300px and the main pane still gets 700px. This fixture should distinguish the preferred-size path from the fill path. In a 500px row those paths would produce 300px/200px and 250px/250px respectively.",
+   "size": "line",
+   "cause": "fill allocation independently reaches the same cap",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Merging a recursively split Blender area leaves the survivor protected from further merges",
+   "where": "src/nuts/strip-scenarios/presets/blender.ts:24 (blenderSplits)",
+   "severity": "low",
+   "scenario": "Load blender-recursive-split and remove area-10 through the store, as the seam's destroy action would after a merge. Area-9 is now the only editor in split-9, but its wrapper stays in the parent row with destroy locked. A subsequent merge toward that wrapper still treats it as a subdivided neighbor and refuses to bury it. The remaining editor should be eligible for a merge once it occupies the whole former split.",
+   "size": "design",
+   "cause": "permanent destroy lock on a split wrapper whose child count can fall to one",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "The acme layout box is visually clipped out of the collapsed windows",
+   "where": "src/nuts/strip-scenarios/presets/acme.ts:26 (ACME_CSS)",
+   "severity": "low",
+   "scenario": "Open acme-column and look at dat.h, fns.h, or +Errors. Their explicit 1–2px sizes clip the baseline-aligned 9px layout box inside the 17px title line. The seam hit region leaves room to start a drag there, but the blue control that identifies the drag target is clipped away.",
+   "size": "line",
+   "cause": "baseline-aligned drag marker in a clipped title",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "The Obsidian note loses its entire content width at the allowed resize floor",
+   "where": "src/nuts/strip-scenarios/presets/obsidian.ts:9 (OBSIDIAN_CSS)",
+   "severity": "low",
+   "scenario": "In obsidian-readable-line, drag the Files/Note seam toward the Note until it reaches its 64px floor. The note uses border-box sizing, and its two 32px paddings consume all 64px, so even the Note title is clipped away while the pane remains open. The readable-line styling should leave room for note content at the minimum allowed pane width.",
+   "size": "line",
+   "cause": "fixed horizontal padding consumes the minimum width",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Obsidian's 700px readable-line cap includes the note's padding, leaving only 636px for the note's content",
+   "where": "src/nuts/strip-scenarios/presets/obsidian.ts:9 (OBSIDIAN_CSS)",
+   "severity": "low",
+   "scenario": "Open obsidian-readable-line at its 1920px viewport. The note is wide enough to reach the cap, but the shared border-box rule puts both 32px padding edges inside the 700px maximum. The note content gets 636px, while the preset describes a 700px cap on the readable line.",
+   "fix": [
+    "e2e/exotic-strip.spec.ts"
+   ],
+   "size": "line",
+   "cause": "content limit applied to the padded border box",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -753,7 +1021,7 @@
   "lines": 1244
  },
  "lines": 990,
- "reviewAt": "20ccbabbefe5157369ccb54f9751e420abd84ccc",
+ "reviewAt": "5c6a0685275babdabeb9e8dd91cc0faf1bf7c9bc",
  "fixMoves": [
   {
    "run": 26,
@@ -768,6 +1036,13 @@
    "from": "0837f22383065a40e4e65fa70bbd57bc6d242dd5",
    "to": "abab534b87ffc2a14c5129cf6a2bcf4fccfbe978",
    "changed": true
+  },
+  {
+   "run": 281,
+   "after": 12,
+   "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "to": "76437adbc84027dea0c6cabfaddbbf40db664f5d",
+   "changed": false
   }
  ],
  "drifts": [
@@ -776,6 +1051,23 @@
    "from": "abab534b87ffc2a14c5129cf6a2bcf4fccfbe978",
    "to": "20ccbabbefe5157369ccb54f9751e420abd84ccc",
    "kept": 0.998
+  },
+  {
+   "after": 12,
+   "from": "76437adbc84027dea0c6cabfaddbbf40db664f5d",
+   "to": "5c6a0685275babdabeb9e8dd91cc0faf1bf7c9bc",
+   "kept": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D20",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "20ccbabbefe5157369ccb54f9751e420abd84ccc",
+   "to": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "changed": true
   }
  ]
 }

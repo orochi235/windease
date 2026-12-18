@@ -4,8 +4,8 @@ Repeated blind reviews of the area `nuts.strip-scenarios` (15 files, 990 lines) 
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D20 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.30. `skulkr scour report nuts.strip-scenarios` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D26 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.28. `skulkr scour report nuts.strip-scenarios` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -27,6 +27,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  10 | codex  |        4 |   2 |       22 |   9 |   8 |       26.6 |    4.6 |    18.8% | $0.35 |    $0.16 |     1.5 |
 |  11 | codex  |        3 |   0 |       22 |   9 |   6 |       28.1 |    6.1 |    18.5% | $0.37 |    $0.18 |     1.8 |
 |  12 | codex  |        2 |   0 |       22 |   9 |   5 |       29.4 |    7.4 |    18.2% | $0.35 |    $0.20 |     1.6 |
+|  13 | codex  |        3 |   3 |       25 |  12 |   5 |       38.3 |   13.3 |    23.4% | $0.47 |    $0.19 |     2.5 |
+|  14 | codex  |        2 |   0 |       25 |  10 |   7 |       31.6 |    6.6 |    18.1% | $0.35 |    $0.21 |     1.5 |
+|  15 | codex  |        3 |   1 |       26 |  11 |   5 |       37.3 |   11.3 |    19.5% | $0.39 |    $0.21 |     1.7 |
+|  16 | codex  |        3 |   2 |       28 |  13 |   5 |       43.8 |   15.8 |    22.1% | $0.39 |    $0.21 |     2.1 |
+|  17 | codex  |        3 |   2 |       30 |  15 |   5 |       51.2 |   21.2 |    24.4% | $0.34 |    $0.21 |     1.6 |
+|  18 | codex  |        3 |   1 |       31 |  16 |   5 |       55.2 |   24.2 |    24.9% | $0.31 |    $0.21 |     1.2 |
 
 ## Estimates
 
@@ -35,37 +41,46 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |       12 |       18.4 |    6.4 |    22.7% |       – |
-| all sources | Chao2     |        15 |       25 |       12.0 |   11.3 |    20.7% |       – |
+| codex       | Chao2     |         6 |        9 |       26.5 |   17.5 |    38.6% |       – |
+| all sources | Chao2     |        21 |       34 |       18.0 |   30.9 |    26.1% |       – |
 
 ## Defects
 
 Each source's column counts the occasions that found the defect.
 
-| id  | defect                                                                                                | where                                                                                                                | first | codex | severity |
-|-----|-------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|------:|------:|----------|
-| D1  | Ordinary Firefox tabs can be reordered ahead of the pinned tabs                                       | src/nuts/strip-scenarios.ts:59 (firefoxPinned)                                                                       |     – |     0 | medium   |
-| D2  | The tmux status line keeps showing the zoom marker after unzooming                                    | src/nuts/strip-scenarios.ts:178 (TMUX_ZOOMED_CSS)                                                                    |     – |     0 | low      |
-| D3  | Clicking a Firefox tab leaves the previously active tab highlighted                                   | src/nuts/strip-scenarios.ts:682 (Firefox presets)                                                                    |     – |     0 | low      |
-| D4  | Dragging a pinned Firefox tab into the ordinary tabs breaks the leading pinned block                  | src/nuts/strip-scenarios/presets/firefox.ts:54 (FIREFOX_PRESETS)                                                     |     1 |     3 | medium   |
-| D5  | Merging Blender areas leaves an empty strip instead of expanding the surviving area                   | src/nuts/strip-scenarios/presets/blender.ts:86 (BLENDER_PRESETS)                                                     |     1 |     2 | medium   |
-| D6  | Scrolled Firefox tabs show through the pinned tabs                                                    | src/nuts/strip-scenarios/presets/firefox.ts:35 (FIREFOX_CSS)                                                         |     1 |     2 | medium   |
-| D7  | Dragging the VS Code panel divider up can hide the editor completely                                  | src/nuts/strip-scenarios/presets/vscode.ts:65 (VSCODE_PRESETS)                                                       |     1 |     1 | medium   |
-| D8  | The tmux even-horizontal fixture makes its last pane nearly five times as wide as the other panes     | src/nuts/strip-scenarios/presets/tmux.ts:52 (TMUX_PRESETS)                                                           |     1 |     3 | low      |
-| D9  | The Emacs preset describes a split sequence that cannot produce its starting layout                   | src/nuts/strip-scenarios/presets/emacs.ts:24 (EMACS_PRESETS)                                                         |     2 |     2 | low      |
-| D10 | The acme layout box cannot reorder a window                                                           | src/nuts/strip-scenarios/presets/acme.ts:48 (ACME_PRESETS)                                                           |     3 |     3 | low      |
-| D11 | The Slack fixture does not exercise the unequal-floor redistribution it describes                     | src/nuts/strip-scenarios/presets/slack.ts:24 (SLACK_PRESETS)                                                         |     3 |     1 | low      |
-| D12 | Vertical swipes started on a tab cannot scroll the page in the three-tab Firefox preset               | src/nuts/strip-scenarios/presets/firefox.ts:90 (FIREFOX_PRESETS)                                                     |     4 |     2 | medium   |
-| D13 | Obsidian's readable-width cap blocks narrowing the Files sidebar                                      | src/nuts/strip-scenarios/presets/obsidian.ts:27 (OBSIDIAN_PRESETS)                                                   |     4 |     1 | low      |
-| D14 | Sticky pinned Firefox tabs can cover the focused tab                                                  | src/nuts/strip-scenarios/presets/firefox.ts:38 (FIREFOX_CSS)                                                         |     6 |     3 | medium   |
-| D15 | All three pinned Firefox tabs look the same, so they cannot be told apart                             | src/nuts/strip-scenarios/presets/firefox.ts:39 (FIREFOX_CSS)                                                         |     6 |     1 | low      |
-| D16 | Resize hit areas cover the drag handles of collapsed acme windows, so those windows cannot be dragged | src/nuts/strip-scenarios/presets/acme.ts:48 (ACME_PRESETS)                                                           |     6 |     3 | medium   |
-| D17 | The Obsidian note can grow larger than its own layout slot                                            | src/nuts/strip-scenarios/presets/obsidian.ts:9 (OBSIDIAN_CSS)                                                        |     6 |     3 | low      |
-| D18 | Dragging the outer VS Code seam can hide the protected editor by shrinking its parent                 | src/nuts/strip-scenarios/presets/vscode.ts:60 (VSCODE_PRESETS)                                                       |     6 |     3 | medium   |
-| D19 | Zooming Firefox's pinned strip removes the tablist's keyboard entry point                             | src/nuts/strip-scenarios/presets/firefox.ts:66 (FIREFOX_PRESETS)                                                     |     7 |     1 | medium   |
-| D20 | Blender's main seam can shrink the right column below the space its two headers need                  | src/nuts/strip-scenarios/presets/blender.ts:84 (BLENDER_PRESETS)                                                     |     8 |     5 | medium   |
-| D21 | Acme's normal-height tags clip their own header                                                       | src/nuts/strip-scenarios/presets/acme.ts:23 (ACME_CSS)                                                               |     8 |     1 | low      |
-| D22 | Firefox's hover color hides the selected-tab indicator right after a tab is clicked                   | src/nuts/strip-scenarios/presets/firefox.ts:34 (FIREFOX_CSS)                                                         |     8 |     2 | low      |
-| D23 | The negative stored-size fixture collapses both panes when the invalid size is ignored                | src/nuts/strip-scenarios/pathological.ts:87 (PATHOLOGICAL)                                                           |     9 |     1 | low      |
-| D24 | Merging at a recursive Blender divider can destroy every editor on the subdivided side                | src/nuts/strip-scenarios/presets/blender.ts:24 (blenderSplits)                                                       |    10 |     1 | medium   |
-| D25 | Scrolling right in a narrow tmux preview hides the status text                                        | src/nuts/strip-scenarios/presets/tmux.ts:9 (TMUX_CSS), src/nuts/strip-scenarios/presets/tmux.ts:24 (TMUX_ZOOMED_CSS) |    10 |     1 | low      |
+| id  | defect                                                                                                                    | where                                                                                                                | first | codex | severity |
+|-----|---------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|------:|------:|----------|
+| D1  | Ordinary Firefox tabs can be reordered ahead of the pinned tabs                                                           | src/nuts/strip-scenarios.ts:59 (firefoxPinned)                                                                       |     – |     0 | medium   |
+| D2  | The tmux status line keeps showing the zoom marker after unzooming                                                        | src/nuts/strip-scenarios.ts:178 (TMUX_ZOOMED_CSS)                                                                    |     – |     0 | low      |
+| D3  | Clicking a Firefox tab leaves the previously active tab highlighted                                                       | src/nuts/strip-scenarios.ts:682 (Firefox presets)                                                                    |     – |     0 | low      |
+| D4  | Dragging a pinned Firefox tab into the ordinary tabs breaks the leading pinned block                                      | src/nuts/strip-scenarios/presets/firefox.ts:54 (FIREFOX_PRESETS)                                                     |     1 |     3 | medium   |
+| D5  | Merging Blender areas leaves an empty strip instead of expanding the surviving area                                       | src/nuts/strip-scenarios/presets/blender.ts:86 (BLENDER_PRESETS)                                                     |     1 |     2 | medium   |
+| D6  | Scrolled Firefox tabs show through the pinned tabs                                                                        | src/nuts/strip-scenarios/presets/firefox.ts:35 (FIREFOX_CSS)                                                         |     1 |     2 | medium   |
+| D7  | Dragging the VS Code panel divider up can hide the editor completely                                                      | src/nuts/strip-scenarios/presets/vscode.ts:65 (VSCODE_PRESETS)                                                       |     1 |     1 | medium   |
+| D8  | The tmux even-horizontal fixture makes its last pane nearly five times as wide as the other panes                         | src/nuts/strip-scenarios/presets/tmux.ts:52 (TMUX_PRESETS)                                                           |     1 |     3 | low      |
+| D9  | The Emacs preset describes a split sequence that cannot produce its starting layout                                       | src/nuts/strip-scenarios/presets/emacs.ts:24 (EMACS_PRESETS)                                                         |     2 |     2 | low      |
+| D10 | The acme layout box cannot reorder a window                                                                               | src/nuts/strip-scenarios/presets/acme.ts:48 (ACME_PRESETS)                                                           |     3 |     3 | low      |
+| D11 | The Slack fixture does not exercise the unequal-floor redistribution it describes                                         | src/nuts/strip-scenarios/presets/slack.ts:24 (SLACK_PRESETS)                                                         |     3 |     1 | low      |
+| D12 | Vertical swipes started on a tab cannot scroll the page in the three-tab Firefox preset                                   | src/nuts/strip-scenarios/presets/firefox.ts:90 (FIREFOX_PRESETS)                                                     |     4 |     2 | medium   |
+| D13 | Obsidian's readable-width cap blocks narrowing the Files sidebar                                                          | src/nuts/strip-scenarios/presets/obsidian.ts:27 (OBSIDIAN_PRESETS)                                                   |     4 |     1 | low      |
+| D14 | Sticky pinned Firefox tabs can cover the focused tab                                                                      | src/nuts/strip-scenarios/presets/firefox.ts:38 (FIREFOX_CSS)                                                         |     6 |     3 | medium   |
+| D15 | All three pinned Firefox tabs look the same, so they cannot be told apart                                                 | src/nuts/strip-scenarios/presets/firefox.ts:39 (FIREFOX_CSS)                                                         |     6 |     1 | low      |
+| D16 | Resize hit areas cover the drag handles of collapsed acme windows, so those windows cannot be dragged                     | src/nuts/strip-scenarios/presets/acme.ts:48 (ACME_PRESETS)                                                           |     6 |     3 | medium   |
+| D17 | The Obsidian note can grow larger than its own layout slot                                                                | src/nuts/strip-scenarios/presets/obsidian.ts:9 (OBSIDIAN_CSS)                                                        |     6 |     3 | low      |
+| D18 | Dragging the outer VS Code seam can hide the protected editor by shrinking its parent                                     | src/nuts/strip-scenarios/presets/vscode.ts:60 (VSCODE_PRESETS)                                                       |     6 |     3 | medium   |
+| D19 | Zooming Firefox's pinned strip removes the tablist's keyboard entry point                                                 | src/nuts/strip-scenarios/presets/firefox.ts:66 (FIREFOX_PRESETS)                                                     |     7 |     1 | medium   |
+| D20 | Blender's main seam can shrink the right column below the space its two headers need                                      | src/nuts/strip-scenarios/presets/blender.ts:84 (BLENDER_PRESETS)                                                     |     8 |     5 | medium   |
+| D21 | Acme's normal-height tags clip their own header                                                                           | src/nuts/strip-scenarios/presets/acme.ts:23 (ACME_CSS)                                                               |     8 |     1 | low      |
+| D22 | Firefox's hover color hides the selected-tab indicator right after a tab is clicked                                       | src/nuts/strip-scenarios/presets/firefox.ts:34 (FIREFOX_CSS)                                                         |     8 |     2 | low      |
+| D23 | The negative stored-size fixture collapses both panes when the invalid size is ignored                                    | src/nuts/strip-scenarios/pathological.ts:87 (PATHOLOGICAL)                                                           |     9 |     1 | low      |
+| D24 | Merging at a recursive Blender divider can destroy every editor on the subdivided side                                    | src/nuts/strip-scenarios/presets/blender.ts:24 (blenderSplits)                                                       |    10 |     1 | medium   |
+| D25 | Scrolling right in a narrow tmux preview hides the status text                                                            | src/nuts/strip-scenarios/presets/tmux.ts:9 (TMUX_CSS), src/nuts/strip-scenarios/presets/tmux.ts:24 (TMUX_ZOOMED_CSS) |    10 |     1 | low      |
+| D26 | Overshooting the Blender workspace seam can destroy several editors at once                                               | src/nuts/strip-scenarios/presets/blender.ts:81 (BLENDER_PRESETS)                                                     |    13 |     5 | medium   |
+| D27 | Blender keeps a two-header height floor after the right column is down to one editor                                      | src/nuts/strip-scenarios/presets/blender.ts:85 (BLENDER_PRESETS)                                                     |    13 |     5 | low      |
+| D28 | An Acme sliver can intercept a neighboring movable seam                                                                   | src/nuts/strip-scenarios/presets/acme.ts:17 (ACME_CSS)                                                               |    13 |     1 | low      |
+| D29 | Merging an area in the recursive Blender preset leaves a blank strip                                                      | src/nuts/strip-scenarios/presets/blender.ts:25 (blenderSplits)                                                       |    15 |     1 | medium   |
+| D30 | The preferred-size cap fixture yields the same layout when the preferred size is dropped, so it does not exercise the cap | src/nuts/strip-scenarios/pathological.ts:65 (PATHOLOGICAL)                                                           |    16 |     1 | low      |
+| D31 | Merging a recursively split Blender area leaves the survivor protected from further merges                                | src/nuts/strip-scenarios/presets/blender.ts:24 (blenderSplits)                                                       |    16 |     1 | low      |
+| D32 | The acme layout box is visually clipped out of the collapsed windows                                                      | src/nuts/strip-scenarios/presets/acme.ts:26 (ACME_CSS)                                                               |    17 |     1 | low      |
+| D33 | The Obsidian note loses its entire content width at the allowed resize floor                                              | src/nuts/strip-scenarios/presets/obsidian.ts:9 (OBSIDIAN_CSS)                                                        |    17 |     1 | low      |
+| D34 | Obsidian's 700px readable-line cap includes the note's padding, leaving only 636px for the note's content                 | src/nuts/strip-scenarios/presets/obsidian.ts:9 (OBSIDIAN_CSS)                                                        |    18 |     1 | low      |

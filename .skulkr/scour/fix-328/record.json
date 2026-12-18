@@ -1,0 +1,156 @@
+{
+ "run": 328,
+ "areas": [
+  {
+   "area": "nuts.strip-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8e5a50411e8215d4e47d1ea8fa2a823c77978e2c",
+     "defects": [
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/blender.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/blender.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": true,
+       "files": [
+        "src/nuts/strip-scenarios/presets/blender.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": true,
+       "files": [
+        "src/react/stories/ExoticStrip.stories.tsx",
+        "src/nuts/strip-scenarios/presets/blender.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/acme.ts"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/acme.ts"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/pathological.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/obsidian.ts"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "e2e/exotic-strip.spec.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] Merging a recursively split Blender area leaves the survivor protected (scour): fixed 8438e3d9. A split left with one area now dissolves into its parent, and a surviving split on the same axis as that parent is flattened into it with its shares rescaled. Flattening can shift panes by under 2px, because the gap between them now comes out of the whole row.",
+       "sha": "8438e3d9"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] Merging an area in the recursive Blender preset leaves a blank strip (scour): fixed 81ed052a. This is the same rule as D5, which was fixed only in the workspace preset. One constructor now builds every mergeable area in both presets, and it always states a share.",
+       "sha": "81ed052a"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] Overshooting the Blender workspace seam can destroy several editors (scour): fixed 81ed052a. This is the same rule as D24. One constructor now builds every Blender split, and it always locks `destroy`. Bloomberg's rows also use `overshoot: 'destroy'` without a lock, but every seam there is pinned at both ends and never arms.",
+       "sha": "81ed052a"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] Blender keeps a two-header height floor after the right column is down to one editor (scour): fixed 8438e3d9. Each remaining split's floor is recomputed from its children after a merge: `bl-main` stops at 54px with both editors and at 26px after the merge. The recursive preset still opens with its one-header floors, because its stated stress is that the innermost split overflows. Its floors become true after the first merge.",
+       "sha": "8438e3d9"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] An Acme sliver can intercept a neighboring movable seam (scour): fixed 1798c519. With the old CSS, four dividers could not be grabbed at their centers as the preset loads (`mkfile`, `dat.h`, `util.c`, `guide`); now none miss. The cost is that every acme divider's grab area is 3px tall instead of 12px, see the question below.",
+       "sha": "1798c519"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] The acme layout box is visually clipped out of the collapsed windows (scour): fixed ab68ddbb. I checked this with a throwaway pixel count, which I did not commit. The four slivers went from 0 blue pixels each to 9–27.",
+       "sha": "ab68ddbb"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] The preferred-size cap fixture does not exercise the cap (scour): fixed 80d17ced. The row is now 500px wide, and a test pins 300px/200px.",
+       "sha": "80d17ced"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] The Obsidian note loses its entire content width at the resize floor (scour): fixed 54b2fcd5. The side padding now shrinks with the pane, leaving more than 40px for content at the 64px floor.",
+       "sha": "54b2fcd5"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] Obsidian's 700px cap includes the note's padding (scour): fixed 54b2fcd5. The content is now 700px wide, inside a 764px box.",
+       "sha": "54b2fcd5"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour328-nuts.strip-scenarios-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 3,
+       "total": 3
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.944693,
+     "minutes": 8.424383333333333
+    }
+   ]
+  }
+ ],
+ "commit": "8e5a50411e8215d4e47d1ea8fa2a823c77978e2c",
+ "on": "main",
+ "started": "2026-12-18T21:15:08.784Z"
+}
