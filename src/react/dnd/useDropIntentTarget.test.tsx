@@ -1862,7 +1862,7 @@ it.each([
             observe={() => {}}
             preview={false}
             retarget={false}
-            strategyId={strategyId}
+            {...(strategyId === undefined ? {} : { strategyId })}
             useBuiltin
           />
         </DragProvider>
