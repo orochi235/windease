@@ -317,11 +317,20 @@ describe('desktop zoom box', () => {
     expect(placementOf(s, 'a').size).toEqual({ w: 250, h: 300 });
   });
 
-  it('refuses under lock.move or lock.resize', () => {
+  it('refuses a stale zoom affordance under lock.move or lock.resize', () => {
     for (const lock of [{ move: true }, { resize: true }]) {
       const s = desktop({ controls: ['zoom'] }, [{ id: 'a', placement: { x: 30, y: 40 } }]);
+      const saved = affordance(s, 'desktop:zoom:a');
       s.setLock(asNodeId('a'), lock);
-      send(s, 'desktop:zoom:a', 'click');
+      dispatchStrategyAffordance(strategy, {
+        event: { affordanceId: saved.id, kind: 'click', payload: {} },
+        affordance: saved,
+        store: s,
+        parentId: Z,
+        container: CONTAINER,
+        options: optionsOf(s),
+        items: itemsOf(s),
+      });
       expect(placementOf(s, 'a')).toEqual({ x: 30, y: 40 });
     }
   });

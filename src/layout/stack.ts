@@ -6,8 +6,20 @@ import { renamedZoom, zoomedOf, zoomLayout } from './zoom.js';
 
 /** The values a stack's `config.tabs` accepts. `'strip'` is one band of tabs;
  *  `'stacked'` is i3's stacked layout, one title bar per child. */
-const BAND_CHANNEL = { x: 'bandX', y: 'bandY', w: 'bandW', h: 'bandH' } as const;
-const TAB_CHANNEL = { x: 'tabX', y: 'tabY', w: 'tabW', h: 'tabH' } as const;
+const BAND_CHANNEL = {
+  x: 'bandX',
+  y: 'bandY',
+  w: 'bandW',
+  h: 'bandH',
+  enclosing: { pane: true },
+} as const;
+const TAB_CHANNEL = {
+  x: 'tabX',
+  y: 'tabY',
+  w: 'tabW',
+  h: 'tabH',
+  enclosing: BAND_CHANNEL.x,
+} as const;
 
 export const STACK_TABS = ['strip', 'stacked'] as const;
 

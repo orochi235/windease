@@ -44,6 +44,21 @@ class OptionBagSpec {
   constructor(readonly fields: ConfigSpec | undefined) {}
 }
 
+export class RequiredFieldSpec {
+  constructor(readonly field: Exclude<ConfigFieldSpec, RequiredFieldSpec>) {}
+}
+
+/** Require a field whenever the config bag declaring it is supplied. */
+export function requiredField(
+  field: Exclude<ConfigFieldSpec, RequiredFieldSpec>,
+): RequiredFieldSpec {
+  return new RequiredFieldSpec(field);
+}
+
+function valueSpec(field: ConfigFieldSpec | undefined) {
+  return field instanceof RequiredFieldSpec ? field.field : field;
+}
+
 /** A wrapped strategy reads its own options from an object, including instances
  * whose config values are own properties. @internal */
 export function optionBagSpec(fields?: ConfigSpec): ConfigFieldSpec {
@@ -66,10 +81,10 @@ export type ConfigFieldSpec =
   | readonly (string | boolean)[]
   | ListSpec
   | OptionBagSpec
+  | RequiredFieldSpec
   | ConfigSpec;
 
-/** Every key a strategy understands. Keys absent from the config are fine —
- *  strategy config is optional throughout. */
+/** Every key a strategy understands. Keys are optional unless marked with {@link requiredField}. */
 export interface ConfigSpec {
   readonly [key: string]: ConfigFieldSpec;
 }
@@ -183,7 +198,7 @@ function configPath(spec: ConfigSpec, key: string, depth: number): string[] {
   const dot = key.indexOf('.');
   if (dot === -1 || (depth === 0 && Object.hasOwn(spec, key))) return [key];
   const name = key.slice(0, dot);
-  const field = Object.hasOwn(spec, name) ? spec[name] : undefined;
+  const field = Object.hasOwn(spec, name) ? valueSpec(spec[name]) : undefined;
   const nested = field instanceof OptionBagSpec ? field.fields : field;
   return [
     name,
@@ -204,7 +219,7 @@ function hasValidValue(config: unknown, spec: ConfigSpec, path: readonly string[
   const [name, ...tail] = path;
   if (name === undefined || !isOptionBag(config) || !Object.hasOwn(spec, name)) return false;
   const value = config[name];
-  const field = spec[name];
+  const field = valueSpec(spec[name]);
   if (value === undefined || field === undefined) return false;
   if (field instanceof OptionBagSpec) {
     return (
@@ -305,6 +320,7 @@ export function registerSharedFlatFields(
 export function inheritSharedFlatFields(spec: ConfigSpec, source: ConfigSpec): void {
   const fields = flatInnerFields.get(source);
   if (fields) flatInnerFields.set(spec, fields);
+  if (untypedFlatInner.has(source)) untypedFlatInner.add(spec);
 }
 
 /**
@@ -339,18 +355,26 @@ function checkKeys(
   if (!isOptionBag(config.inner)) {
     for (const inner of flatInnerFields.get(spec) ?? []) {
       for (const [name, field] of Object.entries(inner.spec)) {
-        if (config[name] === undefined || !Object.hasOwn(config, name)) continue;
+        const value = config[name];
+        if (value === undefined) continue;
         problems.push(
-          ...checkKeys(inner.name, { [name]: config[name] }, { [name]: field }, undefined, prefix),
+          ...checkKeys(inner.name, { [name]: value }, { [name]: field }, undefined, prefix),
         );
       }
     }
   }
 
-  for (const [name, value] of Object.entries(config)) {
-    if (value === undefined) continue;
+  for (const name of new Set([...Object.keys(config), ...Object.keys(spec)])) {
     const key = `${prefix}${name}`;
-    const field = Object.hasOwn(spec, name) ? spec[name] : undefined;
+    const declared = Object.hasOwn(spec, name) ? spec[name] : undefined;
+    const value = config[name];
+    if (value === undefined) {
+      if (declared instanceof RequiredFieldSpec) {
+        problems.push(`${strategyName}: missing required config '${key}'`);
+      }
+      continue;
+    }
+    const field = valueSpec(declared);
     if (field === undefined && top && CONTAINER_CONFIG_KEYS.has(name)) continue;
     if (field === undefined && untypedFlatInner.has(spec) && !isOptionBag(config.inner)) continue;
     if (field === undefined) {
