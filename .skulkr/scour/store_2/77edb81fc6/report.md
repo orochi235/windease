@@ -1,11 +1,11 @@
 # store_2: saturation
 
-Repeated blind reviews of the area `store_2` (7 files, 1509 lines) at the frozen commit
+Repeated blind reviews of the area `store_2` (10 files, 1509 lines) at the frozen commit
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D134 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.19. `skulkr scour report store_2` rewrites this file from the ledger.
+Stopped: D179 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.22. `skulkr scour report store_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -39,6 +39,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  22 | codex  |        4 |   3 |       86 |  47 |  21 |      136.2 |   50.2 |    28.7% | $0.51 |    $0.14 |     2.8 |
 |  23 | codex  |        6 |   4 |       90 |  50 |  22 |      144.3 |   54.3 |    29.5% | $0.51 |    $0.14 |     2.5 |
 |  24 | codex  |        6 |   3 |       93 |  52 |  22 |      151.9 |   58.9 |    29.7% | $0.51 |    $0.14 |     2.7 |
+|  25 | codex  |        8 |   8 |      101 |  60 |  22 |      179.5 |   78.5 |    32.9% | $0.60 |    $0.14 |     2.4 |
+|  26 | codex  |        5 |   2 |      103 |  59 |  25 |      169.9 |   66.9 |    31.4% | $0.56 |    $0.14 |     2.4 |
+|  27 | codex  |        3 |   0 |      103 |  58 |  24 |      170.5 |   67.5 |    30.4% | $0.55 |    $0.15 |     2.8 |
+|  28 | codex  |        6 |   2 |      105 |  60 |  22 |      183.9 |   78.9 |    30.6% | $0.70 |    $0.15 |     3.1 |
+|  29 | codex  |        7 |   1 |      106 |  59 |  24 |      176.0 |   70.0 |    29.0% | $0.63 |    $0.15 |     3.3 |
 
 ## Estimates
 
@@ -47,8 +52,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       18 |       40.5 |   22.5 |    43.2% |       – |
-| all sources | Chao2     |        27 |      116 |       24.0 |   52.4 |    26.2% |       – |
+| codex       | Chao2     |         5 |       13 |       22.8 |    9.8 |    21.1% |       – |
+| all sources | Chao2     |        32 |      132 |       29.0 |   65.9 |    26.4% |       – |
 
 ## Defects
 
@@ -204,3 +209,47 @@ Each source's column counts the occasions that found the defect.
 | D146 | Reasserting a pinned pane's slot drops later reorder events                                                                                  | src/store/move/order.ts:22 (emitOrderChanges)                                                     |    24 |     1 | low      |
 | D147 | Rehome teardown can destroy an owned pane and then fail to evacuate its siblings                                                             | src/store/lifecycle.ts:217 (unregisterNode)                                                       |    24 |     1 | medium   |
 | D148 | A successor policy can leave focus on a pane it moves into a hidden container                                                                | src/store/focus/succession.ts:81 (succeedFocus)                                                   |    24 |     1 | medium   |
+| D149 | Moving a pane can leave stale focus memory or erase another pane's memory                                                                    | src/store.ts:863 (settle)                                                                         |     – |     0 | medium   |
+| D150 | Removing a sibling shifts a pin even when its held slot still exists                                                                         | src/store.ts:1042 (clampPins)                                                                     |     – |     0 | medium   |
+| D151 | Reordering a pinned child changes its pin without emitting the pin event                                                                     | src/store.ts:962 (reorderInParent)                                                                |     – |     0 | medium   |
+| D152 | Replacing the full child order skips the focused pane's reorder announcement                                                                 | src/store/move/reorder.ts:114 (setChildOrder)                                                     |     – |     0 | low      |
+| D153 | A direct child-order replacement leaves a warmed layout stale until the change is published                                                  | src/store/move/reorder.ts:114 (setChildOrder)                                                     |     – |     0 | medium   |
+| D154 | A nested reorder during pin clamping can leave a pin at the wrong index                                                                      | src/store/move/reorder.ts:125 (setChildOrder)                                                     |     – |     0 | medium   |
+| D155 | A pin observer can make a reorder throw after the order has already changed                                                                  | src/store/move/reorder.ts:69 (reorderInParent)                                                    |     – |     0 | medium   |
+| D156 | A reorder can apply placement that was validated for one node to a replacement node                                                          | src/store/move/reorder.ts:70 (reorderInParent)                                                    |     – |     0 | medium   |
+| D157 | A flush triggered from a pending observer during a reorder can publish a pin at the wrong index                                              | src/store/move/reorder.ts:64 (reorderInParent)                                                    |     – |     0 | medium   |
+| D158 | Bulk child-order replacement publishes the new order before its pinned slots are updated, so subscribers briefly see pins at the wrong index | src/store/move/reorder.ts:133 (setChildOrder)                                                     |     – |     0 | low      |
+| D159 | A reentrant reorder can give a pane that moved to a new parent a pin index of -1                                                             | src/store/move/reorder.ts:67 (reorderInParent)                                                    |     – |     0 | medium   |
+| D160 | A placement listener can change the order mid-reorder, so an indexed reorder announces the wrong target slot                                 | src/store/move/reorder.ts:67 (reorderInParent)                                                    |     – |     0 | low      |
+| D161 | A nested reorder can make the indices that setChildOrder reports out of date                                                                 | src/store/move/reorder.ts:166 (applyChildOrder)                                                   |     – |     0 | medium   |
+| D162 | A reorder can erase a grid cell that a nested reorder assigned                                                                               | src/store/move/reorder.ts:86 (applyReorder)                                                       |     – |     0 | medium   |
+| D163 | A reorder publishes the new child order while the grid cell placement is still the old one                                                   | src/store/move/reorder.ts:78 (applyReorder)                                                       |     – |     0 | medium   |
+| D164 | A refused move can leave its source transit stuck in the claiming state                                                                      | src/store/move/transit.ts:25 (releaseForMove)                                                     |     – |     0 | low      |
+| D165 | A reorder loses the newer grid cell assigned by a nested reorder to the same slot                                                            | src/store/move/reorder.ts:97 (applyReorder)                                                       |     – |     0 | medium   |
+| D166 | Stack fallback can select a tab that its host excludes                                                                                       | src/store/move/settle.ts:217 (fallback)                                                           |     – |     0 | medium   |
+| D167 | Reordering a pinned child can leave its old grid cell in place                                                                               | src/store/move/reorder.ts:91 (applyReorder)                                                       |     – |     0 | medium   |
+| D168 | Automatic unsplit can throw after the triggering move has committed                                                                          | src/store/move/settle.ts:116 (coalesceParent)                                                     |     – |     0 | medium   |
+| D169 | A stack wrapped by floating loses its configured departure fallback                                                                          | src/store/move/settle.ts:214 (fallback)                                                           |     – |     0 | medium   |
+| D170 | A pane destroyed during release still moves and claims its destination                                                                       | src/store/move/transit.ts:23 (releaseForMove)                                                     |     – |     0 | medium   |
+| D171 | A redundant pinned reorder suppresses the event for a real reorder                                                                           | src/store/move/reorder.ts:75 (applyReorder)                                                       |     – |     0 | medium   |
+| D172 | A release listener can enter claiming before the move updates parent links                                                                   | src/store/move/transit.ts:19 (releaseForMove)                                                     |     – |     0 | medium   |
+| D173 | A destination lock applied during release is ignored by the move                                                                             | src/store/move/transit.ts:23 (releaseForMove)                                                     |     – |     0 | medium   |
+| D174 | A pin listener can silently cancel a reorder's arrival patch                                                                                 | src/store/move/reorder.ts:97 (applyReorder)                                                       |     – |     0 | low      |
+| D175 | The arrival placement type admits a reserved pin that every move rejects                                                                     | src/store/options.ts:24 (MoveOptions.arrivalPlacement)                                            |     – |     0 | low      |
+| D176 | A reorder that resolves to the existing order still republishes the parent                                                                   | src/store/move/reorder.ts:84 (applyReorder)                                                       |     – |     0 | low      |
+| D177 | Reordering a pinned pane announces its new index while its placement still holds the old grid cell                                           | src/store/move/reorder.ts:88 (applyReorder)                                                       |     – |     0 | medium   |
+| D178 | Deferred auto-unsplit can promote a newly mounted pane after removal left the split with no survivor                                         | src/store/move/settle.ts:99 (coalesceParent)                                                      |     – |     0 | medium   |
+| D179 | Pin shifts on removal are omitted from reorder events or reported from the wrong index                                                       | src/store/move/order.ts:35 (arrange)                                                              |    25 |     5 | medium   |
+| D180 | Direct reorder can edit a grid cell on a destroyed node                                                                                      | src/store/move/reorder.ts:25 (reorderInParent)                                                    |    25 |     1 | low      |
+| D181 | Moving a floating pane out of a wrapped stack can switch its active tab                                                                      | src/store/move/move-node.ts:119 (moveOne)                                                         |    25 |     5 | medium   |
+| D182 | Auto-unsplit rolls back a removal when the remaining record is destroyed                                                                     | src/store/move/settle.ts:83 (coalesceParent)                                                      |    25 |     4 | medium   |
+| D183 | Cascade teardown can leave a newly registered descendant orphaned                                                                            | src/store/lifecycle.ts:327 (unregisterSubtree)                                                    |    25 |     2 | high     |
+| D184 | Cascade teardown emits duplicate unregisters for descendants a hook already removed                                                          | src/store/lifecycle.ts:330 (unregisterSubtree)                                                    |    25 |     1 | low      |
+| D185 | Batch move skips source cleanup for a pane redirected by an earlier departure hook                                                           | src/store/move/move-nodes.ts:168 (moveNodes)                                                      |    25 |     2 | medium   |
+| D186 | Landing dispatch still includes a pane destroyed by a departure hook                                                                         | src/store/participants.ts:87 (landOn)                                                             |    25 |     1 | low      |
+| D187 | Moving a focused pane into a hidden container leaves it focused                                                                              | src/store/move/settle.ts:44 (settle)                                                              |    26 |     4 | medium   |
+| D188 | A departure hook can leave a replacement node's parent order pointing at a missing record                                                    | src/store/lifecycle.ts:373 (detachAndRemove)                                                      |    26 |     1 | medium   |
+| D189 | A same-parent batch reorder can end an unrelated lifecycle dwell early                                                                       | src/store/move/move-nodes.ts:137 (moveNodes)                                                      |    28 |     1 | medium   |
+| D190 | Rehome teardown can cascade through a destroyed child and remove a destroy-locked grandchild                                                 | src/store/lifecycle.ts:157 (unregisterNode)                                                       |    28 |     1 | medium   |
+| D191 | Automatic unsplit suppresses coalescing for unrelated removals                                                                               | src/store/move/settle.ts:74 (coalesceParent)                                                      |    29 |     1 | medium   |
+| D192 | Cancelling a turn with another hint edit suppresses the turn's frame event                                                                   | src/store/patches.ts:125 (setHints)                                                               |     – |     0 | low      |

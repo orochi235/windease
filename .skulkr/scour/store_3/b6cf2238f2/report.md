@@ -1,11 +1,11 @@
 # store_3: saturation
 
-Repeated blind reviews of the area `store_3` (7 files, 1085 lines) at the frozen commit
+Repeated blind reviews of the area `store_3` (5 files, 1085 lines) at the frozen commit
 `b6cf2238f2`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D105 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.23. `skulkr scour report store_3` rewrites this file from the ledger.
+Stopped: D142 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.20. `skulkr scour report store_3` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -44,6 +44,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  27 | codex  |        5 |   3 |       83 |  51 |  15 |      166.5 |   83.5 |    30.6% | $0.60 |    $0.16 |     3.3 |
 |  28 | codex  |        4 |   1 |       84 |  52 |  13 |      184.3 |  100.3 |    30.6% | $0.48 |    $0.16 |     2.5 |
 |  29 | codex  |        7 |   2 |       86 |  51 |  16 |      164.5 |   78.5 |    28.7% | $0.54 |    $0.16 |     2.9 |
+|  30 | codex  |        5 |   5 |       91 |  56 |  16 |      185.7 |   94.7 |    30.7% | $0.46 |    $0.16 |     1.9 |
+|  31 | codex  |        5 |   2 |       93 |  55 |  19 |      170.0 |   77.0 |    29.2% | $0.50 |    $0.16 |     2.2 |
+|  32 | codex  |        5 |   2 |       95 |  55 |  20 |      168.3 |   73.3 |    28.4% | $0.53 |    $0.16 |     2.1 |
+|  33 | codex  |        4 |   2 |       97 |  57 |  19 |      179.9 |   82.9 |    28.9% | $0.44 |    $0.17 |     1.7 |
+|  34 | codex  |        6 |   2 |       99 |  58 |  19 |      184.9 |   85.9 |    28.6% | $0.52 |    $0.17 |     2.3 |
 
 ## Estimates
 
@@ -52,8 +57,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       19 |       42.5 |   23.5 |    38.4% |       – |
-| all sources | Chao2     |        33 |       93 |       29.0 |   71.7 |    26.9% |       – |
+| codex       | Chao2     |         5 |       13 |       19.5 |    6.5 |    23.1% |       – |
+| all sources | Chao2     |        38 |      110 |       34.0 |   78.0 |    27.1% |       – |
 
 ## Defects
 
@@ -181,3 +186,36 @@ Each source's column counts the occasions that found the defect.
 | D118 | A reorder that resolves to the existing order still republishes the parent                                                                              | src/store/move/reorder.ts:84 (applyReorder)                                            |    28 |     1 | low      |
 | D119 | Reordering a pinned pane announces its new index while its placement still holds the old grid cell                                                      | src/store/move/reorder.ts:88 (applyReorder)                                            |    29 |     1 | medium   |
 | D120 | Deferred auto-unsplit can promote a newly mounted pane after removal left the split with no survivor                                                    | src/store/move/settle.ts:99 (coalesceParent)                                           |    29 |     1 | medium   |
+| D121 | The unsplit API comment denies the automatic collapse the store performs                                                                                | src/store.ts:1923 (unsplit)                                                            |     – |     0 | low      |
+| D122 | One subscriber that throws can leave throttled changes unpublished                                                                                      | src/store.ts:204 (Store constructor)                                                   |     – |     0 | medium   |
+| D123 | Disposing one store subscription removes another registration of the same callback                                                                      | src/store/store.ts:483 (subscribe)                                                     |     – |     0 | low      |
+| D124 | Transactions accept async callbacks but end before the awaited mutations run                                                                            | src/store/store.ts:508 (transact)                                                      |     – |     0 | medium   |
+| D125 | withLocksSuspended accepts an async callback and restores locks at the first await                                                                      | src/store/store.ts:396 (withLocksSuspended)                                            |     – |     0 | medium   |
+| D126 | A batch reorder can split a run of nodes even when consecutive slots are free                                                                           | src/store/store.ts:227 (moveNodes)                                                     |     – |     0 | medium   |
+| D127 | StoreEvents describes synchronous truth transitions as published events                                                                                 | src/store.ts:44 (StoreEvents)                                                          |     – |     0 | low      |
+| D128 | reorderInParent accepts a placement option but never applies it                                                                                         | src/store/store.ts:253 (reorderInParent)                                               |     – |     0 | low      |
+| D129 | A callback that resubscribes while being notified can hang publication                                                                                  | src/store/store.ts:85 (Store constructor)                                              |     – |     0 | medium   |
+| D130 | Batch moves accept arrivalPlacement and silently discard it                                                                                             | src/store/store.ts:250 (Store.moveNodes)                                               |     – |     0 | medium   |
+| D131 | A subscriber that calls flushNow re-enters its own notification even though there are no changes to publish                                             | src/store/store.ts:549 (flushNow), src/store/store.ts:84 (Store constructor)           |     – |     0 | medium   |
+| D132 | A wrap exposes its intermediate topology to synchronous publication                                                                                     | src/store/store.ts:631 (stackNodes), src/store/store.ts:656 (splitInto)                |     – |     0 | medium   |
+| D133 | The documented focused-root lookup mixes published focus with truth topology                                                                            | src/store/store.ts:187 (getRoot)                                                       |     – |     0 | medium   |
+| D134 | Unsplit can move a pane back into the split after a begin listener has docked it elsewhere                                                              | src/store/store.ts:611 (Store.unsplit)                                                 |     – |     0 | medium   |
+| D135 | reorderInParent can apply a grid cell placement after the pane has moved to a different parent                                                          | src/store/store.ts:259 (Store.reorderInParent)                                         |     – |     0 | medium   |
+| D136 | Unsplit can publish the survivor before its slot is restored, so subscribers briefly see it in the wrong slot                                           | src/store/store.ts:633 (unsplit)                                                       |     – |     0 | medium   |
+| D137 | Async store subscribers that reject produce unhandled promise rejections                                                                                | src/store/store.ts:90 (constructor)                                                    |     – |     0 | medium   |
+| D138 | The moveNodes API documentation promises consecutive slots even when the destination has no consecutive slots free                                      | src/store/store.ts:281 (Store.moveNodes)                                               |     – |     0 | low      |
+| D139 | Writing to a placement object returned by the store bypasses locks, pin routing and notifications                                                       | src/store/store.ts:340 (Store.getPlacement)                                            |     – |     0 | medium   |
+| D140 | getContainerView returns the new child order together with stale published placements, so the view is internally inconsistent                           | src/store/store.ts:244 (getContainerView)                                              |     – |     0 | medium   |
+| D141 | The documented drop trial benchmark command cannot run the samples                                                                                      | src/store/trial.bench.ts:5 (benchmark invocation)                                      |    30 |     1 | low      |
+| D142 | A direct flush inside a lock suspension runs subscribers with locks still suspended                                                                     | src/store/transaction.ts:402 (flushNow)                                                |    30 |     5 | medium   |
+| D143 | Metadata and activity getters return writable truth records that callers can mutate directly                                                            | src/store/store.ts:383 (getMeta), src/store/store.ts:397 (getActivity)                 |    30 |     4 | medium   |
+| D144 | The raise API documentation describes only order changes and gives the wrong expectation for a pinned flow pane                                         | src/store/store.ts:541 (raise)                                                         |    30 |     2 | low      |
+| D145 | setActiveChild accepts a force option that cannot affect the operation                                                                                  | src/store/store.ts:413 (setActiveChild)                                                |    30 |     2 | low      |
+| D146 | Nested rehome accepts a destination under a destroyed branch that will itself be cascaded                                                               | src/store/reads.ts:58 (rehomeKeepsTarget)                                              |    31 |     3 | medium   |
+| D147 | Benchmark output labels 51 and 501 records as 50 and 500 nodes                                                                                          | src/store/trial.bench.ts:91 (a drop trial)                                             |    31 |     1 | low      |
+| D148 | Disabling pinning repeatedly scans the same child order                                                                                                 | src/store/pins.ts:81 (clearChildPins)                                                  |    32 |     1 | low      |
+| D149 | The drop trial benchmark leaves all source and destination containers unshown                                                                           | src/store/trial.bench.ts:31 (build)                                                    |    32 |     1 | low      |
+| D150 | A turn frame listener can observe a half-updated tick                                                                                                   | src/store/store.ts:365 (tick)                                                          |    33 |     2 | medium   |
+| D151 | Nested rehome drops panes whose destination is rescued by another nested binding                                                                        | src/store/reads.ts:48 (rehomeKeepsTarget)                                              |    33 |     1 | medium   |
+| D152 | Stopping a listener loop can strand a published node in pending indicators                                                                              | src/store/transaction.ts:290 (abandon)                                                 |    34 |     1 | medium   |
+| D153 | A transaction-end listener can merge its change into the preceding history step                                                                         | src/store/transaction.ts:286 (closePair)                                               |    34 |     1 | medium   |
