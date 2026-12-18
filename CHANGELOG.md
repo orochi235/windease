@@ -8,6 +8,16 @@ section below.
 
 ## Unreleased
 
+- Store transactions restore their cache version on rollback, and drop
+  trials keep distinct cache keys. Wrap, dock, and keyboard operations
+  preserve live slots, placement locks, and strategy settings.
+- Declarative configuration keeps live changes when wrappers switch between
+  flat and nested options, and recognizes replacement option instances.
+- Throttled publication keeps focus and ancestry coherent, preserves wave
+  spacing through listener changes, and continues after callback errors.
+- Late pointer release follows the button that started the gesture. Undo
+  retains the restored position after a committed listener loop.
+
 - Grid seams follow the rows and tracks that the resize will draw, with
   consistent pointer and keyboard movement. Span bounds and cell drops
   follow the fitted grid capacity.
