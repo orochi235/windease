@@ -811,7 +811,7 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(store.getPlacement(source).page).toBe(2);
   });
 
-  it('copies nested placement data before handing it to the policy', () => {
+  it('preserves nested placement data identity for a read-only policy', () => {
     const store = fullStore();
     const source = asNodeId('p');
     const destination = asNodeId('z2');
@@ -840,8 +840,7 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(policy).toHaveBeenCalled();
     const policyPayload = policy.mock.lastCall?.[0].items.find(({ id }) => id === source)?.placement
       ?.payload;
-    expect(policyPayload).toEqual(stored);
-    expect(policyPayload).not.toBe(stored);
+    expect(policyPayload).toBe(stored);
     expect(engine.state()).toBeNull();
     expect(store.truth.getParent(source)?.id).not.toBe(destination);
   });

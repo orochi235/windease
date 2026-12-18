@@ -1,3 +1,4 @@
+import { focusHost } from '../../../focus/strategy-visibility.js';
 import type { NodeId } from '../../../node.js';
 import type { PreviewOutcome } from '../../../preview-outcome.js';
 import { runTrial, type TrialOutcome } from '../../../store/trial.js';
@@ -8,7 +9,6 @@ import { applyDrop } from '../commit/apply.js';
 import { planDrop } from '../commit/plan.js';
 import { sameCandidate } from '../hover.js';
 import { effectiveTarget } from '../targets.js';
-import { dropStrategyAt } from '../tree.js';
 import type { DragEngineOptions, DragState, DropCandidate, DropWorld } from '../types.js';
 import { admitsOutcome, applyWorldOf } from './check.js';
 import { type DropSite, siteFor } from './site.js';
@@ -102,10 +102,22 @@ function trialFor(
   drop: DropCandidate,
   preparedTear?: FloatInput,
 ): { site: DropSite; outcome: TrialOutcome<boolean> } | undefined {
-  const site = siteFor(world, draggingId, drop);
+  let site = siteFor(world, draggingId, drop);
   if (!site) return undefined;
   const plan = planDrop(world, draggingId, drop, preparedTear ? { tear: preparedTear } : {});
   if (!plan) return undefined;
+  if ((plan.kind === 'stack' || plan.kind === 'split') && plan.wrapperId !== undefined) {
+    // Reserving a wrapper ID can call the host and change the live drop site.
+    const current = siteFor(world, draggingId, drop);
+    if (
+      !current?.structural ||
+      current.targetId !== site.targetId ||
+      current.sourceParentId !== site.sourceParentId
+    )
+      return undefined;
+    site = current;
+  }
+  const checkedSite = site;
   // A host's policy or strategy that throws is a fault to report, not a refusal.
   let hostError: { readonly error: unknown } | undefined;
   const run = (readNatural: DragEngineOptions['naturalSizeOf']) => {
@@ -114,7 +126,7 @@ function trialFor(
       applyDrop(applyWorldOf(measured), plan, {
         admits: () => {
           try {
-            return admitsOutcome(measured, draggingId, drop, site);
+            return admitsOutcome(measured, draggingId, drop, checkedSite);
           } catch (error) {
             hostError = { error };
             throw error;
@@ -131,7 +143,9 @@ function trialFor(
         drop.asked,
         effectiveTarget(world.dropTargets.get(site.hoveredId)),
         effectiveTarget(world.dropTargets.get(site.targetId)),
-        dropStrategyAt(world, world.store.truth.getNode(site.targetId)),
+        site.originalStrategy,
+        focusHost(world.store, site.targetId),
+        focusHost(world.store, site.hoveredId),
       ],
       run,
       { naturalSizeOf: world.naturalSizeOf, keep: () => hostError === undefined },

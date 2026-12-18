@@ -11,7 +11,9 @@ import {
   stripStrategy,
 } from '../index.js';
 import { readFloatSizeRecord } from '../layout/float-size-record.js';
-import { floatNode } from '../tear.js';
+import type { LayoutItem } from '../layout-types.js';
+import type { NodeId } from '../node.js';
+import { floatNode, naturalSizeFromHosts } from '../tear.js';
 import { checkReparentPolicy } from './DragEngine/accept/check.js';
 import { DragEngine } from './DragEngine/index.js';
 
@@ -307,6 +309,182 @@ describe('live drop admission', () => {
     expect(strategy.canAccept).toHaveBeenCalledOnce();
     engine.drop();
     expect(store.getContainerView(zone)?.childOrder).toEqual([pane, onto]);
+  });
+
+  it('checks a redirected hover policy even when the hovered group dissolves', () => {
+    const store = setup();
+    const nested = asNodeId('nested');
+    const outer = asNodeId('outer');
+    store.registerNode(
+      createNode({
+        id: outer,
+        parentId: zone,
+        container: { strategyId: 'strip', config: { marker: true }, autoUnsplit: true },
+      }),
+    );
+    store.registerNode(
+      createNode({ id: nested, parentId: outer, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.moveNode(pane, outer);
+    store.moveNode(onto, nested);
+    store.showNode(outer);
+    store.showNode(nested);
+    const engine = new DragEngine(store);
+    const acceptPolicy = vi.fn(({ options }) => options.marker === true);
+    engine.addDropTarget(outer, {
+      bounds: () => bounds,
+      getDropIntent: () => ({ kind: 'stack', ontoId: onto }),
+      acceptPolicy,
+    });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(100, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+
+    expect(acceptPolicy).toHaveBeenCalled();
+    expect(store.truth.getNode(outer)).toBeUndefined();
+    expect(store.truth.getParent(nested)?.id).toBe(zone);
+  });
+
+  it('runs the strategy of a destination dissolved by an insert', () => {
+    const store = setup();
+    const destination = asNodeId('destination');
+    const source = asNodeId('source');
+    store.registerNode(
+      createNode({
+        id: destination,
+        parentId: zone,
+        container: { strategyId: 'probe', config: {}, autoUnsplit: true },
+      }),
+    );
+    store.registerNode(
+      createNode({
+        id: source,
+        parentId: destination,
+        container: { strategyId: 'strip', config: {}, autoPrune: true },
+      }),
+    );
+    store.moveNode(pane, source);
+    store.showNode(destination);
+    store.showNode(source);
+    const canAccept = vi.fn(() => false);
+    const engine = new DragEngine(store, {
+      getStrategy: (id) => (id === 'probe' ? { ...stripStrategy, canAccept } : undefined) as never,
+    });
+    engine.addDropTarget(destination, { bounds: () => bounds });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(100, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    expect(canAccept).toHaveBeenCalledOnce();
+    expect(store.truth.getParent(pane)?.id).toBe(source);
+  });
+
+  it('uses mounted child filters and measurements in a headless pointer drag', () => {
+    const store = setup('grid');
+    const utility = asNodeId('utility');
+    store.registerNode(createNode({ id: utility, parentId: zone }));
+    store.showNode(utility);
+    store.setHints(pane, { sizing: { w: 'content' } });
+    const strategy = {
+      ...gridStrategy,
+      canAccept: vi.fn(
+        (items: readonly LayoutItem[]) =>
+          items.length === 2 && items.some((item) => item.natural?.w === 50),
+      ),
+    };
+    const sourceHost = new ContainerHost(store, other, new Map([['grid', gridStrategy as never]]));
+    const targetHost = new ContainerHost(store, zone, new Map([['grid', strategy as never]]), {
+      includeChild: ({ id }) => id !== utility,
+    });
+    try {
+      sourceHost.setNaturalSize(pane, { w: 50, h: 10 });
+      const engine = new DragEngine(store);
+      engine.addDropTarget(zone, { bounds: () => bounds });
+      engine.tryBegin(pane);
+      engine.updateHoverByPoint(100, 50);
+      expect(engine.state()?.hover?.accepted).toBe(true);
+      expect(strategy.canAccept).toHaveBeenCalledOnce();
+    } finally {
+      sourceHost.destroy();
+      targetHost.destroy();
+    }
+  });
+
+  it('retries admission when the destination mounts the same strategy during hover', () => {
+    const store = setup();
+    const land = vi.fn();
+    const strategy = { ...stripStrategy, land };
+    const engine = new DragEngine(store, { getStrategy: () => strategy as never });
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(100, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    expect(land).not.toHaveBeenCalled();
+
+    const host = new ContainerHost(store, zone, new Map([['strip', strategy as never]]));
+    try {
+      host.setViewport({ w: 500, h: 300 });
+      engine.updateHoverByPoint(100, 50);
+      expect(engine.state()?.hover?.accepted).toBe(true);
+      expect(land).toHaveBeenCalledOnce();
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it('measures the survivor of a keyboard departure in its original host', () => {
+    const store = setup();
+    const source = asNodeId('source');
+    store.registerNode(
+      createNode({
+        id: source,
+        parentId: zone,
+        container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+      }),
+    );
+    store.moveNode(pane, source);
+    store.moveNode(onto, source);
+    store.showNode(source);
+    store.setHints(onto, { sizing: { w: 'content' } });
+    const host = new ContainerHost(store, source, new Map([['strip', stripStrategy as never]]));
+    try {
+      host.setNaturalSize(onto, { w: 50, h: 10 });
+      const naturalSizeOf = (parent: NodeId, id: NodeId) => naturalSizeFromHosts(store, parent, id);
+      expect(
+        checkReparentPolicy(
+          { store, naturalSizeOf, getStrategy: undefined },
+          pane,
+          zone,
+          1,
+          ({ items }) => items.find((item) => item.id === onto)?.natural?.w === 50,
+        ),
+      ).toBe(true);
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it('rejects a redirected hover locked by the wrapper ID callback', () => {
+    const store = setup();
+    const nested = asNodeId('nested');
+    store.registerNode(
+      createNode({ id: nested, parentId: zone, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.moveNode(onto, nested);
+    store.showNode(nested);
+    const engine = new DragEngine(store, {
+      makeSplitId: () => {
+        store.setLock(zone, { accept: true });
+        return asNodeId('new-split');
+      },
+    });
+    engine.addDropTarget(zone, {
+      bounds: () => bounds,
+      getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'x', edge: 'start' }),
+    });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(100, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
   });
 
   it('refuses a split that would replace the slot in a controlled outer parent', () => {
@@ -605,27 +783,19 @@ it('admits an unsplit survivor at the float size its group hands it', () => {
   expect(seen.at(-1)).toEqual({ w: 300, h: 200 });
 });
 
-it('copies nested policy data while keeping object map keys usable', () => {
+it('keeps policy option identity across map keys and sibling options', () => {
   const store = setup();
-  const tags = ['z', 'a'];
-  const category = {};
+  const category = { label: 'panel' };
   const categories = new Map([[category, { open: true }]]);
-  const address = new URL('https://example.test');
-  store.patchPlacement(pane, { tags });
-  store.updateContainerConfig(zone, { categories, address });
+  store.updateContainerConfig(zone, { categories, category });
   let found = false;
   const engine = new DragEngine(store);
   engine.addDropTarget(zone, {
     bounds: () => bounds,
-    acceptPolicy: ({ items, options }) => {
-      const tags = items.find(({ id }) => id === pane)?.placement?.tags;
-      if (Array.isArray(tags)) tags.sort();
+    acceptPolicy: ({ options }) => {
       if (options.categories instanceof Map) {
-        found = options.categories.has(category);
-        const entry = options.categories.get(category);
-        if (entry) entry.open = false;
+        found = options.categories.has(category) && options.categories.get(options.category)?.open;
       }
-      if (options.address instanceof URL) options.address.searchParams.set('proposed', '1');
       return false;
     },
   });
@@ -635,9 +805,25 @@ it('copies nested policy data while keeping object map keys usable', () => {
 
   expect(engine.state()?.hover?.accepted).toBe(false);
   expect(found).toBe(true);
-  expect(store.getPlacement(pane).tags).toEqual(['z', 'a']);
-  expect(categories.get(category)).toEqual({ open: true });
-  expect(address.search).toBe('');
+});
+
+it('types acceptance policy data as read-only', () => {
+  const engine = new DragEngine(setup());
+  engine.addDropTarget(zone, {
+    bounds: () => bounds,
+    acceptPolicy: ({ items, options }) => {
+      // @ts-expect-error A policy cannot replace an option.
+      options.category = {};
+      // @ts-expect-error A policy cannot reorder the prospective items.
+      items.reverse();
+      const item = items[0];
+      if (item?.hints?.preferredSize) {
+        // @ts-expect-error Nested hints are read-only.
+        item.hints.preferredSize.w = 1;
+      }
+      return false;
+    },
+  });
 });
 
 it('checks the mounted destination’s strategy before the drag provider registry', () => {
@@ -758,7 +944,7 @@ it('rolls back Store writes made by a throwing controlled insert callback', () =
   expect(store.getPlacement(onto)).not.toHaveProperty('marker');
 });
 
-it('lets a redirected surface override the strategy while isolating nested options', () => {
+it('lets a redirected surface override the strategy', () => {
   const store = setup();
   const nested = asNodeId('nested');
   const ranking = ['z', 'a'];
@@ -782,15 +968,12 @@ it('lets a redirected surface override the strategy while isolating nested optio
     bounds: () => bounds,
     getDropIntent: () => ({ kind: 'stack', ontoId: onto }),
     acceptPolicy: ({ options }) => {
-      const { ranking: ordered } = options.metadata as { ranking: string[] };
-      ordered.sort();
-      return true;
+      return (options.metadata as { readonly ranking: readonly string[] }).ranking === ranking;
     },
   });
   engine.tryBegin(pane);
   engine.updateHoverByPoint(50, 50);
   expect(engine.state()?.hover?.accepted).toBe(true);
-  expect(ranking).toEqual(['z', 'a']);
   engine.cancel();
 });
 
