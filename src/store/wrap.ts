@@ -10,6 +10,7 @@ import {
 import { effectiveStack, stackIncludes } from '../focus/arrangement.js';
 import { focusHost, layoutStrategyFor } from '../focus/strategy-visibility.js';
 import { mergeConfigRecord } from '../layout/inner-config.js';
+import { stackHints } from '../layout/stack.js';
 import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
@@ -187,7 +188,7 @@ export function stackNodes(
         kind: 'group',
         parentId,
         placement: slot.placement,
-        hints: slot.hints,
+        hints: slot.hints && stackHints(slot.hints, config, 2),
         container: {
           strategyId: STACK_STRATEGY_ID,
           autoUnsplit: true,
@@ -229,6 +230,8 @@ export function assertStackKept(
 }
 
 export const SPLIT_SOURCE_WRAPPER = Symbol('splitSourceWrapper');
+/** Whether the new strip takes pins, where a drop passes on what the container it splits says. */
+export const SPLIT_ALLOWS_PINNING = Symbol('splitAllowsPinning');
 
 export type SplitWrapOptions = {
   id: NodeId;
@@ -237,6 +240,7 @@ export type SplitWrapOptions = {
   config?: Record<string, unknown>;
   /** Refuse a split that leaves either pane below its floor. */
   strict?: SplitStrict;
+  [SPLIT_ALLOWS_PINNING]?: boolean;
   [SPLIT_SOURCE_WRAPPER]?: WrapConfig & {
     id: NodeId;
     hints: NodeHints;
@@ -311,6 +315,7 @@ export function splitInto(
           container: {
             strategyId: SPLIT_STRATEGY_ID,
             autoUnsplit: true,
+            allowsPinning: opts[SPLIT_ALLOWS_PINNING],
             config: { fill: true, ...opts.config, axis: opts.axis },
           },
         }),
@@ -337,8 +342,11 @@ export function splitInto(
           container.config,
           focusHost(store, parentId)?.registry.get(container.strategyId),
         );
-        if (stack)
+        if (stack) {
           container.config = mergeConfigRecord(stack.outer, stack.patch({ activeId: sourceId }));
+          if (sourceGroup.hints)
+            sourceGroup.hints = stackHints(sourceGroup.hints, stack.options, 1);
+        }
       }
       const activateSourceWrapper = sourceGroup && registerVisibleWrapper(c, sourceGroup);
       if (slot.pinned === null) reorderInParent(c, opts.id, slot.at, force, true);

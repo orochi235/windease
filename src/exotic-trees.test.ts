@@ -752,6 +752,25 @@ describe('Golden Layout configs', () => {
     expect(store.getParent(id('stack-bottom'))?.id).toBe(root);
   });
 
+  it('carries its pinning rule and a full body floor into a split a drop makes', () => {
+    const store = presetToStore(GOLDEN_PRESET);
+    const target = id('stack-chat');
+    dropSplit(store, {
+      draggingId: id('files'),
+      targetId: store.getParent(target)!.id,
+      ontoId: target,
+      axis: 'y',
+      edge: 'end',
+      id: id('split'),
+      wrapperId: id('dropped'),
+      splitConfig: undefined,
+    });
+    expect(store.getNode(id('dropped'))?.hints?.minSize).toEqual(
+      store.getNode(target)?.hints?.minSize,
+    );
+    expect(() => store.setPinned(target, 0)).toThrow(/pin/i);
+  });
+
   it('reads v1 width/height percentages the same as v2 size strings', () => {
     const v2 = fromGoldenLayout(
       {

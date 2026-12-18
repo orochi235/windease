@@ -4,7 +4,7 @@ import type { LayoutStrategy } from '../layout-types.js';
 import type { NodeHints, NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { APPLY_DOCK_METADATA } from '../store/options.js';
-import { SPLIT_SOURCE_WRAPPER } from '../store/wrap.js';
+import { SPLIT_ALLOWS_PINNING, SPLIT_SOURCE_WRAPPER } from '../store/wrap.js';
 import { dockedWrapperHints, prepareDock } from '../tear.js';
 import { trace } from '../trace.js';
 
@@ -56,7 +56,7 @@ export interface SplitDrop {
   dockingFrom?: () => Strategy | undefined;
 }
 
-/** The geometry a split-drop wrapper carries from the pane inside it. */
+/** The geometry a split-drop wrapper carries from the pane inside it. `splitInto` adds a stack's tab band. */
 export function splitWrapperHints(hints: NodeHints | undefined): NodeHints {
   const { minSize, maxSize, preferredSize, aspect, sizing } = hints ?? {};
   return {
@@ -90,10 +90,8 @@ export function dropSplit(store: Store, d: SplitDrop): void {
   const wrap = wrapper === undefined ? undefined : wrapFor();
   if (store.truth.getNode(d.ontoId)?.membership?.parentId !== d.targetId)
     throw new Error(`split target ${d.ontoId} left destination ${d.targetId}`);
-  const inherited = (store.truth.getNode(d.targetId)?.container?.config ?? {}) as Record<
-    string,
-    unknown
-  >;
+  const target = store.truth.getNode(d.targetId)?.container;
+  const inherited = (target?.config ?? {}) as Record<string, unknown>;
   const config = {
     ...Object.fromEntries(
       SPLIT_INHERITS.filter((key) => inherited[key] !== undefined).map((key) => [
@@ -111,6 +109,7 @@ export function dropSplit(store: Store, d: SplitDrop): void {
       id: d.id,
       axis: d.axis,
       edge: d.edge,
+      [SPLIT_ALLOWS_PINNING]: target?.allowsPinning !== false,
       ...(Object.keys(config).length > 0 ? { config } : {}),
       ...(wrapper !== undefined && wrap
         ? {

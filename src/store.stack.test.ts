@@ -594,6 +594,23 @@ describe('Store.stackNodes', () => {
     s.stackNodes(a, b, { id: id('s1'), config: { headerSize: 28 } });
     expect(s.getNode(id('s1'))?.container?.config).toMatchObject({ headerSize: 28 });
   });
+
+  it.each([
+    [{ headerSize: 28 }, { w: 80, h: 88 }],
+    [
+      { headerSize: 28, side: 'left' },
+      { w: 108, h: 60 },
+    ],
+    [
+      { tabs: 'stacked', tabSize: 20 },
+      { w: 80, h: 100 },
+    ],
+  ])('adds the tab band %j reserves to the minimum it takes from the target', (config, minSize) => {
+    const { s, a, b } = seeded();
+    s.setHints(b, { minSize: { w: 80, h: 60 } });
+    s.stackNodes(a, b, { id: id('s1'), config });
+    expect(s.getNode(id('s1'))?.hints?.minSize).toEqual(minSize);
+  });
 });
 
 describe('Store.setActiveChild', () => {

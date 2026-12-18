@@ -8,6 +8,10 @@ section below.
 
 ## Unreleased
 
+- A strip made by a split drop in a container with `allowsPinning: false` takes
+  no pins either, and a stack made by `drop.wrap` or `store.stackNodes` adds its
+  tab band to the `hints.minSize` it copies. Such panes stop shrinking sooner,
+  by the height of the band. `store.splitInto` called directly is unchanged.
 - `fromDockview` places a grid that is a single group in a branch, so its tabs
   can be split to an edge, and throws on a save with `floatingGroups` or
   `popoutGroups`, which loaded with those groups missing.
