@@ -1,6 +1,14 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { boxOf, centerOf, dragMouse, dropAt, openStory, settledBox } from './fixtures.js';
+import {
+  boxOf,
+  centerOf,
+  dragMouse,
+  dropAt,
+  expectStill,
+  openStory,
+  settledBox,
+} from './fixtures.js';
 
 const STORY = 'paged-grid--cell-drop';
 const BAR = 28;
@@ -130,6 +138,23 @@ test.describe('paged grid — drops', () => {
     await page.mouse.up();
     await expect.poll(() => shown(page, 'inbox')).toContain('new-1');
     await expect.poll(() => shown(page, 'board')).not.toContain('new-1');
+  });
+
+  test('activating a page button ends a held drag before switching pages', async ({ page }) => {
+    await openStory(page, STORY);
+    const from = centerOf(await settledBox(card(page, 'new-1').locator('.pages-window__bar')));
+    const full = await cellCenter(page, 1, 0);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(full.x, full.y, { steps: 12 });
+    await expect(page.locator('[data-drop-rejected]')).not.toHaveCount(0);
+    await page.getByRole('button', { name: 'Page 2 of 2' }).press('Enter');
+    await expect.poll(() => shown(page, 'board')).toEqual(['room-1', 'room-2']);
+    const empty = await cellCenter(page, 0, 1);
+    await page.mouse.move(empty.x, empty.y, { steps: 12 });
+    await page.mouse.up();
+    await expectStill(page, () => shown(page, 'board'), ['room-1', 'room-2']);
+    expect(await shown(page, 'inbox')).toContain('new-1');
   });
 
   test('on a page with room, a card lands in the cell it is dropped on', async ({ page }) => {
