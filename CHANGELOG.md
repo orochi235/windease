@@ -25,6 +25,8 @@ section below.
   they were. A position is stored only when the cascade would move the new group.
 - `floatingStrategy` draws a pane with no measured or preferred size at its
   `placement.size` instead of withholding it.
+- `floatNode` and `dockNode` throw an `InvariantViolationError`, and change
+  nothing, when emptying the pane's old parent would dissolve the destination.
 - Every icon in the Pixel grid presets has a saved cell, so removing one from the
   mixed or fragmented page no longer shifts the rest.
 - `presetGridScenarios` extracts a grid nested under a stack, or under any other
@@ -37,8 +39,7 @@ section below.
   wrapper, row, or column. A flatten or a root split used to ask about the tree
   before it.
 - Tearing a tab calls the strategy's `float.place` once, after the stack it left
-  has been pruned or unsplit. A pane whose arrival dissolves the container it
-  was torn into is not given a float position.
+  has been pruned or unsplit.
 - A torn tab takes its size from the stack as its host draws it.
 - The drag ghost rises above a modal opened in a shadow root before its drop
   target registered, or just before a shadow target left. Without popover

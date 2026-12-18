@@ -306,7 +306,8 @@ function prepareRelease(
  *
  * Runs as one transaction, so a history bracketed on `transaction.begin` /
  * `end` records one undo step, and a refusal takes all of it back. The hook
- * runs once, after what `id` left behind has been pruned or unsplit.
+ * runs once, after what `id` left behind has been pruned or unsplit. A move
+ * that would dissolve `parentId` that way throws, and nothing changes.
  */
 export function floatNode(
   store: Store,
@@ -343,7 +344,7 @@ export function floatNode(
     }
   }
   const promoted =
-    sourceId === parentId ? undefined : projectDeparture(store.truth, id, parentId).replacement;
+    sourceId === parentId ? undefined : departureInto(store, id, parentId, 'floatNode');
   // Both are measured where they are now, which the move may prune.
   const source = store.truth.getNode(sourceId) ?? parent;
   const measured = measurementsIn(store, source, input);
@@ -357,10 +358,6 @@ export function floatNode(
     const move: WrapperMoveOptions = {
       ...admitted,
       [PLACE_ARRIVAL]: () => {
-        if (store.truth.getNode(id)?.membership?.parentId !== parentId) {
-          trace('store', `float: ${parentId} dissolved as ${id} arrived, so it is not placed`);
-          return;
-        }
         const residents = store.truth
           .getChildren(parentId)
           .filter((child) => sourceId === parentId || child.id !== id);
@@ -392,6 +389,23 @@ export function floatNode(
   trace(
     'store',
     `float: ${id} → ${parentId} at (${input.at.x}, ${input.at.y})${input.size ? ` ${input.size.w}x${input.size.h}` : ''}`,
+  );
+}
+
+/** What the departure of `id` into `destination` promotes. Throws when it would dissolve the
+ *  destination, whose caller named it as the place to land. */
+function departureInto(
+  store: Store,
+  id: NodeId,
+  destination: NodeId,
+  operation: 'floatNode' | 'dockNode',
+): DepartureReplacement | undefined {
+  const { replacement } = projectDeparture(store.truth, id, destination);
+  if (replacement?.group.id !== destination) return replacement;
+  throw new InvariantViolationError(
+    operation === 'floatNode' ? 'float-coalesces-target' : 'dock-coalesces-target',
+    `${operation}: moving ${id} would dissolve its destination ${destination}`,
+    { id, parentId: destination },
   );
 }
 
@@ -802,7 +816,8 @@ export function dockedWrapperHints(
  * current parent's `float` hook wrote and dropping it from that parent's state.
  * A `preferredSize` that `floatNode` replaced is given back, unless something
  * has changed it since. `from` is that parent's strategy; absent, nothing is
- * cleared and this is a plain `moveNode`.
+ * cleared and this is a plain `moveNode`. A move that would dissolve `stackId`,
+ * by emptying and pruning what `id` leaves, throws, and nothing changes.
  */
 export function dockNode(
   store: Store,
@@ -834,6 +849,7 @@ export function prepareDock(
 } {
   const sourceParent = store.truth.getNode(id)?.membership?.parentId;
   if (stackId === sourceParent && !inPlace) return { applyMetadata: () => {}, release: () => {} };
+  if (stackId !== sourceParent) departureInto(store, id, stackId, 'dockNode');
   const { patch, record } = dockPlacementFor(store, id, from);
   if (Object.keys(patch).length > 0) store.assertPlacementPatch(id, patch, opts);
   const release = prepareRelease(store, id, sourceParent, stackId, from, opts, inPlace);

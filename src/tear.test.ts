@@ -322,42 +322,38 @@ describe('floatNode', () => {
     expect(s.getPlacement(id('a')).x).toBe(5);
   });
 
-  it('leaves the pane where it settled when its arrival dissolves the destination', () => {
-    const s = makeStore('custom');
-    const outer = id('outer');
-    const a = id('a');
-    const group = id('group');
-    s.registerNode(
-      createNode({ id: outer, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
-    );
-    s.registerNode(
-      createNode({ id: group, parentId: outer, container: { strategyId: 'custom', config: {} } }),
-    );
-    s.showNode(group);
-    s.unregisterNode(id('b'));
-    s.moveNode(STACK, group);
-    s.setAutoPrune(STACK, true);
-    s.setAutoUnsplit(group, true);
-    let placed = 0;
-    const strategy: LayoutStrategy<unknown> = {
-      name: 'custom',
-      layout: () => ({ placements: new Map(), affordances: [] }),
-      float: {
-        keys: ['x'],
-        place: () => {
-          placed += 1;
-          return { placement: { x: 5 } };
-        },
-      },
-    };
-    floatNode(s, strategy, a, group, { at: { x: 1, y: 1 }, size: { w: 90, h: 40 } });
+  it.each(['floatNode', 'dockNode'] as const)(
+    'refuses a %s whose arrival would dissolve the destination',
+    (operation) => {
+      const s = makeStore('custom');
+      const outer = id('outer');
+      const a = id('a');
+      const group = id('group');
+      s.registerNode(
+        createNode({ id: outer, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+      );
+      s.registerNode(
+        createNode({
+          id: group,
+          parentId: outer,
+          container: { strategyId: 'desktop', config: {} },
+        }),
+      );
+      s.showNode(group);
+      s.unregisterNode(id('b'));
+      s.moveNode(STACK, group);
+      s.setAutoPrune(STACK, true);
+      s.setAutoUnsplit(group, true);
+      const before = serialize(s);
 
-    expect(s.truth.getParent(a)?.id).toBe(outer);
-    expect(s.truth.getNode(group)).toBeUndefined();
-    expect(placed).toBe(0);
-    expect(s.getPlacement(a)).toEqual({});
-    expect(s.truth.getNode(a)?.hints?.preferredSize).toBeUndefined();
-  });
+      expect(() => {
+        if (operation === 'dockNode') dockNode(s, a, group);
+        else floatNode(s, desktop as never, a, group, { at: { x: 1, y: 1 }, size: { w: 9, h: 4 } });
+      }).toThrow(InvariantViolationError);
+
+      expect(serialize(s)).toEqual(before);
+    },
+  );
 
   it('places a pane from the siblings as they were before a transaction observer patches one', () => {
     const s = makeStore('custom');
