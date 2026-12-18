@@ -154,7 +154,11 @@ export function wire(s: HostState): void {
         occupancyChanged();
         if (concerns(change.payload.id)) invalidate(s);
         return;
-      case 'node.placementChanged':
+      case 'node.placementChanged': {
+        const { id, changes } = change.payload;
+        if (concerns(id) || (Object.hasOwn(changes, 'page') && resizeDependency(id))) invalidate(s);
+        return;
+      }
       case 'node.pinnedChanged':
       case 'node.metaChanged':
       case 'node.kindChanged':
