@@ -31,13 +31,13 @@ export interface Scenario {
 }
 
 /** Lay `scenario` out with `strategy`, seeding its state when the scenario has none. */
-export function runScenario<TState, TMeta>(
-  strategy: LayoutStrategy<TState, string, TMeta>,
+export function runScenario<TState, TMeta, TId extends string = string>(
+  strategy: LayoutStrategy<TState, TId, TMeta>,
   scenario: Pick<Scenario, 'items' | 'hidden' | 'container' | 'options' | 'state'> & {
     preview?: LayoutPreview;
     pointer?: LayoutPoint;
   },
-): LayoutResult<string, TMeta> {
+): LayoutResult<TId, TMeta> {
   const state = (
     scenario.state === undefined
       ? strategy.initialState?.(scenario.items, scenario.options)
@@ -55,8 +55,8 @@ export function runScenario<TState, TMeta>(
 }
 
 /** Ids whose rect, or the turned box drawn in it, holds a NaN, an infinity, or a negative extent. */
-export function malformedRects(placements: Map<string, PlacedRect>): string[] {
-  const bad: string[] = [];
+export function malformedRects<TId extends string>(placements: Map<TId, PlacedRect>): TId[] {
+  const bad: TId[] = [];
   for (const [id, r] of placements) {
     const values = [r.x, r.y, r.z, r.w, r.h];
     const { turn } = r;
@@ -88,8 +88,11 @@ export function overlaps(placements: Map<string, Rect>, gap = 0): string[] {
 }
 
 /** Ids whose rect leaves `[0, container]` on either axis. */
-export function outOfBounds(placements: Map<string, Rect>, container: Size): string[] {
-  const out: string[] = [];
+export function outOfBounds<TId extends string>(
+  placements: Map<TId, Rect>,
+  container: Size,
+): TId[] {
+  const out: TId[] = [];
   for (const [id, r] of placements) {
     if (
       r.x < -EPS ||

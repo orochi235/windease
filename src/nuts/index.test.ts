@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { LayoutStrategy } from '../layout-types.js';
+import { asNodeId, type NodeId } from '../node.js';
 import {
   ALL_NUTS_PRESETS,
   GRID_PRESETS,
@@ -15,7 +16,7 @@ import {
   TREE_PRESETS,
   TREE_STRATEGIES,
 } from './index.js';
-import { malformedRects, prng, runScenario } from './invariants.js';
+import { malformedRects, outOfBounds, prng, runScenario } from './invariants.js';
 
 describe('windease/nuts', () => {
   it('carries every corpus', () => {
@@ -149,4 +150,21 @@ it('preserves typed scenario affordance metadata', () => {
   const axis = result.affordances[0]?.meta?.axis;
   expectTypeOf<typeof axis>().toEqualTypeOf<'x' | 'y' | undefined>();
   expect(result.affordances[0]?.meta?.axis).toBe('x');
+});
+
+it('keeps the id type of the strategy it runs', () => {
+  const id = asNodeId('pane');
+  const strategy: LayoutStrategy<void, NodeId> = {
+    name: 'typed ids',
+    layout: ({ container }) => ({
+      placements: new Map([[id, { x: 0, y: 0, z: 0, ...container }]]),
+      affordances: [],
+    }),
+  };
+  const container = { w: 1, h: 1 };
+  const { placements } = runScenario(strategy, { items: [], container, options: {} });
+  expectTypeOf(placements.keys().next().value).toEqualTypeOf<NodeId | undefined>();
+  expectTypeOf(malformedRects(placements)).toEqualTypeOf<NodeId[]>();
+  expectTypeOf(outOfBounds(placements, container)).toEqualTypeOf<NodeId[]>();
+  expect([...placements.keys()]).toEqual([id]);
 });
