@@ -73,9 +73,9 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
   }
   const { id, lifecycle, focus } = node;
   const transit = node.membership?.transit;
-  assertMachineOwner(lifecycle, c.machineOwner);
-  if (focus) assertMachineOwner(focus, c.machineOwner);
-  if (transit) assertMachineOwner(transit, c.machineOwner);
+  assertMachineOwner(lifecycle, c.machineOwner, id);
+  if (focus) assertMachineOwner(focus, c.machineOwner, id);
+  if (transit) assertMachineOwner(transit, c.machineOwner, id);
   if (node.membership) {
     const parent = c.nodes.get(node.membership.parentId);
     if (!parent) throw new NodeNotFoundError(node.membership.parentId);
@@ -108,9 +108,13 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
   }
   if (node.container) markPopulating(c, node.id);
   writeSubscription(c, id, () => {
-    const attached = [observeLifecycle(c, id, lifecycle), ownMachine(lifecycle, c.machineOwner)];
-    if (focus) attached.push(observeFocus(c, id, focus), ownMachine(focus, c.machineOwner));
-    if (transit) attached.push(observeTransit(c, id, transit), ownMachine(transit, c.machineOwner));
+    const attached = [
+      observeLifecycle(c, id, lifecycle),
+      ownMachine(lifecycle, c.machineOwner, id),
+    ];
+    if (focus) attached.push(observeFocus(c, id, focus), ownMachine(focus, c.machineOwner, id));
+    if (transit)
+      attached.push(observeTransit(c, id, transit), ownMachine(transit, c.machineOwner, id));
     return () => {
       for (const off of attached) off();
     };

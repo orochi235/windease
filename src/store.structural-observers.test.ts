@@ -56,6 +56,31 @@ describe('Store structural observers', () => {
     expect(other.truth.getNode(node.id)?.focus).toBe(owned.focus);
   });
 
+  it.each(['focus', 'lifecycle'] as const)(
+    'refuses a shared %s machine between different IDs in one store',
+    (capability) => {
+      const store = new Store();
+      const original = panel(store, 'original');
+      const other = createNode({ id: id('other'), focus: true });
+      const shared = { ...other, [capability]: original[capability] };
+      const registered = vi.fn();
+      store.events.on('node.registered', registered);
+
+      expect(() => store.registerNode(shared)).toThrow(
+        expect.objectContaining({ code: 'machine-already-owned' }),
+      );
+      expect(store.truth.getNode(other.id)).toBeUndefined();
+      expect(registered).not.toHaveBeenCalled();
+      store.focusNode(original.id);
+      expect(store.truth.focusedId).toBe(original.id);
+
+      store.unregisterNode(original.id);
+      const replacement = { ...createNode({ id: original.id }), focus: original.focus! };
+      store.registerNode(replacement);
+      expect(store.truth.getNode(original.id)?.focus).toBe(original.focus);
+    },
+  );
+
   it.each(['hide', 'moveNode', 'moveNodes'] as const)(
     'keeps the next tab selected when %s removes the implicitly active tab',
     (method) => {
