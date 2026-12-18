@@ -1040,6 +1040,27 @@ it.each(['collapse', 'filter'])(
 
 const BOX = { x: 0, y: 0, z: 0, w: 100, h: 100 };
 
+it.each([true, false])(
+  'announces a move and a reorder after it once, in one transaction: %s',
+  async (together) => {
+    const store = row('source', ['editor']);
+    row('target', ['notes', 'logs'], store);
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(id('target'), { title: 'Target' });
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.focusNode(id('editor'));
+    const change = () => {
+      store.moveNode(id('editor'), id('target'), 0);
+      store.reorderInParent(id('editor'), 2);
+    };
+    if (together) store.transact(change);
+    else change();
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual(['Editor moved to Target, position 3 of 3']);
+  },
+);
+
 it('announces the other reorders of a transaction after a geometry read throws', () => {
   const store = row('outer', ['strip', 'side']);
   store.ensureContainer(id('strip'), 'strip', {});

@@ -247,6 +247,8 @@ export function bindAnnouncer(
     if (id === undefined || !isFocusInside(store, id, focusBeforeReorder(event))) return;
     const previous = previousOrderOfReorder(event);
     if (previous ? announcedOrders.has(previous) : event.id !== id) return;
+    // The announcement waiting on its move gives the position it settles at.
+    if (moved.has(id)) return;
 
     const projected = visibleOrder(store, parent).ids;
     const before = previous

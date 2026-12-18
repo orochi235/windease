@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Moving the focused pane and then reordering it is announced once, with the parent
+  and final position, instead of twice.
 - When a geometry source throws during one reorder of a transaction,
   `bindAnnouncer` still announces the transaction's other reorders.
 - Closing a pane whose `autoUnsplit` split dissolves moves focus to the pane that
