@@ -90,9 +90,11 @@ fixed the first (merged into 3.0.0). These two remain:
 
 - **Drops are projected in several places.** Previews, accept checks, focus
   succession, and the commit each work out separately what a drop will do, so they
-  disagree. This accounts for about 18% of library defects, by keyword. One
-  Designed; steps 1 and 2 of 7 built (2026-12-17): [drop projection](docs/superpowers/specs/2026-12-16-drop-projection-design.md)
+  disagree. This accounts for about 18% of library defects, by keyword.
+  [Drop projection](docs/superpowers/specs/2026-12-16-drop-projection-design.md)
   runs the commit as a trial on the transaction journal and reads every answer from it.
+  Steps 1 to 4 of 7 are built (2026-12-17). Steps 5 to 7 have no plan yet, and
+  3.0.0 is held until they land. core.split-snapshot D109 is paused until step 5.
 - **Nothing gives one answer to whether a pane is showing.** About 9% of defects.
 
 The measure to re-read once the areas have delved the merged code: reentrancy
@@ -301,6 +303,17 @@ differs — which children, which config, which state, and how a point moves.
 
 ## Loose ends
 
+- **Six large files are approved for splitting** (Mike, 2026-12-15), each once its
+  scour area shows nothing open or in flight in `skulkr scour fix ls`. Lines
+  as of 2026-12-18: `src/layout/warp.ts` 1,863 (`layout.warp`), `src/split.ts`
+  1,186 (`core.split-snapshot`), `src/react/useContainerLayout.ts` 1,007
+  (`react.workspace-focus`), `src/react/Container.tsx` 898 (`react.container`),
+  `src/tear.ts` 789 (`core.tear-testkit`), `src/layout/page.ts` 761
+  (`layout.pack-page`). warp becomes `src/layout/warp/`: `options.ts`,
+  `map-result.ts`, `tilt.ts`, `swell.ts`, `bow.ts`, `invert.ts`, and
+  `compose.ts`. Moving files can recut scour areas; follow the trap in `CLAUDE.md`.
+- **`includePotential` in `src/store/focus/focus.ts` looks removable.** It opens a
+  `raise` pair when nothing raises, and was kept so the events stay the same.
 - typedoc runs from a pinned `npx` install carrying TypeScript 6.0.3
   (`docs:api`), because it needs the compiler API that TypeScript 7 dropped.
   Move it back to a devDependency once typedoc supports TS 7. Still capped
