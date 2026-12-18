@@ -1,10 +1,17 @@
 import { type CollapseDrag, resolveCollapse } from '../collapse.js';
+import { machineIdentity } from '../fsm.js';
 import type { Size, StrategyRegistry } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
+import type { StoreView } from '../store/view.js';
 import { arrangementOf } from './arrangement.js';
 import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
-import { focusHost, hasCurrentFocusLayout, shownChildren } from './strategy-visibility.js';
+import {
+  focusHost,
+  focusLayoutInputs,
+  hasCurrentFocusLayout,
+  shownChildren,
+} from './strategy-visibility.js';
 import { isFocusable, rendersSubtree } from './successor.js';
 import type { GeometrySource } from './types.js';
 
@@ -12,6 +19,8 @@ import type { GeometrySource } from './types.js';
 export interface NavigationCheck {
   drag: CollapseDrag | null | undefined;
   strategies?: StrategyRegistry | undefined;
+  /** The tree the panes are judged in. Navigation asks about the published one. */
+  view?: StoreView;
   shown: Map<NodeId, { ids: ReadonlySet<NodeId> | undefined; authoritative: boolean }>;
 }
 
@@ -27,7 +36,8 @@ export function hasNavigableRect(geometry: GeometrySource, id: NodeId): boolean 
   return usableRect(geometry.rectOf(id));
 }
 
-function usableRect<T extends Size>(rect: T | null): rect is T {
+/** Whether a box is large enough to enter. */
+export function usableRect<T extends Size>(rect: T | null): rect is T {
   return rect !== null && rect.w >= MIN_NAVIGABLE_PX && rect.h >= MIN_NAVIGABLE_PX;
 }
 
@@ -54,7 +64,8 @@ function isOpenPane(
   const placed = geometry.isPlaced?.(id);
   if (placed === false) return false;
   const collapsed = geometry.isCollapsed?.(id) ?? rect?.collapsed;
-  const parent = store.published.getParent(id);
+  const { view = store.published } = check;
+  const parent = view.getParent(id);
   if (parent?.hints?.render === 'flow') return collapsed !== true;
   const drag =
     check.drag === undefined && parent ? focusHost(store, parent.id)?.drag() : check.drag;
@@ -63,7 +74,7 @@ function isOpenPane(
     let visible = check.shown.get(parent.id);
     if (!visible) {
       visible = {
-        ids: shownChildren(store.published, parent, {
+        ids: shownChildren(view, parent, {
           navigation: { drag: check.drag },
           strategies: check.strategies,
         }),
@@ -72,13 +83,22 @@ function isOpenPane(
       check.shown.set(parent.id, visible);
     }
     shown = visible.ids;
-    if (visible.authoritative && shown && !shown.has(id)) return false;
+    if (shown && !shown.has(id)) {
+      if (visible.authoritative) return false;
+      // An undrawn row leaves a pane out for its own size or because it is held
+      // collapsed. Only the collapse is for the geometry to settle.
+      if (
+        focusLayoutInputs(store, parent, check.strategies).strategy?.arranges === 'row' &&
+        resolveCollapse(view, { id, ...(drag ? { drag } : {}) }) === null
+      )
+        return false;
+    }
   }
   if (collapsed === false) return true;
 
-  const held = resolveCollapse(store.published, { id, ...(drag ? { drag } : {}) });
+  const held = resolveCollapse(view, { id, ...(drag ? { drag } : {}) });
   if (held && drag && held.extent >= MIN_NAVIGABLE_PX) {
-    const resting = resolveCollapse(store.published, { id });
+    const resting = resolveCollapse(view, { id });
     if (resting !== null && held.extent > resting.extent) return true;
   }
   if (collapsed === true) return false;
@@ -87,8 +107,9 @@ function isOpenPane(
   if (shown) return shown.has(id);
   if (held === null || !parent) return true;
   // A row draws a collapsed pane at its held extent, which is too small to enter.
-  const node = store.published.getNode(id);
-  const arrangement = arrangementOf(store.published, parent);
+  const node = view.getNode(id);
+  const { strategy } = focusLayoutInputs(store, parent, check.strategies);
+  const arrangement = arrangementOf(view, parent, parent.container?.config, strategy);
   return !(node && arrangement?.arranges === 'row' && arrangement.includes(node));
 }
 
@@ -111,7 +132,15 @@ export function isNavigationFocusable(store: Store, id: NodeId): boolean {
   const live = store.truth.getAncestors(id);
   return (
     published.length === live.length &&
-    published.every((node, index) => node.id === live[index]?.id && rendersSubtree(node))
+    published.every((node, index) => {
+      const now = live[index];
+      // A replacement can reuse the ID its published predecessor was drawn under.
+      return (
+        now !== undefined &&
+        machineIdentity(node.lifecycle) === machineIdentity(now.lifecycle) &&
+        rendersSubtree(node)
+      );
+    })
   );
 }
 

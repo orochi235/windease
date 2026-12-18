@@ -1551,3 +1551,120 @@ it('keeps a headless strategy’s persisted state when deciding succession', () 
   expect(store.getContainerState(root)).toBe('before');
   expect(store.truth.focusedId).toBe(id('kept'));
 });
+
+it('follows a stored selection through the rename that lifts a split’s last pane', () => {
+  const s = row(['notes']);
+  const root = id('z');
+  const group = id('split');
+  const [editor, survivor] = [id('editor'), id('survivor')];
+  const strategy: LayoutStrategy<{ shown: string }> = {
+    name: 'picker',
+    initialState: () => ({ shown: 'notes' }),
+    shownChildren: ({ state }) => [state.shown],
+    depart: (id, state) => (state.shown === id ? { shown: 'notes' } : state),
+    renameChild: ({ from, to, state }) => (state.shown === from ? { state: { shown: to } } : {}),
+    layout: ({ items, state }) => ({
+      placements: new Map(
+        items
+          .filter((item) => item.id === state.shown)
+          .map((item) => [item.id, { x: 0, y: 0, z: 0, w: 100, h: 100 }]),
+      ),
+      affordances: [],
+    }),
+  };
+  s.setStrategy(root, strategy.name);
+  s.registerNode(
+    createNode({
+      id: group,
+      parentId: root,
+      container: { strategyId: 'strip', autoUnsplit: true, config: {} },
+    }),
+  );
+  for (const pane of [editor, survivor]) {
+    s.registerNode(createNode({ id: pane, parentId: group, focus: true }));
+    s.showNode(pane);
+  }
+  s.showNode(group);
+  const host = new ContainerHost(s, root, new Map([[strategy.name, strategy as never]]));
+  host.setViewport({ w: 100, h: 100 });
+  s.setContainerState(root, { shown: group });
+  s.focusNode(editor);
+
+  expect(chooseSuccessor(s.truth, editor, true)).toBe(survivor);
+  s.unregisterNode(editor);
+
+  expect([...host.layout().placements.keys()]).toEqual([survivor]);
+  expect(s.truth.focusedId).toBe(survivor);
+  host.destroy();
+});
+
+it.each(['recent', 'prev'] as const)(
+  'focuses the tab drawn after the last tab on a page closes, under fallback %s',
+  (fallback) => {
+    const s = row(['a', 'b', 'c']);
+    const root = id('z');
+    const strategy = pageStrategy(stackStrategy);
+    s.setStrategy(root, 'page');
+    s.patchPlacement(id('c'), { page: 1 });
+    const host = new ContainerHost(s, root, new Map([['page', strategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    s.updateContainerConfig(root, { inner: { fallback, activeId: 'b' } });
+    s.updateContainerConfig(root, { inner: { fallback, activeId: 'a' } });
+    s.setContainerState(root, { page: 1, inner: undefined });
+    s.updateContainerConfig(root, { inner: { fallback, activeId: 'c' } });
+    s.focusNode(id('c'));
+
+    s.unregisterNode(id('c'));
+
+    expect(s.truth.focusedId).toBe(id('b'));
+    expect([...host.layout().placements.keys()]).toEqual([id('b')]);
+    host.destroy();
+  },
+);
+
+it.each([false, true])(
+  'projects the departure the store commits when two hosts share a container, first throwing: %s',
+  (throws) => {
+    const s = row(['editor', 'kept', 'other']);
+    const root = id('z');
+    const sharing = (next: () => string): LayoutStrategy<string> => ({
+      name: 'picker',
+      initialState: () => 'editor',
+      depart: next,
+      shownChildren: ({ state }) => [state],
+      layout: ({ items, state }) => ({
+        placements: new Map(
+          items
+            .filter((item) => item.id === state)
+            .map((item) => [item.id, { x: 0, y: 0, z: 0, w: 100, h: 100 }]),
+        ),
+        affordances: [],
+      }),
+    });
+    const failing = sharing(() => {
+      throw new Error('departure failed');
+    });
+    const strategies = [
+      ...(throws ? [failing] : []),
+      sharing(() => 'other'),
+      sharing(() => 'kept'),
+    ];
+    s.setStrategy(root, 'picker');
+    s.setContainerState(root, 'editor');
+    const hosts = strategies.map((strategy) => {
+      const host = new ContainerHost(s, root, new Map([['picker', strategy as never]]));
+      host.setViewport({ w: 100, h: 100 });
+      return host;
+    });
+    s.focusNode(id('editor'));
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    s.unregisterNode(id('editor'));
+
+    expect(report).toHaveBeenCalledTimes(throws ? 1 : 0);
+    report.mockRestore();
+    expect(s.getContainerState(root)).toBe('other');
+    expect(s.truth.focusedId).toBe(id('other'));
+    for (const host of hosts) host.destroy();
+  },
+);

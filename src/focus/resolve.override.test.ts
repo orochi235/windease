@@ -7,6 +7,7 @@ import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { resolveNavigation } from './resolve.js';
+import { noteHeadlessStrategy } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
 function id(s: string): NodeId {
@@ -258,4 +259,28 @@ describe('resolveNavigation — strategy override', () => {
       id('b'),
     );
   });
+});
+
+it('asks the strategy the caller supplied over one only noted for the container', () => {
+  const noted = vi.fn(() => null);
+  const { store, geometry, strategies } = scene(() => 'b');
+  noteHeadlessStrategy(store, store.truth.getNode(id('z'))!, {
+    ...strategies.get('custom')!,
+    navigate: noted,
+  } as never);
+  expect(resolveNavigation({ store, geometry, strategies, intent: 'right', from: id('a') })).toBe(
+    id('b'),
+  );
+  expect(noted).not.toHaveBeenCalled();
+});
+
+it('does not let a strategy veto a move from a pane its host leaves out', () => {
+  const navigate = vi.fn(() => null);
+  const { store, geometry, strategies } = scene(navigate);
+  const host = new ContainerHost(store, id('z'), strategies as never, {
+    includeChild: (node) => node.id !== 'a',
+  });
+  expect(resolveNavigation({ store, geometry, intent: 'right', from: id('a') })).toBe(id('b'));
+  expect(navigate).not.toHaveBeenCalled();
+  host.destroy();
 });

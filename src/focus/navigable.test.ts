@@ -676,3 +676,39 @@ it('uses a resting navigation layout when geometry explicitly clears the active 
   expect(navigableLeaves(store, { ...geometry, activeDrag: () => null })).toEqual([id('pane')]);
   host.destroy();
 });
+
+it('judges a collapsed pane by the strategy the caller supplied', () => {
+  const store = row(['tray', 'pane'], new Store({ collapsePolicy: collapse({ to: 12 }) }));
+  store.ensureContainer(id('tray'), 'strip', {});
+  store.setStrategy(id('z'), 'mine');
+  const { shownChildren: _, ...rest } = stripStrategy;
+  const strategies = new Map([['mine', { ...rest, name: 'mine' } as never]]);
+  const geometry = rects({ tray: [0, 0, 12, 100], pane: [12, 0, 100, 100] });
+  const input = { store, geometry, strategies, from: id('pane') };
+  expect(resolveNavigation({ ...input, intent: 'prev' })).toBeNull();
+});
+
+it('does not enter a replacement through the rectangle of the pane it replaced', () => {
+  const clock = new FakeClock();
+  const store = row(['a', 'b'], new Store({ throttle: { notifyMs: 100 }, clock }));
+  store.flushNow();
+  const geometry = rects({ a: [0, 0, 100, 60], b: [105, 0, 100, 60] });
+  const next = () => resolveNavigation({ store, geometry, from: id('a'), intent: 'next' });
+  expect(next()).toBe(id('b'));
+
+  store.unregisterNode(id('b'));
+  store.registerNode(createNode({ focus: true, id: id('b'), parentId: id('z') }));
+  store.showNode(id('b'));
+  expect(next()).toBeNull();
+
+  store.flushNow();
+  expect(next()).toBe(id('b'));
+});
+
+it('omits a strip pane fixed at zero from stale rectangles without a host', () => {
+  const store = row(['a', 'b', 'c']);
+  const geometry = rects({ a: [0, 0, 100, 60], b: [105, 0, 100, 60], c: [210, 0, 100, 60] });
+  expect(navigableLeaves(store, geometry)).toEqual([id('a'), id('b'), id('c')]);
+  store.patchPlacement(id('b'), { size: { w: 0 } });
+  expect(navigableLeaves(store, geometry)).toEqual([id('a'), id('c')]);
+});

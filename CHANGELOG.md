@@ -49,6 +49,35 @@ section below.
   dragged seam cannot move. It used to trade widths under a still seam.
 - A turned strip pane with a zero `preferredSize` on one axis is drawn at its
   measurement there, so the row reserves room for the turned box.
+- A move into a tab or page selected in the same transaction is announced even while
+  the geometry source still reports it unplaced. A move into a dock the source
+  reports unplaced is not, when the dock was last drawn collapsed.
+- A reorder announcement leaves out a pane the geometry source holds collapsed or
+  measures at no size, so its position and total count only panes that can be
+  reached. Under `throttle` it no longer misses a pane filled in the same transaction.
+- Moving the focused pane and then reordering it is announced once, with the parent
+  and final position, instead of twice.
+- When a geometry source throws during one reorder of a transaction,
+  `bindAnnouncer` still announces the transaction's other reorders.
+- Closing a pane whose `autoUnsplit` split dissolves moves focus to the pane that
+  takes the split's place when a custom strategy selects children in its state.
+  Succession now calls the strategy's `renameChild`, as the unsplit does.
+- Without a host, navigation skips a strip pane whose `placement.size` is zero even
+  while the geometry source still reports its earlier rectangle.
+- `resolveNavigation` keeps a collapsed rail out of navigation when its row
+  strategy comes only from the `strategies` passed in.
+- Under `throttle`, navigation no longer enters a pane registered under a removed
+  pane's id by way of the old pane's rectangle.
+- `setActiveChild` turns a pager drawn with `runStrategyForContainer` to the tab's
+  page when the caller keeps the page state, including back to the first page.
+- A copy of `desktopStrategy()` with another `name` raises a window by its rank, as
+  the original does, instead of reordering the container's children.
+- `resolveNavigation` uses the `strategies` it is given over the strategy a drag
+  engine noted for a container that has not been drawn.
+- A strategy's `navigate` is asked only about a pane in its own layout. It could
+  block an arrow key pressed in a pane the host's `includeChild` leaves out.
+- `floatingStrategy` passes the pointer to its inner strategy's `shownChildren`,
+  so keyboard navigation reaches a pane shown for where the pointer is.
 - A float or wrap in a container drawn with `runStrategyForContainer` uses the
   viewport and strategy it was drawn with: a stacked window keeps its place, and
   the windows inside lose their desktop coordinates. Once a host is mounted, its
@@ -564,6 +593,12 @@ section below.
   negative or non-finite size or angle. It used to check only the reserved rect.
 - `runScenario`, `malformedRects` and `outOfBounds` in `windease/nuts` return ids of
   the type the strategy or placements use, such as `NodeId`, instead of `string`.
+- Closing the last tab on an assigned page under `fallback: 'next'`, `'prev'` or
+  `'recent'` chooses among the tabs of the page the pager then shows, so the tab drawn
+  and the pane focused are the same. Before, the stack could draw its first tab instead.
+- When two hosts share a container and register different strategies under one id,
+  closing the focused pane moves focus by the `depart` hook the store commits, the
+  first attached host's, instead of the last attached host's.
 
 ## 3.0.0
 

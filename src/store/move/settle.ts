@@ -206,14 +206,13 @@ export function departureSelection(
       : !named
   )
     return undefined;
+  // A pager clamps to the pages left, so the tabs to choose from are those without the departing.
   const children = container.childOrder.flatMap((child) => {
-    const node = view.getNode(child);
+    const node = departing.has(child) ? undefined : view.getNode(child);
     return node && view.stateOf(node.lifecycle) === 'visible' ? [node] : [];
   });
   const members = stack?.members(children);
-  const visible = new Set(
-    children.flatMap(({ id }) => (!departing.has(id) && (!members || members.has(id)) ? [id] : [])),
-  );
+  const visible = new Set(children.flatMap(({ id }) => (!members || members.has(id) ? [id] : [])));
   const active =
     stack &&
     effectiveStackActive(

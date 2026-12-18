@@ -320,7 +320,27 @@ it('preserves implicit desktop positions on a forced raise under an arrange lock
 });
 
 // Custom placed strategies can still use a structural raise with placement holds.
-const reorderableStrategy = { ...desktopStrategy(), name: 'custom-reorderable' };
+// Entries leave out the symbol that marks a desktop, so this one is not recognized as one.
+const reorderableStrategy = {
+  ...Object.fromEntries(Object.entries(desktopStrategy())),
+  name: 'custom-reorderable',
+};
+
+it('ranks a raised window in a renamed copy of the desktop strategy', () => {
+  const store = seeded({}, 'placed', new Store(), 'workspace');
+  store.showNode(Z);
+  const renamed = { ...desktopStrategy(), name: 'workspace' };
+  const host = new ContainerHost(store, Z, new Map([['workspace', renamed as never]]));
+  host.setViewport({ w: 500, h: 400 });
+  store.patchPlacement(id('b'), { rank: 4 });
+
+  store.raise(id('a'));
+
+  expect(order(store)).toEqual(['a', 'b', 'c']);
+  const { placements } = host.layout();
+  expect(placements.get(id('a'))!.z).toBeGreaterThan(placements.get(id('b'))!.z);
+  host.destroy();
+});
 
 it('forces the position write without suspending locks for a placement owner', () => {
   const store = seeded({}, 'placed');

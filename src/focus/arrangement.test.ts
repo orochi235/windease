@@ -9,6 +9,7 @@ import {
   type LayoutStrategy,
   NoSpaceError,
   pageStrategy,
+  runStrategyForContainer,
   Store,
   stackStrategy,
   stripStrategy,
@@ -17,6 +18,7 @@ import {
 } from '../index.js';
 import { SPLIT_SOURCE_WRAPPER } from '../store/wrap.js';
 import { arrangementOf } from './arrangement.js';
+import { shownChildren } from './strategy-visibility.js';
 
 const id = asNodeId;
 const ROOT = id('root');
@@ -174,3 +176,32 @@ it('opens the dragged tab in a source wrapper that is a wrapped stack', () => {
     inner: { activeId: 'a' },
   });
 });
+
+it.each([0, 1])(
+  'brings a tab on page %s into view over the page a headless pager keeps',
+  (page) => {
+    const store = new Store();
+    store.registerNode(
+      createNode({ id: ROOT, kind: 'zone', container: { strategyId: 'pages', config: {} } }),
+    );
+    store.showNode(ROOT);
+    for (const [pane, at] of [
+      ['first', 0],
+      ['second', 1],
+    ] as const) {
+      store.registerNode(
+        createNode({ id: id(pane), parentId: ROOT, focus: true, placement: { page: at } }),
+      );
+      store.showNode(id(pane));
+    }
+    const pager = pageStrategy(stackStrategy);
+    const state = { page: 1, inner: undefined };
+    runStrategyForContainer(store, ROOT, { w: 300, h: 200 }, pager, state);
+
+    const tab = id(page === 0 ? 'first' : 'second');
+    store.setActiveChild(ROOT, tab);
+
+    expect(store.truth.getContainerState(ROOT)).toEqual(page === 0 ? { page: 0 } : undefined);
+    expect([...shownChildren(store.truth, store.truth.getNode(ROOT)!)!]).toEqual([tab]);
+  },
+);

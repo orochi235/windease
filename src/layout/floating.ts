@@ -598,7 +598,7 @@ export function floatingStrategy<TInner>(
 
     initialState,
 
-    shownChildren({ items, container, state, options }) {
+    shownChildren({ items, container, state, options, pointer }) {
       const floating = items.filter((item) => floats(item) && usableSize(sizeOf(item)));
       const floatingIds = floating.map(({ id }) => id);
       const tiled = items.filter((item) => !floats(item));
@@ -608,6 +608,7 @@ export function floatingStrategy<TInner>(
         state: (state ?? initialState(items, options)).inner as TInner,
         options: innerConfig(options, true),
         ...(container ? { container } : {}),
+        ...(pointer ? { pointer } : {}),
       });
       return shown === undefined ? undefined : [...shown, ...floatingIds];
     },

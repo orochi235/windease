@@ -18,6 +18,8 @@ import { coreOf } from '../store/core.js';
 import { effectiveStackActive, stackFallback } from '../store/fallback.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
+import { departStrategies } from '../store/participants.js';
+import { renamedChild } from '../store/replace-slot.js';
 import type { StoreView } from '../store/view.js';
 import { trace } from '../trace.js';
 import { arrangementOf, effectiveStack } from './arrangement.js';
@@ -129,6 +131,20 @@ export function focusDepartureScope(view: StoreView, departing: NodeId): NodeId 
   return scope;
 }
 
+/** A drawn layout names its own strategy. A strategy-only note is a hint, so a lookup outranks it. */
+function unhostedStrategy(
+  id: string,
+  noted: HeadlessLayout | undefined,
+  lookup?: (id: string) => AnyStrategy | undefined,
+): AnyStrategy | undefined {
+  return (
+    (noted?.inputs && noted.strategy) ??
+    lookup?.(id) ??
+    noted?.strategy ??
+    fallbackStrategies.get(id)
+  );
+}
+
 /** Inputs from whichever renderer owns this pane's parent layout. */
 export function focusLayoutInputs(store: Store, parent: Node, supplied?: StrategyRegistry) {
   const host = focusHost(store, parent.id);
@@ -139,7 +155,7 @@ export function focusLayoutInputs(store: Store, parent: Node, supplied?: Strateg
       ? undefined
       : host
         ? host.registry.get(id)
-        : (noted?.strategy ?? supplied?.get(id) ?? fallbackStrategies.get(id));
+        : unhostedStrategy(id, noted, (id) => supplied?.get(id));
   return {
     host,
     noted: noted?.inputs,
@@ -180,13 +196,7 @@ export function layoutStrategyFor(
   const id = node.container?.strategyId;
   if (id === undefined || node.hints?.render === 'flow') return undefined;
   if (registry) return registry.get(id);
-  const noted = notedLayout(store, node);
-  return (
-    (noted?.inputs && noted.strategy) ??
-    unhostedLookup?.(id) ??
-    noted?.strategy ??
-    fallbackStrategies.get(id)
-  );
+  return unhostedStrategy(id, notedLayout(store, node), unhostedLookup);
 }
 
 /** The built-in an id names where no registry says otherwise. */
@@ -301,16 +311,15 @@ export function shownChildren(
       omitted,
       replacement,
     );
+    const ctx = { natural, drag: drag ?? undefined, includeChild, pointer };
     const row = layoutRow(
       view,
       parent.id,
       {
+        ...ctx,
         natural: (id) =>
           (replacement?.survivor.id === id ? sourceNatural?.get(id) : undefined) ??
           natural?.get(id),
-        drag: drag ?? undefined,
-        includeChild,
-        pointer,
       },
       {
         children: projected.flatMap((id) => projectedNodes.get(id) ?? []),
@@ -327,7 +336,23 @@ export function shownChildren(
     }
     let options = strategyOptions(container.config);
     let stack = effectiveStack(view, parent, options);
-    if (replacement) {
+    let stored = container.state;
+    if (replacement && strategy.renameChild) {
+      const { items } = layoutRow(view, parent.id, ctx);
+      const renamed = renamedChild(strategy, {
+        from: replacement.group.id,
+        to: replacement.survivor.id,
+        childOrder: container.childOrder,
+        items,
+        state: stored === undefined ? strategy.initialState?.(items, options) : stored,
+        options,
+      });
+      if (renamed.state !== undefined) stored = renamed.state;
+      if (renamed.options) {
+        options = mergeConfigRecord(options, renamed.options);
+        stack = effectiveStack(view, parent, options);
+      }
+    } else if (replacement) {
       const { group, survivor } = replacement;
       const selection = arrangementOf(view, parent, options);
       if (selection) {
@@ -366,15 +391,17 @@ export function shownChildren(
       }
     }
 
-    const stored = view.getContainerState(parent.id);
     const notedState = noted && Object.is(stored, noted.storedState) ? noted : undefined;
     let state = notedState ? notedState.state : stored;
     const depart = (id: NodeId) => {
-      if (state === undefined || !host || !strategy.depart) return;
-      try {
-        state = strategy.depart(id, state);
-      } catch (error) {
-        trace('workspace', `${strategy.name}.depart threw during focus projection: ${error}`);
+      if (state === undefined) return;
+      for (const answering of departStrategies(store, parent.id)) {
+        try {
+          state = answering.depart?.(id, state);
+          return;
+        } catch (error) {
+          trace('workspace', `${answering.name}.depart threw during focus projection: ${error}`);
+        }
       }
     };
     if (
@@ -388,8 +415,14 @@ export function shownChildren(
     if (replacement) depart(replacement.group.id);
     if (!notedState && state === undefined) state = strategy.initialState?.(items, options);
 
+    // With no viewport, a strip infers from its panes' extents whether the row has
+    // been sized. A collapsed pane's extent is the policy's, so it is no evidence.
+    const judged =
+      !viewport && strategy.arranges === 'row'
+        ? items.map((item) => (item.collapse ? { ...item, collapse: { extent: 0 } } : item))
+        : items;
     const eligible = strategy.shownChildren?.({
-      items,
+      items: judged,
       state,
       options,
       ...(viewport ? { container: viewport } : {}),

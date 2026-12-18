@@ -139,6 +139,39 @@ export interface CapturedRow {
   rename(): { state?: unknown; options?: Record<string, unknown> };
 }
 
+/**
+ * What `strategy` keeps about a container's children once `to` has taken
+ * `from`'s slot. Each part is absent when renaming left it alone, so a caller
+ * writes, or projects, only what changed.
+ */
+export function renamedChild(
+  strategy: AnyStrategy,
+  {
+    childOrder,
+    state: before,
+    ...input
+  }: {
+    from: NodeId;
+    to: NodeId;
+    /** The container's children before the replacement, hidden ones included. */
+    childOrder: readonly NodeId[];
+    items: LayoutItem[];
+    /** Persisted state, or what the strategy seeds without it. */
+    state: unknown;
+    options: Record<string, unknown>;
+  },
+): { state?: unknown; options?: Record<string, unknown> } {
+  const renamed = strategy.renameChild?.({
+    ...input,
+    hasChild: (id) => childOrder.includes(id as NodeId),
+    state: before,
+  });
+  return {
+    ...(renamed?.state !== undefined && renamed.state !== before ? { state: renamed.state } : {}),
+    ...(renamed?.options ? { options: renamed.options } : {}),
+  };
+}
+
 function captureRow(store: Store, parent: Node, from: NodeId, to: NodeId): CapturedRow | undefined {
   const float = floatContext(store, from);
   const strategy = float?.strategy ?? layoutStrategyFor(store, parent);
@@ -175,21 +208,14 @@ function captureRow(store: Store, parent: Node, from: NodeId, to: NodeId): Captu
     state,
     options,
     rename() {
-      const before = state();
-      const renamed = strategy.renameChild?.({
+      return renamedChild(strategy, {
         from,
         to,
-        hasChild: (id) => parent.container?.childOrder.includes(id as NodeId) ?? false,
+        childOrder: parent.container?.childOrder ?? [],
         items,
-        state: before,
+        state: state(),
         options: options(),
       });
-      return {
-        ...(renamed?.state !== undefined && renamed.state !== before
-          ? { state: renamed.state }
-          : {}),
-        ...(renamed?.options ? { options: renamed.options } : {}),
-      };
     },
   };
 }
