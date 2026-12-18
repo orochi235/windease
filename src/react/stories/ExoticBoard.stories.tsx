@@ -717,6 +717,11 @@ function AuraSlot({ nodeId, frame }: { nodeId: NodeId; frame: RefObject<HTMLDivE
   );
   const game = useGame();
   const accepts = unitAccepts(store, nodeId, game);
+  // Every drag swaps the resting row out, so its scroll is kept here.
+  const scrollLeft = useRef(0);
+  const restoreScroll = useCallback((row: HTMLElement | null) => {
+    if (row) row.scrollLeft = scrollLeft.current;
+  }, []);
 
   // Measure the existing tab midpoints along the printed frame's local
   // horizontal axis, even while the host turns or fans in the hand.
@@ -757,6 +762,10 @@ function AuraSlot({ nodeId, frame }: { nodeId: NodeId; frame: RefObject<HTMLDivE
   if (ids.length === 0) return null;
   return (
     <span
+      ref={restoreScroll}
+      onScroll={(event) => {
+        scrollLeft.current = event.currentTarget.scrollLeft;
+      }}
       className="xb-card__auras xb-card__auras--resting"
       style={{ '--xb-aura-intervals': Math.max(1, ids.length - 1) } as CSSProperties}
     >

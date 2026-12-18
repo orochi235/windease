@@ -629,6 +629,39 @@ test.describe('duel board', () => {
     await expect.poll(() => bandUnder(page, hostId)).toBe('your-field');
   });
 
+  test('a drag elsewhere leaves a scrolled aura row where it was', async ({ page }) => {
+    // One aura to attach and another to drag.
+    const auras = page.locator('[data-testid="xb-hand-surface"] [data-kind="aura"]');
+    for (let i = 0; i < 20 && (await auras.count()) < 2; i++) await draw(page, 1);
+    await tapAllLands(page);
+    const attached = await handCardOfKind(page, 'aura');
+    const hostId = await unitOnField(page);
+    await hoverCard(page, attached);
+    const host = centerOf(await settledBox(card(page, hostId)));
+    await page.mouse.down();
+    await page.mouse.move(host.x, host.y, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.getByTestId(`xb-aura-${attached}`)).toBeVisible();
+
+    // Narrow enough that even one tab scrolls.
+    await page.addStyleTag({ content: '.xb-card__auras--resting { right: auto; width: 8px; }' });
+    const row = card(page, hostId).locator('xpath=..').locator('.xb-card__auras--resting');
+    await row.evaluate((el) => {
+      el.scrollLeft = 9;
+    });
+    await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBe(9);
+
+    const other = (await auras.first().getAttribute('data-testid')) ?? '';
+    await hoverCard(page, other.replace('xb-card-', ''));
+    await page.mouse.down();
+    await page.mouse.move(4, 4, { steps: 4 });
+    await expect(row).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(row).toHaveCount(1);
+    expect(await row.evaluate((el) => el.scrollLeft)).toBe(9);
+  });
+
   test('a unit does not swallow a drop meant for the row it stands in', async ({ page }) => {
     // The aura slot is only a target while an aura is in the air; a unit
     // dropped onto an occupied row must still reach the row.
