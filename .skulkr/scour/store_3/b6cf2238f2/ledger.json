@@ -4,9 +4,9 @@
  "files": [
   "src/store/pins.ts",
   "src/store/reads.ts",
+  "src/store/replace-slot.ts",
   "src/store/store.ts",
-  "src/store/transaction.ts",
-  "src/store/trial.bench.ts"
+  "src/store/transaction.ts"
  ],
  "occasions": [
   {
@@ -4837,7 +4837,7 @@
   "lines": 1509
  },
  "lines": 1085,
- "reviewAt": "f170c11b62ba6bfd98ef1b4480dae384d0f6be7a",
+ "reviewAt": "acbcca691567dc1fa13fdc87002359caf3b738b3",
  "fixMoves": [
   {
    "run": 71,
@@ -4907,6 +4907,13 @@
    "after": 29,
    "from": "1f2a44b44132007fe3816d1d19dd2c97f6b875e2",
    "to": "7a672650274c3794c56a3c163f2bfe5131d011e0",
+   "changed": true
+  },
+  {
+   "run": 304,
+   "after": 34,
+   "from": "f170c11b62ba6bfd98ef1b4480dae384d0f6be7a",
+   "to": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
    "changed": true
   }
  ],
@@ -5000,6 +5007,15 @@
    "from": "7a672650274c3794c56a3c163f2bfe5131d011e0",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "changed": true
+  },
+  {
+   "id": "D142",
+   "run": null,
+   "verdict": "fixed",
+   "after": 34,
+   "from": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
+   "to": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+   "changed": false
   }
  ],
  "drifts": [
