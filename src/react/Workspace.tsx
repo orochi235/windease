@@ -11,6 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { elementFrame, holdingAncestors } from '../element-frame.js';
 import {
   arrangeWorkspace,
   dispatchWorkspaceSeam,
@@ -23,16 +24,7 @@ import {
   type WorkspaceSeam,
 } from '../index.js';
 import { isTraceEnabled, trace } from '../trace.js';
-import {
-  borderBoxSize,
-  clientInsets,
-  composedParent,
-  contentRectMapper,
-  elementScale,
-  elementTransform,
-  establishesPositionedBlock,
-  layoutContentPointIn,
-} from '../view-dom.js';
+import { borderBoxSize, composedParent, elementScale } from '../view-dom.js';
 import {
   canCommitWorkspaceBury,
   canCommitWorkspaceReveal,
@@ -166,20 +158,16 @@ function measureZoomFrame(
   if (!containing) return undefined;
   const w = wrapper.clientWidth;
   const h = wrapper.clientHeight;
-  if (containing === wrapper) return { id, x: wrapper.scrollLeft, y: wrapper.scrollTop, w, h };
-  const inset = clientInsets(wrapper);
-  const frame = elementTransform(wrapper);
+  const from = elementFrame(wrapper);
+  const { x: left, y: top } = from.scroll;
+  if (containing === wrapper) return { id, x: left, y: top, w, h };
+  const to = elementFrame(containing);
   const corners = [
-    { x: inset.x, y: inset.y },
-    { x: inset.x + w, y: inset.y },
-    { x: inset.x, y: inset.y + h },
-    { x: inset.x + w, y: inset.y + h },
-  ].map(({ x, y }) =>
-    layoutContentPointIn(
-      { x: frame.x + frame.a * x + frame.c * y, y: frame.y + frame.b * x + frame.d * y },
-      containing,
-    ),
-  );
+    [left, top],
+    [left + w, top],
+    [left, top + h],
+    [left + w, top + h],
+  ].map(([x = 0, y = 0]) => to.toLayout(from.toScreen({ x, y, z: 0, w: 0, h: 0 })));
   const xs = corners.map((point) => point.x);
   const ys = corners.map((point) => point.y);
   const x = Math.min(...xs);
@@ -230,8 +218,7 @@ function measure(
   wrapper: HTMLElement,
   els: ReadonlyMap<NodeId, HTMLElement>,
 ): ReadonlyMap<NodeId, MeasuredRoot> {
-  const { mapElement } = contentRectMapper(wrapper);
-  const workspaceScale = elementScale(wrapper);
+  const { rectOf, scale: workspaceScale, scroll } = elementFrame(wrapper);
   const relativeScale = (pixelsPerCssPixel: number, workspacePixelsPerCssPixel: number): number => {
     const scale = Math.abs(pixelsPerCssPixel / workspacePixelsPerCssPixel);
     // Computed CSS and client boxes have slightly different decimal precision.
@@ -245,7 +232,7 @@ function measure(
   const contentOf = (parent: HTMLElement) => {
     const cached = parents.get(parent);
     if (cached) return cached;
-    const frame = mapElement(parent);
+    const frame = rectOf(parent);
     const style = parent.ownerDocument.defaultView?.getComputedStyle(parent);
     const left = Number.parseFloat(style?.paddingLeft ?? '') || 0;
     const right = Number.parseFloat(style?.paddingRight ?? '') || 0;
@@ -298,13 +285,13 @@ function measure(
     overflow === 'auto' || overflow === 'scroll' || overflow === 'hidden' || overflow === 'overlay';
   const scrollsX =
     scrollable(wrapperStyle?.overflowX || wrapperStyle?.overflow) &&
-    (wrapper.scrollLeft !== 0 || wrapper.scrollWidth > wrapper.clientWidth);
+    (scroll.x !== 0 || wrapper.scrollWidth > wrapper.clientWidth);
   const scrollsY =
     scrollable(wrapperStyle?.overflowY || wrapperStyle?.overflow) &&
-    (wrapper.scrollTop !== 0 || wrapper.scrollHeight > wrapper.clientHeight);
+    (scroll.y !== 0 || wrapper.scrollHeight > wrapper.clientHeight);
   const out = new Map<NodeId, MeasuredRoot>();
   for (const [id, el] of els) {
-    const bounds = mapElement(el);
+    const bounds = rectOf(el);
     // A root out of view has no box; a seam must not be drawn against one.
     if (bounds.w === 0 && bounds.h === 0) continue;
     const rect = clipBox(bounds, budget, !scrollsX, !scrollsY);
@@ -317,28 +304,15 @@ function measure(
     // the workspace still determines the resize budget and starting size.
     let clip = budget;
     const view = el.ownerDocument.defaultView;
-    const position = view?.getComputedStyle(el).position;
-    let containing = position === 'absolute' ? el.offsetParent : null;
-    let seekingFixedBlock = position === 'fixed';
-    for (
-      let parent = composedParent(el);
-      parent && parent !== wrapper;
-      parent = composedParent(parent)
-    ) {
+    for (const { element: parent, holds } of holdingAncestors(el)) {
+      if (parent === wrapper) break;
       if (!view || !(parent instanceof view.HTMLElement)) continue;
-      if (parent === containing) containing = null;
-      if (seekingFixedBlock && view) {
-        const style = view.getComputedStyle(parent);
-        if (establishesPositionedBlock(parent, style)) seekingFixedBlock = false;
-      }
       const bounds = contentOf(parent);
-      // A positioned root can escape overflow below its containing block.
-      const clipsRoot = !containing && !seekingFixedBlock;
       clip = clipBox(
         clip,
         bounds.padding,
-        bounds.paint || (clipsRoot && bounds.clipX),
-        bounds.paint || (clipsRoot && bounds.clipY),
+        bounds.paint || (holds && bounds.clipX),
+        bounds.paint || (holds && bounds.clipY),
       );
     }
     out.set(id, { ...rect, z: 0, scaleX, scaleY, clip });

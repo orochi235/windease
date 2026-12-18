@@ -40,6 +40,8 @@ export interface ElementFrame {
   /** Screen pixels per layout pixel, negative on a reflected axis. Meaningless
    *  for a rotated element; use the conversions. */
   readonly scale: AxisScale;
+  /** Where the border box's own top left corner falls, which a mirrored or turned element moves. */
+  readonly origin: ScreenPoint;
   readonly scroll: ScrollOffset;
   /** How layout axes turn and stretch on screen: (1, 0) goes to (a, b), and (0, 1) to (c, d). */
   readonly matrix: LinearTransform;
@@ -60,8 +62,12 @@ export function scrollOffset(el: Element): ScrollOffset {
 
 /** An element's border box on screen. */
 export function screenBox(el: Element): ScreenRect {
-  const { left: x, top: y, right, bottom } = el.getBoundingClientRect();
-  return onScreen({ x, y, z: 0, w: right - x, h: bottom - y });
+  return boxOf(el.getBoundingClientRect());
+}
+
+function boxOf({ left: x, top: y, right, bottom, width, height }: DOMRect): ScreenRect {
+  // A headless host's element may report only its edges.
+  return onScreen({ x, y, z: 0, w: width ?? right - x, h: height ?? bottom - y });
 }
 
 function clientBox(el: Element, box: ScreenRect, scale: AxisScale): ScreenRect {
@@ -84,13 +90,13 @@ export function elementFrame(el: Element): ElementFrame {
   const svg = svgTransform(el);
   const frame = svg ?? cssBoxTransform(el, outer, matrix);
   const inverse = inverseFrame(frame);
-  const scale = measuredScale(el, svg ? undefined : matrix);
+  const scale = measuredScale(el, svg ? undefined : matrix, outer);
   const inset = svg ? { x: 0, y: 0 } : clientInsets(el);
   const scroll = scrollOffset(el);
   // From the border box's own origin to the origin of its scrolled content.
   const offset = { x: scroll.x - inset.x, y: scroll.y - inset.y };
   const origin = layoutOrigin(outer, scale);
-  const box = screenBox(el);
+  const box = boxOf(outer);
 
   const within = (point: ScreenPoint): LayoutPoint => {
     if (!inverse) return toLocalPoint(point, origin, scale);
@@ -107,6 +113,7 @@ export function elementFrame(el: Element): ElementFrame {
     box,
     client: clientBox(el, box, scale),
     scale,
+    origin: onScreen({ x: frame.x, y: frame.y }),
     scroll,
     matrix: { a: frame.a, b: frame.b, c: frame.c, d: frame.d },
     toLayout,

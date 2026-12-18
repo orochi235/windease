@@ -1,12 +1,13 @@
 import type { CollapseDrag } from '../collapse.js';
 import type { PlacedRect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import type { PagePane } from '../space.js';
 
 /** Where a node sits, in one coordinate space shared by the whole tree. The
  *  resolver never measures — a host supplies this. */
 export interface GeometrySource {
-  /** Use a measured rectangle or a placed rectangle with its collapse flag. */
-  rectOf(id: NodeId): PlacedRect | null;
+  /** A box measured on the page, or a placement where the tree is one container. */
+  rectOf(id: NodeId): PlacedRect | PagePane | null;
   /** Whether the parent placed this node, or undefined when placement is unknown. */
   isPlaced?(id: NodeId): boolean | undefined;
   /** Whether the layout holds this pane collapsed, or undefined if unknown. */

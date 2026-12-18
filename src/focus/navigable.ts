@@ -1,5 +1,5 @@
 import { type CollapseDrag, resolveCollapse } from '../collapse.js';
-import type { PlacedRect, Rect, StrategyRegistry } from '../layout-types.js';
+import type { Size, StrategyRegistry } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID } from '../store/options.js';
@@ -27,7 +27,7 @@ export function hasNavigableRect(geometry: GeometrySource, id: NodeId): boolean 
   return usableRect(geometry.rectOf(id));
 }
 
-function usableRect<T extends Rect>(rect: T | null): rect is T {
+function usableRect<T extends Size>(rect: T | null): rect is T {
   return rect !== null && rect.w >= MIN_NAVIGABLE_PX && rect.h >= MIN_NAVIGABLE_PX;
 }
 
@@ -47,7 +47,7 @@ function isOpenPane(
   store: Store,
   geometry: GeometrySource,
   id: NodeId,
-  rect: PlacedRect | null,
+  rect: ReturnType<GeometrySource['rectOf']>,
   check: NavigationCheck,
   projectionAlreadyChecked = false,
 ): boolean {

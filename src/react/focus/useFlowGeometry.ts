@@ -1,6 +1,8 @@
 import { type RefObject, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { childElementsForContainer } from '../../dnd/insertionIndex.js';
-import { elementScale, type NodeId, type Rect, type View } from '../../index.js';
+import { screenBox } from '../../element-frame.js';
+import { elementScale, type NodeId, type View } from '../../index.js';
+import { type PageRect, toPage, type WindowScroll } from '../../space.js';
 import { composedParent } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
 import { useElementBinding } from '../useContainerLayout.js';
@@ -71,8 +73,8 @@ export function useFlowGeometry(
   const publishes = enabled && !concealed;
   const node = useNode(nodeId);
   const isRoot = node !== undefined && node.membership === undefined;
-  const published = useRef(new Map<string, Rect>());
-  const composedAgainst = useRef<Rect | null>(null);
+  const published = useRef(new Map<string, PageRect>());
+  const composedAgainst = useRef<PageRect | null>(null);
   const viewX = view?.x ?? 0;
   const viewY = view?.y ?? 0;
   const viewScale = view?.scale ?? 1;
@@ -103,7 +105,7 @@ export function useFlowGeometry(
       clear();
       return;
     }
-    const self = el.getBoundingClientRect();
+    const self = screenBox(el);
     const selfOrigin = parentPlacesShell ? registry.rects.get(String(nodeId)) : undefined;
     composedAgainst.current = selfOrigin ?? null;
     const ownScale = elementScale(el);
@@ -113,25 +115,22 @@ export function useFlowGeometry(
     const key = CSS.escape(nodeId);
     const placementBox = closestInComposedTree(el, `[data-placement-box="${key}"]`);
     const wrapper = closestInComposedTree(composedParent(el), `[data-node="${key}"]`);
-    const slot = placementBox?.getBoundingClientRect();
+    const slot = placementBox ? screenBox(placementBox) : undefined;
     const outer =
-      slot && (slot.width > 0 || slot.height > 0) ? slot : wrapper?.getBoundingClientRect();
+      slot && (slot.w > 0 || slot.h > 0) ? slot : wrapper ? screenBox(wrapper) : undefined;
     // The placing parent has already accounted for scrollers around this slot.
-    const originX =
-      isRoot || !selfOrigin ? (window?.scrollX ?? 0) : selfOrigin.x - (outer?.x ?? self.x - shiftX);
-    const originY =
-      isRoot || !selfOrigin ? (window?.scrollY ?? 0) : selfOrigin.y - (outer?.y ?? self.y - shiftY);
-    const current = new Map<string, Rect>();
+    const page: WindowScroll =
+      isRoot || !selfOrigin
+        ? { scrollX: window?.scrollX ?? 0, scrollY: window?.scrollY ?? 0 }
+        : {
+            scrollX: selfOrigin.x - (outer?.x ?? self.x - shiftX),
+            scrollY: selfOrigin.y - (outer?.y ?? self.y - shiftY),
+          };
+    const current = new Map<string, PageRect>();
     for (const { id, element } of flowPaneElements(el)) {
-      const box = element.getBoundingClientRect();
-      if (box.width <= 0 || box.height <= 0 || !isVisibleFocusTarget(element)) continue;
-      const rect = markFlowRect({
-        x: originX + box.x,
-        y: originY + box.y,
-        z: 0,
-        w: box.width,
-        h: box.height,
-      });
+      const box = screenBox(element);
+      if (box.w <= 0 || box.h <= 0 || !isVisibleFocusTarget(element)) continue;
+      const rect = markFlowRect(toPage(box, page));
       current.set(id, rect);
       registry.rects.set(id, rect);
     }

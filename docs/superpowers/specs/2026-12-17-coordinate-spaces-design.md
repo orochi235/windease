@@ -1,6 +1,6 @@
 # A point says which space it is in
 
-**Status: designed** 2026-12-17, for 3.0.0, under Mike's go-ahead for all seven scour optimizations. Not built. It ends
+**Status: steps 1–4 built** 2026-12-17, for 3.0.0, under Mike's go-ahead for all seven scour optimizations. It ends
 the `[scour]` entry in `TODO.md` about coordinate spaces (about 215 defects, 10 open when it was filed).
 
 ## The problem
@@ -105,3 +105,14 @@ answers instead. The canvas-host example in the README uses some of these and mo
 
 Each step leaves the suite passing. The existing Playwright runs under scale, scroll, and rotation are the check that
 nothing moved.
+
+## Decided while building
+
+- `toLocalPoint`, `toLayoutDelta`, and `elementScale` stay exported. A canvas host pans and zooms its own drawing, which
+  no element's transform shows. `toLayoutScroll` is internal.
+- `clippingAncestors` became `holdingAncestors`: it yields every ancestor with `holds`, because a caller also has to see
+  the hidden ones a positioned box escapes.
+- `ElementFrame` also has `within` (a point from the border box's corner), `origin`, and `matrix`.
+- `clientInsets` stays in use for the zoomed scroll frame in `useContainerLayout`, which needs the inset itself.
+- `GeometrySource.rectOf` takes a `PagePane` or a placement, since a headless app with one container can compare
+  placements directly.

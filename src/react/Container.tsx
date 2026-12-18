@@ -16,6 +16,7 @@ import type { AcceptPolicy } from '../dnd/DragEngine/index.js';
 import type { DropIntent } from '../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../dnd/edgeScroll.js';
 import { childElementsForContainer } from '../dnd/insertionIndex.js';
+import { elementFrame } from '../element-frame.js';
 import {
   accessibleName,
   type ChildOrderCommit,
@@ -31,7 +32,7 @@ import {
 export type { DropIntentContext } from './dnd/useDropIntentTarget.js';
 
 import { paintDepthsFor, paintRankOf, placedPaint } from '../paint-rank.js';
-import { contentRectMapper, type ElementInput } from '../view-dom.js';
+import type { ElementInput } from '../view-dom.js';
 import { buryArmed, clickRaiseHandler } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
 import { DragContext } from './dnd/DragProvider.js';
@@ -386,7 +387,7 @@ function FlowSplitPreview({
         setRect(null);
         return;
       }
-      const next = { ...contentRectMapper(box).mapElement(child.element), z: depth };
+      const next = { ...elementFrame(box).rectOf(child.element), z: depth };
       setRect((old) =>
         old &&
         old.x === next.x &&

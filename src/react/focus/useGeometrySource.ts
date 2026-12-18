@@ -1,5 +1,6 @@
 import { createContext, createElement, type ReactNode, useContext, useMemo, useState } from 'react';
-import type { GeometrySource, NodeId, PlacedRect, Rect, Store } from '../../index.js';
+import type { GeometrySource, NodeId, Store } from '../../index.js';
+import type { PagePane } from '../../space.js';
 import { composedParent } from '../../view-dom.js';
 import { Context as StoreContext } from '../Provider.js';
 
@@ -9,7 +10,7 @@ import { Context as StoreContext } from '../Provider.js';
  * would sample this while it was still empty and never look again.
  */
 export interface GeometryRegistry {
-  rects: Map<string, PlacedRect>;
+  rects: Map<string, PagePane>;
   unplaced: Map<NodeId, readonly NodeId[]>;
   owners: Map<NodeId, GeometryOwner>;
   /** Publish accumulated writes. No-op when nothing actually moved. */
@@ -30,10 +31,10 @@ export interface GeometryOwner {
 }
 export const GeometryOwnership = createContext<GeometryOwner | null>(null);
 const measurementElements = new WeakMap<() => void, Element>();
-const measuredFlowRects = new WeakSet<PlacedRect>();
+const measuredFlowRects = new WeakSet<PagePane>();
 
 /** DOM measurements report bounds without deciding whether the pane is collapsed. */
-export function markFlowRect(rect: PlacedRect): PlacedRect {
+export function markFlowRect(rect: PagePane): PagePane {
   measuredFlowRects.add(rect);
   return rect;
 }
@@ -59,7 +60,7 @@ function measurementDepth(measure: () => void): number {
 }
 
 function createRegistry(): GeometryRegistry {
-  const rects = new Map<string, PlacedRect>();
+  const rects = new Map<string, PagePane>();
   const unplaced = new Map<NodeId, readonly NodeId[]>();
   const subscribers = new Set<() => void>();
   const flowMeasurements = new Set<() => void>();
@@ -156,7 +157,7 @@ export function useGeometrySource(): GeometrySource {
   const store = useContext(StoreContext);
   return useMemo(
     () => ({
-      rectOf(id: NodeId): Rect | null {
+      rectOf(id: NodeId): PagePane | null {
         return registry?.rects.get(String(id)) ?? null;
       },
       isPlaced(id: NodeId): boolean | undefined {

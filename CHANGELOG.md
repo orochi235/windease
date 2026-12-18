@@ -13,6 +13,11 @@ section below.
   `frozenBands` take it in place of a scroll and a viewport, and
   `toLayoutScroll` is gone. See the README's
   [a point says which space it is in](README.md#300--a-point-says-which-space-it-is-in).
+- **Breaking:** `ScreenPoint` and `LayoutPoint` replace `Point` and
+  `WarpPoint`, and TypeScript refuses one where the other belongs.
+  `elementFrame(el)` converts between them.
+- Seams, reveal handles, and edge scrolling follow the pointer inside a
+  rotated container.
 - `shownRect(layout, id)` is where a child shows now, its sticky inset applied;
   `restingPoint` takes a point over it back to its placement; and `drawnSize`
   is the size a turned child is drawn at.

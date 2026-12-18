@@ -1,5 +1,5 @@
 import { projectContainerChildren } from '../layout-node-adapter.js';
-import type { LayoutStrategy, Rect } from '../layout-types.js';
+import type { LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
@@ -25,7 +25,10 @@ export interface ResolveInput {
   strategies?: ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
 }
 
-const center = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+const center = (r: NonNullable<ReturnType<GeometrySource['rectOf']>>) => ({
+  x: r.x + r.w / 2,
+  y: r.y + r.h / 2,
+});
 
 /** A pixel of cross-axis drift adds half the cost of a pixel of forward travel. */
 const CROSS_AXIS_PENALTY = 0.5;

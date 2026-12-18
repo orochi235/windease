@@ -13,12 +13,8 @@ import {
 import { createPortal } from 'react-dom';
 import { DragController, type DragState } from '../../dnd/DragController.js';
 import type { TouchHoldOptions } from '../../dnd/touchHold.js';
-import {
-  composedContains,
-  composedParent,
-  elementTransform,
-  establishesPositionedBlock,
-} from '../../view-dom.js';
+import { elementFrame, holdingAncestors } from '../../element-frame.js';
+import { composedContains, composedParent } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
@@ -202,17 +198,14 @@ function alignFallback(host: HTMLElement, view: Window): void {
   host.style.transform = '';
   host.style.width = '0';
   host.style.height = '0';
-  let transformed = false;
-  for (let node = composedParent(host); node; node = composedParent(node)) {
-    if (!establishesPositionedBlock(node, view.getComputedStyle(node))) continue;
-    transformed = true;
-    break;
-  }
-  if (!transformed) return;
+  // The host is fixed, so the first ancestor that holds it is its containing block.
+  if (![...holdingAncestors(host)].some(({ holds }) => holds)) return;
   host.style.width = `${view.innerWidth}px`;
   host.style.height = `${view.innerHeight}px`;
   host.style.transformOrigin = '0 0';
-  const { a, b, c, d, x, y } = elementTransform(host);
+  const { matrix, origin } = elementFrame(host);
+  const { a, b, c, d } = matrix;
+  const { x, y } = origin;
   const determinant = a * d - b * c;
   if (!determinant || !Number.isFinite(determinant)) return;
   const inverse = [d, -b, -c, a, c * y - d * x, b * x - a * y].map((v) => v / determinant);

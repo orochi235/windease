@@ -121,7 +121,11 @@ export function borderBoxSize(box: Element): { w: number; h: number } {
 }
 
 /** Measure each axis against its untransformed layout box. */
-export function measuredScale(el: Element, matrix?: LinearTransform): AxisScale {
+export function measuredScale(
+  el: Element,
+  matrix?: LinearTransform,
+  rect?: DOMRectReadOnly,
+): AxisScale {
   const view = el.ownerDocument?.defaultView;
   let target = el;
   while (view && !(target instanceof view.HTMLElement)) {
@@ -143,7 +147,7 @@ export function measuredScale(el: Element, matrix?: LinearTransform): AxisScale 
     // A collapsed box still inherits any available transform gain.
     return aligned ? { x: transform.a || 1, y: transform.d || 1 } : { x: 1, y: 1 };
   }
-  const r = box.getBoundingClientRect();
+  const r = rect && box === el ? rect : box.getBoundingClientRect();
   const scale = (layout: number, screen: number, gain: number) =>
     layout > 0 && screen > 0
       ? ((aligned && gain < 0 ? -1 : 1) * screen) / layout
@@ -313,7 +317,7 @@ export function cssBoxTransform(
           x: size.w > 0 && rect.width > 0 ? rect.width / size.w : matrix.a,
           y: size.h > 0 && rect.height > 0 ? rect.height / size.h : matrix.d,
         }
-      : measuredScale(el, matrix);
+      : measuredScale(el, matrix, rect);
     return {
       a: matrix.a === 0 ? 0 : scale.x,
       b: 0,

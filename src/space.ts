@@ -52,6 +52,12 @@ export interface PageRect {
   readonly [space]: 'page';
 }
 
+/** A pane's box in the document, as focus navigation compares panes. */
+export interface PagePane extends PageRect {
+  /** The layout holds this pane collapsed. */
+  readonly collapsed?: true;
+}
+
 /** How far an element's content is scrolled, in the element's own pixels. A
  *  container's pan and zoom is inside the scroller, so this is not yet layout space. */
 export interface ScrollOffset {
@@ -104,10 +110,12 @@ export function screenDistance(a: ClientPoint, b: ClientPoint): number {
   return Math.hypot(dx, dy);
 }
 
-type WindowScroll = Pick<Window, 'scrollX' | 'scrollY'> | null | undefined;
+export type WindowScroll = Pick<Window, 'scrollX' | 'scrollY'>;
 
-/** A screen box in the document, so it stays put while the window scrolls. */
-export function toPage(rect: ScreenRect, window: WindowScroll): PageRect {
+/** A screen box in the document, so it stays put while the window scrolls. A
+ *  box already known in the document can stand in for the window: `scrollX` and
+ *  `scrollY` are whatever separates the two spaces. */
+export function toPage(rect: ScreenRect, window: WindowScroll | null | undefined): PageRect {
   const { x, y, z, w, h } = rect;
   return {
     x: x + (window?.scrollX ?? 0),

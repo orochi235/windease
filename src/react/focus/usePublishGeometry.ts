@@ -6,6 +6,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from 'react';
+import { elementFrame, screenBox } from '../../element-frame.js';
 import {
   IDENTITY_VIEW,
   type NodeId,
@@ -17,13 +18,12 @@ import {
   type View,
   type VisibleRect,
 } from '../../index.js';
+import { onScreen, type PagePane, type PageRect, toPage, type WindowScroll } from '../../space.js';
 import {
   bindingElement,
-  clientInsets,
   composedContains,
   composedParent,
   type ElementInput,
-  elementTransform,
   transformedPlacementBounds,
 } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
@@ -43,8 +43,10 @@ import {
 
 const NO_SUBSCRIPTION = () => () => {};
 const NO_PUBLICATION = () => {};
+/** Stands in for a shell with no element, whose layout is taken as the screen's. */
+const UNMEASURED = { matrix: { a: 1, b: 0, c: 0, d: 1 }, origin: { x: 0, y: 0 } };
 
-function sameRect(a: PlacedRect, b: PlacedRect): boolean {
+function sameRect(a: PagePane, b: PagePane): boolean {
   return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.collapsed === b.collapsed;
 }
 
@@ -111,8 +113,8 @@ function scrolledSlots(
         continue;
       }
       const { x, y, stickyX, stickyY } = placementScroll(el, shell, layoutScroller);
-      const box = stickyX || stickyY ? el.getBoundingClientRect() : undefined;
-      const positioned = box && (box.width > 0 || box.height > 0);
+      const box = stickyX || stickyY ? screenBox(el) : undefined;
+      const positioned = box && (box.w > 0 || box.h > 0);
       if (x !== 0 || y !== 0 || positioned)
         offsets.set(id, {
           x,
@@ -180,7 +182,7 @@ export function usePublishGeometry(
     !isRoot && parentLayout.mode === 'placed' && parentLayout.placements.has(nodeId);
   // Track the objects written by this view so its teardown only removes
   // entries it still supplies.
-  const written = useRef<PlacedRect | null>(null);
+  const written = useRef<PageRect | null>(null);
   const eligible = useRef(false);
   const publish = useRef(NO_PUBLICATION);
 
@@ -262,7 +264,7 @@ export function usePublishGeometry(
   }, [publishes, isRoot, registry]);
   useElementBinding(elementRef, observeGeometry);
 
-  const childrenWritten = useRef(new Map<string, PlacedRect>());
+  const childrenWritten = useRef(new Map<string, PagePane>());
   const unplacedWritten = useRef<readonly NodeId[] | undefined>(undefined);
   useLayoutEffect(() => {
     if (!publishes || !registry) return;
@@ -309,7 +311,8 @@ export function usePublishGeometry(
       const el = elementRef.current;
       const win = el?.ownerDocument.defaultView;
       const view = layout.view ?? IDENTITY_VIEW;
-      const measured = el?.getBoundingClientRect();
+      const frame = el ? elementFrame(el) : undefined;
+      const measured = frame?.box;
       let changed = false;
       const previousOwner = registry.owners.get(nodeId);
       const rendered = el && !isConcealed(el);
@@ -325,13 +328,7 @@ export function usePublishGeometry(
       eligible.current = !!mayPublish;
       const owns = owner.owns();
       if (isRoot && measured && owns) {
-        const next = {
-          x: measured.x + (win?.scrollX ?? 0),
-          y: measured.y + (win?.scrollY ?? 0),
-          z: 0,
-          w: measured.width,
-          h: measured.height,
-        };
+        const next = toPage(measured, win);
         const key = String(nodeId);
         const previous = written.current;
         const live = registry.rects.get(key);
@@ -373,10 +370,8 @@ export function usePublishGeometry(
       }
       unplacedWritten.current = unplaced;
       const selfRect = getOrigin();
-      const project = el ? elementTransform(el, measured) : { a: 1, b: 0, c: 0, d: 1, x: 0, y: 0 };
       const scroller = bindingElement(scrollRef);
       const measuredScroll = el && scroller && scroller !== el && composedContains(scroller, el);
-      const { x: left, y: top } = el ? clientInsets(el) : { x: 0, y: 0 };
       const slot =
         placedByParent && el
           ? closestInComposedTree(
@@ -384,22 +379,34 @@ export function usePublishGeometry(
               `[data-placement-box="${CSS.escape(nodeId)}"], [data-node="${CSS.escape(nodeId)}"]`,
             )
           : undefined;
-      const placedBox = slot?.getBoundingClientRect();
+      const placedBox = slot ? screenBox(slot) : undefined;
       // A measured origin already contains the view and any scroll above the
       // shell. An origin provided by a placing parent can be ahead of a CSS
       // transition; keep its slot position and add the shell's actual inset.
-      let originX = (selfRect?.x ?? 0) + (placedByParent ? (view.x * project.a) / view.scale : 0);
-      let originY = (selfRect?.y ?? 0) + (placedByParent ? (view.y * project.d) / view.scale : 0);
-      if (measured && (measured.width > 0 || measured.height > 0)) {
-        const followSlot = selfRect && placedBox && (placedBox.width > 0 || placedBox.height > 0);
-        originX = project.x + (followSlot ? selfRect.x - placedBox.x : (win?.scrollX ?? 0));
-        originY = project.y + (followSlot ? selfRect.y - placedBox.y : (win?.scrollY ?? 0));
+      const { matrix, origin } = frame ?? UNMEASURED;
+      let page: WindowScroll;
+      if (measured && (measured.w > 0 || measured.h > 0)) {
+        const followSlot = selfRect && placedBox && (placedBox.w > 0 || placedBox.h > 0);
+        page = followSlot
+          ? { scrollX: selfRect.x - placedBox.x, scrollY: selfRect.y - placedBox.y }
+          : { scrollX: win?.scrollX ?? 0, scrollY: win?.scrollY ?? 0 };
+      } else {
+        const pan = placedByParent
+          ? { x: (view.x * matrix.a) / view.scale, y: (view.y * matrix.d) / view.scale }
+          : { x: 0, y: 0 };
+        page = {
+          scrollX: (selfRect?.x ?? 0) + pan.x - origin.x,
+          scrollY: (selfRect?.y ?? 0) + pan.y - origin.y,
+        };
       }
       const { visible } = layout;
-      // The scroller sits outside the view, so its offset still has the pan in it.
-      const localX = left - (measuredScroll ? 0 : visible.x + view.x / view.scale);
-      const localY = top - (measuredScroll ? 0 : visible.y + view.y / view.scale);
-      const owned = new Map<string, PlacedRect>();
+      // The frame takes off the element's own scroll. The layout's can be another
+      // element's, or a host's that has none. That scroller sits outside the view,
+      // so its offset still has the pan in it.
+      const scrolled = frame?.scroll ?? { x: 0, y: 0 };
+      const shiftX = scrolled.x - (measuredScroll ? 0 : visible.x + view.x / view.scale);
+      const shiftY = scrolled.y - (measuredScroll ? 0 : visible.y + view.y / view.scale);
+      const owned = new Map<string, PagePane>();
       const shadowRoots = new Set<Node>();
       if (owns && (!placedByParent || selfRect)) {
         const offsets =
@@ -412,20 +419,21 @@ export function usePublishGeometry(
           );
         for (const [cid, placed] of placedChildren) {
           const r = stuckRect(placed, layout.sticky?.get(cid), visible);
-          const p = transformedPlacementBounds(project, { ...r, x: r.x + localX, y: r.y + localY });
+          const at = { ...r, z: 0, x: r.x + shiftX, y: r.y + shiftY };
+          const shown = frame
+            ? frame.toScreen(at)
+            : onScreen({ ...transformedPlacementBounds(UNMEASURED.matrix, at), z: 0 });
           const key = String(cid);
           const offset = offsets?.get(key);
-          const next: PlacedRect = {
-            ...p,
-            x:
-              originX +
-              (offset?.screenX === undefined ? p.x - (offset?.x ?? 0) : offset.screenX - project.x),
-            y:
-              originY +
-              (offset?.screenY === undefined ? p.y - (offset?.y ?? 0) : offset.screenY - project.y),
-            z: 0,
+          const box = onScreen({
+            ...shown,
+            x: offset?.screenX ?? shown.x - (offset?.x ?? 0),
+            y: offset?.screenY ?? shown.y - (offset?.y ?? 0),
+          });
+          const next: PagePane = {
+            ...toPage(box, page),
+            ...(placed.collapsed ? { collapsed: true } : {}),
           };
-          if (placed.collapsed) next.collapsed = true;
           const previous = childrenWritten.current.get(key);
           const live = registry.rects.get(key);
           if (previous && live === previous && sameRect(previous, next)) {

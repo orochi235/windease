@@ -3,6 +3,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, collapse, createNode, Store, stripStrategy } from '../../index.js';
+import { onScreen, toPage } from '../../space.js';
 import { FakeClock } from '../../test-utils/fake-clock.js';
 import { Container } from '../Container.js';
 import { DragProvider } from '../dnd/DragProvider.js';
@@ -193,8 +194,8 @@ it('switches the tab entry when custom chrome removes the focused wrapper', asyn
   function Publish() {
     const registry = useGeometryRegistry()!;
     useLayoutEffect(() => {
-      registry.rects.set(a, { x: 0, y: 0, w: 100, h: 100, z: 0 });
-      registry.rects.set(b, { x: 100, y: 0, w: 100, h: 100, z: 0 });
+      registry.rects.set(a, toPage(onScreen({ x: 0, y: 0, w: 100, h: 100, z: 0 }), null));
+      registry.rects.set(b, toPage(onScreen({ x: 100, y: 0, w: 100, h: 100, z: 0 }), null));
       registry.commit();
     }, [registry]);
     return null;
@@ -976,7 +977,7 @@ describe('FocusProvider', () => {
       const registry = useGeometryRegistry();
       useLayoutEffect(() => {
         for (const [i, id] of ['a', 'b', 'c'].entries()) {
-          registry?.rects.set(id, { x: i * 50, y: 0, w: 40, h: 40, z: 0 });
+          registry?.rects.set(id, toPage(onScreen({ x: i * 50, y: 0, w: 40, h: 40, z: 0 }), null));
         }
         registry?.commit();
       }, [registry]);
@@ -1126,7 +1127,7 @@ describe('FocusProvider', () => {
       const geometry = useGeometrySource();
       const [publishedX, setPublishedX] = useState<number | undefined>();
       useLayoutEffect(() => {
-        registry.rects.set(id, { x, y: 0, z: 0, w: 80, h: 30 });
+        registry.rects.set(id, toPage(onScreen({ x, y: 0, z: 0, w: 80, h: 30 }), null));
         registry.commit();
         return () => {
           registry.rects.delete(id);
@@ -1240,8 +1241,8 @@ it('accounts for scrolling around a slotted absolute containing block', () => {
   scroller.appendChild(document.createElement('slot'));
   const containing = host.appendChild(document.createElement('div'));
   const pane = containing.appendChild(document.createElement('div'));
+  containing.style.position = 'relative';
   pane.style.position = 'absolute';
-  Object.defineProperty(pane, 'offsetParent', { value: containing });
   scroller.scrollLeft = 37;
   document.body.append(shell);
   try {
@@ -1257,7 +1258,6 @@ it('excludes scroll above a viewport-fixed placement frame', () => {
   const pane = fixed.appendChild(document.createElement('div'));
   fixed.style.position = 'fixed';
   pane.style.position = 'absolute';
-  Object.defineProperty(pane, 'offsetParent', { value: fixed });
   shell.scrollLeft = 35;
   fixed.scrollTop = 12;
   try {

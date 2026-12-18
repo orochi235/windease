@@ -10,6 +10,7 @@ import {
   Store,
   stripStrategy,
 } from '../../index.js';
+import { onScreen, toPage } from '../../space.js';
 import { Container } from '../Container.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
@@ -202,7 +203,7 @@ describe('useGeometrySource', () => {
     slot.getBoundingClientRect = () => new DOMRect(0, 80, 80, 70);
     slot.firstElementChild!.getBoundingClientRect = () => new DOMRect(0, 92, 80, 58);
     view.getByTestId('child').getBoundingClientRect = () => new DOMRect(0, 99, 80, 20);
-    fixture.registry.rects.set(flow, { x: 0, y: 100, z: 0, w: 80, h: 70 });
+    fixture.registry.rects.set(flow, toPage(onScreen({ x: 0, y: 100, z: 0, w: 80, h: 70 }), null));
     fixture.registry.refreshFlowGeometry();
     expect(fixture.registry.rects.get(child)?.y).toBe(119);
   });

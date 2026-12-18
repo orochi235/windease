@@ -2919,6 +2919,13 @@ viewport's size.
 
 A strategy changes nothing: what it returns is in layout pixels, as before.
 
+Screen positions have their own types, so passing one where layout pixels belong no longer compiles.
+`Point` and `WarpPoint` are gone: a drag's `cursor`, and the point a `dropIntent` or
+`getInsertionIndex` is handed, is a `ScreenPoint`, and a strategy or warp pass is handed a
+`LayoutPoint`. `DragEngine` and `DropTarget.bounds` still take plain `{ x, y }` literals; a variable
+annotated `Rect` there becomes `ScreenRectInput`. `elementFrame(el)` measures an element and
+converts between the two.
+
 ### 3.0.0 — one pointer session
 
 `watchRelease` and `cancelOnEscape` are gone. A seam that bound them by hand
