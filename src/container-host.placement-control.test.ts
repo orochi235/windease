@@ -64,6 +64,40 @@ describe('controlled placement', () => {
     expect(s.getPlacement(P1)).toEqual({});
   });
 
+  it('rolls back both uncontrolled writes and a placement owner’s writes on error', () => {
+    const store = build({ resizeMode: 'neighbor' });
+    const h = host(store);
+    h.registerPlacementControl(P2, (placement) => {
+      store.patchPlacement(P2, placement);
+      throw new Error('declined the resize');
+    });
+    expect(() => drag(h, 10)).toThrow('declined the resize');
+    expect(store.getPlacement(P1)).toEqual({});
+    expect(store.getPlacement(P2)).toEqual({});
+    h.destroy();
+  });
+
+  it('keeps a replacement pane’s placement owner and measurement', () => {
+    const store = build();
+    const h = host(store);
+    h.registerPlacementControl(P1, vi.fn());
+    h.setNaturalSize(P1, { w: 30, h: 30 });
+    const replacement = vi.fn();
+    store.events.on('node.unregistered', ({ id }) => {
+      if (id !== P1) return;
+      store.registerNode(createNode({ id, parentId: Z }));
+      store.showNode(id);
+      h.registerPlacementControl(id, replacement);
+      h.setNaturalSize(id, { w: 60, h: 60 });
+    });
+    store.unregisterNode(P1);
+    h.writePlacement(P1, { size: { h: 44 } }, 'replacement');
+    expect(h.naturalSize(P1)).toEqual({ w: 60, h: 60 });
+    expect(replacement).toHaveBeenCalledOnce();
+    expect(store.getPlacement(P1)).toEqual({});
+    h.destroy();
+  });
+
   it('preserves JSON metadata keys in controlled placement patches', () => {
     const s = build();
     const h = host(s);
