@@ -296,6 +296,83 @@
    "at": "2026-12-17T23:38:09.803Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.4046235,
+   "minutes": 1.9510666666666665,
+   "at": "2026-12-18T19:18:43.685Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.3659074,
+   "minutes": 1.8582333333333334,
+   "at": "2026-12-18T19:20:35.787Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.3607812,
+   "minutes": 1.4234833333333334,
+   "at": "2026-12-18T19:22:01.919Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.40499850000000004,
+   "minutes": 2.008366666666667,
+   "at": "2026-12-18T19:24:03.128Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.3794562,
+   "minutes": 1.7005666666666666,
+   "at": "2026-12-18T19:25:45.750Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.36559949999999997,
+   "minutes": 1.57755,
+   "at": "2026-12-18T19:27:21.017Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.3306720000000001,
+   "minutes": 1.5547499999999999,
+   "at": "2026-12-18T19:28:54.891Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -3016,7 +3093,8 @@
     23,
     24,
     25,
-    26
+    26,
+    27
    ],
    "sources": {
     "codex": [
@@ -3024,7 +3102,8 @@
      23,
      24,
      25,
-     26
+     26,
+     27
     ]
    }
   },
@@ -3305,6 +3384,227 @@
      26
     ]
    }
+  },
+  {
+   "id": "D134",
+   "claim": "A shadow registration change during a drag can discard an already observed modal opening, so the overlay does not respond to that modal",
+   "where": "src/react/dnd/DragProvider.tsx:372 (useOverlayMount)",
+   "severity": "medium",
+   "scenario": "During a drag with a registered shadow-root drop target, the host opens a document dialog with showModal() and synchronously removes the shadow target registration before mutation delivery. The shadow removal disconnects the shared observer and discards the queued document open record. The dialog stays above the ghost because the popover path does not raise on shadow removal. The dialog is in the watched document throughout.",
+   "size": "function",
+   "cause": "disconnect discards pending records for retained roots",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    29,
+    31,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     27,
+     29,
+     31,
+     32,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "The fallback overlay can mount the ghost on the wrong side of a fullscreen shadow boundary",
+   "where": "src/react/dnd/DragProvider.tsx:252 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "In the no-popover fallback, start a drag in an outer shadow root with a registered drop target in a nested shadow root. Request fullscreen on the target's enclosing element inside the nested root during the drag. Both roots report a fullscreenElement, with the outer root reporting the retargeted inner shadow host. Because the source's outer root is watched first, the fallback appends the ghost to that host's light DOM. A component with no slot never renders it. The ghost needs to mount under the actual fullscreen element inside the nested root.",
+   "size": "function",
+   "cause": "first fullscreen match can be a retargeted shadow host",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    28,
+    30
+   ],
+   "sources": {
+    "codex": [
+     27,
+     28,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "A later touch that generates no click can let the earlier drag's delayed release click through",
+   "where": "src/react/dnd/pointerDrag.ts:121 (swallowNextClick)",
+   "severity": "low",
+   "scenario": "On a touch browser that reports delayed clicks as MouseEvents without pointerId, finish a drag and tap at its release position with a new touch before the drag click arrives. The second control handles touchend and calls preventDefault to avoid a compatibility click. Its pointerup still adds a laterReleases entry. The drag click is the only click delivered, but it matches that entry and propagates instead of being swallowed.",
+   "size": "design",
+   "cause": "assumes each qualifying pointerup produces a click",
+   "confidence": "likely",
+   "recurs": "D130",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    32
+   ],
+   "sources": {
+    "codex": [
+     27,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "The default drag ghost clips the start of the title near the left viewport edge",
+   "where": "src/react/dnd/defaultDragOverlay.tsx:62 (defaultDragOverlay)",
+   "severity": "low",
+   "scenario": "Drag a pane titled \"Quarterly planning and budget\" to a drop zone along the left edge. The chip is centered on the cursor, so at x=5 nearly half of it falls outside the viewport and the start of its label disappears. The chip should keep its label readable when the cursor reaches a viewport edge. Its maximum width only limits the width of the chip itself.",
+   "size": "function",
+   "cause": "cursor centering without viewport clamping",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "The fallback ghost drifts away from a stationary pointer while the modal it is mounted in animates",
+   "where": "src/react/dnd/DragProvider.tsx:398 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "On the no-popover path used by the fallback test in e2e/custom-strategy.spec.ts, give the translated modal a CSS transform transition and open it during a drag. Hold the pointer still while the modal slides. The inverse transform is sampled when the dialog opens and on later cursor, scroll, or resize updates. The modal's transform changes between those updates, so the ghost slides with the modal until another update realigns it. The ghost should stay at the recorded viewport cursor. This occurs with overflow visible.",
+   "size": "function",
+   "cause": "fallback transform compensation sampled only on discrete updates",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30,
+     32,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "A press can start a drag from slot fallback content that stopped rendering",
+   "where": "src/react/dnd/pointerDrag.ts:69 (currentGripPath)",
+   "severity": "low",
+   "scenario": "Press a span rendered as fallback content of a slot inside a drag grip. Before moving past the threshold, let the component add a light-DOM child assigned to that slot. The pressed span disappears from the rendered tree but remains connected and parented to the slot. The old path therefore passes revalidation and moving starts the drag. A pending press should lose ownership when the slot replaces its pressed content.",
+   "size": "function",
+   "cause": "slot fallback ancestry is accepted after slot assignment hides it",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "When a drop target's shadow root becomes watched during a drag, a modal in it can stay above the drag ghost",
+   "where": "src/react/dnd/DragProvider.tsx:363 (useOverlayMount)",
+   "severity": "medium",
+   "scenario": "During a drag, open a modal inside a shadow root and mount a drop target in that dialog. If the dialog opens before the target registers, the observer misses its open attribute change. Registering the root starts observation but only repositions the fallback, leaving the active popover behind the modal even after the root becomes part of the drag.",
+   "size": "function",
+   "cause": "no top-layer synchronization when joining a watched root",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     31,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "A locked grip inside a closed shadow root can start its enclosing pane's drag",
+   "where": "src/react/dnd/useDragHandle.ts:137 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Put a move-locked panel's enabled DragHandle in a closed shadow root inside an unlocked ancestor panel's whole-pane reorder source. Press the inner grip and move beyond the threshold. The inner handler returns without reserving the native event because movablePane fails. The outer reorder handler sees the shadow host instead of the inner grip marker and starts dragging the ancestor. With the same grip in the light DOM, the outer handler sees the marker and leaves the press alone.",
+   "size": "line",
+   "cause": "native press reserved after source eligibility checks",
+   "confidence": "sure",
+   "recurs": "D88",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "The fallback drag ghost stays below a modal opened over fullscreen content",
+   "where": "src/react/dnd/DragProvider.tsx:255 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "In a browser without showPopover, drag in a fullscreen element and have the app call showModal() on its document-level dialog outside that element. The dialog enters the top layer above fullscreen. The observer sees the opening, but the fullscreen ancestry filter excludes the dialog from every fallback choice, so the ghost stays inside the fullscreen element below the dialog's backdrop.",
+   "size": "function",
+   "cause": "DOM ancestry used in place of top-layer entry order",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "A mouse press on the same grip replaces a pending touch drag",
+   "where": "src/react/dnd/pointerDrag.ts:220 (trackPress)",
+   "severity": "low",
+   "scenario": "On a touchscreen laptop, put a finger on a default DragHandle and press the same handle with the mouse before the finger travels four pixels. The touch press blocks other touches, but blocks the mouse only when a hold timer exists. The mouse handler then calls replaceTrackedPress, which disposes the finger's session. Moving the finger no longer starts the drag even if the mouse never moves.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts",
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "function",
+   "cause": "one press slot shared across pointer types",
+   "confidence": "sure",
+   "recurs": "D106",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3538,7 +3838,7 @@
   "lines": 1096
  },
  "lines": 856,
- "reviewAt": "37f8bd13562a53fef00a7ef78afbc12899bf6497",
+ "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
  "fixMoves": [
   {
    "run": 243,
@@ -3574,6 +3874,13 @@
    "from": "2861e22e48c96c7b5049f9a9795dd92faa813ad8",
    "to": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
    "changed": true
+  },
+  {
+   "run": 301,
+   "after": 26,
+   "from": "37f8bd13562a53fef00a7ef78afbc12899bf6497",
+   "to": "81759959ea485d820dda8dfa6909fe0f7f5834e8",
+   "changed": true
   }
  ],
  "drifts": [
@@ -3599,6 +3906,12 @@
    "after": 19,
    "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "to": "37f8bd13562a53fef00a7ef78afbc12899bf6497",
+   "kept": 1
+  },
+  {
+   "after": 26,
+   "from": "81759959ea485d820dda8dfa6909fe0f7f5834e8",
+   "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
    "kept": 1
   }
  ],
