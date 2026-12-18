@@ -217,7 +217,7 @@ function HiddenPanes({ store, frame }: { store: Store; frame: RefObject<HTMLDivE
     fallback.focus({ preventScroll: true });
     doc.defaultView?.requestAnimationFrame(() => {
       if (doc.activeElement !== fallback) return;
-      if (frame.current) seamBeside(store, frame.current, id)?.focus({ preventScroll: true });
+      if (frame.current) seamBeside(store, frame.current, id)?.focus();
     });
   };
   const hidden = useLifecycles(store)
