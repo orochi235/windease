@@ -8,6 +8,24 @@ section below.
 
 ## Unreleased
 
+- Affordance hooks and placement owners write within a shared rollback
+  boundary. Resize commands check the live participants and pane bounds.
+- Container geometry follows updated shadow slots, viewport bindings, and
+  restored node identities. Split shading uses the target pane’s depth.
+
+- Drag sessions arbitrate competing touch holds, cancel on capture loss, and
+  release on primary-button chords. Fallback overlays stay aligned through
+  modal changes and nested scroll.
+- Content measurement tracks live CSS display and restored node identities.
+  Focus geometry tracks the visible renderer, assigned slots, and painted
+  depth, including when a sticky frame is rotated.
+
+- Drop previews refresh as measurements change, preserve the drawn geometry
+  and channels, and leave the live layout in place when a strategy refuses
+  the drop. Resize and scroll update pointer geometry together.
+- Content sizing follows control state and DOM ancestry. Warped grid row
+  handles follow their visible columns.
+
 - Held resize controls release when a workspace root or strategy is replaced.
   Workspace seams follow CSS clipping, and zoomed workspaces can still shrink
   in flexible layouts.
@@ -100,6 +118,18 @@ section below.
 - Headless drops follow the active tab. Hand-set previews stay within their
   branch and refresh after resize, and tearing uses the surviving residents
   and their measurements.
+- Headless drops honor built-in capacity, the current stack page, and mounted
+  child filters and measurements. Admission keeps using the destination's
+  policy if the drop dissolves its wrapper, and read-only policy options
+  preserve object identity.
+- Insertion previews show the settled seam around pinned panes. A newer
+  pointer sample or moved seam can supersede a release, and edge scrolling
+  stops when a stack hides the target's tab.
+- Drop targets respect contained and explicitly linked scrollports. A drag
+  that ends during a hover update releases its window and shadow listeners.
+- Controlled drop callbacks receive independent proposals with the cell the
+  trial settled on. Hand-set previews honor move locks and hidden split
+  targets, and assign separate IDs to nested wrappers.
 
 - Desktop raises and Depth controls keep cascade positions and child order.
   Raises update the pane's paint rank and emit `node.placementChanged`.

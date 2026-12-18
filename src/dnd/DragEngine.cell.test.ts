@@ -261,3 +261,41 @@ it('gives collapse queries the prospective cell as well as the arriving child’
   );
   engine.cancel();
 });
+
+it('reports the cell settled by landing and isolates each controlled proposal', () => {
+  const store = build();
+  const moved = asNodeId('p');
+  const settledCell = { col: 3, row: 1 };
+  const strategy = {
+    ...anything,
+    land: ({ store, ids }: Parameters<NonNullable<typeof anything.land>>[0]) => {
+      if (ids.includes(moved)) store.patchPlacement(moved, { cell: settledCell });
+    },
+  };
+  const host = new ContainerHost(store, BOARD, new Map([['anything', strategy]]));
+  const e = new DragEngine(store, { getStrategy: () => strategy });
+  const source = vi.fn();
+  e.registerOrderControl(TRAY, source);
+  e.registerOrderControl(BOARD, (order, change) => {
+    expect(change.cell).toEqual(settledCell);
+    order.reverse();
+    change.toOrder?.reverse();
+    if (change.cell) change.cell.col = 42;
+  });
+  e.addDropTarget(BOARD, {
+    bounds: () => SQUARE,
+    getDropIntent: () => ({ kind: 'cell', cell: CELL }),
+  });
+
+  e.tryBegin(moved);
+  e.updateHoverByPoint(50, 50);
+  e.drop();
+
+  expect(source).toHaveBeenCalledExactlyOnceWith(
+    [],
+    expect.objectContaining({ cell: settledCell, toOrder: ['a', 'p'] }),
+  );
+  expect(store.truth.getParent(moved)?.id).toBe(TRAY);
+  expect(store.getPlacement(moved).cell).toBeUndefined();
+  host.destroy();
+});

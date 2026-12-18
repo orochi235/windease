@@ -4,11 +4,14 @@ import {
   asNodeId,
   ContainerHost,
   createNode,
+  deserialize,
   Store,
+  serialize,
   shelfStrategy,
   stripStrategy,
 } from '../index.js';
 import { Container } from './Container.js';
+import { MeasuredContent } from './measure.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -89,6 +92,47 @@ describe('content sizing in the declarative path', () => {
     const store = new Store();
     const { getByTestId } = render(tree(store));
     expect(getByTestId('a').querySelector('.windease-measure')).not.toBeNull();
+  });
+
+  it('reuses the mounted measurement element with the restored pane record', async () => {
+    const heights = { a: 60 };
+    installRO(heights);
+    const store = new Store();
+    const { getByTestId } = render(tree(store));
+    const pane = getByTestId('a');
+    const box = pane.querySelector('.windease-measure');
+    await waitFor(() => expect(pane.parentElement?.style.height).toBe('60px'));
+    const snapshot = serialize(store);
+    heights.a = 90;
+
+    await act(async () => deserialize(store, snapshot));
+
+    expect(getByTestId('a').querySelector('.windease-measure')).toBe(box);
+    await waitFor(() => expect(getByTestId('a').parentElement?.style.height).toBe('90px'));
+  });
+
+  it('lets CSS inherit flow display and clears it on the same placed measurement box', () => {
+    const observe = vi.fn();
+    const view = (inheritLayout: boolean) => (
+      <div style={{ display: 'block' }}>
+        <MeasuredContent
+          id={A}
+          observe={observe}
+          widthByContent={false}
+          inheritLayout={inheritLayout}
+        >
+          Measured
+        </MeasuredContent>
+      </div>
+    );
+    const { container, rerender } = render(view(true));
+    const measured = container.querySelector<HTMLElement>('.windease-measure');
+    expect(measured?.style.display).toBe('inherit');
+    expect(measured?.style.contain).toBe('layout');
+    rerender(view(false));
+    expect(container.querySelector('.windease-measure')).toBe(measured);
+    expect(measured?.style.display).toBe('');
+    expect(measured?.style.contain).toBe('');
   });
 
   it('includes the Panel shell’s border and padding in its natural height', () => {

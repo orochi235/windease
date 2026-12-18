@@ -1,4 +1,6 @@
+import type { CollapseDrag } from '../collapse.js';
 import { withPlacement } from '../layout/placement-of.js';
+import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { unwarpedPlacement } from '../layout/warp.js';
 import { layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type {
@@ -11,7 +13,9 @@ import type {
 } from '../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import { captureContainerStrategy } from '../store/container.js';
-import { readTrialSize } from '../store/trial.js';
+import { coreOf } from '../store/core.js';
+import { afterCommit, mutate } from '../store/transaction.js';
+import { readTrialSize, recordTrialInput } from '../store/trial.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import { visibleRect } from '../view.js';
@@ -265,12 +269,23 @@ export function dispatchAffordance(
   if (!container || !viewport || node.hints?.render === 'flow') return false;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy) return false;
-  const event: LayoutEvent = {
+  let event: LayoutEvent = {
     ...input,
     ...(s.pointer ? { layoutPointer: s.pointer } : {}),
     ...(input.kind === 'drag' ? { layoutViewport: visibleRect(s.scroll, s.view, viewport) } : {}),
   };
-  const isCurrent = captureHostStrategy(s, container, strategy);
+  const isInstalled = captureContainerStrategy(s.store, s.parentId);
+  let config: unknown = container.config;
+  const isCurrent = () => {
+    const live = s.store.truth.getNode(s.parentId);
+    return (
+      !s.destroyed &&
+      isInstalled() &&
+      live?.hints?.render !== 'flow' &&
+      s.registry.get(container.strategyId) === strategy &&
+      Object.is(live?.container?.config, config)
+    );
+  };
   const { pointer, drag, view, scroll } = s;
   const fresh = () =>
     s.viewport === viewport &&
@@ -290,66 +305,97 @@ export function dispatchAffordance(
     layoutInput({ items, hidden }, contextOf(s), { container: viewport, options, state: current }),
   ) as LayoutResult<NodeId, unknown>;
   const aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
-  if (!isCurrent() || (permits && !permits(aff)) || !aff) return false;
+  if (
+    !isCurrent() ||
+    (permits && !permits(aff)) ||
+    !aff ||
+    !isCurrent() ||
+    !fresh() ||
+    s.store.truth.isLocked(s.parentId, 'arrange')
+  )
+    return false;
   if (aff.kind === 'click' && event.kind !== 'click') return false;
   if (/^(drag|resize)-(x|y|xy)$/.test(aff.kind) && event.kind !== 'drag') return false;
   if (affectsResizeLocked(s.store, aff.affects)) {
     trace('layout', `dispatchAffordance ${event.affordanceId}: REJECTED (pane lock.resize)`);
     return false;
   }
-  const proposed = strategy.dispatchAffordance?.({
-    event,
-    affordance: aff,
-    store: s.store,
-    parentId: s.parentId,
-    container: viewport,
-    options,
-    items,
-    ...(hidden.length ? { hidden } : {}),
-    state: current,
-  });
-  // Track a synchronous strategy's own config writes separately from pane
-  // placements. The placement log is also used to restore hidden panes.
-  const currentNode = s.store.truth.getNode(s.parentId);
-  const configChanged =
-    currentNode?.lifecycle === node.lifecycle &&
-    currentNode?.container?.strategyId === container.strategyId &&
-    !Object.is(currentNode.container.config, container.config);
-  const reduce = strategy.reduce?.bind(strategy);
-  let stateChanged = false;
-  const prepareState = () => {
-    if (!reduce || !isCurrent() || s.store.truth.isLocked(s.parentId, 'arrange')) return;
-    const read = () => s.store.truth.getContainerState(s.parentId);
-    const reduceWith = (state: unknown) =>
-      reduce(state, event, { container: viewport, options, items, affordance: aff });
-    const start = read();
-    const base = start === undefined ? current : start;
-    const next = reduceWith(base);
-    if (next === base) return;
-    return () => {
-      if (!isCurrent()) return;
-      const live = read();
-      const before = live === undefined ? current : live;
-      const final = live === start ? next : reduceWith(before);
-      if (final !== before && isCurrent()) {
-        s.store.setContainerState(s.parentId, final, { force: true });
-        stateChanged = true;
-      }
+  const endpoint = (input as EndpointResize)[RESIZE_ENDPOINT];
+  if (endpoint) {
+    const bounds = aff.bounds;
+    if (!bounds) return false;
+    const end = endpoint === 'min' ? bounds.valueMin : bounds.valueMax;
+    const delta = end - bounds.valueNow;
+    if (!Number.isFinite(delta) || delta === 0) return false;
+    event = {
+      ...event,
+      payload: bounds.orientation === 'horizontal' ? { dx: delta, dy: 0 } : { dx: 0, dy: delta },
     };
-  };
-  applyPlacements(
-    s,
-    proposed ?? [],
-    event.affordanceId,
-    (id) => unwarpedPlacement(currentLayout, id),
-    isCurrent,
-    fresh,
-    written,
-    prepareState,
-    held,
-  );
+  }
+  const c = coreOf(s.store);
+  const currentWrites = written && new Set<NodeId>();
+  const currentHolds = held && new Set<NodeId>();
+  let handOff: (() => void) | undefined;
+  const changed = mutate(c, () => {
+    const proposed = strategy.dispatchAffordance?.({
+      event,
+      affordance: aff,
+      store: s.store,
+      parentId: s.parentId,
+      container: viewport,
+      options,
+      items,
+      ...(hidden.length ? { hidden } : {}),
+      state: current,
+    });
+    // Track a synchronous strategy's own config writes separately from pane
+    // placements. The placement log is also used to restore hidden panes.
+    const currentNode = s.store.truth.getNode(s.parentId);
+    if (!isInstalled() || currentNode?.hints?.render === 'flow' || !currentNode?.container)
+      return false;
+    config = currentNode.container.config;
+    const configChanged = !Object.is(config, container.config);
+    const reduce = strategy.reduce?.bind(strategy);
+    let stateChanged = false;
+    const prepareState = () => {
+      if (!reduce || !isCurrent() || s.store.truth.isLocked(s.parentId, 'arrange')) return;
+      const read = () => s.store.truth.getContainerState(s.parentId);
+      const reduceWith = (state: unknown) =>
+        reduce(state, event, { container: viewport, options, items, affordance: aff });
+      const start = read();
+      const base = start === undefined ? current : start;
+      const next = reduceWith(base);
+      if (next === base) return;
+      return () => {
+        if (!isCurrent()) return;
+        const live = read();
+        const before = live === undefined ? current : live;
+        const final = live === start ? next : reduceWith(before);
+        if (final !== before && isCurrent()) {
+          s.store.setContainerState(s.parentId, final, { force: true });
+          stateChanged = true;
+        }
+      };
+    };
+    handOff = applyPlacements(
+      s,
+      proposed ?? [],
+      event.affordanceId,
+      (id) => unwarpedPlacement(currentLayout, id),
+      isCurrent,
+      fresh,
+      currentWrites,
+      prepareState,
+      currentHolds,
+    );
+    return configChanged || stateChanged;
+  });
+  for (const id of currentWrites ?? []) written?.add(id);
+  for (const id of currentHolds ?? []) held?.add(id);
+  if (handOff && c.transaction) afterCommit(c, 'node.placementChanged', handOff);
+  else handOff?.();
   onDispatched?.(aff);
-  return configChanged || stateChanged;
+  return changed;
 }
 
 export function command(s: HostState, cmd: StrategyCommand): void {
@@ -374,6 +420,27 @@ export function command(s: HostState, cmd: StrategyCommand): void {
   s.store.setContainerState(s.parentId, next);
 }
 
+function dragForLanding(s: HostState): CollapseDrag | undefined {
+  const drag = s.drag;
+  if (!s.store.collapsePolicy) return drag ?? undefined;
+  const ids = drag && [...drag.ids];
+  recordTrialInput(s.store, () => {
+    const current = s.drag?.ids;
+    return ids === null
+      ? current === undefined
+      : current?.length === ids.length && ids.every((id, index) => current[index] === id);
+  });
+  if (!drag) return undefined;
+  return {
+    ids: drag.ids,
+    accepts(id) {
+      const accepted = drag.accepts(id);
+      recordTrialInput(s.store, () => s.drag?.accepts(id) === accepted);
+      return accepted;
+    },
+  };
+}
+
 export function land(
   s: HostState,
   ids: NodeId[],
@@ -394,7 +461,7 @@ export function land(
   const { items } = layoutRow(
     s.store.truth,
     s.parentId,
-    { ...contextOf(s), includeChild: includes },
+    { ...contextOf(s), includeChild: includes, drag: dragForLanding(s) },
     { children: residents, readNatural: (read) => readTrialSize(s.store, read) },
   );
   const options = hostOptions(s, strategy, container.config);

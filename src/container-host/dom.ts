@@ -3,7 +3,7 @@ import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
 import { composedParent, pointInElementBox } from '../view-dom.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
-import { type HostState, NO_SCROLL } from './state.js';
+import { type HostState, holdNotices, NO_SCROLL, payNotice } from './state.js';
 import type { NaturalOptions } from './types.js';
 
 interface NaturalTarget {
@@ -35,11 +35,13 @@ function maxContentWidth(el: Element): number | undefined {
   try {
     box.style.setProperty('width', 'max-content', 'important');
     box.style.setProperty('max-width', 'none', 'important');
+    box.style.setProperty('min-width', '0', 'important');
     box.style.setProperty('flex-shrink', '0', 'important');
     box.style.setProperty('flex-grow', '0', 'important');
     box.style.setProperty('flex-basis', 'auto', 'important');
     box.style.setProperty(logical, 'max-content', 'important');
     box.style.setProperty(`max-${logical}`, 'none', 'important');
+    box.style.setProperty(`min-${logical}`, '0', 'important');
     const style = view.getComputedStyle(box);
     const w = Number.parseFloat(style.width);
     // An environment that does no layout (jsdom) answers with the keyword.
@@ -71,6 +73,7 @@ export interface DomBindings {
   scrollTeardown: (() => void) | null;
   pointerTeardown: (() => void) | null;
   readPointer: (() => boolean) | null;
+  readScroll: (() => void) | null;
 }
 
 export function createDomBindings(): DomBindings {
@@ -81,6 +84,7 @@ export function createDomBindings(): DomBindings {
     scrollTeardown: null,
     pointerTeardown: null,
     readPointer: null,
+    readScroll: null,
   };
 }
 
@@ -90,8 +94,11 @@ export function observe(s: HostState, dom: DomBindings, el: Element): () => void
   const ro = new ResizeObserver((entries) => {
     if (dom.observer !== ro) return;
     const r = entries[0]?.contentRect;
-    dom.readPointer?.();
-    if (r && dom.observer === ro) setViewport(s, { w: r.width, h: r.height });
+    holdNotices(s, () => {
+      if (r) setViewport(s, { w: r.width, h: r.height });
+      dom.readPointer?.();
+    });
+    payNotice(s);
   });
   dom.observer = ro;
   ro.observe(el);
@@ -205,7 +212,12 @@ export function observeNatural(
       reportNatural(s, owner);
     };
     const ContentObserver = el.ownerDocument?.defaultView?.MutationObserver;
-    const content = ContentObserver ? new ContentObserver(remeasure) : undefined;
+    const content = ContentObserver
+      ? new ContentObserver(() => {
+          watchAncestry();
+          remeasure();
+        })
+      : undefined;
     owner.measureWidth = () => maxContentWidth(el);
     if (content) {
       let queued = false;
@@ -218,14 +230,46 @@ export function observeNatural(
         });
       });
     }
-    content?.observe(el, { childList: true, characterData: true, attributes: true, subtree: true });
-    for (let ancestor = composedParent(el); ancestor; ancestor = composedParent(ancestor)) {
-      content?.observe(ancestor, { attributes: true, attributeFilter: ['class', 'style'] });
-    }
+    let parents: Node[] = [];
+    const ancestryOf = () => {
+      const next = new Set<Node>();
+      for (let item: Element | null = el; item; item = composedParent(item)) {
+        if (item !== el) next.add(item);
+        if (item.parentNode) next.add(item.parentNode);
+      }
+      return [...next];
+    };
+    const watchAncestry = () => {
+      const next = ancestryOf();
+      if (parents.length === next.length && parents.every((parent, i) => parent === next[i]))
+        return;
+      content?.disconnect();
+      parents = next;
+      watchContent();
+    };
+    const watchContent = () => {
+      content?.observe(el, {
+        childList: true,
+        characterData: true,
+        attributes: true,
+        subtree: true,
+      });
+      for (const ancestor of parents) {
+        content?.observe(ancestor, {
+          childList: true,
+          attributes: true,
+          attributeFilter: ['class', 'style', 'slot'],
+        });
+      }
+    };
+    parents = ancestryOf();
+    watchContent();
     const fonts = el.ownerDocument?.fonts;
     fonts?.addEventListener('loadingdone', remeasure);
     fonts?.addEventListener('loadingerror', remeasure);
     el.addEventListener?.('load', remeasure, true);
+    el.addEventListener?.('input', remeasure, true);
+    el.addEventListener?.('change', remeasure, true);
     owner.disconnectContent = () => {
       if (content) {
         maxContentObservers.delete(content);
@@ -234,6 +278,8 @@ export function observeNatural(
       fonts?.removeEventListener('loadingdone', remeasure);
       fonts?.removeEventListener('loadingerror', remeasure);
       el.removeEventListener?.('load', remeasure, true);
+      el.removeEventListener?.('input', remeasure, true);
+      el.removeEventListener?.('change', remeasure, true);
     };
   }
   observed = true;
@@ -247,21 +293,28 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   const previous = dom.scrollTeardown;
   dom.scrollTeardown = null;
   previous?.();
-  const read = () => {
-    setScroll(s, scrollOffset(el));
-    // A scroll wrapper moves the layout element under a stationary pointer.
-    dom.readPointer?.();
-  };
-  el.addEventListener('scroll', read, { passive: true });
+  const read = () => setScroll(s, scrollOffset(el));
+  const sample = () => sampleScroll(s, dom);
+  dom.readScroll = read;
+  el.addEventListener('scroll', sample, { passive: true });
   const off = () => {
-    el.removeEventListener('scroll', read);
+    el.removeEventListener('scroll', sample);
     if (dom.scrollTeardown !== off) return;
     dom.scrollTeardown = null;
+    dom.readScroll = null;
     setScroll(s, NO_SCROLL);
   };
   dom.scrollTeardown = off;
-  read();
+  sample();
   return off;
+}
+
+function sampleScroll(s: HostState, dom: DomBindings): void {
+  holdNotices(s, () => {
+    dom.readScroll?.();
+    dom.readPointer?.();
+  });
+  payNotice(s);
 }
 
 export function observePointer(s: HostState, dom: DomBindings, el: Element): () => void {
@@ -292,7 +345,7 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   const ancestors = new Set<Element>();
   const scroll = (event: Event) => {
     const target = event.composedPath()[0] ?? event.target;
-    if (target === doc || ancestors.has(target as Element)) read();
+    if (target === doc || ancestors.has(target as Element)) sampleScroll(s, dom);
   };
   // React and other bindings may apply the transform after calling setView.
   const Observer = doc?.defaultView?.MutationObserver ?? globalThis.MutationObserver;
@@ -341,7 +394,8 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   };
   win?.addEventListener('blur', clear);
   // A detached element's own scroll events do not reach its owner document.
-  el.addEventListener('scroll', read, { passive: true });
+  const sample = () => sampleScroll(s, dom);
+  el.addEventListener('scroll', sample, { passive: true });
   el.addEventListener('pointermove', move);
   el.addEventListener('pointerenter', move);
   el.addEventListener('pointerleave', leave);
@@ -349,7 +403,7 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   const off = () => {
     stopWatching();
     win?.removeEventListener('blur', clear);
-    el.removeEventListener('scroll', read);
+    el.removeEventListener('scroll', sample);
     el.removeEventListener('pointermove', move);
     el.removeEventListener('pointerenter', move);
     el.removeEventListener('pointerleave', leave);

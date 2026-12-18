@@ -73,7 +73,7 @@ export function commitControlled(
   toParentId: NodeId,
   reader: TruthView,
   insertIndex?: number,
-  cell?: LayoutCell,
+  cellDrop = false,
 ): boolean {
   const membership = store.truth.getNode(movedId)?.membership;
   if (!membership) return false;
@@ -86,20 +86,25 @@ export function commitControlled(
   const available = current.filter((id) => id !== movedId).length;
   const destinationOrder = [...(reader.getNode(toParentId)?.container?.childOrder ?? [])];
   const sourceOrder = [...(reader.getNode(fromParentId)?.container?.childOrder ?? [])];
-  const clearsCell =
-    membership.placement.cell !== undefined &&
-    reader.getNode(movedId)?.membership?.placement.cell === undefined;
-  const change: ChildOrderChange = {
+  const settledCell = reader.getNode(movedId)?.membership?.placement.cell as LayoutCell | undefined;
+  const cell =
+    cellDrop && typeof settledCell?.col === 'number' && typeof settledCell.row === 'number'
+      ? settledCell
+      : undefined;
+  const clearsCell = membership.placement.cell !== undefined && settledCell === undefined;
+  const proposal = (): ChildOrderChange => ({
     movedId,
     fromParentId,
     toParentId,
     insertIndex: Math.max(0, Math.min(insertIndex ?? available, available)),
     ...(fromParentId !== toParentId ? { toOrder: [...destinationOrder] } : {}),
     ...(cell !== undefined ? { cell: { ...cell } } : clearsCell ? { clearsCell: true } : {}),
-  };
+  });
+  const destinationChange = proposal();
+  const sourceChange = proposal();
   store.transact(() => {
-    toCommit?.(destinationOrder, change);
-    fromCommit?.(sourceOrder, change);
+    toCommit?.(destinationOrder, destinationChange);
+    fromCommit?.(sourceOrder, sourceChange);
   }, 'controlledDrop');
   trace('dnd', `drop: ${movedId} → ${toParentId} (controlled; store not written)`);
   return true;

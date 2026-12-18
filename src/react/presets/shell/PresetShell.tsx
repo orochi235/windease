@@ -160,7 +160,8 @@ export function PresetShell({
   // DOM in an absolute-positioned box so we render at the right place.
   // `hidden`, not "not visible": a node is `mounted` until its first layout
   // effect shows it, and hiding it for that commit would measure it at zero.
-  const lifecycle = useNodeSelector(id, (n) => n.lifecycle.state);
+  const lifecycleMachine = useNodeSelector(id, (n) => n.lifecycle);
+  const lifecycle = lifecycleMachine?.state;
   const wasRegistered = useRef(false);
   useLayoutEffect(() => {
     if (lifecycle !== undefined || store.truth.getNode(id)) wasRegistered.current = true;
@@ -380,6 +381,7 @@ export function PresetShell({
           {measure ? (
             <MeasuredContent
               id={id}
+              lifecycle={lifecycleMachine}
               widthByContent={measure.widthByContent}
               heightByContent={measure.heightByContent}
               observe={observesContent}

@@ -158,7 +158,8 @@ function watchPrimaryMouseUp(
       !event.buttons
     )
       return;
-    if (pen && event.timeStamp - pen.timeStamp < 64 && closeTo(event, pen)) return;
+    if (!event.buttons && pen && event.timeStamp - pen.timeStamp < 64 && closeTo(event, pen))
+      return;
     release(event);
   };
   targetWindow.addEventListener('pointermove', onForeignRelease, true);

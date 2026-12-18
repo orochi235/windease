@@ -60,6 +60,7 @@ export interface HostState {
   drag: CollapseDrag | null;
   collapsed: string;
   cache: ContainerLayout | null;
+  cacheUnderSuspension: boolean;
   cachedChildren: ReadonlySet<NodeId>;
   dirty: boolean;
   /** A store change is being handled, so listeners are told when it settles. */
@@ -98,6 +99,7 @@ export function createHostState(
     drag: null,
     collapsed: '',
     cache: null,
+    cacheUnderSuspension: false,
     cachedChildren: new Set(),
     dirty: false,
     holdingNotices: false,
@@ -112,7 +114,11 @@ export function createHostState(
 // listener already told the layout is stale gains nothing from being told
 // again before it looks.
 export function invalidate(s: HostState): void {
-  if (s.dirty || !s.cache) return;
+  if (!s.cache) return;
+  if (s.dirty) {
+    payNotice(s);
+    return;
+  }
   s.dirty = true;
   if (s.holdingNotices) s.noticeOwed = true;
   else if (!s.destroyed) for (const fn of s.listeners) fn();
@@ -120,16 +126,17 @@ export function invalidate(s: HostState): void {
 
 /** Run `mark`, leaving the notice it may owe to `payNotice`. */
 export function holdNotices(s: HostState, mark: () => void): void {
+  const wasHolding = s.holdingNotices;
   s.holdingNotices = true;
   try {
     mark();
   } finally {
-    s.holdingNotices = false;
+    s.holdingNotices = wasHolding;
   }
 }
 
 export function payNotice(s: HostState): void {
-  if (!s.noticeOwed) return;
+  if (!s.noticeOwed || s.holdingNotices) return;
   s.noticeOwed = false;
   if (!s.destroyed) for (const fn of s.listeners) fn();
 }
@@ -140,7 +147,8 @@ export function republish(s: HostState): void {
   if (s.cache && !s.dirty) {
     const { scroll, view, viewport } = s;
     s.cache = { ...s.cache, visible: visibleRect(scroll, view, viewport), view };
-    if (!s.destroyed) for (const fn of s.listeners) fn();
+    if (s.holdingNotices) s.noticeOwed = true;
+    else if (!s.destroyed) for (const fn of s.listeners) fn();
     return;
   }
   invalidate(s);

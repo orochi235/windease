@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Node, NodeId, Store } from '../index.js';
 import { useChildren, useNode, useRootNodes } from './hooks.js';
+import { registrationKey } from './node-registration-key.js';
 import { Context, useStore } from './Provider.js';
 
 /** What a {@link ChromeHandler} receives: the node to render, and its
@@ -86,7 +87,7 @@ export function NodeRenderer({ id, chrome }: NodeRendererProps) {
   const resolved = resolveChrome(chrome, node);
   return resolved ? (
     <ChromeSlot
-      key={JSON.stringify([keyOf(store), id, resolved.key])}
+      key={JSON.stringify([keyOf(store), registrationKey(node), resolved.key])}
       handler={resolved.handler}
       node={node}
     >

@@ -155,6 +155,25 @@ describe('previewLayout', () => {
     expectSibling(store, z, b, preview);
   });
 
+  it('keeps live child positions after a strategy refuses its reorder preview', () => {
+    const { store, z, a, b } = sideBySide();
+    const strategy = {
+      ...stripStrategy,
+      layout: (input: Parameters<typeof stripStrategy.layout>[0]) => {
+        const result = stripStrategy.layout(input);
+        return input.preview ? { ...result, isPreview: false } : result;
+      },
+    };
+    const host = new ContainerHost(store, z, new Map([['strip', strategy]]));
+    host.setViewport(viewport);
+    const before = host.layout().placements;
+    expect([...before.keys()]).toEqual([b, a]);
+    host.setPreview({ insertId: a, insertIndex: 0, cursor: { x: 1, y: 1 } });
+    expect(host.layout().isPreview).toBe(false);
+    expect(host.layout().placements).toEqual(before);
+    host.destroy();
+  });
+
   it('shows both halves in the filtered slot with its sticky inset and visual channels', () => {
     const { store, z, a, b, p } = sideBySide();
     store.setStrategy(z, 'outer');
@@ -601,9 +620,9 @@ describe('hand-set drop previews', () => {
       expect(sample(10)).toBe(45);
       expect(sample(11)).toBe(45);
       host.setViewport({ w: 450, h: 100 });
-      expect(sample(12)).toBe(95);
+      expect(host.layout().placements.get(moving)?.w).toBe(95);
       host.setNaturalSize(resident, { w: 17, h: 50 });
-      expect(sample(13)).toBe(112);
+      expect(host.layout().placements.get(moving)?.w).toBe(112);
       expect(widths).toEqual([45, 95, 112]);
       expect(store.truth.getParent(moving)?.id).toBe(source);
       engine.cancel();

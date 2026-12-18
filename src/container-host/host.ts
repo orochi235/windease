@@ -9,6 +9,7 @@ import type {
   StrategyRegistry,
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { coreOf } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import type { View } from '../view.js';
@@ -231,8 +232,12 @@ export class ContainerHost {
    */
   layout = (): ContainerLayout => {
     const s = this.#s;
-    if (s.cache && !s.dirty) return s.cache;
+    const { trial, locksSuspended } = coreOf(s.store);
+    if (trial) return compute({ ...s, preview: null, handTrials: undefined });
+    const suspended = locksSuspended !== 0;
+    if (s.cache && !s.dirty && s.cacheUnderSuspension === suspended) return s.cache;
     s.cache = compute(s);
+    s.cacheUnderSuspension = suspended;
     s.dirty = false;
     return s.cache;
   };

@@ -1,6 +1,7 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, gridStrategy, Store, stripStrategy } from '../index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { AffordanceLayer } from './affordances.js';
 import { Container } from './Container.js';
 import { Provider } from './Provider.js';
@@ -9,8 +10,7 @@ import { StrategyRegistryProvider } from './strategies.js';
 const Z = asNodeId('z');
 const CONFIG = { resizable: true, gap: 0, padding: 0 };
 
-function makeStore(): Store {
-  const s = new Store();
+function makeStore(s = new Store()): Store {
   s.registerNode(
     createNode({ kind: 'zone', container: { strategyId: 'grid', config: CONFIG }, id: Z }),
   );
@@ -56,6 +56,22 @@ describe('grid gutters in the React layer', () => {
     expect(position()).toBe(Number(hit.getAttribute('aria-valuemin')));
     fireEvent.keyDown(hit, { key: 'End' });
     expect(position()).toBe(Number(hit.getAttribute('aria-valuemax')));
+  });
+
+  it('reaches End from the live track position while bounds publication is throttled', () => {
+    const store = makeStore(new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() }));
+    store.updateContainerConfig(Z, { cols: 2, tracks: { cols: [100, 100] }, justify: 'end' });
+    store.flushNow();
+    const { container } = render(tree(store));
+    const hit = container.querySelector<HTMLElement>('[data-affordance-hit="track-x-0"]')!;
+    const maximum = Number(hit.getAttribute('aria-valuemax'));
+    expect(Number(hit.getAttribute('aria-valuenow'))).toBe(300);
+    fireEvent.keyDown(hit, { key: 'ArrowLeft' });
+    expect(Number(hit.getAttribute('aria-valuenow'))).toBe(300);
+
+    fireEvent.keyDown(hit, { key: 'End' });
+    act(() => store.flushNow());
+    expect(Number(hit.getAttribute('aria-valuenow'))).toBe(maximum);
   });
 
   it('keeps the pointer press when the end-aligned seam switches tracks', () => {

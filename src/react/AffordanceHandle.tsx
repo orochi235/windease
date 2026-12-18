@@ -21,6 +21,7 @@ import {
   type SeamCapture,
   trackBury,
 } from '../index.js';
+import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { coordinatedSeamWriter } from '../layout/seam-bury.js';
 import { type ClientPoint, type ScreenPoint, screenDelta, screenPoint } from '../space.js';
 import type { Store } from '../store/index.js';
@@ -518,6 +519,12 @@ export function AffordanceHandle({
         e.preventDefault();
         return;
       }
+      const permits = (live: Affordance | undefined) => {
+        const press = keyboardPress.current;
+        if (live && press && samePress(press, store, live, parentId)) return true;
+        endGesture(false, 'resize participants changed');
+        return false;
+      };
       if (travel) {
         const step = travel.step ?? keyStep;
         const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
@@ -527,8 +534,12 @@ export function AffordanceHandle({
         if ((dx === 0 || !travel.x) && (dy === 0 || !travel.y)) return;
         e.preventDefault();
         beginKeyboardPress();
-        dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy } });
-        setMoved(true);
+        let accepted = false;
+        dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy } }, 0, (live) => {
+          accepted = permits(live);
+          return accepted;
+        });
+        if (accepted) setMoved(true);
         return;
       }
       if (!bounds) return;
@@ -552,30 +563,28 @@ export function AffordanceHandle({
       // A strategy whose units are not pixels says how far one press goes;
       // 8 of something is meaningless in cell counts.
       const step = bounds.step ?? keyStep;
-      let delta: number;
+      const endpoint = e.key === 'Home' ? 'min' : e.key === 'End' ? 'max' : undefined;
+      let delta = 0;
       if (e.key === back) delta = -step;
       else if (e.key === fwd) delta = step;
-      else if (e.key === 'Home') delta = bounds.valueMin - bounds.valueNow;
-      else if (e.key === 'End' && Number.isFinite(bounds.valueMax)) {
-        delta = bounds.valueMax - bounds.valueNow;
-      }
-      // Anything else — including the perpendicular arrows — bubbles, so pane
-      // navigation still works while a gutter holds focus.
-      else return;
+      else if (endpoint) {
+        const end = endpoint === 'min' ? bounds.valueMin : bounds.valueMax;
+        if (Number.isFinite(end)) delta = end - bounds.valueNow;
+      } else return;
       e.preventDefault();
-      if (delta === 0) return;
       beginKeyboardPress();
-      // The same event the pointer sends: the strategy clamps once, where it
-      // already clamps.
-      dispatch(
-        {
-          affordanceId: affordance.id,
-          kind: 'drag',
-          payload: horizontal ? { dx: delta, dy: 0 } : { dx: 0, dy: delta },
-        },
-        delta,
-      );
-      advanceBury(delta);
+      let accepted = false;
+      const event: EndpointResize = {
+        affordanceId: affordance.id,
+        kind: 'drag',
+        payload: horizontal ? { dx: delta, dy: 0 } : { dx: 0, dy: delta },
+        ...(endpoint ? { [RESIZE_ENDPOINT]: endpoint } : {}),
+      };
+      dispatch(event, delta, (live) => {
+        accepted = permits(live);
+        return accepted;
+      });
+      if (accepted && !endpoint && delta !== 0) advanceBury(delta);
     },
     [
       bounds,
@@ -589,6 +598,8 @@ export function AffordanceHandle({
       revalidateKeyboardPress,
       gesture,
       isCurrentKeyboardArm,
+      store,
+      parentId,
     ],
   );
 

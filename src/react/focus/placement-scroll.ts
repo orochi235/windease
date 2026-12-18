@@ -4,14 +4,19 @@ import { elementFrame, holdingAncestors, scrollOffset } from '../../element-fram
 export function placementScroll(slot: Element, shell: Element, layoutScroller?: Element | null) {
   const moved = { x: 0, y: 0, stickyX: false, stickyY: false };
   const inset = (value: string | undefined) => Boolean(value && value !== 'auto');
-  const noteSticky = (style: CSSStyleDeclaration | undefined) => {
+  const noteSticky = (element: Element, style: CSSStyleDeclaration | undefined) => {
     if (style?.position !== 'sticky') return;
-    moved.stickyX ||= inset(style.left) || inset(style.right);
-    moved.stickyY ||= inset(style.top) || inset(style.bottom);
+    const localX = inset(style.left) || inset(style.right);
+    const localY = inset(style.top) || inset(style.bottom);
+    if (!localX && !localY) return;
+    const { a, b, c, d } = elementFrame(element).matrix;
+    const nonzero = (value: number) => Math.abs(value) > 1e-8;
+    moved.stickyX ||= (localX && nonzero(a)) || (localY && nonzero(c));
+    moved.stickyY ||= (localX && nonzero(b)) || (localY && nonzero(d));
   };
-  if (slot !== shell) noteSticky(slot.ownerDocument.defaultView?.getComputedStyle(slot));
+  if (slot !== shell) noteSticky(slot, slot.ownerDocument.defaultView?.getComputedStyle(slot));
   for (const { element, style, holds } of holdingAncestors(slot)) {
-    if (element !== shell) noteSticky(style);
+    if (element !== shell) noteSticky(element, style);
     const { x, y } = scrollOffset(element);
     if (holds && element !== layoutScroller && (x !== 0 || y !== 0)) {
       const { a, b, c, d } = elementFrame(element).matrix;

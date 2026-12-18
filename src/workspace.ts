@@ -1,3 +1,4 @@
+import { type EndpointResize, RESIZE_ENDPOINT } from './layout/placement-proposal.js';
 import { DEFAULT_BURY_THRESHOLD, SEAM_SIZE } from './layout/seam-bury.js';
 import type { Affordance, AffordanceBury, LayoutEvent, Rect } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
@@ -678,7 +679,15 @@ export function dispatchWorkspaceSeam(
     if (!g) return;
   }
   const { seam } = g;
-  const delta = seam.axis === 'x' ? event.payload.dx : event.payload.dy;
+  const endpoint = (event as EndpointResize)[RESIZE_ENDPOINT];
+  const end = endpoint === 'min' ? g.min : g.max;
+  const delta = endpoint
+    ? Number.isFinite(end)
+      ? end - g.pos
+      : 0
+    : seam.axis === 'x'
+      ? event.payload.dx
+      : event.payload.dy;
   if (delta === undefined || Number.isNaN(delta)) {
     trace('workspace', `seam: ${event.affordanceId} drag delta ${delta} ignored`);
     return;

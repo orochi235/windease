@@ -26,6 +26,10 @@ const BASE_STYLE: CSSProperties = {
   fontSize: 13,
   fontFamily: 'system-ui, sans-serif',
   whiteSpace: 'nowrap',
+  boxSizing: 'border-box',
+  maxWidth: 'calc(100vw - 16px)',
+  textOverflow: 'ellipsis',
+  overflow: 'hidden',
   userSelect: 'none',
 };
 

@@ -556,6 +556,29 @@ describe('warp uses the geometry that is drawn', () => {
     expect(risen.turn!.h).toBeCloseTo(risen.w);
   });
 
+  it('gives a swelling row seam one hit region per visible column and one keyboard group', () => {
+    const strategy = warp(gridStrategy, [swell({ reach: 80, lift: 40 })]);
+    const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+    const input = {
+      items,
+      container: { w: 200, h: 200 },
+      options: { cols: 2, resizable: true, tracks: { cols: [100, 100], rows: [100, 100] } },
+      state: undefined,
+      pointer: { x: 50, y: 50 },
+    };
+    const { affordances, placements } = strategy.layout(input);
+    const seams = affordances.filter(({ id }) => id.startsWith('track-y-0'));
+    expect(seams.map(({ id, keyboardGroup }) => [id, keyboardGroup])).toEqual([
+      ['track-y-0:col-0', 'track-y-0'],
+      ['track-y-0:col-1', 'track-y-0'],
+    ]);
+    for (const [i, id] of ['a', 'b'].entries()) {
+      const pane = placements.get(id)!;
+      const { rect } = seams[i]!;
+      expect(rect.y + rect.h / 2).toBeCloseTo(pane.y + pane.h);
+    }
+  });
+
   it('inverts a drop against the actual lifted cell rectangle', () => {
     const strategy = warp(gridStrategy, [swell({ reach: 120, lift: 28 })]);
     const items = [

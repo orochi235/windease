@@ -3,7 +3,6 @@ import type { ScreenPoint, ScreenRectInput } from '../../space.js';
 import { trace } from '../../trace.js';
 import type { DropIntent } from '../dropIntent.js';
 import { edgeScrollDelta } from '../edgeScroll.js';
-import { landingPreviewFor } from './landing.js';
 import { dropBranchVisible, tearStrategyFor } from './tree.js';
 import type { DropCandidate, DropTarget, DropWorld } from './types.js';
 
@@ -195,16 +194,13 @@ export function hitTargetAt(
 
 /** Where a drop on `hit` at `point` would land: a tear, or the intent and
  *  seam `target` (the hit's registration, read before any auto-scroll)
- *  reports, the seam moved past any pinned children. `live` says whether the
- *  gesture asking is still current once the target has answered; a stale one
- *  is not tried. */
+ *  reports before any admission trial adjusts the requested seam. */
 export function candidateFor(
   world: DropWorld,
   draggingId: NodeId | undefined,
   hit: Hit,
   target: DropTarget | undefined,
   point: ScreenPoint,
-  live: () => boolean = () => true,
 ): DropCandidate {
   const resolved = hit.resolution ? hit.resolution.intent : target?.getDropIntent?.(point);
   if (resolved?.kind !== 'reject' && tearStrategyFor(world, draggingId, hit.id)) {
@@ -225,17 +221,11 @@ export function candidateFor(
       : intent.kind === 'insert'
         ? intent.index
         : undefined;
-  const landing =
-    (intent === undefined || intent.kind === 'insert') && live()
-      ? landingPreviewFor(world, draggingId, hit.id, asked)
-      : {};
-  const candidate: DropCandidate = { targetId: hit.id, ...landing };
-  if (asked !== undefined) candidate.asked = asked;
-  if (intent !== undefined) {
-    candidate.intent =
-      intent.kind === 'insert' ? { ...intent, index: landing.insertIndex! } : intent;
-  }
-  return candidate;
+  return {
+    targetId: hit.id,
+    ...(asked !== undefined ? { asked, insertIndex: asked } : {}),
+    ...(intent ? { intent } : {}),
+  };
 }
 
 /** How far one auto-scroll step moves `target`'s box toward a cursor held

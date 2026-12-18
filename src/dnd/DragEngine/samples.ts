@@ -14,6 +14,7 @@ export const immediate: FrameScheduler = {
 export class SampleQueue {
   private pending: ScreenPoint | null = null;
   private frame: { handle?: number } | null = null;
+  private submitted = 0;
 
   constructor(
     private readonly schedule: FrameScheduler,
@@ -25,7 +26,13 @@ export class SampleQueue {
     return this.pending;
   }
 
+  /** Each submitted pointer point gets a new revision, even if it is still queued. */
+  get revision(): number {
+    return this.submitted;
+  }
+
   push(p: ScreenPoint): void {
+    this.submitted++;
     this.pending = p;
     this.request();
   }

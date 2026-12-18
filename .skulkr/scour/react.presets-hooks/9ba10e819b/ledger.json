@@ -502,6 +502,61 @@
    "at": "2026-12-16T21:27:33.820Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 46,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/46-codex.md",
+   "costUsd": 0.4257332,
+   "minutes": 2.0023166666666667,
+   "at": "2026-12-18T00:53:43.753Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 47,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/47-codex.md",
+   "costUsd": 0.5133765,
+   "minutes": 2.7569666666666666,
+   "at": "2026-12-18T00:56:29.876Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 48,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/48-codex.md",
+   "costUsd": 0.4561946,
+   "minutes": 1.8205166666666666,
+   "at": "2026-12-18T00:58:19.644Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.4172719,
+   "minutes": 2.1917166666666668,
+   "at": "2026-12-18T01:00:31.802Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 50,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/50-codex.md",
+   "costUsd": 0.47027759999999996,
+   "minutes": 2.30405,
+   "at": "2026-12-18T01:02:50.963Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -3728,12 +3783,264 @@
      44
     ]
    }
+  },
+  {
+   "id": "D135",
+   "claim": "A measured preset keeps its flow display after switching to a placement strategy",
+   "where": "src/react/measure.tsx:63 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "Nest a content-height Zone with `hints.render: 'flow'` and `style.display: 'grid'` inside a placed Zone, then switch the inner Zone to placed mode with a strategy while keeping its sizing hint. The same measurement div goes from `inheritLayout` to ordinary measurement, but the layout effect leaves its manually applied inline `display: inherit` in place. It continues to act as a grid instead of using the measurement box's stylesheet `display: flow-root`, which changes how its contents contribute to the measured height.",
+   "fix": [
+    "src/react/measure.tsx"
+   ],
+   "size": "function",
+   "cause": "effect-owned inline display has no cleanup",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47,
+    49,
+    50
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47,
+     49,
+     50
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "Reassigning a placed pane between shadow slots leaves its scroll offset stale in published geometry",
+   "where": "src/react/focus/usePublishGeometry.ts:219 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Put a placed pane in a web component with two named slots inside separate scroll regions, one already scrolled. Change the pane's `slot` attribute without scrolling or running a React render. `scrolledSlots` reads the slot assignment when called, but this publisher listens only for scroll on shadow roots and ignores `slot` and `name` mutations. GeometryProvider keeps reporting the pane with the old region's scroll offset until a separate event triggers a refresh.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "function",
+   "cause": "composed slot changes do not invalidate placed geometry",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47,
+    48,
+    49,
+    50
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47,
+     48,
+     49,
+     50
+    ]
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "A member-only view keeps stale child geometry after a responsive inset change",
+   "where": "src/react/focus/usePublishGeometry.ts:248 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Mount a fixed-viewport Container for a member node in a separate view, with no store root Container mounted in that window. A media query changes the shell's padding or border inset on window resize without changing its outer size. Its child rects retain the old inset: this publisher binds resize refresh only for parentless nodes, and the element binding's observer only checks whether the bound element changed. Geometry consumers outside a FocusProvider refresh continue to get the old rects.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "line",
+   "cause": "window resize refresh is restricted to store roots",
+   "confidence": "sure",
+   "recurs": "D86",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    49
+   ],
+   "sources": {
+    "codex": [
+     46,
+     49
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "A duplicate view inside a closed details element can claim a visible view's geometry",
+   "where": "src/react/focus/usePublishGeometry.ts:51 (isConcealed)",
+   "severity": "medium",
+   "scenario": "Mount two Container views for the same root, with the second inside the body of a closed `details`. The closed body suppresses layout of the second view while its computed display and visibility can still be normal. The second publisher is deemed eligible and takes ownership, replacing the visible view's root and pane rects with rects based on its suppressed box. Toggling `open` is also absent from the publisher's attribute invalidation list.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/focus/domFocusAdapter.ts"
+   ],
+   "size": "function",
+   "cause": "concealment ignores closed disclosure bodies",
+   "confidence": "sure",
+   "recurs": "D116",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47,
+    49,
+    50
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47,
+     49,
+     50
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "Nesting two views of one root can repeatedly transfer geometry ownership between them",
+   "where": "src/react/focus/usePublishGeometry.ts:187 (usePublishGeometry)",
+   "severity": "high",
+   "scenario": "Inside GeometryProvider, render a Zone with an explicit root id and put a store-driven Container for that same id inside it, for example to render the Zone's store children through a custom chrome map. Once the Zone owns the root, the nested Container becomes eligible and replaces the root's owner token. The nested token then fails its own inherited ownership check because replacing the token invalidated its ancestor. Refresh removes the nested token, another refresh restores the Zone, and the nested Container is eligible to take it again. Each ownership change queues another microtask, so the page can get stuck refreshing geometry.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "design",
+   "cause": "nested publishers compete for the same key while requiring ancestor ownership",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "In-place snapshot restore disconnects content measurement for a mounted declarative pane",
+   "where": "src/react/measure.tsx:70 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "Serialize a mounted Zone with a declarative content-sized Panel and restore it with `deserialize(store, snapshot)` while the same JSX remains mounted. Hydration unregisters and recreates the node, and the attached parent host releases the old observer on unregister. The declarative shell omits `lifecycle` when calling `MeasuredContent`, so the retained measurement box keeps the same effect dependencies and never observes the replacement. The pane uses its fallback size and stops responding to changes in content until something rebinds the observer.",
+   "fix": [
+    "src/react/presets/shell/PresetShell.tsx"
+   ],
+   "size": "line",
+   "cause": "node replacement identity omitted from the measurement binding",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "A placed pane hidden by CSS still reports focus geometry",
+   "where": "src/react/focus/usePublishGeometry.ts:415 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "In a placed container, use a CSS class to hide one pane's placement box while leaving its node visible in the store and the strategy still placing it. The hook checks concealment on the container shell only. Its slot walk still finds the hidden box, and the projection still publishes a nonempty rect and reports the pane placed, so keyboard navigation can choose a pane the browser cannot focus.",
+   "size": "function",
+   "cause": "concealment checked on shell but omitted for child slots",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "A layout-only root view can suppress a duplicate view's rendered pane geometry",
+   "where": "src/react/focus/usePublishGeometry.ts:317 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Mount a visible root with a chrome-rendering Container, then mount a second Container for the same root without chrome under the same GeometryProvider. The second view has no rendered child placements, but isRoot lets it take ownership. On the queued refresh the first view removes its child rects because it no longer owns the root. The panes still mounted and visible in the first view lose their directional navigation geometry.",
+   "size": "design",
+   "cause": "a root-only publisher claims ownership of child geometry",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "Published pane rectangles discard strategy depth",
+   "where": "src/react/focus/usePublishGeometry.ts:424 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "Render two overlapping windows with desktopStrategy, then read their rectangles with useGeometrySource().rectOf. Both report z: 0 even though desktop supplies different depths and the React host paints them at those depths. The public rectangles lose the ordering information, including after a raise that changes depth alone.",
+   "size": "line",
+   "cause": "hardcoded depth and a rect comparison that omits depth",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D144",
+   "claim": "A measured flow pane can keep block layout after its CSS switches to grid",
+   "where": "src/react/measure.tsx:69 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "Give a content-height flow Zone a stylesheet rule that uses block display by default and grid display at a media breakpoint. Mount below the breakpoint, then cross it while the Zone's assigned width stays fixed. The measurement element retains its inline flow-root from the last React commit, so its children stay in block flow and the measured height stays the block height. The parent can switch display without a React commit, and observing the same-sized measurement box does not rerun this effect.",
+   "size": "function",
+   "cause": "a computed display decision is written inline only on React commits",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "A sticky slot drifts along the wrong screen axis under a rotated scroller, so placed focus geometry is wrong",
+   "where": "src/react/focus/usePublishGeometry.ts:121 (scrolledSlots)",
+   "severity": "low",
+   "scenario": "A placed pane sits inside a top-sticky wrapper in an intervening scroller rotated 90 degrees with CSS. Scrolling down after the wrapper sticks leaves its visible horizontal position fixed. placementScroll converts the local vertical scroll into a screen-x delta, but scrolledSlots uses stickyY to take only the measured screen y. Publication still subtracts the screen-x delta, so the pane's reported horizontal position drifts as the user scrolls.",
+   "size": "function",
+   "cause": "Local sticky axes are treated as screen axes",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1571,
- "reviewAt": "7c505409d39de16e9b0e5d48f024673f0e9665f3",
+ "reviewAt": "55a65d111ff3352d6e4925778f024200dc731e67",
  "fixMoves": [
   {
    "run": 4,
@@ -3825,6 +4132,13 @@
    "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
    "to": "7c505409d39de16e9b0e5d48f024673f0e9665f3",
    "changed": false
+  },
+  {
+   "run": 296,
+   "after": 45,
+   "from": "7c505409d39de16e9b0e5d48f024673f0e9665f3",
+   "to": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -3876,6 +4190,12 @@
    "after": 36,
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "e7cdf0c48ea65353f33a2b9a60c25fa40a44a66c",
+   "kept": 1
+  },
+  {
+   "after": 45,
+   "from": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
+   "to": "55a65d111ff3352d6e4925778f024200dc731e67",
    "kept": 1
   }
  ]

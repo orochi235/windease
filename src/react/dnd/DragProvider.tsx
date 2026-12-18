@@ -152,7 +152,8 @@ function DragOverlayPortal({
     if (render !== defaultDragOverlay || pointerType === 'touch' || !target?.head) return;
     const style = () => {
       const element = target.createElement('style');
-      element.textContent = `* { cursor: ${rejected ? 'not-allowed' : 'grabbing'} !important; }`;
+      const selector = pointerType === 'pen' ? '*' : ':is(*, #windease-mouse-drag)';
+      element.textContent = `${selector} { cursor: ${rejected ? 'not-allowed' : 'grabbing'} !important; }`;
       return element;
     };
     const cursor = target.head.appendChild(style());
@@ -253,7 +254,27 @@ function useOverlayMount(
         target.fullscreenElement;
       const usable = (element: Element) =>
         isModal(element) && (!fullscreen || composedContains(fullscreen, element));
+      for (let i = openedModals.length - 1; i >= 0; i--) {
+        const dialog = openedModals[i];
+        if (dialog && !isModal(dialog)) openedModals.splice(i, 1);
+      }
       let modal = [...openedModals].reverse().find(usable);
+      const at = controller.state()?.cursor;
+      if (!modal && at) {
+        let hit = target.elementFromPoint?.(at.x, at.y) ?? null;
+        while (hit) {
+          const shadow = hit.shadowRoot ?? [...shadows].find((scope) => scope.host === hit);
+          const inside = shadow?.elementFromPoint?.(at.x, at.y);
+          if (!inside || inside === hit) break;
+          hit = inside;
+        }
+        for (let element = hit; element; element = composedParent(element)) {
+          if (usable(element)) {
+            modal = element;
+            break;
+          }
+        }
+      }
       if (!modal && host.parentElement && usable(host.parentElement)) modal = host.parentElement;
       for (
         let node = controller.dragSourceElement;
@@ -310,19 +331,20 @@ function useOverlayMount(
     const observer =
       view && typeof view.MutationObserver === 'function'
         ? new view.MutationObserver((changes) => {
-            const dialogs = changes
-              .map(({ target }) => target)
-              .filter(
-                (element): element is HTMLDialogElement =>
-                  element instanceof view.HTMLDialogElement,
-              );
+            const changed = changes.filter(
+              ({ type, target }) =>
+                type === 'attributes' && target instanceof view.HTMLDialogElement,
+            );
             if (popover) {
-              if (dialogs.some((dialog) => dialog.open)) raise();
-            } else if (dialogs.length || !host.isConnected) {
-              for (const dialog of dialogs) {
+              if (changed.some(({ target }) => (target as HTMLDialogElement).open)) raise();
+            } else {
+              for (const { target: dialog, oldValue } of changed) {
+                if (!(dialog instanceof view.HTMLDialogElement)) continue;
+                const opened = isModal(dialog);
+                if (opened && oldValue !== null) continue;
                 const at = openedModals.indexOf(dialog);
                 if (at >= 0) openedModals.splice(at, 1);
-                if (isModal(dialog)) openedModals.push(dialog);
+                if (opened) openedModals.push(dialog);
               }
               fallback();
             }
@@ -333,6 +355,7 @@ function useOverlayMount(
       childList: !popover,
       attributes: true,
       attributeFilter: ['open'],
+      attributeOldValue: true,
     };
     observer?.observe(target, options);
     target.addEventListener('toggle', onToggle, true);
@@ -341,9 +364,11 @@ function useOverlayMount(
         shadows.add(root);
         observer?.observe(root, options);
         root.addEventListener('toggle', onToggle, true);
+        root.addEventListener('scroll', align, true);
       } else {
         shadows.delete(root);
         root.removeEventListener('toggle', onToggle, true);
+        root.removeEventListener('scroll', align, true);
         observer?.disconnect();
         observer?.observe(target, options);
         for (const shadow of shadows) observer?.observe(shadow, options);
@@ -353,12 +378,19 @@ function useOverlayMount(
     if (!popover) fallback();
     setLayer({ document: target, host, align });
     target.addEventListener('fullscreenchange', onFullscreen);
+    view?.addEventListener('scroll', align, true);
+    view?.addEventListener('resize', align);
     return () => {
       unwatch();
       observer?.disconnect();
       target.removeEventListener('toggle', onToggle, true);
       target.removeEventListener('fullscreenchange', onFullscreen);
-      for (const shadow of shadows) shadow.removeEventListener('toggle', onToggle, true);
+      view?.removeEventListener('scroll', align, true);
+      view?.removeEventListener('resize', align);
+      for (const shadow of shadows) {
+        shadow.removeEventListener('toggle', onToggle, true);
+        shadow.removeEventListener('scroll', align, true);
+      }
       host.remove();
     };
   }, [controller, target]);
