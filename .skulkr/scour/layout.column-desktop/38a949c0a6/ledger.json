@@ -1372,19 +1372,19 @@
    "sightings": [
     6,
     9,
-    10,
-    12,
-    14
+    10
    ],
    "sources": {
     "codex": [
      6,
      9,
-     10,
-     12,
-     14
+     10
     ]
-   }
+   },
+   "late": [
+    12,
+    14
+   ]
   },
   {
    "id": "D37",
@@ -2798,7 +2798,7 @@
  "target": 1600,
  "parent": "layout",
  "lines": 1642,
- "reviewAt": "b7e5d39a424923a8ff1e5b4918751117334ed253",
+ "reviewAt": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
  "fixMoves": [
   {
    "run": 10,
@@ -2875,6 +2875,13 @@
    "after": 32,
    "from": "383f94f39678933929e2691019dedce61472e220",
    "to": "da1a753376a6dc1c86f077325dedb62c6c51b610",
+   "changed": true
+  },
+  {
+   "run": 311,
+   "after": 37,
+   "from": "b7e5d39a424923a8ff1e5b4918751117334ed253",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "changed": true
   }
  ],
@@ -2967,6 +2974,15 @@
    "after": 32,
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
+  },
+  {
+   "id": "D85",
+   "run": null,
+   "verdict": "fixed",
+   "after": 37,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
    "changed": false
   }
  ],

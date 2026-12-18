@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.column-desktop` (6 files, 1642 lines)
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D85 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.25. `skulkr scour report layout.column-desktop` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.27. `skulkr scour report layout.column-desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -15,43 +15,43 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 
 |   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
 |----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
-|   1 | codex  |       16 |  16 |       16 |  16 |   0 |          – |      – |        – | $0.34 |    $0.02 |     2.3 |
-|   2 | codex  |       15 |   6 |       22 |  13 |   9 |       26.7 |    4.7 |    17.6% | $0.54 |    $0.04 |     2.9 |
-|   3 | codex  |       10 |   1 |       23 |  12 |   4 |       35.0 |   12.0 |    22.0% | $0.44 |    $0.06 |     2.1 |
-|   4 | codex  |       16 |   4 |       27 |  11 |   8 |       32.7 |    5.7 |    13.0% | $0.50 |    $0.07 |     2.5 |
-|   5 | codex  |        9 |   8 |       35 |  19 |   8 |       53.0 |   18.1 |    23.8% | $0.52 |    $0.07 |     2.6 |
-|   6 | codex  |        6 |   3 |       38 |  20 |  10 |       54.7 |   16.7 |    23.1% | $0.43 |    $0.07 |     1.7 |
-|   7 | codex  |        5 |   3 |       41 |  23 |   8 |       69.3 |   28.3 |    26.8% | $0.44 |    $0.08 |     1.6 |
-|   8 | codex  |        4 |   2 |       43 |  24 |   9 |       71.0 |   28.0 |    26.8% | $0.46 |    $0.09 |     1.9 |
-|   9 | codex  |        4 |   1 |       44 |  22 |  12 |       61.9 |   17.9 |    22.8% | $0.40 |    $0.09 |     1.7 |
-|  10 | codex  |        6 |   2 |       46 |  23 |  12 |       65.8 |   19.8 |    22.6% | $0.46 |    $0.10 |     1.8 |
-|  11 | codex  |        4 |   3 |       49 |  26 |  12 |       74.6 |   25.6 |    25.3% | $0.35 |    $0.10 |     1.9 |
-|  12 | codex  |        7 |   2 |       51 |  26 |  14 |       73.1 |   22.1 |    23.7% | $0.44 |    $0.10 |     2.1 |
-|  13 | codex  |        5 |   4 |       55 |  30 |  14 |       84.7 |   29.7 |    26.8% | $0.49 |    $0.11 |     2.7 |
-|  14 | codex  |        5 |   3 |       58 |  33 |  14 |       94.1 |   36.1 |    28.4% | $0.45 |    $0.11 |     2.3 |
-|  15 | codex  |        4 |   1 |       59 |  32 |  16 |       88.9 |   29.9 |    26.7% | $0.37 |    $0.11 |     1.9 |
-|  16 | codex  |        3 |   0 |       59 |  32 |  14 |       93.3 |   34.3 |    26.5% | $0.31 |    $0.12 |     1.3 |
-|  17 | codex  |        5 |   2 |       61 |  34 |  14 |       99.9 |   38.9 |    27.4% | $0.39 |    $0.12 |     1.9 |
-|  18 | codex  |        4 |   0 |       61 |  32 |  16 |       91.2 |   30.2 |    24.8% | $0.37 |    $0.13 |     1.7 |
-|  19 | codex  |        5 |   2 |       63 |  34 |  16 |       97.2 |   34.2 |    25.8% | $0.40 |    $0.13 |     2.7 |
-|  20 | codex  |        5 |   2 |       65 |  35 |  17 |       99.2 |   34.2 |    25.8% | $0.42 |    $0.13 |     2.9 |
-|  21 | codex  |        3 |   1 |       66 |  35 |  17 |      100.3 |   34.3 |    25.3% | $0.48 |    $0.14 |     2.8 |
-|  22 | codex  |        5 |   0 |       66 |  34 |  18 |       96.7 |   30.7 |    24.0% | $0.41 |    $0.14 |     2.3 |
-|  23 | codex  |        3 |   2 |       68 |  36 |  18 |      102.4 |   34.4 |    25.1% | $0.45 |    $0.14 |     2.9 |
-|  24 | codex  |        3 |   1 |       69 |  36 |  19 |      101.7 |   32.7 |    24.6% | $0.38 |    $0.15 |     2.1 |
-|  25 | codex  |        4 |   0 |       69 |  36 |  18 |      103.6 |   34.6 |    24.3% | $0.49 |    $0.16 |     3.5 |
-|  26 | codex  |        4 |   2 |       71 |  38 |  18 |      109.6 |   38.6 |    25.3% | $0.41 |    $0.16 |     2.3 |
-|  27 | codex  |        4 |   1 |       72 |  38 |  19 |      108.6 |   36.6 |    24.7% | $0.41 |    $0.16 |     2.6 |
-|  28 | codex  |        9 |   8 |       80 |  46 |  19 |      133.7 |   53.7 |    28.4% | $0.56 |    $0.15 |     3.6 |
-|  29 | codex  |        5 |   0 |       80 |  42 |  23 |      117.0 |   37.0 |    24.9% | $0.39 |    $0.16 |     3.2 |
-|  30 | codex  |        6 |   1 |       81 |  42 |  21 |      121.6 |   40.6 |    24.2% | $0.44 |    $0.16 |     4.3 |
-|  31 | codex  |        5 |   1 |       82 |  42 |  22 |      120.8 |   38.8 |    23.5% | $0.45 |    $0.16 |     4.0 |
-|  32 | codex  |        4 |   1 |       83 |  43 |  22 |      123.7 |   40.7 |    23.5% | $0.50 |    $0.17 |     3.6 |
-|  33 | codex  |        4 |   4 |       87 |  47 |  22 |      135.7 |   48.7 |    25.2% | $0.45 |    $0.16 |     2.6 |
-|  34 | codex  |        7 |   2 |       89 |  46 |  24 |      131.8 |   42.8 |    23.7% | $0.60 |    $0.17 |     3.4 |
-|  35 | codex  |        6 |   3 |       92 |  49 |  22 |      145.0 |   53.0 |    24.6% | $0.44 |    $0.17 |     2.1 |
-|  36 | codex  |        5 |   1 |       93 |  50 |  21 |      150.9 |   57.9 |    24.5% | $0.46 |    $0.17 |     2.3 |
-|  37 | codex  |        6 |   2 |       95 |  49 |  24 |      143.7 |   48.7 |    23.3% | $0.51 |    $0.17 |     2.8 |
+|   1 | codex  |       16 |  16 |       15 |  15 |   0 |          – |      – |        – | $0.34 |    $0.02 |     2.3 |
+|   2 | codex  |       15 |   6 |       21 |  13 |   8 |       26.3 |    5.3 |    20.1% | $0.54 |    $0.04 |     2.9 |
+|   3 | codex  |       10 |   1 |       22 |  12 |   3 |       38.0 |   16.0 |    24.6% | $0.44 |    $0.06 |     2.1 |
+|   4 | codex  |       16 |   4 |       26 |  11 |   8 |       31.7 |    5.7 |    13.7% | $0.50 |    $0.07 |     2.5 |
+|   5 | codex  |        9 |   8 |       34 |  19 |   8 |       52.0 |   18.1 |    24.9% | $0.52 |    $0.07 |     2.6 |
+|   6 | codex  |        6 |   3 |       37 |  20 |  10 |       53.7 |   16.7 |    24.5% | $0.43 |    $0.07 |     1.7 |
+|   7 | codex  |        5 |   3 |       40 |  23 |   8 |       68.3 |   28.3 |    28.2% | $0.44 |    $0.08 |     1.6 |
+|   8 | codex  |        4 |   2 |       42 |  24 |   9 |       70.0 |   28.0 |    28.2% | $0.46 |    $0.09 |     1.9 |
+|   9 | codex  |        4 |   1 |       43 |  22 |  12 |       60.9 |   17.9 |    23.9% | $0.40 |    $0.09 |     1.7 |
+|  10 | codex  |        6 |   2 |       45 |  23 |  12 |       64.8 |   19.8 |    23.7% | $0.46 |    $0.10 |     1.8 |
+|  11 | codex  |        4 |   3 |       48 |  26 |  12 |       73.6 |   25.6 |    26.4% | $0.35 |    $0.10 |     1.9 |
+|  12 | codex  |        7 |   2 |       50 |  26 |  14 |       72.1 |   22.1 |    25.2% | $0.44 |    $0.11 |     2.1 |
+|  13 | codex  |        5 |   4 |       54 |  30 |  14 |       83.7 |   29.7 |    28.4% | $0.49 |    $0.11 |     2.7 |
+|  14 | codex  |        5 |   3 |       57 |  33 |  14 |       93.1 |   36.1 |    30.7% | $0.45 |    $0.11 |     2.3 |
+|  15 | codex  |        4 |   1 |       58 |  32 |  16 |       87.9 |   29.9 |    28.7% | $0.37 |    $0.11 |     1.9 |
+|  16 | codex  |        3 |   0 |       58 |  32 |  14 |       92.3 |   34.3 |    28.5% | $0.31 |    $0.12 |     1.3 |
+|  17 | codex  |        5 |   2 |       60 |  34 |  14 |       98.9 |   38.9 |    29.4% | $0.39 |    $0.12 |     1.9 |
+|  18 | codex  |        4 |   0 |       60 |  32 |  16 |       90.2 |   30.2 |    26.7% | $0.37 |    $0.13 |     1.7 |
+|  19 | codex  |        5 |   2 |       62 |  34 |  16 |       96.2 |   34.2 |    28.1% | $0.40 |    $0.13 |     2.7 |
+|  20 | codex  |        5 |   2 |       64 |  35 |  17 |       98.2 |   34.2 |    28.2% | $0.42 |    $0.13 |     2.9 |
+|  21 | codex  |        3 |   1 |       65 |  35 |  17 |       99.3 |   34.3 |    27.6% | $0.48 |    $0.14 |     2.8 |
+|  22 | codex  |        5 |   0 |       65 |  34 |  18 |       95.7 |   30.7 |    26.3% | $0.41 |    $0.14 |     2.3 |
+|  23 | codex  |        3 |   2 |       67 |  36 |  18 |      101.4 |   34.4 |    27.5% | $0.45 |    $0.15 |     2.9 |
+|  24 | codex  |        3 |   1 |       68 |  36 |  19 |      100.7 |   32.7 |    27.1% | $0.38 |    $0.15 |     2.1 |
+|  25 | codex  |        4 |   0 |       68 |  36 |  18 |      102.6 |   34.6 |    27.0% | $0.49 |    $0.16 |     3.5 |
+|  26 | codex  |        4 |   2 |       70 |  38 |  18 |      108.6 |   38.6 |    27.9% | $0.41 |    $0.16 |     2.3 |
+|  27 | codex  |        4 |   1 |       71 |  38 |  19 |      107.6 |   36.6 |    27.3% | $0.41 |    $0.16 |     2.6 |
+|  28 | codex  |        9 |   8 |       79 |  46 |  19 |      132.7 |   53.7 |    31.4% | $0.56 |    $0.15 |     3.6 |
+|  29 | codex  |        5 |   0 |       79 |  42 |  23 |      116.0 |   37.0 |    27.7% | $0.39 |    $0.16 |     3.2 |
+|  30 | codex  |        6 |   1 |       80 |  42 |  21 |      120.6 |   40.6 |    26.9% | $0.44 |    $0.16 |     4.3 |
+|  31 | codex  |        5 |   1 |       81 |  42 |  22 |      119.8 |   38.8 |    26.2% | $0.45 |    $0.17 |     4.0 |
+|  32 | codex  |        4 |   1 |       82 |  43 |  22 |      122.7 |   40.7 |    26.3% | $0.50 |    $0.17 |     3.6 |
+|  33 | codex  |        4 |   4 |       86 |  47 |  22 |      134.7 |   48.7 |    28.2% | $0.45 |    $0.17 |     2.6 |
+|  34 | codex  |        7 |   2 |       88 |  46 |  24 |      130.8 |   42.8 |    26.5% | $0.60 |    $0.17 |     3.4 |
+|  35 | codex  |        6 |   3 |       91 |  49 |  22 |      144.0 |   53.0 |    27.6% | $0.44 |    $0.17 |     2.1 |
+|  36 | codex  |        5 |   1 |       92 |  50 |  21 |      149.9 |   57.9 |    27.6% | $0.46 |    $0.17 |     2.3 |
+|  37 | codex  |        6 |   2 |       94 |  49 |  24 |      142.7 |   48.7 |    26.1% | $0.51 |    $0.17 |     2.8 |
 
 ## Estimates
 
@@ -60,8 +60,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       14 |       17.6 |    3.6 |    16.1% |       – |
-| all sources | Chao2     |        37 |       95 |       37.0 |   48.7 |    23.3% |       – |
+| all sources | Chao2     |        37 |       94 |       37.0 |   48.7 |    26.1% |       – |
 
 ## Defects
 
@@ -104,7 +103,7 @@ Each source's column counts the occasions that found the defect.
 | D33 | An iconified window left in shade fallback loses its configured zoom control                                                                           | src/layout/desktop.ts:702 (compose)                                                        |     5 |     1 | medium   |
 | D34 | Dragging a projected icon changes where the restored window opens                                                                                      | src/layout/desktop.ts:647 (compose)                                                        |     5 |     1 | medium   |
 | D35 | A resize can overwrite a move-locked window's saved position                                                                                           | src/layout/desktop.ts:548 (resizeWindow)                                                   |     5 |     1 | medium   |
-| D36 | Flat options that an inner config makes inactive still raise mutually-exclusive conflict warnings                                                      | src/layout/config-check.ts:274 (checkKeys)                                                 |     6 |     5 | low      |
+| D36 | Flat options that an inner config makes inactive still raise mutually-exclusive conflict warnings                                                      | src/layout/config-check.ts:274 (checkKeys)                                                 |     6 |     3 | low      |
 | D37 | On a narrow desktop window, the window controls can cover the whole pointer drag band, so no part of it is left to drag                                | src/layout/desktop-controls.ts:160 (controlAffordances)                                    |     6 |     2 | medium   |
 | D38 | Moving a window back to its zoom rectangle revives a stale restore record                                                                              | src/layout/desktop-controls.ts:107 (zoomOf)                                                |     6 |     1 | low      |
 | D39 | Strategy config accepts non-plain objects (e.g. class instances, arrays) as nested option bags                                                         | src/layout/config-check.ts:134 (isPlainObject)                                             |     7 |     1 | low      |

@@ -1,0 +1,52 @@
+{
+ "run": 338,
+ "areas": [
+  {
+   "area": "layout.column-desktop",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
+     "defects": [
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/layout/config-check.ts",
+        "src/layout/inner-config.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "[D91] Flat inner conflicts use the outer schema for shared keys (scour): fixed e069dd0b. Each flat conflict now resolves against the spec of the strategy that declared it, and the pending, resolved and blocker maps are keyed by spec as well as path. The same rule was broken in three neighboring cases, fixed in the same commit:",
+       "sha": "e069dd0b"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour338-layout.column-desktop-b1",
+     "verify": {
+      "ok": true,
+      "files": 5,
+      "testFiles": {
+       "failed": 0,
+       "passed": 258,
+       "total": 258
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7104138000000001,
+     "minutes": 3.8624
+    }
+   ]
+  }
+ ],
+ "commit": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
+ "on": "main",
+ "started": "2026-12-18T22:17:58.877Z"
+}
