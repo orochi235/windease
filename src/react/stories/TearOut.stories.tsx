@@ -42,6 +42,7 @@ import {
   useStack,
   useStore,
 } from '../index.js';
+import { boxesIn, openSpotFor } from './tear-spot.js';
 import '../styles.css';
 import './tear-out.css';
 
@@ -115,6 +116,8 @@ function makeStore(size: TearSizeMode): Store {
 }
 
 const isFloating = (node: Node | undefined) => node?.membership?.placement.floating === true;
+const isRtl = (el: HTMLElement) =>
+  el.ownerDocument.defaultView?.getComputedStyle(el).direction === 'rtl';
 const titleOf = (node: Node) => String(node.meta?.title ?? node.id);
 
 function Tab({
@@ -186,7 +189,7 @@ function PanelStack({ node, moveFocus }: { node: Node; moveFocus: MoveFocus }) {
   const dropIntent = useCallback(({ point, sourceId }: DropIntentContext): DropIntent => {
     const strip = stripRef.current;
     if (!strip) return { kind: 'insert', index: 0 };
-    const rtl = strip.ownerDocument.defaultView?.getComputedStyle(strip).direction === 'rtl';
+    const rtl = isRtl(strip);
     const labels = [...strip.querySelectorAll<HTMLElement>('[data-tab]')];
     const others = labels.filter((el) => el.dataset.tab !== sourceId);
     const index = others.filter((el) => {
@@ -233,14 +236,16 @@ function PanelStackTabs({
   moveFocus: MoveFocus;
 }) {
   const store = useStore();
-  const { placements } = useLayoutContext();
+  const { viewport } = useLayoutContext();
   const { tabs, activeId, activate } = useStack(id);
   const focusableId = activeId ?? tabs[0]?.id;
-  const lostFocusedTab = useRef(false);
+  const lostFocusedTab = useRef<string>(undefined);
   const tabRef = useCallback<RefCallback<HTMLButtonElement>>((element) => {
     if (!element) return;
     return () => {
-      if (element.ownerDocument.activeElement === element) lostFocusedTab.current = true;
+      if (element.ownerDocument.activeElement === element) {
+        lostFocusedTab.current = element.dataset.tab;
+      }
     };
   }, []);
   useLayoutEffect(() => {
@@ -256,12 +261,16 @@ function PanelStackTabs({
         tab.focus({ preventScroll: true });
       }
     }
-    if (!lostFocusedTab.current) return;
-    lostFocusedTab.current = false;
+    const lost = lostFocusedTab.current;
+    if (!lost) return;
+    lostFocusedTab.current = undefined;
     if (requested?.target === 'dock') return;
     const doc = strip.ownerDocument;
     if (doc.activeElement && doc.activeElement !== doc.body) return;
-    strip.querySelector<HTMLButtonElement>('[tabindex="0"]')?.focus({ preventScroll: true });
+    const tab = strip.querySelector<HTMLButtonElement>('[tabindex="0"]');
+    if (tab) tab.focus({ preventScroll: true });
+    // The stack is empty. The torn tab's palette mounts after it and takes the focus.
+    else moveFocus.current = { id: asNodeId(lost), target: 'dock' };
   });
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -273,24 +282,30 @@ function PanelStackTabs({
     if (event.shiftKey && event.key === 'Enter') {
       event.preventDefault();
       const config = store.truth.getNode(id)?.container?.config as { tearSize?: Size } | undefined;
-      const body = placements.get(current.id);
-      const size = config?.tearSize ?? (body ? { w: body.w, h: body.h } : undefined);
+      const size =
+        config?.tearSize ?? (viewport ? { w: viewport.w, h: viewport.h - HEADER } : undefined);
+      const studio = event.currentTarget.closest<HTMLElement>(`[data-node-container="${STUDIO}"]`);
+      if (!size || !studio) return;
+      const tabsRemain = tabs.length > 1;
+      const at = openSpotFor(size, VIEWPORT, {
+        avoid: boxesIn(studio, tabsRemain ? '.to-palette, .to-stack' : '.to-palette'),
+        controls: boxesIn(studio, tabsRemain ? '.to-dock, .to-tabs' : '.to-dock'),
+      });
       moveFocus.current = { id: current.id, target: 'dock' };
       floatNode(store, FLOATING as never, current.id, STUDIO, {
-        at: { x: 40, y: 40 },
+        at,
         container: VIEWPORT,
-        ...(size ? { size } : {}),
+        size,
       });
       return;
     }
     if (event.shiftKey) return;
+    const forward = isRtl(event.currentTarget) ? 'ArrowLeft' : 'ArrowRight';
     let index: number;
     switch (event.key) {
       case 'ArrowLeft':
-        index = (at + tabs.length - 1) % tabs.length;
-        break;
       case 'ArrowRight':
-        index = (at + 1) % tabs.length;
+        index = (at + (event.key === forward ? 1 : tabs.length - 1)) % tabs.length;
         break;
       case 'Home':
         index = 0;

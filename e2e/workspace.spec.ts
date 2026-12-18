@@ -60,6 +60,9 @@ test.describe('workspace: roots the host lays out', () => {
     await openStory(page, STORY);
     await expect(seam(page, 'side', 'main')).toHaveCount(1);
     await page.getByTestId('ws-lock-ws-side').click();
+    await expect(
+      page.getByRole('button', { name: 'Lock sidebar size', pressed: true, exact: true }),
+    ).toBeVisible();
     await expect(seam(page, 'side', 'main')).toHaveCount(0);
     // The dock's seam names neither locked root.
     await expect(seam(page, 'main', 'dock')).toHaveCount(1);
@@ -179,6 +182,9 @@ test.describe('workspace: roots the host lays out', () => {
     await expect.poll(widthOf(page, 'side')).toBe(260);
 
     await page.getByTestId('ws-zoom').click();
+    await expect(
+      page.getByRole('button', { name: 'Zoom main', pressed: true, exact: true }),
+    ).toBeVisible();
     await expect(root(page, 'main')).toHaveAttribute('data-workspace-state', 'zoomed');
     await expect
       .poll(async () => {
@@ -516,6 +522,17 @@ test.describe('Workspace: which root a node is in', () => {
     await expect(root(page, 'side').locator('[data-node="ws-files"]')).toHaveCount(1);
     await expect(page.getByTestId('ws-focused-root')).toHaveText('Main');
     await expect(page.getByTestId('ws-send-to-main')).toBeDisabled();
+  });
+
+  test('keeps keyboard focus on a panel sent to main', async ({ page }) => {
+    await openStory(page, STORY);
+    const outline = page.locator('[data-node="ws-outline"]');
+    await outline.click();
+    await page.getByTestId('ws-send-to-main').focus();
+    await page.keyboard.press('Enter');
+    await expect(root(page, 'main').locator('[data-node="ws-outline"]')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('[data-node="ws-preview"]')).toBeFocused();
   });
 });
 

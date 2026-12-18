@@ -130,7 +130,7 @@ function ResizeLock({ store, id, label }: { store: Store; id: NodeId; label: str
       aria-pressed={locked}
       onClick={() => store.setLock(id, { ...store.getLock(id), resize: !locked })}
     >
-      {locked ? `Unlock ${label} size` : `Lock ${label} size`}
+      Lock {label} size
     </button>
   );
 }
@@ -145,7 +145,7 @@ function ZoomToggle({ store, id, label }: { store: Store; id: NodeId; label: str
       aria-pressed={zoomed}
       onClick={() => store.setHints(id, { zoom: zoomed ? undefined : true })}
     >
-      {zoomed ? `Unzoom ${label}` : `Zoom ${label}`}
+      Zoom {label}
     </button>
   );
 }
@@ -166,7 +166,15 @@ function FocusedRoot({ store }: { store: Store }) {
         type="button"
         data-testid="ws-send-to-main"
         disabled={!panel || rootId === MAIN}
-        onClick={() => panel && store.moveNode(panel, MAIN)}
+        onClick={(event) => {
+          if (!panel) return;
+          // The move disables this button. FocusProvider carries a caret the panel already holds.
+          event.currentTarget
+            .closest('.windease-focus-root')
+            ?.querySelector<HTMLElement>(`[data-node="${CSS.escape(panel)}"]`)
+            ?.focus({ preventScroll: true });
+          store.moveNode(panel, MAIN);
+        }}
       >
         Send to main
       </button>
