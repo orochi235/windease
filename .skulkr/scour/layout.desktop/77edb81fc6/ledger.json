@@ -8,6 +8,7 @@
   "src/layout/desktop/layout.ts",
   "src/layout/desktop/mirror.ts",
   "src/layout/desktop/place.ts",
+  "src/layout/desktop/resize-edge.ts",
   "src/layout/desktop/resize.ts",
   "src/layout/desktop/strategy.ts"
  ],
@@ -209,6 +210,61 @@
    "at": "2026-12-16T01:39:44.540Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.5952307,
+   "minutes": 3.591683333333333,
+   "at": "2026-12-18T17:10:22.153Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.6305913000000001,
+   "minutes": 3.5017333333333336,
+   "at": "2026-12-18T17:13:53.370Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.6418654000000001,
+   "minutes": 4.0851999999999995,
+   "at": "2026-12-18T17:18:15.929Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.7506132999999999,
+   "minutes": 4.705966666666667,
+   "at": "2026-12-18T17:22:59.735Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.6560428,
+   "minutes": 3.9124666666666665,
+   "at": "2026-12-18T17:26:55.433Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -2366,6 +2422,339 @@
      18
     ]
    }
+  },
+  {
+   "id": "D93",
+   "claim": "Shading a window can move it and its move-locked neighbors",
+   "where": "src/layout/desktop/dispatch.ts:221 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "In a 300×300 desktop with wrap enabled and the default 24px cascade, put three implicitly positioned windows of heights 80, 290, and 80 in order. The middle window wraps to (0,0) and the last window shows at (24,24). Lock the last window's movement and minimize the middle one in shade mode. Its 28px title now fits the second slot, so the middle window jumps to (24,24) and the locked last window jumps to (48,48). Shading should roll up the middle window in place and preserve the locked neighbor's position.",
+   "size": "function",
+   "cause": "minimize preserves cascade positions only in icon mode and excludes the toggled window",
+   "confidence": "sure",
+   "recurs": "D80",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ]
+  },
+  {
+   "id": "D94",
+   "claim": "A clamped shaded window can jump down when minimized",
+   "where": "src/layout/desktop/place.ts:101 (placeWindows)",
+   "severity": "medium",
+   "scenario": "With clamp 'all' in a 300px-high desktop, a 100px-high window saved at y=270 shows at y=200. Clicking Minimize in shade mode shrinks it to 28px with the same requested y. The strategy clamps again and draws the shade at y=270. The title bar should stay at y=200 when the window rolls up in place.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "shade height changes the clamp limit while the requested position stays beyond it",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "An incoming icon preview disappears when the caller supplies it through insertItem",
+   "where": "src/layout/desktop/layout.ts:69 (desktopGeometry)",
+   "severity": "medium",
+   "scenario": "Call desktopStrategy(gridStrategy).layout with the resident icons in items and an arriving item with placement.icon=true in preview.insertItem, along with a free preview.cell. This is the direct layout call supported by LayoutPreview and gridStrategy. Desktop searches only the resident icons for the arrival and drops the whole preview when it is absent. The grid should receive the arriving icon and show it in the requested cell.",
+   "size": "function",
+   "cause": "preview routing only recognizes an already inserted item",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21,
+     23
+    ]
+   },
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ]
+  },
+  {
+   "id": "D96",
+   "claim": "Requiring grid drop cells also rejects drops of ordinary desktop windows",
+   "where": "src/layout/desktop/strategy.ts:188 (desktopStrategy.cellAt)",
+   "severity": "medium",
+   "scenario": "Use desktopStrategy(gridStrategy) with container.config.drop={cell:true,fit:'refuse'}. Drag an ordinary window in from another container. Desktop's cellAt returns undefined for the window, which useDropIntentTarget interprets as a failed mandatory cell lookup. The incoming window should use ordinary insertion, signaled by null, while icons still go through the grid's cell rules.",
+   "fix": [
+    "src/layout/desktop.phase2.test.ts",
+    "src/layout/desktop/strategy.ts"
+   ],
+   "size": "line",
+   "cause": "window insertion returns the invalid-cell sentinel",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Shaded windows are classified as icons for docking when the desktop has no icon layer",
+   "where": "src/layout/desktop/strategy.ts:156 (desktopStrategy.float)",
+   "severity": "medium",
+   "scenario": "Tear a tab into desktopStrategy() configured with minimize 'icon' and minimize the resulting window. With no inner strategy it shades, and its title stays on the desktop. Drag it into a stack with tear 'float'. The drag engine asks the source strategy's floats hook whether to dock it, but the hook answers false, so the ordinary move leaves its desktop x/y and tear size record behind. Docking the shaded window should clear its desktop coordinates and restore its previous preferred size.",
+   "size": "function",
+   "cause": "the float hook classifies by minimize mode without checking for an icon layer",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "fix": [
+    "src/layout/desktop/strategy.ts",
+    "src/layout/desktop/place.ts"
+   ]
+  },
+  {
+   "id": "D98",
+   "claim": "A forwarded restore can shift the outer desktop's move-locked windows",
+   "where": "src/layout/desktop/strategy.ts:111 (desktopStrategy.dispatchAffordance)",
+   "severity": "low",
+   "scenario": "Wrap desktopStrategy() in another desktopStrategy and configure the outer desktop with minimize 'icon' and inner.controls=['minimize']. Put an implicitly positioned minimized window first and a move-locked open window second. The inner desktop shades the projected icon and emits the only restore button. Clicking it clears minimized through the forwarded dispatch, moving the first window into the outer cascade and shifting the locked window from (0,0) to (24,24). The outer desktop should preserve the locked window's position as it does for its own Restore button.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "forwarded placement changes skip the outer cascade-preservation step",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "The documented desktop resize and overflow options are ignored",
+   "where": "src/layout/desktop/strategy.ts:91 (desktopStrategy)",
+   "severity": "low",
+   "scenario": "A container following the desktop option list in docs/concepts.md sets resize: true and overflow: 'clip'. A large window has no resize handles and still causes overflow to be reported. The keys read by the strategy are resizable and overflowMode.",
+   "fix": [
+    "docs/concepts.md"
+   ],
+   "size": "line",
+   "cause": "stale option names in the desktop documentation",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "A bar-clamped window with movement locked cannot shrink from the bottom",
+   "where": "src/layout/desktop/resize.ts:74 (edgeRange)",
+   "severity": "medium",
+   "scenario": "In a 300px-high desktop with `clamp: 'bar'`, a 22px title band, and a resizable, move-locked window requested at y=290 with height 100, the window shows at y=278. Drag the south edge up 20px. Its advertised minimum equals its current edge and dispatch leaves it at height 100. Height 80 would leave the title band and locked top at exactly the same y=278.",
+   "size": "function",
+   "cause": "south-edge anchor assumes full-height clamping",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "Floating a tab with carried icon placement does not put it at the requested point",
+   "where": "src/layout/desktop/strategy.ts:164 (desktopStrategy.float.place)",
+   "severity": "medium",
+   "scenario": "Move a desktop icon into a stack with `store.moveNode`, which carries the placement bag, then use `floatNode` to tear it into a desktop at (120,80). The float hook writes x/y but leaves `icon: true`. A desktop with a shelf still tiles the item on the shelf, and a bare desktop leaves it unplaced. The float hook promises a free placement at the supplied point. Carried `minimized: true` under icon mode can likewise put the torn tab back in the icon layer.",
+   "size": "function",
+   "cause": "explicit float does not reconcile icon classification",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "An icon drop preview can promise displacement of other icons that the desktop never renders",
+   "where": "src/layout/desktop/layout.ts:65 (desktopGeometry)",
+   "severity": "medium",
+   "scenario": "Use `desktopStrategy(gridStrategy)` with `inner: { cols: 1, maxRows: 2, compact: 'up' }` and top-level `drop: { cell: 'displace' }`. Put two explicit icons in child order A then B, assigned to rows zero and one. Drop B onto A. Cell hit-testing forwards the top-level drop config and returns A's cell with a priority for B. The desktop's layout forwards only the nested bag, so the grid ignores priority and leaves A above B after the drop. B should take the cell it was dropped on and push A down.",
+   "fix": [
+    "src/layout/desktop/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "nested layout drops the container's cell policy",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "Removing a regular window notifies the icon strategy of a departure of an item it never owned",
+   "where": "src/layout/desktop/strategy.ts:108 (desktopStrategy)",
+   "severity": "low",
+   "scenario": "Wrap a custom icon strategy that stores its resident count in strategy state, seeds it from its initial items, adds the number of IDs in `land`, and subtracts one in `depart`. Use shade mode with two marked icons and a regular window. Moving the regular window out forwards a departure to the icon strategy, although initial state, layout, and arrivals exclude that window. The count drops to one while both icons are still present.",
+   "fix": [
+    "src/layout/forward.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "departures bypass icon-layer membership filtering",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "An inner icon handle with an explicit paint depth can cover a foreground window",
+   "where": "src/layout/desktop/layout.ts:142 (composeDesktop)",
+   "severity": "low",
+   "scenario": "Wrap a custom icon strategy that returns an overlapping click handle with `rect.z: 0` and `paintDepth: 10`. Desktop gives the first foreground window depth 2, while the shipped affordance renderer uses the explicit depth 10 for the handle. Clicking the overlapping part of the window can activate the icon control.",
+   "size": "line",
+   "cause": "layer ceiling ignores explicit affordance paint depth",
+   "confidence": "sure",
+   "recurs": "D88",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "Icon navigation can suppress directional focus between windows",
+   "where": "src/layout/desktop/strategy.ts:52 (desktopStrategy)",
+   "severity": "low",
+   "scenario": "Wrap an icon strategy whose directional navigator returns null when there is no matching icon neighbor. Focus a floating window with another floating window to its right and press Right. Desktop calls the icon navigator with the floating window's ID and an icon-only item list. Its null answer suppresses geometric navigation, so focus cannot move to the neighboring window.",
+   "size": "function",
+   "cause": "forwarded navigation ignores which layer owns the source",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "The concepts guide gives the wrong stacking rule for ranked desktop windows",
+   "where": "src/layout/desktop/place.ts:129 (placeWindows)",
+   "severity": "low",
+   "scenario": "Give the first of two overlapping windows rank 5 and leave the second unranked. The concepts guide says desktop uses item order and placed parents ignore rank, so it predicts the second window on top. The first window paints on top, and raising the second uses a rank patch without changing child order.",
+   "fix": [
+    "docs/concepts.md"
+   ],
+   "size": "function",
+   "cause": "stacking guide predates desktop paint rank",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2421,7 +2810,7 @@
   "lines": 1642
  },
  "lines": 952,
- "reviewAt": "383f94f39678933929e2691019dedce61472e220",
+ "reviewAt": "da098061eff300c4d96ea79bc271b7f45223e03c",
  "fixMoves": [
   {
    "run": 47,
@@ -2485,6 +2874,13 @@
    "from": "33433ea426ec12c1566055da831c22b9f63b2289",
    "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
    "changed": true
+  },
+  {
+   "run": 246,
+   "after": 18,
+   "from": "383f94f39678933929e2691019dedce61472e220",
+   "to": "40be12bf1c232af75525b2153db38e372444c96a",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2505,6 +2901,15 @@
    "from": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
    "to": "302adc7e49a4702c505e7e01affabe838bfe150f",
    "changed": false
+  },
+  {
+   "id": "D80",
+   "run": null,
+   "verdict": "fixed",
+   "after": 18,
+   "from": "40be12bf1c232af75525b2153db38e372444c96a",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": true
   }
  ],
  "drifts": [
@@ -2513,6 +2918,13 @@
    "from": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
    "to": "383f94f39678933929e2691019dedce61472e220",
    "kept": 1
+  },
+  {
+   "after": 18,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "da098061eff300c4d96ea79bc271b7f45223e03c",
+   "kept": 0.91,
+   "gained": 1
   }
  ]
 }

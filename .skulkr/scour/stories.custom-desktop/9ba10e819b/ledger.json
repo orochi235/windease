@@ -1948,7 +1948,7 @@
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1611,
- "reviewAt": "383f94f39678933929e2691019dedce61472e220",
+ "reviewAt": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
  "fixMoves": [
   {
    "run": 23,
@@ -1970,6 +1970,13 @@
    "from": "6e224128c7f00fd3637987ba75044389b4e1ea30",
    "to": "35c0487190b8c249882da3b9495b7806c152e8ca",
    "changed": true
+  },
+  {
+   "run": 234,
+   "after": 19,
+   "from": "383f94f39678933929e2691019dedce61472e220",
+   "to": "e2a9a0ace571b4fe90f7861fa60d7377539ee2f3",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1989,6 +1996,24 @@
    "after": 11,
    "from": "35c0487190b8c249882da3b9495b7806c152e8ca",
    "to": "da06523078aedba170861538f97051027c1c9183",
+   "changed": false
+  },
+  {
+   "id": "D53",
+   "run": null,
+   "verdict": "fixed",
+   "after": 19,
+   "from": "e2a9a0ace571b4fe90f7861fa60d7377539ee2f3",
+   "to": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
+   "changed": false
+  },
+  {
+   "id": "D57",
+   "run": null,
+   "verdict": "fixed",
+   "after": 19,
+   "from": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
+   "to": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
    "changed": false
   }
  ],
