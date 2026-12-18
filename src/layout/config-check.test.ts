@@ -156,6 +156,58 @@ describe('checkStrategyConfig', () => {
     ).toContainEqual(expect.stringMatching(/^column: config 'overflowMode'/));
   });
 
+  it('resolves a flat inner conflict by the spec of the strategy that declared it', () => {
+    const icons = {
+      ...gridStrategy,
+      name: 'icons',
+      configSpec: {
+        overflowMode: ['scroll', 'unplaced'],
+        countLimit: 'number',
+        minimizable: 'number',
+        controls: 'boolean',
+      } satisfies ConfigSpec,
+      configConflicts: [
+        { kind: 'exclusive', keys: ['overflowMode', 'countLimit'] },
+        { kind: 'ignored', key: 'minimizable', when: ['controls'] },
+      ] satisfies ConfigConflict[],
+    };
+    const conflicts = (
+      strategy: {
+        name: string;
+        configSpec?: ConfigSpec;
+        configConflicts?: readonly ConfigConflict[];
+      },
+      config: unknown,
+    ) =>
+      checkStrategyConfig(
+        strategy.name,
+        config,
+        strategy.configSpec!,
+        strategy.configConflicts,
+      ).filter((problem) => /exclusive|ignored/.test(problem));
+    const desk = desktopStrategy(icons);
+    const clash = expect.stringMatching(/'overflowMode' and 'countLimit' are mutually exclusive/);
+    const ignored = expect.stringMatching(/'minimizable' is ignored when 'controls' is set/);
+
+    for (const strategy of [desk, floatingStrategy(desk), desktopStrategy(desk)]) {
+      expect(conflicts(strategy, { overflowMode: 'unplaced', countLimit: 3 })).toEqual([clash]);
+      // 'clip' is the desktop's alone, so the icon layer never sees a clash.
+      expect(conflicts(strategy, { overflowMode: 'clip', countLimit: 3 })).toEqual([]);
+      expect(conflicts(strategy, { minimizable: 2, controls: true })).toEqual([ignored]);
+      expect(conflicts(strategy, { minimizable: true, controls: ['zoom'] })).toEqual([ignored]);
+      expect(conflicts(strategy, { minimizable: 2, controls: ['zoom'] })).toEqual([]);
+    }
+    const wrapped = floatingStrategy(desk);
+    const nested = { overflowMode: 'unplaced', countLimit: 3 };
+    expect(conflicts(wrapped, { inner: nested })).toEqual([
+      expect.stringMatching(/'inner.overflowMode' and 'inner.countLimit' are mutually exclusive/),
+    ]);
+    expect(conflicts(wrapped, { inner: { minimizable: true, controls: ['zoom'] } })).toHaveLength(
+      1,
+    );
+    expect(conflicts(wrapped, { inner: { minimizable: 2, controls: true } })).toHaveLength(1);
+  });
+
   it('keeps desktop overflow active even when the inner float wrapper ignores it', () => {
     const strategy = desktopStrategy(floatingStrategy(gridStrategy));
     expect(

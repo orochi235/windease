@@ -270,22 +270,17 @@ function hasLockedStripDescendant(
       .getChildren(node.id)
       .filter((child) => tree.stateOf(child.lifecycle) === 'visible');
     const members = selection.members(children);
-    const limit = readCount(selection.options.maxItems);
-    if (limit !== undefined && members.size > limit) {
-      const eligible = children.filter((child) => members.has(child.id)).map(nodeToLayoutItem);
-      for (const id of selectByCapacity(eligible, limit).unplaced) members.delete(id);
-    }
-    const drawn = children.filter((child) => members.has(child.id));
+    let drawn = children.filter((child) => members.has(child.id));
     const zoomed = drawn.find((child) => child.id === selection.options.zoom);
-    const zoom =
-      zoomed &&
-      !collapse({
-        id: zoomed.id,
-        parentId: node.id,
-        ...(drag ? { drag } : {}),
-      });
+    const limit = readCount(selection.options.maxItems);
+    // As in layoutStrip, an open zoomed child fills the strip whatever its capacity.
+    if (zoomed && !collapse({ id: zoomed.id, parentId: node.id, ...(drag ? { drag } : {}) })) {
+      drawn = [zoomed];
+    } else if (limit !== undefined && drawn.length > limit) {
+      const withheld = new Set(selectByCapacity(drawn.map(nodeToLayoutItem), limit).unplaced);
+      drawn = drawn.filter((child) => !withheld.has(child.id));
+    }
     for (const child of drawn) {
-      if (zoom && child !== zoomed) continue;
       if (child.lock?.resize) return true;
       pending.push(child);
     }

@@ -213,7 +213,7 @@ export function startPointerSession(
     targetWindow?.removeEventListener('lostpointercapture', onLostCapture, true);
     stopEscape();
     const held = captured;
-    captured = null;
+    watchCapture(null);
     if (held && pointerId !== undefined) {
       try {
         if (held.hasPointerCapture?.(pointerId)) held.releasePointerCapture(pointerId);
@@ -286,6 +286,13 @@ export function startPointerSession(
     if ((e.composedPath()[0] ?? e.target) !== captured && captured.isConnected) return;
     cancel('lost pointer capture', e);
   };
+  // The window sees only the host of a closed shadow root, so the element listens too.
+  const watchCapture = (el: Element | null) => {
+    const listener = onLostCapture as EventListener;
+    captured?.removeEventListener('lostpointercapture', listener, true);
+    captured = el;
+    if (targetWindow) captured?.addEventListener('lostpointercapture', listener, true);
+  };
   const onPress = (e: PointerEvent) => {
     if (pointerId === undefined) return;
     if (same(e) || (active && e.isPrimary && e.pointerType === pointerType)) {
@@ -321,7 +328,7 @@ export function startPointerSession(
         // Detached, or the browser already ended this pointer.
         return false;
       }
-      captured = el;
+      watchCapture(el);
       return true;
     },
     end(after) {

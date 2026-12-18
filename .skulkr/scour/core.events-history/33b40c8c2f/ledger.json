@@ -642,6 +642,17 @@
    "at": "2026-12-18T17:11:48.244Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 58,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/58-codex.md",
+   "costUsd": 0.48795939999999993,
+   "minutes": 1.8652333333333333,
+   "at": "2026-12-18T21:43:21.323Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -857,7 +868,23 @@
    "sightings": [
     2,
     3,
-    4,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/gesture-dom.ts",
+    "src/react/dnd/pointerDrag.ts",
+    "README.md",
+    "src/react/stories/CustomSeam.stories.tsx"
+   ],
+   "late": [
     6,
     7,
     8,
@@ -885,47 +912,6 @@
     31,
     32,
     33
-   ],
-   "sources": {
-    "codex": [
-     2,
-     3,
-     4,
-     6,
-     7,
-     8,
-     9,
-     10,
-     11,
-     12,
-     14,
-     15,
-     16,
-     17,
-     18,
-     19,
-     20,
-     21,
-     22,
-     23,
-     24,
-     25,
-     26,
-     27,
-     28,
-     29,
-     30,
-     31,
-     32,
-     33
-    ]
-   },
-   "fix": [
-    "src/dnd/DragController.ts",
-    "src/gesture-dom.ts",
-    "src/react/dnd/pointerDrag.ts",
-    "README.md",
-    "src/react/stories/CustomSeam.stories.tsx"
    ]
   },
   {
@@ -1222,15 +1208,16 @@
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5,
-    32
+    5
    ],
    "sources": {
     "codex": [
-     5,
-     32
+     5
     ]
-   }
+   },
+   "late": [
+    32
+   ]
   },
   {
    "id": "D21",
@@ -3005,17 +2992,18 @@
    "confidence": "sure",
    "firstOccasion": 23,
    "sightings": [
-    23,
-    32
+    23
    ],
    "sources": {
     "codex": [
-     23,
-     32
+     23
     ]
    },
    "fix": [
     "src/layout-node-adapter.ts"
+   ],
+   "late": [
+    32
    ]
   },
   {
@@ -5372,13 +5360,121 @@
      57
     ]
    }
+  },
+  {
+   "id": "D197",
+   "claim": "Nested strip resize checks apply capacity before zoom, so the wrong descendants count as withheld when deciding whether a resize lock blocks the outer seam",
+   "where": "src/layout-node-adapter.ts:273 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "Place a nested strip in an outer strip, set the nested strip to maxItems: 1, and zoom its second visible child. If that child has lock.resize, the inner strip still draws it because zoom precedes capacity in src/layout/strip/layout.ts. The outer strip drops that child from its lock check before looking for zoom and permits resizing it through the parent seam. Conversely, if only the first child is locked, the outer seam is blocked by a child that zoom hides.",
+   "fix": [
+    "src/layout/strip/layout.ts"
+   ],
+   "size": "function",
+   "cause": "inconsistent capacity and zoom ordering",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D198",
+   "claim": "A gesture reports cancellation after its store change has committed when that change's event delivery loops",
+   "where": "src/gesture.ts:227 (Gesture.release)",
+   "severity": "low",
+   "scenario": "A gesture uses store.transact as its undo wrapper and its commit patches placement. Two store listeners repeatedly respond to placement changes until the store throws event-loop. The transaction and listener changes already stand, but release invokes onEnd('cancel'). The gesture should finish as committed while preserving the delivery error.",
+   "fix": [
+    "src/store/transaction.ts"
+   ],
+   "size": "function",
+   "cause": "post-commit delivery failure treated as rollback",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D199",
+   "claim": "History treats delivery failures from unrelated work as successful restores",
+   "where": "src/history.ts:136 (HistoryController.visit)",
+   "severity": "low",
+   "scenario": "An undo restore callback first updates a second store used for UI state, then deserializes the snapshot into the document store. If the first update's listeners trigger event-loop, deserialize is never reached. The history cursor still moves backward while the document remains at the newer snapshot, and a retry skips that entry.",
+   "fix": [
+    "src/store/transaction.ts"
+   ],
+   "size": "design",
+   "cause": "error code used as proof that the snapshot was applied",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D200",
+   "claim": "Nested strip resize checks ignore the active flowed page and extent-based overflow, so resize-locked panes that are not shown are misjudged when deciding whether the outer seam can resize",
+   "where": "src/layout-node-adapter.ts:270 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "Wrap the inner strip in pageStrategy(stripStrategy) with mode: 'flowed' and inner.maxItems: 1. With two children and page 1 selected, the second child is drawn. The resize check applies maxItems to both pages at once and protects the first child instead. A similar mismatch occurs on a plain inner strip with overflowMode: 'unplaced' when its viewport fits only the first child: a resize lock on the withheld second child still blocks the outer seam.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "visibility inferred from arrangement membership and count alone",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D201",
+   "claim": "Pointer sessions miss capture loss inside closed shadow roots, so the session stays active",
+   "where": "src/gesture-dom.ts:283 (onLostCapture)",
+   "severity": "low",
+   "scenario": "Bind an affordance inside a closed shadow root, as a host can do with AffordanceHandle, and let its session capture the pointer. While the pointer is down, another element takes that capture. A window listener sees the closed shadow host as the event target and first visible composed-path entry. Because the original affordance is still connected, the session ignores the loss and keeps following the press, potentially committing on release despite the default cancel-on-loss option.",
+   "size": "function",
+   "cause": "capture identity checked from outside the closed shadow root",
+   "confidence": "sure",
+   "recurs": "D195",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1359,
  "firstArea": "core_2",
- "reviewAt": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+ "reviewAt": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
  "fixMoves": [
   {
    "run": 19,
@@ -5497,6 +5593,13 @@
    "after": 57,
    "from": "ac71de74d6e795a2ed6ca394320b747beb182931",
    "to": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
+   "changed": true
+  },
+  {
+   "run": 315,
+   "after": 57,
+   "from": "acbcca691567dc1fa13fdc87002359caf3b738b3",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "changed": true
   }
  ],
@@ -5707,6 +5810,24 @@
    "from": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
    "to": "acbcca691567dc1fa13fdc87002359caf3b738b3",
    "changed": false
+  },
+  {
+   "id": "D187",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 58,
+   "from": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "to": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "changed": false
+  },
+  {
+   "id": "D188",
+   "run": null,
+   "verdict": "fixed",
+   "after": 58,
+   "from": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "to": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
+   "changed": false
   }
  ],
  "drifts": [
@@ -5742,6 +5863,12 @@
    "to": "ac71de74d6e795a2ed6ca394320b747beb182931",
    "kept": 0.808,
    "lost": 1
+  },
+  {
+   "after": 57,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "kept": 1
   }
  ]
 }

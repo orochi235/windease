@@ -8,6 +8,12 @@ section below.
 
 ## Unreleased
 
+- A pointer session cancels when an element inside a closed shadow root loses the
+  pointer capture. It used to keep following the press and could commit on release.
+- `Gesture` calls `onEnd('commit')` when its change was made but listeners then
+  answered each other until the store threw `event-loop`. `release()` still throws.
+- A strip inside a strip that sets both `zoom` and `maxItems` blocks the outer seam
+  only when its zoomed child is locked against resizing.
 - A float or wrap in a container drawn with `runStrategyForContainer` uses the
   viewport and strategy it was drawn with: a stacked window keeps its place, and
   the windows inside lose their desktop coordinates. Once a host is mounted, its
@@ -507,6 +513,9 @@ section below.
   transfers commit the source and destination order callbacks together.
 - The Blender presets in `windease/nuts` no longer let one seam destroy a
   split that holds several editors, and an area left after a merge fills the space.
+- Config diagnostics check an inner strategy's conflicting options by that strategy's
+  own schema when they are given flat. `desktopStrategy` used to miss a conflict over
+  a key it declares too, and to report one over a value only it accepts.
 
 ## 3.0.0
 

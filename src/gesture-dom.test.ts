@@ -203,6 +203,25 @@ describe('startPointerSession', () => {
     expect(on.held.active).toBe(false);
   });
 
+  it('detects capture loss inside a closed shadow root, but not a descendant’s', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => host.remove());
+    const el = host.attachShadow({ mode: 'closed' }).appendChild(document.createElement('div'));
+    const child = el.appendChild(document.createElement('span'));
+    el.setPointerCapture = vi.fn();
+    const on = session();
+    expect(on.held.capture(el)).toBe(true);
+    const lose = (target: Element) =>
+      target.dispatchEvent(
+        new PointerEvent('lostpointercapture', { ...mouse, bubbles: true, composed: true }),
+      );
+    lose(child);
+    expect(on.cancel).not.toHaveBeenCalled();
+    lose(el);
+    expect(on.cancel).toHaveBeenCalledExactlyOnceWith('lost pointer capture', expect.any(Event));
+    expect(on.held.active).toBe(false);
+  });
+
   it('cancels a late release wait when the host tears down', () => {
     const on = session();
     const after = vi.fn();

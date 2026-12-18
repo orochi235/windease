@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createNode } from './constructors.js';
 import { Gesture, type GestureOptions } from './gesture.js';
 import { HistoryController } from './history.js';
+import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 
@@ -346,6 +348,37 @@ describe('Gesture — release', () => {
     expect(onEnd).toHaveBeenCalledWith('cancel');
     expect(g.state()).toEqual({ active: false, armed: null, message: '' });
   });
+
+  it.each([true, false])(
+    'ends as a commit when only the delivery of its change fails (undo step: %s)',
+    (undoable) => {
+      const store = new Store();
+      const id = asNodeId('pane');
+      store.registerNode(createNode({ id }));
+      const count = () => (store.truth.getNode(id)?.meta?.n as number | undefined) ?? 0;
+      store.events.on('node.metaChanged', () => store.setMeta(id, { n: count() + 1 }));
+      const onEnd = vi.fn();
+      const { g, commit } = make({
+        onEnd,
+        ...(undoable
+          ? {
+              undo: {
+                label: () => 'edit',
+                transact: (fn, label) => {
+                  store.transact(fn, label);
+                },
+              },
+            }
+          : {}),
+      });
+      commit.mockImplementation(() => store.setMeta(id, { n: 1 }));
+      g.begin();
+      g.offer('a');
+      expect(() => g.release()).toThrow(expect.objectContaining({ code: 'event-loop' }));
+      expect(count()).toBeGreaterThan(1);
+      expect(onEnd).toHaveBeenCalledExactlyOnceWith('commit');
+    },
+  );
 
   it('refuses release after the armed target loses permission', () => {
     let allowed = true;

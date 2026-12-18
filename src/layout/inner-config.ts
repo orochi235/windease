@@ -132,20 +132,15 @@ export function compositeSpec(
   const flatOnly = Object.keys(innerSpec).filter(
     (key) => key !== 'inner' && !Object.hasOwn(own, key),
   );
-  const conflicts = [
+  // A nested conflict has no flat form, since its keys sit under 'inner'.
+  const flatConflicts = (inner.configConflicts ?? []).filter(
+    (conflict) => configConflictDepth(conflict) === 0,
+  );
+  const configConflicts: ConfigConflict[] = [
     ...flatOnly.map((key) => ({ kind: 'ignored' as const, key, when: ['inner'] })),
     ...nestedConfigConflicts(inner.configConflicts),
-    ...(inner.configConflicts ?? []).map(flatConfigConflict),
+    ...flatConflicts.map((conflict) => flatConfigConflict(conflict, inner.configSpec)),
   ];
-  const unique = new Map<string, ConfigConflict>();
-  for (const conflict of conflicts) {
-    const key = JSON.stringify(
-      conflict.kind === 'exclusive'
-        ? [configConflictDepth(conflict), conflict.kind, ...conflict.keys]
-        : [configConflictDepth(conflict), conflict.kind, conflict.key, ...conflict.when],
-    );
-    if (!unique.has(key)) unique.set(key, conflict);
-  }
   const configSpec = { ...innerSpec, ...own, inner: optionBagSpec(inner.configSpec) };
   registerSharedFlatFields(configSpec, own, inner);
   flatInnerOptions.set(configSpec, {
@@ -155,5 +150,5 @@ export function compositeSpec(
       ? { own: new Set(Object.keys(own)) }
       : {}),
   });
-  return { configSpec, configConflicts: [...unique.values()] };
+  return { configSpec, configConflicts };
 }

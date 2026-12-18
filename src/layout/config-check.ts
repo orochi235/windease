@@ -264,19 +264,33 @@ interface FlatFields {
   spec: ConfigSpec;
 }
 
+/** Where a flat conflict's keys sit, and the spec of the strategy that declared
+ *  it. Without one, the enclosing spec reads them. */
+interface FlatScope {
+  path: readonly string[];
+  spec: ConfigSpec | undefined;
+}
+
 const flatInnerFields = new WeakMap<ConfigSpec, FlatFields[]>();
 const untypedFlatInner = new WeakSet<ConfigSpec>();
-const flatConflictScopes = new WeakMap<ConfigConflict, string[]>();
+const flatConflictScopes = new WeakMap<ConfigConflict, FlatScope>();
 const nestedConflictDepths = new WeakMap<ConfigConflict, number>();
 
 export function configConflictDepth(conflict: ConfigConflict): number {
   return nestedConflictDepths.get(conflict) ?? 0;
 }
 
-/** A conflict inherited from a flat wrapper only applies without its inner bag. */
-export function flatConfigConflict(conflict: ConfigConflict): ConfigConflict {
+/** A conflict inherited from a flat wrapper only applies without its inner bag,
+ *  and reads its keys as the strategy that declared it does. */
+export function flatConfigConflict(
+  conflict: ConfigConflict,
+  spec: ConfigSpec | undefined,
+): ConfigConflict {
   const copy = { ...conflict };
-  flatConflictScopes.set(copy, []);
+  flatConflictScopes.set(copy, {
+    path: [],
+    spec: flatConflictScopes.get(conflict)?.spec ?? spec,
+  });
   nestedConflictDepths.set(copy, configConflictDepth(conflict));
   return copy;
 }
@@ -284,18 +298,23 @@ export function flatConfigConflict(conflict: ConfigConflict): ConfigConflict {
 export function nestedConfigConflict(from: ConfigConflict, to: ConfigConflict): ConfigConflict {
   nestedConflictDepths.set(to, configConflictDepth(from) + 1);
   const scope = flatConflictScopes.get(from);
-  if (scope) flatConflictScopes.set(to, ['inner', ...scope]);
+  if (scope) flatConflictScopes.set(to, { ...scope, path: ['inner', ...scope.path] });
   return to;
+}
+
+function bagAt(config: unknown, path: readonly string[]): unknown {
+  let bag = config;
+  for (const key of path) {
+    if (!isOptionBag(bag)) return undefined;
+    bag = bag[key];
+  }
+  return bag;
 }
 
 function appliesInBag(conflict: ConfigConflict, config: Record<string, unknown>): boolean {
   const scope = flatConflictScopes.get(conflict);
   if (!scope) return true;
-  let bag: unknown = config;
-  for (const key of scope) {
-    if (!isOptionBag(bag)) return false;
-    bag = bag[key];
-  }
+  const bag = bagAt(config, scope.path);
   return isOptionBag(bag) && !isOptionBag(bag.inner);
 }
 
@@ -466,31 +485,58 @@ function checkKeys(
   const blockers = new Map<string, Set<string>>();
   const pending = new Set<string>();
   const resolved = new Map<string, boolean>();
-  const pathOf = (key: string, conflict: ConfigConflict) =>
-    configPath(spec, key, configConflictDepth(conflict));
-  const address = (path: readonly string[]) => JSON.stringify(path);
+  const pathOf = (key: string, conflict: ConfigConflict) => {
+    const scope = flatConflictScopes.get(conflict);
+    const depth = configConflictDepth(conflict);
+    if (!scope?.spec) return configPath(spec, key, depth);
+    const local = key.slice(scope.path.reduce((length, name) => length + name.length + 1, 0));
+    return [...scope.path, ...configPath(scope.spec, local, depth - scope.path.length)];
+  };
+  // Wrapper and inner can read one flat key differently, so each spec's
+  // reading of a path resolves apart. The bags down to the scope are shared.
+  const specIds = new Map<ConfigSpec, number>([[spec, 0]]);
+  const readingOf = (path: readonly string[], conflict: ConfigConflict) => {
+    const scope = flatConflictScopes.get(conflict);
+    return scope?.spec && path.length > scope.path.length
+      ? { path: scope.path, spec: scope.spec }
+      : { path: [], spec };
+  };
+  const address = (path: readonly string[], conflict: ConfigConflict) => {
+    const reading = readingOf(path, conflict);
+    const id = specIds.get(reading.spec) ?? specIds.size;
+    specIds.set(reading.spec, id);
+    return JSON.stringify([id, ...path]);
+  };
+  const isValid = (path: readonly string[], conflict: ConfigConflict) => {
+    const reading = readingOf(path, conflict);
+    return hasValidValue(
+      bagAt(config, reading.path),
+      reading.spec,
+      path.slice(reading.path.length),
+    );
+  };
 
-  function remember(path: string[]): string {
-    const key = address(path);
+  function remember(path: string[], conflict: ConfigConflict): string {
+    const key = address(path, conflict);
     if (pending.has(key) || resolved.has(key)) return key;
-    if (!hasValidValue(config, spec, path)) {
+    if (!isValid(path, conflict)) {
       resolved.set(key, false);
       return key;
     }
     pending.add(key);
-    if (path.length > 1) parents.set(key, remember(path.slice(0, -1)));
+    if (path.length > 1) parents.set(key, remember(path.slice(0, -1), conflict));
     return key;
   }
 
   const scopedConflicts = (conflicts ?? []).filter((conflict) => appliesInBag(conflict, config));
   for (const conflict of scopedConflicts) {
     if (conflict.kind === 'exclusive') {
-      for (const key of conflict.keys) remember(pathOf(key, conflict));
+      for (const key of conflict.keys) remember(pathOf(key, conflict), conflict);
       continue;
     }
-    const target = remember(pathOf(conflict.key, conflict));
+    const target = remember(pathOf(conflict.key, conflict), conflict);
     const keys = blockers.get(target) ?? new Set<string>();
-    for (const key of conflict.when) keys.add(remember(pathOf(key, conflict)));
+    for (const key of conflict.when) keys.add(remember(pathOf(key, conflict), conflict));
     blockers.set(target, keys);
   }
   // A key is active only when its containing bag is active and all its
@@ -513,27 +559,29 @@ function checkKeys(
     if (pending.size === previous) break;
   }
   const active = (key: string, conflict: ConfigConflict) =>
-    resolved.get(address(pathOf(key, conflict))) === true;
+    resolved.get(address(pathOf(key, conflict), conflict)) === true;
 
+  // Two layers can declare the same conflict over the same flat keys.
+  const clashes = new Set<string>();
   for (const conflict of scopedConflicts) {
     if (conflict.kind === 'exclusive') {
       const clashing = [...new Set(conflict.keys)].filter((key) => active(key, conflict));
       if (clashing.length > 1) {
-        problems.push(`${strategyName}: config ${list(clashing)} are mutually exclusive — set one`);
+        clashes.add(`${strategyName}: config ${list(clashing)} are mutually exclusive — set one`);
       }
       continue;
     }
     const path = pathOf(conflict.key, conflict);
-    if (!hasValidValue(config, spec, path)) continue;
-    const parent = parents.get(address(path));
+    if (!isValid(path, conflict)) continue;
+    const parent = parents.get(address(path, conflict));
     if (parent !== undefined && resolved.get(parent) !== true) continue;
     const effective = conflict.when.filter((key) => active(key, conflict));
     if (effective.length > 0) {
-      problems.push(
+      clashes.add(
         `${strategyName}: config '${conflict.key}' is ignored when ${list(effective)} is set`,
       );
     }
   }
 
-  return problems;
+  return [...problems, ...clashes];
 }
