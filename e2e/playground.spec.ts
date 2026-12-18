@@ -155,6 +155,41 @@ test('the keyboard cannot move an emptied Playground zone out of its place', asy
   }
 });
 
+test('Playground panes keep their buttons in reach in a crowded or finely divided zone', async ({
+  page,
+}) => {
+  await openStory(page, STORY);
+  await page.locator('[data-affordance-hit="resize-x-main-dock"]').press('Home');
+  const buttonsFit = (id: string) =>
+    page.locator(`[data-node="${id}"]`).evaluate((pane) => {
+      const { left, right, bottom } = pane.getBoundingClientRect();
+      return [...pane.querySelectorAll('button')].every((button) => {
+        const box = button.getBoundingClientRect();
+        return box.width > 0 && box.left >= left && box.right <= right && box.bottom <= bottom;
+      });
+    });
+
+  const cols = page
+    .locator('.pg-zone-controls')
+    .filter({ hasText: 'Main' })
+    .getByLabel('cols', { exact: true });
+  for (const count of ['4', '40']) {
+    await cols.fill(count);
+    await settledBox(page.locator('[data-node="panel-2"]'));
+    await expect.poll(() => buttonsFit('panel-2')).toBe(true);
+  }
+  await page.locator('[data-node="panel-2"]').getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('[data-node="panel-2"]')).toHaveCount(0);
+
+  const add = page.getByRole('button', { name: '+ Tool → Dock' });
+  for (let n = 3; n <= 8; n++) await add.click();
+  const last = page.locator('[data-node="tool-8"]');
+  await settledBox(last);
+  await expect.poll(() => buttonsFit('tool-8')).toBe(true);
+  await last.getByRole('button', { name: 'Close' }).click();
+  await expect(last).toHaveCount(0);
+});
+
 test('Mixed Provenance names its declared panes and removes imperative panes by creation order', async ({
   page,
 }) => {

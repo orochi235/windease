@@ -44,6 +44,8 @@ const MAIN_MIN_WIDTH = 230;
 const SIDEBAR_MIN_WIDTH = 170;
 const DOCK_MIN_HEIGHT = 160;
 const ZONE_GAP = 6;
+/** Keeps a pane's pin and close buttons whole; a zone short of room scrolls. */
+const PANE_MIN_SIZE = { w: 100, h: 32 };
 
 /** Whether the zone's own strategy would refuse one more pane, as it would a drop. */
 function zoneFull(store: Store, id: NodeId): boolean {
@@ -82,7 +84,10 @@ function makeStore(): Store {
       parentId: ROOT,
       meta: { title: 'Main' },
       hints: { minSize: { w: MAIN_MIN_WIDTH, h: MAIN_MIN_HEIGHT } },
-      container: { strategyId: 'grid', config: { cols: 2, gap: 8, padding: 8 } },
+      container: {
+        strategyId: 'grid',
+        config: { cols: 2, gap: 8, padding: 8, overflowMode: 'scroll' },
+      },
     }),
   );
   s.showNode(MAIN);
@@ -123,9 +128,12 @@ function makeStore(): Store {
         id: nid,
         parentId: parent,
         meta: { title },
-        ...(h !== undefined || w !== undefined
-          ? { hints: { preferredSize: { w: w ?? 0, h: h ?? 0 } } }
-          : {}),
+        hints: {
+          minSize: PANE_MIN_SIZE,
+          ...(h !== undefined || w !== undefined
+            ? { preferredSize: { w: w ?? 0, h: h ?? 0 } }
+            : {}),
+        },
       }),
     );
     s.showNode(nid);
@@ -141,6 +149,7 @@ function makeStore(): Store {
 }
 
 function ZoneShell({ store, zoneId, chrome }: { store: Store; zoneId: NodeId; chrome: ChromeMap }) {
+  const scroller = useRef<HTMLDivElement>(null);
   const title = zoneId === MAIN ? 'Main' : zoneId === SIDEBAR ? 'Sidebar' : 'Dock';
   return (
     <div className="pg-zone-shell">
@@ -150,7 +159,15 @@ function ZoneShell({ store, zoneId, chrome }: { store: Store; zoneId: NodeId; ch
         title={title}
         variant={zoneId === MAIN ? 'grid' : zoneId === SIDEBAR ? 'sidebar' : 'none'}
       />
-      <Container parentId={zoneId} chrome={chrome} className="pg-zone-inner" affordances />
+      <div ref={scroller} className="pg-zone-scroll">
+        <Container
+          parentId={zoneId}
+          chrome={chrome}
+          className="pg-zone-inner"
+          affordances
+          scrollRef={scroller}
+        />
+      </div>
     </div>
   );
 }
@@ -164,7 +181,7 @@ function PlaygroundPanel({ node, store }: { node: Node; store: Store }) {
     <DragHandle nodeId={node.id} className="pg-drag">
       <div className="windease-panel">
         <header className="windease-panel__title">
-          <span>{String(node.meta?.title ?? node.id)}</span>
+          <span className="pg-panel-name">{String(node.meta?.title ?? node.id)}</span>
           <span className="pg-panel-actions">
             <button
               type="button"
@@ -233,12 +250,8 @@ export const Playground: Story = () => {
       const n = counter.current[kind];
       const id = asNodeId(`${kind}-${n}`);
       const title = `${kind.charAt(0).toUpperCase()}${kind.slice(1)} ${n}`;
-      const hints =
-        kind === 'widget'
-          ? { preferredSize: { w: 0, h: 100 } }
-          : kind === 'tool'
-            ? { preferredSize: { w: 100, h: 0 } }
-            : undefined;
+      const preferredSize =
+        kind === 'widget' ? { w: 0, h: 100 } : kind === 'tool' ? { w: 100, h: 0 } : undefined;
       store.registerNode(
         createNode({
           kind: 'panel',
@@ -246,7 +259,7 @@ export const Playground: Story = () => {
           id,
           parentId: zone,
           meta: { title },
-          ...(hints ? { hints } : {}),
+          hints: { minSize: PANE_MIN_SIZE, ...(preferredSize ? { preferredSize } : {}) },
         }),
       );
       store.showNode(id);
