@@ -138,13 +138,13 @@ export function ZoneShell(props: ZoneShellProps) {
     ...(props.fit || scrollFrame ? FITTED_BOX : null),
     ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
     ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
-    ...(props.scrollRef && (extent?.marginLeft || extent?.marginTop)
-      ? { overflow: 'visible' }
-      : null),
     ...boxExtent,
     ...(scrollFrame ? { overflow: 'visible' } : null),
+    // An authored size can hold the box short of the extent it reports, so the
+    // wrapper clips and the box never does.
+    ...(extent ? { overflow: 'visible' } : null),
     ...(measuresOwnBox && extent
-      ? { width: props.style?.width, height: props.style?.height, overflow: 'visible' }
+      ? { width: props.style?.width, height: props.style?.height }
       : null),
     ...viewStyle(view),
     ...(fitted?.boxStyle ?? scrollFrame?.boxStyle ?? props.style),

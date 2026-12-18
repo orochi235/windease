@@ -390,6 +390,34 @@ describe('scroll-mode extent', () => {
     );
     expect(c.querySelector<HTMLElement>(`[data-node="${Z}"]`)?.style.height).toBe('600px');
   });
+
+  it('leaves an overflowing Zone unclipped when its authored height stops short', () => {
+    const tree = (h: number) => (
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Zone
+            id={Z}
+            strategyId="strip"
+            config={{ axis: 'y', overflowMode: 'scroll' }}
+            viewport={{ w: 200, h: 400 }}
+            scrollRef={{ current: null }}
+            style={{ height: '100%' }}
+          >
+            {['a', 'b', 'c'].map((id) => (
+              <Panel key={id} id={asNodeId(id)} placement={{ size: { h } }} />
+            ))}
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const zone = (c: HTMLElement) => c.querySelector<HTMLElement>(`[data-node="${Z}"]`)!.style;
+    expect(zone(render(tree(200)).container)).toMatchObject({
+      height: '100%',
+      overflow: 'visible',
+    });
+    cleanup();
+    expect(zone(render(tree(100)).container).overflow).toBe('');
+  });
 });
 
 it('gives single-axis extent spacers a nonzero cross axis', () => {
