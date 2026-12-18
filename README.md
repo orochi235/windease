@@ -1430,6 +1430,7 @@ across those ancestors, so a surrounding grip that claims touches blocks a
 swipe on the inner source. A grip styled with `display: contents` claims
 touches on its element children. Wrap bare text in an element if it should
 also initiate a touch drag.
+A flow pane styled that way can't be [raised](#desktop-windows) through CSS.
 `<DragProvider touchHold={{ delay, slop }}>` changes either for its subtree.
 Carried to the edge of a container with a `scrollRef`, the held row scrolls the
 list as a mouse drag does (see
@@ -1858,6 +1859,11 @@ the row as it is drawn. `<Container>` and the presets render flow panes in
 `node.placementChanged`, not `node.reordered`; it is still one undo step with
 the focus change and still stopped by `lock.arrange`, and a pin does not hold
 a flow pane below its siblings.
+
+A flow pane needs a box to be raised or reordered through CSS. A `<Panel>` styled
+`display: contents` keeps its document position and paint order, because CSS
+ignores `z-index`, `position` and `order` there; put that style on an element
+inside the Panel instead.
 
 | Config | Default | Meaning |
 | --- | --- | --- |

@@ -893,6 +893,7 @@ function StoreContainer({
           renderedPlacements,
           paint,
           previewSourceId,
+          (id) => live.has(id),
         )}
         dispatch={layout.dispatchAffordance}
         store={store}

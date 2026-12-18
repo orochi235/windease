@@ -165,6 +165,42 @@ describe('content sizing in the declarative path', () => {
     expect(measured?.style.display).toBe('');
   });
 
+  it('measures imperative chrome only while its Zone places it', () => {
+    const tree = (flow: boolean) => {
+      const store = new Store();
+      const child = createNode({ id: A, parentId: Z, hints: { sizing: { h: 'content' } } });
+      return {
+        store,
+        child,
+        ui: (
+          <Provider store={store}>
+            <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+              <Zone
+                id={Z}
+                strategyId="strip"
+                config={{ axis: 'y' }}
+                viewport={{ w: 200, h: 400 }}
+                {...(flow ? { hints: { render: 'flow' } } : {})}
+                renderImperative={() => <span data-testid="chrome">Chrome</span>}
+              />
+            </StrategyRegistryProvider>
+          </Provider>
+        ),
+      };
+    };
+    for (const flow of [false, true]) {
+      const { store, child, ui } = tree(flow);
+      const { getByTestId } = render(ui);
+      act(() => {
+        store.registerNode(child);
+        store.showNode(A);
+        store.flushNow();
+      });
+      expect(getByTestId('chrome').parentElement?.style.display).toBe(flow ? 'contents' : '');
+      cleanup();
+    }
+  });
+
   it('includes the Panel shell’s border and padding in its natural height', () => {
     installRO({ a: 60 });
     const { getByTestId } = render(

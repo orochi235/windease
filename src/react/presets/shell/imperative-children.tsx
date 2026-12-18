@@ -93,7 +93,7 @@ export function useImperativeChildren(
             markContainer={sizing !== undefined}
             widthByContent={sizing?.w === 'content'}
             heightByContent={sizing?.h === 'content'}
-            observe={sizing ? layout.observeNatural : undefined}
+            observe={sizing ? flowLayout.observeNatural : undefined}
           >
             {renderImperative(node)}
           </MeasuredContent>
@@ -108,7 +108,6 @@ export function useImperativeChildren(
     mayPlaceImperative,
     imperativeChildren,
     layout.placements,
-    layout.observeNatural,
     layoutInfo.previewSourceId,
     id,
     rovingId,
@@ -117,15 +116,20 @@ export function useImperativeChildren(
   ]);
 }
 
+/** Whether this host draws a child: declared in its JSX, or drawn by `renderImperative`. */
+export function presetRenders(
+  registry: ChildRegistryAPI,
+  imperative: ReadonlySet<NodeId>,
+): (id: NodeId) => boolean {
+  return (id) => registry.entry(id) !== undefined || imperative.has(id);
+}
+
 /** Locally declared children and store-owned panes this host actually draws. */
 export function renderedPresetLayout<T extends Pick<ContainerLayout, 'placements' | 'unplaced'>>(
   layout: T,
-  registry: ChildRegistryAPI,
-  imperative: ReadonlySet<NodeId>,
+  renders: (id: NodeId) => boolean,
 ): T {
-  const placements = new Map(
-    [...layout.placements].filter(([id]) => registry.entry(id) || imperative.has(id)),
-  );
+  const placements = new Map([...layout.placements].filter(([id]) => renders(id)));
   if (placements.size === layout.placements.size) return layout;
   const unplaced = new Set(layout.unplaced);
   for (const id of layout.placements.keys()) if (!placements.has(id)) unplaced.add(id);
