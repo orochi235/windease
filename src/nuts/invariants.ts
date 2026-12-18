@@ -1,11 +1,13 @@
 import type {
   HiddenItem,
   LayoutItem,
+  LayoutPreview,
   LayoutResult,
   LayoutStrategy,
   Rect,
   Size,
 } from '../layout-types.js';
+import type { LayoutPoint } from '../space.js';
 
 /**
  * One layout lifted from real software: where it comes from, the container it
@@ -27,9 +29,13 @@ export interface Scenario {
   state?: unknown;
 }
 
+/** Lay `scenario` out with `strategy`, seeding its state when the scenario has none. */
 export function runScenario<TState, TMeta>(
   strategy: LayoutStrategy<TState, string, TMeta>,
-  scenario: Pick<Scenario, 'items' | 'hidden' | 'container' | 'options' | 'state'>,
+  scenario: Pick<Scenario, 'items' | 'hidden' | 'container' | 'options' | 'state'> & {
+    preview?: LayoutPreview;
+    pointer?: LayoutPoint;
+  },
 ): LayoutResult<string, TMeta> {
   const state = (
     scenario.state === undefined
@@ -42,6 +48,8 @@ export function runScenario<TState, TMeta>(
     container: scenario.container,
     state,
     options: scenario.options,
+    ...(scenario.preview ? { preview: scenario.preview } : {}),
+    ...(scenario.pointer ? { pointer: scenario.pointer } : {}),
   });
 }
 

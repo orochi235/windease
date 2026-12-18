@@ -55,6 +55,21 @@ describe('windease/nuts', () => {
     expect(layout).toHaveBeenCalledWith(expect.objectContaining({ state: null }));
   });
 
+  it('hands the strategy the pointer, preview and hidden children of a layout input', () => {
+    const layout = vi.fn(() => ({ placements: new Map(), affordances: [] }));
+    const input = {
+      items: [{ id: 'a' }],
+      hidden: [{ id: 'b', before: 1 }],
+      container: { w: 100, h: 100 },
+      options: { gain: 2 },
+      state: undefined,
+      pointer: { x: 10, y: 20 },
+      preview: { insertId: 'c', insertIndex: 0, cursor: { x: 10, y: 20 } },
+    };
+    runScenario({ name: 'recorder', layout }, input);
+    expect(layout).toHaveBeenCalledWith(input);
+  });
+
   it('keeps generated values within range for negative seeds', () => {
     const first = prng(-1);
     const second = prng(-1);

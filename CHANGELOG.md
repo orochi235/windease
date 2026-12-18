@@ -516,6 +516,8 @@ section below.
 - Config diagnostics check an inner strategy's conflicting options by that strategy's
   own schema when they are given flat. `desktopStrategy` used to miss a conflict over
   a key it declares too, and to report one over a value only it accepts.
+- `runScenario` in `windease/nuts` hands the strategy the `pointer` and `preview` of
+  the input it is given. It used to drop both.
 
 ## 3.0.0
 
