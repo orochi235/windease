@@ -24,13 +24,9 @@
 - `floatWrapProjection` and `floatPlacementFor` are already deleted. What is left of step 6 is the pair of evaluations in `floatNode`, `projectFloatDestination`'s `departure` argument, and `tearSizeReader`.
 - Step 7 is built but for tears: `drag.accepts` goes through `AcceptVerdicts` and `checkAccept`, which reads `DropTrials`. Only a tear misses the cache.
 
-## The decision for Mike: step 6's cache
+## Decided: no tear cache (Mike, 2026-12-18)
 
-The design caches a tear's structure and evaluates only `float.place` per sample, to spare a trial per sample. Measured 2026-12-18 on teitou (`src/store/trial.bench.ts`, 3,000 samples a case): a tear out of one stack in a 500-node tree is **94 µs at p95** (80 µs at p50), against 113 µs for the slowest cached trial and the 1 ms budget. At 120 samples a second that is about 1% of a core.
-
-The cache is also not small. A policy reads the post-drop tree through the store, so a cached structure would have to be written back into the store for each sample, which needs a redo journal beside the undo one.
-
-**Recommended:** don't build it; amend the design's step 6 and drop the TODO entry with this measurement. Tasks 1–3 don't depend on the answer.
+A tear keeps running one uncached trial per sample: 94 µs at p95 in a 500-node tree (`src/store/trial.bench.ts`, teitou), against the 1 ms budget. The design's "Tear" section says why.
 
 ## Review Focus
 
@@ -80,7 +76,7 @@ The cache is also not small. A policy reads the post-drop tree through the store
 
 ### Task 4: Pin step 7, and close out
 
-- [ ] **Step 1:** Test in `src/dnd/DragEngine.outcomes.test.ts`: a collapse policy that asks `drag.accepts` for three empty containers on each of ten samples with one plan asks each container's accept policy once. If tears stay uncached, say so in the test's name.
+- [ ] **Step 1:** Test in `src/dnd/DragEngine.outcomes.test.ts`: a collapse policy that asks `drag.accepts` for three empty containers on each of ten samples with one plan asks each container's accept policy once. Use a drop that is not a tear: tears are uncached by decision.
 - [ ] **Step 2:** Mark steps 5–7 done in the design, with the benchmark. Update `TODO.md` (the HIGH entry, and "A tear reruns its whole trial"), `CHANGELOG.md`, and `docs/HANDOFF.md`.
 - [ ] **Step 3:** `onto test`, then merge to `main`. Re-rule `fixed --in <commit>`: dnd_1 D240, D245, D248, and core.split-snapshot D109, which resumes its paused delve.
 - [ ] **Step 4:** Re-run `scripts/defect-patterns/drop-projection.py` once the areas have delved the new code.

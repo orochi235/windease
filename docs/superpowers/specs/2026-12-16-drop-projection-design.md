@@ -137,11 +137,10 @@ do" (divergence 10).
 
 ### Tear
 
-A tear's plan includes the float point, which changes every sample. The trial is split in two:
-- **The structure**: the tab leaving, the stack settling, and the destination's state. A trial per destination,
-  cached as other plans are.
-- **The float placement**: `float.place` at the point, evaluated per sample against the structure's
-  `outcome.reader`, by the same function `floatNode` calls at commit.
+A tear's plan includes the float point, which changes every sample, so each sample runs its own trial, uncached.
+(Mike, 2026-12-18, dropping this design's cache of the tear's structure. A tear trial measured 94 µs at p95 in a
+500-node tree against the 1 ms budget, and a cached structure would have to be written back into the store on every
+sample for the policies to read.) `floatNode` calls `float.place` once, on the tree after the departure settles.
 
 `tearSizeReader` reads the torn tab's rect from the mounted source host's last layout (the dnd_1 D240 ruling), and
 falls back to a layout only when no host is mounted.
@@ -219,7 +218,8 @@ Each step lands green on its own and deletes what it replaces.
      policies and child filters.
 5. **Strict split fit from a trial.** `assertSplitIntoFits` runs `splitInto` as a trial and lays out the outcome, so
    collapse policies see the real wrapper. This deletes `proposedPane`.
-6. **Tear, split in two.** Delete `floatPlacementFor`'s accept role and `floatWrapProjection`.
+6. **Tear, placed once.** `floatNode` evaluates the float after the departure settles, and the torn size comes from the
+   mounted host. No structure cache (see "Tear").
 7. **Collapse `drag.accepts` through the cache.**
 
 **The check that it worked:**
