@@ -755,6 +755,9 @@ export function zoomedScrollFrame(
       minHeight: frameHeight,
       direction: style?.direction ?? measured?.direction,
       writingMode: style?.writingMode ?? measured?.writingMode,
+      // The frame takes the rendered size unless an explicit item style
+      // gives it a flex basis.
+      flexBasis: 'auto',
       ...itemStyles,
       ...frameItems,
     },
@@ -789,7 +792,6 @@ export function useZoomedScrollFrame(
           justifySelf: style.justifySelf,
           flexGrow: style.flexGrow,
           flexShrink: style.flexShrink,
-          flexBasis: style.flexBasis,
           gridRowStart: style.gridRowStart,
           gridRowEnd: style.gridRowEnd,
           gridColumnStart: style.gridColumnStart,
