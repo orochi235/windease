@@ -2,7 +2,6 @@
  "area": "nuts.grid-invariants",
  "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
  "files": [
-  "src/nuts/grid-scenarios.ts",
   "src/nuts/index.ts",
   "src/nuts/invariants.ts"
  ],
@@ -71,6 +70,127 @@
    "at": "2026-12-14T23:18:40.026Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.1919163,
+   "minutes": 0.9155333333333333,
+   "at": "2026-12-15T06:34:35.431Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.2471877,
+   "minutes": 1.1695333333333333,
+   "at": "2026-12-15T06:35:45.875Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.2661908,
+   "minutes": 1.0165333333333333,
+   "at": "2026-12-18T18:30:01.058Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.23895840000000002,
+   "minutes": 1.0733666666666666,
+   "at": "2026-12-18T18:31:05.992Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.2519591,
+   "minutes": 1.2065833333333333,
+   "at": "2026-12-18T18:32:19.004Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.2261997,
+   "minutes": 0.8821,
+   "at": "2026-12-18T18:33:12.764Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.2713367,
+   "minutes": 1.2287833333333333,
+   "at": "2026-12-18T18:34:26.949Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.218612,
+   "minutes": 0.77895,
+   "at": "2026-12-18T18:35:14.185Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.26615580000000005,
+   "minutes": 1.2469166666666667,
+   "at": "2026-12-18T18:36:29.403Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.2557222,
+   "minutes": 1.0534999999999999,
+   "at": "2026-12-18T18:37:33.045Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.2512707,
+   "minutes": 1.0101166666666666,
+   "at": "2026-12-18T18:38:34.436Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
   }
  ],
  "defects": [
@@ -309,7 +429,9 @@
    "scenario": "Use the explicit state: null call pattern exercised in src/nuts/index.test.ts with floatingStrategy() and one item with hints.preferredSize of 40 × 30. The call typechecks, the runner skips floating's initializer, and floating throws on state.inner. The state parameter should match the selected strategy's state type. A flat preset projected by presetScenario can likewise carry state from its original strategy when used with a different strategy.",
    "fix": [
     "src/nuts/preset.ts",
-    "README.md"
+    "README.md",
+    "src/nuts/invariants.ts",
+    "src/nuts/index.test.ts"
    ],
    "size": "design",
    "cause": "untyped persisted state with no strategy association",
@@ -318,13 +440,35 @@
    "sightings": [
     4,
     5,
-    6
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
    ],
    "sources": {
     "codex": [
      4,
      5,
-     6
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17
     ]
    }
   },
@@ -371,12 +515,115 @@
      6
     ]
    }
+  },
+  {
+   "id": "D13",
+   "claim": "Overlap reports can label two different overlapping pairs with the same identifying string",
+   "where": "src/nuts/invariants.ts:72 (overlaps)",
+   "severity": "low",
+   "scenario": "A custom layout places \"left\" and \"group/right\" at one position and places \"left/group\" and \"right\" together at a separate position on the same layer. Each collision is reported as \"left/group/right\". The caller cannot tell from the diagnostics which IDs form either pair.",
+   "fix": [
+    "src/nuts/invariants.ts"
+   ],
+   "size": "design",
+   "cause": "unescaped separator in pair identifiers",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    15
+   ],
+   "sources": {
+    "codex": [
+     7,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "When a strategy requires state but has no initializer, runScenario calls it with undefined state.",
+   "where": "src/nuts/invariants.ts:35 (runScenario)",
+   "severity": "medium",
+   "scenario": "A consumer implements the README's custom strategy as `LayoutStrategy<{ columns: number[] }>` with a layout that reads `state.columns.length`. The strategy normally receives state supplied by its host, so it uses the optional-initializer API and omits `initialState`. Calling `runScenario(myStrategy, presetScenario(preset))` with a stateless preset such as Launchpad typechecks, then throws when layout reads `columns` from `undefined`. For a strategy that requires state and cannot initialize it, the runner should require explicit state.",
+   "size": "design",
+   "cause": "optional scenario state and optional strategy initializer leave no source for required state",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "runScenario widens a strategy's placement IDs to arbitrary strings, losing the strategy's typed IDs in the result it returns",
+   "where": "src/nuts/invariants.ts:33 (runScenario)",
+   "severity": "low",
+   "scenario": "A custom strategy returns placements keyed by branded `NodeId` and a caller runs it with a fixture. The returned keys are typed as `string`, so passing a key to `store.truth.getNode` requires rebranding it. The same widening lets the caller insert arbitrary strings into the strategy's returned placement map. The runner returns that map directly and should preserve its key type.",
+   "fix": [
+    "src/nuts/index.test.ts"
+   ],
+   "size": "line",
+   "cause": "fixed string ID parameter on the runner signature",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "malformedRects overlooks invalid dimensions in a turned placement",
+   "where": "src/nuts/invariants.ts:52 (malformedRects)",
+   "severity": "low",
+   "scenario": "A custom strip tested through the documented windease/nuts workflow reserves a valid 12px slot for a rotated pane but computes its drawn width as slot width minus 16px for chrome. A placement with turn: { deg: 90, w: -4, h: 10 } passes malformedRects even though placedPaneStyle in src/react/useContainerLayout.ts uses that negative width directly. The checker should report the placement's id.",
+   "size": "function",
+   "cause": "validation only reads the reserved box",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "runScenario discards the pointer and preview carried by an existing layout input, so the strategy never receives them",
+   "where": "src/nuts/invariants.ts:39 (runScenario)",
+   "severity": "low",
+   "scenario": "Reuse the input from a host layout to check the same strategy with runScenario. The variable typechecks with pointer and preview present, but the runner rebuilds the input without either. A Warp swell pass configured with gain returns its static layout even while the supplied pointer is over the row, and a strategy that honors an insertion preview receives an ordinary layout request instead.",
+   "size": "function",
+   "cause": "layout input fields omitted when forwarding",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "nuts",
  "lines": 1331,
- "reviewAt": "9cfd2f471efbe922997d4cea7fb63e31c0eb9b69",
+ "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
  "fixMoves": [
   {
    "run": 34,
@@ -384,6 +631,33 @@
    "from": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
    "to": "9cfd2f471efbe922997d4cea7fb63e31c0eb9b69",
    "changed": true
+  },
+  {
+   "run": 143,
+   "after": 6,
+   "from": "9cfd2f471efbe922997d4cea7fb63e31c0eb9b69",
+   "to": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D10",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 8,
+   "from": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
+   "to": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
+   "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 8,
+   "from": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "kept": 1,
+   "lost": 1
   }
  ]
 }

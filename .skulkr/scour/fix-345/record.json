@@ -1,0 +1,77 @@
+{
+ "run": 345,
+ "areas": [
+  {
+   "area": "nuts.grid-invariants",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "cf52e7b100e48e044a5f845164578039a23e40ae",
+     "defects": [
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/nuts/invariants.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/nuts/invariants.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/nuts/index.test.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- [D17] `runScenario` drops the `pointer` and `preview` of a layout input (scour): `fixed 23839ba7`. Both are now in its parameter type and forwarded, with a test covering them and `hidden`.",
+       "sha": "23839ba7"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- [D16] `malformedRects` ignores a turned placement's drawn box (scour): `fixed f5342c1f`. It now reports a non-finite `turn.deg`, `turn.w` or `turn.h`, or a negative `turn.w` or `turn.h`.",
+       "sha": "f5342c1f"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "- [D15] `runScenario` widens a strategy's placement ids to `string` (scour): `fixed 345d6754`. The id type is a third, defaulted type parameter, so calls that pass two explicit type arguments still compile. `malformedRects` and `outOfBounds` widened ids the same way and now keep the type too.",
+       "sha": "345d6754"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour345-nuts.grid-invariants-b1",
+     "verify": {
+      "ok": true,
+      "files": 3,
+      "testFiles": {
+       "failed": 0,
+       "passed": 6,
+       "total": 6
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.6342994,
+     "minutes": 2.977716666666667
+    }
+   ]
+  }
+ ],
+ "commit": "cf52e7b100e48e044a5f845164578039a23e40ae",
+ "on": "main",
+ "started": "2026-12-18T22:43:20.003Z"
+}

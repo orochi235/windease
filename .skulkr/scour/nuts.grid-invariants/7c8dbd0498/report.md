@@ -1,11 +1,11 @@
 # nuts.grid-invariants: saturation
 
-Repeated blind reviews of the area `nuts.grid-invariants` (3 files, 1331 lines) at the frozen commit
+Repeated blind reviews of the area `nuts.grid-invariants` (2 files, 1331 lines) at the frozen commit
 `7c8dbd0498`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (12.3%). The next defect should cost about $0.42. `skulkr scour report nuts.grid-invariants` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.40. `skulkr scour report nuts.grid-invariants` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -18,9 +18,20 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   1 | codex  |        7 |   7 |        7 |   7 |   0 |          – |      – |        – | $0.24 |    $0.03 |     1.3 |
 |   2 | codex  |        7 |   2 |        9 |   4 |   5 |        9.8 |    0.8 |     8.2% | $0.48 |    $0.08 |     2.0 |
 |   3 | codex  |        6 |   0 |        9 |   2 |   3 |        9.4 |    0.4 |     4.0% | $0.54 |    $0.14 |     2.2 |
-|   4 | codex  |        1 |   1 |       10 |   3 |   3 |       11.1 |    1.1 |     8.6% | $0.24 |    $0.15 |     1.2 |
-|   5 | codex  |        1 |   0 |       10 |   2 |   4 |       10.4 |    0.4 |     4.5% | $0.23 |    $0.17 |     1.0 |
-|   6 | codex  |        3 |   2 |       12 |   4 |   3 |       14.2 |    2.2 |    12.3% | $0.28 |    $0.17 |     1.5 |
+|   4 | codex  |        1 |   1 |        9 |   2 |   3 |        9.5 |    0.5 |     5.0% | $0.24 |    $0.17 |     1.2 |
+|   5 | codex  |        1 |   0 |        9 |   2 |   3 |        9.5 |    0.5 |     5.7% | $0.23 |    $0.19 |     1.0 |
+|   6 | codex  |        3 |   2 |       11 |   4 |   3 |       13.2 |    2.2 |    14.0% | $0.28 |    $0.18 |     1.5 |
+|   7 | codex  |        2 |   1 |       11 |   4 |   3 |       13.3 |    2.3 |    14.5% | $0.19 |    $0.20 |     0.9 |
+|   8 | codex  |        2 |   1 |       12 |   5 |   3 |       15.6 |    3.6 |    18.6% | $0.25 |    $0.20 |     1.2 |
+|   9 | codex  |        2 |   1 |       13 |   6 |   3 |       18.3 |    5.3 |    22.2% | $0.27 |    $0.21 |     1.0 |
+|  10 | codex  |        2 |   1 |       14 |   7 |   3 |       21.4 |    7.4 |    25.6% | $0.24 |    $0.21 |     1.1 |
+|  11 | codex  |        2 |   1 |       15 |   8 |   3 |       24.7 |    9.7 |    28.6% | $0.25 |    $0.21 |     1.2 |
+|  12 | codex  |        1 |   0 |       15 |   8 |   3 |       24.8 |    9.8 |    28.8% | $0.23 |    $0.23 |     0.9 |
+|  13 | codex  |        1 |   0 |       15 |   8 |   3 |       24.8 |    9.8 |    29.0% | $0.27 |    $0.25 |     1.2 |
+|  14 | codex  |        1 |   0 |       15 |   8 |   3 |       24.9 |    9.9 |    29.1% | $0.22 |    $0.26 |     0.8 |
+|  15 | codex  |        2 |   0 |       15 |   8 |   3 |       25.0 |   10.0 |    29.2% | $0.27 |    $0.28 |     1.2 |
+|  16 | codex  |        1 |   0 |       15 |   8 |   3 |       25.0 |   10.0 |    29.3% | $0.26 |    $0.30 |     1.1 |
+|  17 | codex  |        1 |   0 |       15 |   8 |   3 |       25.0 |   10.0 |    29.4% | $0.25 |    $0.31 |     1.0 |
 
 ## Estimates
 
@@ -29,24 +40,29 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |        3 |        3.7 |    0.7 |    20.0% |       – |
-| all sources | Chao2     |         6 |       12 |        6.0 |    2.2 |    12.3% |       – |
+| codex       | Chao2     |        11 |        4 |        9.5 |    5.5 |    93.8% |       – |
+| all sources | Chao2     |        17 |       15 |       17.0 |   10.0 |    29.4% |       – |
 
 ## Defects
 
 Each source's column counts the occasions that found the defect.
 
-| id  | defect                                                                                               | where                                                         | first | codex | severity |
-|-----|------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|------:|------:|----------|
-| D1  | The Windows 8 preset squeezes additional columns into the screen                                     | src/nuts/grid-scenarios.ts:712 (win8-start-screen preset)     |     1 |     3 | medium   |
-| D2  | The fragmented Android preset supplies the wrong widget to drag                                      | src/nuts/grid-scenarios.ts:845 (android-fragmented preset)    |     1 |     3 | medium   |
-| D3  | Explicit null strategy state is replaced with initial state                                          | src/nuts/invariants.ts:25 (runScenario)                       |     1 |     3 | medium   |
-| D4  | The full Android icon page accepts reorders that leave every icon in place                           | src/nuts/grid-scenarios.ts:830 (android-full-by-count preset) |     1 |     2 | medium   |
-| D5  | A Grafana resize can push the bottom of the dashboard past its frame                                 | src/nuts/grid-scenarios.ts:750 (grafana-node-exporter preset) |     1 |     1 | medium   |
-| D6  | Serializing the grid pathology corpus removes the inputs it is meant to test                         | src/nuts/grid-scenarios.ts:1084 (PATHOLOGICAL)                |     1 |     1 | low      |
-| D7  | A signed seed can generate values below the requested lower bound                                    | src/nuts/invariants.ts:95 (prng)                              |     1 |     3 | low      |
-| D8  | A partially filled Pixel workspace changes its row sizes when an app is dropped into it              | src/nuts/grid-scenarios.ts:155 (pixelHome)                    |     2 |     2 | medium   |
-| D9  | Flattening the grid scenarios gives nested containers the root viewport instead of their own         | src/nuts/grid-scenarios.ts:1051 (presetGridScenarios)         |     2 |     2 | medium   |
-| D10 | runScenario accepts state that the target strategy cannot read, without validating it                | src/nuts/invariants.ts:26 (runScenario)                       |     4 |     3 | medium   |
-| D11 | runScenario drops typed affordance metadata from the layout result it returns                        | src/nuts/invariants.ts:22 (runScenario)                       |     6 |     1 | low      |
-| D12 | Flat strip scenarios run through runScenario lose the controls that reveal hidden (overflowed) panes | src/nuts/invariants.ts:31 (runScenario)                       |     6 |     1 | low      |
+| id  | defect                                                                                                                       | where                                                         | first | codex | severity |
+|-----|------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|------:|------:|----------|
+| D1  | The Windows 8 preset squeezes additional columns into the screen                                                             | src/nuts/grid-scenarios.ts:712 (win8-start-screen preset)     |     1 |     3 | medium   |
+| D2  | The fragmented Android preset supplies the wrong widget to drag                                                              | src/nuts/grid-scenarios.ts:845 (android-fragmented preset)    |     1 |     3 | medium   |
+| D3  | Explicit null strategy state is replaced with initial state                                                                  | src/nuts/invariants.ts:25 (runScenario)                       |     1 |     3 | medium   |
+| D4  | The full Android icon page accepts reorders that leave every icon in place                                                   | src/nuts/grid-scenarios.ts:830 (android-full-by-count preset) |     1 |     2 | medium   |
+| D5  | A Grafana resize can push the bottom of the dashboard past its frame                                                         | src/nuts/grid-scenarios.ts:750 (grafana-node-exporter preset) |     1 |     1 | medium   |
+| D6  | Serializing the grid pathology corpus removes the inputs it is meant to test                                                 | src/nuts/grid-scenarios.ts:1084 (PATHOLOGICAL)                |     1 |     1 | low      |
+| D7  | A signed seed can generate values below the requested lower bound                                                            | src/nuts/invariants.ts:95 (prng)                              |     1 |     3 | low      |
+| D8  | A partially filled Pixel workspace changes its row sizes when an app is dropped into it                                      | src/nuts/grid-scenarios.ts:155 (pixelHome)                    |     2 |     2 | medium   |
+| D9  | Flattening the grid scenarios gives nested containers the root viewport instead of their own                                 | src/nuts/grid-scenarios.ts:1051 (presetGridScenarios)         |     2 |     2 | medium   |
+| D10 | runScenario accepts state that the target strategy cannot read, without validating it                                        | src/nuts/invariants.ts:26 (runScenario)                       |     4 |    14 | medium   |
+| D11 | runScenario drops typed affordance metadata from the layout result it returns                                                | src/nuts/invariants.ts:22 (runScenario)                       |     6 |     1 | low      |
+| D12 | Flat strip scenarios run through runScenario lose the controls that reveal hidden (overflowed) panes                         | src/nuts/invariants.ts:31 (runScenario)                       |     6 |     1 | low      |
+| D13 | Overlap reports can label two different overlapping pairs with the same identifying string                                   | src/nuts/invariants.ts:72 (overlaps)                          |     7 |     2 | low      |
+| D14 | When a strategy requires state but has no initializer, runScenario calls it with undefined state.                            | src/nuts/invariants.ts:35 (runScenario)                       |     8 |     1 | medium   |
+| D15 | runScenario widens a strategy's placement IDs to arbitrary strings, losing the strategy's typed IDs in the result it returns | src/nuts/invariants.ts:33 (runScenario)                       |     9 |     1 | low      |
+| D16 | malformedRects overlooks invalid dimensions in a turned placement                                                            | src/nuts/invariants.ts:52 (malformedRects)                    |    10 |     1 | low      |
+| D17 | runScenario discards the pointer and preview carried by an existing layout input, so the strategy never receives them        | src/nuts/invariants.ts:39 (runScenario)                       |    11 |     1 | low      |
