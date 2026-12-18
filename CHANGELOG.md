@@ -488,6 +488,9 @@ section below.
   transfers commit the source and destination order callbacks together.
 - The Blender presets in `windease/nuts` no longer let one seam destroy a
   split that holds several editors, and an area left after a merge fills the space.
+- `withStrategy` in `windease/nuts` drops the config keys the new strategy does not
+  read, such as `columnWidth` on a switch from `column` to `shelf`. They used to
+  stay and be reported as unknown.
 - `packItemCount` no longer counts an inherited property as children when a pack
   preset's root id is the name of one, such as `constructor`.
 

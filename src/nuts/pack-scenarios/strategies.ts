@@ -1,3 +1,4 @@
+import { CONTAINER_CONFIG_KEYS } from '../../container-config.js';
 import { columnStrategy } from '../../layout/column.js';
 import { justifiedStrategy } from '../../layout/justified.js';
 import { shelfStrategy } from '../../layout/shelf.js';
@@ -30,9 +31,23 @@ export function ownStrategy(preset: Preset): PackStrategyId {
   return strategy as PackStrategyId;
 }
 
-/** `preset` with its root packed by `strategy` instead — how one preset is run through every packer. */
+/**
+ * `preset` with its root packed by `strategy` instead — how one preset is run through every packer.
+ * The root's config keeps only the keys `strategy` or any container reads.
+ */
 export function withStrategy(preset: Preset, strategy: PackStrategyId): Preset {
-  return { ...preset, mechanics: { ...preset.mechanics, strategy } };
+  const { mechanics } = preset;
+  if (mechanics.strategy === strategy) return preset;
+  const next = { ...mechanics, strategy };
+  if (mechanics.config) {
+    const spec = PACK_STRATEGIES[strategy].configSpec ?? {};
+    next.config = Object.fromEntries(
+      Object.entries(mechanics.config).filter(
+        ([key]) => Object.hasOwn(spec, key) || CONTAINER_CONFIG_KEYS.has(key),
+      ),
+    );
+  }
+  return { ...preset, mechanics: next };
 }
 
 /** How many items the content packs into `preset`'s root. */
