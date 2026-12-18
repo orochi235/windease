@@ -29,6 +29,24 @@ section below.
   `placement.size` instead of withholding it.
 - `floatNode` and `dockNode` throw an `InvariantViolationError`, and change
   nothing, when emptying the pane's old parent would dissolve the destination.
+- A strip under `overflowMode: 'overlap'` keeps `peek` of every covered pane
+  showing when a negative gap alone would cover more.
+- Resize handles of sticky strip panes that only meet once the strip scrolls stay
+  side by side, so each can still be grabbed.
+- A turned strip pane with `hints.aspect` and no preferred or measured size keeps
+  that aspect at every angle, when the row caps its cross size, and when zoomed,
+  wherever `crossAlign` is not `'stretch'`.
+- With no viewport, focus skips a strip pane that has no size of its own beside
+  one that does, since a strip without `fill` draws it at zero width.
+- A strip holding more children than its `maxItems` lets them be reordered.
+- In a scrolling strip whose negative gap is wider than a sticky pane, the sticky
+  panes after it stay inside the leading edge.
+- A press on an `end`-aligned strip seam carries on when the drag fills the row.
+  It used to end there, because the panes the seam resizes changed.
+- In a scrolling strip with a negative gap, the handle that shows a pane hidden at
+  the end opens back from the longest pane's edge rather than the last pane's.
+- A strip under `overflowMode: 'unplaced'` with a negative gap withholds a pane
+  that would leave any pane ending past the container, not only the last one.
 - Every icon in the Pixel grid presets has a saved cell, so removing one from the
   mixed or fragmented page no longer shifts the rest.
 - `presetGridScenarios` extracts a grid nested under a stack, or under any other

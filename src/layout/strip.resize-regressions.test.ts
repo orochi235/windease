@@ -846,3 +846,22 @@ describe('strip travel and intrinsic sizing', () => {
     });
   });
 });
+
+describe('headless focus eligibility', () => {
+  const shown = (items: LayoutItem[], options: Record<string, unknown> = {}) =>
+    stripStrategy.shownChildren?.({ items, state: undefined, options });
+
+  it('omits a pane with no size beside one that has a preferred size', () => {
+    expect(shown([preferred('a', 100), { id: 'b' }])).toEqual(['a']);
+    expect(shown([preferred('a', 100), { id: 'b' }], { fill: true })).toEqual(['a', 'b']);
+  });
+
+  it('keeps a content-sized pane nothing has measured yet', () => {
+    const content: LayoutItem = { id: 'b', hints: { sizing: { w: 'content' } } };
+    expect(shown([preferred('a', 100), content])).toEqual(['a', 'b']);
+  });
+
+  it('keeps every pane of a row where none states a size', () => {
+    expect(shown([{ id: 'a' }, { id: 'b' }])).toEqual(['a', 'b']);
+  });
+});

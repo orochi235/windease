@@ -4,7 +4,7 @@ import { PACK_EPSILON } from '../../pack.js';
 import { zoomedOf } from '../../zoom.js';
 import type { StripConfig } from '../config.js';
 import { placedOf } from '../placed.js';
-import { mainSizes, overlapSpacing, resizesTrailing } from '../row.js';
+import { mainSizes, rowSpacing } from '../row.js';
 import { resizeTarget, stepDown, stepOf, stepUp } from '../step.js';
 import {
   admittedTarget,
@@ -60,7 +60,6 @@ export function dispatchStrip({
   const base = sizes[index] ?? 0;
   const want = pointerTarget(cfg, sizes, index, axis, usableMain, delta, centered);
   const travel = want - base;
-  const overlapped = overlapSpacing(cfg, sizes, usableMain) !== undefined;
 
   if (cfg.resizeMode === 'neighbor') {
     // Affordances are only emitted on non-last children, so a missing
@@ -92,9 +91,8 @@ export function dispatchStrip({
     return proposals;
   }
 
-  const free = usableMain - sizes.reduce((s, v) => s + v, 0);
+  const { free, trailing } = rowSpacing(cfg, sizes, usableMain);
   const roomy = free > PACK_EPSILON;
-  const trailing = !overlapped && resizesTrailing(cfg, free);
 
   const after = placedItems[index + 1];
   if (after && cfg.justify === 'end' && cfg.overflowMode !== 'overlap' && travel < 0) {

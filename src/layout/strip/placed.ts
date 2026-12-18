@@ -53,8 +53,8 @@ export function placedOf(
     if (retained.size > 0) {
       if (firstOversized || !fitsWithin(used + need, main)) continue;
       if (gap < 0) {
-        // Check the candidate in layout order. A narrow earlier pane can
-        // carry this pane, or another already-admitted pane, before x/y = 0.
+        // Check every edge in layout order. A negative gap can carry a pane
+        // before x/y = 0, or leave an earlier pane ending past the last one.
         const row = open.filter((pane) => pane === item || retained.has(pane));
         const usable = main - 2 * padding - gap * (row.length - 1);
         const sizes = mainSizes(row, cfg, axis, usable);
@@ -65,12 +65,12 @@ export function placedOf(
           row.length,
         );
         let start = padding + lead;
-        const crossesStart = sizes.some((size) => {
-          const outside = !fitsWithin(0, start);
+        const crossesEdge = sizes.some((size) => {
+          const outside = !fitsWithin(0, start) || !fitsWithin(start + size, main - padding);
           start += size + spacing;
           return outside;
         });
-        if (crossesStart) continue;
+        if (crossesEdge) continue;
       }
     }
     used += need;

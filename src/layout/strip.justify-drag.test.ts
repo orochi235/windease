@@ -262,3 +262,19 @@ describe('stripStrategy seam drag in a full row', () => {
     }
   });
 });
+
+it('identifies an end-aligned seam by the same panes as its row fills and overflows', () => {
+  const seamAt = (b: number) =>
+    stripStrategy.layout({
+      items: [
+        { id: 'a', placement: { size: { w: 100 } } },
+        { id: 'b', placement: { size: { w: b } } },
+      ],
+      container: { w: 220, h: 100 },
+      state: undefined,
+      options: { justify: 'end', overflowMode: 'scroll' },
+    }).affordances[0]!;
+  const seams = [100, 120, 140].map(seamAt);
+  expect(seams.map((seam) => seam.affects)).toEqual([['b'], ['a', 'b'], ['a']]);
+  for (const seam of seams) expect(seam.resizeParticipants).toEqual(['a', 'b']);
+});

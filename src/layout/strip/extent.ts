@@ -67,6 +67,13 @@ function naturalAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
   return Math.max(extent, effectiveMinAxis(item, axis));
 }
 
+/** Whether the item is sized by content nothing has measured yet, so its
+ *  fallback extent says nothing about the one it will have. */
+export function awaitsMeasure(item: LayoutItem, axis: 'x' | 'y'): boolean {
+  const key = axisKey(axis);
+  return item.hints?.sizing?.[key] === 'content' && item.natural?.[key] === undefined;
+}
+
 /** The extent this item is asking for, whatever it asked with. A measurement
  *  is a stated size like any other: it scales under pressure and it loses to
  *  an explicit `placement.size`, which is how a gutter drag pins a pane. */

@@ -772,3 +772,11 @@ describe('stripStrategy — axis y placement.size (from stack)', () => {
     });
   });
 });
+
+it('accepts a reorder in a row over its maxItems, and refuses an arrival', () => {
+  const items = ['a', 'b', 'c'].map((id) => ({ id }));
+  const accepts = (reorder: boolean) =>
+    stripStrategy.canAccept?.(items, { maxItems: 2 }, { sourceId: 'b', reorder });
+  expect(accepts(true)).toBe(true);
+  expect(accepts(false)).toBe(false);
+});

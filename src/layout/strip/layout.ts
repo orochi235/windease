@@ -16,7 +16,7 @@ import { overlapResizeTarget, overlapSeamAt } from './drag/travel.js';
 import { collapseOf } from './extent.js';
 import { buryFor, revealHandles, stickTo } from './handles.js';
 import { placedOf, seamed } from './placed.js';
-import { justified, mainSizes, overlapSpacing, resizesTrailing } from './row.js';
+import { anchorsEnd, mainSizes, rowSpacing } from './row.js';
 import { crossOf, placedRect, zoomedStripRect } from './shape.js';
 import { EPS, stepOf, stepUp } from './step.js';
 
@@ -44,13 +44,17 @@ function measurementWidths(
     if (!withheld.has(item.id)) continue;
     const main = sizes[index] ?? 0;
     const { extent: cross } = crossOf(item, cfg, axis, main, fullCross);
-    const rect = placedRect(item, {
-      x: 0,
-      y: 0,
-      z: 0,
-      w: axis === 'x' ? main : cross,
-      h: axis === 'x' ? cross : main,
-    });
+    const rect = placedRect(
+      item,
+      {
+        x: 0,
+        y: 0,
+        z: 0,
+        w: axis === 'x' ? main : cross,
+        h: axis === 'x' ? cross : main,
+      },
+      cfg,
+    );
     widths.set(item.id, rect.turn?.w ?? rect.w);
   }
   return widths;
@@ -93,7 +97,7 @@ export function layoutStrip(
   const zoomed = zoomedOf(items, cfg.zoom);
   if (zoomed) {
     const result = zoomLayout(items, zoomed, container, padding, (rect) =>
-      zoomedStripRect(zoomed, rect),
+      zoomedStripRect(zoomed, rect, cfg),
     );
     if (result.unplaced?.length)
       result.unplacedMeasureWidths = measurementWidths(
@@ -114,15 +118,7 @@ export function layoutStrip(
   const sizes = mainSizes(placedItems, cfg, axis, usableMain, hinted);
   const row = { items, placed: placedItems, sizes, cfg, axis, main, usableMain };
   const starts: number[] = [];
-  const overlapped = overlapSpacing(cfg, sizes, usableMain);
-  const free = overlapped === undefined ? usableMain - sizes.reduce((s, v) => s + v, 0) : 0;
-  const trailing = overlapped === undefined && resizesTrailing(cfg, free);
-  const { lead, spacing } =
-    overlapped === undefined
-      ? justified(cfg, free, gap, placedItems.length)
-      : // An overlapping row consumes the whole extent it was given, so
-        // there is no free space left for `justify` to place.
-        { lead: 0, spacing: 0 };
+  const { lead, spacing, overlapped, free, trailing } = rowSpacing(cfg, sizes, usableMain);
 
   const seamData = (i: number, at: number) => {
     const item = placedItems[i]!;
@@ -185,6 +181,8 @@ export function layoutStrip(
       childId: item.id,
       sharedPaint: true as const,
       affects,
+      // What the seam resizes changes as the row fills; the press must not.
+      ...(anchorsEnd(cfg) ? { resizeParticipants: [item.id, next.id] } : {}),
       bounds,
       ...(bury ? { bury } : {}),
     };
@@ -201,7 +199,7 @@ export function layoutStrip(
       const cross = crossOf(item, cfg, 'x', w, h);
       placements.set(
         item.id,
-        placedRect(item, { x, y: y + cross.offset, z: 0, w, h: cross.extent }),
+        placedRect(item, { x, y: y + cross.offset, z: 0, w, h: cross.extent }, cfg),
       );
       if (resizable && seamed(item, placedItems[i + 1])) {
         affordances.push({
@@ -225,7 +223,7 @@ export function layoutStrip(
       const cross = crossOf(item, cfg, 'y', h, w);
       placements.set(
         item.id,
-        placedRect(item, { x: x + cross.offset, y, z: 0, w: cross.extent, h }),
+        placedRect(item, { x: x + cross.offset, y, z: 0, w: cross.extent, h }, cfg),
       );
       if (resizable && seamed(item, placedItems[i + 1])) {
         affordances.push({
@@ -251,23 +249,24 @@ export function layoutStrip(
         axis === 'x'
           ? { x: at, y: padding, z: 0, w: 0, h: cross }
           : { x: padding, y: at, z: 0, w: cross, h: 0 },
+        cfg,
       ),
     );
   }
-  splitCoincidentSeams(affordances, axis);
+  // A negative gap can leave an earlier pane ending past the last one.
+  const rowEnd = starts.reduce((max, at, index) => Math.max(max, at + sizes[index]!), padding);
   affordances.push(
-    ...revealHandles(cfg, axis, container, hidden, items, placedItems, starts, end, affordances),
+    ...revealHandles(cfg, axis, container, hidden, items, placedItems, starts, rowEnd, affordances),
   );
   const result: LayoutResult<string> = { placements, affordances };
   if (cfg.overflowMode === 'scroll') {
     const sticky = stickTo(placedItems, sizes, axis, padding, spacing, placements, affordances);
     if (sticky.size > 0) result.sticky = sticky;
   }
+  splitCoincidentSeams(affordances, axis);
   // Children hold their constraints and the row grows past the container
   // rather than crushing them; say so instead of leaving it to be noticed.
-  const consumed =
-    starts.reduce((end, at, index) => Math.max(end, at + sizes[index]!), padding) + padding;
-  const trailingExcess = consumed - main;
+  const trailingExcess = rowEnd + padding - main;
   const leadingExcess = -starts.reduce((leading, at) => Math.min(leading, at), 0);
   if (trailingExcess > PACK_EPSILON || leadingExcess > PACK_EPSILON) {
     const excess = Math.max(0, trailingExcess);
@@ -285,23 +284,44 @@ export function layoutStrip(
   return result;
 }
 
-/** Give every coincident seam part of the band, keeping its logical drag origin. */
-function splitCoincidentSeams(seams: Affordance[], axis: 'x' | 'y'): void {
-  const groups = new Map<number, Affordance[]>();
+/**
+ * Give every seam that coincides with another, at rest or once both are stuck,
+ * its own slice of the band, keeping its logical drag origin. Seams linked
+ * through either position share one set of slices, so each has the same slice
+ * in both.
+ */
+function splitCoincidentSeams(affordances: Affordance[], axis: 'x' | 'y'): void {
   const extent = axis === 'x' ? 'w' : 'h';
-  for (const seam of seams) {
-    const at = seam.rect[axis];
-    const group = groups.get(at);
-    if (group) group.push(seam);
-    else groups.set(at, [seam]);
+  const atRest = new Map<number, Affordance[]>();
+  const atStuck = new Map<number, Affordance[]>();
+  const join = (seam: Affordance, group: Affordance[]) => {
+    group.push(seam);
+    atRest.set(seam.rect[axis], group);
+    const inset = seam.sticky?.[axis];
+    if (inset !== undefined) atStuck.set(inset, group);
+  };
+  for (const seam of affordances) {
+    if (seam.reveal) continue;
+    const inset = seam.sticky?.[axis];
+    const rest = atRest.get(seam.rect[axis]);
+    const stuck = inset === undefined ? undefined : atStuck.get(inset);
+    const group = rest ?? stuck ?? [];
+    if (stuck && stuck !== group) for (const other of stuck) join(other, group);
+    join(seam, group);
   }
-  for (const [at, group] of groups) {
+  const taken = new Map<Affordance[], number>();
+  for (const seam of affordances) {
+    if (seam.reveal) continue;
+    const group = atRest.get(seam.rect[axis])!;
     const count = group.length;
     if (count < 2) continue;
+    const index = taken.get(group) ?? 0;
+    taken.set(group, index + 1);
     const width = SEAM_SIZE / count;
-    for (const [index, seam] of group.entries()) {
-      seam.rect = { ...seam.rect, [axis]: at + index * width, [extent]: width };
-      seam.seamSlice = { index, count };
-    }
+    const offset = index * width;
+    seam.rect = { ...seam.rect, [axis]: seam.rect[axis] + offset, [extent]: width };
+    const inset = seam.sticky?.[axis];
+    if (inset !== undefined) seam.sticky = { ...seam.sticky, [axis]: inset + offset };
+    seam.seamSlice = { index, count };
   }
 }
