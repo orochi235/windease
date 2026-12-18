@@ -105,7 +105,15 @@ function scrolledSlots(
       parent.localName === 'slot'
         ? (parent as HTMLSlotElement).assignedElements({ flatten: true })
         : [];
-    for (const el of assigned.length > 0 ? assigned : (shadow?.children ?? parent.children)) {
+    read(assigned.length > 0 ? assigned : (shadow?.children ?? parent.children));
+    // Light children no slot takes, and a filled slot's fallback, are in the
+    // document but not on screen. Reading them last lets a drawn copy win.
+    if (shadow || assigned.length > 0) {
+      read([...parent.children].filter((child) => !child.assignedSlot));
+    }
+  };
+  const read = (elements: Iterable<Element>) => {
+    for (const el of elements) {
       const id = el.getAttribute('data-placement-box') ?? el.getAttribute('data-node');
       if (id === null || !childIds.has(id)) {
         visit(el);

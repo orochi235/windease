@@ -1755,3 +1755,40 @@ it('publishes a sticky pane where it sits while its container is still moving', 
   // The projected axis follows the destination; the sticky one follows the DOM.
   expect(geometry.rectOf(leaf)).toMatchObject({ x: 35, y: 67 });
 });
+
+it('withdraws a pane whose shadow slot is renamed away, and restores it', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({ root: { x: 0, y: 0, w: 100, h: 100 } });
+  const host = document.createElement('div');
+  const slot = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('slot'));
+  slot.name = 'pane';
+  const box = host.appendChild(document.createElement('div'));
+  box.dataset.placementBox = pane;
+  box.slot = 'pane';
+  let source!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={pane} place={{ x: 0, y: 40, z: 0, w: 20, h: 20 }}>
+          <div ref={(el) => el?.append(host)} />
+        </PublishFixture>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(pane)?.y).toBe(40);
+  await inFrame(() => {
+    slot.name = 'other';
+  });
+  expect(source.rectOf(pane)).toBeNull();
+  await inFrame(() => {
+    slot.name = 'pane';
+  });
+  expect(source.rectOf(pane)?.y).toBe(40);
+});
