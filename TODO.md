@@ -108,17 +108,6 @@ structure that keeps producing them is not. Counts leave out
 `src/react/stories` only where noted, and 95 of the 98 open defects have no
 category, so filter on cause and claim, not category.
 
-- **[scour] [HIGH] Geometry has no coordinate-space type.** About 215 defects
-  (~5%), 10 open (d-a50688e040 `layout/strip.ts`, d-ddf5b6e0f4 `split.ts`,
-  d-c17fa02165 `Workspace.tsx`). `Rect` is a bare `{x,y,z,w,h}`
-  (`layout-types.ts`) and `Point` is declared in four files, so a turned pane's
-  footprint and drawn box, and sticky, scrolled, and client positions, share one
-  type; 7 files read `scrollLeft`/`scrollTop` and 5 read transforms themselves
-  rather than through `view-dom.ts`. Change: branded space types with explicit
-  conversions, and one DOM-to-layout mapper owning scroll ancestors, transforms,
-  and composed (shadow) ancestry. Filter: coordinate, scroll offset/position,
-  sticky, untransformed, ancestor transform/scale/scroll, footprint, drawn box,
-  shadow root.
 - **[scour] [MED] Strategy wrappers rebuild the inner strategy's results by
   hand.** About 80 (~1.8%), 2 high (d-d43e876781 `warp.ts` erases turn and
   collapse, d-e3e5935f2e `desktop/mirror.ts`, d-febacab317). `forwardInner`
@@ -141,7 +130,7 @@ category, so filter on cause and claim, not category.
   d-0412ccf4ff `split.ts`). `transferWrappedSelection` copies only `zoom` and
   `activeId`; other state keyed by the child's id is lost when wrap or unsplit
   swaps the occupant. Change: a `replaceInSlot` primitive and a strategy
-  `renameChild` hook.
+  `renameChild` hook ([design](docs/superpowers/specs/2026-12-18-replace-in-slot-design.md)).
 
 Done, count to re-read once the areas have delved it:
 
@@ -159,6 +148,14 @@ Done, count to re-read once the areas have delved it:
   Was about 120. Filter: truth, published, withheld, throttle, lags. Dependent
   records publishing as one group was left alone; file it again if defects of
   that kind keep coming.
+- **Coordinate spaces** (2026-12-18): screen, page, scroller, and layout
+  positions have their own types, `elementFrame` is the one mapper from the
+  DOM, and lint refuses a raw DOM position in library code
+  ([design](docs/superpowers/specs/2026-12-17-coordinate-spaces-design.md)).
+  Was about 215. Filter: coordinate, scroll offset/position, sticky,
+  untransformed, ancestor transform/scale/scroll, footprint, drawn box, shadow
+  root. Shadow-root defects about focus, press recognition, or popover order
+  are in that count and were not addressed.
 
 Also seen: 107 observer and listener causes filed outside `reentrancy`, so the
 transactions measure above undercounts by category.
