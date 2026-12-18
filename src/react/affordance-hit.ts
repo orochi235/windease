@@ -60,6 +60,15 @@ export function childAffordanceOwner(affordance: Affordance): NodeId | undefined
     : undefined;
 }
 
+/** The CSS layer a control's hit box paints in. */
+export function affordancePaintDepth(affordance: Affordance): number {
+  // A handle over a stacked child sits at that child's depth; later in the DOM,
+  // it wins over its own child and loses to the ones above.
+  if (affordance.paintDepth !== undefined) return affordance.paintDepth;
+  const owned = !affordance.sharedPaint && childAffordanceOwner(affordance) !== undefined;
+  return owned || affordance.rect.z > 1 ? Math.round(affordance.rect.z) : 1;
+}
+
 /**
  * Expands the hit area perpendicular to the gutter so a 4px line is easier to
  * grab. The outer box catches pointer events; the inner one is the visible
@@ -112,18 +121,9 @@ export function hitArea(
     top: hit.y,
     width: hit.w,
     height: hit.h,
+    zIndex: affordancePaintDepth(affordance),
   };
   if (affordance.cursor) outerStyle.cursor = affordance.cursor;
-  // A handle over a stacked child sits at that child's depth; later in the DOM,
-  // it wins over its own child and loses to the ones above.
-  if (affordance.paintDepth !== undefined) {
-    outerStyle.zIndex = affordance.paintDepth;
-  } else if (
-    (!affordance.sharedPaint && childAffordanceOwner(affordance) !== undefined) ||
-    affordance.rect.z > 1
-  ) {
-    outerStyle.zIndex = Math.round(affordance.rect.z);
-  }
   const innerStyle: CSSProperties = {
     position: 'absolute',
     left: padX,

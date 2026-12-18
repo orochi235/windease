@@ -1,0 +1,162 @@
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { asNodeId, createNode, Store } from '../index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
+import { Context } from './Provider.js';
+import { RevealHandle } from './RevealHandle.js';
+import { Workspace, WorkspaceRoot } from './Workspace.js';
+
+const ROOT = asNodeId('root');
+const PANE = asNodeId('pane');
+
+function mount() {
+  const store = new Store();
+  store.registerNode(
+    createNode({ id: ROOT, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+  );
+  store.registerNode(createNode({ id: PANE, kind: 'panel', parentId: ROOT, focus: true }));
+  store.showNode(PANE);
+  store.hideNode(PANE);
+  const { getByRole, getByTestId } = render(
+    <main data-testid="outside">
+      <div data-testid="scope">
+        <RevealHandle
+          affordance={{
+            id: 'reveal-x-pane',
+            kind: 'resize-x',
+            rect: { x: 0, y: 0, w: 4, h: 100, z: 0 },
+            reveal: { id: PANE, threshold: 24, direction: 1 },
+          }}
+          store={store}
+          hitPad={0}
+          tabStop
+          label="Show pane"
+          onActiveChange={() => {}}
+        />
+      </div>
+    </main>,
+  );
+  const handle = getByRole('button', { name: 'Show pane' });
+  handle.focus();
+  fireEvent.keyDown(handle, { key: 'Enter' });
+  expect(store.truth.getNode(PANE)?.lifecycle.state).toBe('visible');
+  return { store, handle, scope: getByTestId('scope'), outside: getByTestId('outside') };
+}
+
+function mountPane(parent: Node): HTMLElement {
+  const pane = document.createElement('div');
+  pane.dataset.node = PANE;
+  return parent.appendChild(pane);
+}
+
+/** Let mutation observers and the microtasks they queue run. */
+const settle = () => act(async () => {});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('keyboard reveal focus handoff', () => {
+  it('moves the DOM caret to the pane when no focus binding does', async () => {
+    const { store, scope } = mount();
+    const pane = mountPane(scope);
+    await waitFor(() => expect(document.activeElement).toBe(pane));
+    expect(store.truth.focusedId).toBe(PANE);
+  });
+
+  it('ends when the host blurs the handle', async () => {
+    const { store, handle, scope } = mount();
+    handle.blur();
+    await settle();
+    mountPane(scope);
+    await settle();
+    expect(store.truth.focusedId).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('waits for an ancestor outside its scope to stop being inert', async () => {
+    const { store, scope, outside } = mount();
+    outside.setAttribute('inert', '');
+    const pane = mountPane(scope);
+    await settle();
+    expect(store.truth.focusedId).toBeNull();
+    outside.removeAttribute('inert');
+    await waitFor(() => expect(document.activeElement).toBe(pane));
+  });
+
+  it('follows shadow trees that mount inside shadow trees, and drops removed ones', async () => {
+    const { store, scope } = mount();
+    const attach = (parent: Node) =>
+      parent.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+    const outer = attach(scope);
+    await settle();
+    const removed = attach(outer);
+    await settle();
+    const released = vi.spyOn(removed, 'removeEventListener');
+    removed.host.remove();
+    await settle();
+    expect(released).toHaveBeenCalled();
+    const inner = attach(outer);
+    await settle();
+    const pane = mountPane(inner);
+    await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
+    expect(inner.activeElement).toBe(pane);
+  });
+
+  it('gives up when the shown pane never mounts', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { store, scope } = mount();
+    await settle();
+    vi.advanceTimersByTime(2000);
+    mountPane(scope);
+    await settle();
+    expect(store.truth.focusedId).toBeNull();
+  });
+
+  it('ends when the workspace is given another store', async () => {
+    const side = asNodeId('side');
+    const main = asNodeId('main');
+    const build = () => {
+      const store = new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } });
+      for (const id of [side, main]) {
+        store.registerNode(
+          createNode({
+            id,
+            kind: 'zone',
+            focus: true,
+            container: { strategyId: 'strip', config: {} },
+          }),
+        );
+        store.showNode(id);
+      }
+      store.flushNow();
+      return store;
+    };
+    const old = build();
+    old.hideNode(side);
+    old.flushNow();
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 400, 400),
+    );
+    const tree = (store: Store) => (
+      <Context.Provider value={store}>
+        <Workspace seams={[{ before: side, after: main, axis: 'x', overshoot: 'hide' }]}>
+          <WorkspaceRoot id={side}>
+            <div data-node={side} tabIndex={-1} />
+          </WorkspaceRoot>
+          <WorkspaceRoot id={main} />
+        </Workspace>
+      </Context.Provider>
+    );
+    const { container, rerender } = render(tree(old));
+    const handle = container.querySelector<HTMLElement>('[data-affordance-hit]')!;
+    handle.focus();
+    fireEvent.keyDown(handle, { key: 'Enter' });
+    expect(old.truth.getNode(side)?.lifecycle.state).toBe('visible');
+    expect(old.getNode(side)?.lifecycle.state).toBe('hidden');
+    rerender(tree(build()));
+    await act(async () => old.flushNow());
+    expect(old.truth.focusedId).toBeNull();
+    vi.restoreAllMocks();
+  });
+});

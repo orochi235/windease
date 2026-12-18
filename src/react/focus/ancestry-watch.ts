@@ -1,0 +1,66 @@
+import { composedParent } from '../../view-dom.js';
+
+export interface AncestryWatch {
+  /** Re-read the composed ancestry, reporting whether it changed. */
+  sync(): boolean;
+  stop(): void;
+}
+
+/**
+ * Call `moved` when DOM reparenting gives `element` different composed
+ * ancestors. Slot reassignment moves no element: callers that see it call `sync`.
+ */
+export function watchAncestry(element: Element, moved: () => void): AncestryWatch {
+  const win = element.ownerDocument.defaultView;
+  let path = new Set<Node>();
+  let detached = false;
+  const settle = () => {
+    if (sync()) moved();
+  };
+  const changes =
+    win?.MutationObserver &&
+    new win.MutationObserver((records) => {
+      const left = (record: MutationRecord) =>
+        Array.from(record.removedNodes).some((node) => path.has(node));
+      if (detached ? element.isConnected : records.some(left)) settle();
+    });
+  let arrival: ResizeObserver | undefined;
+  const sync = () => {
+    const next = new Set<Node>();
+    for (let item: Element | null = element; item; item = composedParent(item)) next.add(item);
+    if (
+      detached === !element.isConnected &&
+      next.size === path.size &&
+      [...next].every((node) => path.has(node))
+    )
+      return false;
+    path = next;
+    detached = !element.isConnected;
+    changes?.disconnect();
+    arrival?.disconnect();
+    arrival = undefined;
+    for (const node of path) {
+      if (node.parentNode) changes?.observe(node.parentNode, { childList: true });
+    }
+    if (detached) {
+      // Nothing above a detached tree reports its return. The document sees it
+      // land in the light DOM; its first size sees it land in a shadow tree.
+      changes?.observe(element.ownerDocument, { childList: true, subtree: true });
+      arrival =
+        win?.ResizeObserver &&
+        new win.ResizeObserver(() => {
+          if (element.isConnected) settle();
+        });
+      arrival?.observe(element);
+    }
+    return true;
+  };
+  sync();
+  return {
+    sync,
+    stop() {
+      changes?.disconnect();
+      arrival?.disconnect();
+    },
+  };
+}
