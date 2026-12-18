@@ -34,7 +34,8 @@ export function drawnBox(item: LayoutItem): Size | undefined {
     const preferred = sane(item.hints?.preferredSize?.[axis], item, 'preferredSize');
     return item.hints?.sizing?.[axis] === 'content'
       ? (natural ?? preferred)
-      : (preferred ?? natural);
+      : // A zero preferred size states no extent, so a measurement stands in.
+        preferred || (natural ?? preferred);
   };
   const w = extent('w');
   const h = extent('h');

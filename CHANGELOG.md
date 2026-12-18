@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A turned strip pane with a zero `preferredSize` on one axis is drawn at its
+  measurement there, so the row reserves room for the turned box.
 - A float or wrap in a container drawn with `runStrategyForContainer` uses the
   viewport and strategy it was drawn with: a stacked window keeps its place, and
   the windows inside lose their desktop coordinates. Once a host is mounted, its
