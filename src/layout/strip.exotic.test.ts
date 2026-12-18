@@ -14,6 +14,7 @@ import {
 } from '../nuts/invariants.js';
 import { type Preset, type PresetNode, presetToStore, presetTree } from '../nuts/preset.js';
 import { PATHOLOGICAL, PRESETS } from '../nuts/strip-scenarios/index.js';
+import { followBlenderMerges } from '../nuts/strip-scenarios/presets/blender-merge.js';
 import type { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { captureSeam, commitBury, trackBury } from './seam-bury.js';
@@ -568,6 +569,58 @@ describe('seam buries on real-software layouts', () => {
     store.unregisterNode(asNodeId('area-0'));
     const left = runScenario(stripStrategy, project(store, 'split-0', recursive.viewport));
     expect(left.placements.get('split-1')?.w).toBeCloseTo(recursive.viewport.w, 9);
+  });
+
+  describe('once Blender areas merge', () => {
+    const orderOf = (store: Store, id: string) =>
+      store.truth.getNode(asNodeId(id))?.container?.childOrder;
+    const merging = (preset: Preset) => {
+      const store = presetToStore(preset);
+      followBlenderMerges(store, asNodeId(preset.mechanics.id));
+      return { store, merge: (id: string) => store.unregisterNode(asNodeId(id)) };
+    };
+
+    it('the last area of a split takes its place, and a seam can then merge it', () => {
+      const { store, merge } = merging(recursive);
+      merge('area-10');
+      expect(store.truth.getNode(asNodeId('split-9'))).toBeUndefined();
+      expect(orderOf(store, 'split-8')).toEqual(['area-8', 'area-9']);
+      const s = project(store, 'split-8', { w: 200, h: 100 });
+      const seam = runScenario(stripStrategy, s).affordances[0]!;
+      expect(seam.bury?.atMax).toBe('area-9');
+      expect(destroyBlockedBy(store.truth, asNodeId('area-9'))).toBeNull();
+    });
+
+    it('a split left beside its grandparent on the same axis joins it at the size it had', () => {
+      const { store, merge } = merging(blender);
+      const heights = () => {
+        const row = project(store, 'blender', blender.viewport);
+        return runScenario(stripStrategy, row).placements;
+      };
+      const main = heights().get('bl-main')!.h;
+      merge('bl-viewport');
+      expect(orderOf(store, 'blender')).toEqual([
+        'bl-topbar',
+        'bl-outliner',
+        'bl-properties',
+        'bl-timeline',
+        'bl-status',
+      ]);
+      const after = heights();
+      const [outliner, properties] = [after.get('bl-outliner')!.h, after.get('bl-properties')!.h];
+      // The gap between the two now comes out of the whole column, not out of their split alone.
+      expect(Math.abs(outliner + properties + 2 - main)).toBeLessThan(2);
+      expect(outliner / properties).toBeCloseTo(200 / (main - 202), 9);
+    });
+
+    it('a split reserves only the floors of the areas it still holds', () => {
+      const { store, merge } = merging(blender);
+      const floor = () => store.truth.getNode(asNodeId('bl-main'))?.hints?.minSize;
+      expect(floor()).toEqual({ w: 60, h: 54 });
+      merge('bl-outliner');
+      expect(orderOf(store, 'bl-main')).toEqual(['bl-viewport', 'bl-properties']);
+      expect(floor()).toEqual({ w: 60, h: 26 });
+    });
   });
 
   it('bloomberg: floors past the container pin every seam at both ends, so none arms', () => {

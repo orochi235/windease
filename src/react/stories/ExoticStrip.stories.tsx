@@ -5,6 +5,7 @@ import {
   createContext,
   type KeyboardEvent,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -13,6 +14,8 @@ import {
 import { asNodeId, type Node, stripStrategy } from '../../index.js';
 import { type Preset, presetNodes, presetToStore } from '../../nuts/preset.js';
 import { PRESETS } from '../../nuts/strip-scenarios/index.js';
+import { BLENDER_PRESETS } from '../../nuts/strip-scenarios/presets/blender.js';
+import { followBlenderMerges } from '../../nuts/strip-scenarios/presets/blender-merge.js';
 import {
   type ChromeMap,
   Container,
@@ -127,6 +130,10 @@ function PresetView({ preset }: { preset: Preset }) {
   const store = useMemo(() => presetToStore(preset), [preset]);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const rootId = asNodeId(preset.mechanics.id);
+  useEffect(
+    () => (BLENDER_PRESETS.includes(preset) ? followBlenderMerges(store, rootId) : undefined),
+    [store, preset, rootId],
+  );
   const zoomed = useSyncExternalStore(
     (cb) => store.subscribe(cb),
     () => (store.getNode(rootId)?.container?.config as { zoom?: string } | undefined)?.zoom ?? '',

@@ -115,8 +115,12 @@ test.describe('blender layout workspace', () => {
     await expectStill(page, () => boxOf(pane(page, 'bl-viewport')), viewport);
   });
 
-  test('merging the Outliner gives Properties the full right column', async ({ page }) => {
+  test('merging the Outliner gives Properties the whole right column, and the main row one header of floor', async ({
+    page,
+  }) => {
     await openPreset(page, 'blender-layout-workspace');
+    expect(await valueAttr(page, 'resize-y-bl-main', 'aria-valuemin')).toBe(54);
+    const column = await settledBox(pane(page, 'bl-right'));
     const id = 'resize-y-bl-outliner';
     const travel =
       (await valueAttr(page, id, 'aria-valuenow')) - (await valueAttr(page, id, 'aria-valuemin'));
@@ -125,10 +129,13 @@ test.describe('blender layout workspace', () => {
     await expect(pane(page, 'bl-outliner')).toHaveAttribute('data-bury-armed', 'true');
     await page.mouse.up();
     await expect(pane(page, 'bl-outliner')).toHaveCount(0);
-    const column = await settledBox(pane(page, 'bl-right'));
+    await expect(pane(page, 'bl-right')).toHaveCount(0);
     const editor = await settledBox(pane(page, 'bl-properties'));
+    expect(editor.x).toBeCloseTo(column.x, 0);
     expect(editor.y).toBeCloseTo(column.y, 0);
+    expect(editor.w).toBeCloseTo(column.w, 0);
     expect(editor.h).toBeCloseTo(column.h, 0);
+    await expect.poll(() => valueAttr(page, 'resize-y-bl-main', 'aria-valuemin')).toBe(26);
   });
 });
 
