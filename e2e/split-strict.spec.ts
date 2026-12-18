@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { boxOf, openStory } from './fixtures.js';
+import { boxOf, centerOf, dragMouse, openStory, settledBox } from './fixtures.js';
 
 /** A strict split refuses to leave a pane under its floor, as tmux says "no space for new pane". */
 
@@ -32,6 +32,25 @@ test.describe('strict split', () => {
 
     await page.getByTestId('unsplit').click();
     await expect(refused(page)).toHaveText('');
+  });
+
+  test('a pane exactly at the floor keeps it when a split wraps it', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByTestId('split-x').click();
+    await expect(panels(page)).toHaveCount(2);
+    const last = page.locator('[data-node="p2"]');
+    const seam = centerOf(await settledBox(page.locator('[data-affordance-hit="resize-x-p1"]')));
+    const { w } = await settledBox(last);
+    await dragMouse(page, seam, { x: seam.x + w - 120, y: seam.y });
+    await expect.poll(async () => Math.round((await boxOf(last)).w)).toBe(120);
+
+    await page.getByTestId('strict').check();
+    await page.getByTestId('split-y').click();
+    await expect(panels(page)).toHaveCount(3);
+    for (const id of ['p2', 'p3']) {
+      const { w } = await settledBox(page.locator(`[data-node="${id}"]`));
+      expect(Math.round(w)).toBe(120);
+    }
   });
 
   test('an in-place repeat keeps its existing group available to unsplit', async ({ page }) => {

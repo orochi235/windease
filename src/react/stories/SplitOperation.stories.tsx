@@ -171,7 +171,7 @@ export const SplitAndUnsplit: Story = () => {
         <Container
           parentId={node.id}
           chrome={chrome}
-          className="windease-zone"
+          className="windease-zone story-split-group"
           affordances
           settleMs={0}
         />

@@ -321,6 +321,12 @@
   height: 440px;
 }
 
+/* A strict split checks the slot a group fills, so a border on the group would
+   take back room the check had counted. */
+.story-split-group {
+  border: 0;
+}
+
 .story-split-controls {
   display: flex;
   gap: 6px;
