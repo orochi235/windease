@@ -1,11 +1,11 @@
 # layout.shelf-stack: saturation
 
-Repeated blind reviews of the area `layout.shelf-stack` (6 files, 768 lines) at the frozen commit
+Repeated blind reviews of the area `layout.shelf-stack` (5 files, 768 lines) at the frozen commit
 `00f3b4002f`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D23 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.30. `skulkr scour report layout.shelf-stack` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D41 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.31. `skulkr scour report layout.shelf-stack` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -21,15 +21,22 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   4 | codex  |        5 |   2 |       13 |   5 |   2 |       17.7 |    4.7 |    14.6% | $0.35 |    $0.11 |     2.1 |
 |   5 | codex  |        5 |   2 |       15 |   5 |   4 |       17.5 |    2.5 |    11.5% | $0.36 |    $0.12 |     2.2 |
 |   6 | codex  |        5 |   1 |       16 |   6 |   4 |       19.8 |    3.8 |    14.8% | $0.32 |    $0.13 |     1.7 |
-|   7 | codex  |        5 |   3 |       19 |   9 |   4 |       27.7 |    8.7 |    22.4% | $0.32 |    $0.13 |     1.7 |
-|   8 | codex  |        5 |   2 |       21 |  10 |   5 |       29.8 |    8.8 |    23.0% | $0.36 |    $0.13 |     1.8 |
-|   9 | codex  |        4 |   0 |       21 |   9 |   5 |       28.2 |    7.2 |    19.8% | $0.40 |    $0.15 |     1.9 |
-|  10 | codex  |        5 |   1 |       22 |   9 |   5 |       29.3 |    7.3 |    18.6% | $0.36 |    $0.16 |     1.6 |
-|  11 | codex  |        7 |   6 |       28 |  14 |   6 |       42.8 |   14.8 |    25.8% | $0.49 |    $0.15 |     3.2 |
-|  12 | codex  |        8 |   3 |       31 |  12 |  11 |       37.0 |    6.0 |    17.7% | $0.37 |    $0.14 |     2.1 |
-|  13 | codex  |        6 |   1 |       32 |  13 |   6 |       45.0 |   13.0 |    18.9% | $0.45 |    $0.15 |     2.3 |
-|  14 | codex  |        4 |   2 |       34 |  15 |   6 |       51.4 |   17.4 |    20.8% | $0.34 |    $0.15 |     1.9 |
-|  15 | codex  |        7 |   1 |       35 |  15 |   6 |       52.5 |   17.5 |    18.9% | $0.47 |    $0.16 |     2.6 |
+|   7 | codex  |        5 |   3 |       18 |   8 |   4 |       24.9 |    6.9 |    20.2% | $0.32 |    $0.14 |     1.7 |
+|   8 | codex  |        5 |   2 |       20 |   9 |   5 |       27.1 |    7.1 |    21.0% | $0.36 |    $0.14 |     1.8 |
+|   9 | codex  |        4 |   0 |       20 |   8 |   5 |       25.7 |    5.7 |    17.7% | $0.40 |    $0.16 |     1.9 |
+|  10 | codex  |        5 |   1 |       21 |   8 |   5 |       26.8 |    5.8 |    16.7% | $0.36 |    $0.17 |     1.6 |
+|  11 | codex  |        7 |   6 |       27 |  14 |   5 |       44.8 |   17.8 |    27.2% | $0.49 |    $0.15 |     3.2 |
+|  12 | codex  |        8 |   3 |       30 |  12 |  10 |       36.6 |    6.6 |    18.6% | $0.37 |    $0.15 |     2.1 |
+|  13 | codex  |        6 |   1 |       31 |  13 |   6 |       44.0 |   13.0 |    19.8% | $0.45 |    $0.16 |     2.3 |
+|  14 | codex  |        4 |   2 |       33 |  15 |   6 |       50.4 |   17.4 |    21.7% | $0.34 |    $0.16 |     1.9 |
+|  15 | codex  |        7 |   1 |       34 |  15 |   6 |       51.5 |   17.5 |    19.7% | $0.47 |    $0.17 |     2.6 |
+|  16 | codex  |        5 |   5 |       39 |  20 |   6 |       70.3 |   31.3 |    25.0% | $0.39 |    $0.16 |     2.4 |
+|  17 | codex  |        4 |   3 |       42 |  22 |   7 |       74.5 |   32.5 |    26.1% | $0.42 |    $0.16 |     2.3 |
+|  18 | codex  |        4 |   2 |       44 |  22 |   9 |       69.4 |   25.4 |    24.7% | $0.48 |    $0.16 |     2.7 |
+|  19 | codex  |        4 |   1 |       45 |  21 |  10 |       65.9 |   20.9 |    22.4% | $0.48 |    $0.17 |     2.4 |
+|  20 | codex  |        5 |   2 |       47 |  22 |  10 |       70.0 |   23.0 |    22.3% | $0.43 |    $0.17 |     2.0 |
+|  21 | codex  |        5 |   2 |       49 |  22 |  11 |       70.0 |   21.0 |    21.2% | $0.38 |    $0.17 |     1.8 |
+|  22 | codex  |        3 |   0 |       49 |  22 |  11 |       70.0 |   21.0 |    20.6% | $0.40 |    $0.18 |     2.4 |
 
 ## Estimates
 
@@ -38,8 +45,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       14 |       23.8 |    9.8 |    19.1% |       – |
-| all sources | Chao2     |        15 |       35 |       15.0 |   17.5 |    18.9% |       – |
+| codex       | Chao2     |         7 |       15 |       19.2 |    4.2 |    18.8% |       – |
+| all sources | Chao2     |        22 |       49 |       22.0 |   21.0 |    20.6% |       – |
 
 ## Defects
 
@@ -82,3 +89,18 @@ Each source's column counts the occasions that found the defect.
 | D33 | A seam reveal shows a pane that a callback moved out of the seam during transaction.begin, because the target is not rechecked after begin                              | src/layout/seam-bury.ts:283 (commitReveal)              |    14 |     1 | low      |
 | D34 | A seam hide still commits after its parent's arrangement becomes locked during the gesture                                                                              | src/layout/seam-bury.ts:239 (commitBury)                |    14 |     2 | medium   |
 | D35 | Split preview keeps the target pane's collapse extent from the outer parent, which the committed split does not give it, so the preview and the committed layout differ | src/layout/split-preview.ts:36 (splitPreviewPlacements) |    15 |     1 | medium   |
+| D36 | A seam without a bury action can still destroy a pane                                                                                                                   | src/layout/seam-bury.ts:200 (commitBury)                |    16 |     1 | high     |
+| D37 | A stale bury can affect a pane that has left the seam                                                                                                                   | src/layout/seam-bury.ts:200 (commitBury)                |    16 |     1 | medium   |
+| D38 | Bury restoration can erase a placement edit on the other axis                                                                                                           | src/layout/seam-bury.ts:229 (commitBury)                |    16 |     2 | medium   |
+| D39 | Shelf measures withheld text at a different width from the width it packs                                                                                               | src/layout/shelf.ts:36 (keepWrappingWidths)             |    16 |     2 | medium   |
+| D40 | Destroy buries bypass a parent arrange lock                                                                                                                             | src/layout/seam-bury.ts:200 (commitBury)                |    16 |     2 | medium   |
+| D41 | A pending hide bury restores captured sizes onto replacement panes that reuse the captured IDs                                                                          | src/layout/seam-bury.ts:213 (commitBury)                |    17 |     5 | medium   |
+| D42 | Rotated shelf items feed their swapped footprint back as their natural size                                                                                             | src/layout/shelf.ts:129 (layout)                        |    17 |     2 | medium   |
+| D43 | Skyline measures initially withheld text at the viewport width and can keep it offscreen                                                                                | src/layout/skyline.ts:139 (layout)                      |    17 |     4 | medium   |
+| D44 | A destroy bury throws when a descendant of the buried pane is destroy-locked                                                                                            | src/layout/seam-bury.ts:200 (commitBury)                |    18 |     1 | medium   |
+| D45 | Scrolling can leave only an offscreen fragment of a seam clipped by frozen bands                                                                                        | src/layout/sticky.ts:167 (clipUnderBands)               |    18 |     4 | medium   |
+| D46 | Replacing a fallback tab overwrites the stack's explicit selection                                                                                                      | src/layout/stack.ts:146 (renameChild)                   |    19 |     1 | low      |
+| D47 | The documented desktop shelf padding has no effect                                                                                                                      | src/layout/shelf.ts:72 (shelfStrategy.configSpec)       |    20 |     1 | low      |
+| D48 | A destroy bury throws when the victim itself acquires a destroy lock during the gesture, before release                                                                 | src/layout/seam-bury.ts:201 (commitBury)                |    20 |     2 | medium   |
+| D49 | Shelf can start a new row even when the only usable rotation fits the current row                                                                                       | src/layout/shelf.ts:115 (shelfStrategy.layout)          |    21 |     1 | low      |
+| D50 | Coordinated hide restoration can deliver a stale placement bag to a later owner                                                                                         | src/layout/seam-bury.ts:246 (commitBury)                |    21 |     1 | medium   |
