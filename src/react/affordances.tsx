@@ -93,7 +93,7 @@ export interface AffordanceLayerProps {
   hitPad: number;
   keyStep: number;
   tabStop: boolean;
-  onActiveChange: (id: string | null, finalResize?: boolean) => void;
+  onActiveChange: (id: string | null, finalResize?: boolean, affected?: readonly NodeId[]) => void;
   /** The node a release would destroy right now, or null. Optional: a host
    *  with no per-pane element to mark still gets the destroy. */
   onBuryArmChange?: (victimId: NodeId | null) => void;
@@ -274,13 +274,26 @@ export function AffordanceLayer({
   useLayoutEffect(() => {
     firstSeen.current = new Map(ordered.map((aff, index) => [aff.id, index]));
   }, [ordered]);
-  const reportActive = (key: string, id: string, active: boolean, finalResize?: boolean) => {
+  const reportActive = (
+    key: string,
+    affordance: Affordance,
+    active: boolean,
+    finalResize?: boolean,
+  ) => {
     const handles = activeIds.current;
     if (active) {
       handles.delete(key);
-      handles.set(key, id);
+      handles.set(key, affordance.id);
     } else if (!handles.delete(key)) return;
-    onActiveChange([...handles.values()].at(-1) ?? null, finalResize);
+    const last = [...handles.values()].at(-1) ?? null;
+    if (!finalResize) {
+      onActiveChange(last, finalResize);
+      return;
+    }
+    const affected = new Set((affordance.affects ?? []) as readonly NodeId[]);
+    if (affordance.childId !== undefined) affected.add(affordance.childId as NodeId);
+    if (parentId !== undefined) affected.add(parentId);
+    onActiveChange(last, finalResize, [...affected]);
   };
   const reportArm = (handle: string, victim: NodeId | null) => {
     if (victim === null && !armedVictims.current.has(handle)) return;
@@ -508,7 +521,7 @@ export function AffordanceLayer({
                 : undefined
             }
             onArm={onBuryArmChange}
-            onActive={(active, finalResize) => reportActive(key, aff.id, active, finalResize)}
+            onActive={(active, finalResize) => reportActive(key, aff, active, finalResize)}
           />
         ) : aff.kind === 'click' ? (
           <ClickAffordance
@@ -530,7 +543,7 @@ export function AffordanceLayer({
             canCommit={canCommit}
             tabStop={canTab}
             label={affordanceLabel(store, aff)}
-            onActiveChange={(active) => reportActive(key, aff.id, active)}
+            onActiveChange={(active) => reportActive(key, aff, active)}
           />
         ) : (
           <AffordanceHandle
@@ -544,7 +557,7 @@ export function AffordanceLayer({
             keyStep={keyStep}
             tabStop={canTab}
             label={affordanceLabel(store, aff)}
-            onActiveChange={(active, finalResize) => reportActive(key, aff.id, active, finalResize)}
+            onActiveChange={(active, finalResize) => reportActive(key, aff, active, finalResize)}
             onBuryArmChange={onBuryArmChange}
             canBury={permitsBury}
             canCommitBury={permitsBuryCommit}

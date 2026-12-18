@@ -6,6 +6,7 @@ import {
   elementScale,
   establishesPositionedBlock,
   observeFit,
+  pointInElementBox,
   transformedBounds,
   transformedPlacementBounds,
 } from '../view-dom.js';
@@ -97,6 +98,64 @@ describe('DOM view measurements', () => {
     expect(matrix).toEqual({ a: 0, b: 0, c: 0, d: 2, x: 10, y: 20 });
     expect(transformedBounds(matrix, { x: 0, y: 0, w: 80, h: 40 }).w).toBe(0);
     expect(layoutPointIn(shell, { x: 10, y: 30 })).toEqual({ x: 0, y: 5 });
+  });
+
+  it('retains ancestor CSS zoom on a zero-width layout axis', () => {
+    const shell = document.createElement('div');
+    shell.style.zoom = '2';
+    const child = shell.appendChild(document.createElement('div'));
+    child.style.cssText = 'width: 0px; height: 30px;';
+    vi.spyOn(child, 'offsetHeight', 'get').mockReturnValue(30);
+    vi.spyOn(child, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 0, 60));
+    expect(elementScale(child)).toEqual({ x: 2, y: 2 });
+    expect(layoutPointIn(child, { x: 30, y: 40 })).toEqual({ x: 10, y: 10 });
+  });
+
+  it('does not count the gap beside a wrapped inline fragment as a pointer hit', () => {
+    const child = document.createElement('span');
+    vi.spyOn(child, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 40));
+    vi.spyOn(child, 'getClientRects').mockReturnValue([
+      new DOMRect(0, 0, 100, 20),
+      new DOMRect(0, 20, 40, 20),
+    ] as unknown as DOMRectList);
+    expect(pointInElementBox(onScreen({ x: 80, y: 30 }), child)).toBe(false);
+    expect(pointInElementBox(onScreen({ x: 20, y: 30 }), child)).toBe(true);
+  });
+
+  it('maps each fragment of a rotated inline before finding its layout bounds', () => {
+    const frame = document.createElement('div');
+    frame.style.cssText = 'width: 200px; height: 100px; rotate: 30deg';
+    vi.spyOn(frame, 'offsetWidth', 'get').mockReturnValue(200);
+    vi.spyOn(frame, 'offsetHeight', 'get').mockReturnValue(100);
+    const child = frame.appendChild(document.createElement('span'));
+    child.style.display = 'inline';
+    const angle = Math.PI / 6;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const matrix = { a: cos, b: sin, c: -sin, d: cos };
+    const project = (x: number, y: number, w: number, h: number) => {
+      const box = transformedBounds(matrix, { x, y, w, h });
+      return new DOMRect(box.x + 200, box.y + 100, box.w, box.h);
+    };
+    const first = project(14, 20, 100, 18);
+    const second = project(14, 38, 40, 18);
+    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(project(0, 0, 200, 100));
+    vi.spyOn(child, 'getClientRects').mockReturnValue([first, second] as unknown as DOMRectList);
+    const x = Math.min(first.left, second.left);
+    const y = Math.min(first.top, second.top);
+    vi.spyOn(child, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(
+        x,
+        y,
+        Math.max(first.right, second.right) - x,
+        Math.max(first.bottom, second.bottom) - y,
+      ),
+    );
+    const { x: left, y: top, w, h } = elementFrame(frame).rectOf(child);
+    expect(left).toBeCloseTo(14);
+    expect(top).toBeCloseTo(20);
+    expect(w).toBeCloseTo(100);
+    expect(h).toBeCloseTo(36);
   });
 
   it('measures an inline span from the rendered inline box', () => {
@@ -507,5 +566,35 @@ describe('DOM view measurements', () => {
     const stop = observeFit(frame, { w: 300, h: 200 }, 'contain', seen);
     expect(seen).toHaveBeenCalledExactlyOnceWith({ x: 0, y: 0, scale: 1 });
     stop();
+  });
+
+  it('observes fit updates with the measured element’s own window', () => {
+    const iframe = document.body.appendChild(document.createElement('iframe'));
+    const frame = iframe.contentDocument!.createElement('div');
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    let receive: ResizeObserverCallback | undefined;
+    class Observer {
+      constructor(cb: ResizeObserverCallback) {
+        receive = cb;
+      }
+      observe = observe;
+      disconnect = disconnect;
+    }
+    Object.defineProperty(iframe.contentWindow, 'ResizeObserver', { value: Observer });
+    try {
+      const seen = vi.fn();
+      const stop = observeFit(frame, { w: 300, h: 200 }, 'width', seen);
+      expect(observe).toHaveBeenCalledExactlyOnceWith(frame);
+      receive?.(
+        [{ contentRect: new DOMRect(0, 0, 150, 100) } as ResizeObserverEntry],
+        {} as ResizeObserver,
+      );
+      expect(seen).toHaveBeenLastCalledWith({ x: 0, y: 0, scale: 0.5 });
+      stop();
+      expect(disconnect).toHaveBeenCalledOnce();
+    } finally {
+      iframe.remove();
+    }
   });
 });

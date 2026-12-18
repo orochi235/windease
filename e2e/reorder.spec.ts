@@ -131,4 +131,16 @@ test.describe("reorder: 'handle' — presets", () => {
     await expect.poll(() => touchAction('grip-inbox')).toBe('none');
     expect(await touchAction('row-inbox')).toBe('auto');
   });
+
+  test('a text-only contents grip has a box that claims touch drags', async ({ page }) => {
+    await openStory(page, STORY);
+    const grip = page.getByTestId('grip-inbox');
+    await grip.evaluate((element) => {
+      element.style.display = 'contents';
+    });
+    await expect(grip).toHaveAttribute('data-windease-inline-grip', '');
+    await expect(grip).not.toHaveCSS('display', 'contents');
+    await expect(grip).toHaveCSS('touch-action', 'none');
+    expect((await settledBox(grip)).w).toBeGreaterThan(0);
+  });
 });
