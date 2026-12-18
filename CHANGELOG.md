@@ -8,6 +8,13 @@ section below.
 
 ## Unreleased
 
+- Every icon in the Pixel grid presets has a saved cell, so removing one from the
+  mixed or fragmented page no longer shifts the rest.
+- `presetGridScenarios` extracts a grid nested under a stack, or under any other
+  strategy a tree preset can name. It used to throw.
+- `presetGridScenarios` hands a paged grid exactly what its pager does: an empty
+  assigned page stays empty, and a flowed page leaves an item that cannot fit
+  unplaced instead of squeezing it.
 - A strict `split` or `splitInto` is judged by the tree it leaves, then taken
   back if a pane does not fit, so a collapse policy is asked about the real
   wrapper, row, or column. A flatten or a root split used to ask about the tree

@@ -134,11 +134,13 @@ export function assignedPage(item: LayoutItem): number {
   return 0;
 }
 
-interface Paged {
+interface Paged<TInner> {
   /** Each page's items, in item order. */
   pages: LayoutItem[][];
   /** The page shown: the stored page, clamped to the pages there are. */
   shown: number;
+  /** What `inner` is handed for the shown page, before any preview. */
+  input: LayoutInput<TInner>;
   /** `inner`'s result for the shown page. */
   result: LayoutResult<string>;
 }
@@ -258,7 +260,7 @@ function paginate<TInner>(
   preview?: LayoutPreview,
   pointer?: { x: number; y: number },
   hidden?: HiddenItem[],
-): Paged {
+): Paged<TInner> {
   const cfg = options as PageConfig;
   const innerOpts = innerOptions(options, inner);
   if (cfg.mode === 'flowed') {
@@ -324,9 +326,9 @@ function paginate<TInner>(
       // Flowed drops add to the ordered page sequence, including items that
       // need a singleton page. An inner refusal only describes that page.
       const laid = flowPreview && result.isPreview === false ? inner.layout(flowInput) : result;
-      return { pages, shown, result: { ...laid, isPreview: true } };
+      return { pages, shown, input: flowInput, result: { ...laid, isPreview: true } };
     }
-    return { pages, shown, result };
+    return { pages, shown, input: flowInput, result };
   }
 
   // Arrivals preview on the page where `land` will pin them. Reordering an
@@ -363,8 +365,37 @@ function paginate<TInner>(
       ? { ...input, preview: { ...preview, insertIndex: localIndex } }
       : input,
   );
-  if (reorder && localIndex < 0) return { pages, shown, result: { ...result, isPreview: true } };
-  return { pages, shown, result };
+  if (reorder && localIndex < 0)
+    return { pages, shown, input, result: { ...result, isPreview: true } };
+  return { pages, shown, input, result };
+}
+
+function initialPageState<TInner>(
+  inner: LayoutStrategy<TInner, string, unknown>,
+  items: LayoutItem[],
+  options: Record<string, unknown>,
+): PageState<TInner> {
+  return {
+    page: 0,
+    inner: inner.initialState?.(items, innerOptions(options, inner)) as TInner,
+  };
+}
+
+/** What `pageStrategy(inner)` hands `inner` for the page it shows. @internal */
+export function shownPageInput<TInner>(
+  inner: LayoutStrategy<TInner, string, unknown>,
+  { items, container, options, state, hidden }: LayoutInput<PageState<TInner> | undefined>,
+): LayoutInput<TInner> {
+  return paginate(
+    inner,
+    items,
+    areaOf(container, options).size,
+    state ?? initialPageState(inner, items, options),
+    options,
+    undefined,
+    undefined,
+    hidden,
+  ).input;
 }
 
 function switchers(
@@ -474,9 +505,6 @@ function pageFloat<TInner>(
 export function pageStrategy<TInner>(
   inner: LayoutStrategy<TInner, string, unknown>,
 ): LayoutStrategy<PageState<TInner>, string> {
-  const initialInner = (items: LayoutItem[], options: Record<string, unknown>) =>
-    inner.initialState?.(items, innerOptions(options, inner)) as TInner;
-
   /** The shown page's items, for the hooks that are handed every child. */
   const shownItems = (
     items: LayoutItem[],
@@ -529,12 +557,7 @@ export function pageStrategy<TInner>(
     inner,
     {
       items: ({ items, options, container, state }) =>
-        shownItems(
-          items,
-          state ?? { page: 0, inner: initialInner(items, options) },
-          options,
-          container,
-        ),
+        shownItems(items, state ?? initialPageState(inner, items, options), options, container),
       hidden: (hidden, { items, options, state }, shown) => {
         const cfg = options as PageConfig;
         if (cfg.mode !== 'flowed') {
@@ -557,7 +580,7 @@ export function pageStrategy<TInner>(
   const initialState = (
     items: LayoutItem[],
     options: Record<string, unknown> = {},
-  ): PageState<TInner> => ({ page: 0, inner: initialInner(items, options) });
+  ): PageState<TInner> => initialPageState(inner, items, options);
 
   const compose = (input: LayoutInput<PageState<TInner>>): LayoutResult<string> => {
     const { items, container, state, options, preview, pointer, hidden } = input;
@@ -565,7 +588,7 @@ export function pageStrategy<TInner>(
     const { size } = areaOf(container, cfg);
     const frame = pageFrame(cfg, container);
     const into = inward(frame);
-    const safe = state ?? { page: 0, inner: initialInner(items, options) };
+    const safe = state ?? initialPageState(inner, items, options);
     const localPreview = preview
       ? { ...preview, cursor: carryPoint(preview.cursor, into) }
       : undefined;

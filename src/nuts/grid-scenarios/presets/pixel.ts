@@ -1,4 +1,9 @@
 import type { ChildOrderCommit } from '../../../dnd/controlledOrder.js';
+import type { ReservedCell } from '../../../layout/cell-packer.js';
+import { resolveTiling } from '../../../layout/grid/tiling.js';
+import { layoutRow, UNHOSTED } from '../../../layout-node-adapter.js';
+import type { LayoutItem } from '../../../layout-types.js';
+import type { NodeId } from '../../../node.js';
 import type { Store } from '../../../store/index.js';
 import { type Preset, type PresetNode, styled, titles } from '../../preset.js';
 import { APP, at, type Halves, icons, tile } from './nodes.js';
@@ -10,34 +15,78 @@ const widget = (id: string, cols: number, rows: number, title: string): PresetNo
 });
 const PIXEL_APP = { ...APP, lock: { resize: true } };
 
-/** A declared home-screen cell stays empty when its occupant leaves. */
-function placed(nodes: PresetNode[], cols: number): PresetNode[] {
-  return nodes.map((node, i) => at(node, i % cols, Math.floor(i / cols)));
+const PAGE_GRID = { cols: 4, maxRows: 5, fill: false } as const;
+
+/** The cell each page item occupies, its own or the one the flow gives it. */
+const pageCells = (items: LayoutItem[]) => resolveTiling(items, PAGE_GRID).cells;
+
+/** Save every item's cell, so a cell stays empty when its occupant leaves. */
+function placed(nodes: PresetNode[]): PresetNode[] {
+  const cells = pageCells(nodes.map(({ id, placement = {} }) => ({ id, placement })));
+  return nodes.map((node) => {
+    const cell = cells.get(node.id);
+    return cell ? at(node, cell.col, cell.row) : node;
+  });
 }
 
-/** Apply an occupied-cell reorder to the current slots without packing the page. */
+interface Held {
+  id: NodeId;
+  cell: ReservedCell;
+}
+
+const byCell = (a: Held, b: Held) => a.cell.row - b.cell.row || a.cell.col - b.cell.col;
+const isIcon = ({ cell }: Held) => cell.cols === 1 && cell.rows === 1;
+
+/** The page with its icons dealt over the same icon cells, in the dropped order. */
+function iconsReordered(page: Held[], order: readonly NodeId[], movedId: NodeId): Held[] {
+  const moved = page.find(({ id }) => id === movedId);
+  if (!moved || !isIcon(moved)) return page;
+  const seam = order.indexOf(movedId);
+  const next = order[seam + 1];
+  const beside = next ?? order[seam - 1];
+  const rest = page.filter((held) => held !== moved);
+  const index = rest.findIndex(({ id }) => id === beside);
+  rest.splice(next === undefined ? index + 1 : index, 0, moved);
+  const slots = page.filter(isIcon).map(({ cell }) => cell);
+  return [
+    ...page.filter((held) => !isIcon(held)),
+    ...rest.filter(isIcon).map(({ id }, i) => ({ id, cell: slots[i] as ReservedCell })),
+  ].sort(byCell);
+}
+
+/**
+ * Commits a drop into or out of a Pixel page, where every item keeps a saved
+ * cell. Reordering deals the icons over the cells icons already hold; widgets
+ * and vacant cells stay put. `childOrder` is left in reading order, so a seam
+ * between two children is a seam between two cells.
+ */
 export function pixelPageOrder(store: Store): ChildOrderCommit {
-  return (order, { movedId, fromParentId, toParentId, cell }) => {
-    const destination = order.indexOf(movedId);
-    if (fromParentId !== toParentId) {
-      store.moveNode(
-        movedId,
-        toParentId,
-        destination < 0 ? undefined : destination,
-        cell ? { arrivalPlacement: { cell } } : { clearCell: true },
-      );
-      return;
-    }
-    const before = store.truth.getChildren(fromParentId);
-    const slots = before.map((node) => node.membership?.placement.cell);
-    if (destination === -1 || before.length !== order.length) return;
+  return (order, { movedId, fromParentId, toParentId, toOrder, cell }) => {
     store.transact(() => {
-      for (const [i, id] of order.entries()) {
-        if (id !== movedId && id !== before[i]?.id) store.patchPlacement(id, { cell: slots[i] });
+      const arrives = fromParentId !== toParentId;
+      if (arrives) {
+        store.moveNode(
+          movedId,
+          toParentId,
+          toOrder?.indexOf(movedId),
+          cell ? { arrivalPlacement: { cell } } : { clearCell: true },
+        );
+        // The page is the source, and the rest of it stays where it was.
+        if (!order.includes(movedId)) return;
       }
-      store.reorderInParent(movedId, destination, {
-        arrivalPlacement: { cell: slots[destination] },
-      });
+      const { items } = layoutRow(store.truth, toParentId, UNHOSTED);
+      const held = [...pageCells(items)].map(([id, at]) => ({ id: id as NodeId, cell: at }));
+      held.sort(byCell);
+      const page = arrives ? held : iconsReordered(held, order, movedId);
+      for (const { id, cell } of page) {
+        store.patchPlacement(id, { cell: { col: cell.col, row: cell.row } });
+      }
+      if (page.length === order.length) {
+        store.setChildOrder(
+          toParentId,
+          page.map(({ id }) => id),
+        );
+      }
     }, 'pixelPageOrder');
   };
 }
@@ -72,7 +121,7 @@ const PIXEL_APPS = [
  * Launcher3 divides the workspace into cells rather than fixing their size,
  * so these grids do too. The hotseat takes apps only.
  */
-function pixelHome(page: PresetNode[], weather = { cols: 4, rows: 2 }, fixedSlots = false): Halves {
+function pixelHome(page: PresetNode[], weather = { cols: 4, rows: 2 }): Halves {
   return {
     mechanics: {
       id: 'launcher',
@@ -84,9 +133,7 @@ function pixelHome(page: PresetNode[], weather = { cols: 4, rows: 2 }, fixedSlot
           kind: 'group',
           strategy: 'grid',
           config: {
-            cols: 4,
-            maxRows: 5,
-            fill: false,
+            ...PAGE_GRID,
             gap: 8,
             reorder: true,
             touchScroll: 'hold',
@@ -94,7 +141,7 @@ function pixelHome(page: PresetNode[], weather = { cols: 4, rows: 2 }, fixedSlot
             resizable: true,
           },
           item: PIXEL_APP,
-          ...(fixedSlots ? { meta: { fixedPixelIconSlots: true } } : {}),
+          meta: { savedPixelCells: true },
         },
         {
           id: 'hotseat',
@@ -128,7 +175,7 @@ function pixelHome(page: PresetNode[], weather = { cols: 4, rows: 2 }, fixedSlot
         picker: 'Widgets and apps to drag in',
       }),
       children: {
-        page,
+        page: placed(page),
         hotseat: icons('dock', 4, ['Phone', 'Messages', 'Chrome', 'Camera']),
         picker: [
           widget('widget-weather', weather.cols, weather.rows, 'Weather'),
@@ -194,7 +241,7 @@ export const PIXEL_PRESETS: Preset[] = [
       description:
         'A Pixel Launcher home screen, four columns by five rows, with an app icon in every one of its 20 cells and the four-app hotseat below. Users long-press an icon to drag it around, and dropping one icon on another makes a folder.',
       viewport: { w: 412, h: 915 },
-      ...pixelHome(placed(icons('app', 20, PIXEL_APPS), 4), undefined, true),
+      ...pixelHome(icons('app', 20, PIXEL_APPS)),
     },
     PIXEL_CSS,
     { 'widget-weather': 'px-widget', picker: 'px-picker' },
@@ -208,10 +255,10 @@ export const PIXEL_PRESETS: Preset[] = [
       description:
         'A Pixel Launcher home screen, four columns by five rows, with three app icons along the top row and a clock widget two rows tall across the full width beneath them. A new widget needs an empty rectangle of cells in its own shape, not just enough empty cells, and widgets can be resized after they are placed.',
       viewport: { w: 412, h: 915 },
-      ...pixelHome(
-        [...placed(icons('app', 3, PIXEL_APPS), 4), at(widget('clock-4x2', 4, 2, 'Clock'), 0, 1)],
-        { cols: 3, rows: 3 },
-      ),
+      ...pixelHome([...icons('app', 3, PIXEL_APPS), at(widget('clock-4x2', 4, 2, 'Clock'), 0, 1)], {
+        cols: 3,
+        rows: 3,
+      }),
     },
     PIXEL_CSS,
     { 'clock-4x2': 'px-widget', 'widget-weather': 'px-widget', picker: 'px-picker' },
