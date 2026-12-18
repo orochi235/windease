@@ -73,6 +73,27 @@ describe('Store.splitInto', () => {
     host.destroy();
   });
 
+  it('leaves an explicitly selected hidden tab selected when a fallback is replaced', () => {
+    const { s, a, b, c } = seeded();
+    const stack = id('stack');
+    const wrapper = id('wrapper');
+    s.registerNode(createNode({ id: stack, container: { strategyId: 'stack', config: {} } }));
+    s.moveNodes([b, c], stack);
+    s.showNode(stack);
+    s.hideNode(c);
+    s.setActiveChild(stack, c);
+    const host = new ContainerHost(s, stack, new Map([['stack', stackStrategy as never]]));
+    host.setViewport({ w: 400, h: 300 });
+    expect([...host.layout().placements.keys()]).toEqual([b]);
+
+    s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'end' });
+    s.showNode(c);
+
+    expect(s.getContainerView(stack)?.config).toMatchObject({ activeId: c });
+    expect([...host.layout().placements.keys()]).toEqual([c]);
+    host.destroy();
+  });
+
   it('transfers nested zoom from a tiled pane to the split that replaces it', () => {
     const { s, a, b, c } = seeded();
     const target = id('target');

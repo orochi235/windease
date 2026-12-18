@@ -120,7 +120,8 @@ export function frozenBands(
 /**
  * A seam's `rect` less the part lying under the frozen band it scrolls beneath:
  * a column seam under a frozen column, a row seam under a heading row. It keeps
- * the longer piece, or shrinks to nothing, so the element stays focusable.
+ * the piece with the most room in `visible`, or the longer piece when none
+ * is specified. A fully covered seam shrinks to nothing and stays focusable.
  * A seam held on its own axis is never beneath that band.
  *
  * @group Layout
@@ -130,13 +131,14 @@ export function clipUnderBand<T extends Rect>(
   across: 'x' | 'y',
   bands: { x?: Rect; y?: Rect },
   own: StickyInset | undefined,
+  visible?: VisibleRect,
 ): T {
   const band = bands[across];
-  return band ? clipUnderBands(rect, across, [band], own) : rect;
+  return band ? clipUnderBands(rect, across, [band], own, visible) : rect;
 }
 
 /**
- * Keep the longest uninterrupted stretch of a seam across all overlapping bands.
+ * Keep the uninterrupted stretch with the most room in view, or the longest when visibility ties.
  * @group Layout
  */
 export function clipUnderBands<T extends Rect>(
@@ -144,6 +146,7 @@ export function clipUnderBands<T extends Rect>(
   across: 'x' | 'y',
   bands: readonly Rect[],
   own?: StickyInset,
+  visible?: VisibleRect,
 ): T {
   if (own?.[across] !== undefined) return rect;
   const along = across === 'x' ? 'y' : 'x';
@@ -167,18 +170,23 @@ export function clipUnderBands<T extends Rect>(
   let cursor = lo;
   let start = lo;
   let longest = 0;
-  for (const band of ordered) {
-    const gap = band[along] - cursor;
-    if (gap > longest) {
-      start = cursor;
+  let bestVisible = 0;
+  const consider = (from: number, to: number) => {
+    const gap = to - from;
+    const shown = visible
+      ? Math.max(0, Math.min(to, visible[along] + visible[length]) - Math.max(from, visible[along]))
+      : gap;
+    if (shown > bestVisible || (shown === bestVisible && gap > longest)) {
+      start = from;
       longest = gap;
+      bestVisible = shown;
     }
+  };
+  for (const band of ordered) {
+    consider(cursor, band[along]);
     cursor = Math.max(cursor, band[along] + band[length]);
   }
-  if (hi - cursor > longest) {
-    start = cursor;
-    longest = hi - cursor;
-  }
+  consider(cursor, hi);
   return { ...rect, [along]: start, [length]: longest };
 }
 
