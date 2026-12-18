@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.dnd_2` (5 files, 1150 lines) at the fr
 `4810f4ab7d`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D143 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.18. `skulkr scour report react.dnd_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.18. `skulkr scour report react.dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -30,14 +30,14 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  13 | codex  |        8 |   8 |       49 |  31 |   4 |      159.9 |  110.9 |    31.0% | $0.44 |    $0.15 |     2.1 |
 |  14 | codex  |        8 |   1 |       50 |  26 |  10 |       81.4 |   31.4 |    23.4% | $0.62 |    $0.16 |     3.2 |
 |  15 | codex  |        7 |   2 |       52 |  27 |   7 |      100.6 |   48.6 |    23.2% | $0.59 |    $0.17 |     3.1 |
-|  16 | codex  |       11 |   5 |       57 |  31 |   6 |      132.1 |   75.1 |    24.6% | $0.64 |    $0.16 |     4.0 |
-|  17 | codex  |        9 |   2 |       59 |  31 |   8 |      115.5 |   56.5 |    22.9% | $0.60 |    $0.17 |     2.9 |
-|  18 | codex  |        9 |   9 |       68 |  40 |   8 |      162.4 |   94.4 |    27.9% | $0.76 |    $0.16 |     4.8 |
-|  19 | codex  |        8 |   6 |       74 |  44 |  10 |      165.7 |   91.7 |    29.0% | $0.69 |    $0.15 |     3.6 |
-|  20 | codex  |        7 |   3 |       77 |  44 |  12 |      153.6 |   76.6 |    27.6% | $0.66 |    $0.16 |     3.7 |
-|  21 | codex  |        8 |   3 |       80 |  43 |  15 |      138.7 |   58.7 |    25.5% | $0.62 |    $0.16 |     4.0 |
-|  22 | codex  |        7 |   2 |       82 |  43 |  15 |      140.8 |   58.8 |    24.5% | $0.56 |    $0.16 |     3.3 |
-|  23 | codex  |        7 |   1 |       83 |  44 |  11 |      167.2 |   84.2 |    24.3% | $0.56 |    $0.17 |     3.0 |
+|  16 | codex  |       11 |   5 |       56 |  30 |   6 |      126.3 |   70.3 |    24.0% | $0.64 |    $0.17 |     4.0 |
+|  17 | codex  |        9 |   2 |       58 |  30 |   8 |      110.9 |   52.9 |    22.3% | $0.60 |    $0.17 |     2.9 |
+|  18 | codex  |        9 |   9 |       67 |  39 |   8 |      156.8 |   89.8 |    27.4% | $0.76 |    $0.16 |     4.8 |
+|  19 | codex  |        8 |   6 |       73 |  43 |  10 |      160.6 |   87.6 |    28.5% | $0.69 |    $0.16 |     3.6 |
+|  20 | codex  |        7 |   3 |       76 |  43 |  12 |      149.2 |   73.2 |    27.1% | $0.66 |    $0.16 |     3.7 |
+|  21 | codex  |        8 |   3 |       79 |  42 |  15 |      135.0 |   56.0 |    25.0% | $0.62 |    $0.16 |     4.0 |
+|  22 | codex  |        7 |   2 |       81 |  43 |  14 |      144.0 |   63.0 |    24.8% | $0.56 |    $0.16 |     3.3 |
+|  23 | codex  |        7 |   1 |       82 |  44 |  10 |      174.6 |   92.6 |    24.6% | $0.56 |    $0.17 |     3.0 |
 
 ## Estimates
 
@@ -46,8 +46,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       25 |       71.9 |   46.9 |    31.0% |       – |
-| all sources | Chao2     |        43 |      157 |       23.0 |  141.3 |    29.9% |       – |
+| all sources | Chao2     |        43 |      156 |       23.0 |  146.5 |    30.1% |       – |
 
 ## Defects
 

@@ -1,0 +1,73 @@
+{
+ "run": 316,
+ "areas": [
+  {
+   "area": "react.dnd_2",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 2,
+   "batches": [
+    {
+     "n": 1,
+     "on": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
+     "defects": [
+      {
+       "id": "D140",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D136",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts",
+        "src/react/Container.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D140",
+       "verdict": "fixed",
+       "line": "[D140] (scour): fixed 6dff8088ce (guided)",
+       "sha": "6dff8088ce"
+      },
+      {
+       "id": "D136",
+       "verdict": "fixed",
+       "line": "[D136] (scour): fixed 6dff8088ce (guided)",
+       "sha": "6dff8088ce"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour316-react.dnd_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "testFiles": {
+       "failed": 0,
+       "passed": 134,
+       "total": 134
+      },
+      "tip": "6dff8088ce65c40a03fe1ff1bef4a9b676eba79a",
+      "round": 4
+     },
+     "repairs": 0,
+     "costUsd": 1.7574578000000005,
+     "minutes": 101.45288333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-18T17:52:14.712Z",
+ "verifyRefused": "2026-12-18T19:12:06.988Z",
+ "relanded": "2026-12-18T19:33:42.085Z"
+}
