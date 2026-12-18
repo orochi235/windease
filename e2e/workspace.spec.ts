@@ -523,6 +523,17 @@ test.describe('Workspace: which root a node is in', () => {
     await expect(page.getByTestId('ws-focused-root')).toHaveText('Main');
     await expect(page.getByTestId('ws-send-to-main')).toBeDisabled();
   });
+
+  test('keeps keyboard focus on a panel sent to main', async ({ page }) => {
+    await openStory(page, STORY);
+    const outline = page.locator('[data-node="ws-outline"]');
+    await outline.click();
+    await page.getByTestId('ws-send-to-main').focus();
+    await page.keyboard.press('Enter');
+    await expect(root(page, 'main').locator('[data-node="ws-outline"]')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('[data-node="ws-preview"]')).toBeFocused();
+  });
 });
 
 test.describe('Workspace: zones that come and go', () => {
