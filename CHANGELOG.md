@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- With no viewport, focus skips a strip pane that has no size of its own beside
+  one that does, since a strip without `fill` draws it at zero width.
 - A strip holding more children than its `maxItems` lets them be reordered.
 - In a scrolling strip whose negative gap is wider than a sticky pane, the sticky
   panes after it stay inside the leading edge.

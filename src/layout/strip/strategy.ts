@@ -1,10 +1,10 @@
 import { MIN_NAVIGABLE_PX } from '../../focus/minimum-extent.js';
-import type { LayoutStrategy } from '../../layout-types.js';
+import type { LayoutItem, LayoutStrategy } from '../../layout-types.js';
 import { readCount, selectByCapacity } from '../capacity.js';
 import { renamedZoom, zoomedOf } from '../zoom.js';
 import type { StripConfig } from './config.js';
 import { dispatchStrip } from './drag/dispatch.js';
-import { collapseOf, effectiveMaxAxis, requestedAxis } from './extent.js';
+import { awaitsMeasure, collapseOf, effectiveMaxAxis, requestedAxis } from './extent.js';
 import { layoutStrip } from './layout.js';
 import { placedOf } from './placed.js';
 import { mainSizes, requestedRowAxis, sizedByHints } from './row.js';
@@ -62,13 +62,18 @@ export const stripStrategy: LayoutStrategy<void, string> = {
       const cap = readCount(cfg.maxItems) ?? items.length;
       const { placed } = selectByCapacity(items, Math.min(items.length, cap));
       const hinted = sizedByHints(placed, axis);
-      const fixedDefault = cfg.defaultItemSize === 0 && !cfg.fill;
+      const rowExtent = (item: LayoutItem) =>
+        (awaitsMeasure(item, axis)
+          ? requestedAxis(item, axis)
+          : requestedRowAxis(item, axis, cfg, hinted)) ?? Infinity;
+      // A row where nothing states a size has not been sized yet, rather than
+      // being a row of zero-width panes.
+      const sized =
+        cfg.defaultItemSize !== undefined ||
+        placed.some((item) => rowExtent(item) >= MIN_NAVIGABLE_PX);
       return placed
         .filter((item) => {
-          const extent =
-            (fixedDefault
-              ? requestedRowAxis(item, axis, cfg, hinted)
-              : requestedAxis(item, axis)) ?? Infinity;
+          const extent = sized ? rowExtent(item) : (requestedAxis(item, axis) ?? Infinity);
           return (
             collapseOf(item) === undefined &&
             extent >= MIN_NAVIGABLE_PX &&
