@@ -25,6 +25,7 @@ import {
   GOLDEN_PRESET,
   GOLDEN_V1_PRESET,
   I3_PRESET,
+  type I3Node,
   LAPTOP,
   layoutTree,
   PRESETS,
@@ -536,6 +537,42 @@ describe('tree layout inputs', () => {
         TEST_PRESET,
       ),
     ).toThrow('fromI3Layout: floating container Palette is unsupported');
+  });
+
+  it('rejects the floating windows get_tree lists beside the tiled ones', () => {
+    const workspace: I3Node = {
+      type: 'workspace',
+      nodes: [{ name: 'Editor' }],
+      floating_nodes: [{ type: 'floating_con', nodes: [{ name: 'Palette' }] }],
+    };
+    expect(() => fromI3Layout(workspace, TEST_PRESET)).toThrow(
+      'fromI3Layout: floating container Palette is unsupported',
+    );
+  });
+
+  it('lays out a window saved on its own', () => {
+    const preset = fromI3Layout(
+      { type: 'con', name: 'Terminal', swallows: [{ class: '^URxvt$' }] },
+      TEST_PRESET,
+    );
+    expect(laidOut(preset).rects.get('terminal')).toMatchObject(TEST_PRESET.viewport);
+  });
+
+  it('keeps an empty container that names its layout, and reads a swallowing one as a window', () => {
+    const { mechanics } = fromI3Layout(
+      {
+        type: 'workspace',
+        nodes: [
+          { type: 'con', layout: 'tabbed', nodes: [] },
+          { type: 'con', layout: 'splith', swallows: [{ class: '^Emacs$' }], nodes: [] },
+        ],
+      },
+      TEST_PRESET,
+    );
+    expect(mechanics.children?.map(({ id, strategy }) => [id, strategy])).toEqual([
+      ['tabbed-0-0', 'stack'],
+      ['emacs', undefined],
+    ]);
   });
 });
 

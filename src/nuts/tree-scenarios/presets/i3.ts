@@ -15,13 +15,16 @@ export interface I3Node {
   name?: string;
   swallows?: { class?: string; instance?: string; title?: string }[];
   nodes?: I3Node[];
+  /** Floating windows, which `i3-msg -t get_tree` keeps apart from `nodes`. */
+  floating_nodes?: I3Node[];
 }
 
 /** i3's title bar at its default 10px font, which a tabbed or stacked container reserves per row. */
 export const I3_TITLE_BAR = 20;
 
 /**
- * Translates an i3 tiled layout into a preset. Floating windows are rejected.
+ * Translates an i3 tiled layout into a preset. Floating windows are rejected,
+ * and a window saved on its own is placed in a split that fills the output.
  * `percent` becomes `placement.share`
  * on the parent split's axis, a fraction i3 keeps when the output resizes. A
  * moved window carries it into its new parent; in a split on the other axis it
@@ -33,9 +36,16 @@ export function fromI3Layout(
 ): Preset {
   const mint = idMint();
   const nodes: PresetNodeData = {};
+  // i3 leaves `layout` off a saved window, so a node naming one is a container even when empty.
+  const isWindow = (node: I3Node) =>
+    node.type !== 'workspace' &&
+    !node.nodes?.length &&
+    (node.layout === undefined || Boolean(node.swallows?.length));
   const walk = (node: I3Node, parent: I3Node | undefined, path: string): PresetNode => {
-    if (node.type === 'floating_con') {
-      throw new Error(`fromI3Layout: floating container ${node.name ?? path} is unsupported`);
+    const floating = node.type === 'floating_con' ? node : node.floating_nodes?.[0];
+    if (floating) {
+      const name = floating.name ?? floating.nodes?.[0]?.name ?? path;
+      throw new Error(`fromI3Layout: floating container ${name} is unsupported`);
     }
     const parentLayout = parent && (parent.layout ?? 'splith');
     const placement =
@@ -44,7 +54,7 @@ export function fromI3Layout(
       node.percent > 0
         ? { share: parentLayout === 'splith' ? { w: node.percent } : { h: node.percent } }
         : undefined;
-    if (node.type !== 'workspace' && !node.nodes?.length) {
+    if (isWindow(node)) {
       const title = node.name ?? node.swallows?.[0]?.class?.replace(/[\^$\\]/g, '') ?? path;
       const id = mint(title);
       nodes[id] = { meta: { title } };
@@ -72,7 +82,7 @@ export function fromI3Layout(
         : { tabs: 'stacked', tabSize: I3_TITLE_BAR, show: 'dropped' };
     return { id, kind, children, ...(placement ? { placement } : {}), strategy: 'stack', config };
   };
-  const mechanics = walk(root, undefined, '0');
+  const mechanics = walk(isWindow(root) ? { nodes: [root] } : root, undefined, '0');
   return { ...meta, mechanics, data: { nodes } };
 }
 

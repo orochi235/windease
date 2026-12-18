@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- `fromI3Layout` lays out a window saved on its own, keeps an empty container
+  that names its `layout` as a container, and refuses a save with windows in
+  `floating_nodes`, which it used to leave out without saying so.
 - `layoutTree()` reports a turned pane, and every pane inside a turned
   container, at the bounds its rotation draws it in. A pass's `box` keeps the
   size the strategy laid out at, centered where the container is drawn.
