@@ -10,7 +10,7 @@ import type { SplitStrict } from '../split-types.js';
 import { containerStateFor, floatContext, prepareFloatSlot } from '../tear.js';
 import { trace } from '../trace.js';
 import { captureContainerStrategy } from './container.js';
-import { requireNode, type StoreCore } from './core.js';
+import { replaceContainer, requireNode, type StoreCore } from './core.js';
 import { arrange } from './move/order.js';
 import { pin, release } from './pins.js';
 import { getPinnedIndex } from './reads.js';
@@ -71,6 +71,11 @@ export function captureSlot(
     placement,
     hints: size ? { ...hints, preferredSize: size } : hints,
     transfer() {
+      const recent = c.nodes.get(parentId)?.container?.recentIds;
+      if (recent?.includes(outgoing)) {
+        const recentIds = recent.map((id) => (id === outgoing ? incoming : id));
+        replaceContainer(c, parentId, (cap) => ({ ...cap, recentIds }));
+      }
       if (!row?.isCurrent()) return;
       const { state, options } = row.rename();
       const placed = state === undefined ? float?.place() : undefined;

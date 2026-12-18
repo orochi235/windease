@@ -8,6 +8,10 @@ section below.
 
 ## Unreleased
 
+- A stack takes `fallback: 'recent'`, which shows the tab shown before the
+  active one when that closes, is hidden or moves out. The order starts empty in
+  a restored stack, which until then shows its first tab. `fromDockview` sets
+  it.
 - A strip made by a split drop in a container with `allowsPinning: false` takes
   no pins either, and a stack made by `drop.wrap` or `store.stackNodes` adds its
   tab band to the `hints.minSize` it copies. Such panes stop shrinking sooner,

@@ -170,6 +170,17 @@ test.describe('stack config show and fallback', () => {
     });
   }
 
+  test("fallback: 'recent' goes back through the tabs you were on", async ({ page }) => {
+    await openStory(page, `${SHOW}&arg-fallback=recent`);
+    await page.getByTestId('tab-readme').click();
+    await page.getByTestId('tab-changelog').click();
+    await expect(active(page)).toHaveText('changelog');
+    await page.getByTestId('close-active').click();
+    await expect(active(page)).toHaveText('readme');
+    await page.getByTestId('close-active').click();
+    await expect(active(page)).toHaveText('license');
+  });
+
   test("fallback: 'next' moves off a hidden tab too", async ({ page }) => {
     await openStory(page, `${SHOW}&arg-fallback=next`);
     await page.getByTestId('hide-active').click();

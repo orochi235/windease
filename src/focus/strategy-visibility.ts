@@ -353,7 +353,14 @@ export function shownChildren(
           (id) => id === departing || visible.has(id),
           (id) => resolveCollapse(view, { id, parentId: parent.id }) === null,
         );
-        const selection = stackFallback(stack.options, departing, order, visible, active);
+        const selection = stackFallback(
+          stack.options,
+          departing,
+          order,
+          visible,
+          active,
+          container.recentIds,
+        );
         if (selection)
           options = mergeConfigRecord(options, stack.patch({ activeId: selection.activeId }));
       }

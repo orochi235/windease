@@ -872,7 +872,7 @@ describe('Dockview layouts', () => {
     split: true,
     wrap: {
       strategyId: 'stack',
-      config: { headerSize: 35, show: 'dropped', reorder: 'handle' },
+      config: { headerSize: 35, show: 'dropped', fallback: 'recent', reorder: 'handle' },
       autoPrune: true,
     },
   };
@@ -974,6 +974,16 @@ describe('Dockview layouts', () => {
     store.moveNode(id('explorer'), id('group-2'));
     expect(store.getNode(id('group-1'))).toBeUndefined();
     expect(store.getContainerView(id('branch-0'))?.childOrder).not.toContain('group-1');
+  });
+
+  it('shows the tab used before a closed one', () => {
+    const store = presetToStore(DOCKVIEW_PRESET);
+    const group = store.getParent(id('outline'))!.id;
+    store.moveNode(id('explorer'), group);
+    store.setActiveChild(group, id('timeline'));
+    store.setActiveChild(group, id('explorer'));
+    store.unregisterNode(id('explorer'));
+    expect(store.getContainerView(group)?.config).toMatchObject({ activeId: 'timeline' });
   });
 
   it('focuses the selected tab of the saved active group', () => {

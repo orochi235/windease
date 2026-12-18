@@ -1549,7 +1549,22 @@ governs how a container's children are arranged. Selecting a tab on another
 assigned page switches to that page in the same operation, even under
 `lock.arrange`.
 
-See the **Tab stack / Stack on drop** story for the whole setup.
+When the active tab closes, is hidden or moves out, `fallback` in the stack's
+config picks the one that shows next:
+
+| `fallback` | Shows |
+| --- | --- |
+| `'next'` | The tab after it, or the one before at the end |
+| `'prev'` | The tab before it, or the one after at the start |
+| `'first'` | The first tab |
+| `'recent'` | The tab shown before it |
+
+`'recent'` counts the tabs shown since the stack got that setting. The order is
+not saved, so a restored stack starts without one; until it has shown a second
+tab it does what a stack with no `fallback` does, which is show its first tab.
+
+See the **Tab stack / Stack on drop** story for the whole setup, and
+**Tab stack / Show and fallback** for this setting.
 
 #### Which edge the tabs sit on, and stacked title bars
 

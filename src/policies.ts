@@ -13,8 +13,9 @@ export const STACK_SHOW = ['dropped'] as const;
 
 /** The values a stack's `config.fallback` accepts: which visible child becomes
  *  active when the active one is unregistered, hidden or moved out. `'next'`
- *  and `'prev'` fall to the other side at an end; `'first'` clears `activeId`. */
-export const STACK_FALLBACK = ['next', 'prev', 'first'] as const;
+ *  and `'prev'` fall to the other side at an end; `'first'` clears `activeId`;
+ *  `'recent'` goes back to the tab shown before it. */
+export const STACK_FALLBACK = ['next', 'prev', 'first', 'recent'] as const;
 
 /** The values a stack's `config.tear` accepts. `'float'` lets a tab dragged out
  *  onto the nearest ancestor whose strategy floats children land there as a

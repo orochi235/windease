@@ -51,8 +51,8 @@ function childShares(children: readonly DockviewGridNode[], extent: number): num
  * missing sizes divide the remaining extent of their saved parent. A grid that
  * is one group is placed in a branch, whose edges its tabs can split. Throws on
  * a save with floating or popout groups, which a preset does not model. A
- * group shows a dropped tab; after the active tab closes it shows the most
- * recently used one, which no `fallback` rule names.
+ * group shows a dropped tab, and after the active tab closes the most recently
+ * used one.
  */
 export function fromDockview(
   layout: DockviewLayout,
@@ -63,6 +63,7 @@ export function fromDockview(
     const count = layout[key]?.length ?? 0;
     if (count > 0) throw new Error(`fromDockview: ${key} is unsupported (${count} saved)`);
   }
+  const stack = { headerSize: DOCKVIEW_TAB_HEIGHT, show: 'dropped', fallback: 'recent' };
   const nodes: PresetNodeData = Object.create(null);
   // Dockview gives panels and groups distinct namespaces. Only generated
   // container ids need suffixes, so saved panel references stay intact.
@@ -101,8 +102,7 @@ export function fromDockview(
         strategy: 'stack',
         autoPrune: true,
         config: {
-          headerSize: DOCKVIEW_TAB_HEIGHT,
-          show: 'dropped',
+          ...stack,
           ...(node.data.activeView ? { activeId: node.data.activeView } : {}),
         },
         children: views,
@@ -124,7 +124,7 @@ export function fromDockview(
           split: true,
           wrap: {
             strategyId: 'stack',
-            config: { headerSize: DOCKVIEW_TAB_HEIGHT, show: 'dropped' },
+            config: stack,
             autoPrune: true,
           },
         },
