@@ -51,7 +51,7 @@ interface AffordancePress extends ResizeParticipants {
   target: HTMLDivElement;
 }
 
-function affectedPanes(store: Store, affordance: Affordance) {
+export function affectedPanes(store: Store, affordance: Affordance) {
   const ids =
     affordance.resizeParticipants ??
     affordance.affects ??

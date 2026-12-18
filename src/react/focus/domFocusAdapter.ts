@@ -1,4 +1,4 @@
-import { asNodeId, type FocusAdapter, type NodeId } from '../../index.js';
+import { asNodeId, type FocusAdapter, type NodeId, type Store } from '../../index.js';
 import { composedContains, composedParent } from '../../view-dom.js';
 
 export interface DomFocusAdapterOptions {
@@ -6,9 +6,40 @@ export interface DomFocusAdapterOptions {
   /** Set while this adapter writes DOM focus, so the `focusin` it causes is
    *  ignored rather than fed back into the store. */
   applying: { current: boolean };
+  applyingTarget?: { current: Element | null };
   canFocus: (id: NodeId) => boolean;
   wrapperOf?: (root: HTMLElement, id: NodeId) => HTMLElement | null;
   speak: (text: string) => void;
+}
+
+const focusRoots = new WeakMap<Element, { store: Store; retire: Set<() => void> }>();
+
+export function bindFocusRoot(root: Element, store: Store): () => void {
+  const binding = { store, retire: new Set<() => void>() };
+  focusRoots.set(root, binding);
+  return () => {
+    if (focusRoots.get(root) === binding) focusRoots.delete(root);
+    for (const cancel of binding.retire) cancel();
+  };
+}
+
+export function watchFocusRoot(root: Element, store: Store, cancel: () => void): () => void {
+  const binding = focusRoots.get(root);
+  if (binding?.store !== store) {
+    cancel();
+    return () => {};
+  }
+  binding.retire.add(cancel);
+  return () => binding.retire.delete(cancel);
+}
+
+function isNativeModal(node: Element): boolean {
+  if (node.localName !== 'dialog') return false;
+  try {
+    return node.matches(':modal');
+  } catch {
+    return false;
+  }
 }
 
 /** Find the DOM wrapper for a node inside the bound subtree. */
@@ -102,19 +133,23 @@ export function openShadowAncestry(element: Element): Set<ShadowRoot> {
 
 export const WITHHELD_ROOT = '[data-workspace-state="hidden"], [data-workspace-state="withheld"]';
 
-export function isVisibleFocusTarget<T extends Element>(wrapper: T | null): wrapper is T {
+export function isVisibleFocusTarget<T extends Element>(
+  wrapper: T | null,
+  allowContents = false,
+): wrapper is T {
   if (!wrapper || closestInComposedTree(wrapper, WITHHELD_ROOT)) return false;
   const view = wrapper.ownerDocument.defaultView;
   const visibility = view?.getComputedStyle(wrapper).visibility;
   if (visibility === 'hidden' || visibility === 'collapse') return false;
   let child: Element | null = null;
+  let escapesInert = false;
   for (let node: Element | null = wrapper; node; node = composedParent(node)) {
     const css = view?.getComputedStyle(node);
     const parent = node.parentElement;
     if (
-      node.hasAttribute('inert') ||
+      (!escapesInert && node.hasAttribute('inert')) ||
       css?.display === 'none' ||
-      (!child && css?.display === 'contents') ||
+      (!allowContents && !child && css?.display === 'contents') ||
       (child && css?.contentVisibility === 'hidden') ||
       (parent?.shadowRoot && !node.assignedSlot) ||
       (parent?.localName === 'slot' &&
@@ -127,6 +162,7 @@ export function isVisibleFocusTarget<T extends Element>(wrapper: T | null): wrap
     ) {
       return false;
     }
+    if (isNativeModal(node)) escapesInert = true;
     child = node;
   }
   return true;
@@ -185,21 +221,26 @@ export function focusOwner(
 export function createDomFocusAdapter({
   root,
   applying,
+  applyingTarget,
   canFocus,
   wrapperOf = focusWrapper,
   speak,
 }: DomFocusAdapterOptions): FocusAdapter {
+  let lastPresented: NodeId | null = null;
   return {
     present(id: NodeId | null) {
       const el = root.current;
       if (!el) return;
       const active = activeElementFor(el);
+      const previous = lastPresented;
+      lastPresented = id;
       if (id === null) {
         if (
           active &&
           'blur' in active &&
           typeof active.blur === 'function' &&
-          focusOwner(el, active, canFocus) !== null
+          focusOwner(el, active, (candidate) => candidate === previous || canFocus(candidate)) !==
+            null
         ) {
           active.blur();
         }
@@ -207,11 +248,15 @@ export function createDomFocusAdapter({
       }
       const wrapper = wrapperOf(el, id);
       if (!wrapper || focusOwner(el, active, canFocus) === id) return;
+      const prior = applying.current;
+      const priorTarget = applyingTarget?.current ?? null;
       applying.current = true;
+      if (applyingTarget) applyingTarget.current = wrapper;
       try {
         wrapper.focus();
       } finally {
-        applying.current = false;
+        applying.current = prior;
+        if (applyingTarget) applyingTarget.current = priorTarget;
       }
     },
     announce: speak,

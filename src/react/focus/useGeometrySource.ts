@@ -1,8 +1,9 @@
 import { createContext, createElement, type ReactNode, useContext, useMemo, useState } from 'react';
 import type { GeometrySource, NodeId, Store } from '../../index.js';
 import type { PagePane } from '../../space.js';
-import { composedParent } from '../../view-dom.js';
+import { composedContains, composedParent } from '../../view-dom.js';
 import { Context as StoreContext } from '../Provider.js';
+import { inFocusScope, isVisibleFocusTarget } from './domFocusAdapter.js';
 
 /**
  * The rect table plus a change signal. Layout arrives from a ResizeObserver,
@@ -18,8 +19,8 @@ export interface GeometryRegistry {
   subscribe(fn: () => void): () => void;
   registerFlowMeasurement(measure: () => void): () => void;
   refreshFlowGeometry(): void;
-  registerSiblingReorder(id: NodeId, allowed: boolean): () => void;
-  allowsSiblingReorder(id: NodeId): boolean;
+  registerSiblingReorder(id: NodeId, allowed: boolean, element?: Element): () => void;
+  allowsSiblingReorder(id: NodeId, origin?: Element, root?: HTMLElement): boolean;
 }
 
 const GeometryContext = createContext<((store: Store | null) => GeometryRegistry) | null>(null);
@@ -64,7 +65,7 @@ function createRegistry(): GeometryRegistry {
   const unplaced = new Map<NodeId, readonly NodeId[]>();
   const subscribers = new Set<() => void>();
   const flowMeasurements = new Set<() => void>();
-  const siblingReorders = new Map<NodeId, { allowed: boolean }[]>();
+  const siblingReorders = new Map<NodeId, { allowed: boolean; element: Element | undefined }[]>();
   let published = '';
   return {
     rects,
@@ -89,8 +90,8 @@ function createRegistry(): GeometryRegistry {
       flowMeasurements.add(measure);
       return () => flowMeasurements.delete(measure);
     },
-    registerSiblingReorder(id, allowed) {
-      const binding = { allowed };
+    registerSiblingReorder(id, allowed, element) {
+      const binding = { allowed, element };
       const bindings = siblingReorders.get(id) ?? [];
       bindings.push(binding);
       siblingReorders.set(id, bindings);
@@ -101,8 +102,19 @@ function createRegistry(): GeometryRegistry {
         if (bindings.length === 0) siblingReorders.delete(id);
       };
     },
-    allowsSiblingReorder(id) {
-      return siblingReorders.get(id)?.at(-1)?.allowed ?? true;
+    allowsSiblingReorder(id, origin, root) {
+      const bindings = siblingReorders.get(id);
+      if (!origin && !root) return bindings?.at(-1)?.allowed ?? true;
+      const owner =
+        origin && bindings?.findLast(({ element }) => element && composedContains(element, origin));
+      const visible = () =>
+        bindings?.findLast(
+          ({ element }) =>
+            element?.isConnected &&
+            (!root || inFocusScope(root, element)) &&
+            isVisibleFocusTarget(element, true),
+        );
+      return (owner || visible() || bindings?.findLast(({ element }) => !element))?.allowed ?? true;
     },
     refreshFlowGeometry() {
       // Effects attach deepest-first. A descendant composing against its

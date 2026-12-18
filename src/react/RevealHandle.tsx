@@ -30,6 +30,7 @@ import {
   isVisibleFocusTarget,
   openShadowAncestry,
   visibleFocusWrapper,
+  watchFocusRoot,
 } from './focus/domFocusAdapter.js';
 import { useGesture } from './useGesture.js';
 
@@ -59,16 +60,6 @@ function revealedFocusTarget(
     if (target !== undefined) return target;
   }
   return undefined;
-}
-
-function hasFocusCapability(store: Store, id: NodeId): boolean {
-  const node = store.truth.getNode(id);
-  return Boolean(
-    node &&
-      node.lifecycle.state !== 'destroyed' &&
-      (node.focus ||
-        store.truth.getChildren(id).some((child) => hasFocusCapability(store, child.id))),
-  );
 }
 
 function revealAndFocus(
@@ -108,16 +99,19 @@ function revealAndFocus(
   let fallback: HTMLElement | null = null;
   let cancelled = false;
   let offStore: (() => void) | undefined;
+  let offBinding: (() => void) | undefined;
   let observer: MutationObserver | undefined;
   const cancel = () => {
     if (cancelled) return;
     cancelled = true;
     offStore?.();
+    offBinding?.();
     observer?.disconnect();
     for (const tree of trees) {
       tree.removeEventListener('focusin', onFocus, true);
       tree.removeEventListener('pointerdown', cancel, true);
       tree.removeEventListener('keydown', onKey, true);
+      tree.removeEventListener('slotchange', retry, true);
     }
   };
   const onFocus = (event: Event) => {
@@ -140,12 +134,15 @@ function revealAndFocus(
       'data-node',
       'data-workspace-state',
       'open',
+      'slot',
+      'name',
     ],
   };
   const listen = (tree: Document | ShadowRoot) => {
     tree.addEventListener('focusin', onFocus, true);
     tree.addEventListener('pointerdown', cancel, true);
     tree.addEventListener('keydown', onKey, true);
+    tree.addEventListener('slotchange', retry, true);
     observer?.observe(tree, tree === doc ? { childList: true, subtree: true } : mutations);
   };
   const discoverShadows = (root: Element | ShadowRoot) => {
@@ -159,7 +156,12 @@ function revealAndFocus(
   };
   const retry = () => {
     if (cancelled) return;
-    if (scope?.isConnected === false || store.truth.focusedId !== selected || !shown()) {
+    if (
+      scope?.isConnected === false ||
+      workspaceScope?.isConnected === false ||
+      store.truth.focusedId !== selected ||
+      !shown()
+    ) {
       cancel();
       return;
     }
@@ -189,19 +191,21 @@ function revealAndFocus(
     if (root ?? scope) discoverShadows((root ?? scope)!);
     const target = revealedFocusTarget(store, id, (candidate) => {
       if (binding) return visibleFocusWrapper(binding, candidate) !== null;
-      if (!workspace) return true;
+      const search = workspace ? root : scope;
       return Boolean(
-        root &&
-          findInDomScope(root, `[data-node="${CSS.escape(candidate)}"]`, isVisibleFocusTarget),
+        search &&
+          findInDomScope(search, `[data-node="${CSS.escape(candidate)}"]`, isVisibleFocusTarget),
       );
     });
     if (target !== undefined) {
       cancel();
       store.focusNode(target);
-    } else if ((!workspace || fallback) && !hasFocusCapability(store, id)) {
+    } else if ((!workspace || fallback) && !revealedFocusTarget(store, id, () => true)) {
       cancel();
     }
   };
+  if (binding) offBinding = watchFocusRoot(binding, store, cancel);
+  if (cancelled) return;
   if (scope && view?.MutationObserver) {
     observer = new view.MutationObserver(retry);
     observer.observe(scope, mutations);
