@@ -5,6 +5,37 @@ For the next session in this repo. Branch: `main`, which carries 3.0.0 unrelease
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
+## Scour optimizations: working through all seven (2026-12-17)
+
+Mike, 2026-12-17 about 18:50: "we should be getting some new todos re: scour optimization. let's do those"; then, about
+19:06: "the goal is systemic fixes, not band-aids. just to be clear"; then, to the report and the pins design: "yes, all
+of these changes will go into the next version. keep working through them. pass the baton".
+
+The entries are in [`TODO.md`](../TODO.md) under "Scour optimizations from the defect read of 2026-12-17". They all go
+into 3.0.0, breaking changes included. An entry is done when the old way is gone and cannot come back (a type, a single
+writer, or a lint rule), not when the cited defects are patched; most of those are fixed already, site by site.
+
+The number this moves: defects filed per entry, by the filter its `TODO.md` entry names, over `.skulkr/defects/*.jsonl`.
+It can only be read again after the areas delve the changed code, so it won't move during the build.
+
+- **Done: pointer sessions** (`3281fe17`). `startPointerSession` in `src/gesture-dom.ts`; `scripts/one-pointer-session.grit`
+  refuses one assembled by hand. `onto test` passed on that tree. Its entry is now in the "Done, count to re-read" list.
+- **Next: derived pins.** Approved: [design](superpowers/specs/2026-12-17-derived-pins-design.md). Build it.
+- **Then, high:** truth versus published readers, and coordinate-space types. Neither is designed. Both reach across
+  much of the code, so write the design first; pins removes part of the publisher that the reader work would touch.
+- **Then, medium:** `replaceInSlot` (in `store/wrap.ts` and `split.ts`, near the pin code), and strategy wrappers.
+- **Last: the layout-input builder.** Its entry says to check what drop projection leaves, and steps 5-7 are not built.
+
+How to work here, learned this session:
+
+- A hook refuses `tsc`, and more than one test file, on this machine. One file runs with `npx vitest run <file>`; the rest
+  goes through `onto do --kind test --task <name> --about "..." --expect 4m -- sh -c '...'`, and the suite through `onto test`
+  (about six minutes).
+- jsdom has no `setPointerCapture`; a test that loses capture must stub it on the element first.
+- A GritQL filename regex must use `(?:...)`. A plain group makes the plugin error, which the lint reports only as info.
+- `AGENTS.md` at the root is untracked and is not from this work. Leave it.
+- The blits entries belong to another session, in blits.
+
 ## Drop projection step 4: merged into 3.0.0, unreleased (2026-12-17)
 
 Mike, 2026-12-17: "resume with step 4". Built on `drop-step4` and fast-forwarded onto `main` at `cf10dadf` (`main` had

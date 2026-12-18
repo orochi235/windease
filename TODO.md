@@ -136,7 +136,7 @@ category, so filter on cause and claim, not category.
   serializer, the publisher, and reconcile settle pins themselves; 46 non-test
   files read `pinned`. Change: hold pinned slots on the container and derive the
   order from them, or make one order writer the only path that settles pins.
-  Proposed 2026-12-17, waiting on Mike: [derived pins](docs/superpowers/specs/2026-12-17-derived-pins-design.md)
+  Approved 2026-12-17 for 3.0.0, not built: [derived pins](docs/superpowers/specs/2026-12-17-derived-pins-design.md)
   makes the pin a flag and reads its slot off `childOrder`.
 - **[scour] [MED] Strategy wrappers rebuild the inner strategy's results by
   hand.** About 80 (~1.8%), 2 high (d-d43e876781 `warp.ts` erases turn and

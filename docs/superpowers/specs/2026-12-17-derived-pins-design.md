@@ -1,6 +1,6 @@
 # A pin is a flag; its slot is its place in the order
 
-**Status: proposed** (2026-12-17). For Mike, and for whoever builds it. It ends the `[scour]` entry in `TODO.md` about
+**Status: approved** (Mike, 2026-12-17), for 3.0.0; not built. For Mike, and for whoever builds it. It ends the `[scour]` entry in `TODO.md` about
 pins and child order holding the same fact (about 130 defects, three of them high).
 
 ## The problem
@@ -45,8 +45,3 @@ weasel, brainhouse, lexitron, rosee, or astv reads a windease pin.
 The existing pin tests pass with only their reads of the raw number changed. A random-operation test runs the same
 operations through the store before and after and compares `childOrder` and `getPinnedIndex` at every step, as the
 transactions work did. Breaking the writer on purpose must fail it.
-
-## Decision needed
-
-Whether this goes into 3.0.0. It should: it changes a public shape, and 3.0.0 is unreleased and already held for drop
-projection.
