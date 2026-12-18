@@ -1,0 +1,177 @@
+{
+ "run": 331,
+ "areas": [
+  {
+   "area": "stories.zones-stack",
+   "ledgerCommit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "7ada99e0c24e5329aa8c2278d618e0ee9c454b00",
+     "defects": [
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Playground.stories.tsx"
+       ]
+      },
+      {
+       "id": "D55",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Playground.stories.tsx"
+       ]
+      },
+      {
+       "id": "D60",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Playground.stories.tsx"
+       ]
+      },
+      {
+       "id": "D56",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Playground.stories.tsx"
+       ]
+      },
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Pack.stories.tsx",
+        "src/react/stories/pack.css"
+       ]
+      },
+      {
+       "id": "D57",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Pack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D59",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/PagedGrid.stories.tsx"
+       ]
+      },
+      {
+       "id": "D58",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/PagedGrid.stories.tsx"
+       ]
+      },
+      {
+       "id": "D61",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Pages.stories.tsx"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Pages.stories.tsx"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/playground.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "- `[D51]` Playground's Add Panel button can overfill a capped Main grid (scour): fixed f1c2dcd5. The add buttons now ask the zone's own strategy through `canAccept`, the same check a drop gets, instead of reading only `maxItems`. This replaces the rule behind D23 and D35.",
+       "sha": "f1c2dcd5"
+      },
+      {
+       "id": "D55",
+       "verdict": "fixed",
+       "line": "- `[D55]` Keyboard reparenting can move a Playground zone out of its scaffold (scour): fixed dafa33ec. Main, Sidebar, Dock and the Main–Dock group are move-locked, which also stops a keyboard swap of Main and Dock.",
+       "sha": "dafa33ec"
+      },
+      {
+       "id": "D60",
+       "verdict": "fixed",
+       "line": "- `[D60]` Adding Dock tools squeezes every tool until its controls are out of reach (scour): fixed bbc86690. Every pane has a 100×32 minimum, and a zone short of room scrolls.",
+       "sha": "bbc86690"
+      },
+      {
+       "id": "D56",
+       "verdict": "fixed",
+       "line": "- `[D56]` Column counts that make Main's panels zero pixels wide (scour): fixed bbc86690. Main's grid uses `overflowMode: 'scroll'`, so cells hold that minimum at any column count.",
+       "sha": "bbc86690"
+      },
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "- `[D53]` Pack rotation can make the box dimensions unreadable (scour): fixed 849d06a1. Small boxes stack their two dimensions according to the drawn size, not the requested one. The ↻ marker is smaller, because it still covered part of the turned 60×50 label. This covers D39's rule too.",
+       "sha": "849d06a1"
+      },
+      {
+       "id": "D57",
+       "verdict": "fixed",
+       "line": "- `[D57]` Changing Pack story controls resets the preview's scroll position (scour): fixed 4c2037a8, in both Packed Boxes and Pocket.",
+       "sha": "4c2037a8"
+      },
+      {
+       "id": "D59",
+       "verdict": "fixed",
+       "line": "- `[D59]` Cell Drop can commit a held drag against a different page (scour): fixed e7650cba. It shares one hook with the Pages stories, `usePageSwitch.ts`.",
+       "sha": "e7650cba"
+      },
+      {
+       "id": "D58",
+       "verdict": "fixed",
+       "line": "- `[D58]` Cell Drop keeps saying Page 1 refuses drops after a vacancy (scour): fixed 6352b347. This is a wording change with no test.",
+       "sha": "6352b347"
+      },
+      {
+       "id": "D61",
+       "verdict": "fixed",
+       "line": "- `[D61]` Flowed page shortcuts stop working when the focused tile disappears (scour): fixed c8957108. Focus moves to the current page's button before the switch hides the pane.",
+       "sha": "c8957108"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "- `[D52]` Paging from a focused desktop window drops keyboard focus out of the story (scour): fixed c8957108, by the same rule as D61. A focused inbox window keeps its focus.",
+       "sha": "c8957108"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "- `[D54]` Narrow Main grid cells hide the panel actions (scour): fixed bbc86690. The pane minimum from D60 applies, and the title now shortens with an ellipsis before the buttons give way.",
+       "sha": "bbc86690"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour331-stories.zones-stack-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.1373042,
+     "minutes": 8.968083333333333
+    }
+   ]
+  }
+ ],
+ "commit": "7ada99e0c24e5329aa8c2278d618e0ee9c454b00",
+ "on": "main",
+ "started": "2026-12-18T21:38:52.674Z"
+}
