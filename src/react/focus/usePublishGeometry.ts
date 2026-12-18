@@ -41,6 +41,28 @@ import {
   useGeometryRegistry,
 } from './useGeometrySource.js';
 
+/**
+ * Events that leave the shell or a pane somewhere new. None crosses a shadow
+ * root, so every tree around the shell needs its own listener. A CSS transition or animation changes no
+ * attribute and resizes nothing, so its end is the only notice it gives.
+ */
+const MOVE_EVENTS = [
+  'scroll',
+  'transitionend',
+  'transitioncancel',
+  'animationend',
+  'animationcancel',
+];
+const CAPTURE = { passive: true, capture: true };
+
+function listenForMoves(target: EventTarget, listener: (event: Event) => void): void {
+  for (const type of MOVE_EVENTS) target.addEventListener(type, listener, CAPTURE);
+}
+
+function ignoreMoves(target: EventTarget, listener: (event: Event) => void): void {
+  for (const type of MOVE_EVENTS) target.removeEventListener(type, listener, CAPTURE);
+}
+
 const NO_SUBSCRIPTION = () => () => {};
 const NO_PUBLICATION = () => {};
 /** Stands in for a shell with no element, whose layout is taken as the screen's. */
@@ -219,7 +241,7 @@ export function usePublishGeometry(
       if (!win) return unregister;
       const frame = retainRefreshFrame(registry, win);
       const boundaries = new Set<Node>();
-      const onScroll = (event: Event) => {
+      const onMove = (event: Event) => {
         const target = event.composedPath()[0] ?? event.target;
         if (
           target === win ||
@@ -243,14 +265,14 @@ export function usePublishGeometry(
         }
         for (const boundary of boundaries) {
           if (active.has(boundary)) continue;
-          boundary.removeEventListener('scroll', onScroll, true);
+          ignoreMoves(boundary, onMove);
           boundary.removeEventListener('slotchange', frame.schedule);
           boundaries.delete(boundary);
         }
         for (const boundary of active) {
           if (boundaries.has(boundary)) continue;
           boundaries.add(boundary);
-          boundary.addEventListener('scroll', onScroll, { passive: true, capture: true });
+          listenForMoves(boundary, onMove);
           boundary.addEventListener('slotchange', frame.schedule);
         }
         mutations?.disconnect();
@@ -265,7 +287,7 @@ export function usePublishGeometry(
       observeShadowRoots.current = update;
       update(new Set());
       const onResize = frame.schedule;
-      win.addEventListener('scroll', onScroll, { passive: true, capture: true });
+      listenForMoves(win, onMove);
       win.addEventListener('resize', onResize, { passive: true });
       const observer = isRoot && win.ResizeObserver ? new win.ResizeObserver(onResize) : undefined;
       observer?.observe(el);
@@ -276,9 +298,9 @@ export function usePublishGeometry(
         observer?.disconnect();
         if (observeShadowRoots.current === update) observeShadowRoots.current = NO_PUBLICATION;
         win.removeEventListener('resize', onResize);
-        win.removeEventListener('scroll', onScroll, true);
+        ignoreMoves(win, onMove);
         for (const boundary of boundaries) {
-          boundary.removeEventListener('scroll', onScroll, true);
+          ignoreMoves(boundary, onMove);
           boundary.removeEventListener('slotchange', frame.schedule);
         }
       };

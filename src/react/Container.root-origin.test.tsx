@@ -1792,3 +1792,32 @@ it('withdraws a pane whose shadow slot is renamed away, and restores it', async 
   });
   expect(source.rectOf(pane)?.y).toBe(40);
 });
+
+it.each(['transitionend', 'animationend'])(
+  're-measures a root when an ancestor finishes moving (%s)',
+  async (type) => {
+    const store = makeStore(['root']);
+    const root = asNodeId('root');
+    stubRects({ root: { x: 10, y: 0, w: 100, h: 100 } });
+    let source!: GeometrySource;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <div data-testid="wrapper">
+            <PublishFixture id={root} child={asNodeId('root-a')} />
+          </div>
+          <Probe
+            onSource={(value) => {
+              source = value;
+            }}
+          />
+        </GeometryProvider>
+      </Provider>,
+    );
+    // Let the refresh that follows mounting run, so only the event can report the move.
+    await act(async () => {});
+    stubRects({ root: { x: 210, y: 0, w: 100, h: 100 } });
+    await inFrame(() => getByTestId('wrapper').dispatchEvent(new Event(type, { bubbles: true })));
+    expect(source.rectOf(root)?.x).toBe(210);
+  },
+);
