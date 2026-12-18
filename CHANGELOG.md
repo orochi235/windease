@@ -8,6 +8,12 @@ section below.
 
 ## Unreleased
 
+- Drop previews refresh as measurements change, preserve the drawn geometry
+  and channels, and leave the live layout in place when a strategy refuses
+  the drop. Resize and scroll update pointer geometry together.
+- Content sizing follows control state and DOM ancestry. Warped grid row
+  handles follow their visible columns.
+
 - Held resize controls release when a workspace root or strategy is replaced.
   Workspace seams follow CSS clipping, and zoomed workspaces can still shrink
   in flexible layouts.
