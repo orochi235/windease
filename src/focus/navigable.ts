@@ -1,4 +1,5 @@
 import { type CollapseDrag, resolveCollapse } from '../collapse.js';
+import { machineIdentity } from '../fsm.js';
 import type { Size, StrategyRegistry } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
@@ -111,7 +112,15 @@ export function isNavigationFocusable(store: Store, id: NodeId): boolean {
   const live = store.truth.getAncestors(id);
   return (
     published.length === live.length &&
-    published.every((node, index) => node.id === live[index]?.id && rendersSubtree(node))
+    published.every((node, index) => {
+      const now = live[index];
+      // A replacement can reuse the ID its published predecessor was drawn under.
+      return (
+        now !== undefined &&
+        machineIdentity(node.lifecycle) === machineIdentity(now.lifecycle) &&
+        rendersSubtree(node)
+      );
+    })
   );
 }
 

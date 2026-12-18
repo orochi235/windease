@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Under `throttle`, navigation no longer enters a pane registered under a removed
+  pane's id by way of the old pane's rectangle.
 - `setActiveChild` turns a pager drawn with `runStrategyForContainer` to the tab's
   page when the caller keeps the page state, including back to the first page.
 - A copy of `desktopStrategy()` with another `name` raises a window by its rank, as

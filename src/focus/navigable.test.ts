@@ -676,3 +676,20 @@ it('uses a resting navigation layout when geometry explicitly clears the active 
   expect(navigableLeaves(store, { ...geometry, activeDrag: () => null })).toEqual([id('pane')]);
   host.destroy();
 });
+
+it('does not enter a replacement through the rectangle of the pane it replaced', () => {
+  const clock = new FakeClock();
+  const store = row(['a', 'b'], new Store({ throttle: { notifyMs: 100 }, clock }));
+  store.flushNow();
+  const geometry = rects({ a: [0, 0, 100, 60], b: [105, 0, 100, 60] });
+  const next = () => resolveNavigation({ store, geometry, from: id('a'), intent: 'next' });
+  expect(next()).toBe(id('b'));
+
+  store.unregisterNode(id('b'));
+  store.registerNode(createNode({ focus: true, id: id('b'), parentId: id('z') }));
+  store.showNode(id('b'));
+  expect(next()).toBeNull();
+
+  store.flushNow();
+  expect(next()).toBe(id('b'));
+});
