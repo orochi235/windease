@@ -176,6 +176,23 @@ export function reorderWasRaise(event: Reordered): boolean {
   return reorderContext.get(event)?.raised ?? false;
 }
 
+type Unregistered = StoreEvents['node.unregistered'];
+const removalParents = new WeakMap<Unregistered, NodeId>();
+
+export function emitUnregistered(
+  events: TypedEmitter<StoreEvents>,
+  id: NodeId,
+  formerParent: NodeId | undefined,
+): void {
+  const payload = { id };
+  if (formerParent !== undefined) removalParents.set(payload, formerParent);
+  events.emit('node.unregistered', payload);
+}
+
+export function parentBeforeRemoval(payload: Unregistered): NodeId | undefined {
+  return removalParents.get(payload);
+}
+
 type Moved = StoreEvents['node.moved'];
 
 interface MoveOrigin {
