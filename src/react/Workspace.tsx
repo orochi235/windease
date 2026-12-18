@@ -7,6 +7,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
@@ -232,8 +233,16 @@ export function Workspace({
   const [arm, setArm] = useState<{ owner: number; id: NodeId } | null>(null);
   const armedId = arm?.owner === owner.key ? arm.id : null;
   const unzoomedSize = useRef<
-    (Size & { contain: string | undefined; autoMinWidth: boolean; autoMinHeight: boolean }) | null
+    | (Size & {
+        contain: string | undefined;
+        autoMinWidth: boolean;
+        autoMinHeight: boolean;
+        /** The roots that were in the flow, and so shaped this size. */
+        placed: ReadonlySet<NodeId>;
+      })
+    | null
   >(null);
+  const [, settleMeasuring] = useReducer((passes: number) => passes + 1, 0);
 
   const register = useCallback<Register>((id, el) => {
     setEls((prev) => {
@@ -274,24 +283,30 @@ export function Workspace({
   );
   const gestureIdentity = (affordance: WorkspaceLayout['affordances'][number]) =>
     workspaceGestureIdentity(affordance, (id) => endpoints.get(id));
-  // Events use the last committed options while a transition renders.
-  const latest = useRef({ input, owner, endpoints });
-  useLayoutEffect(() => {
-    latest.current = { input, owner, endpoints };
-  });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `input`'s fields are listed individually; `key` tracks the store fields the arrangement reads.
-  const layout = useMemo(
+  const arranged = useMemo(
     () => arrangeWorkspace(input),
     [store, roots, seams, rects, clips, zoom, seamSize, buryThreshold, key],
   );
+  const zoomTarget = [...arranged.roots].find(([, root]) => root.state === 'zoomed')?.[0];
+  // A root shown straight into zoom has no measured footprint yet, so one commit
+  // lays it out in the flow before it leaves.
+  const measuring =
+    zoomTarget !== undefined && unzoomedSize.current?.placed.has(zoomTarget) !== true;
+  const layout = measuring ? arrangeWorkspace({ ...input, zoom: null }) : arranged;
+  // Events use the last committed options while a transition renders.
+  const latest = useRef({ input, owner, endpoints, layout });
+  useLayoutEffect(() => {
+    latest.current = { input, owner, endpoints, layout };
+  });
   const clipHitArea = (affordance: WorkspaceLayout['affordances'][number], hit: Rect): Rect => {
     const seam = affordance.meta as WorkspaceSeam | undefined;
     const clip =
       seam && workspaceAffordanceClip(input, seam, affordance.reveal?.id as NodeId | undefined);
     return clip ? clipBox(hit, clip) : hit;
   };
-  const zoomId = [...layout.roots].find(([, root]) => root.state === 'zoomed')?.[0];
+  const zoomId = measuring ? undefined : zoomTarget;
   const zoomed = zoomId !== undefined;
   const remeasure = useCallback(() => {
     const wrapper = wrapperRef.current;
@@ -304,6 +319,11 @@ export function Workspace({
         contain: sizing?.contain,
         autoMinWidth: sizing?.minWidth === 'auto',
         autoMinHeight: sizing?.minHeight === 'auto',
+        placed: new Set(
+          [...latest.current.layout.roots]
+            .filter(([, root]) => root.state === 'placed')
+            .map(([id]) => id),
+        ),
         w: Math.max(
           0,
           w -
@@ -354,6 +374,9 @@ export function Workspace({
   // Every commit: a root moved by a sibling's new size reports no resize of
   // its own. The equality check is what stops this from looping.
   useLayoutEffect(remeasure);
+  useLayoutEffect(() => {
+    if (measuring) settleMeasuring();
+  });
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -429,6 +452,14 @@ export function Workspace({
     };
   }, [els, remeasure, zoomId]);
 
+  const endpointsHeld = useCallback(
+    (seam: WorkspaceSeam) =>
+      [seam.before, seam.after].every(
+        (id) =>
+          latest.current.endpoints.get(id) === rootIdentity(store.truth.getNode(id)?.lifecycle),
+      ),
+    [store],
+  );
   const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
     (event, written, _held, permits, onDispatched) => {
       const live = latest.current;
@@ -445,7 +476,7 @@ export function Workspace({
         onDispatched,
       );
     },
-    [owner, store],
+    [owner, endpointsHeld],
   );
   const onActiveChange = useCallback(
     (id: string | null, wroteFinalResize?: boolean, affected: readonly NodeId[] = []) => {
@@ -459,17 +490,9 @@ export function Workspace({
           ],
         }));
     },
-    [owner, endpointsHeld],
+    [owner, store],
   );
   const onBuryArmChange = useCallback(
-  const endpointsHeld = useCallback(
-    (seam: WorkspaceSeam) =>
-      [seam.before, seam.after].every(
-        (id) =>
-          latest.current.endpoints.get(id) === rootIdentity(store.truth.getNode(id)?.lifecycle),
-      ),
-    [store],
-  );
     (id: NodeId | null) => {
       if (latest.current.owner !== owner) return;
       setArm((held) =>
@@ -480,6 +503,7 @@ export function Workspace({
   );
   const permitsBury = useCallback(
     (affordance: WorkspaceLayout['affordances'][number], victim: NodeId) =>
+      endpointsHeld(affordance.meta as WorkspaceSeam) &&
       canCommitWorkspaceBury(latest.current.input, affordance.id, victim),
     [endpointsHeld],
   );
@@ -523,7 +547,6 @@ export function Workspace({
         <ResizeGestureContext.Provider value={parentResizing || dragging || resizePaintPending}>
           <div
             ref={wrapperRef}
-      endpointsHeld(affordance.meta as WorkspaceSeam) &&
             className={className ? `windease-workspace ${className}` : 'windease-workspace'}
             style={workspaceStyle}
             data-workspace-dragging={dragging ? 'true' : undefined}

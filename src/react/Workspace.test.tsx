@@ -1096,6 +1096,33 @@ describe('<Workspace>', () => {
     expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 210 });
   });
 
+  it('refuses a held reveal once the visible root beside it is replaced', () => {
+    const store = build();
+    store.hideNode(SIDE);
+    stubRects();
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    const handle = getByRole('button', { name: 'show Sidebar' });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 0 });
+    fireEvent.pointerMove(document.body, { pointerId: 1, clientX: 50 });
+    expect(handle.getAttribute('data-reveal-armed')).toBe('true');
+    act(() => {
+      store.unregisterNode(MAIN);
+      store.registerNode(
+        createNode({ kind: 'zone', id: MAIN, container: { strategyId: 'strip', config: {} } }),
+      );
+      store.showNode(MAIN);
+      fireEvent.pointerUp(document.body, { pointerId: 1, clientX: 50 });
+    });
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
+  });
+
   it('gives custom reveal renderers a guarded action', () => {
     const store = build();
     store.hideNode(SIDE);
@@ -1146,33 +1173,6 @@ describe('<Workspace>', () => {
         </Provider>
       );
     }
-  it('refuses a held reveal once the visible root beside it is replaced', () => {
-    const store = build();
-    store.hideNode(SIDE);
-    stubRects();
-    const { getByRole } = render(
-      <Provider store={store}>
-        <Workspace seams={SEAMS}>
-          <WorkspaceRoot id={SIDE} />
-          <WorkspaceRoot id={MAIN} />
-        </Workspace>
-      </Provider>,
-    );
-    const handle = getByRole('button', { name: 'show Sidebar' });
-    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 0 });
-    fireEvent.pointerMove(document.body, { pointerId: 1, clientX: 50 });
-    expect(handle.getAttribute('data-reveal-armed')).toBe('true');
-    act(() => {
-      store.unregisterNode(MAIN);
-      store.registerNode(
-        createNode({ kind: 'zone', id: MAIN, container: { strategyId: 'strip', config: {} } }),
-      );
-      store.showNode(MAIN);
-      fireEvent.pointerUp(document.body, { pointerId: 1, clientX: 50 });
-    });
-    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
-  });
-
     const { getByRole, rerender } = render(tree(MAIN));
     const handle = getByRole('button', { name: 'show Sidebar' });
     fireEvent.pointerDown(handle, { pointerId: 1, clientX: 0 });
@@ -1469,6 +1469,31 @@ describe('<Workspace>', () => {
     expect(rootEl(container, 'main').style.position).toBe('absolute');
     expect(rootEl(container, 'side').getAttribute('data-workspace-state')).toBe('withheld');
     expect(container.querySelector('[role="separator"]')).toBeNull();
+  });
+
+  it('keeps the footprint of a root shown straight into zoom', () => {
+    const store = build();
+    store.hideNode(MAIN);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.querySelector('[data-workspace-state="placed"]') ? 300 : 0;
+    });
+    const { container } = render(
+      <Provider store={store}>
+        <Workspace zoom={MAIN}>
+          <WorkspaceRoot id={MAIN} style={{ height: 300 }} />
+        </Workspace>
+      </Provider>,
+    );
+    act(() => {
+      store.showNode(MAIN);
+      store.flushNow();
+    });
+    expect(rootEl(container, MAIN).getAttribute('data-workspace-state')).toBe('zoomed');
+    const workspace = container.firstElementChild as HTMLElement;
+    expect(workspace.style.containIntrinsicSize).toBe('800px 300px');
   });
 
   it('removes authored logical size limits only while a root is zoomed', () => {
