@@ -2,11 +2,11 @@ export default { title: 'Grid' };
 
 import type { Story } from '@ladle/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { elementFrame } from '../../element-frame.js';
 import type { LayoutItem, NodeId } from '../../index.js';
 import { asNodeId, createNode, gridStrategy, gridTiling, Store } from '../../index.js';
 import { gridGeometry } from '../../layout/grid/geometry.js';
 import { projectContainerChildren } from '../../layout-node-adapter.js';
-import { layoutContentPointIn } from '../../view-dom.js';
 import {
   type ChromeMap,
   Container,
@@ -432,7 +432,7 @@ export const PeriodicTable: Story = () => {
                         items,
                         container: TABLE_VIEWPORT,
                         options: TABLE_CONFIG,
-                        point: layoutContentPointIn(point, zone),
+                        point: elementFrame(zone).toLayout(point),
                         sourceId,
                       });
                       return cell ? { kind: 'cell', cell } : { kind: 'reject' };

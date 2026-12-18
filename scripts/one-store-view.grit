@@ -2,6 +2,8 @@ language js
 
 JsStaticMemberExpression() as $found where {
   $filename <: r".*/src/.*\.tsx?$",
+  // The checkout may itself sit under a src directory.
+  $filename <: not r".*/(?:e2e|dev|scripts)/.*",
   $filename <: not r".*(?:src/store/store\.ts|\.test\.tsx?|\.bench\.ts|/test-utils/.*|/stories/.*|/guide/.*)$",
   $found <: r"(?:[\s\S]*\W)?[a-zA-Z]*[sS]tore!?\s*\??\.\s*(?:getNode|getChildren|getParent|getAncestors|getRoot|getContainerView|nodes|rootIds|focusedId|getPlacement|getPinnedIndex|getMeta|getActivity|getContainerState|getLock|isLocked|isContainer|isMember|canFocus)",
   register_diagnostic(span=$found, message="Read records from store.truth or store.published, so it is plain which tree this is. A function that computes from the tree takes the view.", severity="error")

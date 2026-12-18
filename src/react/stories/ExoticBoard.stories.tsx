@@ -15,6 +15,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { elementFrame } from '../../element-frame.js';
 import {
   asNodeId,
   bow,
@@ -29,7 +30,6 @@ import {
   tilt,
   warp,
 } from '../../index.js';
-import { elementTransform } from '../../view-dom.js';
 import {
   type ChromeMap,
   Container,
@@ -725,7 +725,7 @@ function AuraSlot({ nodeId, frame }: { nodeId: NodeId; frame: RefObject<HTMLDivE
     ({ rects, point, visibleIndex }: DropIntentContext) => {
       const element = frame.current;
       if (!element) return { kind: 'insert' as const, index: visibleIndex(rects.length) };
-      const { a, b, c, d } = elementTransform(element);
+      const { a, b, c, d } = elementFrame(element).matrix;
       const direction = Math.sign(a * d - b * c);
       const along = (p: { x: number; y: number }) => direction * (d * p.x - c * p.y);
       const cursor = along(point);

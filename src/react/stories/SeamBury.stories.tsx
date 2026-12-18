@@ -1,7 +1,7 @@
 export default { title: 'Seam bury' };
 
 import type { Story } from '@ladle/react';
-import { type RefObject, useMemo, useRef, useSyncExternalStore } from 'react';
+import { type RefObject, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
 import {
   type ChromeMap,
@@ -250,10 +250,20 @@ const hideChrome: ChromeMap = {
 export const HideOnOvershoot: Story = () => {
   const store = useMemo(() => makeHideStore(), []);
   const frame = useRef<HTMLDivElement>(null);
+  const [turned, setTurned] = useState(false);
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div className="sj-frame" ref={frame}>
+        <label className="sj-readout">
+          <input
+            type="checkbox"
+            data-testid="sj-turn"
+            checked={turned}
+            onChange={(event) => setTurned(event.currentTarget.checked)}
+          />{' '}
+          Turn the frame a quarter
+        </label>
+        <div className={turned ? 'sj-frame sj-frame--turned' : 'sj-frame'} ref={frame}>
           <Container
             parentId={HIDE_ROOT}
             chrome={hideChrome}
@@ -273,6 +283,10 @@ export const HideOnOvershoot: Story = () => {
           <p>
             From the keyboard: <kbd>Tab</kbd> to the seam, <kbd>←</kbd> past the floor until it
             arms, then <kbd>Enter</kbd>.
+          </p>
+          <p>
+            <b>Turn the frame a quarter</b> and the row runs down the page. Drag a seam down or up,
+            the way it now lies, and it follows the pointer.
           </p>
         </div>
       </StrategyRegistryProvider>

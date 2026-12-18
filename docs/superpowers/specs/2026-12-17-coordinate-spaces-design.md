@@ -1,6 +1,6 @@
 # A point says which space it is in
 
-**Status: steps 1–4 built** 2026-12-17, for 3.0.0, under Mike's go-ahead for all seven scour optimizations. It ends
+**Status: built** 2026-12-17, for 3.0.0, under Mike's go-ahead for all seven scour optimizations. It ends
 the `[scour]` entry in `TODO.md` about coordinate spaces (about 215 defects, 10 open when it was filed).
 
 ## The problem
@@ -116,3 +116,5 @@ nothing moved.
 - `clientInsets` stays in use for the zoomed scroll frame in `useContainerLayout`, which needs the inset itself.
 - `GeometrySource.rectOf` takes a `PagePane` or a placement, since a headless app with one container can compare
   placements directly.
+- The lint rule is `scripts/one-space-mapper.grit`. It does not see a property named by a string (`el['scrollLeft']`),
+  which the edge scroller in `DragController` uses to write an offset.

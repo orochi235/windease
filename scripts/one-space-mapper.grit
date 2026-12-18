@@ -1,0 +1,15 @@
+language js
+
+or {
+  JsName(),
+  JsLiteralMemberName(),
+  JsReferenceIdentifier(),
+  JsIdentifierBinding()
+} as $found where {
+  $filename <: r".*/src/.*\.tsx?$",
+  // The checkout may itself sit under a src directory.
+  $filename <: not r".*/(?:e2e|dev|scripts)/.*",
+  $filename <: not r".*(?:src/(?:view-dom|element-frame|space)\.ts|src/react/useContainerLayout\.ts|src/dnd/insertionIndex\.ts|src/react/dnd/pointerDrag\.ts|\.test\.tsx?|\.bench\.ts|/test-utils/.*|/stories/.*|/guide/.*)$",
+  $found <: r"\s*(?:getBoundingClientRect|clientX|clientY|scrollLeft|scrollTop|DOMMatrix|DOMMatrixReadOnly)\s*",
+  register_diagnostic(span=$found, message="Measure with elementFrame (src/element-frame.ts) and read a pointer with screenPoint (src/space.ts), which say which space a position is in. A raw DOM number can be used in the wrong one.", severity="error")
+}

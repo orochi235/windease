@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+import { elementFrame } from '../element-frame.js';
+import { onScreen } from '../space.js';
 import { toLayoutDelta } from '../view.js';
 import {
-  contentRectMapper,
   elementScale,
-  elementTransform,
   establishesPositionedBlock,
-  layoutPointIn,
   observeFit,
   transformedBounds,
   transformedPlacementBounds,
@@ -19,6 +18,23 @@ class Matrix {
   constructor(css: string) {
     [this.a = 1, this.b = 0, this.c = 0, this.d = 1] = (css.match(/-?[0-9.]+/g) ?? []).map(Number);
   }
+}
+
+const layoutPointIn = (el: Element, point: { x: number; y: number }) =>
+  elementFrame(el).toLayout(onScreen(point));
+
+function elementTransform(el: Element) {
+  const { matrix, origin } = elementFrame(el);
+  return { ...matrix, x: origin.x, y: origin.y };
+}
+
+/** Where a child drawn at `rect` on screen lies in the element's content. */
+function childRectIn(el: Element, rect: DOMRect, css = '') {
+  const child = document.createElementNS(el.namespaceURI, 'g') as HTMLElement | SVGElement;
+  child.style.cssText = css;
+  vi.spyOn(child, 'getBoundingClientRect').mockReturnValue(rect);
+  el.append(child);
+  return elementFrame(el).rectOf(child);
 }
 
 describe('DOM view measurements', () => {
@@ -49,10 +65,11 @@ describe('DOM view measurements', () => {
     vi.spyOn(target, 'clientLeft', 'get').mockReturnValue(17);
     vi.spyOn(target, 'clientTop', 'get').mockReturnValue(2);
     vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 100, 80));
-    expect(layoutPointIn({ x: 27.75, y: 22.75 }, target)).toEqual({ x: 1.25, y: 1.25 });
-    expect(contentRectMapper(target)(new DOMRect(27.75, 22.75, 20, 30))).toEqual({
+    expect(layoutPointIn(target, { x: 27.75, y: 22.75 })).toEqual({ x: 1.25, y: 1.25 });
+    expect(childRectIn(target, new DOMRect(27.75, 22.75, 20, 30))).toEqual({
       x: 1.25,
       y: 1.25,
+      z: 0,
       w: 20,
       h: 30,
     });
@@ -79,7 +96,7 @@ describe('DOM view measurements', () => {
     const matrix = elementTransform(shell);
     expect(matrix).toEqual({ a: 0, b: 0, c: 0, d: 2, x: 10, y: 20 });
     expect(transformedBounds(matrix, { x: 0, y: 0, w: 80, h: 40 }).w).toBe(0);
-    expect(layoutPointIn({ x: 10, y: 30 }, shell)).toEqual({ x: 0, y: 5 });
+    expect(layoutPointIn(shell, { x: 10, y: 30 })).toEqual({ x: 0, y: 5 });
   });
 
   it('measures an inline span from the rendered inline box', () => {
@@ -133,7 +150,7 @@ describe('DOM view measurements', () => {
       value: () => ({ a: 2, b: 0, c: 0, d: 2, e: 20, f: 30 }),
     });
 
-    expect(layoutPointIn({ x: 60, y: 70 }, group)).toEqual({ x: 20, y: 20 });
+    expect(layoutPointIn(group, { x: 60, y: 70 })).toEqual({ x: 20, y: 20 });
   });
 
   it('maps native SVG viewport coordinates without subtracting the CSS border again', () => {
@@ -143,10 +160,11 @@ describe('DOM view measurements', () => {
       value: () => ({ a: 2, b: 0, c: 0, d: 2, e: 15, f: 25 }),
     });
 
-    expect(layoutPointIn({ x: 15, y: 25 }, svg)).toEqual({ x: 0, y: 0 });
-    expect(contentRectMapper(svg)(new DOMRect(15, 25, 20, 10))).toEqual({
+    expect(layoutPointIn(svg, { x: 15, y: 25 })).toEqual({ x: 0, y: 0 });
+    expect(childRectIn(svg, new DOMRect(15, 25, 20, 10))).toEqual({
       x: 0,
       y: 0,
+      z: 0,
       w: 10,
       h: 5,
     });
@@ -159,7 +177,7 @@ describe('DOM view measurements', () => {
       value: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     });
 
-    expect(layoutPointIn({ x: 50, y: 40 }, rect)).toEqual({ x: 10, y: 10 });
+    expect(layoutPointIn(rect, { x: 50, y: 40 })).toEqual({ x: 10, y: 10 });
   });
 
   it('measures a rotated SVG viewport in CSS pixels irrespective of its viewBox', () => {
@@ -175,7 +193,7 @@ describe('DOM view measurements', () => {
       value: () => ({ a: 0, b: 2, c: -2, d: 0, e: 180, f: 20 }),
     });
 
-    expect(contentRectMapper(frame).mapElement(svg)).toEqual({ x: 20, y: 20, w: 100, h: 100 });
+    expect(elementFrame(frame).rectOf(svg)).toEqual({ x: 20, y: 20, z: 0, w: 100, h: 100 });
   });
 
   it('maps a rotated child from its center and untransformed size', () => {
@@ -192,7 +210,7 @@ describe('DOM view measurements', () => {
       new DOMRect(100 - 120 * k, 80 + 60 * k, 200 * k, 200 * k),
     );
 
-    const { x, y, w, h } = contentRectMapper(frame).mapElement(child);
+    const { x, y, w, h } = elementFrame(frame).rectOf(child);
 
     expect(x).toBeCloseTo(20);
     expect(y).toBeCloseTo(40);
@@ -208,7 +226,7 @@ describe('DOM view measurements', () => {
     vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 300));
     vi.spyOn(child, 'getBoundingClientRect').mockReturnValue(new DOMRect(80, 20, 80, 200));
 
-    expect(contentRectMapper(frame).mapElement(child)).toEqual({ x: 20, y: 40, w: 200, h: 80 });
+    expect(elementFrame(frame).rectOf(child)).toEqual({ x: 20, y: 40, z: 0, w: 200, h: 80 });
   });
 
   it('keeps the transform gain along a collapsed axis', () => {
@@ -220,7 +238,7 @@ describe('DOM view measurements', () => {
     vi.spyOn(child, 'offsetHeight', 'get').mockReturnValue(30);
     vi.spyOn(child, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 0, 60));
 
-    expect(layoutPointIn({ x: 30, y: 40 }, child)).toEqual({ x: 10, y: 10 });
+    expect(layoutPointIn(child, { x: 30, y: 40 })).toEqual({ x: 10, y: 10 });
   });
 
   it('inherits transform gain with both axes collapsed', () => {
@@ -232,7 +250,7 @@ describe('DOM view measurements', () => {
     vi.spyOn(child, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 0, 0));
 
     expect(elementScale(child)).toEqual({ x: 2, y: 2 });
-    expect(layoutPointIn({ x: 30, y: 40 }, child)).toEqual({ x: 10, y: 10 });
+    expect(layoutPointIn(child, { x: 30, y: 40 })).toEqual({ x: 10, y: 10 });
   });
 
   it('measures an SVG handle through its nearest HTML ancestor', () => {
@@ -309,10 +327,11 @@ describe('DOM view measurements', () => {
       const scale = elementScale(layout);
       expect(scale).toEqual({ x: -2, y: 1 });
       expect(toLayoutDelta(20, 4, scale)).toEqual({ dx: -10, dy: 4 });
-      expect(layoutPointIn({ x: 170, y: 25 }, layout)).toEqual({ x: 20, y: 5 });
-      expect(contentRectMapper(layout)(new DOMRect(130, 25, 40, 10))).toEqual({
+      expect(layoutPointIn(layout, { x: 170, y: 25 })).toEqual({ x: 20, y: 5 });
+      expect(childRectIn(layout, new DOMRect(130, 25, 40, 10))).toEqual({
         x: 20,
         y: 5,
+        z: 0,
         w: 20,
         h: 10,
       });
@@ -328,13 +347,16 @@ describe('DOM view measurements', () => {
     vi.spyOn(frame, 'offsetHeight', 'get').mockReturnValue(100);
     vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 100, 200));
 
-    expect(contentRectMapper(frame)(new DOMRect(80, 40, 20, 40))).toEqual({
+    expect(
+      childRectIn(frame, new DOMRect(80, 40, 20, 40), 'display: block; width: 40px; height: 20px'),
+    ).toEqual({
       x: 20,
       y: 10,
+      z: 0,
       w: 40,
       h: 20,
     });
-    expect(layoutPointIn({ x: 100, y: 40 }, frame)).toEqual({ x: 20, y: 10 });
+    expect(layoutPointIn(frame, { x: 100, y: 40 })).toEqual({ x: 20, y: 10 });
   });
 
   it('finds the reflected origin on SVG graphics without HTML offsets', () => {
@@ -344,7 +366,7 @@ describe('DOM view measurements', () => {
     Object.defineProperty(group, 'getBBox', { value: () => box });
     vi.spyOn(group, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 30, 100, 40));
 
-    expect(layoutPointIn({ x: 30, y: 45 }, group)).toEqual({ x: 90, y: 15 });
+    expect(layoutPointIn(group, { x: 30, y: 45 })).toEqual({ x: 90, y: 15 });
   });
 
   it('reads the direction from the individual CSS scale property', () => {

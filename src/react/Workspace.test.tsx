@@ -454,6 +454,24 @@ describe('<Workspace>', () => {
     expect(getByRole('separator').getAttribute('aria-valuenow')).toBe('200');
   });
 
+  it('lets absolute roots escape the overflow their fixed ancestor escapes', () => {
+    const store = build();
+    stubRects({ ...FRAME, h: 100 });
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS} affordanceHitPad={0}>
+          <div className="nested-frame" style={{ position: 'relative', overflowY: 'hidden' }}>
+            <div style={{ position: 'fixed' }}>
+              <WorkspaceRoot id={SIDE} style={{ position: 'absolute' }} />
+              <WorkspaceRoot id={MAIN} style={{ position: 'absolute' }} />
+            </div>
+          </div>
+        </Workspace>
+      </Provider>,
+    );
+    expect(getByRole('separator').style.height).toBe('400px');
+  });
+
   it('clips the resize handle at an outer overflow frame around both workspace roots', () => {
     const store = build();
     stubRects({ ...FRAME, h: 100 });

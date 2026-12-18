@@ -12,6 +12,11 @@ async function width(page: Page, id: string): Promise<number> {
   return Math.round((await settledBox(pane(page, id))).w);
 }
 
+/** A pane's width in a frame turned a quarter, which runs down the page. */
+async function extentDownPage(page: Page, id: string): Promise<number> {
+  return Math.round((await settledBox(pane(page, id))).h);
+}
+
 /** Pushes the sidebar's seam left to its floor, then `past` further, and
  *  leaves the button down. */
 async function pushSidebarShut(page: Page, past: number): Promise<void> {
@@ -99,5 +104,38 @@ test.describe("seam bury overshoot: 'hide'", () => {
     await page.getByTestId('sj-show-hide-sidebar').press('Enter');
     await expect(pane(page, 'sidebar')).toBeVisible();
     await expect(seam(page, 'sidebar')).toBeFocused();
+  });
+
+  test('in a frame turned a quarter, the seam and the handle it leaves follow the pointer down the page', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 1200 });
+    await openStory(page, STORY);
+    await page.getByTestId('sj-turn').check();
+    const extent = () => extentDownPage(page, 'sidebar');
+    await expect.poll(extent).toBe(200);
+
+    const s = seam(page, 'sidebar');
+    const grab = centerOf(await settledBox(s));
+    await page.mouse.move(grab.x, grab.y);
+    await page.mouse.down();
+    await page.mouse.move(grab.x, grab.y + 50, { steps: 5 });
+    await expect.poll(extent).toBe(250);
+    await page.mouse.move(grab.x, grab.y - 80, { steps: 8 });
+    await expect.poll(extent).toBe(120);
+    await page.mouse.move(grab.x, grab.y - 120, { steps: 4 });
+    await expect(pane(page, 'sidebar')).toHaveAttribute('data-bury-armed', 'true');
+    await page.mouse.up();
+    await expect(hidden(page)).toHaveText('hide-sidebar');
+
+    const handle = page.locator('[data-affordance-hit="reveal-x-hide-sidebar"]');
+    const from = centerOf(await settledBox(handle));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y + 40, { steps: 8 });
+    await expect(handle).toHaveAttribute('data-reveal-armed', 'true');
+    await page.mouse.up();
+    await expect(hidden(page)).toHaveText('(nothing)');
+    await expect.poll(extent).toBe(200);
   });
 });

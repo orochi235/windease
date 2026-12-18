@@ -17,7 +17,6 @@ import {
   establishesPositionedBlock,
   inverseFrame,
   type LinearTransform,
-  layoutOrigin,
   linearTransform,
   measuredScale,
   SVG_NS,
@@ -68,6 +67,14 @@ export function screenBox(el: Element): ScreenRect {
 function boxOf({ left: x, top: y, right, bottom, width, height }: DOMRect): ScreenRect {
   // A headless host's element may report only its edges.
   return onScreen({ x, y, z: 0, w: width ?? right - x, h: height ?? bottom - y });
+}
+
+/** The screen corner that maps to the top-left of the layout box. */
+function layoutOrigin(
+  rect: Pick<DOMRectReadOnly, 'left' | 'right' | 'top' | 'bottom'>,
+  scale: AxisScale,
+): { x: number; y: number } {
+  return { x: scale.x < 0 ? rect.right : rect.left, y: scale.y < 0 ? rect.bottom : rect.top };
 }
 
 function clientBox(el: Element, box: ScreenRect, scale: AxisScale): ScreenRect {

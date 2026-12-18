@@ -1,6 +1,6 @@
 import type { PlacedRect } from './layout-types.js';
 import type { ScreenPoint } from './space.js';
-import { type AxisScale, type FitMode, fitView, toLocalPoint, type View } from './view.js';
+import { type AxisScale, type FitMode, fitView, type View } from './view.js';
 
 /** A measured element or a ref to it. A state-backed callback ref can report
  * attachments that occur in a descendant's own render. */
@@ -299,10 +299,6 @@ export function svgTransform(el: Element): ElementTransform | undefined {
 }
 
 /** A box's transform from its layout coordinates into viewport space. */
-export function elementTransform(el: Element, rect = el.getBoundingClientRect()): ElementTransform {
-  return svgTransform(el) ?? cssBoxTransform(el, rect);
-}
-
 export function cssBoxTransform(
   el: Element,
   rect: DOMRectReadOnly,
@@ -343,14 +339,6 @@ export function cssBoxTransform(
   };
 }
 
-/** The screen corner that maps to the top-left of the layout box. */
-export function layoutOrigin(
-  rect: Pick<DOMRectReadOnly, 'left' | 'right' | 'top' | 'bottom'>,
-  scale: AxisScale,
-): { x: number; y: number } {
-  return { x: scale.x < 0 ? rect.right : rect.left, y: scale.y < 0 ? rect.bottom : rect.top };
-}
-
 /** Replace only the rounded border contribution in the DOM client inset. */
 export function clientInsets(el: Element): { x: number; y: number } {
   const css = el.ownerDocument?.defaultView?.getComputedStyle(el);
@@ -376,41 +364,6 @@ export function inverseFrame({ a, b, c, d, x, y }: ElementTransform) {
     return undefined;
   }
   return { a: d / determinant, b: -b / determinant, c: -c / determinant, d: a / determinant };
-}
-
-/**
- * A screen point in `el`'s own layout pixels, measured from the inside of
- * its border after undoing the element's composed transform.
- */
-export function layoutPointIn(
-  point: { x: number; y: number },
-  el: Element,
-): { x: number; y: number } {
-  const r = el.getBoundingClientRect();
-  const svg = svgTransform(el);
-  const frame = svg ?? cssBoxTransform(el, r);
-  const inverse = inverseFrame(frame);
-  let local: { x: number; y: number };
-  if (inverse) {
-    const dx = point.x - frame.x;
-    const dy = point.y - frame.y;
-    local = { x: inverse.a * dx + inverse.c * dy, y: inverse.b * dx + inverse.d * dy };
-  } else {
-    const scale = elementScale(el);
-    local = toLocalPoint(point, layoutOrigin(r, scale), scale);
-  }
-  if (svg) return local;
-  const inset = clientInsets(el);
-  return { x: local.x - inset.x, y: local.y - inset.y };
-}
-
-/** Convert a screen point to layout pixels within the box’s scrolled content. */
-export function layoutContentPointIn(
-  point: { x: number; y: number },
-  el: Element,
-): { x: number; y: number } {
-  const local = layoutPointIn(point, el);
-  return { x: local.x + (el.scrollLeft ?? 0), y: local.y + (el.scrollTop ?? 0) };
 }
 
 /** A screen hit within the visible border box, including a rotated or skewed box. */
@@ -501,72 +454,4 @@ export function observeFit(
   });
   ro.observe(frame);
   return () => ro.disconnect();
-}
-
-/** Reuse one layout-element measurement to map screen rectangles to its content. */
-export function contentRectMapper(el: Element) {
-  const outer = el.getBoundingClientRect();
-  const svg = svgTransform(el);
-  const frame = svg ?? cssBoxTransform(el, outer);
-  const inverse = inverseFrame(frame);
-  const inset = svg ? { x: 0, y: 0 } : clientInsets(el);
-  const offset = { x: (el.scrollLeft ?? 0) - inset.x, y: (el.scrollTop ?? 0) - inset.y };
-  const mapRect = inverse
-    ? (rect: DOMRectReadOnly) => {
-        const local = transformedBounds(inverse, {
-          x: rect.x - frame.x,
-          y: rect.y - frame.y,
-          w: rect.width,
-          h: rect.height,
-        });
-        return { ...local, x: local.x + offset.x, y: local.y + offset.y };
-      }
-    : (() => {
-        const scale = elementScale(el);
-        const origin = layoutOrigin(outer, scale);
-        return (rect: DOMRectReadOnly) => {
-          const local = toLocalPoint(layoutOrigin(rect, scale), origin, scale);
-          return {
-            x: local.x + offset.x,
-            y: local.y + offset.y,
-            w: rect.width / Math.abs(scale.x),
-            h: rect.height / Math.abs(scale.y),
-          };
-        };
-      })();
-  return Object.assign(mapRect, {
-    mapElement(child: Element) {
-      const rect = child.getBoundingClientRect();
-      if (
-        !inverse ||
-        (inverse.b === 0 && inverse.c === 0) ||
-        (rect.width === 0 && rect.height === 0)
-      )
-        return mapRect(rect);
-
-      // The outer bounds retain the center of the affine-transformed box.
-      const dx = rect.x + rect.width / 2 - frame.x;
-      const dy = rect.y + rect.height / 2 - frame.y;
-      const viewport = child.namespaceURI === SVG_NS && child.localName === 'svg';
-      const native = viewport ? undefined : svgTransform(child);
-      const bounds = native ? svgBounds(child) : undefined;
-      const size = bounds ? { w: bounds.width, h: bounds.height } : borderBoxSize(child);
-      const node = bounds && native ? native : cssBoxTransform(child, rect);
-      const { w, h } = transformedBounds(
-        {
-          a: inverse.a * node.a + inverse.c * node.b,
-          b: inverse.b * node.a + inverse.d * node.b,
-          c: inverse.a * node.c + inverse.c * node.d,
-          d: inverse.b * node.c + inverse.d * node.d,
-        },
-        { x: 0, y: 0, ...size },
-      );
-      return {
-        x: inverse.a * dx + inverse.c * dy + offset.x - w / 2,
-        y: inverse.b * dx + inverse.d * dy + offset.y - h / 2,
-        w,
-        h,
-      };
-    },
-  });
 }

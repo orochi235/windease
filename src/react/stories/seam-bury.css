@@ -5,6 +5,14 @@
   width: max-content;
 }
 
+/* The margins give the turned row the room a transform does not reserve: it is
+   802px by 242px with its borders, and turns about its own top left corner. */
+.sj-frame--turned {
+  transform: translateX(242px) rotate(90deg);
+  transform-origin: top left;
+  margin-bottom: 560px;
+}
+
 .sj-zone {
   background: #f1f5f9;
   border: 1px solid #cbd5e1;
