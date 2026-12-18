@@ -14,7 +14,9 @@ export interface DragHandleProps {
    *  `'hold'` drags after a press and hold. Off by default: the handle sets
    *  `touch-action: none` so a finger drags. A containing `reorder: true`
    *  pane or surrounding DragHandle must also allow touch scrolling, since
-   *  the browser intersects their touch actions with this handle's. */
+   *  the browser intersects their touch actions with this handle's.
+   *  A scrollable element inside the grip still scrolls by touch. Give
+   *  that element `touch-action: none` to make a swipe there drag. */
   touchScroll?: boolean | TouchScrollMode;
   /** @internal Mark a preset's whole-pane grip as part of its container. */
   ownsChildren?: boolean;

@@ -20,12 +20,13 @@ import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
 import { preventNativeDrag } from './nativeDrag.js';
 import {
+  blocksPendingTouch,
   claimPointerDown,
   currentGripPath,
   gripEventPath,
   insideGrip,
+  replaceTrackedPress,
   type TrackedPress,
-  trackPress,
 } from './pointerDrag.js';
 
 /** What a child's wrapper spreads to become a `reorder` drag source. */
@@ -350,7 +351,7 @@ export function useReorderSources(
         controller.state() ||
         (touchScroll === true && e.pointerType === 'touch') ||
         !canReorder(childId) ||
-        press.current?.blocksTouch(e)
+        blocksPendingTouch(controller, e)
       )
         return;
       if (isEditable(path, grip)) {
@@ -367,8 +368,8 @@ export function useReorderSources(
       if (!lifecycle) return;
       const at = screenPoint(e);
       trace('dnd', `pointerDown on reorder child ${childId} at (${at.x},${at.y})`);
-      press.current?.dispose();
-      press.current = trackPress(
+      replaceTrackedPress(
+        press,
         controller,
         childId,
         { ...e, currentTarget: grip, target, path },

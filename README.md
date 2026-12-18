@@ -1445,7 +1445,8 @@ itself. See the **Reorder / Touch Hold** story.
 
 `useDragHandle` sets no `touch-action`, since you own the element: give it
 `touch-action: none` yourself for an immediate touch drag, or leave it alone
-under `'hold'`.
+under `'hold'`. A scrollable element inside a grip still scrolls by touch.
+Give that element `touch-action: none` to make a swipe there drag.
 
 ### Drop intent
 
@@ -1680,7 +1681,7 @@ Both halves come from running the strategy the new strip will be created with â€
 ```
 
 The stylesheet gives the element a subtle default; restyle it through that
-class, or pass `splitPreview="none"` and draw your own from the `intent` in
+class, or pass `splitPreview="none"` and draw your own from `hover?.intent` in
 `<DragProvider dragOverlay>`'s context. `'element'` is the earlier behavior,
 kept for a consumer whose panes are too expensive to lay out on every hover.
 
