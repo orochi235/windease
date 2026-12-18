@@ -1,5 +1,5 @@
 import { type Preset, type PresetNode, styled, titles } from '../../preset.js';
-import { DPR_125_LAPTOP, h, w } from '../helpers.js';
+import { DPR_125_LAPTOP, h } from '../helpers.js';
 
 /** Blender scales every area metric by the UI scale; these are its 1.0 values. */
 const BLENDER_HEADER = 26;
@@ -12,23 +12,57 @@ const BLENDER_SEAM = { gap: 2, resizeMode: 'neighbor', overshoot: 'destroy', bur
 const BLENDER_MAIN =
   DPR_125_LAPTOP.h - BLENDER_HEADER - BLENDER_STATUS - BLENDER_TIMELINE - 3 * BLENDER_SEAM.gap;
 
+type Floor = { w: number; h: number };
+const BLENDER_AREA_FLOOR: Floor = { w: BLENDER_AREA_MIN_X, h: BLENDER_HEADER };
+
+/** The least a split can measure with every child at its own floor. */
+export function blenderSplitFloor(axis: 'x' | 'y', children: readonly Floor[]): Floor {
+  const gaps = BLENDER_SEAM.gap * Math.max(0, children.length - 1);
+  const sum = (key: 'w' | 'h') => children.reduce((total, c) => total + c[key], gaps);
+  const most = (key: 'w' | 'h') => Math.max(0, ...children.map((c) => c[key]));
+  return axis === 'x' ? { w: sum('w'), h: most('h') } : { w: most('w'), h: sum('h') };
+}
+
+/** An area a user can merge away. It states a share so that its siblings keep
+ *  shares through a drag, and fill the row once it is gone. */
+const blenderArea = (id: string, share = 1): PresetNode => ({
+  id,
+  placement: { share },
+  hints: { minSize: BLENDER_AREA_FLOOR },
+});
+
+/** A split area. A merge never buries one, since that would take every editor in it. */
+const blenderSplit = (
+  id: string,
+  axis: 'x' | 'y',
+  share: number,
+  children: PresetNode[],
+): PresetNode => ({
+  id,
+  strategy: 'strip',
+  lock: { destroy: true },
+  config: { axis, fill: true, ...BLENDER_SEAM },
+  placement: { share },
+  hints: {
+    minSize: blenderSplitFloor(
+      axis,
+      children.map((c) => c.hints?.minSize ?? { w: 0, h: 0 }),
+    ),
+  },
+  children,
+});
+
 function blenderSplits(depth: number, level = 0): PresetNode {
-  const axis = level % 2 === 0 ? 'x' : 'y';
-  const leaf = (id: string): PresetNode => ({
-    id,
-    hints: { minSize: { w: BLENDER_AREA_MIN_X, h: BLENDER_HEADER } },
-  });
+  const { placement, ...split } = blenderSplit(`split-${level}`, level % 2 === 0 ? 'x' : 'y', 1, [
+    blenderArea(`area-${level}`),
+    level + 1 < depth ? blenderSplits(depth, level + 1) : blenderArea(`area-${level + 1}`),
+  ]);
   return {
-    id: `split-${level}`,
-    strategy: 'strip',
-    lock: { destroy: true },
-    config: { axis, fill: true, ...BLENDER_SEAM },
-    hints: { minSize: { w: BLENDER_AREA_MIN_X, h: BLENDER_HEADER } },
-    children: [
-      leaf(`area-${level}`),
-      level + 1 < depth ? blenderSplits(depth, level + 1) : leaf(`area-${level + 1}`),
-    ],
-  };
+    ...split,
+    ...(level === 0 ? {} : { placement }),
+    // One area's floor, not the split's own, so that the innermost split overflows.
+    hints: { minSize: BLENDER_AREA_FLOOR },
+  } as PresetNode;
 }
 
 /** Each area of {@link blenderSplits} titled with its own id. */
@@ -77,44 +111,14 @@ export const BLENDER_PRESETS: Preset[] = [
             placement: { size: { h: BLENDER_HEADER } },
             hints: { minSize: h(BLENDER_HEADER), maxSize: h(BLENDER_HEADER) },
           },
-          {
-            id: 'bl-main',
-            strategy: 'strip',
-            config: { axis: 'x', fill: true, ...BLENDER_SEAM },
-            placement: { share: BLENDER_MAIN },
-            hints: { minSize: h(2 * BLENDER_HEADER + BLENDER_SEAM.gap) },
-            children: [
-              {
-                id: 'bl-viewport',
-                placement: { share: DPR_125_LAPTOP.w - BLENDER_RIGHT - BLENDER_SEAM.gap },
-                hints: { minSize: w(BLENDER_AREA_MIN_X) },
-              },
-              {
-                id: 'bl-right',
-                strategy: 'strip',
-                config: { axis: 'y', fill: true, ...BLENDER_SEAM },
-                placement: { share: BLENDER_RIGHT },
-                hints: { minSize: w(BLENDER_AREA_MIN_X) },
-                children: [
-                  {
-                    id: 'bl-outliner',
-                    placement: { share: BLENDER_OUTLINER },
-                    hints: { minSize: h(BLENDER_HEADER) },
-                  },
-                  {
-                    id: 'bl-properties',
-                    placement: { share: BLENDER_MAIN - BLENDER_OUTLINER - BLENDER_SEAM.gap },
-                    hints: { minSize: h(BLENDER_HEADER) },
-                  },
-                ],
-              },
-            ],
-          },
-          {
-            id: 'bl-timeline',
-            placement: { share: BLENDER_TIMELINE },
-            hints: { minSize: h(BLENDER_HEADER) },
-          },
+          blenderSplit('bl-main', 'x', BLENDER_MAIN, [
+            blenderArea('bl-viewport', DPR_125_LAPTOP.w - BLENDER_RIGHT - BLENDER_SEAM.gap),
+            blenderSplit('bl-right', 'y', BLENDER_RIGHT, [
+              blenderArea('bl-outliner', BLENDER_OUTLINER),
+              blenderArea('bl-properties', BLENDER_MAIN - BLENDER_OUTLINER - BLENDER_SEAM.gap),
+            ]),
+          ]),
+          blenderArea('bl-timeline', BLENDER_TIMELINE),
           {
             id: 'bl-status',
             placement: { size: { h: BLENDER_STATUS } },

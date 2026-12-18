@@ -415,6 +415,8 @@ section below.
   paint order. A stationary offer refreshes when its options or target change.
 - Reordering preserves text editing and nested touch scrolling. Controlled
   transfers commit the source and destination order callbacks together.
+- The Blender presets in `windease/nuts` no longer let one seam destroy a
+  split that holds several editors, and an area left after a merge fills the space.
 
 ## 3.0.0
 
