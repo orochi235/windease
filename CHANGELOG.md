@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Without a host, navigation skips a strip pane whose `placement.size` is zero even
+  while the geometry source still reports its earlier rectangle.
 - `resolveNavigation` keeps a collapsed rail out of navigation when its row
   strategy comes only from the `strategies` passed in.
 - Under `throttle`, navigation no longer enters a pane registered under a removed

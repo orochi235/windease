@@ -78,7 +78,16 @@ function isOpenPane(
       check.shown.set(parent.id, visible);
     }
     shown = visible.ids;
-    if (visible.authoritative && shown && !shown.has(id)) return false;
+    if (shown && !shown.has(id)) {
+      if (visible.authoritative) return false;
+      // An undrawn row leaves a pane out for its own size or because it is held
+      // collapsed. Only the collapse is for the geometry to settle.
+      if (
+        focusLayoutInputs(store, parent, check.strategies).strategy?.arranges === 'row' &&
+        resolveCollapse(store.published, { id, ...(drag ? { drag } : {}) }) === null
+      )
+        return false;
+    }
   }
   if (collapsed === false) return true;
 

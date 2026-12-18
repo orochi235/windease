@@ -704,3 +704,11 @@ it('does not enter a replacement through the rectangle of the pane it replaced',
   store.flushNow();
   expect(next()).toBe(id('b'));
 });
+
+it('omits a strip pane fixed at zero from stale rectangles without a host', () => {
+  const store = row(['a', 'b', 'c']);
+  const geometry = rects({ a: [0, 0, 100, 60], b: [105, 0, 100, 60], c: [210, 0, 100, 60] });
+  expect(navigableLeaves(store, geometry)).toEqual([id('a'), id('b'), id('c')]);
+  store.patchPlacement(id('b'), { size: { w: 0 } });
+  expect(navigableLeaves(store, geometry)).toEqual([id('a'), id('c')]);
+});
