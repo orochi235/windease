@@ -1,4 +1,4 @@
-import { type CollapseInput, resolveCollapse } from './collapse.js';
+import { type CollapseInput, collapseProjection, resolveCollapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import {
   CapabilityMissingError,
