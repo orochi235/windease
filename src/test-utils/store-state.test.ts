@@ -3,6 +3,7 @@ import { createNode } from '../constructors.js';
 import { asNodeId, type Node, type NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
+import { writePopulating } from '../store/write.js';
 import { FakeClock } from './fake-clock.js';
 import { captureStoreContents, captureStoreState } from './store-state.js';
 
@@ -53,9 +54,26 @@ describe('captureStoreState', () => {
   it('captures the open tab population window before its microtask runs', async () => {
     const store = build();
     store.updateContainerConfig(Z, { show: 'dropped' });
-    expect(captureStoreState(store)).toMatchObject({ populating: [Z] });
+    const pending = captureStoreState(store);
+    expect(pending.populating).toEqual([[Z, expect.any(Number)]]);
+    expect(captureStoreState(store)).toEqual(pending);
     await Promise.resolve();
     expect(captureStoreState(store)).toMatchObject({ populating: [] });
+  });
+
+  it('distinguishes a new token under the same stack key and captures the original after rollback', () => {
+    const store = build();
+    const core = coreOf(store);
+    store.updateContainerConfig(Z, { show: 'dropped' });
+    const before = captureStoreState(store);
+    expect(() =>
+      store.transact(() => {
+        writePopulating(core, Z, {});
+        expect(captureStoreState(store).populating).not.toEqual(before.populating);
+        throw new Error('undo token');
+      }),
+    ).toThrow('undo token');
+    expect(captureStoreState(store)).toEqual(before);
   });
 
   it('captures in-memory metadata containing a callback', () => {

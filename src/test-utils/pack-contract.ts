@@ -273,6 +273,14 @@ export function describePackContract(
         }
       });
 
+      (!rearranges ? it : it.skip)('keeps every fitting item of a multirow prefix', () => {
+        const items = ['a', 'b', 'c'].map((id) => sized(id, 100, 50));
+        // A gap as wide as the viewport forces one item per row.
+        const result = pack(items, { w: 100, h: 200 }, { ...bounded, gap: 100 });
+        expect([...result.placements.keys()]).toEqual(['a', 'b']);
+        expect(result.unplaced).toEqual(['c']);
+      });
+
       it('lays out as the default does when everything fits', () => {
         const roomy = { w: 400, h: 100_000 };
         const unbounded = structuredClone(pack(boxes, roomy, { gap: 6 }));
@@ -410,6 +418,8 @@ export function describePackContract(
           for (const box of boxes) {
             const rect = result.placements.get(box.id)!;
             expectOwnShape(rect, box.hints!.preferredSize!, scales);
+            expect(rect.x).toBeGreaterThanOrEqual(0);
+            expect(within(rect.x + rect.w, container.w)).toBe(true);
           }
           expect(crowded(result.placements, 8)).toEqual([]);
         });
@@ -481,6 +491,19 @@ export function describePackContract(
         expectReadingOrder(first, ['wide', 'mid', 'narrow']);
         const alone = pack(level, container, { gap: 8, sort: 'height' });
         expectReadingOrder(alone, ['narrow', 'wide', 'mid']);
+      });
+
+      it('keeps the first key ahead of the tie breaker', () => {
+        const items = [
+          sized('shallow-wide', 80, 10),
+          sized('tall-narrow', 20, 50),
+          sized('tall-wide', 50, 50),
+        ];
+        expectReadingOrder(pack(items, container, { gap: 8, sort: ['height', 'width'] }), [
+          'tall-wide',
+          'tall-narrow',
+          'shallow-wide',
+        ]);
       });
 
       it('reads a one-order list, and skips unknown orders, as the order alone', () => {
