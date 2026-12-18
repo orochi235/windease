@@ -164,8 +164,9 @@ export interface MembershipCap {
   /**
    * Per-membership bag of placement state. Reserved keys recognized by the
    * shipped layout strategies and React layer:
-   *  - `pinned?: number` — the index in the parent's childOrder this child
-   *     holds against third-party reorders. Set via `Store.setPinned`/`unpin`.
+   *  - `pinned?: true` — this child holds its place in the parent's childOrder
+   *     against third-party reorders. Set via `Store.setPinned`/`unpin`; read
+   *     the slot with `Store.getPinnedIndex`.
    *  - `size?: { w?: number; h?: number }` — user intent, in **pixels**;
    *     honored by `stripStrategy` along its main axis. Either
    *     dimension is optional. Gutter drags on split *clear* this key on the

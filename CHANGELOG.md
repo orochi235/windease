@@ -8,6 +8,11 @@ section below.
 
 ## Unreleased
 
+- **Breaking:** `placement.pinned` is `true` rather than the index a child
+  holds, and `store.getPinnedIndex` reads the index from the child order.
+  `node.pinnedChanged` fires only on pinning and unpinning, and snapshots are
+  version 6; older versions still load. See the README's
+  [a pin is a flag](README.md#300--a-pin-is-a-flag).
 - **Breaking:** `startPointerSession` replaces `watchRelease` and
   `cancelOnEscape`. Seams, reveal handles, and drag grips all follow their
   press through it, so they end on the same conditions. Seam drags now cancel

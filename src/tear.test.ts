@@ -106,15 +106,15 @@ describe('floatNode', () => {
       layout: () => ({ placements: new Map(), affordances: [] }),
       float: {
         keys: ['x', 'size'],
-        place: ({ incumbent }) => ({
-          placement: incumbent?.placement?.pinned === 1 ? { x: 15, size: { w: 100 } } : { x: 15 },
+        place: () => ({
+          placement: s.getPinnedIndex(a) === 1 ? { x: 15, size: { w: 100 } } : { x: 15 },
         }),
       },
     };
 
     expect(() => floatNode(s, strategy, a, ROOT, { at: { x: 15, y: 10 } })).toThrow(LockedError);
     expect(s.getNodeTruth(ROOT)?.container?.childOrder).toEqual([a, STACK]);
-    expect(s.getPlacement(a)).toEqual({ pinned: 0 });
+    expect(s.getPlacement(a)).toEqual({ pinned: true });
   });
 
   it('gives the commit the source measurement and mounted destination viewport', () => {

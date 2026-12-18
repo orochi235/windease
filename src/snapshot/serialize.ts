@@ -73,7 +73,7 @@ export interface SerializeOptions {
 }
 
 /**
- * Serialize a Store into a v5 snapshot. Destroyed nodes and
+ * Serialize a Store into a v6 snapshot. Destroyed nodes and
  * transit state are deliberately not included — see spec section 8.
  * Pass `{ root }` to serialize only that node's subtree.
  * Nodes follow root and child order, and their data is copied from the store.
@@ -87,7 +87,7 @@ export function serialize(store: Store, opts?: SerializeOptions): SerializedStor
   const { nodes, included } = serializeTrees(store, store.rootIdsTruth, readTurn);
   const focused = store.focusedIdTruth;
   return {
-    version: 5,
+    version: 6,
     nodes,
     rootIds: store.rootIdsTruth.filter((id) => included.has(id)),
     focusedId: focused !== null && included.has(focused) ? focused : null,
@@ -104,14 +104,6 @@ function serializeTrees(
   const nodes = Array.from(retained.values(), (node) =>
     serializeNode(node, readTurn(node), included),
   );
-  // Removing destroyed records from the saved order can shift a surviving pin.
-  const byId = new Map(nodes.map((node) => [node.id, node]));
-  for (const parent of nodes) {
-    for (const [index, id] of (parent.container?.childOrder ?? []).entries()) {
-      const placement = byId.get(id)?.membership?.placement;
-      if (placement && typeof placement.pinned === 'number') placement.pinned = index;
-    }
-  }
   return { nodes, included };
 }
 
@@ -130,7 +122,7 @@ function serializeSubtree(
 
   const focusedId = store.focusedIdTruth;
   const out: SerializedStore = {
-    version: 5,
+    version: 6,
     nodes,
     rootIds: [rootId],
     focusedId: focusedId !== null && included.has(focusedId) ? focusedId : null,

@@ -866,7 +866,7 @@ it('keeps an outer pin in its managed slot when a direct child joins a nested st
       items: [
         expect.objectContaining({ id: stack }),
         expect.objectContaining({ id: spare }),
-        expect.objectContaining({ id: held, placement: { pinned: 2 } }),
+        expect.objectContaining({ id: held, placement: { pinned: true } }),
       ],
     }),
   );

@@ -173,8 +173,8 @@ describe('Store structural observers', () => {
       store.setPinned(a, 0);
       store.patchPlacement(a, { cell: { col: 0, row: 0 } });
       const seen: unknown[] = [];
-      store.events.on('node.pinnedChanged', ({ id, to }) => {
-        if (id !== a || to !== 1) return;
+      store.events.on('node.reordered', ({ id, toIndex }) => {
+        if (id !== a || toIndex !== 1) return;
         seen.push(store.getPlacement(a)?.cell);
         store.setChildOrder(root.id, [b, a, d, c]);
       });
@@ -217,8 +217,8 @@ describe('Store structural observers', () => {
     const b = panel(store, 'b', root.id).id;
     store.setPinned(a, 0);
     const events = recordEvents(store, 'node.reordered');
-    store.events.on('node.pinnedChanged', ({ id, to }) => {
-      if (id === a && to !== null) store.reorderInParent(id, to);
+    store.events.on('node.reordered', ({ id, toIndex }) => {
+      if (id === a) store.reorderInParent(id, toIndex);
     });
 
     store.reorderInParent(a, 1);
@@ -232,7 +232,7 @@ describe('Store structural observers', () => {
     expect(publications).toBe(0);
   });
 
-  it('reports a batch pin write before the unpin and repin a listener answers it with', () => {
+  it('reads the slots a batch order left when a listener unpins and repins', () => {
     const store = new Store();
     const root = zone('root');
     store.registerNode(root);
@@ -240,7 +240,7 @@ describe('Store structural observers', () => {
     const b = panel(store, 'b', root.id).id;
     store.setPinned(a, 0);
     store.setPinned(b, 1);
-    store.events.on('node.pinnedChanged', ({ id }) => {
+    store.events.on('node.reordered', ({ id }) => {
       if (id !== b) return;
       store.unpin(a);
       store.setPinned(a);
@@ -250,7 +250,6 @@ describe('Store structural observers', () => {
     store.setChildOrder(root.id, [b, a]);
 
     expect(events.of('node.pinnedChanged').filter(({ id }) => id === a)).toEqual([
-      { id: a, from: 0, to: 1 },
       { id: a, from: 1, to: null },
       { id: a, from: null, to: 1 },
     ]);
@@ -1554,15 +1553,15 @@ describe('Store structural observers', () => {
     changes.stop();
   });
 
-  it('does not apply reorder placement to a replacement registered by a pin observer', () => {
+  it('does not apply reorder placement to a replacement registered by a reorder observer', () => {
     const store = new Store();
     const parent = zone('parent');
     store.registerNode(parent);
     const original = panel(store, 'original', parent.id);
     panel(store, 'peer', parent.id);
     store.setPinned(original.id, 0);
-    store.events.on('node.pinnedChanged', ({ id, to }) => {
-      if (id !== original.id || to !== 1) return;
+    store.events.on('node.reordered', ({ id, toIndex }) => {
+      if (id !== original.id || toIndex !== 1) return;
       store.unregisterNode(id);
       store.registerNode(createNode({ id, parentId: parent.id, lock: { resize: true } }));
     });
@@ -1691,7 +1690,7 @@ describe('Store structural observers', () => {
     });
   });
 
-  it('repairs every pin before a pin observer reorders another sibling', () => {
+  it('has every pin in its new slot before an observer reorders another sibling', () => {
     const s = new Store();
     s.registerNode(zone('parent'));
     const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((child) => panel(s, child, id('parent')).id) as [
@@ -1702,8 +1701,8 @@ describe('Store structural observers', () => {
     ];
     for (const child of [a, b, c]) s.setPinned(child);
     const seen = vi.fn();
-    s.events.on('node.pinnedChanged', ({ id: child, to }) => {
-      if (child === c && to === 0) {
+    s.events.on('node.reordered', ({ id: child, toIndex }) => {
+      if (child === c && toIndex === 0) {
         seen([a, b, c].map((child) => s.getPinnedIndex(child)));
         s.reorderInParent(d, 2);
       }

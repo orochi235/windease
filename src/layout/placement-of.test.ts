@@ -4,7 +4,7 @@ import { placementOf, withPlacement } from './placement-of.js';
 
 describe('placementOf', () => {
   it('is the placement bag itself', () => {
-    const placement = { pinned: 0 };
+    const placement = { pinned: true };
     expect(placementOf({ id: 'a', placement })).toBe(placement);
   });
 
@@ -17,9 +17,9 @@ describe('placementOf', () => {
 
 describe('withPlacement', () => {
   it('patches a copy of the placement and keeps meta', () => {
-    const item = { id: 'a', placement: { size: { w: 10 }, pinned: 0 }, meta: { title: 'A' } };
-    const next = withPlacement(item, { pinned: 1 });
-    expect(next).toEqual({ ...item, placement: { size: { w: 10 }, pinned: 1 } });
-    expect(item.placement.pinned).toBe(0);
+    const item = { id: 'a', placement: { size: { w: 10 }, rank: 0 }, meta: { title: 'A' } };
+    const next = withPlacement(item, { rank: 1 });
+    expect(next).toEqual({ ...item, placement: { size: { w: 10 }, rank: 1 } });
+    expect(item.placement.rank).toBe(0);
   });
 });

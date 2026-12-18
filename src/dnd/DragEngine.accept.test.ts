@@ -152,7 +152,7 @@ describe('departure projection', () => {
     expect(replacement?.survivor.membership?.placement).toEqual({
       x: 30,
       cell: { col: 1, row: 0 },
-      pinned: 0,
+      pinned: true,
     });
     store.moveNode(DEPARTURE_SOURCE, DEPARTURE_TARGET);
 
@@ -962,7 +962,7 @@ describe('DragEngine — the items canAccept sees', () => {
     const observed: unknown[][] = [];
     const engine = engineWith(store, {
       acceptPolicy: ({ items }) => {
-        const pins = items.map((item) => item.placement?.pinned);
+        const pins = items.map(({ placement }, index) => (placement?.pinned ? index : undefined));
         observed.push(pins);
         return (
           pins.length === expected.length && pins.every((pin, index) => pin === expected[index])
@@ -975,7 +975,7 @@ describe('DragEngine — the items canAccept sees', () => {
 
     expect(observed.at(-1)).toEqual(expected);
     const landed = store.getNodeTruth(destination)?.container?.childOrder;
-    expect(landed?.map((id) => store.getPlacement(id).pinned)).toEqual(expected);
+    expect(landed?.map((id) => store.getPinnedIndex(id) ?? undefined)).toEqual(expected);
   });
 
   it('includes measured destination children in the placement policy', () => {

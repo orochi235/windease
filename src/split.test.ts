@@ -472,7 +472,7 @@ describe('split slot handoff', () => {
     expect(s.getContainerView(root)?.childOrder).toEqual([pane, second]);
     expect(s.getPinnedIndex(pane)).toBe(0);
     expect(s.getPinnedIndex(second)).toBe(1);
-    expect(s.getPlacement(pane)).toEqual({ pinned: 0 });
+    expect(s.getPlacement(pane)).toEqual({ pinned: true });
   });
 });
 

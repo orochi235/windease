@@ -294,10 +294,10 @@ describe('controlled placement', () => {
     h.registerPlacementControl(P1, commit);
     drag(h, 50);
     expect(commit).toHaveBeenCalledWith(
-      { pinned: 0, size: { h: 250 } },
+      { pinned: true, size: { h: 250 } },
       { affordanceId: 'resize-y-p1', parentId: Z },
     );
-    expect(s.getPlacement(P1)).toEqual({ pinned: 0 });
+    expect(s.getPlacement(P1)).toEqual({ pinned: true });
   });
 
   it('still commits normally for an uncontrolled child', () => {

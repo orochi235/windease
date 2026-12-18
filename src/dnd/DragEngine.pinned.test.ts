@@ -164,19 +164,16 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
         bounds: () => SQUARE,
         getInsertionIndex: () => 2,
         acceptPolicy: ({ items }) => {
-          projected.push(items.find(({ id }) => id === source)?.placement?.pinned);
+          const at = items.findIndex(({ id }) => id === source);
+          projected.push(items[at]?.placement?.pinned ? at : null);
           return true;
         },
       });
       e.tryBegin(source);
       e.updateHoverByPoint(50, 50);
       e.drop();
-      expect(
-        projected.every((index) => index === s.getNodeTruth(source)?.membership?.placement.pinned),
-      ).toBe(true);
-      expect(s.getNodeTruth(source)?.membership?.placement.pinned).toBe(
-        allowsPinning ? 2 : undefined,
-      );
+      expect(projected.every((index) => index === s.getPinnedIndex(source))).toBe(true);
+      expect(s.getPinnedIndex(source)).toBe(allowsPinning ? 2 : null);
       expect(projected.length).toBeGreaterThan(0);
     },
   );

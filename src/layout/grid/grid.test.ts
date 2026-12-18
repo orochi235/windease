@@ -482,11 +482,11 @@ describe('gridStrategy — placement.size is currently ignored', () => {
 });
 
 describe('gridStrategy — pinned capacity', () => {
-  const pinned = (id: string, at: number) => ({ id, placement: { pinned: at } });
+  const pinned = (id: string) => ({ id, placement: { pinned: true } });
 
   it('overflows unpinned children before pinned ones', () => {
     const result = gridStrategy.layout({
-      items: [mkItem('a'), mkItem('b'), pinned('c', 2), mkItem('d')],
+      items: [mkItem('a'), mkItem('b'), pinned('c'), mkItem('d')],
       container: { w: 300, h: 100 },
       state: undefined as void,
       options: { maxItems: 3 },
@@ -499,7 +499,7 @@ describe('gridStrategy — pinned capacity', () => {
     // 'd' is pinned but LAST in childOrder — naive first-N truncation would
     // drop it. Priority selection must keep it and overflow 'c' instead.
     const result = gridStrategy.layout({
-      items: [mkItem('a'), mkItem('b'), mkItem('c'), pinned('d', 3)],
+      items: [mkItem('a'), mkItem('b'), mkItem('c'), pinned('d')],
       container: { w: 300, h: 100 },
       state: undefined as void,
       options: { maxItems: 3 },
@@ -510,7 +510,7 @@ describe('gridStrategy — pinned capacity', () => {
 
   it('leaves ordering untouched when everything fits', () => {
     const result = gridStrategy.layout({
-      items: [mkItem('a'), pinned('b', 1)],
+      items: [mkItem('a'), pinned('b')],
       container: { w: 200, h: 100 },
       state: undefined as void,
       options: { cols: 2 },
@@ -522,7 +522,7 @@ describe('gridStrategy — pinned capacity', () => {
   it('excess pinned children still overflow once capacity is full of pins', () => {
     // capacity 2, three pinned — pins fill capacity in childOrder; the third still overflows.
     const result = gridStrategy.layout({
-      items: [pinned('a', 0), pinned('b', 1), pinned('c', 2)],
+      items: [pinned('a'), pinned('b'), pinned('c')],
       container: { w: 200, h: 100 },
       state: undefined as void,
       options: { maxItems: 2 },
@@ -538,7 +538,7 @@ describe('gridStrategy — pinned capacity', () => {
       items: [
         mkItem('a'),
         mkItem('b'),
-        { id: 'p', placement: { pinned: 0, span: { cols: 2, rows: 2 } } },
+        { id: 'p', placement: { pinned: true, span: { cols: 2, rows: 2 } } },
       ],
       container: { w: 300, h: 200 },
       state: undefined as void,

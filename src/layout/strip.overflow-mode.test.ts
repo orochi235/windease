@@ -152,7 +152,7 @@ describe('strip overflowMode', () => {
         items: [
           { id: 'wide', placement: { size: { w: 180 } } },
           { id: 'small', placement: { size: { w: 50 } } },
-          { id: 'pinned', placement: { size: { w: 120 }, pinned: 2 } },
+          { id: 'pinned', placement: { size: { w: 120 }, pinned: true } },
         ],
         container: { w: 240, h: 50 },
         options: { overflowMode: 'unplaced' },

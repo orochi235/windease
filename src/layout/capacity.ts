@@ -15,16 +15,15 @@ export interface CapacitySelection {
 }
 
 export function isPinned(item: LayoutItem): boolean {
-  return typeof placementOf(item).pinned === 'number';
+  return placementOf(item).pinned === true;
 }
 
 /**
  * Select which items survive when a container is over capacity.
  *
  * Rules:
- *  1. Pinned items (`placement.pinned` set to a number — a legacy boolean `true`
- *     does not count) win the capacity race and survive first, in
- *     childOrder.
+ *  1. Pinned items (`placement.pinned`) win the capacity race and survive
+ *     first, in childOrder.
  *  2. Unpinned items fill any remaining slots, also in childOrder.
  *  3. Pinning cannot expand capacity: once `capacity` survivors are chosen,
  *     later items overflow regardless of pin status.

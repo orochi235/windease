@@ -1,16 +1,14 @@
 import { InvariantViolationError } from '../../errors.js';
 import type { NodeId } from '../../node.js';
-import { placeRespectingPins } from '../../pinning.js';
 import { trace } from '../../trace.js';
 import { assertUnlocked, clampIndex, requireNode, type StoreCore } from '../core.js';
 import { emitReordered } from '../events.js';
 import type { MoveOptions, MutateOptions } from '../options.js';
 import { applyPlacementPatch, assertPlacementPatch } from '../patches.js';
-import { changePins } from '../pins.js';
-import { getPinnedIndex } from '../reads.js';
+import { pin } from '../pins.js';
+import { isPinned } from '../reads.js';
 import { linkChanges } from '../transaction.js';
-import { emitOrderChanges, writeChildOrder } from './order.js';
-import { clampPins } from './settle.js';
+import { arrange } from './order.js';
 
 interface ReorderOptions extends MoveOptions {
   /** Pin it at its resolved slot. */
@@ -51,18 +49,13 @@ export function reorderInParent(
   if (arrival) assertPlacementPatch(c, id, arrival, opts);
   const previous = parent.container.childOrder;
   const targetIndex = clampIndex(at, previous.length - 1);
-  const pinned = getPinnedIndex(c.nodes, id) !== null;
-  const next =
-    targetIndex === fromIndex && !opts?.pinOnReorder && !pinned
-      ? previous
-      : placeRespectingPins(previous, id, targetIndex, c.pinnedIndexOf);
-  const changedOrder = next.some((child, index) => child !== previous[index]);
-  const order = changedOrder ? next : previous;
-  const finalIndex = order.indexOf(id);
-  if (changedOrder) writeChildOrder(c, parentId, next);
-  const changedPin =
-    (opts?.pinOnReorder || pinned) &&
-    changePins(c, parentId, [{ id, to: finalIndex }], { bypass: changedOrder });
+  const { after } =
+    targetIndex === fromIndex && !opts?.pinOnReorder && !isPinned(c.nodes, id)
+      ? { after: previous }
+      : arrange(c, parentId, { run: [id], at: targetIndex });
+  const changedOrder = after !== previous;
+  const finalIndex = after.indexOf(id);
+  const changedPin = opts?.pinOnReorder === true && pin(c, id, { bypass: changedOrder });
   const clearCell =
     !preserveCell &&
     (opts?.clearCell || finalIndex !== fromIndex) &&
@@ -121,19 +114,7 @@ export function setChildOrder(
       );
     }
   }
-  // No-op if already in order.
-  let same = true;
-  for (let i = 0; i < orderedIds.length; i++) {
-    if (orderedIds[i] !== current[i]) {
-      same = false;
-      break;
-    }
-  }
-  if (same) return;
-
-  const order = [...orderedIds];
-  writeChildOrder(c, parentId, order);
-  clampPins(c, parentId);
-  emitOrderChanges(c, parentId, current, order);
+  const { before, after } = arrange(c, parentId, { exact: orderedIds });
+  if (after === before) return;
   trace('store', `setChildOrder: ${parentId} → [${orderedIds.join(', ')}]`);
 }

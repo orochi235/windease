@@ -3,7 +3,7 @@ import { wrappedSelectionConfig } from './focus/strategy-visibility.js';
 import { mergeConfigRecord } from './layout/inner-config.js';
 import type { LifecycleState } from './machines/lifecycle.js';
 import type { Node, NodeId } from './node.js';
-import { preservePinsAfterRemoval } from './pinning.js';
+import { arrangeOrder } from './pinning.js';
 import type { Store } from './store/index.js';
 import { askPolicy } from './store/transaction.js';
 import { trace } from './trace.js';
@@ -185,16 +185,18 @@ function projectCollapseNodes(
     const removed = container.childOrder.some(leaves);
     let childOrder = container.childOrder;
     if (removed || childOrder.some((child) => child === replacement?.group.id)) {
-      childOrder = childOrder.flatMap((child) => {
-        if (child === replacement?.group.id) return [replacement.survivor.id];
-        return leaves(child) ? [] : [child];
-      });
-      if (removed && container.allowsPinning) {
-        childOrder = preservePinsAfterRemoval(childOrder, (child) => {
-          const record = child === lifted?.id ? lifted : read(child);
-          const pinned = record?.membership?.placement.pinned;
-          return typeof pinned === 'number' ? pinned : null;
-        });
+      childOrder = childOrder.map((child) =>
+        child === replacement?.group.id ? replacement.survivor.id : child,
+      );
+      if (removed) {
+        childOrder = arrangeOrder(
+          childOrder,
+          { remove: new Set(childOrder.filter(leaves)) },
+          (child) => {
+            const record = child === lifted?.id ? lifted : read(child);
+            return record?.membership?.placement.pinned === true;
+          },
+        );
       }
     }
     let config = container.config;

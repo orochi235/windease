@@ -1,7 +1,7 @@
 # A pin is a flag; its slot is its place in the order
 
-**Status: approved** (Mike, 2026-12-17), for 3.0.0; not built. For Mike, and for whoever builds it. It ends the `[scour]` entry in `TODO.md` about
-pins and child order holding the same fact (about 130 defects, three of them high).
+**Status: built** 2026-12-17, approved by Mike the same day, for 3.0.0. It ended the `[scour]` entry
+in `TODO.md` about pins and child order holding the same fact (about 130 defects, three of them high).
 
 ## The problem
 
@@ -24,8 +24,9 @@ A path that forgets leaves a pin pointing at another child's slot. Fixing one su
   writer of `childOrder` on an existing container: it takes the new membership and the moving ids, reads the held slots
   from the order the operation started with, and writes the result. `clampPins`, `changePins`' index rewrites, and
   `c.pinnedIndexOf` go.
-- An operation that removes several children resolves the held slots once, at the end, against its starting order.
-  Doing it per removal would give a different answer from today's when a pin is squeezed and then has room again.
+- Each write resolves the held slots against the order it replaces. This design first said an operation that removes
+  several children had to resolve them once, at the end. It does not: a removal can only lower the last slot a pin fits
+  in, so one removal at a time lands every pin where a single pass does.
 - The publisher's pin projection and `withheldPins`, and the serializer's second pass, are deleted.
 - A lint rule, as for pointer sessions, refuses a write to `childOrder` outside that function.
 
@@ -45,3 +46,7 @@ weasel, brainhouse, lexitron, rosee, or astv reads a windease pin.
 The existing pin tests pass with only their reads of the raw number changed. A random-operation test runs the same
 operations through the store before and after and compares `childOrder` and `getPinnedIndex` at every step, as the
 transactions work did. Breaking the writer on purpose must fail it.
+
+Done 2026-12-17: 87,500 operations over the whole store API (moves, wraps, splits, rehomes, grafts, hydrates) gave the
+same order, pins, focus, config, and events before and after. One event moved: a wrapper that takes a held slot
+reports its pin after the siblings' reorders, not before. `src/store.derived-pins.test.ts` keeps a smaller version.

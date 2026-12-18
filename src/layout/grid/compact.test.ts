@@ -51,7 +51,7 @@ describe("gridStrategy — compact: 'up'", () => {
     const r = gridStrategy.layout({
       items: [
         { id: 'open', placement: { cell: { col: 0, row: 0 } } },
-        { id: 'pin', placement: { cell: { col: 1, row: 1 }, pinned: 1 } },
+        { id: 'pin', placement: { cell: { col: 1, row: 1 }, pinned: true } },
       ],
       container: { w: 200, h: 100 },
       state: undefined,
@@ -64,7 +64,7 @@ describe("gridStrategy — compact: 'up'", () => {
   it('breaks a compact tie by child order when a later pane is pinned', () => {
     const items = [
       at('first', { row: 0, col: 0 }),
-      { id: 'next', placement: { cell: { row: 0, col: 0 }, pinned: 1 } },
+      { id: 'next', placement: { cell: { row: 0, col: 0 }, pinned: true } },
     ];
     const result = run(items, { ...OPTS, cols: 2, maxRows: 1 });
     expect([...result.placements.keys()]).toEqual(['first']);
@@ -255,8 +255,14 @@ describe('compact grid pin capacity', () => {
   it('admits a pin by child order before settling its row', () => {
     const result = run(
       [
-        { ...at('early', { col: 0, row: 5 }), placement: { cell: { col: 0, row: 5 }, pinned: 0 } },
-        { ...at('late', { col: 1, row: 0 }), placement: { cell: { col: 1, row: 0 }, pinned: 1 } },
+        {
+          ...at('early', { col: 0, row: 5 }),
+          placement: { cell: { col: 0, row: 5 }, pinned: true },
+        },
+        {
+          ...at('late', { col: 1, row: 0 }),
+          placement: { cell: { col: 1, row: 0 }, pinned: true },
+        },
       ],
       { ...OPTS, cols: 2, maxItems: 1 },
     );
@@ -268,8 +274,8 @@ describe('compact grid pin capacity', () => {
       [
         at('a', { col: 0, row: 0 }),
         at('b', { col: 1, row: 0 }),
-        { id: 'deep', placement: { pinned: 2, span: { cols: 3, rows: 2 } } },
-        { id: 'shallow', placement: { pinned: 3, span: { cols: 3, rows: 1 } } },
+        { id: 'deep', placement: { pinned: true, span: { cols: 3, rows: 2 } } },
+        { id: 'shallow', placement: { pinned: true, span: { cols: 3, rows: 1 } } },
       ],
       { compact: 'up', maxItems: 3, rows: 2, tracks: { cols: [10, 10, 10] } },
     );

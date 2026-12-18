@@ -9,7 +9,6 @@ import {
 } from '../errors.js';
 import { stackIncludes, wrappedSelectionConfig } from '../focus/strategy-visibility.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
-import { placeReplacementInSlot } from '../pinning.js';
 import { applyStrictFloor, assertSplitIntoFits } from '../split.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
@@ -20,9 +19,9 @@ import { assertUnlocked, isDescendantOf, requireNode, type StoreCore } from './c
 import { effectiveStackActive } from './fallback.js';
 import { registerVisibleWrapper } from './lifecycle.js';
 import { assertMoveUnlocked } from './move/move-node.js';
-import { emitOrderChanges, writeChildOrder } from './move/order.js';
+import { arrange } from './move/order.js';
 import { reorderInParent } from './move/reorder.js';
-import { clampPins, showArrival } from './move/settle.js';
+import { showArrival } from './move/settle.js';
 import {
   APPLY_DOCK_METADATA,
   FILL_NEW_WRAPPER,
@@ -33,6 +32,7 @@ import {
   STACK_STRATEGY_ID,
   type WrapperMoveOptions,
 } from './options.js';
+import { pin, release } from './pins.js';
 import { getPinnedIndex } from './reads.js';
 import type { Store } from './store.js';
 
@@ -555,14 +555,11 @@ export function restoreWrappedSlot(
 ): void {
   const parent = c.nodes.get(parentId)?.container;
   if (!parent || c.nodes.get(wrapperId)?.membership?.parentId !== parentId) return;
-  const { childOrder, allowsPinning } = parent;
-  const pin = allowsPinning ? inheritedPin : null;
+  const slot = parent.allowsPinning ? inheritedPin : null;
   const predecessors = originalOrder
     .slice(0, at)
     .map((id) => (promoted?.group.id === id ? promoted.survivor.id : id));
-  const order = placeReplacementInSlot(childOrder, wrapperId, predecessors, pin, c.pinnedIndexOf);
-  const changed = order.some((id, index) => id !== childOrder[index]);
-  if (changed) writeChildOrder(c, parentId, order);
-  clampPins(c, parentId, false, { id: wrapperId, pinned: pin !== null });
-  if (changed) emitOrderChanges(c, parentId, childOrder, order);
+  if (slot === null) release(c, wrapperId);
+  arrange(c, parentId, { replacement: wrapperId, predecessors, slot });
+  if (slot !== null) pin(c, wrapperId);
 }

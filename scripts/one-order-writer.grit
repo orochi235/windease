@@ -1,0 +1,10 @@
+language js
+
+`writeNode($args)` as $write where {
+  $filename <: not r".*(?:store/move/order|store/core|\.test)\.tsx?$",
+  $args <: contains or {
+    `childOrder: $order` where { $order <: not `[]` },
+    JsShorthandPropertyObjectMember() as $short where { $short <: r"\s*childOrder\s*" }
+  },
+  register_diagnostic(span=$write, message="Change a container's children with arrange (src/store/move/order.ts), its only writer, so pinned siblings keep their slots.", severity="error")
+}

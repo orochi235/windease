@@ -38,12 +38,12 @@ export interface SerializedNode {
 }
 
 /**
- * A whole store, or one subtree, as JSON. Versions 2 through 4 migrate to 5 on
+ * A whole store, or one subtree, as JSON. Versions 2 through 5 migrate to 6 on
  * read. A missing or unsupported version throws.
  * @group Snapshots
  */
 export interface SerializedStore {
-  version: 5;
+  version: 6;
   nodes: SerializedNode[];
   rootIds: string[];
   focusedId: string | null;

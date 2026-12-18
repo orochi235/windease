@@ -145,10 +145,11 @@ describe('Store — setPinned', () => {
     const child = id('p0');
     s.setPinned(child, 0);
     const slots: (number | null)[] = [];
-    s.events.on('node.pinnedChanged', ({ id: changed, to }) => {
+    s.events.on('node.reordered', ({ id: changed }) => {
       if (changed !== child) return;
-      slots.push(to);
-      if (to === 1) s.unpin(child);
+      slots.push(s.getPinnedIndex(child));
+      s.unpin(child);
+      slots.push(s.getPinnedIndex(child));
     });
 
     s.setPinned(child, 1);
@@ -196,17 +197,18 @@ describe('Store — pinned displacement', () => {
     expect(s.getPinnedIndex(id('p1'))).toBe(1);
   });
 
-  it('announces the new pin once when an explicit reorder moves it', () => {
+  it('reports an explicit reorder of a pinned child as a reorder, not a pin', () => {
     const { s } = strip(4);
     const pane = id('p2');
     s.setPinned(pane);
-    const spy = vi.fn();
-    s.events.on('node.pinnedChanged', spy);
+    const changes = recordEvents(s, 'node.pinnedChanged', 'node.reordered');
     s.reorderInParent(pane, 0);
-    expect(spy).toHaveBeenCalledExactlyOnceWith({ id: pane, from: 2, to: 0 });
-    spy.mockClear();
     s.setPinned(pane, 1);
-    expect(spy).toHaveBeenCalledExactlyOnceWith({ id: pane, from: 0, to: 1 });
+    expect(changes.log.map(({ name }) => name)).toEqual(['node.reordered', 'node.reordered']);
+    expect(changes.of('node.reordered')).toMatchObject([
+      { id: pane, fromIndex: 2, toIndex: 0 },
+      { id: pane, fromIndex: 0, toIndex: 1 },
+    ]);
   });
 
   it('does not disable pinning through a parent arrange lock', () => {

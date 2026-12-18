@@ -389,7 +389,7 @@ describe('Store — moveNodes', () => {
       s.setPinned(moving, 0);
       s.setPinned(sibling, 3);
       const reported: Array<number | null> = [];
-      s.events.on('node.pinnedChanged', ({ id }) => {
+      s.events.on('node.moved', ({ id }) => {
         if (id === moving) reported.push(s.getPinnedIndex(sibling));
       });
 
@@ -417,7 +417,7 @@ describe('Store — moveNodes', () => {
     store.setPinned(pinned, 0);
     const reordered: unknown[] = [];
     store.events.on('node.reordered', (event) => reordered.push(event));
-    store.events.on('node.pinnedChanged', ({ id }) => {
+    store.events.on('node.reordered', ({ id }) => {
       if (id === pinned) store.setLock(id, { resize: true });
     });
     const size = { w: 190, h: 60 };

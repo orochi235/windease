@@ -82,15 +82,16 @@ Two paths for free-form data on a node; lifetimes differ:
 | Where                  | Lifetime                                       | Use for                                                 |
 | ---------------------- | ---------------------------------------------- | ------------------------------------------------------- |
 | `node.meta`            | Intrinsic; survives `moveNode`                 | Window-intrinsic consumer data (title, URL, etc.)       |
-| `node.membership.placement`  | Per-membership, but carried across `moveNode`  | State that exists *because of this placement* — the held pin index, placement-specific UI state |
+| `node.membership.placement`  | Per-membership, but carried across `moveNode`  | State that exists *because of this placement* — whether it is pinned, placement-specific UI state |
 | `node.container.config` | Container-strategy options                    | Strategy options (`cols`, `gap`, etc.)                  |
 | `NodeHints`            | Layout-only soft prefs                         | `minSize`, `maxSize`, `preferredSize`, `aspect`, `turn`, `sizing`, `size`          |
 
 **Reserved keys on `membership.placement`:**
 
-- `pinned: number` — the index this node holds in the parent's `childOrder`.
-  A pinned node keeps that slot against third parties: another node's insert
-  or reorder is routed around it. The pin itself yields only when the pinned
+- `pinned: true` — this node holds its place in the parent's `childOrder`.
+  The place itself is not stored: `store.getPinnedIndex(id)` reads it off the
+  order. A pinned node keeps that slot against third parties: another node's
+  insert or reorder is routed around it. The pin itself yields only when the pinned
   node is the one being reordered. Not writable through `patchPlacement` /
   `setPlacement` — both throw and name `setPinned`/`unpin` instead. See
   `store.setPinned` / `unpin` / `getPinnedIndex` below, and `node.lock` for
@@ -787,13 +788,16 @@ throttle.pending                 | throttle.published
 ```
 
 One bus on the store (`store.events`); DnD events fire from the controller.
+`node.pinnedChanged` reports pinning and unpinning, with the slot taken or
+given up. A pinned child whose slot shifts is a `node.reordered`, like any other.
+
 `node.closeRequested` is a request rather than a report: `requestClose(store, id)`
 emits it and changes nothing, and the listener decides what closing means.
 
 ## Snapshot
 
-`serialize(store)` produces a v5 snapshot. `deserialize(snap)` accepts v2
-through v5, migrating older shapes on read, and returns a fresh `Store`.
+`serialize(store)` produces a v6 snapshot. `deserialize(snap)` accepts v2
+through v6, migrating older shapes on read, and returns a fresh `Store`.
 Transit state is not
 serialized; hydrate always initializes to `'idle'`. Hydrate validates
 bidirectional parent-child links, multi-focus, cycles.

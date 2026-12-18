@@ -8,20 +8,15 @@ import {
 import { observeTransitions } from '../../fsm.js';
 import type { Node, NodeId } from '../../node.js';
 import { paintOrderFor, paintRankOf } from '../../paint-rank.js';
-import { placeRespectingPins } from '../../pinning.js';
+import { arrangeOrder } from '../../pinning.js';
 import { trace } from '../../trace.js';
-import {
-  assertUnlocked,
-  configKey,
-  replaceContainer,
-  requireNode,
-  type StoreCore,
-} from '../core.js';
+import { assertUnlocked, configKey, requireNode, type StoreCore } from '../core.js';
 import { emitReordered } from '../events.js';
+import { arrange } from '../move/order.js';
 import type { MutateOptions } from '../options.js';
 import { raisedIn } from '../participants.js';
 import { applyPlacementPatch } from '../patches.js';
-import { getPinnedIndex } from '../reads.js';
+import { isPinned } from '../reads.js';
 import { markDirty, markGlobalsDirty } from '../transaction.js';
 import { writeFocusedId, writeNode } from '../write.js';
 import { refusesFocus, rememberFocus } from './succession.js';
@@ -133,7 +128,7 @@ function raisedRank(
   departing?: NodeId,
 ): number | null {
   if (c.nodes.get(id)?.lifecycle.state !== 'visible') return null;
-  if (mode === 'desktop' && getPinnedIndex(c.nodes, id) !== null) return null;
+  if (mode === 'desktop' && isPinned(c.nodes, id)) return null;
   const rankOf = (child: NodeId) => paintRankOf(c.nodes.get(child));
   const layer = c.nodes.get(id)?.membership?.placement.layer === 'top';
   const peers = order.filter((child) => {
@@ -152,11 +147,13 @@ function raisedRank(
   return highest + 1;
 }
 
+const toEnd = (order: readonly NodeId[], id: NodeId) => ({ run: [id], at: order.length - 1 });
+
 /** `order` with `id` moved last, routed around other pins; null when a pin
  *  holds `id` or it is already as high as it can go. */
 function raisedOrder(c: StoreCore, order: readonly NodeId[], id: NodeId): NodeId[] | null {
-  if (getPinnedIndex(c.nodes, id) !== null) return null;
-  const next = placeRespectingPins(order, id, order.length - 1, c.pinnedIndexOf);
+  if (isPinned(c.nodes, id)) return null;
+  const next = arrangeOrder(order, toEnd(order, id), (child) => isPinned(c.nodes, child));
   return next.indexOf(id) === order.indexOf(id) ? null : next;
 }
 
@@ -199,7 +196,7 @@ function raiseIn(
   }
   const fromIndex = order.indexOf(id);
   const toIndex = next.indexOf(id);
-  replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: next }), { bypass: true });
+  arrange(c, parentId, toEnd(order, id));
   const preservePositions = () => raisedIn(c, parentId, order, force);
   emitReordered(
     c.store.events,

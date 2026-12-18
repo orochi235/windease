@@ -963,7 +963,7 @@ describe('Store publication invariants', () => {
     store.reorderInParent(nid('b'), 0);
     clock.advance(10);
     expect(store.getChildren(nid('z')).map(({ id }) => id)).toEqual(['b', 'a']);
-    expect(store.getNode(nid('b'))?.membership?.placement.pinned).toBe(0);
+    expect(store.getNode(nid('b'))?.membership?.placement.pinned).toBe(true);
   });
 
   it('publishes an order through a linked pin that still owes lifecycle dwell', () => {
@@ -1176,9 +1176,10 @@ describe('Store publication invariants', () => {
     store.registerNode(panel(child, parent));
 
     clock.advance(10);
-    expect(store.getNode(parent)?.membership?.placement.pinned).toBe(0);
+    expect(store.getNode(parent)?.membership?.placement.pinned).toBe(true);
+    expect(store.getNode(root)?.container?.childOrder.indexOf(parent)).toBe(0);
     clock.advance(40);
-    expect(store.getNode(parent)?.membership?.placement.pinned).toBe(1);
+    expect(store.getNode(root)?.container?.childOrder.indexOf(parent)).toBe(1);
     clock.advance(40);
     expect(store.getChildren(parent).map(({ id }) => id)).toEqual([child]);
     expect(store.getParent(child)?.id).toBe(parent);
@@ -1282,11 +1283,11 @@ describe('Store publication invariants', () => {
     store.setPinned(pinned, 1);
     clock.advance(10);
     expect(store.getNode(root)?.container?.childOrder).toEqual([pinned]);
-    expect(store.getNode(pinned)?.membership?.placement.pinned).toBe(0);
-    expect(store.getNodeTruth(pinned)?.membership?.placement.pinned).toBe(1);
+    expect(store.getNode(pinned)?.membership?.placement.pinned).toBe(true);
+    expect(store.getPinnedIndex(pinned)).toBe(1);
     clock.advance(40);
     expect(store.getNode(root)?.container?.childOrder).toEqual([first, pinned]);
-    expect(store.getNode(pinned)?.membership?.placement.pinned).toBe(1);
+    expect(store.getNode(pinned)?.membership?.placement.pinned).toBe(true);
   });
 
   it('publishes unrelated writes within their own notify window during a dwell', () => {
@@ -1401,7 +1402,7 @@ describe('Store publication invariants', () => {
       if (method === 'move many') store.moveNodes([leaving], target);
       clock.advance(10);
       expect(store.getNode(source)?.container?.childOrder).toEqual([pinned]);
-      expect(store.getNode(pinned)?.membership?.placement.pinned).toBe(0);
+      expect(store.getNode(pinned)?.membership?.placement.pinned).toBe(true);
     },
   );
 
@@ -1608,8 +1609,7 @@ describe('Store throttle.pending event', () => {
       else store.setPinned(b, 0);
       clock.advance(10);
 
-      expect(observed[0]).toEqual({ order: [b, a], pinned: 0 });
-      expect(observed.every(({ order, pinned }) => order?.indexOf(b) === pinned)).toBe(true);
+      expect(observed[0]).toEqual({ order: [b, a], pinned: true });
     },
   );
 

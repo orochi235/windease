@@ -4,6 +4,62 @@ import type { NodeId } from './node.js';
 /** Reports a child's held index, or `null` when it isn't pinned. */
 export type PinnedIndexOf = (id: NodeId) => number | null;
 
+/** The slots the pinned children of `order` hold: each one's place in it. */
+export function heldSlots(
+  order: readonly NodeId[],
+  isPinned: (id: NodeId) => boolean,
+): PinnedIndexOf {
+  const slots = new Map<NodeId, number>();
+  for (const [index, id] of order.entries()) if (isPinned(id)) slots.set(id, index);
+  return (id) => slots.get(id) ?? null;
+}
+
+/** A change to a container's children, as whoever asks for it states it. */
+export type Arrangement =
+  /** These leave. */
+  | { readonly remove: ReadonlySet<NodeId> }
+  /** This one joins at the end. */
+  | { readonly append: NodeId }
+  /** These land together at `at`, whether or not they were children already. `vacating` is about
+   *  to leave: it goes last, where it takes neither an insertion slot nor a held one. */
+  | { readonly run: readonly NodeId[]; readonly at: number; readonly vacating?: NodeId | undefined }
+  /** The whole list, arranged on purpose: pins follow their children. */
+  | { readonly exact: readonly NodeId[] }
+  /** `replacement`, a child already, takes the place of one that has left: its held `slot`, or the
+   *  place after `predecessors`. */
+  | {
+      readonly replacement: NodeId;
+      readonly predecessors: readonly NodeId[];
+      readonly slot: number | null;
+    };
+
+/** `before` once `change` is made, with every other pinned child kept in its slot where it fits. */
+export function arrangeOrder(
+  before: readonly NodeId[],
+  change: Arrangement,
+  isPinned: (id: NodeId) => boolean,
+): NodeId[] {
+  if ('append' in change) return [...before, change.append];
+  if ('exact' in change) return [...change.exact];
+  const slotOf = heldSlots(before, isPinned);
+  if ('remove' in change) {
+    return preservePinsAfterRemoval(
+      before.filter((id) => !change.remove.has(id)),
+      slotOf,
+    );
+  }
+  if ('replacement' in change) {
+    const { replacement, predecessors, slot } = change;
+    return placeReplacementInSlot(before, replacement, predecessors, slot, slotOf);
+  }
+  const { run, at, vacating } = change;
+  const moving = new Set(run);
+  const staying = before.filter((id) => id !== vacating && !moving.has(id));
+  const order = placeRunRespectingPins([...staying, ...run], run, at, slotOf);
+  if (vacating !== undefined && before.includes(vacating)) order.push(vacating);
+  return order;
+}
+
 /**
  * Rebuild `order` with `movingId` placed at (or as near as possible after)
  * `desired`, honoring the held indices of every *other* pinned child. A pinned

@@ -15,8 +15,8 @@ import { assertUnlocked, isDescendantOf, requireNode, type StoreCore } from './c
 import { emitAround } from './events.js';
 import { adoptFocus, observeFocus } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
-import { writeChildOrder } from './move/order.js';
-import { clampPins, coalesceParent, fallback } from './move/settle.js';
+import { arrange } from './move/order.js';
+import { coalesceParent, fallback } from './move/settle.js';
 import { observeTransit } from './move/transit.js';
 import {
   type BindingRehomeOptions,
@@ -90,16 +90,11 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
     if ('pinned' in node.membership.placement) {
       const { pinned, ...rest } = node.membership.placement;
       const placement =
-        parent.container.allowsPinning && (typeof pinned === 'number' || pinned === true)
-          ? { ...rest, pinned: parent.container.childOrder.length }
-          : rest;
+        parent.container.allowsPinning && pinned === true ? { ...rest, pinned } : rest;
       node = { ...node, membership: { ...node.membership, placement } };
     }
     writeNode(c, node.id, node);
-    writeNode(c, parent.id, {
-      ...parent,
-      container: { ...parent.container, childOrder: [...parent.container.childOrder, node.id] },
-    });
+    arrange(c, parent.id, { append: node.id });
   } else {
     writeNode(c, node.id, node);
     writeRoots(c, [...c.rootIds, node.id]);
@@ -364,15 +359,7 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
   if (!node) return;
   const { membership } = node;
   if (membership) {
-    const parent = c.nodes.get(membership.parentId);
-    if (parent?.container) {
-      writeChildOrder(
-        c,
-        parent.id,
-        parent.container.childOrder.filter((cid) => cid !== id),
-      );
-      clampPins(c, parent.id, true);
-    }
+    arrange(c, membership.parentId, { remove: new Set([id]) });
   } else {
     const idx = c.rootIds.indexOf(id);
     if (idx >= 0) writeRoots(c, [...c.rootIds.slice(0, idx), ...c.rootIds.slice(idx + 1)]);

@@ -6,7 +6,7 @@ import type { SerializedNode, SerializedStore } from './types.js';
 import { validateSnapshot } from './validate.js';
 
 /**
- * Hydrate a Store from a v5 snapshot. v2, v3 and v4 snapshots are accepted
+ * Hydrate a Store from a v6 snapshot. v2 through v5 snapshots are accepted
  * and migrated on read — see `normalizeLegacyMembership`, `migrateToV4`, and
  * `migrateToV5`.
  *

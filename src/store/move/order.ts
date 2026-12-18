@@ -1,19 +1,46 @@
 import type { NodeId } from '../../node.js';
+import { type Arrangement, arrangeOrder } from '../../pinning.js';
 import type { StoreCore } from '../core.js';
 import { emitReordered } from '../events.js';
+import { isPinned } from '../reads.js';
 import { markDirty } from '../transaction.js';
 import { writeNode } from '../write.js';
 
-/** Write an order without reporting it: `emitOrderChanges` names each child that moved. */
-export function writeChildOrder(c: StoreCore, parentId: NodeId, childOrder: NodeId[]): void {
+export interface Arranged {
+  readonly before: readonly NodeId[];
+  readonly after: readonly NodeId[];
+}
+
+/**
+ * Change which children a container has, or their order. The only writer of
+ * `childOrder` on a container that exists (`scripts/one-order-writer.grit`):
+ * a pin holds whatever slot it had in the order this replaces, so nothing
+ * else has to keep the two in step.
+ *
+ * Reports each child the change displaced. Where a `run` landed is the
+ * caller's to report, since only it knows whether that was a move.
+ */
+export function arrange(c: StoreCore, parentId: NodeId, change: Arrangement): Arranged {
   const node = c.nodes.get(parentId);
-  if (!node?.container) return;
-  writeNode(c, parentId, { ...node, container: { ...node.container, childOrder } });
+  if (!node?.container) return { before: [], after: [] };
+  const before = node.container.childOrder;
+  const after = arrangeOrder(before, change, (id) => isPinned(c.nodes, id));
+  if (after.length === before.length && after.every((id, index) => id === before[index])) {
+    return { before, after: before };
+  }
+  writeNode(c, parentId, { ...node, container: { ...node.container, childOrder: after } });
   markDirty(c, parentId, { bypass: true });
+  if ('remove' in change) {
+    const left = before.filter((id) => !change.remove.has(id));
+    emitOrderChanges(c, parentId, left, after);
+  } else if ('exact' in change || 'replacement' in change) {
+    emitOrderChanges(c, parentId, before, after);
+  }
+  return { before, after };
 }
 
 /** Report each child whose index differs between two orders. */
-export function emitOrderChanges(
+function emitOrderChanges(
   c: StoreCore,
   parentId: NodeId,
   before: readonly NodeId[],

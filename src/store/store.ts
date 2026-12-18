@@ -138,7 +138,6 @@ export class Store {
       populating: new Map(),
       lifecycleSubscriptions: new Map(),
       successorPolicy: options.successorPolicy,
-      pinnedIndexOf: (id) => this.getPinnedIndex(id),
     };
     this.#c = c;
     keepCore(this, c);

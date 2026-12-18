@@ -2,7 +2,6 @@ import { resolveLiveCollapse } from '../../collapse.js';
 import { CycleError, InvariantViolationError } from '../../errors.js';
 import { effectiveStack } from '../../focus/strategy-visibility.js';
 import type { NodeId } from '../../node.js';
-import { placeRunRespectingPins } from '../../pinning.js';
 import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
 import {
@@ -23,10 +22,11 @@ import {
 } from '../options.js';
 import { departFrom, landOn } from '../participants.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
+import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
 import { assertMoveTarget } from './move-node.js';
-import { writeChildOrder } from './order.js';
-import { clampPins, fallback, settle, showArrival } from './settle.js';
+import { arrange } from './order.js';
+import { fallback, settle, showArrival } from './settle.js';
 import { assertMoveSource, release } from './transit.js';
 
 /** See `Store.moveNodes`. */
@@ -119,40 +119,24 @@ export function moveNodes(
     const crossing = ordered.filter((id) => sourceOf.get(id) !== toParentId);
     const insertAt = clampIndex(at, c.nodes.get(toParentId)?.container?.childOrder.length ?? 0);
     const from = [...sources].filter((p) => p !== toParentId);
-    for (const p of from) {
-      writeChildOrder(
-        c,
-        p,
-        (sourceOrders.get(p) ?? []).filter((cid) => !moving.has(cid)),
-      );
+    // While the slots they report are still the ones they held.
+    if (!c.nodes.get(toParentId)?.container?.allowsPinning) {
+      for (const id of crossing) releasePin(c, id);
     }
+    const replacement = opts?.[REPLACE_GROUP_SLOT];
+    const vacating = replacement?.groupId;
+    // The group still owns its record until unsplit unregisters it.
+    if (vacating !== undefined && c.nodes.get(vacating)?.membership?.parentId === toParentId) {
+      releasePin(c, vacating);
+    }
+    for (const p of from) arrange(c, p, { remove: moving });
     for (const id of crossing) {
       replaceMembership(c, id, (m) => ({ ...m, parentId: toParentId }));
     }
-    const targetOrder = c.nodes.get(toParentId)?.container?.childOrder ?? [];
-    const replacement = opts?.[REPLACE_GROUP_SLOT];
-    const vacating =
-      replacement && targetOrder.includes(replacement.groupId) ? replacement.groupId : undefined;
-    const spliced = targetOrder.filter((cid) => cid !== vacating && !moving.has(cid));
-    const desired = Math.min(insertAt, spliced.length);
-    spliced.splice(desired, 0, ...ordered);
-    const order = placeRunRespectingPins(spliced, ordered, desired, c.pinnedIndexOf);
-    // The group still owns its record until unsplit unregisters it. Keep it
-    // after the logical order so it consumes neither an insertion slot nor a pin.
-    if (vacating !== undefined) order.push(vacating);
-    writeChildOrder(c, toParentId, order);
-
+    const { after: landed } = arrange(c, toParentId, { run: ordered, at: insertAt, vacating });
     linkChanges(c, [...ordered, ...sources, toParentId]);
-    clampPins(
-      c,
-      toParentId,
-      false,
-      vacating !== undefined ? { id: vacating, pinned: false } : undefined,
-    );
-    for (const p of from) clampPins(c, p, true);
     for (const id of crossing) c.nodes.get(id)?.membership?.transit.send('beginClaim');
 
-    const landed = c.nodes.get(toParentId)?.container?.childOrder ?? [];
     const placementDependents: NodeId[] = [];
     for (const id of ordered) {
       const from = sourceOf.get(id) as NodeId;
@@ -246,7 +230,6 @@ export function moveNodes(
     }
     settle(c, {
       removedFrom: from,
-      addedTo: [toParentId],
       moved: crossing,
       keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
     });

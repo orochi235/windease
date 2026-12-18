@@ -468,7 +468,7 @@ describe('resize reach follows current grid geometry', () => {
 
   it('skips exact geometry probes when a pinned grid fills every cell', () => {
     const its = items(200);
-    its[0] = { ...its[0]!, placement: { pinned: 0 } };
+    its[0] = { ...its[0]!, placement: { pinned: true } };
     const probe = vi.spyOn(geometry, 'gridGeometry');
     try {
       const result = run(its, { resizable: true, cols: 10, maxRows: 20 });

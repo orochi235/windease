@@ -5,7 +5,7 @@ import { assertUnlocked, requireNode, type StoreCore } from './core.js';
 import type { StoreEvents } from './events.js';
 import { reorderInParent } from './move/reorder.js';
 import type { MutateOptions } from './options.js';
-import { getPinnedIndex } from './reads.js';
+import { getPinnedIndex, isPinned } from './reads.js';
 import { linkChanges, markDirty } from './transaction.js';
 import { writeNode } from './write.js';
 
@@ -43,39 +43,36 @@ export function setPinned(c: StoreCore, id: NodeId, at?: number, opts?: PinOptio
     reorderInParent(c, id, target, { force: true, pinOnReorder: true }, opts?.preserveCell);
     return;
   }
-  if (!changePin(c, id, current)) return;
+  if (!pin(c, id)) return;
   trace('store', `setPinned: ${id} @ ${current}`);
 }
 
 export function unpin(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
   const parentId = requireNode(c, id).membership?.parentId;
   if (parentId !== undefined) assertUnlocked(c, parentId, 'arrange', 'unpin', opts);
-  changePin(c, id, null);
+  release(c, id);
 }
 
-function changePin(c: StoreCore, id: NodeId, to: number | null): boolean {
+/** Hold a child where it is. Returns whether it was free before. */
+export function pin(c: StoreCore, id: NodeId, opts?: { bypass: boolean }): boolean {
   const parentId = c.nodes.get(id)?.membership?.parentId;
-  return parentId !== undefined && changePins(c, parentId, [{ id, to }]);
+  if (parentId === undefined || isPinned(c.nodes, id)) return false;
+  writePin(c, id, true);
+  markDirty(c, id, opts);
+  linkChanges(c, [parentId, id]);
+  c.store.events.emit('node.pinnedChanged', { id, from: null, to: getPinnedIndex(c.nodes, id) });
+  return true;
 }
 
-/** Write every pin, then report each. Returns whether any changed. */
-export function changePins(
-  c: StoreCore,
-  parentId: NodeId,
-  writes: readonly { id: NodeId; to: number | null }[],
-  opts?: { bypass: boolean },
-): boolean {
-  const changes = writes.flatMap(({ id, to }) => {
-    if (c.nodes.get(id)?.membership?.parentId !== parentId) return [];
-    const from = getPinnedIndex(c.nodes, id);
-    if (from === to) return [];
-    writePin(c, id, to);
-    markDirty(c, id, opts);
-    return [{ id, from, to }];
-  });
-  if (changes.length === 0) return false;
-  linkChanges(c, [parentId, ...changes.map(({ id }) => id)]);
-  for (const change of changes) c.store.events.emit('node.pinnedChanged', change);
+/** Let a child go from its slot, reporting the slot it held. Call it before an order change that moves it. */
+export function release(c: StoreCore, id: NodeId): boolean {
+  const parentId = c.nodes.get(id)?.membership?.parentId;
+  if (parentId === undefined || !isPinned(c.nodes, id)) return false;
+  const from = getPinnedIndex(c.nodes, id);
+  writePin(c, id, false);
+  markDirty(c, id);
+  linkChanges(c, [parentId, id]);
+  c.store.events.emit('node.pinnedChanged', { id, from, to: null });
   return true;
 }
 
@@ -89,17 +86,17 @@ export function clearChildPins(
   for (const id of childOrder) {
     const from = getPinnedIndex(c.nodes, id);
     if (from === null) continue;
-    writePin(c, id, null);
+    writePin(c, id, false);
     cleared.push({ id, from, to: null });
   }
   return cleared;
 }
 
-function writePin(c: StoreCore, id: NodeId, at: number | null): void {
+function writePin(c: StoreCore, id: NodeId, pinned: boolean): void {
   const node = c.nodes.get(id);
   if (!node?.membership) return;
   const placement = { ...node.membership.placement };
-  if (at === null) delete placement.pinned;
-  else placement.pinned = at;
+  if (pinned) placement.pinned = true;
+  else delete placement.pinned;
   writeNode(c, id, { ...node, membership: { ...node.membership, placement } });
 }

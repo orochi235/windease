@@ -71,7 +71,13 @@ export function getContainerView(nodes: NodeLookup, id: NodeId): ContainerView |
   };
 }
 
+export function isPinned(nodes: NodeLookup, id: NodeId): boolean {
+  return nodes.get(id)?.membership?.placement.pinned === true;
+}
+
+/** The slot a pinned child holds, which is its place in its parent's order. */
 export function getPinnedIndex(nodes: NodeLookup, id: NodeId): number | null {
-  const raw = nodes.get(id)?.membership?.placement?.pinned;
-  return typeof raw === 'number' ? raw : null;
+  if (!isPinned(nodes, id)) return null;
+  const at = getParent(nodes, id)?.container?.childOrder.indexOf(id) ?? -1;
+  return at < 0 ? null : at;
 }

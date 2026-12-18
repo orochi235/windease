@@ -18,7 +18,7 @@ describe('grid cell capacity', () => {
   });
 
   it('keeps a slot for a pinned flow item during explicit reservations', () => {
-    const items = [{ id: 'pin', placement: { pinned: 0 } }, cell('cell')];
+    const items = [{ id: 'pin', placement: { pinned: true } }, cell('cell')];
     const out = gridStrategy.layout({
       items,
       container,
@@ -31,7 +31,7 @@ describe('grid cell capacity', () => {
   it.each([undefined, 'up'])(
     'admits the earlier flowing pin before a later occupied cell at the count cap (%s)',
     (compact) => {
-      const earlier = { id: 'flow', placement: { pinned: 0 } };
+      const earlier = { id: 'flow', placement: { pinned: true } };
       for (const pin of [undefined, 1]) {
         const out = gridStrategy.layout({
           items: [earlier, cell('celled', pin)],
@@ -50,7 +50,7 @@ describe('grid cell capacity', () => {
       items: [
         { id: 'a', placement: { cell: { col: 0, row: 0 } } },
         { id: 'b', placement: { cell: { col: 1, row: 1 } } },
-        { id: 'blocked', placement: { pinned: 2, span: { cols: 2, rows: 2 } } },
+        { id: 'blocked', placement: { pinned: true, span: { cols: 2, rows: 2 } } },
       ],
       container: { w: 200, h: 100 },
       state: undefined,

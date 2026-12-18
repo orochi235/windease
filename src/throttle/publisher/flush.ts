@@ -11,33 +11,12 @@ import {
 import { linkedEntries, pendingParentsOf, publishGlobals, withheldOrders } from './globals.js';
 import type { DirtyEntry, PublisherState, ScheduledFlush } from './state.js';
 
-/** Original pin when a published order temporarily compresses its slot. */
-const withheldPins = new WeakMap<Node, number>();
-
 function projectPublishedOrder(published: Map<NodeId, Node>, id: NodeId): void {
   const node = published.get(id);
   if (!node?.container) return;
   const current = node.container.childOrder;
   const order = withheldOrders.get(node) ?? current;
   const present = order.filter((childId) => published.get(childId)?.membership?.parentId === id);
-  for (const [index, childId] of present.entries()) {
-    const child = published.get(childId);
-    const membership = child?.membership;
-    if (child && membership) {
-      const { pinned } = membership.placement;
-      if (typeof pinned === 'number' && pinned !== index) {
-        const pinnedChild = {
-          ...child,
-          membership: { ...membership, placement: { ...membership.placement, pinned: index } },
-        };
-        const pendingOrder = withheldOrders.get(child);
-        if (pendingOrder) withheldOrders.set(pinnedChild, pendingOrder);
-        const intendedPin = withheldPins.get(child) ?? pinned;
-        if (intendedPin !== index) withheldPins.set(pinnedChild, intendedPin);
-        published.set(childId, pinnedChild);
-      }
-    }
-  }
   if (
     present.length === current.length &&
     present.every((childId, at) => childId === current[at])
@@ -46,8 +25,6 @@ function projectPublishedOrder(published: Map<NodeId, Node>, id: NodeId): void {
   }
   const record = { ...node, container: { ...node.container, childOrder: present } };
   if (present.length < order.length) withheldOrders.set(record, order);
-  const intendedPin = withheldPins.get(node);
-  if (intendedPin !== undefined) withheldPins.set(record, intendedPin);
   published.set(id, record);
 }
 
@@ -61,10 +38,7 @@ export function syncPublishedRecord(
   const prior = published.get(id);
   const priorParent = prior?.membership?.parentId;
   const parent = node?.membership?.parentId;
-  const oldPin = prior && (withheldPins.get(prior) ?? prior.membership?.placement.pinned);
-  const pin = node?.membership?.placement.pinned;
-  const membershipChanged = priorParent !== parent || oldPin !== pin;
-  if (membershipChanged) {
+  if (priorParent !== parent) {
     if (priorParent !== undefined) affectedOrders.add(priorParent);
     if (parent !== undefined) affectedOrders.add(parent);
   }
@@ -73,16 +47,6 @@ export function syncPublishedRecord(
     return;
   }
   const next = publishedRecord(node);
-  if (prior && !membershipChanged && next.membership && prior.membership) {
-    const previousPin = withheldPins.get(prior);
-    if (previousPin !== undefined) {
-      next.membership = {
-        ...next.membership,
-        placement: { ...next.membership.placement, pinned: prior.membership.placement.pinned },
-      };
-      withheldPins.set(next, previousPin);
-    }
-  }
   if (next.container) {
     const pendingOrder = prior && withheldOrders.get(prior);
     const previousOrder = pendingOrder ?? prior?.container?.childOrder;

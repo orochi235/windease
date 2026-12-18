@@ -14,7 +14,7 @@ const mkItem = (id: string, opts?: { preferredW?: number; preferredH?: number })
     : {}),
 });
 
-const pinned = (id: string, at: number): LayoutItem => ({ id, placement: { pinned: at } });
+const pinned = (id: string): LayoutItem => ({ id, placement: { pinned: true } });
 
 describe('stripStrategy', () => {
   it('lays out horizontally by default', () => {
@@ -318,7 +318,7 @@ describe('stripStrategy capacity', () => {
 
   it('lets pinned items win the capacity race', () => {
     const list = items(4);
-    list[3]!.placement = { pinned: 0 };
+    list[3]!.placement = { pinned: true };
     const res = stripStrategy.layout({
       items: list,
       container: { w: 1000, h: 100 },
@@ -608,7 +608,7 @@ describe('stripStrategy — axis y maxItems (from stack)', () => {
 
   it('overflows an unpinned child ahead of a pinned one that sorts later in childOrder', () => {
     const result = stripStrategy.layout({
-      items: [mkItem('a'), mkItem('b'), mkItem('c'), pinned('d', 3)],
+      items: [mkItem('a'), mkItem('b'), mkItem('c'), pinned('d')],
       container: { w: 100, h: 200 },
       state: undefined as void,
       options: { axis: 'y', fill: true, maxItems: 3 },
@@ -619,7 +619,7 @@ describe('stripStrategy — axis y maxItems (from stack)', () => {
 
   it('leaves ordering untouched when everything fits', () => {
     const result = stripStrategy.layout({
-      items: [mkItem('a'), pinned('b', 1)],
+      items: [mkItem('a'), pinned('b')],
       container: { w: 100, h: 200 },
       state: undefined as void,
       options: { axis: 'y', fill: true },
@@ -630,7 +630,7 @@ describe('stripStrategy — axis y maxItems (from stack)', () => {
 
   it('excess pinned children still overflow once capacity is full of pins', () => {
     const result = stripStrategy.layout({
-      items: [pinned('a', 0), pinned('b', 1), pinned('c', 2)],
+      items: [pinned('a'), pinned('b'), pinned('c')],
       container: { w: 100, h: 200 },
       state: undefined as void,
       options: { axis: 'y', fill: true, maxItems: 2 },

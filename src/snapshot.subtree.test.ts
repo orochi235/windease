@@ -48,7 +48,7 @@ describe('serialize with { root }', () => {
     const snap = serialize(buildTree(), { root: asNodeId('a') });
     expect(snap.nodes.map((n) => n.id).sort()).toEqual(['a', 'a1', 'a2']);
     expect(snap.rootIds).toEqual(['a']);
-    expect(snap.version).toBe(5);
+    expect(snap.version).toBe(6);
   });
 
   it('drops the root membership and records its placement separately', () => {
@@ -472,7 +472,7 @@ describe('graft at an index', () => {
     const s = buildTree();
     s.setPinned(asNodeId('a'), 0);
     const snap = serialize(s, { root: asNodeId('a') });
-    expect(snap.rootPlacement?.pinned).toBe(0);
+    expect(snap.rootPlacement?.pinned).toBe(true);
     s.unregisterNode(asNodeId('a'));
     s.registerNode(createNode({ id: asNodeId('c'), kind: 'panel', parentId: asNodeId('z') }));
 

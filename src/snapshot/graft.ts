@@ -45,7 +45,7 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
   const rootId = asNodeId(parsed.rootIds[0] as string);
 
   const { pinned, ...placement } = parsed.rootPlacement ?? {};
-  const restoresPin = typeof pinned === 'number' || pinned === true;
+  const restoresPin = pinned === true;
   const mayArrange = () => opts?.force === true || !store.isLocked(parentId, 'arrange');
   const parent = store.getNodeTruth(parentId);
   if (!parent) throw new NodeNotFoundError(parentId);
@@ -85,8 +85,8 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
 
   // Within the snapshot the root has no membership. Give it one pointing at
   // the graft target, so the same walk hydrate uses works unchanged.
-  // The pin indexes the parent the subtree came from, so it is re-taken at the
-  // landing slot, as a move does; registering with it would hold a stale slot.
+  // The pin is re-taken once the root has landed: held while it was still last,
+  // it would refuse the slot `at` asks for.
   const rootEntry = byId.get(rootId) as SerializedNode;
   rootEntry.membership = { parentId, placement };
 

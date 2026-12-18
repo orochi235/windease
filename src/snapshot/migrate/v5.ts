@@ -1,5 +1,5 @@
 import { asNodeId, type NodeHints } from '../../node.js';
-import { placeRunRespectingPins } from '../../pinning.js';
+import { heldSlots, placeRunRespectingPins } from '../../pinning.js';
 import { isRecord } from '../../same-config.js';
 import { trace } from '../../trace.js';
 import type { SerializedNode } from '../types.js';
@@ -237,27 +237,21 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
     // Returns the id to place in `parentId`'s childOrder for `node`: the
     // node's own id (reparented) for a leaf, or a freshly minted group id
     // for a nested split, whose own children are built recursively.
-    const convert = (
-      node: LegacySplitTree,
-      path: number[],
-      parentId: string,
-      slot: number,
-    ): string => {
+    const convert = (node: LegacySplitTree, path: number[], parentId: string): string => {
       if (node.kind === 'leaf') {
         const leaf = byId.get(node.id);
         if (leaf?.membership) {
           const { pinned, ...placement } = leaf.membership.placement;
           const allowsPinning = container.allowsPinning;
-          if (allowsPinning && (typeof pinned === 'number' || pinned === true))
-            placement.pinned = slot;
+          if (allowsPinning && pinned === true) placement.pinned = true;
           leaf.membership = { parentId, placement };
         }
         return node.id;
       }
       const groupId = mintId(path);
       const childOrder = [
-        convert(node.a, [...path, 0], groupId, 0),
-        convert(node.b, [...path, 1], groupId, 1),
+        convert(node.a, [...path, 0], groupId),
+        convert(node.b, [...path, 1], groupId),
       ];
       preserveFirstExplicitSize(node, byId);
       const [a, b] = childOrder.map((id) => byId.get(id));
@@ -287,24 +281,16 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
     };
 
     preserveFirstExplicitSize(state, byId);
-    const order = [convert(state.a, [0], sn.id, 0), convert(state.b, [1], sn.id, 1), ...omitted];
+    const order = [convert(state.a, [0], sn.id), convert(state.b, [1], sn.id), ...omitted];
     if (!container.allowsPinning || omitted.length === 0) {
       container.childOrder = order;
       continue;
     }
     const outsideTree = new Set(omitted);
-    const held = new Map<string, number>();
-    for (const [slot, id] of originalChildOrder.entries()) {
-      if (!outsideTree.has(id)) continue;
-      const pin = byId.get(id)?.membership?.placement.pinned;
-      if (pin === true) held.set(id, slot);
-      else if (typeof pin === 'number' && Number.isInteger(pin)) held.set(id, pin);
-    }
-    container.childOrder = placeRunRespectingPins(
-      order.map(asNodeId),
-      [],
-      0,
-      (id) => held.get(id) ?? null,
+    const slotOf = heldSlots(
+      originalChildOrder.map(asNodeId),
+      (id) => outsideTree.has(id) && byId.get(id)?.membership?.placement.pinned === true,
     );
+    container.childOrder = placeRunRespectingPins(order.map(asNodeId), [], 0, slotOf);
   }
 }

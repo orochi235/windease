@@ -65,8 +65,6 @@ export interface StoreCore {
   /** The lifecycle listeners attached to the store's registered nodes. */
   readonly lifecycleSubscriptions: ReadonlyMap<NodeId, Subscription>;
   readonly successorPolicy: SuccessorPolicy | undefined;
-  /** `getPinnedIndex` bound once, for the pin-routing helpers in `pinning.ts`. */
-  readonly pinnedIndexOf: (id: NodeId) => number | null;
 }
 
 const cores = new WeakMap<Store, StoreCore>();
@@ -97,15 +95,19 @@ export function replaceNode(c: StoreCore, id: NodeId, fn?: (n: Node) => Node): v
   markDirty(c, id);
 }
 
+type ContainerSettings = Omit<ContainerCap, 'childOrder'>;
+
+/** Replace a container's settings. Its children change only through `arrange`. */
 export function replaceContainer(
   c: StoreCore,
   id: NodeId,
-  fn: (cap: ContainerCap) => ContainerCap,
+  fn: (cap: ContainerSettings) => ContainerSettings,
   opts?: { bypass?: boolean },
 ): void {
   const prev = c.nodes.get(id);
   if (!prev?.container) return;
-  writeNode(c, id, { ...prev, container: fn(prev.container) });
+  const { childOrder } = prev.container;
+  writeNode(c, id, { ...prev, container: { ...fn(prev.container), childOrder } });
   markDirty(c, id, opts);
 }
 

@@ -2864,6 +2864,24 @@ all, and listeners run only after it commits.
 Calling `undo` or `redo` from a store listener needs `HistoryController`'s
 `equals` option, because the restore's events arrive after it returns.
 
+### 3.0.0 — a pin is a flag
+
+`placement.pinned` is `true` or absent. It used to be the index the child held,
+a second copy of its place in `childOrder` that every order change had to
+rewrite. `setPinned`, `unpin`, and `getPinnedIndex` work as before.
+
+```diff
+- const slot = store.getPlacement(id).pinned;
++ const slot = store.getPinnedIndex(id);
+- if (typeof item.placement?.pinned === 'number') …
++ if (item.placement?.pinned) …
+```
+
+- A layout strategy reads a pinned item's slot from its position in `items`.
+- `node.pinnedChanged` fires when a child is pinned or unpinned. When a pinned
+  child's slot shifts, listen for `node.reordered`.
+- `serialize` writes version 6. Version 5 and older load as before.
+
 ### 3.0.0 — one pointer session
 
 `watchRelease` and `cancelOnEscape` are gone. A seam that bound them by hand
@@ -3284,7 +3302,7 @@ not today's `stackStrategy`.
   `transaction.end`. Bracket history pushes on that pair to get one undo step
   per composite operation — the `node.*` events are per-mutation and would give
   you one entry per node touched.
-- **Snapshots are v5.** A v4 snapshot using `splitStrategy` migrates on read:
+- **Snapshots are v5** (v6 [since 3.0](#300--a-pin-is-a-flag)). A v4 snapshot using `splitStrategy` migrates on read:
   its `SplitNode` tree becomes real nested strip groups. Pane *ratios* do not
   survive — strip derives extents from `placement.size` and hints, and a ratio
   has no equivalent — so a migrated layout comes back evenly divided.

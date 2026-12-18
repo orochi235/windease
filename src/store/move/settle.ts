@@ -2,15 +2,11 @@ import { resolveLiveCollapse } from '../../collapse.js';
 import { LockedError } from '../../errors.js';
 import { effectiveStack } from '../../focus/strategy-visibility.js';
 import type { NodeId } from '../../node.js';
-import { preservePinsAfterRemoval } from '../../pinning.js';
 import { trace } from '../../trace.js';
 import { selectArrival, selectStackFallback } from '../container.js';
 import { configKey, isDescendantOf, type StoreCore } from '../core.js';
 import { effectiveStackActive, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus } from '../focus/succession.js';
-import { changePins } from '../pins.js';
-import { getPinnedIndex } from '../reads.js';
-import { emitOrderChanges, writeChildOrder } from './order.js';
 
 /**
  * Repair what a structural change disturbed, once, after the last node has
@@ -25,25 +21,12 @@ export function settle(
   c: StoreCore,
   scope: {
     removedFrom: readonly NodeId[];
-    addedTo: readonly NodeId[];
     moved: readonly NodeId[];
     keepSource?: ReadonlySet<NodeId> | undefined;
   },
 ): void {
   const sources = [...new Set(scope.removedFrom)];
-  // A dissolved parent hands its survivor up, so the grandparent's pins move too.
-  const clampable = new Set([...sources, ...scope.addedTo]);
-  for (const p of sources) {
-    const up = c.nodes.get(p)?.membership?.parentId;
-    if (up !== undefined) clampable.add(up);
-  }
-
   for (const p of sources) clearDepartedFocus(c, p);
-  // A group that dissolves must inherit a slot valid after the batch removals.
-  for (const p of sources) {
-    const up = c.nodes.get(p)?.membership?.parentId;
-    if (up !== undefined && sources.includes(up)) clampPins(c, up, true);
-  }
   // Pruning can empty another ancestor. Visit descendants first and wait
   // for every affected branch before giving an ancestor its turn.
   const needsCoalescing = new Set(sources);
@@ -56,7 +39,6 @@ export function settle(
       coalesceParent(c, p, (parent) => needsCoalescing.add(parent));
     }
   }
-  for (const p of clampable) if (c.nodes.has(p)) clampPins(c, p, sources.includes(p));
 
   const focused = c.focusedId;
   if (
@@ -145,35 +127,6 @@ function prune(
     if (afterPrune) afterPrune(parentId);
     else coalesceParent(c, parentId);
   }, 'autoPrune');
-}
-
-/** After a removal, keep held slots as long as they fit in pin order. If a
- *  caller deliberately arranged the whole list, pins follow their children. */
-export function clampPins(
-  c: StoreCore,
-  parentId: NodeId,
-  preserveSlots = false,
-  replacement?: { id: NodeId; pinned: boolean },
-): void {
-  const container = c.nodes.get(parentId)?.container;
-  if (!container) return;
-  const { allowsPinning, childOrder } = container;
-  const order =
-    allowsPinning && preserveSlots
-      ? preservePinsAfterRemoval(childOrder, (id) => getPinnedIndex(c.nodes, id))
-      : childOrder;
-  const reordered = order.some((id, index) => id !== childOrder[index]);
-  if (reordered) writeChildOrder(c, parentId, order);
-  changePins(
-    c,
-    parentId,
-    order.map((id, index) => {
-      const pinned =
-        replacement?.id === id ? replacement.pinned : getPinnedIndex(c.nodes, id) !== null;
-      return { id, to: allowsPinning && pinned ? index : null };
-    }),
-  );
-  if (reordered) emitOrderChanges(c, parentId, childOrder, order);
 }
 
 /**

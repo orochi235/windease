@@ -16,7 +16,7 @@ function checkReadonlyPlacement(store: Store, id: NodeId): void {
   const membership = store.getNodeTruth(id)?.membership;
   if (membership) {
     // @ts-expect-error Pin changes go through Store.setPinned.
-    membership.placement.pinned = 0;
+    membership.placement.pinned = true;
   }
 }
 void checkReadonlyPlacement;

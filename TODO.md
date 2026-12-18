@@ -129,15 +129,6 @@ category, so filter on cause and claim, not category.
   reader (`TruthView` or `PublishedView`), never the store; commands take only
   `TruthView`; dependent records publish as one group. Only 32 of these overlap
   "whether a pane is showing" above.
-- **[scour] [HIGH] A pin and the child order hold the same fact.** About 130
-  (~3%), 3 high (d-964de668f7 `store.ts`, d-76680f044d `store/move/reorder.ts`,
-  d-3ad5340648 `snapshot/serialize.ts`). `membership.placement.pinned` is an
-  index that must agree with `childOrder`, so every order change, the
-  serializer, the publisher, and reconcile settle pins themselves; 46 non-test
-  files read `pinned`. Change: hold pinned slots on the container and derive the
-  order from them, or make one order writer the only path that settles pins.
-  Approved 2026-12-17 for 3.0.0, not built: [derived pins](docs/superpowers/specs/2026-12-17-derived-pins-design.md)
-  makes the pin a flag and reads its slot off `childOrder`.
 - **[scour] [MED] Strategy wrappers rebuild the inner strategy's results by
   hand.** About 80 (~1.8%), 2 high (d-d43e876781 `warp.ts` erases turn and
   collapse, d-e3e5935f2e `desktop/mirror.ts`, d-febacab317). `forwardInner`
@@ -168,6 +159,10 @@ Done, count to re-read once the areas have delved it:
   90 defects. Filter: pagehide, blur, pointer capture, pointerup, Escape,
   teardown, in `AffordanceHandle`, `RevealHandle`, `pointerDrag`, and
   `DragController`.
+- **Derived pins** (2026-12-17): a pin is a flag, its slot is its place in
+  `childOrder`, and `arrange` in `src/store/move/order.ts` is the order's only
+  writer ([design](docs/superpowers/specs/2026-12-17-derived-pins-design.md)).
+  Was about 130. Filter: pin, pinned, slot, `childOrder`, clamp.
 
 Also seen: 107 observer and listener causes filed outside `reentrancy`, so the
 transactions measure above undercounts by category.

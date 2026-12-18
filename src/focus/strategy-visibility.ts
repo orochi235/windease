@@ -398,14 +398,11 @@ export function shownChildren(
         ? parent
         : { ...parent, container: { ...container, childOrder: [...projected] } };
     const projectedNodes = new Map<NodeId, Node>();
-    for (const [index, id] of projected.entries()) {
+    for (const id of projected) {
       const child = replacement?.survivor.id === id ? replacement.survivor : read(id);
       if (!child) continue;
       const original = child.membership?.placement;
-      let placement = projection.placements?.get(id) ?? original;
-      if (remove && container.allowsPinning && typeof placement?.pinned === 'number') {
-        placement = { ...placement, pinned: index };
-      }
+      const placement = projection.placements?.get(id) ?? original;
       projectedNodes.set(
         id,
         placement && placement !== original && child.membership

@@ -42,22 +42,6 @@ function migrateLockFields(sn: SerializedNode): void {
   if (changed) sn.lock = lock;
 }
 
-/** Back-compat: resolve boolean `placement.pinned: true` to the child's
- *  actual position in `childOrder`, without moving it there. */
-function migratePinnedIndices(nodes: SerializedNode[]): void {
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  for (const sn of nodes) {
-    if (!sn.container) continue;
-    for (const childId of sn.container.childOrder) {
-      const placement = byId.get(childId)?.membership?.placement;
-      if (placement?.pinned === true) {
-        placement.pinned = sn.container.childOrder.indexOf(childId);
-      }
-    }
-  }
-}
-
 export function migrateToV4(nodes: SerializedNode[]): void {
   for (const sn of nodes) migrateLockFields(sn);
-  migratePinnedIndices(nodes);
 }

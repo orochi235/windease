@@ -85,7 +85,7 @@ describe('serialize / deserialize — v4 round-trip', () => {
     for (const snapshot of [serialize(store), serialize(store, { root })]) {
       expect(snapshot.nodes[0]?.container?.childOrder).toEqual(['p2']);
       expect(snapshot.nodes.find((node) => node.id === pinned)?.membership?.placement.pinned).toBe(
-        0,
+        true,
       );
       expect(deserialize(snapshot).getPinnedIndex(pinned)).toBe(0);
     }
@@ -139,7 +139,7 @@ describe('serialize / deserialize — v4 round-trip', () => {
       });
       target.registerNode(createNode({ id: original }));
       const snap: SerializedStore = {
-        version: 5,
+        version: 6,
         rootIds: [parent, 'other'],
         focusedId: null,
         nodes: [
@@ -344,7 +344,7 @@ describe('serialize / deserialize — v4 round-trip', () => {
     const child = 'child';
     const target = buildSampleStore();
     const snapshot: SerializedStore = {
-      version: 5,
+      version: 6,
       focusedId: null,
       rootIds: ['listed'],
       nodes: [
@@ -400,13 +400,13 @@ describe('serialize / deserialize — v4 round-trip', () => {
   it('preserves tree structure and capabilities', () => {
     const original = buildSampleStore();
     const snap = serialize(original);
-    expect(snap.version).toBe(5);
+    expect(snap.version).toBe(6);
     expect(snap.rootIds).toEqual(['z']);
     const restored = deserialize(snap);
     expect(restored.getContainerView(asNodeId('z'))?.childOrder).toEqual(['p1', 'p2']);
     expect(restored.getContainerView(asNodeId('p2'))?.childOrder).toEqual(['leaf']);
     expect(restored.getNode(asNodeId('p1'))?.meta).toEqual({ title: 'one' });
-    expect(restored.getNode(asNodeId('p1'))?.membership?.placement).toEqual({ pinned: 0 });
+    expect(restored.getNode(asNodeId('p1'))?.membership?.placement).toEqual({ pinned: true });
   });
 
   it('round-trips focus', () => {
@@ -452,7 +452,7 @@ describe('serialize / deserialize — v4 round-trip', () => {
     const target = buildSampleStore();
     const before = serialize(target);
     const snapshot: SerializedStore = {
-      version: 5,
+      version: 6,
       rootIds: ['', 'editor'],
       focusedId: active,
       nodes: [
@@ -517,7 +517,7 @@ describe('deserialize — version validation', () => {
 describe('deserialize — broken snapshot', () => {
   it('throws on orphan child', () => {
     const broken: SerializedStore = {
-      version: 5,
+      version: 6,
       nodes: [
         {
           id: 'p',
@@ -555,7 +555,8 @@ describe('deserialize — a link to a node the snapshot lacks', () => {
     const root = asNodeId('z');
     const pinned = asNodeId('b');
     target.setPinned(pinned, 1);
-    const snap = serialize(target);
+    const snap = { ...serialize(target), version: 5 };
+    snap.nodes.find(({ id }) => id === pinned)!.membership!.placement.pinned = 1;
     snap.nodes = snap.nodes.filter(({ id }) => id !== 'a');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
@@ -678,17 +679,17 @@ describe('deserialize — back-compat for legacy v2 slot key', () => {
     focusedId: null,
   };
 
-  it('hydrates a v2 slot into membership, migrating boolean pinned to its held index', () => {
+  it('hydrates a v2 slot into membership, keeping its pin', () => {
     const restored = deserialize(structuredClone(v2Snapshot));
     const p = restored.getNode(asNodeId('p'));
     expect(p?.membership?.parentId).toBe('z');
-    expect(p?.membership?.placement).toEqual({ pinned: 0, size: { h: 120 } });
+    expect(p?.membership?.placement).toEqual({ pinned: true, size: { h: 120 } });
     expect(restored.getContainerView(asNodeId('z'))?.childOrder).toEqual(['p']);
   });
 
-  it('re-serializes a hydrated v2 snapshot as v4 with membership', () => {
+  it('re-serializes a hydrated v2 snapshot as v6 with membership', () => {
     const reserialized = serialize(deserialize(structuredClone(v2Snapshot)));
-    expect(reserialized.version).toBe(5);
+    expect(reserialized.version).toBe(6);
     const p = reserialized.nodes.find((n) => n.id === 'p');
     expect(p?.membership?.parentId).toBe('z');
     expect(p).not.toHaveProperty('slot');
@@ -984,7 +985,7 @@ describe('snapshot v4 — pinned round-trip', () => {
     );
     store.setPinned(asNodeId('p1'), 0);
     const snap = serialize(store);
-    expect(snap.version).toBe(5);
+    expect(snap.version).toBe(6);
     const restored = deserialize(snap);
     expect(restored.getPinnedIndex(asNodeId('p1'))).toBe(0);
   });
@@ -1093,7 +1094,7 @@ describe('deserialize — v3 migration to v4', () => {
     expect(restored.getPlacement(asNodeId('p'))).not.toHaveProperty('locked');
   });
 
-  it('migrates boolean placement.pinned to the held index without promoting the node', () => {
+  it('keeps a boolean placement.pinned without promoting the node', () => {
     const snap = v3Fixture(
       [
         {
@@ -1188,7 +1189,7 @@ describe('deserialize — v3 migration to v4', () => {
 describe('deserialize — capability filtering on lock (defense against malformed snapshots)', () => {
   it('drops an axis a container-only node does not support', () => {
     const snap: SerializedStore = {
-      version: 5,
+      version: 6,
       nodes: [
         {
           id: 'z',
@@ -1242,7 +1243,7 @@ describe('deserialize — in-place restore validates before discarding the store
   /** Root `y` holding `b`; each case below corrupts one link. */
   function incoming(): SerializedStore {
     return {
-      version: 5,
+      version: 6,
       nodes: [
         {
           id: 'y',
@@ -1626,7 +1627,7 @@ describe('v4 → v5 split migration', () => {
       },
     };
     const snapshot: SerializedStore = {
-      version: 5,
+      version: 6,
       rootIds: ['stack'],
       focusedId: null,
       nodes: [
@@ -1666,11 +1667,11 @@ describe('v4 → v5 split migration', () => {
     expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(['a', 'b', 'c']);
   });
 
-  it('serializes at v5', () => {
-    expect(serialize(new Store()).version).toBe(5);
+  it('serializes at v6', () => {
+    expect(serialize(new Store()).version).toBe(6);
   });
 
-  it('round-trips a v5 snapshot unchanged', () => {
+  it('round-trips a migrated snapshot unchanged', () => {
     const store = deserialize(v4WithSplit() as never);
     const once = serialize(store);
     const twice = serialize(deserialize(once));

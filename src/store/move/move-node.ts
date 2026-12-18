@@ -1,6 +1,5 @@
 import { CycleError, InvariantViolationError } from '../../errors.js';
 import type { Node, NodeId } from '../../node.js';
-import { placeRespectingPins } from '../../pinning.js';
 import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
 import {
@@ -21,10 +20,11 @@ import {
 } from '../options.js';
 import { departFrom, landOn } from '../participants.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
+import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
-import { writeChildOrder } from './order.js';
+import { arrange } from './order.js';
 import { reorderInParent } from './reorder.js';
-import { clampPins, fallback, settle, showArrival } from './settle.js';
+import { fallback, settle, showArrival } from './settle.js';
 import { assertMoveSource, release } from './transit.js';
 
 export function moveNode(
@@ -93,26 +93,20 @@ function moveOne(
   const sourceOrder = fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
   const wasVisible = node.lifecycle.state === 'visible';
-  writeChildOrder(
-    c,
-    fromParentId,
-    sourceOrder.filter((cid) => cid !== id),
-  );
+  // While the slot it reports is still the one it held.
+  if (!newParent.container?.allowsPinning) releasePin(c, id);
+  arrange(c, fromParentId, { remove: new Set([id]) });
   replaceMembership(c, id, (s) => ({ ...s, parentId: newParentId }));
-  const spliced = [...(newParent.container?.childOrder ?? [])];
-  const insertIndex = clampIndex(at, spliced.length);
-  spliced.splice(insertIndex, 0, id);
-  writeChildOrder(c, newParentId, placeRespectingPins(spliced, id, insertIndex, c.pinnedIndexOf));
+  const insertIndex = clampIndex(at, newParent.container?.childOrder.length ?? 0);
+  const { after: landed } = arrange(c, newParentId, { run: [id], at: insertIndex });
   linkChanges(c, [id, fromParentId, newParentId]);
-  clampPins(c, newParentId);
-  clampPins(c, fromParentId, true);
   transit.send('beginClaim');
 
   if ('cell' in placement && !(arrival && 'cell' in arrival)) releaseCell(c, id);
   if (arrival) applyPlacementPatch(c, id, arrival);
   opts?.[APPLY_DOCK_METADATA]?.(id);
 
-  const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
+  const toIndex = landed.indexOf(id);
   emitMoved(
     c.store.events,
     { id, fromParentId, toParentId: newParentId, fromIndex, toIndex },
@@ -125,7 +119,6 @@ function moveOne(
   fallback(c, fromParentId, id, sourceOrder, 'moved', wasVisible);
   settle(c, {
     removedFrom: [fromParentId],
-    addedTo: [newParentId],
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });

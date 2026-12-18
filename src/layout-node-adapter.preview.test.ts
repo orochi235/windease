@@ -283,7 +283,7 @@ describe('a drop preview laid out from its outcome', () => {
       cursor,
       split: { ontoId: target, axis: 'x', edge: 'start' },
     });
-    expect(hidden).toEqual([{ id: held, before: 1, placement: { pinned: 1 } }]);
+    expect(hidden).toEqual([{ id: held, before: 1, placement: { pinned: true } }]);
   });
 
   it('sends hidden panes in the same order that moving across a pinned slot will commit', () => {
@@ -574,8 +574,8 @@ describe('a drop preview laid out from its outcome', () => {
     const strategy: LayoutStrategy<void> = {
       ...stripStrategy,
       layout(input) {
-        const wrapper = input.items.find(({ id }) => id === 'split-1');
-        if (wrapper) pins.push(wrapper.placement?.pinned);
+        const at = input.items.findIndex(({ id }) => id === 'split-1');
+        if (at >= 0) pins.push(input.items[at]?.placement?.pinned ? at : null);
         return stripStrategy.layout(input);
       },
     };
@@ -697,7 +697,8 @@ describe('a drop preview laid out from its outcome', () => {
       // The root's layouts, previewed and committed; the wrapper's own is laid out between.
       const [previewed, landed] = seen.filter((items) => items.some(({ id }) => id === pin));
       expect(previewed).toEqual(landed);
-      expect(previewed?.find(({ id }) => id === pin)?.pin).toBe(held === 'before target' ? 1 : 2);
+      const at = held === 'before target' ? 1 : 2;
+      expect(previewed?.[at]).toEqual({ id: pin, pin: true });
     },
   );
 
@@ -1063,7 +1064,7 @@ describe('a drop preview laid out from its outcome', () => {
       });
       store.moveNode(source, root);
       const actual = runStrategyForContainer(store, root, viewport, strategy, undefined);
-      expect(seen).toEqual(allowsPinning ? [0, 0] : [undefined, undefined]);
+      expect(seen).toEqual(allowsPinning ? [true, true] : [undefined, undefined]);
       expect(proposed.placements).toEqual(actual.placements);
       expect([...proposed.placements.keys()]).toEqual([incumbent ?? source]);
     },

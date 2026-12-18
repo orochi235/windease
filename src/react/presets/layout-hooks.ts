@@ -52,7 +52,7 @@ export function usePresetFlowLayout(
       children.some(
         (child) =>
           registry.entry(child.id)?.order !== undefined ||
-          typeof child.membership?.placement?.pinned === 'number',
+          child.membership?.placement.pinned === true,
       ) ||
       readReorderConfig(config) !== undefined);
   return useMemo(() => {

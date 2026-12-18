@@ -6,7 +6,7 @@ import { asNodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
 
-function withPin(node: ReturnType<typeof createNode>, pinned: number | boolean) {
+function withPin(node: ReturnType<typeof createNode>, pinned: boolean) {
   const membership = node.membership!;
   return { ...node, membership: { ...membership, placement: { ...membership.placement, pinned } } };
 }
@@ -37,8 +37,8 @@ describe('nodeToLayoutItem', () => {
       placement: { column: 'left' },
       meta: { title: 'Files' },
     });
-    const item = nodeToLayoutItem(withPin(n, 0));
-    expect(item.placement).toEqual({ pinned: 0, column: 'left' });
+    const item = nodeToLayoutItem(withPin(n, true));
+    expect(item.placement).toEqual({ pinned: true, column: 'left' });
     expect(item.meta).toEqual({ title: 'Files' });
     expect(item.meta).not.toBe(n.meta);
   });
