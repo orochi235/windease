@@ -327,7 +327,7 @@ describe('container element bindings', () => {
           {scroller === undefined ? null : (
             <div data-testid="scroller" key={scroller} ref={scrollRef} />
           )}
-          <output data-testid="layout">{`${layout.viewport?.w ?? 'none'}:${layout.scroll.x}`}</output>
+          <output data-testid="layout">{`${layout.viewport?.w ?? 'none'}:${layout.visible.x}`}</output>
         </>
       );
     }

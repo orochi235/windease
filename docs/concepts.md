@@ -124,10 +124,9 @@ Two paths for free-form data on a node; lifetimes differ:
   row number) and `true` at both (the corner); sticky rows and columns stack in
   order, and a sticky track's seam moves with it. The strategy never sees the
   scroll offset: it reports the inset each sticky pane holds in
-  `LayoutResult.sticky`, and the binding places it with `stuckRect`, so
-  `placements` stay unscrolled and scrolling never re-runs layout. `stuckRect`
-  takes the scroll in layout pixels; under a `view`, `toLayoutScroll` converts
-  the scroller's offset.
+  `LayoutResult.sticky`, so `placements` stay unscrolled and scrolling never
+  re-runs layout. `shownRect(layout, id)` is where the pane shows now, and
+  `layout.visible` is the part of the layout in view, in layout pixels.
 - `rank: number` — paint rank in a flow container (`hints.render: 'flow'`).
   A placed container stacks its children in `childOrder`, so `store.raise`
   moves the child last; under flow `childOrder` is the on-screen order, so a

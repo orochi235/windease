@@ -280,7 +280,7 @@ it('gives a custom grid resolver the same layout order before and during preview
     isPreview: false,
     mode: 'placed',
     viewport: { w: 100, h: 120 },
-    scroll: { x: 0, y: 0 },
+    visible: { x: 0, y: 0, w: 0, h: 0 },
     view: IDENTITY_VIEW,
   });
   const tree = (preview: boolean) => (
@@ -421,7 +421,7 @@ it('rebuilds an active preview from the no-preview placements after resize or hi
     isPreview: false,
     mode: 'placed',
     viewport: { w: 400, h: 100 },
-    scroll: { x: 0, y: 0 },
+    visible: { x: 0, y: 0, w: 0, h: 0 },
     view: IDENTITY_VIEW,
   });
   const tree = (preview: boolean) => (
@@ -498,7 +498,7 @@ it('uses a resized base pane for the release seam while the preview is unchanged
     isPreview: false,
     mode: 'placed',
     viewport: { w: 400, h: 100 },
-    scroll: { x: 0, y: 0 },
+    visible: { x: 0, y: 0, w: 0, h: 0 },
     view: IDENTITY_VIEW,
   });
   const tree = (preview: boolean) => (
@@ -1740,7 +1740,7 @@ it.each([false, true])(
           isPreview: false,
           mode: 'placed',
           viewport: { w: 100, h: 100 },
-          scroll: { x: 0, y: 0 },
+          visible: { x: 0, y: 0, w: 0, h: 0 },
           view: IDENTITY_VIEW,
         }),
       });

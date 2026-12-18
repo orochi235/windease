@@ -188,7 +188,7 @@ describe('grid gutters in the React layer', () => {
         keyStep={8}
         tabStop
         onActiveChange={() => {}}
-        scroll={{ x: 120, y: 0 }}
+        visible={{ x: 120, y: 0, w: 200, h: 30 }}
       />,
     );
     const gutter = getByRole('separator');

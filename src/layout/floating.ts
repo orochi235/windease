@@ -289,7 +289,7 @@ function dragFill(
       const shownPanes = new Map(panes);
       for (const [id, inset] of ctx.sticky) {
         const pane = panes.get(id);
-        if (pane) shownPanes.set(id, stuckRect(pane, inset, ctx.viewport, ctx.viewport));
+        if (pane) shownPanes.set(id, stuckRect(pane, inset, ctx.viewport));
       }
       panes = shownPanes;
     }

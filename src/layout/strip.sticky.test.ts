@@ -6,8 +6,11 @@ import type { LayoutItem } from '../layout-types.js';
 import {
   clipUnderBand,
   clipUnderBands,
+  drawnSize,
   frozenBands,
   frozenPaneRects,
+  restingPoint,
+  shownRect,
   stuckRect,
 } from './sticky.js';
 import { stripStrategy } from './strip/index.js';
@@ -84,9 +87,9 @@ describe('strip placement.sticky', () => {
         sticky: { x: at },
         reveal: { direction },
       });
-      const scroll = { x: 50, y: 0 };
-      const hit = stuckRect(reveal!.rect, reveal!.sticky, scroll);
-      const bands = frozenBands(layout.placements, layout.sticky!, scroll);
+      const visible = { x: 50, y: 0, w: 300, h: 30 };
+      const hit = stuckRect(reveal!.rect, reveal!.sticky, visible);
+      const bands = frozenBands(layout.placements, layout.sticky!, visible);
       expect(clipUnderBand(hit, 'x', bands, reveal!.sticky)).toEqual(hit);
       expect(hit.x).toBe(at + 50);
     },
@@ -96,7 +99,7 @@ describe('strip placement.sticky', () => {
     const items = [tab('a', 80, true), tab('b', 0, true), tab('c', 0, true), tab('d', 400)];
     const layout = run({ overflowMode: 'scroll' }, items);
     const seams = layout.affordances.map(({ rect, sticky }) =>
-      stuckRect(rect, sticky, { x: 100, y: 0 }),
+      stuckRect(rect, sticky, { x: 100, y: 0, w: 300, h: 30 }),
     );
     expect(seams).toHaveLength(3);
     expect(seams[0]?.x).toBeCloseTo(178);
@@ -112,21 +115,55 @@ describe('strip placement.sticky', () => {
 
 describe('stuckRect', () => {
   const rect = { x: 50, y: 0, z: 2, w: 40, h: 30 };
+  const at = (x: number, y = 0) => ({ x, y, w: 300, h: 30 });
 
   it('leaves a pane in place until the scroll reaches it', () => {
-    expect(stuckRect(rect, { x: 50 }, { x: 0, y: 0 })).toEqual(rect);
+    expect(stuckRect(rect, { x: 50 }, at(0))).toEqual(rect);
   });
 
   it('holds it at its inset from the visible edge once scrolled past', () => {
-    expect(stuckRect(rect, { x: 50 }, { x: 120, y: 0 })).toEqual({ ...rect, x: 170 });
+    expect(stuckRect(rect, { x: 50 }, at(120))).toEqual({ ...rect, x: 170 });
   });
 
   it('ignores the other axis', () => {
-    expect(stuckRect(rect, { x: 50 }, { x: 0, y: 500 })).toEqual(rect);
+    expect(stuckRect(rect, { x: 50 }, at(0, 500))).toEqual(rect);
   });
 
   it('returns the rect untouched with no inset', () => {
-    expect(stuckRect(rect, undefined, { x: 120, y: 0 })).toBe(rect);
+    expect(stuckRect(rect, undefined, at(120))).toBe(rect);
+  });
+});
+
+describe('shownRect, restingPoint, and drawnSize', () => {
+  const layout = {
+    placements: new Map([
+      ['held', { x: 50, y: 0, z: 2, w: 40, h: 30 }],
+      ['tail', { x: 900, y: 0, z: 2, w: 40, h: 30 }],
+      ['loose', { x: 90, y: 0, z: 0, w: 200, h: 30 }],
+    ]),
+    sticky: new Map([
+      ['held', { x: 50 }],
+      ['tail', { x: 10, trailingX: true }],
+    ]),
+    visible: { x: 120, y: 0, w: 300, h: 30 },
+  };
+
+  it('shows a held pane at its inset from either edge, and the rest where they were placed', () => {
+    expect(shownRect(layout, 'held')?.x).toBe(170);
+    expect(shownRect(layout, 'tail')?.x).toBe(120 + 300 - 40 - 10);
+    expect(shownRect(layout, 'loose')).toBe(layout.placements.get('loose'));
+    expect(shownRect(layout, 'gone')).toBeUndefined();
+  });
+
+  it('takes a point over a held pane back to where the pane was placed', () => {
+    expect(restingPoint(layout, 'held', { x: 175, y: 4 })).toEqual({ x: 55, y: 4 });
+    expect(restingPoint(layout, 'loose', { x: 175, y: 4 })).toEqual({ x: 175, y: 4 });
+  });
+
+  it('reads a turned pane by its drawn size, not the box reserved for the turn', () => {
+    const turned = { x: 0, y: 0, z: 0, w: 50, h: 50, turn: { deg: 45, w: 40, h: 30 } };
+    expect(drawnSize(turned)).toEqual({ w: 40, h: 30 });
+    expect(drawnSize({ x: 0, y: 0, z: 0, w: 50, h: 60 })).toEqual({ w: 50, h: 60 });
   });
 });
 
@@ -167,7 +204,7 @@ it('leaves a headless seam exposed between individually frozen panes', () => {
     ['first', { x: 0 }],
     ['last', { x: 0 }],
   ]);
-  const { x: bands } = frozenPaneRects(placements, sticky, { x: 10, y: 0 }, { w: 100, h: 100 });
+  const { x: bands } = frozenPaneRects(placements, sticky, { x: 10, y: 0, w: 100, h: 100 });
   const seam = { x: 20, y: 0, z: 0, w: 4, h: 100 };
   expect(clipUnderBands(seam, 'x', bands)).toEqual({ ...seam, y: 30, h: 40 });
 });

@@ -172,15 +172,15 @@ const CHILD_BASE: CSSProperties = { position: 'absolute' };
 export function splitPreviewStyle(
   placements: ReadonlyMap<NodeId, Rect>,
   state: DropPreviewState,
-  layout?: Pick<LayoutInfo, 'sticky' | 'scroll' | 'viewport'>,
+  layout?: Pick<LayoutInfo, 'sticky' | 'visible'>,
   hasLayoutPreview = true,
 ): CSSProperties | null {
   const { drawSplit, sourceId, laidOut } = state;
   if (!drawSplit) return null;
   const half = hasLayoutPreview && laidOut && sourceId ? placements.get(sourceId) : undefined;
   if (half && sourceId !== undefined) {
-    const rect = layout?.scroll
-      ? stuckRect(half, layout.sticky?.get(sourceId), layout.scroll, layout.viewport)
+    const rect = layout?.visible
+      ? stuckRect(half, layout.sticky?.get(sourceId), layout.visible)
       : half;
     return {
       ...CHILD_BASE,
@@ -194,8 +194,8 @@ export function splitPreviewStyle(
   const ontoId = drawSplit.ontoId as NodeId;
   const placed = placements.get(ontoId);
   if (!placed) return null;
-  const onto = layout?.scroll
-    ? stuckRect(placed, layout.sticky?.get(ontoId), layout.scroll, layout.viewport)
+  const onto = layout?.visible
+    ? stuckRect(placed, layout.sticky?.get(ontoId), layout.visible)
     : placed;
   // The shade follows the pane's stacking context at the same depth. As a
   // later sibling, it paints over that pane without covering higher layers.

@@ -27,6 +27,15 @@ export type Rect = {
   /** Type-only: a box measured in another space is not assignable here. */
   readonly [space]?: 'layout';
 };
+/** The part of a container's layout in view: its scroll in layout pixels,
+ *  converted through any pan and zoom, and the viewport's size. */
+export type VisibleRect = Readonly<{
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  [space]?: 'layout';
+}>;
 /** A width/height pair with no position. */
 export type Size = { w: number; h: number };
 /** The drawn box of a turned child, carried beside the rect reserved for it. */
@@ -469,7 +478,7 @@ export interface LayoutResult<TId extends string = string, TMeta = unknown> {
   /**
    * Placements that stay in view while the container scrolls, like Firefox's
    * pinned tabs. `placements` stay unscrolled, as always; a host shows a
-   * listed rect at `stuckRect(rect, inset, scroll)`. The strategy never sees
+   * listed rect at `stuckRect(rect, inset, visible)`. The strategy never sees
    * the scroll offset, so scrolling still does not re-run it.
    */
   sticky?: Map<TId, StickyInset>;
@@ -514,7 +523,7 @@ export interface LayoutEvent {
   /** Pointer supplied to the last layout, when pointer-driven layout is enabled. */
   layoutPointer?: { x: number; y: number };
   /** Visible viewport in layout coordinates at the time of a drag. */
-  layoutViewport?: Omit<Rect, 'z'>;
+  layoutViewport?: VisibleRect;
 }
 
 /**

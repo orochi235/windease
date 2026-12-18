@@ -19,12 +19,12 @@ import { childElementsForContainer } from '../dnd/insertionIndex.js';
 import {
   accessibleName,
   type ChildOrderCommit,
+  drawnSize,
   type FitMode,
   type NodeId,
   type PlacedRect,
   type Rect,
   stuckRect,
-  toLayoutScroll,
   type View,
 } from '../index.js';
 
@@ -495,7 +495,7 @@ function StoreContainer({
       const sizing = child.hints?.sizing;
       if (sizing?.h !== 'content' || sizing.w === 'content') continue;
       const rect = layout.placements.get(child.id);
-      const w = rect?.turn?.w ?? rect?.w;
+      const w = rect && drawnSize(rect).w;
       const previous = prior?.parent === parentId ? prior.widths.get(child.id) : undefined;
       if (w !== undefined) widths.set(child.id, { width: w, viewportWidth: layout.viewport?.w });
       else if (previous) widths.set(child.id, previous);
@@ -633,8 +633,6 @@ function StoreContainer({
     </div>
   );
 
-  // Children and affordances draw inside the view's transform, in layout pixels.
-  const layoutScroll = toLayoutScroll(layout.scroll, layout.view);
   // `useChannelsForSelf` and `useLayoutForSelf` read "the enclosing
   // container's last layout pass", which only the presets used to publish.
   // A child rendered by chrome is inside a container too.
@@ -654,7 +652,7 @@ function StoreContainer({
   if (layout.unplacedMeasureWidths) layoutInfo.unplacedMeasureWidths = layout.unplacedMeasureWidths;
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
-    layoutInfo.scroll = layoutScroll;
+    layoutInfo.visible = layout.visible;
   }
 
   // Every branch below renders through this one tree. A box that changed
@@ -796,7 +794,7 @@ function StoreContainer({
         if (!placement && !sizing) return null;
         const placed = placement ?? { x: -100000, y: 0, w: 0, h: 0, z: 0 };
         const stick = layout.sticky?.get(id);
-        const rect = stuckRect(placed, stick, layoutScroll, layout.viewport);
+        const rect = stuckRect(placed, stick, layout.visible);
         const childStyle = placedPaneStyle(rect);
         const z = paintDepth?.get(id) ?? (rect.z !== 0 ? Math.round(rect.z) : undefined);
         childStyle.zIndex = z;
@@ -886,10 +884,9 @@ function StoreContainer({
         tabStop={affordanceTabStops}
         onActiveChange={setDraggingAffordanceId}
         onBuryArmChange={setBuryArmedId}
-        scroll={layoutScroll}
+        visible={layout.visible}
         placements={layout.placements}
         sticky={layout.sticky}
-        viewport={layout.viewport}
         writePlacement={layout.writePlacement}
       />
       {renderedOverlay}

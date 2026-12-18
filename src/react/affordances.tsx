@@ -14,11 +14,12 @@ import {
   accessibleName,
   clipUnderBand,
   commitReveal,
+  frozenPaneRects,
   type NodeId,
   type Rect,
-  type Size,
   type StickyInset,
   stuckRect,
+  type VisibleRect,
 } from '../index.js';
 import { DESKTOP_DRAG_PREFIX, DESKTOP_RESIZE_PREFIX } from '../layout/desktop/config.js';
 import { DESKTOP_DEPTH_PREFIX } from '../layout/desktop-controls.js';
@@ -101,10 +102,8 @@ export interface AffordanceLayerProps {
   permitsReveal?: (affordance: Affordance) => boolean;
   gestureIdentity?: (affordance: Affordance) => string;
   clipHitArea?: (affordance: Affordance, hit: Rect) => Rect;
-  /** The container's scroll in layout pixels (see `toLayoutScroll`), which a
-   *  sticky seam is held against. */
-  scroll?: { x: number; y: number };
-  viewport?: Size | null;
+  /** The part of the layout in view, which a sticky seam is held against. */
+  visible?: VisibleRect | undefined;
   /** The container's placements and sticky insets, which a seam scrolled
    *  under a frozen pane is clipped against. */
   placements?: ReadonlyMap<NodeId, Rect>;
@@ -113,8 +112,6 @@ export interface AffordanceLayerProps {
    *  has it. Absent, straight to the store. */
   writePlacement?: WritePlacement;
 }
-
-const NO_SCROLL = Object.freeze({ x: 0, y: 0 });
 
 function hitPriority(affordance: Affordance): number {
   if (affordance.kind === 'click') return 2;
@@ -253,8 +250,7 @@ export function AffordanceLayer({
   permitsReveal,
   gestureIdentity,
   clipHitArea: clipHostHitArea,
-  scroll = NO_SCROLL,
-  viewport,
+  visible,
   placements,
   sticky,
   writePlacement,
@@ -350,36 +346,29 @@ export function AffordanceLayer({
     if (changed) publishBuryArm([...victims.values()].at(-1) ?? null);
   }, [affordances, keyFor, onActiveChange, publishBuryArm, renderMode]);
   if (!render) return null;
+  const shownAt = <T extends Rect>(rect: T, inset: StickyInset | undefined): T =>
+    visible ? stuckRect(rect, inset, visible) : rect;
   const titleBands = new Map<string, Rect>();
   for (const aff of ordered) {
     const id = unscopedAffordanceId(aff.id);
     if (id.startsWith(DESKTOP_DRAG_PREFIX)) {
       // Use the scoped prefix as well as the child so separate nested layers stay independent.
       const layer = aff.id.slice(0, aff.id.length - id.length);
-      titleBands.set(
-        layer + id.slice(DESKTOP_DRAG_PREFIX.length),
-        stuckRect(aff.rect, aff.sticky, scroll, viewport),
-      );
+      titleBands.set(layer + id.slice(DESKTOP_DRAG_PREFIX.length), shownAt(aff.rect, aff.sticky));
     }
   }
   const pageBars = affordances
     .filter((aff) => aff.kind === 'click' && unscopedAffordanceId(aff.id).startsWith('page:'))
     .map((aff) => aff.rect);
-  const frozen: { x: Rect[]; y: Rect[] } = { x: [], y: [] };
-  if (placements && sticky) {
-    for (const [id, inset] of sticky) {
-      const placed = placements.get(id);
-      if (!placed || placed.w <= 0 || placed.h <= 0) continue;
-      const rect = stuckRect(placed, inset, scroll, viewport);
-      if (inset.x !== undefined) frozen.x.push(rect);
-      if (inset.y !== undefined) frozen.y.push(rect);
-    }
-  }
+  const frozen =
+    placements && sticky && visible
+      ? frozenPaneRects(placements, sticky, visible)
+      : { x: [], y: [] };
   const seams: { x: Rect[]; y: Rect[] } = { x: [], y: [] };
   for (const aff of ordered) {
     const axis = seamAxis(aff);
     if (!axis || aff.reveal || !aff.kind.startsWith('resize-')) continue;
-    const rect = stuckRect(aff.rect, aff.sticky, scroll, viewport);
+    const rect = shownAt(aff.rect, aff.sticky);
     const visible = clipUnderBands(rect, axis, frozen[axis], aff.sticky);
     if (visible.w > 0 && visible.h > 0) seams[axis].push(visible);
   }
@@ -388,7 +377,7 @@ export function AffordanceLayer({
     <>
       {ordered.map((placed, index) => {
         const across = seamAxis(placed);
-        const rect = stuckRect(placed.rect, placed.sticky, scroll, viewport);
+        const rect = shownAt(placed.rect, placed.sticky);
         const shown = across ? clipUnderBands(rect, across, frozen[across], placed.sticky) : rect;
         const aff = shown === placed.rect ? placed : { ...placed, rect: shown };
         const reveal = aff.reveal;
@@ -451,7 +440,7 @@ export function AffordanceLayer({
             for (let i = 0; i < index; i++) {
               const other = ordered[i]!;
               if (other.reveal && seamAxis(other) === across) {
-                covers.push(stuckRect(other.rect, other.sticky, scroll, viewport));
+                covers.push(shownAt(other.rect, other.sticky));
               }
             }
           }
@@ -554,7 +543,7 @@ export function AffordanceLayer({
             canCommitBury={permitsBuryCommit}
             clipHitArea={clipHitArea}
             writePlacement={writePlacement}
-            childRect={child && stuckRect(child, childInset, scroll, viewport)}
+            childRect={child && shownAt(child, childInset)}
           />
         );
       })}

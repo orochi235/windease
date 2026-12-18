@@ -688,9 +688,11 @@ Pass the rectangles for the seam's axis to `clipUnderBands` to preserve any gap 
 
 The strategy never sees the scroll offset, so scrolling still doesn't re-run
 it. It reports each sticky pane's inset from the visible edge in
-`LayoutResult.sticky`, and the container shows the pane at
-`stuckRect(rect, inset, scroll)`. `placements` stay unscrolled. A host drawing
-its own panes calls `stuckRect` with the offset it passed to `setScroll`.
+`LayoutResult.sticky`, and `placements` stay unscrolled. A host drawing its own
+panes asks `shownRect(layout, id)` where one shows now, and draws it at
+`(rect.x - layout.visible.x) * layout.view.scale`. `layout.visible` is the part of
+the layout in view, in layout pixels: the offset passed to `setScroll`, taken
+through the container's pan and zoom, and the viewport's size.
 
 ### Telling windease where the scroll got to
 
@@ -2897,9 +2899,25 @@ nine `*Truth` methods are gone:
 | `getLayoutNodes(store, id)` | `getLayoutNodes(store.published, id)` |
 | `accessibleName(store, id)` | `accessibleName(store.published, id)` |
 | `chooseSuccessor(store, id)` | `chooseSuccessor(store.truth, id)` |
-| `destroyBlockedBy(store.truth, id)` | `destroyBlockedBy(store.truth, id)` |
+| `destroyBlockedBy(store, id)` | `destroyBlockedBy(store.truth, id)` |
 | `store.getNodeTruth(id)`, and likewise `getChildrenTruth`, `getParentTruth`, `getAncestorsTruth`, `getRootTruth`, and `getContainerViewTruth` | `store.truth.getNode(id)`, and so on |
 | `store.nodesTruth`, `rootIdsTruth`, `focusedIdTruth` | `store.truth.nodes`, `.rootIds`, `.focusedId` |
+
+### 3.0.0 — a point says which space it is in
+
+`ContainerLayout.scroll` was in the scroller's pixels, while `stuckRect` wanted layout pixels, so a
+host that passed one to the other drew its sticky panes in the wrong place once the container was
+zoomed. `layout.visible` replaces it: the part of the layout in view, in layout pixels, with the
+viewport's size.
+
+| 2.x | 3.0.0 |
+| --- | --- |
+| `layout.scroll` | `layout.visible`, already through the pan and zoom |
+| `stuckRect(rect, inset, scroll, viewport)` | `shownRect(layout, id)`, or `stuckRect(rect, inset, layout.visible)` |
+| `frozenPaneRects(placements, sticky, scroll, viewport)`, and `frozenBands` | the same, with `layout.visible` last |
+| `toLayoutScroll(scroll, view)` | `layout.visible` |
+
+A strategy changes nothing: what it returns is in layout pixels, as before.
 
 ### 3.0.0 — one pointer session
 

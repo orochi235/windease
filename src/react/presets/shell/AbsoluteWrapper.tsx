@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, useCallback, useLayoutEffect, useRef } from 'react';
 import type { NodeId, PlacedRect } from '../../../index.js';
-import { stuckRect } from '../../../index.js';
+import { drawnSize, stuckRect } from '../../../index.js';
 import { buryArmed } from '../../affordance-hit.js';
 import { useReorderSources } from '../../dnd/useReorderSources.js';
 import { useFocusBinding, usePaneFocusScope } from '../../focus/FocusProvider.js';
@@ -57,14 +57,14 @@ export function AbsoluteWrapper({
   armed?: boolean | undefined;
   children: ReactNode;
 }) {
-  const { settleMs, sticky, scroll, viewport, placedDepth, splitShade, unplacedMeasureWidths } =
+  const { settleMs, sticky, visible, viewport, placedDepth, splitShade, unplacedMeasureWidths } =
     useLayoutContext();
   const wrapperRef = useRef<HTMLDivElement>(null);
   usePaneFocusScope(wrapperRef, useFocusBinding());
   const lastWidth = useRef<({ parent: NodeId | undefined } & PlacedMeasureWidth) | undefined>(
     undefined,
   );
-  const placedWidth = placed?.turn?.w ?? placed?.w;
+  const placedWidth = placed && drawnSize(placed).w;
   useLayoutEffect(() => {
     if (placedWidth !== undefined) {
       lastWidth.current = { parent: parentId, width: placedWidth, viewportWidth: viewport?.w };
@@ -87,7 +87,7 @@ export function AbsoluteWrapper({
     [reorderRef],
   );
   const stick = sticky?.get(selfId);
-  const rect = placed && stick && scroll ? stuckRect(placed, stick, scroll, viewport) : placed;
+  const rect = placed && stick && visible ? stuckRect(placed, stick, visible) : placed;
   // Inline `display` rather than a class: the box exists only to hold the tree
   // shape stable, and must vanish from layout even for a consumer who never
   // loaded the stylesheet.

@@ -4,12 +4,14 @@ import type { Affordance, LayoutResult, Size, StickyInset } from '../layout-type
 import type { NodeId } from '../node.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
-import { IDENTITY_VIEW } from '../view.js';
+import { IDENTITY_VIEW, visibleRect } from '../view.js';
 import { collapseKey } from './inputs.js';
 import { type PreviewRun, runPreview } from './outcome-preview.js';
 import { affectsResizeLocked } from './placement.js';
-import { type HostState, hostOptions, NO_SCROLL, runStrategy } from './state.js';
+import { type HostState, hostOptions, runStrategy } from './state.js';
 import type { ContainerLayout } from './types.js';
+
+const NOTHING_VISIBLE = Object.freeze({ x: 0, y: 0, w: 0, h: 0 });
 
 const emptyLayout = (): ContainerLayout => ({
   placements: new Map(),
@@ -18,7 +20,7 @@ const emptyLayout = (): ContainerLayout => ({
   viewport: null,
   isPreview: false,
   mode: 'placed',
-  scroll: NO_SCROLL,
+  visible: NOTHING_VISIBLE,
   view: IDENTITY_VIEW,
 });
 
@@ -50,7 +52,7 @@ export function compute(s: HostState): ContainerLayout {
       ...emptyLayout(),
       viewport,
       mode: container && isFlow ? 'flow' : 'placed',
-      scroll: s.scroll,
+      visible: visibleRect(s.scroll, s.view, viewport),
       view: s.view,
     };
   }
@@ -106,7 +108,7 @@ function layoutOf(
     viewport,
     isPreview,
     mode: 'placed',
-    scroll: s.scroll,
+    visible: visibleRect(s.scroll, s.view, viewport),
     view: s.view,
   };
   if (result.overflow) out.overflow = result.overflow;

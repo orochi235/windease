@@ -1,6 +1,5 @@
 import { type CSSProperties, type RefObject, useState } from 'react';
 import type { NodeId } from '../../../index.js';
-import { toLayoutScroll } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
 import { useDragHandle } from '../../dnd/useDragHandle.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
@@ -102,8 +101,6 @@ export function PanelShell(props: PanelShellProps) {
     layout.viewport,
   );
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
-  // Sticky children hold against the scroll in layout pixels, inside the view.
-  const layoutScroll = toLayoutScroll(layout.scroll, layout.view);
   const layoutInfo: LayoutInfo = {
     containerId: props.id,
     placements: layout.placements,
@@ -130,7 +127,7 @@ export function PanelShell(props: PanelShellProps) {
   if (layout.unplacedMeasureWidths) layoutInfo.unplacedMeasureWidths = layout.unplacedMeasureWidths;
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
-    layoutInfo.scroll = layoutScroll;
+    layoutInfo.visible = layout.visible;
   }
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
   const paint = presetPlacedPaint(geometry.placements, children);
@@ -206,10 +203,9 @@ export function PanelShell(props: PanelShellProps) {
           tabStop={props.affordanceTabStops ?? true}
           onActiveChange={setDraggingAffordanceId}
           onBuryArmChange={setBuryArmedId}
-          scroll={layoutScroll}
+          visible={layout.visible}
           placements={layout.placements}
           sticky={layout.sticky}
-          viewport={layout.viewport}
           writePlacement={layout.writePlacement}
         />
         {measuresOwnBox && <ScrollExtent extent={extent} />}

@@ -8,6 +8,14 @@ section below.
 
 ## Unreleased
 
+- **Breaking:** `layout.visible`, the part of a container in view in layout
+  pixels, replaces `layout.scroll`. `stuckRect`, `frozenPaneRects`, and
+  `frozenBands` take it in place of a scroll and a viewport, and
+  `toLayoutScroll` is gone. See the README's
+  [a point says which space it is in](README.md#300--a-point-says-which-space-it-is-in).
+- `shownRect(layout, id)` is where a child shows now, its sticky inset applied;
+  `restingPoint` takes a point over it back to its placement; and `drawnSize`
+  is the size a turned child is drawn at.
 - **Breaking:** `store.truth` replaces the nine `*Truth` reads:
   `store.getNodeTruth(id)` is `store.truth.getNode(id)`. `resolveCollapse`,
   `isEmptyContainer`, `childToLayoutItem`, `getLayoutNodes`, `accessibleName`,

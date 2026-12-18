@@ -4,6 +4,7 @@ import type {
   Overflow,
   PlacedRect,
   StickyInset,
+  VisibleRect,
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { View } from '../view.js';
@@ -47,27 +48,25 @@ export interface ContainerLayout {
   /**
    * Placements that stay in view while the container scrolls, with the inset
    * each holds from the visible edge. Absent unless the strategy emitted some.
-   * A binding shows a listed child at
-   * `stuckRect(placement, inset, toLayoutScroll(layout.scroll, layout.view), layout.viewport)`.
-   * The scroll conversion puts the offset in layout pixels. The viewport
-   * lets panes stick to the trailing edge.
+   * A binding shows a listed child at `shownRect(layout, id)`.
    */
   sticky?: Map<NodeId, StickyInset>;
   /**
-   * How far this container's content is scrolled away from its origin. Zero
-   * unless a host reports otherwise through `setScroll`.
+   * The part of the layout in view, in layout pixels: the offset a host reports
+   * through `setScroll`, converted through {@link view}, and the viewport's
+   * size. Its origin is zero until a host reports a scroll.
    *
    * Placements are unscrolled — the strategy lays out the whole extent and
-   * knows nothing about what is on screen. A binding that needs a pane's
-   * *visible* position subtracts this: each container answers for its own
-   * scroll and the composition of the chain gives one space for the tree.
+   * knows nothing about what is on screen. A host that draws its own panes puts
+   * one at `(shown.x - visible.x) * view.scale`, where `shown` is
+   * `shownRect(layout, id)`.
    */
-  scroll: Readonly<{ x: number; y: number }>;
+  visible: VisibleRect;
   /**
    * The pan and zoom this container is shown at. Identity unless a host
    * reports otherwise through `setView`.
    *
-   * Like `scroll`, a presentation transform: placements are in layout pixels
+   * A presentation transform: placements are in layout pixels
    * whatever the view, and a binding scales the box it draws them in. A pointer
    * delta in screen pixels divides by `scale` before it reaches a strategy.
    */

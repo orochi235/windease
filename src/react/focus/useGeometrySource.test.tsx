@@ -224,7 +224,7 @@ describe('useGeometrySource', () => {
       const ref = useRef<HTMLDivElement>(null);
       usePublishGeometry(parent, ref, {
         placements: new Map([[flow, { x: 0, y: 100, z: 0, w: 80, h: 80 }]]),
-        scroll: { x: 0, y: 0 },
+        visible: { x: 0, y: 0, w: 0, h: 0 },
       });
       return (
         <div ref={ref} data-node-container={parent}>

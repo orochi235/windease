@@ -17,7 +17,7 @@ import type { Store } from '../store/index.js';
 import type { StoreView } from '../store/view.js';
 import { containerStateFor } from '../tear.js';
 import { trace } from '../trace.js';
-import { IDENTITY_VIEW, type View } from '../view.js';
+import { IDENTITY_VIEW, type View, visibleRect } from '../view.js';
 import type { ContainerLayout, PlacementCommit } from './types.js';
 
 export const NO_SCROLL = Object.freeze({ x: 0, y: 0 });
@@ -131,7 +131,8 @@ export function payNotice(s: HostState): void {
  *  re-running the strategy — neither moves a placement. */
 export function republish(s: HostState): void {
   if (s.cache && !s.dirty) {
-    s.cache = { ...s.cache, scroll: s.scroll, view: s.view };
+    const { scroll, view, viewport } = s;
+    s.cache = { ...s.cache, visible: visibleRect(scroll, view, viewport), view };
     if (!s.destroyed) for (const fn of s.listeners) fn();
     return;
   }

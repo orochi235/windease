@@ -1,6 +1,6 @@
 import { type CSSProperties, type RefObject, useRef, useState } from 'react';
 import type { NodeId } from '../../../index.js';
-import { IDENTITY_VIEW, toLayoutScroll } from '../../../index.js';
+import { IDENTITY_VIEW } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
 import { GeometryOwnership } from '../../focus/useGeometrySource.js';
@@ -91,8 +91,6 @@ export function ZoneShell(props: ZoneShellProps) {
     layout.viewport,
   );
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
-  // Sticky children hold against the scroll in layout pixels, inside the view.
-  const layoutScroll = toLayoutScroll(layout.scroll, layout.view);
   const allChildren = useChildren(props.id);
   const layoutInfo: LayoutInfo = {
     containerId: props.id,
@@ -109,7 +107,7 @@ export function ZoneShell(props: ZoneShellProps) {
   if (layout.unplacedMeasureWidths) layoutInfo.unplacedMeasureWidths = layout.unplacedMeasureWidths;
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
-    layoutInfo.scroll = layoutScroll;
+    layoutInfo.visible = layout.visible;
   }
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
 
@@ -261,10 +259,9 @@ export function ZoneShell(props: ZoneShellProps) {
           tabStop={props.affordanceTabStops ?? true}
           onActiveChange={setDraggingAffordanceId}
           onBuryArmChange={setBuryArmedId}
-          scroll={layoutScroll}
+          visible={layout.visible}
           placements={layout.placements}
           sticky={layout.sticky}
-          viewport={layout.viewport}
           writePlacement={layout.writePlacement}
         />
         {measuresOwnBox && <ScrollExtent extent={extent} />}

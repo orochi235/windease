@@ -1,5 +1,5 @@
 import { type CSSProperties, createContext, type ReactNode, useContext } from 'react';
-import type { NodeId, PlacementCommit, Rect, Size, StickyInset } from '../index.js';
+import type { NodeId, PlacementCommit, Rect, Size, StickyInset, VisibleRect } from '../index.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 
 export type { Rect };
@@ -13,11 +13,11 @@ export interface LayoutInfo {
   /** Per-placement values the strategy attached and the core never read; see
    *  `LayoutResult.channels`. Absent unless the strategy emitted some. */
   channels?: ReadonlyMap<NodeId, Record<string, number>>;
-  /** Placements held in view while the container scrolls, and the scroll they
+  /** Placements held in view while the container scrolls, and the part in view they
    *  are held against; see `ContainerLayout.sticky`. Absent unless the
    *  strategy emitted some. */
   sticky?: ReadonlyMap<NodeId, StickyInset>;
-  scroll?: { x: number; y: number };
+  visible?: VisibleRect;
   /** The viewport used by the strategy, also used to size unplaced measurement probes. */
   viewport?: Size | null;
   /** Children a strategy ran and deliberately withheld. Empty whenever no

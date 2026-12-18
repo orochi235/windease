@@ -121,6 +121,7 @@ it('keeps a nearby seam’s padded hit target outside a frozen column', () => {
       ]}
       placements={new Map([[frozen, { x: 0, y: 0, w: 50, h: 200, z: 2 }]])}
       sticky={new Map([[frozen, { x: 0 }]])}
+      visible={{ x: 0, y: 0, w: 300, h: 200 }}
     />,
   );
   const hit = container.querySelector<HTMLElement>('[data-affordance-hit="gutter"]')!;
@@ -149,7 +150,7 @@ it('measures the drag grab ratio against the displayed sticky pane', () => {
       affordances={[{ id: 'move', kind: 'drag-xy', rect, sticky: inset, childId: pane }]}
       placements={new Map([[pane, rect]])}
       sticky={new Map([[pane, inset]])}
-      scroll={{ x: 80, y: 0 }}
+      visible={{ x: 80, y: 0, w: 300, h: 30 }}
     />,
   );
   const hit = container.querySelector<HTMLElement>('[data-affordance-hit="move"]')!;
@@ -187,7 +188,7 @@ it('leaves the exposed seam between two frozen cells', () => {
           },
         },
       ]}
-      scroll={{ x: 75, y: 0 }}
+      visible={{ x: 75, y: 0, w: 300, h: 30 }}
       placements={
         new Map([
           [first, { x: 0, y: 0, w: 50, h: 50, z: 0 }],
@@ -241,7 +242,7 @@ it.each([false, true])(
             },
           },
         ]}
-        scroll={{ x: 75, y: 0 }}
+        visible={{ x: 75, y: 0, w: 300, h: 30 }}
         placements={new Map(reversed ? [...cells].reverse() : cells)}
         sticky={
           new Map([
@@ -280,7 +281,7 @@ it('keeps a fully covered reveal available to the focused keyboard user', () => 
           reveal: { id: hidden, threshold: 15, direction: 1 },
         },
       ]}
-      scroll={{ x: scrollX, y: 0 }}
+      visible={{ x: scrollX, y: 0, w: 300, h: 30 }}
       placements={new Map([[frozen, { x: 0, y: 0, w: 50, h: 30, z: 2 }]])}
       sticky={new Map([[frozen, { x: 0 }]])}
     />
@@ -335,7 +336,7 @@ it('forwards a custom sticky seam drag with its write set and unscrolled coordin
           sticky: { x: 98 },
         },
       ]}
-      scroll={{ x: 75, y: 0 }}
+      visible={{ x: 75, y: 0, w: 300, h: 30 }}
     />,
   );
   fireEvent.click(getByRole('button', { name: 'Move seam' }));
@@ -378,7 +379,7 @@ it('uses the current scroll offset through a custom seam dispatch captured befor
           sticky: { x: 98 },
         },
       ]}
-      scroll={{ x, y: 0 }}
+      visible={{ x, y: 0, w: 300, h: 30 }}
     />
   );
   const { rerender } = render(tree(10));
@@ -481,7 +482,7 @@ describe('<Container> sticky placements', () => {
           preview: undefined,
           drawSplit: { ontoId: 'p', axis: 'y', edge: 'start' },
         },
-        { sticky: new Map([[sourceId, { x: 6 }]]), scroll: { x: 120, y: 0 } },
+        { sticky: new Map([[sourceId, { x: 6 }]]), visible: { x: 120, y: 0, w: 300, h: 30 } },
       ),
     ).toMatchObject({ left: 126, top: 0, width: 40, height: 18, zIndex: 7 });
   });

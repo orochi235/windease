@@ -1750,7 +1750,7 @@ export function warp<TState, TMeta = unknown>(
               const rect = mapped.shown.get(item.id);
               if (!rect) continue;
               const inset = mapped.sticky?.get(item.id);
-              const shown = viewport ? stuckRect(rect, inset, viewport, viewport) : rect;
+              const shown = viewport ? stuckRect(rect, inset, viewport) : rect;
               const filledPane = mapped.panes?.at(-1);
               const inFilledFrame =
                 !viewport &&

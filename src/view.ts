@@ -1,4 +1,4 @@
-import type { Size } from './layout-types.js';
+import type { Size, VisibleRect } from './layout-types.js';
 
 /**
  * A container's pan and zoom: where its layout origin sits in the space it is
@@ -84,6 +84,16 @@ export function toLayoutScroll(
 ): { x: number; y: number } {
   if (isIdentityView(view)) return scroll;
   return { x: (scroll.x - view.x) / view.scale, y: (scroll.y - view.y) / view.scale };
+}
+
+/** The part of the layout in view: a scroll offset and a viewport, through `view`. */
+export function visibleRect(
+  scroll: { x: number; y: number },
+  view: View,
+  viewport: Size | null,
+): VisibleRect {
+  const { x, y } = toLayoutScroll(scroll, view);
+  return { x, y, w: viewport?.w ?? 0, h: viewport?.h ?? 0 };
 }
 
 /**

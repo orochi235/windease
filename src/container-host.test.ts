@@ -139,14 +139,12 @@ describe('ContainerHost', () => {
     h.destroy();
   });
 
-  it('exposes an immutable default scroll without sharing writable state', () => {
+  it('keeps each host’s visible rectangle to itself', () => {
     const a = host(build());
     const b = host(build());
-    const original = a.layout().scroll;
-    expect(Object.isFrozen(original)).toBe(true);
     a.setScroll({ x: 50, y: 0 });
-    expect(a.layout().scroll).toEqual({ x: 50, y: 0 });
-    expect(b.layout().scroll).toEqual({ x: 0, y: 0 });
+    expect(a.layout().visible).toEqual(expect.objectContaining({ x: 50, y: 0 }));
+    expect(b.layout().visible).toEqual(expect.objectContaining({ x: 0, y: 0 }));
     a.destroy();
     b.destroy();
   });
@@ -499,7 +497,7 @@ describe('ContainerHost', () => {
     h.setViewport({ w: 200, h: 400 });
     h.setScroll({ x: 0, y: 10 });
     expect(h.layout().viewport).toEqual({ w: 200, h: 400 });
-    expect(h.layout().scroll).toEqual({ x: 0, y: 10 });
+    expect(h.layout().visible).toEqual(expect.objectContaining({ x: 0, y: 10 }));
     expect(changes).toBe(0);
   });
 

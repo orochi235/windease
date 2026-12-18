@@ -17,7 +17,7 @@ import { captureContainerStrategy } from '../store/container.js';
 import { readTrialSize } from '../store/trial.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
-import { toLayoutScroll } from '../view.js';
+import { visibleRect } from '../view.js';
 import { affectsResizeLocked, applyPlacements, writePlacement } from './placement.js';
 import {
   currentState,
@@ -271,9 +271,7 @@ export function dispatchAffordance(
   const event: LayoutEvent = {
     ...input,
     ...(s.pointer ? { layoutPointer: s.pointer } : {}),
-    ...(input.kind === 'drag'
-      ? { layoutViewport: { ...viewport, ...toLayoutScroll(s.scroll, s.view) } }
-      : {}),
+    ...(input.kind === 'drag' ? { layoutViewport: visibleRect(s.scroll, s.view, viewport) } : {}),
   };
   const isCurrent = captureHostStrategy(s, container, strategy);
   const { pointer, drag, view, scroll } = s;

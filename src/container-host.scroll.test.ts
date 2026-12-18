@@ -32,22 +32,22 @@ describe('ContainerHost — scroll', () => {
     host.setScroll(point);
     const first = host.layout();
     const updates: unknown[] = [];
-    const unsubscribe = host.subscribe(() => updates.push(host.layout().scroll));
+    const unsubscribe = host.subscribe(() => updates.push(host.layout().visible));
 
     point.x = 30;
-    expect(first.scroll).toEqual({ x: 10, y: 20 });
+    expect(first.visible).toEqual(expect.objectContaining({ x: 10, y: 20 }));
     host.setScroll(point);
 
     expect(host.layout()).not.toBe(first);
-    expect(updates).toEqual([{ x: 30, y: 20 }]);
-    expect(first.scroll).toEqual({ x: 10, y: 20 });
+    expect(updates).toEqual([{ x: 30, y: 20, w: 200, h: 100 }]);
+    expect(first.visible).toEqual(expect.objectContaining({ x: 10, y: 20 }));
     unsubscribe();
     host.destroy();
   });
 
   it('reports no scroll until told otherwise', () => {
     const { host } = seeded();
-    expect(host.layout().scroll).toEqual({ x: 0, y: 0 });
+    expect(host.layout().visible).toEqual(expect.objectContaining({ x: 0, y: 0 }));
   });
 
   it('clears a headless scroll offset when the host is reattached', () => {
@@ -57,14 +57,23 @@ describe('ContainerHost — scroll', () => {
     host.destroy();
     host.attach();
 
-    expect(host.layout().scroll).toEqual({ x: 0, y: 0 });
+    expect(host.layout().visible).toEqual(expect.objectContaining({ x: 0, y: 0 }));
     host.destroy();
   });
 
   it('reports what setScroll was given', () => {
     const { host } = seeded();
     host.setScroll({ x: 0, y: 40 });
-    expect(host.layout().scroll).toEqual({ x: 0, y: 40 });
+    expect(host.layout().visible).toEqual(expect.objectContaining({ x: 0, y: 40 }));
+  });
+
+  it('reports what is in view in layout pixels, through the pan and zoom', () => {
+    const { host } = seeded();
+    host.setView({ x: 0, y: 20, scale: 0.5 });
+    host.setScroll({ x: 30, y: 120 });
+    expect(host.layout().visible).toEqual({ x: 60, y: 200, w: 200, h: 100 });
+    host.setView({ x: 0, y: 0, scale: 1 });
+    expect(host.layout().visible).toEqual({ x: 30, y: 120, w: 200, h: 100 });
   });
 
   it('retains scroll measured before the first layout without a strategy', () => {
@@ -72,9 +81,9 @@ describe('ContainerHost — scroll', () => {
     const host = new ContainerHost(store, Z, new Map());
     host.setViewport({ w: 200, h: 100 });
     host.setScroll({ x: 5, y: 10 });
-    expect(host.layout().scroll).toEqual({ x: 5, y: 10 });
+    expect(host.layout().visible).toEqual(expect.objectContaining({ x: 5, y: 10 }));
     host.setScroll({ x: 5, y: 10 });
-    expect(host.layout().scroll).toEqual({ x: 5, y: 10 });
+    expect(host.layout().visible).toEqual(expect.objectContaining({ x: 5, y: 10 }));
   });
 
   it('leaves placements alone — they are unscrolled', () => {
@@ -112,7 +121,7 @@ describe('ContainerHost — scroll', () => {
     host.setScroll({ x: 0, y: 80 });
     host.layout();
     expect(layout).toHaveBeenCalledTimes(1);
-    expect(host.layout().scroll).toEqual({ x: 0, y: 80 });
+    expect(host.layout().visible).toEqual(expect.objectContaining({ x: 0, y: 80 }));
   });
 
   it('ignores a repeated offset', () => {
@@ -128,7 +137,7 @@ describe('ContainerHost — scroll', () => {
   it('survives a scroll reported before the first layout read', () => {
     const { host } = seeded();
     host.setScroll({ x: 5, y: 10 });
-    expect(host.layout().scroll).toEqual({ x: 5, y: 10 });
+    expect(host.layout().visible).toEqual(expect.objectContaining({ x: 5, y: 10 }));
   });
 });
 
@@ -153,13 +162,13 @@ describe('ContainerHost — observeScroll', () => {
     const el = fakeScroller();
     el.scrollTop = 12;
     const off = host.observeScroll(el as unknown as Element);
-    expect(host.layout().scroll).toEqual({ x: 0, y: 12 });
+    expect(host.layout().visible).toEqual(expect.objectContaining({ x: 0, y: 12 }));
 
     el.scrollTop = 64;
     el.fire();
-    expect(host.layout().scroll).toEqual({ x: 0, y: 64 });
+    expect(host.layout().visible).toEqual(expect.objectContaining({ x: 0, y: 64 }));
     off();
-    expect(host.layout().scroll).toEqual({ x: 0, y: 0 });
+    expect(host.layout().visible).toEqual(expect.objectContaining({ x: 0, y: 0 }));
   });
 
   it('detaches on teardown and on destroy', () => {
@@ -182,9 +191,9 @@ describe('ContainerHost — observeScroll', () => {
     first.scrollLeft = 2;
     second.scrollLeft = 4;
     const off = host.observeScroll(first as unknown as Element);
-    expect(host.layout().scroll.x).toBe(2);
+    expect(host.layout().visible.x).toBe(2);
     const samples: number[] = [];
-    const unsubscribe = host.subscribe(() => samples.push(host.layout().scroll.x));
+    const unsubscribe = host.subscribe(() => samples.push(host.layout().visible.x));
     host.observeScroll(second as unknown as Element);
     off();
     expect(first.count()).toBe(0);

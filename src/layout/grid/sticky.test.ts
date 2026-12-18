@@ -56,7 +56,7 @@ describe('gridStrategy placement.sticky', () => {
   it('keeps the stuck cell in view through stuckRect as the sheet scrolls', () => {
     const r = sheet();
     const heading = r.placements.get('r0c2')!;
-    const at = stuckRect(heading, r.sticky?.get('r0c2'), { x: 40, y: 100 });
+    const at = stuckRect(heading, r.sticky?.get('r0c2'), { x: 40, y: 100, w: 100, h: 100 });
     expect(at.y).toBe(102);
     expect(at.x).toBe(heading.x);
   });
@@ -96,10 +96,11 @@ describe('gridStrategy placement.sticky', () => {
       resizable: true,
     });
     const seam = (id: string, scroll: { x: number; y: number }) => {
+      const visible = { ...scroll, w: 100, h: 100 };
       const a = r.affordances.find((s) => s.id === id)!;
-      const bands = frozenBands(r.placements, r.sticky!, scroll);
+      const bands = frozenBands(r.placements, r.sticky!, visible);
       const across = id.startsWith('track-x') ? 'x' : 'y';
-      return clipUnderBand(stuckRect(a.rect, a.sticky, scroll), across, bands, a.sticky);
+      return clipUnderBand(stuckRect(a.rect, a.sticky, visible), across, bands, a.sticky);
     };
     expect(seam('track-x-1', { x: 60, y: 0 }).h).toBe(0);
     expect(seam('track-y-1', { x: 0, y: 60 }).w).toBe(0);
@@ -119,6 +120,8 @@ describe('gridStrategy placement.sticky', () => {
     const bands = frozenBands(new Map([['collapsed', empty]]), new Map([['collapsed', { x: 0 }]]), {
       x: 50,
       y: 0,
+      w: 100,
+      h: 100,
     });
     expect(bands).toEqual({});
     expect(clipUnderBand(seam, 'x', { x: empty }, undefined)).toBe(seam);

@@ -642,7 +642,7 @@ function PublishFixture({
   const ref = useRef<HTMLDivElement>(null);
   const owner = usePublishGeometry(id, ref, {
     placements: new Map(place ? [[child, place]] : []),
-    scroll: { x: 0, y: 0 },
+    visible: { x: 0, y: 0, w: 0, h: 0 },
     ...(unplaced ? { unplaced } : {}),
   });
   return (
@@ -891,14 +891,17 @@ it.each(['document', 'shadow root', 'placed slot with a shadow portal'] as const
       const ref = useRef<HTMLDivElement>(null);
       usePublishGeometry(inner, ref, {
         placements: new Map([[pane, panePlacement]]),
-        scroll: { x: 0, y: 0 },
+        visible: { x: 0, y: 0, w: 0, h: 0 },
       });
       return <div ref={ref} data-node-container={inner} />;
     }
 
     function Outer() {
       const ref = useRef<HTMLDivElement>(null);
-      usePublishGeometry(outer, ref, { placements: outerPlacements, scroll: { x: 0, y: 0 } });
+      usePublishGeometry(outer, ref, {
+        placements: outerPlacements,
+        visible: { x: 0, y: 0, w: 0, h: 0 },
+      });
       registry = useGeometryRegistry() ?? undefined;
       return (
         <div ref={ref} data-node-container={outer}>

@@ -1289,7 +1289,7 @@ describe('desktop iconFrom', () => {
     expect(r.sticky?.get('i1')).toEqual({ y: 4, trailingY: true });
     expect(r.affordances[0]?.sticky).toEqual({ y: 4, trailingY: true });
     expect(
-      stuckRect(r.placements.get('i1')!, r.sticky?.get('i1'), { x: 0, y: -50 }, CONTAINER).y,
+      stuckRect(r.placements.get('i1')!, r.sticky?.get('i1'), { x: 0, y: -50, ...CONTAINER }).y,
     ).toBe(226);
   });
 

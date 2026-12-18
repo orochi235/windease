@@ -205,8 +205,11 @@ export {
 export {
   clipUnderBand,
   clipUnderBands,
+  drawnSize,
   frozenBands,
   frozenPaneRects,
+  restingPoint,
+  shownRect,
   stuckRect,
 } from './layout/sticky.js';
 export { stripStrategy } from './layout/strip/index.js';
@@ -260,6 +263,7 @@ export type {
   StrategyCommand,
   StrategyRegistry,
   Turn,
+  VisibleRect,
 } from './layout-types.js';
 export {
   destroyBlockedBy,
@@ -368,7 +372,6 @@ export {
   IDENTITY_VIEW,
   isIdentityView,
   toLayoutDelta,
-  toLayoutScroll,
   toLocalPoint,
   type View,
   viewTransform,

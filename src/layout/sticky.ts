@@ -1,22 +1,22 @@
-import type { Rect, Size, StickyInset } from '../layout-types.js';
+import type { PlacedRect, Rect, Size, StickyInset, VisibleRect } from '../layout-types.js';
+import type { LayoutPoint } from '../space.js';
 
 /**
- * Where a sticky placement shows at `scroll`: at its own position until the
- * scroll reaches it, then held `inset` from the visible edge on each axis the
- * inset names. Supply the viewport in layout pixels to hold a trailing edge. Pure, so a host recomputes it per scroll frame without
- * re-running the strategy.
+ * Where a sticky placement shows while `visible` is in view: at its own
+ * position until the scroll reaches it, then held `inset` from the visible
+ * edge on each axis the inset names. Pure, so a host recomputes it per scroll
+ * frame without re-running the strategy.
  *
  * @group Layout
  */
 export function stuckRect<T extends Rect>(
   rect: T,
   inset: StickyInset | undefined,
-  scroll: { x: number; y: number },
-  viewport?: Size | null,
+  visible: VisibleRect,
 ): T {
   if (!inset) return rect;
-  const x = stuckOffset(rect.x, rect.w, inset.x, scroll.x, inset.trailingX, viewport?.w);
-  const y = stuckOffset(rect.y, rect.h, inset.y, scroll.y, inset.trailingY, viewport?.h);
+  const x = stuckOffset(rect.x, rect.w, inset.x, visible.x, visible.w, inset.trailingX);
+  const y = stuckOffset(rect.y, rect.h, inset.y, visible.y, visible.h, inset.trailingY);
   return x === rect.x && y === rect.y ? rect : { ...rect, x, y };
 }
 
@@ -24,17 +24,57 @@ function stuckOffset(
   at: number,
   size: number,
   inset: number | undefined,
-  scroll: number,
+  start: number,
+  extent: number,
   trailing: boolean | undefined,
-  viewport: number | undefined,
 ): number {
   if (inset === undefined) return at;
-  if (!trailing) return Math.max(at, scroll + inset);
-  return viewport === undefined ? at : Math.min(at, scroll + viewport - size - inset);
+  if (!trailing) return Math.max(at, start + inset);
+  return Math.min(at, start + extent - size - inset);
+}
+
+interface ShownLayout {
+  placements: ReadonlyMap<string, PlacedRect>;
+  sticky?: ReadonlyMap<string, StickyInset> | undefined;
+  visible: VisibleRect;
 }
 
 /**
- * The individual rectangles frozen panes cover at `scroll`, grouped by
+ * Where a placed child shows now: its placement, held in view if it is sticky.
+ *
+ * @group Layout
+ */
+export function shownRect(layout: ShownLayout, id: string): PlacedRect | undefined {
+  const placed = layout.placements.get(id);
+  return placed && stuckRect(placed, layout.sticky?.get(id), layout.visible);
+}
+
+/**
+ * The point of `id`'s placement under `point`, for a point over where the child
+ * shows. The same point unless the child is stuck away from its placement.
+ *
+ * @group Layout
+ */
+export function restingPoint(layout: ShownLayout, id: string, point: LayoutPoint): LayoutPoint {
+  const placed = layout.placements.get(id);
+  const shown = shownRect(layout, id);
+  if (!placed || !shown || placed === shown) return point;
+  return { x: point.x + placed.x - shown.x, y: point.y + placed.y - shown.y };
+}
+
+/**
+ * The size a child is drawn at. A turned child's placement is the larger box
+ * reserved for its rotation.
+ *
+ * @group Layout
+ */
+export function drawnSize(placed: PlacedRect): Size {
+  const { w, h } = placed.turn ?? placed;
+  return { w, h };
+}
+
+/**
+ * The individual rectangles frozen panes cover while `visible` is in view, grouped by
  * the axis they stick on. Use with `clipUnderBands` to keep gaps open.
  *
  * @group Layout
@@ -42,14 +82,13 @@ function stuckOffset(
 export function frozenPaneRects(
   placements: ReadonlyMap<string, Rect>,
   sticky: ReadonlyMap<string, StickyInset>,
-  scroll: { x: number; y: number },
-  viewport?: Size | null,
+  visible: VisibleRect,
 ): { x: Rect[]; y: Rect[] } {
   const bands: { x: Rect[]; y: Rect[] } = { x: [], y: [] };
   for (const [id, inset] of sticky) {
     const placed = placements.get(id);
     if (!placed || !(placed.w > 0 && placed.h > 0)) continue;
-    const rect = stuckRect(placed, inset, scroll, viewport);
+    const rect = stuckRect(placed, inset, visible);
     if (inset.x !== undefined) bands.x.push(rect);
     if (inset.y !== undefined) bands.y.push(rect);
   }
@@ -57,7 +96,7 @@ export function frozenPaneRects(
 }
 
 /**
- * The boxes frozen panes cover at `scroll`: `x` bounds every placement held on
+ * The boxes frozen panes cover while `visible` is in view: `x` bounds every placement held on
  * x (a frozen column), `y` every one held on y (a heading row).
  *
  * @group Layout
@@ -65,14 +104,13 @@ export function frozenPaneRects(
 export function frozenBands(
   placements: ReadonlyMap<string, Rect>,
   sticky: ReadonlyMap<string, StickyInset>,
-  scroll: { x: number; y: number },
-  viewport?: Size | null,
+  visible: VisibleRect,
 ): { x?: Rect; y?: Rect } {
   const bands: { x?: Rect; y?: Rect } = {};
   for (const [id, inset] of sticky) {
     const placed = placements.get(id);
     if (!placed || !(placed.w > 0 && placed.h > 0)) continue;
-    const r = stuckRect(placed, inset, scroll, viewport);
+    const r = stuckRect(placed, inset, visible);
     if (inset.x !== undefined) bands.x = union(bands.x, r);
     if (inset.y !== undefined) bands.y = union(bands.y, r);
   }

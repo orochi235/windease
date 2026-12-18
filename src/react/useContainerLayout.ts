@@ -63,7 +63,7 @@ const INACTIVE_LAYOUT: HostLayout = {
   unplaced: [],
   mode: 'flow',
   view: IDENTITY_VIEW,
-  scroll: { x: 0, y: 0 },
+  visible: { x: 0, y: 0, w: 0, h: 0 },
   isPreview: false,
 };
 const noBinding = () => () => {};

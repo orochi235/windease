@@ -172,9 +172,9 @@ describe("floating snap: 'fill'", () => {
     });
     const panel = result.placements.get('win')!;
     const handle = result.affordances.find((a) => a.childId === 'win')!;
-    const scroll = { x: 0, y: 75 };
-    expect(stuckRect(panel, result.sticky?.get('win'), scroll).y).toBe(85);
-    expect(stuckRect(handle.rect, handle.sticky, scroll).y).toBe(85);
+    const visible = { x: 0, y: 75, ...container };
+    expect(stuckRect(panel, result.sticky?.get('win'), visible).y).toBe(85);
+    expect(stuckRect(handle.rect, handle.sticky, visible).y).toBe(85);
   });
 
   it('uses the free size when corner snapping retains an earlier fill in state', () => {

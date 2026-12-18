@@ -13,9 +13,9 @@ import {
   type Size,
   type StickyInset,
   stuckRect,
-  toLayoutScroll,
   trace,
   type View,
+  type VisibleRect,
 } from '../../index.js';
 import {
   bindingElement,
@@ -130,7 +130,7 @@ function scrolledSlots(
 export interface PublishableLayout {
   placements: ReadonlyMap<NodeId, PlacedRect>;
   unplaced?: readonly NodeId[];
-  scroll: { x: number; y: number };
+  visible: VisibleRect;
   /** The container's pan and zoom. Absent reads as the identity. */
   view?: View;
   sticky?: ReadonlyMap<NodeId, StickyInset>;
@@ -376,7 +376,6 @@ export function usePublishGeometry(
       const project = el ? elementTransform(el, measured) : { a: 1, b: 0, c: 0, d: 1, x: 0, y: 0 };
       const scroller = bindingElement(scrollRef);
       const measuredScroll = el && scroller && scroller !== el && composedContains(scroller, el);
-      const addScroll = measuredScroll ? 0 : 1 / view.scale;
       const { x: left, y: top } = el ? clientInsets(el) : { x: 0, y: 0 };
       const slot =
         placedByParent && el
@@ -396,9 +395,10 @@ export function usePublishGeometry(
         originX = project.x + (followSlot ? selfRect.x - placedBox.x : (win?.scrollX ?? 0));
         originY = project.y + (followSlot ? selfRect.y - placedBox.y : (win?.scrollY ?? 0));
       }
-      const localX = left - layout.scroll.x * addScroll;
-      const localY = top - layout.scroll.y * addScroll;
-      const held = toLayoutScroll(layout.scroll, view);
+      const { visible } = layout;
+      // The scroller sits outside the view, so its offset still has the pan in it.
+      const localX = left - (measuredScroll ? 0 : visible.x + view.x / view.scale);
+      const localY = top - (measuredScroll ? 0 : visible.y + view.y / view.scale);
       const owned = new Map<string, PlacedRect>();
       const shadowRoots = new Set<Node>();
       if (owns && (!placedByParent || selfRect)) {
@@ -411,7 +411,7 @@ export function usePublishGeometry(
             shadowRoots,
           );
         for (const [cid, placed] of placedChildren) {
-          const r = stuckRect(placed, layout.sticky?.get(cid), held, layout.viewport);
+          const r = stuckRect(placed, layout.sticky?.get(cid), visible);
           const p = transformedPlacementBounds(project, { ...r, x: r.x + localX, y: r.y + localY });
           const key = String(cid);
           const offset = offsets?.get(key);

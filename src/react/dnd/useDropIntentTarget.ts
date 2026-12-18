@@ -14,12 +14,14 @@ import {
   type ContainerLayout,
   type NodeId,
   type Rect,
+  restingPoint,
   type StickyInset,
-  stuckRect,
-  toLayoutScroll,
+  shownRect,
   trace,
+  type VisibleRect,
 } from '../../index.js';
 import type { LayoutCell } from '../../layout-types.js';
+import { visibleRect } from '../../view.js';
 import {
   bindingElement,
   clientInsets,
@@ -100,14 +102,14 @@ function unshiftedChildren(
   scroller: Element,
 ): { id: string; rect: Rect }[] {
   const transform = elementTransform(el, box);
-  const scroll = liveLayoutScroll(layout, scroller);
+  const { placements, sticky } = layout;
+  const live = { placements, sticky, visible: liveVisible(layout, scroller) };
   const inset = clientInsets(el);
   const offsetX = inset.x - (el.scrollLeft ?? 0);
   const offsetY = inset.y - (el.scrollTop ?? 0);
   return order.flatMap((id) => {
-    const placement = layout.placements.get(id as NodeId);
-    if (!placement) return [];
-    const r = stuckRect(placement, layout.sticky?.get(id as NodeId), scroll, layout.viewport);
+    const r = shownRect(live, id);
+    if (!r) return [];
     const bounds = transformedBounds(transform, { ...r, x: r.x + offsetX, y: r.y + offsetY });
     return [
       { id, rect: { ...bounds, x: transform.x + bounds.x, y: transform.y + bounds.y, z: r.z } },
@@ -115,8 +117,10 @@ function unshiftedChildren(
   });
 }
 
-function liveLayoutScroll(layout: ContainerLayout, scroller: Element): Point {
-  return toLayoutScroll({ x: scroller.scrollLeft ?? 0, y: scroller.scrollTop ?? 0 }, layout.view);
+/** What is in view now. The layout's own answer waits for the scroll event. */
+function liveVisible(layout: ContainerLayout, scroller: Element): VisibleRect {
+  const scroll = { x: scroller.scrollLeft ?? 0, y: scroller.scrollTop ?? 0 };
+  return visibleRect(scroll, layout.view, layout.viewport);
 }
 
 function containsPoint(rect: Rect, point: Point): boolean {
@@ -138,18 +142,16 @@ function cellProbePoint(
   source: NodeId,
 ): Point {
   if (!layout.sticky?.size) return point;
-  const scroll = liveLayoutScroll(layout, scroller);
+  const { placements, sticky } = layout;
+  const live = { placements, sticky, visible: liveVisible(layout, scroller) };
   let target = point;
   let depth = -Infinity;
   for (const id of order) {
     if (id === source) continue;
-    const inset = layout.sticky.get(id);
-    const pane = layout.placements.get(id);
-    if (!pane || !inset || pane.z < depth) continue;
-    const shown = stuckRect(pane, inset, scroll, layout.viewport);
-    if (!containsPoint(shown, point)) continue;
-    depth = pane.z;
-    target = { x: point.x + pane.x - shown.x, y: point.y + pane.y - shown.y };
+    const shown = sticky?.has(id) ? shownRect(live, id) : undefined;
+    if (!shown || shown.z < depth || !containsPoint(shown, point)) continue;
+    depth = shown.z;
+    target = restingPoint(live, id, point);
   }
   return target;
 }
