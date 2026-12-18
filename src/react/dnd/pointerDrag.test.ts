@@ -22,7 +22,7 @@ function controller() {
 }
 
 function move(buttons: number) {
-  fireEvent.pointerMove(window, { ...start, clientX: 8, buttons });
+  fireEvent.pointerMove(window, { ...start, clientX: 8, buttons, button: -1 });
 }
 
 function blocked(type: string): boolean {
@@ -182,7 +182,7 @@ it('ignores compatibility mouseup from a pen during a mouse drag', () => {
   });
   fireEvent.mouseUp(window, { button: 0, clientX: 40, clientY: 20 });
   expect(drag.state()?.draggingId).toBe(A);
-  fireEvent.mouseUp(window, { button: 0, buttons: 2, clientX: 8, clientY: 0 });
+  fireEvent.mouseUp(window, { button: 0, buttons: 2, clientX: 40, clientY: 20 });
   expect(drag.state()).toBeNull();
 });
 
@@ -508,6 +508,56 @@ it('drops on the primary mouse release before a chord ends', () => {
   expect(drop).toHaveBeenCalledWith({ x: 17, y: 12 });
   fireEvent.pointerUp(window, { ...start, clientX: 22, button: 2, buttons: 0 });
   expect(drop).toHaveBeenCalledOnce();
+});
+
+it('checks the travel threshold on a chord releasing over the drop point', () => {
+  const drag = controller();
+  const drop = vi.spyOn(drag, 'drop');
+  trackPress(drag, A, start, 4);
+  fireEvent.pointerMove(window, { ...start, clientX: 17, button: 0, buttons: 2 });
+  expect(drop).toHaveBeenCalledExactlyOnceWith({ x: 17, y: 0 });
+  expect(drag.state()).toBeNull();
+});
+
+it('cancels a drag whose stable element loses capture to another owner', () => {
+  const drag = controller();
+  trackPress(drag, A, start, 0);
+  expect(drag.state()?.draggingId).toBe(A);
+  document.documentElement.dispatchEvent(
+    new PointerEvent('lostpointercapture', { ...start, bubbles: true }),
+  );
+  expect(drag.state()).toBeNull();
+});
+
+it('refuses a native drag from the selected text node inside a grip', () => {
+  const drag = controller();
+  const grip = document.createElement('button');
+  const text = document.createTextNode('Selected title');
+  document.body.append(grip);
+  grip.append(text);
+  try {
+    trackPress(drag, A, { ...start, target: grip, currentTarget: grip }, 4);
+    const dragStart = new Event('dragstart', { bubbles: true, cancelable: true });
+    text.dispatchEvent(dragStart);
+    expect(dragStart.defaultPrevented).toBe(true);
+  } finally {
+    grip.remove();
+  }
+});
+
+it('consumes only one allowed later tap before suppressing the delayed drag click', () => {
+  vi.useFakeTimers();
+  const drag = controller();
+  const touch = { ...start, pointerType: 'touch' };
+  trackPress(drag, A, touch, 0);
+  fireEvent.pointerUp(window, touch);
+  const tap = { ...touch, pointerId: 2 };
+  fireEvent.pointerDown(window, tap);
+  fireEvent.pointerUp(window, tap);
+  const tapClick = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+  expect(document.body.dispatchEvent(tapClick)).toBe(true);
+  const delayed = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+  expect(document.body.dispatchEvent(delayed)).toBe(false);
 });
 
 it('drops a pending press on Escape or return without the primary button', () => {

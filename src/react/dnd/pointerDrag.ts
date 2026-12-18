@@ -121,7 +121,7 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: Client
     const later = laterReleases.findIndex((release) =>
       pointerId !== undefined
         ? release.id === pointerId
-        : capabilities === undefined || release.touch === capabilities.firesTouchEvents,
+        : !capabilities || release.touch === capabilities.firesTouchEvents,
     );
     if (later >= 0) {
       laterReleases.splice(later, 1);
