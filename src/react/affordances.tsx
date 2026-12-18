@@ -642,10 +642,13 @@ function ClickAffordance({
     ]);
   };
   const pressed = useRef<string | null>(null);
+  const keyed = useRef<string | null>(null);
   const press = (event: ReactMouseEvent<HTMLButtonElement>) => {
-    const held = pressed.current;
+    const pointer = event.detail > 0;
+    const held = pointer ? pressed.current : keyed.current;
     pressed.current = null;
-    if (event.detail > 0 && held !== pressBinding()) return;
+    // Assistive technology clicks with neither a pointer press nor a key held.
+    if ((pointer || held !== null) && held !== pressBinding()) return;
     dispatch({ affordanceId: affordance.id, kind: 'click', payload: {} });
   };
   const { rect } = affordance;
@@ -656,9 +659,9 @@ function ClickAffordance({
     top: rect.y,
     width: rect.w,
     height: rect.h,
+    zIndex: affordancePaintDepth(affordance),
   };
   if (affordance.cursor) style.cursor = affordance.cursor;
-    zIndex: affordancePaintDepth(affordance),
   return (
     <button
       type="button"
@@ -675,6 +678,23 @@ function ClickAffordance({
       }}
       onPointerCancel={() => {
         pressed.current = null;
+      }}
+      onKeyDown={(event) => {
+        if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+          keyed.current = pressBinding();
+        }
+      }}
+      onKeyUp={(event) => {
+        // A browser clicks for Space just after this event, still under the held press.
+        if (event.key === 'Enter') keyed.current = null;
+        else if (event.key === ' ') {
+          setTimeout(() => {
+            keyed.current = null;
+          });
+        }
+      }}
+      onBlur={() => {
+        keyed.current = null;
       }}
       onClick={press}
       draggable={false}

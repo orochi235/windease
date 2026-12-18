@@ -393,6 +393,54 @@ describe('desktop affordances in <Container>', () => {
     expect(getByRole('button', { name: 'Close' }).style.zIndex).toBe('5');
   });
 
+  it.each(['Enter', ' '])('refuses a %j press held across its window’s replacement', (key) => {
+    const store = new Store();
+    const id = asNodeId('a');
+    store.registerNode(
+      createNode({ kind: 'zone', id: ZONE, container: { strategyId: 'desktop', config: {} } }),
+    );
+    const open = () => {
+      store.registerNode(createNode({ kind: 'window', id, parentId: ZONE }));
+      store.showNode(id);
+    };
+    open();
+    const dispatch = vi.fn();
+    const { getByRole } = render(
+      <AffordanceLayer
+        render
+        affordances={[
+          {
+            id: 'minimize',
+            kind: 'click',
+            childId: id,
+            rect: { x: 0, y: 0, w: 10, h: 10, z: 1 },
+            name: 'Minimize',
+          },
+        ]}
+        dispatch={dispatch}
+        store={store}
+        parentId={ZONE}
+        hitPad={4}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+      />,
+    );
+    const button = getByRole('button', { name: 'Minimize' });
+    fireEvent.keyDown(button, { key });
+    fireEvent.click(button, { detail: 0 });
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    act(() => {
+      store.unregisterNode(id);
+      open();
+    });
+    fireEvent.click(button, { detail: 0 });
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    fireEvent.blur(button);
+    fireEvent.click(button, { detail: 0 });
+    expect(dispatch).toHaveBeenCalledTimes(2);
+  });
+
   it('retains mounted handle order after a suspended removal', async () => {
     const store = new Store();
     const handles: Affordance[] = ['first', 'second'].map((id) => ({
