@@ -30,6 +30,27 @@ test('the outer grid tracks fit inside the zone border when padding is zero', as
     .toEqual([0, 0]);
 });
 
+test('the content-sized grid redraws its tiles when the controls change', async ({ page }) => {
+  await openStory(page, 'grid--content-sized-grid');
+  const tiles = page.locator('[data-node^="card-"]');
+  await expect(tiles).toHaveCount(5);
+  await page.getByTestId('addon-control').click();
+  await page.locator('input#tileCount').fill('2');
+  await expect(page.getByTestId('tiling')).toContainText('2 x 1');
+  await expect(tiles).toHaveCount(2);
+  await page.locator('input#width').fill('200');
+  await expect(page.getByTestId('tiling')).toContainText('1 x 2');
+  await expect
+    .poll(async () => {
+      const [first, second] = [
+        await boxOf(element(page, 'card-1')),
+        await boxOf(element(page, 'card-2')),
+      ];
+      return [Math.round(second.x - first.x), second.y > first.y];
+    })
+    .toEqual([0, true]);
+});
+
 test.describe('grid placement.cell — periodic table', () => {
   test('each element sits at its group and period, leaving the gaps open', async ({ page }) => {
     await openStory(page, TABLE);

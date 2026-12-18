@@ -165,10 +165,8 @@ export const ContentSizedGrid: Story<{ tileCount: number; width: number }> = ({
   const PADDING = 8;
   const ROW_HEIGHT = 96;
   const zone = asNodeId('grid-content-sized');
-  const config = useMemo(
-    () => ({ maxCols: Math.max(1, Math.floor(width / 180)), gap: GAP, padding: PADDING }),
-    [width],
-  );
+  const maxCols = Math.max(1, Math.floor(width / 180));
+  const config = useMemo(() => ({ maxCols, gap: GAP, padding: PADDING }), [maxCols]);
 
   const store = useMemo(() => {
     const s = new Store();
@@ -208,7 +206,7 @@ export const ContentSizedGrid: Story<{ tileCount: number; width: number }> = ({
   };
 
   return (
-    <Provider store={store}>
+    <Provider key={`${maxCols}:${tileCount}`} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <p data-testid="tiling">
           {cols} x {rows} — zone {height}px tall
