@@ -74,6 +74,16 @@ test.describe('successorPolicy', () => {
     await board(page, 'custom').getByTestId('close-bravo').click();
     await expect(focused(page, 'custom')).toHaveText('Charlie');
   });
+
+  test('removing the last pane moves keyboard focus to the empty status', async ({ page }) => {
+    await openStory(page, SUCCESSOR);
+    const custom = board(page, 'custom');
+    await custom.getByTestId('hide-home').press('Enter');
+    for (const id of ['alpha', 'bravo', 'charlie'])
+      await custom.getByTestId(`close-${id}`).press('Enter');
+    await expect(focused(page, 'custom')).toHaveText('(nobody)');
+    await expect(custom.locator('.pol-readout')).toBeFocused();
+  });
 });
 
 test.describe('navigationPolicy', () => {

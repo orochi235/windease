@@ -68,7 +68,7 @@ function homeOnDestroy(ctx: SuccessorInput): NodeId | null | undefined {
 function Focused() {
   const node = useFocusedNode();
   return (
-    <p className="pol-readout">
+    <p className="pol-readout" tabIndex={-1}>
       focused: <code>{node ? String(node.meta?.title ?? node.id) : '(nobody)'}</code>
     </p>
   );
@@ -76,10 +76,14 @@ function Focused() {
 
 function Pane({ id, title }: { id: NodeId; title: string }) {
   const store = useStore();
-  const focusPane = (action: HTMLElement) => {
-    if (!store.canFocus(id)) return;
-    action.closest<HTMLElement>('[data-node]')?.focus();
-    if (store.truth.focusedId !== id) store.focusNode(id);
+  const depart = (action: HTMLElement, remove: () => void) => {
+    const status = action.closest('.pol-column')?.querySelector<HTMLElement>('.pol-readout');
+    if (store.canFocus(id)) {
+      action.closest<HTMLElement>('[data-node]')?.focus();
+      if (store.truth.focusedId !== id) store.focusNode(id);
+    }
+    remove();
+    if (store.truth.focusedId === null) status?.focus();
   };
   return (
     <div className={id === HOME ? 'pol-pane pol-pane--home' : 'pol-pane'}>
@@ -92,10 +96,7 @@ function Pane({ id, title }: { id: NodeId; title: string }) {
             data-testid={`hide-${id}`}
             aria-label={`Hide ${title}`}
             title="hide (reason: hidden)"
-            onClick={(e) => {
-              focusPane(e.currentTarget);
-              store.hideNode(id);
-            }}
+            onClick={(e) => depart(e.currentTarget, () => store.hideNode(id))}
           >
             –
           </button>{' '}
@@ -105,10 +106,7 @@ function Pane({ id, title }: { id: NodeId; title: string }) {
             data-testid={`close-${id}`}
             aria-label={`Close ${title}`}
             title="destroy (reason: destroyed)"
-            onClick={(e) => {
-              focusPane(e.currentTarget);
-              store.unregisterNode(id);
-            }}
+            onClick={(e) => depart(e.currentTarget, () => store.unregisterNode(id))}
           >
             ✕
           </button>
