@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.warp` (3 files, 2167 lines) at the fr
 `7c8dbd0498`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.20. `skulkr scour report layout.warp` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D115 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.16. `skulkr scour report layout.warp` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -47,6 +47,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  30 | codex  |        6 |   1 |      110 |  58 |  29 |      166.1 |   56.1 |    29.4% | $0.46 |    $0.13 |     2.1 |
 |  31 | codex  |        6 |   2 |      112 |  59 |  29 |      170.1 |   58.1 |    29.0% | $0.53 |    $0.13 |     2.6 |
 |  32 | codex  |        8 |   2 |      114 |  59 |  30 |      170.2 |   56.2 |    27.9% | $0.49 |    $0.13 |     2.3 |
+|  33 | codex  |        4 |   4 |      118 |  63 |  30 |      182.1 |   64.1 |    29.3% | $0.43 |    $0.13 |     1.9 |
+|  34 | codex  |        4 |   3 |      121 |  65 |  31 |      187.1 |   66.1 |    29.7% | $0.49 |    $0.13 |     2.3 |
+|  35 | codex  |        5 |   4 |      125 |  69 |  30 |      202.1 |   77.1 |    30.9% | $0.46 |    $0.13 |     2.2 |
+|  36 | codex  |        4 |   2 |      127 |  70 |  31 |      203.8 |   76.8 |    30.8% | $0.40 |    $0.13 |     1.8 |
+|  37 | codex  |        5 |   2 |      129 |  71 |  31 |      208.1 |   79.1 |    30.5% | $0.38 |    $0.13 |     1.4 |
 
 ## Estimates
 
@@ -55,7 +60,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        32 |      114 |       32.0 |   56.2 |    27.9% |       – |
+| codex       | Chao2     |         5 |       15 |       41.4 |   26.4 |    52.4% |       – |
+| all sources | Chao2     |        37 |      129 |       37.0 |   79.1 |    30.5% |       – |
 
 ## Defects
 
@@ -177,3 +183,18 @@ Each source's column counts the occasions that found the defect.
 | D112 | Swell separates a grid's row resize handle from both visible row edges                                                                                               | src/layout/warp.ts:285 (mapResult)                                                   |    31 |     1 | medium   |
 | D113 | Swell can move a tilted grid divider even when the pointer stays on its center                                                                                       | src/layout/warp.ts:256 (mapResult bandAt)                                            |    32 |     1 | medium   |
 | D114 | A lifted grid cell can make Warp reject a floating drop that requires no cell                                                                                        | src/layout/warp.ts:1588 (composed.cellAt)                                            |    32 |     1 | medium   |
+| D115 | Tearing a tab into a tilted floating layout uses one pane height for placement and a different one for drawing, so the pane lands away from the requested point      | src/layout/warp.ts:1722 (warp float.place)                                           |    33 |     5 | medium   |
+| D116 | Hit-testing on a tilted grid targets the lower row before the cursor reaches its drawn cell                                                                          | src/layout/warp.ts:1786 (pointOnCell)                                                |    33 |     1 | medium   |
+| D117 | Warp discards the explicit overflow reported by a custom pass that moves placements                                                                                  | src/layout/warp.ts:1530 (compose)                                                    |    33 |     1 | low      |
+| D118 | Under tilt, sticky cells can overlap when a frozen column spans rows                                                                                                 | src/layout/warp.ts:517 (mappedSticky)                                                |    33 |     3 | medium   |
+| D119 | A free floating pane in fill mode jumps away from the pointer under tilt                                                                                             | src/layout/warp.ts:1852 (warp)                                                       |    34 |     1 | medium   |
+| D120 | An outer tilt changes the swell pointer used to measure overflow                                                                                                     | src/layout/warp.ts:1525 (compose)                                                    |    34 |     1 | medium   |
+| D121 | A lifted floating pane misses its grab point when it leaves a fill                                                                                                   | src/layout/warp.ts:1853 (warp)                                                       |    34 |     1 | medium   |
+| D122 | Under swell, dragging a desktop window's north resize corners leaves the corner off the pointer                                                                      | src/layout/warp.ts:1472 (warp)                                                       |    35 |     2 | medium   |
+| D123 | Swell with gain alone leaves grid row resize handles detached from the cells they resize                                                                             | src/layout/warp.ts:888 (swell)                                                       |    35 |     1 | medium   |
+| D124 | Under tilt, a tall desktop window jumps when dragged by its title bar                                                                                                | src/layout/warp.ts:687 (unproject)                                                   |    35 |     1 | medium   |
+| D125 | Warped frozen grid rows stack at different offsets in different columns                                                                                              | src/layout/warp.ts:518 (mappedSticky)                                                |    35 |     1 | medium   |
+| D126 | Swell makes grid span resizing snap before the drawn edge reaches the midpoint                                                                                       | src/layout/warp.ts:1051 (swell, invertAffordance)                                    |    36 |     1 | medium   |
+| D127 | Placement lookup returns a flat rect for a pane withheld by a pass                                                                                                   | src/layout/warp.ts:1334 (unwarpedPlacement)                                          |    36 |     1 | low      |
+| D128 | Swell skips geometry carried only in channels when no panes are placed                                                                                               | src/layout/warp.ts:895 (swell.apply)                                                 |    37 |     1 | low      |
+| D129 | Tilted preview cursors and cell hit tests use different points inside the same pane                                                                                  | src/layout/warp.ts:1440 (warp compose)                                               |    37 |     1 | low      |

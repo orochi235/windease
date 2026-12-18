@@ -1,0 +1,236 @@
+{
+ "run": 324,
+ "areas": [
+  {
+   "area": "layout.warp",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
+     "defects": [
+      {
+       "id": "D118",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D125",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts",
+        "src/layout/grid/sticky.ts"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D123",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D126",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D127",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D129",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D122",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D120",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D117",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts",
+        "src/layout-types.ts",
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D118",
+       "verdict": "fixed",
+       "line": "[D118] spanning frozen cell overlaps the wider row (scour): fixed 4530d5e3",
+       "sha": "4530d5e3"
+      },
+      {
+       "id": "D125",
+       "verdict": "fixed",
+       "line": "[D125] staggered frozen tracks stack at flat offsets (scour): fixed 4530d5e3. Lanes with no cell in a track borrow the nearest lane's drawn size, and seams use the same lookup. Cost: each layout with sticky panes also visits the empty lanes and adds their entries to the list seams search.",
+       "sha": "4530d5e3"
+      },
+      {
+       "id": "D124",
+       "verdict": "fixed",
+       "line": "[D124] tall tilted window jumps on a title drag (scour): fixed ccfecef1. Where the projection folds, the window follows the pointer at its current scale. `unproject` is unchanged.",
+       "sha": "ccfecef1"
+      },
+      {
+       "id": "D123",
+       "verdict": "fixed",
+       "line": "[D123] row handles detached under gain-only swell (scour): fixed f902db91. While such a swell is active, the divider's id is `track-y-0:col-0` instead of `track-y-0`, as it already was under a lift. This is in the CHANGELOG.",
+       "sha": "f902db91"
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "[D128] swell skips channel-only geometry (scour): fixed 966b78e2",
+       "sha": "966b78e2"
+      },
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "[D126] span resize snaps early under swell (scour): fixed f902db91. The same rule now covers a desktop window's single cross-axis edges. I changed the existing grid row divider test: it expected 15px of flat travel, and the correct figure is 15 / 1.15.",
+       "sha": "f902db91"
+      },
+      {
+       "id": "D127",
+       "verdict": "fixed",
+       "line": "[D127] flat rect returned for a withheld pane (scour): fixed 966b78e2",
+       "sha": "966b78e2"
+      },
+      {
+       "id": "D129",
+       "verdict": "fixed",
+       "line": "[D129] preview cursor and cell hit test disagree (scour): fixed 3bf9ce1e. Cost: one extra layout per preview layout, only when the base has `cellAt`, as the ruling accepted.",
+       "sha": "3bf9ce1e"
+      },
+      {
+       "id": "D122",
+       "verdict": "fixed",
+       "line": "[D122] north corners leave the pointer under swell (scour): fixed 966b78e2",
+       "sha": "966b78e2"
+      },
+      {
+       "id": "D120",
+       "verdict": "fixed",
+       "line": "[D120] overflow replay uses the wrong swell pointer (scour): fixed 966b78e2. The existing nested/flat scroll extent test relied on the wrong pointer, so I moved its pointer to where swell really sees x=300.",
+       "sha": "966b78e2"
+      },
+      {
+       "id": "D117",
+       "verdict": "fixed",
+       "line": "[D117] custom pass's reported overflow discarded (scour): fixed 966b78e2. An overflow that differs from the pass's input counts as the total at that point, and later passes add to it.",
+       "sha": "966b78e2"
+      },
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] torn-out tab placed by one height and drawn at another (scour): fixed 3bf9ce1e. `page.ts` also forwards the internal size symbol, so a paged floating layout is covered.",
+       "sha": "3bf9ce1e"
+      },
+      {
+       "id": "D116",
+       "verdict": "fixed",
+       "line": "[D116] space between tilted rows targets the lower row (scour): fixed 3bf9ce1e. Rows are now matched by height alone, so a point beside a narrowed far row no longer falls through to another row.",
+       "sha": "3bf9ce1e"
+      },
+      {
+       "id": "D119",
+       "verdict": "fixed",
+       "line": "[D119] free pane in fill mode jumps under tilt (scour): fixed 3bf9ce1e",
+       "sha": "3bf9ce1e"
+      },
+      {
+       "id": "D121",
+       "verdict": "fixed",
+       "line": "[D121] lifted pane misses its grab point when leaving a fill (scour): fixed 3bf9ce1e",
+       "sha": "3bf9ce1e"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour324-layout.warp-b1",
+     "verify": {
+      "ok": true,
+      "files": 5,
+      "testFiles": {
+       "failed": 0,
+       "passed": 229,
+       "total": 229
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.9907315999999997,
+     "minutes": 19.94161666666667
+    }
+   ]
+  }
+ ],
+ "commit": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
+ "on": "main",
+ "started": "2026-12-18T20:32:33.628Z"
+}

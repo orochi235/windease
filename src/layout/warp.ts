@@ -31,11 +31,12 @@ import { mapChannelRects, readChannelRect } from './channel-rects.js';
 import { type ConfigSpec, inheritSharedFlatFields } from './config-check.js';
 import { DESKTOP_RESIZE_PREFIX } from './desktop/config.js';
 import {
+  FLOAT_DRAWN_SIZE,
   FLOAT_FILL_TARGET,
   FLOATING_DRAG_PREFIX,
-  type FloatingState,
   sizeOf as floatingSize,
   isFloating,
+  type SizedFloatHook,
 } from './floating.js';
 import {
   forwardInner,
@@ -445,8 +446,10 @@ interface StickyGroup {
   start: number;
   mappedStart: number;
   scale: number;
-  shift: number;
+  extent: number;
   trailing: boolean;
+  /** Taken from the nearest lane, for a lane with no cell of its own in this track. */
+  borrowed: boolean;
   crossStart: number;
   crossEnd: number;
 }
@@ -469,7 +472,12 @@ function stickyGroupAt(
     const overlap =
       Math.min(rect[cross] + rect[extent], group.crossEnd) -
       Math.max(rect[cross], group.crossStart);
-    if (overlap > 0 && (!best || group.start > best.start || overlap > bestOverlap)) {
+    if (overlap <= 0) continue;
+    if (
+      !best ||
+      group.start > best.start ||
+      (group.borrowed === best.borrowed ? overlap > bestOverlap : best.borrowed)
+    ) {
       best = group;
       bestOverlap = overlap;
     }
@@ -477,6 +485,25 @@ function stickyGroupAt(
   return best;
 }
 
+/** Whether a cell `extent` long at `start` lies over `group` rather than in a later track.
+ *  Overlapping tracks share less than half the smaller one. */
+function overGroup(group: StickyGroup, start: number, extent: number): boolean {
+  const shared = group.start + group.extent - start;
+  return shared > 0 && shared >= Math.min(extent, group.extent) / 2;
+}
+
+/** How far the tracks up to `group` move a cell `extent` long that sticks at `start`. */
+function stickyShift(group: StickyGroup | undefined, start: number, extent: number): number {
+  if (!group) return 0;
+  const passed = overGroup(group, start, extent) ? start - group.start : group.extent;
+  return group.mappedStart - group.start + passed * (group.scale - 1);
+}
+
+/**
+ * Sticky insets restacked around the resized panes. Each cross-axis lane stacks
+ * the widths drawn in it. A lane with no cell in a track takes that track's width
+ * from the nearest lane that has one, since the tracks stack across the whole grid.
+ */
 function mappedSticky(
   original: ReadonlyMap<string, StickyInset>,
   before: ReadonlyMap<string, Rect>,
@@ -499,41 +526,84 @@ function mappedSticky(
         ids.push(id);
         byStart.set(start, ids);
       }
-      const edges = new Set<number>();
+      if (byStart.size === 0) continue;
+      const marks = new Set<number>([-Infinity, Infinity]);
       for (const ids of byStart.values()) {
         for (const id of ids) {
           const rect = before.get(id)!;
-          edges.add(rect[cross]);
-          edges.add(rect[cross] + rect[crossExtent]);
+          marks.add(rect[cross]);
+          marks.add(rect[cross] + rect[crossExtent]);
         }
       }
-      const lanes = new Map([...edges].sort((a, b) => a - b).map((edge, index) => [edge, index]));
-      const previousByLane: (StickyGroup | undefined)[] = [];
+      const edges = [...marks].sort((a, b) => a - b);
+      const lanes = new Map(edges.map((edge, index) => [edge, index]));
+      const latest: (StickyGroup | undefined)[] = new Array(edges.length - 1).fill(undefined);
       for (const [start, ids] of [...byStart].sort(([a], [b]) => a - b)) {
-        const mapped = ids.map((id) => {
+        const own: (StickyGroup | undefined)[] = new Array(latest.length).fill(undefined);
+        for (const id of ids) {
           const rect = before.get(id)!;
-          const oldExtent = rect[extent];
-          const newExtent = after.get(id)![extent];
-          const lane = lanes.get(rect[cross])!;
-          const shift = previousByLane[lane]?.shift ?? 0;
-          const mappedStart = start + shift;
-          insets.get(id)![axis] = mappedStart;
-          return {
+          const first = lanes.get(rect[cross])!;
+          const end = lanes.get(rect[cross] + rect[crossExtent])!;
+          let shift = -Infinity;
+          for (let lane = first; lane < end; lane++) {
+            shift = Math.max(shift, stickyShift(latest[lane], start, rect[extent]));
+          }
+          const group: StickyGroup = {
             start,
-            mappedStart,
-            scale: frameScale(oldExtent, newExtent),
-            shift: shift + newExtent - oldExtent,
+            mappedStart: start + (end > first ? shift : 0),
+            scale: frameScale(rect[extent], after.get(id)![extent]),
+            extent: rect[extent],
             trailing,
+            borrowed: false,
             crossStart: rect[cross],
             crossEnd: rect[cross] + rect[crossExtent],
           };
-        });
-        for (const group of mapped) {
+          insets.get(id)![axis] = group.mappedStart;
           groups[axis].push(group);
-          const end = lanes.get(group.crossEnd)!;
-          for (let lane = lanes.get(group.crossStart)!; lane < end; lane++) {
-            previousByLane[lane] = group;
+          for (let lane = first; lane < end; lane++) own[lane] = group;
+        }
+        const ahead: number[] = new Array(latest.length);
+        for (let lane = latest.length - 1, next = -1; lane >= 0; lane--) {
+          if (own[lane]) next = lane;
+          ahead[lane] = next;
+        }
+        let behind = -1;
+        let run: { source: StickyGroup; group: StickyGroup } | undefined;
+        for (let lane = 0; lane < latest.length; lane++) {
+          const mine = own[lane];
+          const last = latest[lane];
+          if (mine) {
+            latest[lane] = mine;
+            behind = lane;
+            run = undefined;
+            continue;
           }
+          const next = ahead[lane]!;
+          const nearer =
+            behind < 0 ||
+            (next >= 0 && edges[next]! - edges[lane + 1]! < edges[lane]! - edges[behind + 1]!)
+              ? next
+              : behind;
+          const source = own[nearer];
+          if (!source || (last && overGroup(last, start, source.extent))) {
+            run = undefined;
+            continue;
+          }
+          const mappedStart = start + stickyShift(last, start, source.extent);
+          if (run?.source === source && run.group.mappedStart === mappedStart) {
+            run.group.crossEnd = edges[lane + 1]!;
+          } else {
+            const group: StickyGroup = {
+              ...source,
+              mappedStart,
+              borrowed: true,
+              crossStart: edges[lane]!,
+              crossEnd: edges[lane + 1]!,
+            };
+            groups[axis].push(group);
+            run = { source, group };
+          }
+          latest[lane] = run.group;
         }
       }
     }
@@ -579,15 +649,28 @@ interface TranslatingPass extends Pass {
   ): LayoutPoint;
 }
 const INVERT_PANE_EDGE = Symbol('invertPaneEdge');
-const INVERT_FLOAT_ORIGIN = Symbol('invertFloatOrigin');
-interface SwellPass extends TranslatingPass {
+const INVERT_FLOAT_GRAB = Symbol('invertFloatGrab');
+/** Invert the point at `ratio` across a pane of known size, by that pane's own deformation. */
+interface FloatGrabPass extends Pass {
+  [INVERT_FLOAT_GRAB](
+    point: LayoutPoint,
+    size: Size,
+    ratio: LayoutPoint,
+    args: PassArgs,
+  ): LayoutPoint;
+}
+/** The inverse for a resize edge whose drag changes the pane's own scale, or undefined
+ *  for an edge the pass inverts through the handle's frame. */
+type InvertPaneEdge = (
+  ...input: Parameters<TranslatingPass[typeof INVERT_TRANSLATION]>
+) => LayoutPoint | undefined;
+interface SwellPass extends TranslatingPass, FloatGrabPass {
   [SWELL_AXIS](args: PassArgs): 'x' | 'y' | undefined;
   [SWELL_SPLIT_AXIS](args: PassArgs): 'x' | 'y' | undefined;
-  [INVERT_PANE_EDGE]: TranslatingPass[typeof INVERT_TRANSLATION];
+  [INVERT_PANE_EDGE]: InvertPaneEdge;
 }
-interface TiltPass extends TranslatingPass {
-  [INVERT_PANE_EDGE]: TranslatingPass[typeof INVERT_TRANSLATION];
-  [INVERT_FLOAT_ORIGIN](point: LayoutPoint, size: Size, args: PassArgs): LayoutPoint;
+interface TiltPass extends TranslatingPass, FloatGrabPass {
+  [INVERT_PANE_EDGE]: InvertPaneEdge;
   [SPLIT_GRID_SEAMS](args: PassArgs): boolean;
 }
 interface TrackBand extends Affordance {
@@ -719,7 +802,22 @@ export function tilt(camera: Camera = {}): Pass {
     previous,
     pane,
     args,
-  ) => unproject(point, lensOf(camera, args), pane.y + pane.h - previous.y);
+    grab,
+  ) => {
+    const lens = lensOf(camera, args);
+    const near = pane.y + pane.h;
+    const below = near - previous.y;
+    // Far enough above the near edge, the grab draws lower as the pane moves up, so a
+    // screen point has several inverses. Follow the pointer at the pane's scale instead.
+    if (lens.c > 0 && lens.h > 0 && lens.h + lens.c * (lens.h - lens.vy - below) <= 0) {
+      const { s } = project({ x: 0, y: near }, lens);
+      return {
+        x: previous.x + (point.x - grab.screen.x) / s,
+        y: previous.y + (point.y - grab.screen.y) / s,
+      };
+    }
+    return unproject(point, lens, below);
+  };
   const pass: TiltPass = {
     name: 'tilt',
     moves: true,
@@ -772,8 +870,13 @@ export function tilt(camera: Camera = {}): Pass {
     },
     // A grab that moves with the near edge keeps its distance from that edge.
     [INVERT_TRANSLATION]: invertPaneGrab,
-    [INVERT_PANE_EDGE]: invertPaneGrab,
-    [INVERT_FLOAT_ORIGIN]: (point, size, args) => unproject(point, lensOf(camera, args), size.h),
+    // A north edge leaves the near edge, and so the pane's depth, where it is.
+    [INVERT_PANE_EDGE]: (...input) =>
+      desktopResizeEdge(input[4].affordance)?.startsWith('s')
+        ? invertPaneGrab(...input)
+        : undefined,
+    [INVERT_FLOAT_GRAB]: (point, size, ratio, args) =>
+      unproject(point, lensOf(camera, args), size.h * (1 - ratio.y)),
     invertAffordance(point, original, shown, args, affordance) {
       const affine = invertInFrame(point, original, shown);
       if (
@@ -865,6 +968,39 @@ function swellMainInverse(u: number, field: Field): number {
   return cursor + (sign * (reach * (1 + k - Math.sqrt(disc)))) / k;
 }
 
+/** The flat top-left of a pane of `size` whose drawn point at `ratio` across it is `point`. */
+function swelledOrigin(
+  point: LayoutPoint,
+  size: Size,
+  ratio: LayoutPoint,
+  field: Field,
+): LayoutPoint {
+  const mainAxis = field.axis;
+  const crossAxis = mainAxis === 'x' ? 'y' : 'x';
+  const mainExtent = mainAxis === 'x' ? size.w : size.h;
+  const crossExtent = mainAxis === 'x' ? size.h : size.w;
+  const mainRatio = clamp01(ratio[mainAxis]);
+  // The grabbed fraction lies between the two projected edges. The
+  // wanted origin therefore falls within one pane extent of the inverse.
+  let hi = swellMainInverse(point[mainAxis], field);
+  let lo = hi - mainExtent;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    const start = swellMain(mid, field);
+    const end = swellMain(mid + mainExtent, field);
+    if (start + (end - start) * mainRatio < point[mainAxis]) lo = mid;
+    else hi = mid;
+  }
+  const main = (lo + hi) / 2;
+  const focus = focusAt(Math.abs(main + mainExtent / 2 - field.cursor), field);
+  const cross =
+    point[crossAxis] -
+    crossExtent / 2 +
+    field.lift * focus -
+    (ratio[crossAxis] - 0.5) * crossExtent * (1 + field.k * focus);
+  return mainAxis === 'x' ? { x: main, y: cross } : { x: cross, y: main };
+}
+
 /**
  * Magnifies and parts a run around the cursor.
  *
@@ -887,17 +1023,22 @@ export function swell(options: SwellOptions = {}): Pass {
     [SWELL_AXIS]: (args) => fieldOf(options, args)?.axis,
     [SWELL_SPLIT_AXIS]: (args) => {
       const field = fieldOf(options, args);
-      return field && field.lift !== 0 ? (field.axis === 'x' ? 'y' : 'x') : undefined;
+      return field ? (field.axis === 'x' ? 'y' : 'x') : undefined;
     },
     configSpec: { reach: 'number', gain: 'number', lift: 'number', swellAxis: ['x', 'y'] },
     apply(result, args) {
       const field = fieldOf(options, args);
-      if (!field || (result.placements.size === 0 && result.affordances.length === 0)) {
-        trace('layout', `swell: identity (${args.pointer ? 'no gain or lift' : 'no pointer'})`);
+      const empty =
+        result.placements.size === 0 &&
+        result.affordances.length === 0 &&
+        !(result.channelRects?.length && result.channels?.size);
+      if (!field || empty) {
+        const why = field ? 'nothing placed' : args.pointer ? 'no gain or lift' : 'no pointer';
+        trace('layout', `swell: identity (${why})`);
         return result;
       }
       const next = mapResult(
-        field.lift !== 0 ? splitGridSeams(result, field.axis === 'x' ? 'y' : 'x') : result,
+        splitGridSeams(result, field.axis === 'x' ? 'y' : 'x'),
         (rect) => {
           const main = field.axis === 'x' ? rect.x + rect.w / 2 : rect.y + rect.h / 2;
           const cross = field.axis === 'x' ? rect.y + rect.h / 2 : rect.x + rect.w / 2;
@@ -971,37 +1112,24 @@ export function swell(options: SwellOptions = {}): Pass {
       const crossRatio =
         grab.ratio?.[crossAxis] ?? (grab.screen[crossAxis] - oldCrossCenter) / oldCrossLength + 0.5;
 
-      // The grabbed fraction lies between the two projected edges. The
-      // wanted origin therefore falls within one pane extent of the inverse.
-      let hi = swellMainInverse(point[mainAxis], field);
-      let lo = hi - mainExtent;
-      for (let i = 0; i < 40; i++) {
-        const mid = (lo + hi) / 2;
-        const start = swellMain(mid, field);
-        const end = swellMain(mid + mainExtent, field);
-        if (start + (end - start) * mainRatio < point[mainAxis]) lo = mid;
-        else hi = mid;
-      }
-      const main = (lo + hi) / 2;
-      const focus = focusAt(Math.abs(main + mainExtent / 2 - field.cursor), field);
-      const cross =
-        point[crossAxis] -
-        crossExtent / 2 +
-        field.lift * focus -
-        (crossRatio - 0.5) * crossExtent * (1 + field.k * focus);
+      const ratio =
+        mainAxis === 'x' ? { x: mainRatio, y: crossRatio } : { x: crossRatio, y: mainRatio };
+      const origin = swelledOrigin(point, pane, ratio, field);
       return {
-        ...previous,
-        [mainAxis]: previous[mainAxis] + main - pane[mainAxis],
-        [crossAxis]: previous[crossAxis] + cross - pane[crossAxis],
+        x: previous.x + origin.x - pane.x,
+        y: previous.y + origin.y - pane.y,
       };
+    },
+    [INVERT_FLOAT_GRAB](point, size, ratio, args) {
+      const field = fieldOf(options, args);
+      if (!field) return point;
+      const origin = swelledOrigin(point, size, ratio, field);
+      return { x: origin.x + size.w * ratio.x, y: origin.y + size.h * ratio.y };
     },
     [INVERT_PANE_EDGE](point, previous, pane, args, grab) {
       const field = fieldOf(options, args);
       const edge = desktopResizeEdge(grab.affordance);
-      if (!field || !edge || edge.length !== 2) {
-        // The caller supplies the ordinary inverse for other handles.
-        return point;
-      }
+      if (!field || edge?.length !== 2) return undefined;
       const main = field.axis;
       const cross = main === 'x' ? 'y' : 'x';
       const mainSpan = main === 'x' ? pane.w : pane.h;
@@ -1042,13 +1170,15 @@ export function swell(options: SwellOptions = {}): Pass {
       const cross = field.axis === 'x' ? 'y' : 'x';
       if (
         affordance?.kind !== `resize-${cross}` ||
-        (affordance.childId === undefined && !(GRID_SEAM_NEIGHBORS in affordance)) ||
-        desktopResizeEdge(affordance) !== undefined
+        (affordance.childId === undefined && !(GRID_SEAM_NEIGHBORS in affordance))
       )
         return affine;
       const extent = cross === 'x' ? 'w' : 'h';
       const center = (rect: Rect) => rect[cross] + rect[extent] / 2;
-      return { ...affine, [cross]: center(original) + point[cross] - center(shown) };
+      // The pane scales about its own center, which moves half as far as the
+      // dragged edge, so that edge is drawn moving by the mean of 1 and the scale.
+      const travel = (1 + frameScale(original[extent], shown[extent])) / 2;
+      return { ...affine, [cross]: center(original) + (point[cross] - center(shown)) / travel };
     },
   };
   return pass;
@@ -1161,22 +1291,18 @@ function invertPoint(
     const previousScreen = previous;
     if (previous) previous = invert(previous);
     const pane = translation?.panes[i];
-    const edge = desktopResizeEdge(affordance);
     const move = translation?.resize
       ? (pass as Partial<TiltPass & SwellPass> | undefined)?.[INVERT_PANE_EDGE]
       : (pass as Partial<TranslatingPass> | undefined)?.[INVERT_TRANSLATION];
-    at =
-      pane &&
-      previous &&
-      previousScreen &&
-      move &&
-      (!(pass && SWELL_AXIS in pass && translation?.resize) || edge?.length === 2)
-        ? move(at, previous, pane, passArgs, {
+    const moved =
+      pane && previous && previousScreen
+        ? move?.(at, previous, pane, passArgs, {
             screen: previousScreen,
             ratio: translation?.ratio,
             affordance,
           })
-        : invert(at);
+        : undefined;
+    at = moved ?? invert(at);
   }
   return at;
 }
@@ -1195,22 +1321,18 @@ function invertFloatPoint(
   const reverse = (extents?: readonly Size[]) => {
     let at = point;
     for (let i = passes.length - 1; i >= 0; i--) {
-      const pass = passes[i] as Partial<TiltPass>;
+      const pass = passes[i] as Partial<FloatGrabPass>;
       const extent = extents?.[i] ?? size;
       at =
-        extent && pass[INVERT_FLOAT_ORIGIN]
-          ? pass[INVERT_FLOAT_ORIGIN](
-              at,
-              { w: extent.w, h: extent.h * (1 - ratio.y) },
-              passArgs[i]!,
-            )
-          : (pass.invert?.(at, passArgs[i]!) ?? at);
+        (extent && pass[INVERT_FLOAT_GRAB]?.(at, extent, ratio, passArgs[i]!)) ??
+        pass.invert?.(at, passArgs[i]!) ??
+        at;
     }
     return at;
   };
   let at = reverse();
   let outer = passes.length - 1;
-  while (outer > 0 && !(INVERT_FLOAT_ORIGIN in passes[outer]!)) outer--;
+  while (outer > 0 && !(INVERT_FLOAT_GRAB in passes[outer]!)) outer--;
   if (!size || outer < 1) return at;
   // The inner passes can change the depth the outer pass saw. Reproject the
   // candidate between inversions until its intermediate extents settle.
@@ -1320,11 +1442,17 @@ interface WarpedAffordance extends Affordance {
   [WARPED_AFFORDANCE]?: WarpFrames;
 }
 
+interface ContentPass {
+  pass: Pass;
+  pointer: LayoutPoint | undefined;
+}
+
 const WARP_CONTENT = Symbol('warpContent');
 interface WarpContent extends LayoutResult<string> {
   [WARP_CONTENT]?: {
     base: LayoutResult<string>;
-    passes: readonly Pass[];
+    /** The passes that deform content, each with the pointer it ran with. */
+    chain: readonly ContentPass[];
     placements: LayoutResult<string>['placements'];
     overflow: Overflow | undefined;
   };
@@ -1337,7 +1465,7 @@ export function unwarpedPlacement<TId extends string>(
 ): PlacedRect | undefined {
   const shown = result.placements.get(id);
   const frames = (result as WarpContent)[WARP_CONTENT];
-  return frames && frames.placements.get(id) === shown
+  return shown && frames?.placements.get(id) === shown
     ? (frames.base.placements.get(id) ?? shown)
     : shown;
 }
@@ -1353,7 +1481,20 @@ function outside(placements: ReadonlyMap<string, Rect>, container: Size): Requir
   return over;
 }
 
-/** Keep the base overflow policy and include only newly deformed reach. */
+/** Whether a pass stated an overflow of its own rather than carrying its input's along. */
+function reportsOverflow(from: LayoutResult<string>, to: LayoutResult<string>): boolean {
+  if (!to.overflow || to.overflow === from.overflow) return false;
+  const { w, h, left = 0, top = 0 } = to.overflow;
+  const old = from.overflow;
+  return (
+    w !== (old?.w ?? 0) ||
+    h !== (old?.h ?? 0) ||
+    left !== (old?.left ?? 0) ||
+    top !== (old?.top ?? 0)
+  );
+}
+
+/** Keep the overflow `base` reported and include only reach deformed since. */
 function deformedOverflow(
   base: LayoutResult<string>,
   content: LayoutResult<string>,
@@ -1413,9 +1554,10 @@ export function warp<TState, TMeta = unknown>(
     Object.assign({}, strategy.configSpec, ...passes.map((pass) => pass.configSpec));
   if (configSpec && strategy.configSpec) inheritSharedFlatFields(configSpec, strategy.configSpec);
 
-  const contentPasses = passes.filter((pass) => pass.affectsOverflow !== false);
+  const allContent = passes.every((pass) => pass.affectsOverflow !== false);
   trace('layout', `${name}: composed over ${passes.length} pass(es)`);
-  const float = strategy.float;
+  const float: SizedFloatHook<TState> | undefined = strategy.float;
+  const drawnSize = float?.[FLOAT_DRAWN_SIZE] ?? itemSize;
   const floatFrames = float && new WeakMap<LayoutPoint, { id: string; flat: PlacedRect }>();
 
   const compose = (
@@ -1432,13 +1574,14 @@ export function warp<TState, TMeta = unknown>(
     };
     const pointers = pointersFor(passes, input.pointer, args);
     const { pointer: _screen, preview, ...rest } = input;
+    // A strategy with `cellAt` gets the preview cursor at the point `cellAt` would get.
+    const cursorAt = (cursor: LayoutPoint) =>
+      strategy.cellAt ? pointOnCell(cursor, args).point : invertPoint(passes, cursor, args);
     const inner = pointers[0];
     let result = strategy.layout({
       ...rest,
       ...(inner ? { pointer: inner } : {}),
-      ...(preview
-        ? { preview: { ...preview, cursor: invertPoint(passes, preview.cursor, args) } }
-        : {}),
+      ...(preview ? { preview: { ...preview, cursor: cursorAt(preview.cursor) } } : {}),
     }) as LayoutResult<string>;
     const base = result;
     const inherited = (base as WarpContent)[WARP_CONTENT];
@@ -1469,15 +1612,20 @@ export function warp<TState, TMeta = unknown>(
           (a.kind === 'drag-xy' ||
             a.kind === 'drag-y' ||
             a.kind === 'drag-x' ||
-            desktopResizeEdge(a)?.startsWith('s'))
+            desktopResizeEdge(a)?.startsWith('s') ||
+            desktopResizeEdge(a)?.length === 2)
             ? { panes: [result.placements.get(a.childId)] }
             : {}),
         },
       ]),
     );
     let moved = false;
+    // The last result whose overflow was stated outright; reach grows from there.
+    let stated = inheritedContent?.base ?? base;
+    const replays = inheritedContent !== undefined || !allContent;
     passes.forEach((pass, i) => {
       const mapped = pass.apply(result, { ...args, pointer: pointers[i] });
+      if (!replays && reportsOverflow(result, mapped)) stated = mapped;
       if (pass.moves && result !== mapped) moved = true;
       result = mapped;
       seeFrame?.(result.placements);
@@ -1516,18 +1664,19 @@ export function warp<TState, TMeta = unknown>(
     }
     if (!moved && !inheritedContent) return result;
     const flatBase = inheritedContent?.base ?? base;
-    const contentChain = inheritedContent
-      ? [...inheritedContent.passes, ...contentPasses]
-      : contentPasses;
-    let content = flatBase;
-    if (!inheritedContent && passes.length === contentPasses.length) content = result;
-    else {
-      const contentPointers = pointersFor(contentChain, input.pointer, args);
-      contentChain.forEach((pass, i) => {
-        content = pass.apply(content, { ...args, pointer: contentPointers[i] });
-      });
+    const chain: ContentPass[] = [...(inheritedContent?.chain ?? [])];
+    passes.forEach((pass, i) => {
+      if (pass.affectsOverflow !== false) chain.push({ pass, pointer: pointers[i] });
+    });
+    let content = replays ? flatBase : result;
+    if (replays) {
+      for (const { pass, pointer } of chain) {
+        const next = pass.apply(content, { ...args, pointer });
+        if (reportsOverflow(content, next)) stated = next;
+        content = next;
+      }
     }
-    const overflow = deformedOverflow(flatBase, content, input.container);
+    const overflow = deformedOverflow(stated, content, input.container);
     if (
       projectTravel &&
       strategy.dispatchAffordance === dispatchStrip &&
@@ -1580,7 +1729,7 @@ export function warp<TState, TMeta = unknown>(
       ...(overflow ? { overflow } : {}),
       [WARP_CONTENT]: {
         base: flatBase,
-        passes: contentChain,
+        chain,
         placements: result.placements,
         overflow,
       },
@@ -1719,7 +1868,7 @@ export function warp<TState, TMeta = unknown>(
           options: input.options,
         };
         const item = input.incumbent ?? input.incoming;
-        const size = input.size ?? (item && itemSize(item)) ?? undefined;
+        const size = input.size ?? (item && drawnSize(item)) ?? undefined;
         const at = invertFloatPoint(passes, input.at, args, size, input.id);
         return float.place({ ...input, at });
       },
@@ -1727,7 +1876,12 @@ export function warp<TState, TMeta = unknown>(
   const contains = (rect: Rect, at: LayoutPoint) =>
     at.x >= rect.x && at.x < rect.x + rect.w && at.y >= rect.y && at.y < rect.y + rect.h;
 
-  const gridRowPoint = (point: LayoutPoint, args: PassArgs): LayoutPoint | undefined => {
+  /** A point outside every pane, carried through the drawn grid row it is in. The space
+   *  drawn between two rows belongs to the row before it, as a grid's own gap does. */
+  const gridRowPoint = (
+    point: LayoutPoint,
+    args: PassArgs,
+  ): { at: LayoutPoint; between: boolean } | undefined => {
     if (
       strategy.cellAt !== gridStrategy.cellAt ||
       !passes.some((pass) => (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(args))
@@ -1735,6 +1889,7 @@ export function warp<TState, TMeta = unknown>(
       return;
     const { x, y } = gridGeometry(args.items, args.container, args.options as GridConfig);
     const pointers = pointersFor(passes, args.pointer, args);
+    let above: Rect[] | undefined;
     for (let row = 0; row < y.count; row++) {
       const flat = {
         x: x.start(0),
@@ -1753,9 +1908,16 @@ export function warp<TState, TMeta = unknown>(
         frames.push(rect);
       }
       const shown = result.placements.get(id);
-      if (shown && frames.length === passes.length + 1 && contains(shown, point)) {
-        return invertPoint(passes, point, args, frames);
+      if (!shown || frames.length !== passes.length + 1) continue;
+      const last = above?.at(-1);
+      if (above && last && point.y >= last.y + last.h && point.y < shown.y) {
+        const at = invertPoint(passes, point, args, above);
+        return { at: { x: at.x, y: Math.min(at.y, flat.y - 1e-6) }, between: true };
       }
+      if (point.y >= shown.y && point.y < shown.y + shown.h) {
+        return { at: invertPoint(passes, point, args, frames), between: false };
+      }
+      above = frames;
     }
   };
 
@@ -1775,6 +1937,7 @@ export function warp<TState, TMeta = unknown>(
         ...(args.pointer ? { pointer: args.pointer } : {}),
       },
       (placements) => frames.push(placements),
+      false,
     );
     let hit: { id: string; z: number } | undefined;
     for (const { id } of args.items) {
@@ -1783,8 +1946,9 @@ export function warp<TState, TMeta = unknown>(
         hit = { id, z: Math.round(rect.z) };
     }
     const hitFrames = hit && frames.map((frame) => frame.get(hit.id));
+    const row = hit ? undefined : gridRowPoint(point, args);
     const innerPoint =
-      (!hit ? gridRowPoint(point, args) : undefined) ??
+      row?.at ??
       invertPoint(
         passes,
         point,
@@ -1795,7 +1959,9 @@ export function warp<TState, TMeta = unknown>(
     // pointer missed it on screen. Preserve the empty-cell fallback only
     // when the inverse is outside every drawn pane's original frame.
     const missedPane =
-      !hit && [...(frames[0]?.values() ?? [])].some((rect) => contains(rect, innerPoint));
+      !hit &&
+      !row?.between &&
+      [...(frames[0]?.values() ?? [])].some((rect) => contains(rect, innerPoint));
     return { point: innerPoint, missedPane };
   };
 
@@ -1842,16 +2008,7 @@ export function warp<TState, TMeta = unknown>(
             }
             const payload = { ...flat.payload, [FLOAT_FILL_TARGET]: target?.id ?? null };
             const childId = mapped.original.childId;
-            const fill =
-              childId === undefined
-                ? undefined
-                : (state as Partial<FloatingState> | undefined)?.at?.[childId]?.fill;
-            if (
-              !target &&
-              options.snap === 'fill' &&
-              fill !== undefined &&
-              passes.some((pass) => INVERT_FLOAT_ORIGIN in pass)
-            ) {
+            if (options.snap === 'fill' && passes.some((pass) => INVERT_FLOAT_GRAB in pass)) {
               const item = items.find(({ id }) => id === childId);
               const frame = mapped.panes?.at(-1);
               const previous = e.payload.point;

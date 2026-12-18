@@ -14,6 +14,7 @@ import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { readCount } from './capacity.js';
 import { isPlainObject, optionBagSpec } from './config-check.js';
+import { FLOAT_DRAWN_SIZE, type SizedFloatHook } from './floating.js';
 import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from './forward.js';
 import { carryPoint, carryResult, type FrameSpec, inward, outward } from './frame-fields.js';
 import {
@@ -415,7 +416,9 @@ function pageFloat<TInner>(
   hook: FloatHook<TInner>,
   inner: LayoutStrategy<TInner, string, unknown>,
 ): FloatHook<PageState<TInner>> {
-  const out: FloatHook<PageState<TInner>> = {
+  const drawnSize = (hook as SizedFloatHook<TInner>)[FLOAT_DRAWN_SIZE];
+  const out: SizedFloatHook<PageState<TInner>> = {
+    ...(drawnSize ? { [FLOAT_DRAWN_SIZE]: drawnSize } : {}),
     keys: [...hook.keys, 'page'],
     place({ id, at, size, state, options, container, items, incumbent }) {
       const cfg = options as PageConfig;
