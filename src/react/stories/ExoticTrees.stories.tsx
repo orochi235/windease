@@ -29,11 +29,13 @@ import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
 import { PresetCode } from './presetCode.js';
 import { shareLabel } from './share-label.js';
+import { tabStopOf, usePanelTabIndex } from './tab-stops.js';
 
 function TreeTab({
   id,
   title,
   active,
+  tabStop,
   height,
   onPick,
   onNavigate,
@@ -41,6 +43,7 @@ function TreeTab({
   id: NodeId;
   title: string;
   active: boolean;
+  tabStop: boolean;
   height: number;
   onPick: () => void;
   onNavigate: (event: KeyboardEvent<HTMLButtonElement>) => void;
@@ -55,9 +58,9 @@ function TreeTab({
       style={{ height, touchAction: 'none' }}
       data-testid={`xt-tab-${id}`}
       id={`xt-tab-${id}`}
-      aria-controls={`xt-panel-${id}`}
+      aria-controls={active ? `xt-panel-${id}` : undefined}
       aria-selected={active}
-      tabIndex={active ? 0 : -1}
+      tabIndex={tabStop ? 0 : -1}
       title={title}
       onClick={onPick}
       onKeyDown={onNavigate}
@@ -78,7 +81,9 @@ function TabStrip({
   headerSize: number;
   tabSize: number;
 }) {
-  const { tabs, activeId, activate, band } = useStack(id);
+  const stack = useStack(id);
+  const { tabs, activeId, activate, band } = stack;
+  const tabStop = tabStopOf(stack);
   const height = stacked ? tabSize : headerSize;
   const navigate = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -113,6 +118,7 @@ function TabStrip({
           id={tab.id}
           title={tab.title}
           active={tab.id === activeId}
+          tabStop={tab.id === tabStop}
           height={tab.bar?.h ?? (stacked ? height : (band?.h ?? height))}
           onPick={() => activate(tab.id)}
           onNavigate={(event) => navigate(index, event)}
@@ -124,13 +130,14 @@ function TabStrip({
 
 function useTabPanel(node: Node) {
   const store = useStore();
+  const tabIndex = usePanelTabIndex(node.id);
   const parent = node.membership ? store.getNode(node.membership.parentId) : undefined;
   return parent?.container?.strategyId === 'stack'
     ? {
         role: 'tabpanel',
         id: `xt-panel-${node.id}`,
         'aria-labelledby': `xt-tab-${node.id}`,
-        tabIndex: 0,
+        tabIndex,
       }
     : {};
 }

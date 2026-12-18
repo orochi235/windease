@@ -168,6 +168,16 @@ test.describe('Windows 3.1 minimized icons', () => {
     const progman = await settledBox(node(page, 'win31-progman'));
     expect(await hitAt(page, overlapCenter(restored, progman))).toBe('win31-app-7');
   });
+
+  test('no top window is reported once every window is an icon', async ({ page }) => {
+    await pick(page, 'win31-minimized-icons', 'win31-desktop');
+    const top = page.getByTestId('xd-top');
+    await expect(top).toHaveText('win31-filemgr');
+    await toggle(page, 'win31-filemgr').click();
+    await expect(top).toHaveText('win31-progman');
+    await toggle(page, 'win31-progman').click();
+    await expect(top).toHaveText('');
+  });
 });
 
 test.describe('GIMP multi-window', () => {
@@ -333,6 +343,14 @@ test.describe('Chrome with 150 tabs', () => {
     await expect(page.locator('[data-testid^="page-"]')).toHaveCount(1);
   });
 
+  test('keeps the active tab in view as the window narrows', async ({ page }) => {
+    await pick(page, 'chrome-150-tabs', 'chrome-window');
+    const close = page.getByTestId('close-chrome-tab-150');
+    await expect(close).toBeInViewport({ ratio: 0.9 });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(close).toBeInViewport({ ratio: 0.9 });
+  });
+
   test('moves keyboard focus and selection together', async ({ page }) => {
     await pick(page, 'chrome-150-tabs', 'chrome-window');
     await page.getByTestId('tab-chrome-tab-150').press('ArrowLeft');
@@ -354,6 +372,7 @@ test.describe('Chrome with 150 tabs', () => {
     const panel = page.getByRole('tabpanel', { name: 'Tab 150', exact: true });
     await expect(panel).toBeFocused();
     await expect(active).toHaveAttribute('aria-controls', (await panel.getAttribute('id'))!);
+    await expect(page.getByTestId('tab-chrome-tab-149')).not.toHaveAttribute('aria-controls');
     await expect(page.getByTestId('xd-top')).toHaveText('chrome-tab-150');
     await active.press('Delete');
     const previous = page.getByTestId('tab-chrome-tab-149');
@@ -406,6 +425,25 @@ test.describe('Photoshop panel groups', () => {
     await expect(page.getByTestId('xd-floating')).not.toHaveText(/ps-layers/);
     await expect(props.getByTestId('tab-ps-layers')).toHaveCount(1);
     await expect(props.getByTestId('tab-ps-layers')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('no tab is selected while the group previews a panel it has no tab for', async ({
+    page,
+  }) => {
+    await pick(page, 'photoshop-panel-dock', 'ps-workspace');
+    const layers = page.getByTestId('tab-ps-layers');
+    const strip = page.getByRole('tablist').filter({ has: layers });
+    await expect(layers).toHaveAttribute('aria-selected', 'true');
+    const from = centerOf(await settledBox(page.getByTestId('chip-ps-color')));
+    const to = centerOf(await settledBox(page.getByTestId('stack-ps-group-layers')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    await expect(page.getByTestId('page-ps-layers')).toHaveCount(0);
+    await expect(layers).toHaveAttribute('aria-selected', 'false');
+    await expect(strip.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
+    await page.mouse.up();
+    await expect(page.getByTestId('tab-ps-color')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('a torn-out panel snaps to the bottom-left corner of the workspace', async ({ page }) => {

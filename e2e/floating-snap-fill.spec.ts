@@ -57,6 +57,14 @@ test.describe("floating snap: 'fill'", () => {
     await expect.poll(async () => sameBox(await boxOf(page.locator(LEGEND)), slot)).toBe(true);
   });
 
+  test('a pane can be added while pane 2 is split', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByTestId('toggle-split').click();
+    await expect(page.locator('[data-node="panel-2b"]')).toBeVisible();
+    await page.getByTestId('add-pane').click();
+    await expect(pane(page, 5)).toHaveText('Pane 5');
+  });
+
   test('the snapped legend button stays usable when a reference and more panes are present', async ({
     page,
   }) => {
