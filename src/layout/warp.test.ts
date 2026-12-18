@@ -2019,6 +2019,50 @@ describe('warp inverts the motion of an affordance', () => {
     expect(result.sticky?.get('4')?.x).toBeCloseTo((result.sticky?.get('3')?.x ?? 0) + near.w);
   });
 
+  it('stacks a frozen cell past the widest frozen neighbor in any row it spans', () => {
+    const result = warp(gridStrategy, [tilt({ tilt: 1 })]).layout({
+      items: [
+        { id: 'far', placement: { cell: { col: 0, row: 0 }, sticky: 'x' } },
+        { id: 'near', placement: { cell: { col: 0, row: 1 }, sticky: 'x' } },
+        { id: 'tall', placement: { cell: { col: 1, row: 0 }, span: { rows: 2 }, sticky: 'x' } },
+      ],
+      container: { w: 250, h: 400 },
+      state: undefined,
+      options: { cols: 3, cell: { w: 100, h: 100 }, gap: 0 },
+    });
+    const near = result.placements.get('near')!;
+    expect(near.w).toBeGreaterThan(result.placements.get('far')!.w);
+    expect(result.sticky?.get('tall')?.x).toBeCloseTo(
+      (result.sticky?.get('near')?.x ?? 0) + near.w,
+    );
+  });
+
+  it.each(['x', 'y'] as const)(
+    'stacks staggered frozen %s tracks by the drawn size of the track before',
+    (axis) => {
+      const strategy = warp(gridStrategy, [tilt({ tilt: 1 })]);
+      const result = strategy.layout({
+        items: [
+          { id: 'first', placement: { cell: { col: 0, row: 0 }, sticky: axis } },
+          { id: 'second', placement: { cell: { col: 1, row: 1 }, sticky: axis } },
+        ],
+        container: { w: 400, h: 400 },
+        state: undefined,
+        options: { resizable: true, tracks: { cols: [100, 100], rows: [100, 100] }, gap: 0 },
+      });
+      const extent = axis === 'x' ? 'w' : 'h';
+      const first = result.placements.get('first')!;
+      const second = result.placements.get('second')!;
+      expect(first[extent]).toBeLessThan(90);
+      const held = result.sticky?.get('second')?.[axis];
+      expect(held).toBeCloseTo((result.sticky?.get('first')?.[axis] ?? 0) + first[extent]);
+      const seam = result.affordances.find(({ id }) =>
+        axis === 'x' ? id === 'track-x-1:row-1' : id === 'track-y-1',
+      )!;
+      expect(seam.sticky![axis]! + seam.rect[extent] / 2).toBeCloseTo(held! + second[extent]);
+    },
+  );
+
   it('projects the warped row bands of a grid divider through an outer tilt', () => {
     const swelled = warp(gridStrategy, [swell({ axis: 'y', gain: 2, reach: 100 })]);
     const result = warp(swelled, [tilt({ tilt: 1 })]).layout({

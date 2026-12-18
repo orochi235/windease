@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- Under a warp, a frozen grid cell that spans rows or columns clears the widest
+  frozen neighbor in any of them, and a frozen track with no frozen cell before
+  it in its own row or column closes up by the drawn size of the track before.
 - A hint that `<Panel hints>` or `<Zone hints>` stops declaring is cleared
   from the node. `reconcileHints` takes the last render's hints as an optional
   fourth argument, and clears each key they named that the new ones drop.

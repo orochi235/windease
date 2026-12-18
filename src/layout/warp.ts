@@ -445,8 +445,10 @@ interface StickyGroup {
   start: number;
   mappedStart: number;
   scale: number;
-  shift: number;
+  extent: number;
   trailing: boolean;
+  /** Taken from the nearest lane, for a lane with no cell of its own in this track. */
+  borrowed: boolean;
   crossStart: number;
   crossEnd: number;
 }
@@ -469,7 +471,12 @@ function stickyGroupAt(
     const overlap =
       Math.min(rect[cross] + rect[extent], group.crossEnd) -
       Math.max(rect[cross], group.crossStart);
-    if (overlap > 0 && (!best || group.start > best.start || overlap > bestOverlap)) {
+    if (overlap <= 0) continue;
+    if (
+      !best ||
+      group.start > best.start ||
+      (group.borrowed === best.borrowed ? overlap > bestOverlap : best.borrowed)
+    ) {
       best = group;
       bestOverlap = overlap;
     }
@@ -477,6 +484,25 @@ function stickyGroupAt(
   return best;
 }
 
+/** Whether a cell `extent` long at `start` lies over `group` rather than in a later track.
+ *  Overlapping tracks share less than half the smaller one. */
+function overGroup(group: StickyGroup, start: number, extent: number): boolean {
+  const shared = group.start + group.extent - start;
+  return shared > 0 && shared >= Math.min(extent, group.extent) / 2;
+}
+
+/** How far the tracks up to `group` move a cell `extent` long that sticks at `start`. */
+function stickyShift(group: StickyGroup | undefined, start: number, extent: number): number {
+  if (!group) return 0;
+  const passed = overGroup(group, start, extent) ? start - group.start : group.extent;
+  return group.mappedStart - group.start + passed * (group.scale - 1);
+}
+
+/**
+ * Sticky insets restacked around the resized panes. Each cross-axis lane stacks
+ * the widths drawn in it. A lane with no cell in a track takes that track's width
+ * from the nearest lane that has one, since the tracks stack across the whole grid.
+ */
 function mappedSticky(
   original: ReadonlyMap<string, StickyInset>,
   before: ReadonlyMap<string, Rect>,
@@ -499,41 +525,84 @@ function mappedSticky(
         ids.push(id);
         byStart.set(start, ids);
       }
-      const edges = new Set<number>();
+      if (byStart.size === 0) continue;
+      const marks = new Set<number>([-Infinity, Infinity]);
       for (const ids of byStart.values()) {
         for (const id of ids) {
           const rect = before.get(id)!;
-          edges.add(rect[cross]);
-          edges.add(rect[cross] + rect[crossExtent]);
+          marks.add(rect[cross]);
+          marks.add(rect[cross] + rect[crossExtent]);
         }
       }
-      const lanes = new Map([...edges].sort((a, b) => a - b).map((edge, index) => [edge, index]));
-      const previousByLane: (StickyGroup | undefined)[] = [];
+      const edges = [...marks].sort((a, b) => a - b);
+      const lanes = new Map(edges.map((edge, index) => [edge, index]));
+      const latest: (StickyGroup | undefined)[] = new Array(edges.length - 1).fill(undefined);
       for (const [start, ids] of [...byStart].sort(([a], [b]) => a - b)) {
-        const mapped = ids.map((id) => {
+        const own: (StickyGroup | undefined)[] = new Array(latest.length).fill(undefined);
+        for (const id of ids) {
           const rect = before.get(id)!;
-          const oldExtent = rect[extent];
-          const newExtent = after.get(id)![extent];
-          const lane = lanes.get(rect[cross])!;
-          const shift = previousByLane[lane]?.shift ?? 0;
-          const mappedStart = start + shift;
-          insets.get(id)![axis] = mappedStart;
-          return {
+          const first = lanes.get(rect[cross])!;
+          const end = lanes.get(rect[cross] + rect[crossExtent])!;
+          let shift = -Infinity;
+          for (let lane = first; lane < end; lane++) {
+            shift = Math.max(shift, stickyShift(latest[lane], start, rect[extent]));
+          }
+          const group: StickyGroup = {
             start,
-            mappedStart,
-            scale: frameScale(oldExtent, newExtent),
-            shift: shift + newExtent - oldExtent,
+            mappedStart: start + (end > first ? shift : 0),
+            scale: frameScale(rect[extent], after.get(id)![extent]),
+            extent: rect[extent],
             trailing,
+            borrowed: false,
             crossStart: rect[cross],
             crossEnd: rect[cross] + rect[crossExtent],
           };
-        });
-        for (const group of mapped) {
+          insets.get(id)![axis] = group.mappedStart;
           groups[axis].push(group);
-          const end = lanes.get(group.crossEnd)!;
-          for (let lane = lanes.get(group.crossStart)!; lane < end; lane++) {
-            previousByLane[lane] = group;
+          for (let lane = first; lane < end; lane++) own[lane] = group;
+        }
+        const ahead: number[] = new Array(latest.length);
+        for (let lane = latest.length - 1, next = -1; lane >= 0; lane--) {
+          if (own[lane]) next = lane;
+          ahead[lane] = next;
+        }
+        let behind = -1;
+        let run: { source: StickyGroup; group: StickyGroup } | undefined;
+        for (let lane = 0; lane < latest.length; lane++) {
+          const mine = own[lane];
+          const last = latest[lane];
+          if (mine) {
+            latest[lane] = mine;
+            behind = lane;
+            run = undefined;
+            continue;
           }
+          const next = ahead[lane]!;
+          const nearer =
+            behind < 0 ||
+            (next >= 0 && edges[next]! - edges[lane + 1]! < edges[lane]! - edges[behind + 1]!)
+              ? next
+              : behind;
+          const source = own[nearer];
+          if (!source || (last && overGroup(last, start, source.extent))) {
+            run = undefined;
+            continue;
+          }
+          const mappedStart = start + stickyShift(last, start, source.extent);
+          if (run?.source === source && run.group.mappedStart === mappedStart) {
+            run.group.crossEnd = edges[lane + 1]!;
+          } else {
+            const group: StickyGroup = {
+              ...source,
+              mappedStart,
+              borrowed: true,
+              crossStart: edges[lane]!,
+              crossEnd: edges[lane + 1]!,
+            };
+            groups[axis].push(group);
+            run = { source, group };
+          }
+          latest[lane] = run.group;
         }
       }
     }
