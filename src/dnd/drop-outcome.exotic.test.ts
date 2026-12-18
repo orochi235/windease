@@ -12,7 +12,7 @@ import type { LayoutStrategy, PlacedRect, Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { prng } from '../nuts/invariants.js';
 import { coreOf } from '../store/core.js';
-import type { TruthReader } from '../store/trial.js';
+import type { TruthView } from '../store/view.js';
 import { dropOutcomeFor } from './DragEngine/accept/trial.js';
 import { applyDrop } from './DragEngine/commit/apply.js';
 import { planDrop } from './DragEngine/commit/plan.js';
@@ -152,7 +152,7 @@ function settled(value: unknown, stateOf: (m: Machine<string>) => string): unkno
   return value;
 }
 
-function truthOfTrial(reader: TruthReader) {
+function truthOfTrial(reader: TruthView) {
   return {
     nodes: [...reader.nodes].map(([id, n]) => [id, settled(n, (m) => reader.stateOf(m))]),
     rootIds: [...reader.rootIds],

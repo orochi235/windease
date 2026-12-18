@@ -1,7 +1,7 @@
 import type { LifecycleState } from './machines/lifecycle.js';
 import type { Node, NodeId } from './node.js';
 import type { Store } from './store/index.js';
-import type { TruthReader } from './store/trial.js';
+import type { TruthView } from './store/view.js';
 
 /**
  * The tree a layout is computed from: the store as published, or a trial's
@@ -55,7 +55,7 @@ export function liveLayoutTree(store: Store): LayoutTree {
 }
 
 /** The store as a trial left it. */
-export function outcomeTree(store: Store, reader: TruthReader): LayoutTree {
+export function outcomeTree(store: Store, reader: TruthView): LayoutTree {
   return {
     store,
     getNode: (id) => reader.getNode(id),
@@ -71,7 +71,7 @@ export function outcomeTree(store: Store, reader: TruthReader): LayoutTree {
  * of, and the hovered one.
  */
 export interface PreviewOutcome {
-  readonly reader: TruthReader;
+  readonly reader: TruthView;
   readonly touched: ReadonlySet<NodeId>;
   readonly version: number;
   readonly targetId: NodeId;

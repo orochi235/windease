@@ -38,6 +38,7 @@ import {
   transact,
 } from './transaction.js';
 import * as turn from './turn.js';
+import { LastPublished, LiveTruth, type PublishedView, type TruthView } from './view.js';
 import { restoreWrappedSlot, type SplitWrapOptions, splitInto, stackNodes } from './wrap.js';
 import { Journal, NodeRanks, noteMachine } from './write.js';
 
@@ -53,6 +54,10 @@ import { Journal, NodeRanks, noteMachine } from './write.js';
  */
 export class Store {
   readonly events: TypedEmitter<StoreEvents>;
+  /** The tree exactly as the last mutation wrote it. Snapshots and history read this. */
+  readonly truth: TruthView;
+  /** The tree subscribers last saw, which a `throttle` can hold behind {@link Store.truth}. */
+  readonly published: PublishedView;
   /** Everything else the store holds, shared with the modules beside this one. */
   readonly #c: StoreCore;
   /**
@@ -141,6 +146,8 @@ export class Store {
     };
     this.#c = c;
     keepCore(this, c);
+    this.truth = new LiveTruth(c);
+    this.published = new LastPublished(c);
     c.emitter = new StoreEmitter(c);
     this.events = c.emitter;
   }

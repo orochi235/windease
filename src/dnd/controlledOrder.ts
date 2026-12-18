@@ -2,7 +2,7 @@ import { projectDeparture } from '../drop-departure.js';
 import type { LayoutCell } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
-import type { TruthReader } from '../store/trial.js';
+import type { TruthView } from '../store/view.js';
 import { trace } from '../trace.js';
 
 /** What changed about a controlled parent's order, alongside the new list. */
@@ -71,7 +71,7 @@ export function commitControlled(
   orderControlFor: (parentId: NodeId) => ChildOrderCommit | undefined,
   movedId: NodeId,
   toParentId: NodeId,
-  reader: TruthReader,
+  reader: TruthView,
   insertIndex?: number,
   cell?: LayoutCell,
 ): boolean {

@@ -10,3 +10,4 @@ export {
   type UnregisterOptions,
 } from './options.js';
 export { Store } from './store.js';
+export type { PublishedView, StoreView, TruthView } from './view.js';

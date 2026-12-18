@@ -10,7 +10,8 @@ import { coreOf } from './core.js';
 import { tapStoreEmissions } from './events.js';
 import { Store } from './store.js';
 import { askPolicy } from './transaction.js';
-import { runTrial, type TruthReader } from './trial.js';
+import { runTrial } from './trial.js';
+import type { TruthView } from './view.js';
 import { writeIdentity } from './write.js';
 
 const id = asNodeId;
@@ -63,7 +64,7 @@ function plain(node: Node, stateOf: (machine: { state: string }) => string): unk
   };
 }
 
-function readAll(reader: TruthReader): unknown {
+function readAll(reader: TruthView): unknown {
   return {
     order: [...reader.nodes.keys()],
     nodes: [...reader.nodes.values()].map((node) => plain(node, (m) => reader.stateOf(m))),

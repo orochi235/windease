@@ -332,8 +332,11 @@ export {
   type Ease,
   type MoveOptions,
   type MutateOptions,
+  type PublishedView,
   Store,
   type StoreEvents,
+  type StoreView,
+  type TruthView,
   type TurnOptions,
   type UnregisterOptions,
 } from './store/index.js';

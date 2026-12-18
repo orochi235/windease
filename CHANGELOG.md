@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- `store.truth` and `store.published` are the store's two trees as `StoreView`s:
+  everything read from one view describes the same moment, which matters only
+  under a `throttle`.
 - **Breaking:** `placement.pinned` is `true` rather than the index a child
   holds, and `store.getPinnedIndex` reads the index from the child order.
   `node.pinnedChanged` fires only on pinning and unpinning, and snapshots are
