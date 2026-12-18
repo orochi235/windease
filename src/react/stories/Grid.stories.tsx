@@ -257,9 +257,8 @@ const ELEMENTS: readonly [string, number, number][] = [
 ];
 
 const TABLE = asNodeId('periodic-table');
-const LAST_PERIOD_ROW = 2;
 const TABLE_VIEWPORT = { w: 760, h: 150 };
-const TABLE_CONFIG = { cols: 18, maxRows: LAST_PERIOD_ROW + 1, fill: false, gap: 4, padding: 8 };
+const TABLE_CONFIG = { cols: 18, maxRows: 3, fill: false, gap: 4, padding: 8 };
 const DEFAULT_CELL = { target: asNodeId('ne'), col: '17', row: '1' };
 
 function periodicStore(): Store {
@@ -377,7 +376,6 @@ export const PeriodicTable: Story = () => {
                 data-testid="cell-row"
                 type="number"
                 min={0}
-                max={LAST_PERIOD_ROW}
                 required
                 value={rowSelection}
                 onChange={(e) => setRow(e.target.value)}

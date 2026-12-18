@@ -149,19 +149,15 @@ test.describe('grid placement.cell — periodic table', () => {
     await expect(page.getByTestId('unplaced')).toHaveText('Unplaced: none');
   });
 
-  test('a period outside the displayed table is rejected without shrinking the tiles', async ({
+  test('a row past the last period sends the element to unplaced without shrinking the tiles', async ({
     page,
   }) => {
     await openStory(page, TABLE);
     const before = await settledBox(element(page, 'he'));
-    await place(page, 'ne', 17, 34);
-    expect(
-      await page
-        .getByTestId('cell-row')
-        .evaluate((el: HTMLInputElement) => el.validity.rangeOverflow),
-    ).toBe(true);
+    await place(page, 'ne', 17, 3);
+    await expect(page.getByTestId('unplaced')).toHaveText('Unplaced: ne');
+    await expect(element(page, 'ne')).toHaveCount(0);
     expect((await settledBox(element(page, 'he'))).h).toBe(before.h);
-    await expect(page.getByTestId('unplaced')).toHaveText('Unplaced: none');
   });
 
   test('a cell past the last column sends the element to unplaced', async ({ page }) => {
