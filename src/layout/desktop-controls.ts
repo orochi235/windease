@@ -70,13 +70,7 @@ export function withControlConflicts<T extends { configConflicts: ConfigConflict
   return {
     ...spec,
     configConflicts: [
-      ...spec.configConflicts.filter(
-        (conflict) =>
-          conflict.kind !== 'ignored' ||
-          conflict.key !== 'minimizable' ||
-          conflict.when.length !== 1 ||
-          conflict.when[0] !== 'controls',
-      ),
+      ...spec.configConflicts,
       { kind: 'ignored', key: 'minimizable', when: ['controls'] },
     ],
   };
