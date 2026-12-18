@@ -1770,3 +1770,143 @@ it.each([false, true])(
     expect(controller.state()?.hover).toMatchObject({ targetId: root });
   },
 );
+
+it.each([
+  {
+    name: 'collapsed auto-fit tracks',
+    css: { display: 'grid', gridTemplateColumns: '300px 0px 0px', gridTemplateRows: '100px 100px' },
+    boxes: [
+      [0, 0, 300, 100],
+      [0, 100, 300, 100],
+    ],
+    samples: [
+      [150, 25, 0],
+      [150, 75, 1],
+    ],
+  },
+  {
+    name: 'both centered and already stretched flex lines',
+    css: { display: 'flex', flexWrap: 'wrap', alignContent: 'stretch', alignItems: 'center' },
+    firstStyle: { alignSelf: 'stretch' },
+    boxes: [
+      [0, 0, 300, 150],
+      [0, 200, 300, 50],
+    ],
+    samples: [[275, 175, 2]],
+  },
+  {
+    name: 'the vertical seams beside block children',
+    css: { display: 'block' },
+    boxes: [
+      [0, 0, 180, 100],
+      [0, 100, 180, 100],
+    ],
+    samples: [
+      [250, 25, 0],
+      [250, 75, 1],
+      [250, 175, 2],
+    ],
+  },
+  {
+    name: 'index-based placed grid cells on the same row',
+    strategyId: 'grid',
+    boxes: [
+      [0, 0, 140, 100],
+      [160, 0, 140, 100],
+    ],
+    samples: [[150, 50, 1]],
+  },
+  {
+    name: 'the screen direction of a quarter-turned flow row',
+    css: { display: 'flex', rotate: '90deg' },
+    boxes: [
+      [0, 0, 100, 100],
+      [0, 100, 100, 100],
+    ],
+    samples: [
+      [50, 25, 0],
+      [50, 100, 1],
+      [50, 175, 2],
+    ],
+  },
+])(
+  'resolves insertion seams for $name',
+  async ({ css, firstStyle, strategyId, boxes, samples }) => {
+    const store = storeWithNodes();
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(ctl) => {
+              controller = ctl;
+            }}
+            flow={css ? 'inferred' : false}
+            observe={() => {}}
+            preview={false}
+            retarget={false}
+            strategyId={strategyId}
+            useBuiltin
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    Object.assign(target.style, css);
+    const turned = !!css?.rotate;
+    const width = turned ? 100 : 300;
+    bounds(target, 0, width, 300);
+    bounds(getByTestId('inner'), 0, width, 300);
+    if (turned)
+      Object.defineProperties(target, {
+        offsetWidth: { value: 300 },
+        offsetHeight: { value: 100 },
+        clientWidth: { value: 300 },
+        clientHeight: { value: 100 },
+      });
+    for (const [i, id] of ['header', 'body'].entries()) {
+      const element = getByTestId(id);
+      element.getBoundingClientRect = () => new DOMRect(...boxes[i]!);
+      if (i === 0) Object.assign(element.style, firstStyle);
+    }
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    for (const [x, y, index] of samples) {
+      await sample(controller, x!, y!);
+      expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index });
+    }
+  },
+);
+
+it.each([false, true])('uses the painted overlapping flex pane (hidden %s)', async (hidden) => {
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={storeWithNodes()}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            controller = ctl;
+          }}
+          flow="inferred"
+          observe={() => {}}
+          preview={false}
+          retarget={false}
+          stackOnDrop
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  Object.assign(target.style, { display: 'flex', flexWrap: 'wrap' });
+  bounds(target, 0, 300, 200);
+  bounds(getByTestId('inner'), 0, 300, 200);
+  bounds(getByTestId('header'), 0, 300, 50);
+  const body = getByTestId('body');
+  bounds(body, 30, 300, 50);
+  if (hidden) body.style.visibility = 'hidden';
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  await sample(controller, 150, 40);
+  expect(controller.state()?.hover?.intent).toMatchObject({
+    kind: 'stack',
+    ontoId: hidden ? HEADER : BODY,
+  });
+});
