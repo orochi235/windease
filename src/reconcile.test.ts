@@ -427,7 +427,9 @@ describe('strategy options written between declarative changes', () => {
     const live = store.truth.getNode(Z)?.container?.config as typeof next;
     expect(Object.getPrototypeOf(live.inner)).toBe(Object.prototype);
     expect(Object.hasOwn(live.inner, '__proto__')).toBe(true);
-    expect(live.inner['__proto__']).toEqual({ option: 'value' });
+    expect(Object.getOwnPropertyDescriptor(live.inner, '__proto__')?.value).toEqual({
+      option: 'value',
+    });
   });
 
   it('updates an opaque option when the host supplies a new instance', () => {

@@ -246,7 +246,7 @@ function scopedConfigPatch(
     const { inner: _next, ...nextOuter } = declared;
     const { inner: _before, ...beforeOuter } = before;
     const entering = !beforeInner && innerOptions.mode === 'flat';
-    const moved = entering && !currentInner ? forwarded(current, true) : {};
+    const moved = innerOptions.mode === 'flat' && !currentInner ? forwarded(current, true) : {};
     const live = { ...currentInner, ...moved };
     const prior =
       beforeInner ??
