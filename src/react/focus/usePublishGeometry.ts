@@ -30,16 +30,40 @@ import { useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
-import { closestInComposedTree, isVisibleFocusTarget } from './domFocusAdapter.js';
-import { placementScroll } from './placement-scroll.js';
+import { isVisibleFocusTarget } from './domFocusAdapter.js';
+import { createGeometryOwner } from './geometry-owner.js';
+import { placementScroll, placementSlotBox } from './placement-scroll.js';
 import {
   GeometryConcealed,
   type GeometryOwner,
   GeometryOwnership,
+  type GeometryRank,
   type GeometryRegistry,
   registerElementMeasurement,
   useGeometryRegistry,
 } from './useGeometrySource.js';
+
+/**
+ * Events that leave the shell or a pane somewhere new. None crosses a shadow
+ * root, so every tree around the shell needs its own listener. A CSS transition or animation changes no
+ * attribute and resizes nothing, so its end is the only notice it gives.
+ */
+const MOVE_EVENTS = [
+  'scroll',
+  'transitionend',
+  'transitioncancel',
+  'animationend',
+  'animationcancel',
+];
+const CAPTURE = { passive: true, capture: true };
+
+function listenForMoves(target: EventTarget, listener: (event: Event) => void): void {
+  for (const type of MOVE_EVENTS) target.addEventListener(type, listener, CAPTURE);
+}
+
+function ignoreMoves(target: EventTarget, listener: (event: Event) => void): void {
+  for (const type of MOVE_EVENTS) target.removeEventListener(type, listener, CAPTURE);
+}
 
 const NO_SUBSCRIPTION = () => () => {};
 const NO_PUBLICATION = () => {};
@@ -88,7 +112,8 @@ function retainRefreshFrame(registry: GeometryRegistry, win: Window) {
   };
 }
 
-type SlotGeometry = { hidden: true } | { x: number; y: number; screenX?: number; screenY?: number };
+type VisibleSlot = { x: number; y: number; screenX?: number; screenY?: number };
+type SlotGeometry = { hidden: true } | VisibleSlot;
 
 /** An intervening scroller can move a slot without changing its strategy rect. */
 function scrolledSlots(
@@ -105,7 +130,15 @@ function scrolledSlots(
       parent.localName === 'slot'
         ? (parent as HTMLSlotElement).assignedElements({ flatten: true })
         : [];
-    for (const el of assigned.length > 0 ? assigned : (shadow?.children ?? parent.children)) {
+    read(assigned.length > 0 ? assigned : (shadow?.children ?? parent.children));
+    // Light children no slot takes, and a filled slot's fallback, are in the
+    // document but not on screen. Reading them last lets a drawn copy win.
+    if (shadow || assigned.length > 0) {
+      read([...parent.children].filter((child) => !child.assignedSlot));
+    }
+  };
+  const read = (elements: Iterable<Element>) => {
+    for (const el of elements) {
       const id = el.getAttribute('data-placement-box') ?? el.getAttribute('data-node');
       if (id === null || !childIds.has(id)) {
         visit(el);
@@ -184,23 +217,21 @@ export function usePublishGeometry(
     publishes && registry !== null && node !== undefined && node.membership === undefined;
   const placedByParent =
     !isRoot && parentLayout.mode === 'placed' && parentLayout.placements.has(nodeId);
+  // Nothing above this shell reports its position, so a sibling or ancestor
+  // resizing can move it unannounced.
+  const measuresOrigin = !placedByParent;
   // Track the objects written by this view so its teardown only removes
   // entries it still supplies.
   const written = useRef<PageRect | null>(null);
   const eligible = useRef(false);
-  const drawsChildren = useRef(false);
+  const lastRank = useRef<GeometryRank>(0);
   const sharesOwner = inheritedOwner?.nodeId === nodeId;
   const publishesRoot = isRoot && !sharesOwner;
   const publish = useRef(NO_PUBLICATION);
 
   const owner = useMemo<GeometryOwner>(() => {
     if (sharesOwner && inheritedOwner) return inheritedOwner;
-    const token: GeometryOwner = {
-      nodeId,
-      hasDrawnChildren: () => drawsChildren.current,
-      owns: () => registry?.owners.get(nodeId) === token && inheritedOwner?.owns() !== false,
-    };
-    return token;
+    return createGeometryOwner(nodeId, registry, inheritedOwner);
   }, [nodeId, registry, inheritedOwner, sharesOwner]);
   const observeShadowRoots = useRef<(shadows: ReadonlySet<Node>) => void>(NO_PUBLICATION);
   const observeGeometry = useMemo(() => {
@@ -211,7 +242,7 @@ export function usePublishGeometry(
       if (!win) return unregister;
       const frame = retainRefreshFrame(registry, win);
       const boundaries = new Set<Node>();
-      const onScroll = (event: Event) => {
+      const onMove = (event: Event) => {
         const target = event.composedPath()[0] ?? event.target;
         if (
           target === win ||
@@ -222,11 +253,12 @@ export function usePublishGeometry(
           frame.schedule();
         }
       };
+      const resizes = win.ResizeObserver ? new win.ResizeObserver(frame.schedule) : undefined;
+      resizes?.observe(el);
+      const ancestors = new Set<Element>();
       const mutations = win.MutationObserver ? new win.MutationObserver(frame.schedule) : undefined;
-      const visibilityAttributes = {
-        attributes: true,
-        attributeFilter: ['class', 'style', 'hidden', 'inert', 'open', 'slot', 'name'],
-      };
+      // Unfiltered: a host's CSS can hide or move a pane from any attribute.
+      const contents = { attributes: true, childList: true, subtree: true };
       const update = (shadows: ReadonlySet<Node>) => {
         const active = new Set(shadows);
         for (let current: Element | null = el; current; current = composedParent(current)) {
@@ -235,59 +267,71 @@ export function usePublishGeometry(
         }
         for (const boundary of boundaries) {
           if (active.has(boundary)) continue;
-          boundary.removeEventListener('scroll', onScroll, true);
+          ignoreMoves(boundary, onMove);
           boundary.removeEventListener('slotchange', frame.schedule);
           boundaries.delete(boundary);
         }
         for (const boundary of active) {
           if (boundaries.has(boundary)) continue;
           boundaries.add(boundary);
-          boundary.addEventListener('scroll', onScroll, { passive: true, capture: true });
+          listenForMoves(boundary, onMove);
           boundary.addEventListener('slotchange', frame.schedule);
         }
         mutations?.disconnect();
-        mutations?.observe(el, { ...visibilityAttributes, childList: true, subtree: true });
+        mutations?.observe(el, contents);
         for (const shadow of active) {
-          mutations?.observe(shadow, { ...visibilityAttributes, childList: true, subtree: true });
+          mutations?.observe(shadow, contents);
         }
+        const nextAncestors = new Set<Element>();
         for (let parent = composedParent(el); parent; parent = composedParent(parent)) {
-          mutations?.observe(parent, visibilityAttributes);
+          mutations?.observe(parent, { attributes: true });
+          if (measuresOrigin) nextAncestors.add(parent);
+        }
+        // Observing an element again reports its size again, which would
+        // schedule another pass forever; only a changed ancestor is touched.
+        for (const ancestor of ancestors) {
+          if (nextAncestors.has(ancestor)) continue;
+          resizes?.unobserve(ancestor);
+          ancestors.delete(ancestor);
+        }
+        for (const ancestor of nextAncestors) {
+          if (ancestors.has(ancestor)) continue;
+          resizes?.observe(ancestor);
+          ancestors.add(ancestor);
         }
       };
       observeShadowRoots.current = update;
       update(new Set());
-      const onResize = frame.schedule;
-      win.addEventListener('scroll', onScroll, { passive: true, capture: true });
-      win.addEventListener('resize', onResize, { passive: true });
-      const observer = isRoot && win.ResizeObserver ? new win.ResizeObserver(onResize) : undefined;
-      observer?.observe(el);
+      listenForMoves(win, onMove);
+      win.addEventListener('resize', frame.schedule, { passive: true });
       return () => {
         unregister();
         frame.release();
         mutations?.disconnect();
-        observer?.disconnect();
+        resizes?.disconnect();
         if (observeShadowRoots.current === update) observeShadowRoots.current = NO_PUBLICATION;
-        win.removeEventListener('resize', onResize);
-        win.removeEventListener('scroll', onScroll, true);
+        win.removeEventListener('resize', frame.schedule);
+        ignoreMoves(win, onMove);
         for (const boundary of boundaries) {
-          boundary.removeEventListener('scroll', onScroll, true);
+          ignoreMoves(boundary, onMove);
           boundary.removeEventListener('slotchange', frame.schedule);
         }
       };
     };
-  }, [publishes, isRoot, registry]);
+  }, [publishes, measuresOrigin, registry]);
   useElementBinding(elementRef, observeGeometry);
 
   const childrenWritten = useRef(new Map<string, PagePane>());
-  const unplacedWritten = useRef<readonly NodeId[] | undefined>(undefined);
   useLayoutEffect(() => {
     if (!publishes || !registry) return;
     return () => {
       publish.current = NO_PUBLICATION;
-      let changed = !sharesOwner && registry.owners.get(nodeId) === owner;
-      if (changed) registry.owners.delete(nodeId);
+      const released = !sharesOwner && registry.owners.get(nodeId) === owner;
+      if (released) registry.owners.delete(nodeId);
       eligible.current = false;
-      drawsChildren.current = false;
+      lastRank.current = 0;
+      const reranked = owner.share(publish, null);
+      let changed = owner.publishExclusions() || released || (sharesOwner && reranked);
       if (publishesRoot && registry.rects.get(String(nodeId)) === written.current) {
         registry.rects.delete(String(nodeId));
         changed = true;
@@ -300,11 +344,6 @@ export function usePublishGeometry(
         }
       }
       childrenWritten.current.clear();
-      if (unplacedWritten.current && registry.unplaced.get(nodeId) === unplacedWritten.current) {
-        registry.unplaced.delete(nodeId);
-        changed = true;
-      }
-      unplacedWritten.current = undefined;
       if (changed) registry.commit();
       // Restore any entries shared with a surviving renderer once this
       // element's measurement registration has been torn down.
@@ -331,21 +370,47 @@ export function usePublishGeometry(
       let changed = false;
       const previousOwner = registry.owners.get(nodeId);
       const rendered = isVisibleFocusTarget(el, true);
-      const drawn =
-        placedChildren.length > 0 || layout.mode === 'flow' || !!layout.unplaced?.length;
-      const mayPublish = rendered && inheritedOwner?.owns() !== false && (isRoot || drawn);
-      const newlyDrawn = drawn && !drawsChildren.current;
-      drawsChildren.current = drawn;
-      if (!sharesOwner) {
-        if (
-          mayPublish &&
-          (!previousOwner ||
-            (drawn &&
-              (newlyDrawn || !eligible.current || previousOwner.hasDrawnChildren?.() === false)))
-        )
-          registry.owners.set(nodeId, owner);
-        if (!mayPublish && previousOwner === owner) registry.owners.delete(nodeId);
+      const scroller = bindingElement(scrollRef);
+      const shadowRoots = new Set<Node>();
+      const slots =
+        rendered && el
+          ? scrolledSlots(
+              el,
+              new Set(placedChildren.map(([id]) => String(id))),
+              scroller,
+              shadowRoots,
+            )
+          : undefined;
+      const shown = new Map<string, { placed: PlacedRect; slot: VisibleSlot | undefined }>();
+      if (rendered) {
+        for (const [id, placed] of placedChildren) {
+          const key = String(id);
+          const slot = slots?.get(key);
+          if (slot && 'hidden' in slot) continue;
+          shown.set(key, { placed, slot });
+        }
       }
+      const reranked = owner.share(publish, {
+        drawn: new Set(shown.keys()),
+        unplaced: rendered ? layout.unplaced : undefined,
+        flow: rendered && layout.mode === 'flow' ? 'expected' : undefined,
+      });
+      const rank = owner.rank();
+      const mayPublish =
+        rendered &&
+        inheritedOwner?.owns() !== false &&
+        (isRoot || rank > 0 || layout.mode === 'flow');
+      if (!sharesOwner) {
+        if (mayPublish && previousOwner !== owner) {
+          const rival = previousOwner?.rank() ?? -1;
+          const newest = rank > lastRank.current || !eligible.current;
+          if (rank > rival || (rank === rival && newest)) registry.owners.set(nodeId, owner);
+        } else if (!mayPublish && previousOwner === owner) registry.owners.delete(nodeId);
+      }
+      // A fallen rank may hand the container to another view. A nested renderer
+      // leaves that to the outermost one, which has to look again.
+      const contested = sharesOwner ? reranked : rank < lastRank.current;
+      lastRank.current = rank;
       eligible.current = mayPublish;
       const owns = mayPublish && owner.owns();
       if (publishesRoot && measured && owns) {
@@ -369,48 +434,21 @@ export function usePublishGeometry(
         }
         written.current = null;
       }
-      const exclusions = owns ? layout.unplaced : undefined;
-      const lastUnplaced = unplacedWritten.current;
-      const unplaced =
-        exclusions &&
-        (lastUnplaced?.length === exclusions.length &&
-        lastUnplaced.every((id, index) => id === exclusions[index])
-          ? lastUnplaced
-          : [...exclusions]);
-      const priorUnplaced = registry.unplaced.get(nodeId);
-      if (unplaced && unplaced !== priorUnplaced) {
-        registry.unplaced.set(nodeId, unplaced);
-        changed = true;
-      } else if (
-        !unplaced &&
-        priorUnplaced &&
-        ((!sharesOwner && owns) || priorUnplaced === unplacedWritten.current)
-      ) {
-        registry.unplaced.delete(nodeId);
-        changed = true;
-      }
-      unplacedWritten.current = unplaced;
+      if (owner.publishExclusions()) changed = true;
       const selfRect = getOrigin();
-      const scroller = bindingElement(scrollRef);
       const measuredScroll = el && scroller && scroller !== el && composedContains(scroller, el);
-      const slot =
-        placedByParent && el
-          ? closestInComposedTree(
-              composedParent(el),
-              `[data-placement-box="${CSS.escape(nodeId)}"], [data-node="${CSS.escape(nodeId)}"]`,
-            )
-          : undefined;
-      const placedBox = slot ? screenBox(slot) : undefined;
+      const placedBox =
+        placedByParent && el ? placementSlotBox(el, nodeId, node?.membership?.parentId) : undefined;
       // A measured origin already contains the view and any scroll above the
       // shell. An origin provided by a placing parent can be ahead of a CSS
       // transition; keep its slot position and add the shell's actual inset.
       const { matrix, origin } = frame ?? UNMEASURED;
       let page: WindowScroll;
       if (measured && (measured.w > 0 || measured.h > 0)) {
-        const followSlot = selfRect && placedBox && (placedBox.w > 0 || placedBox.h > 0);
-        page = followSlot
-          ? { scrollX: selfRect.x - placedBox.x, scrollY: selfRect.y - placedBox.y }
-          : { scrollX: win?.scrollX ?? 0, scrollY: win?.scrollY ?? 0 };
+        page =
+          selfRect && placedBox
+            ? { scrollX: selfRect.x - placedBox.x, scrollY: selfRect.y - placedBox.y }
+            : { scrollX: win?.scrollX ?? 0, scrollY: win?.scrollY ?? 0 };
       } else {
         const pan = placedByParent
           ? { x: (view.x * matrix.a) / view.scale, y: (view.y * matrix.d) / view.scale }
@@ -428,32 +466,25 @@ export function usePublishGeometry(
       const shiftX = scrolled.x - (measuredScroll ? 0 : visible.x + view.x / view.scale);
       const shiftY = scrolled.y - (measuredScroll ? 0 : visible.y + view.y / view.scale);
       const owned = new Map<string, PagePane>();
-      const shadowRoots = new Set<Node>();
       if (owns && (!placedByParent || selfRect)) {
-        const offsets =
-          el &&
-          scrolledSlots(
-            el,
-            new Set(placedChildren.map(([id]) => String(id))),
-            scroller,
-            shadowRoots,
-          );
-        for (const [cid, placed] of placedChildren) {
-          const r = stuckRect(placed, layout.sticky?.get(cid), visible);
+        for (const [key, { placed, slot }] of shown) {
+          const r = stuckRect(placed, layout.sticky?.get(key as NodeId), visible);
           const at = { ...r, x: r.x + shiftX, y: r.y + shiftY };
-          const shown = frame
+          const projected = frame
             ? frame.toScreen(at)
             : onScreen({ ...transformedPlacementBounds(UNMEASURED.matrix, at), z: at.z });
-          const key = String(cid);
-          const offset = offsets ? offsets.get(key) : undefined;
-          if (offset && 'hidden' in offset) continue;
           const box = onScreen({
-            ...shown,
-            x: offset?.screenX ?? shown.x - (offset?.x ?? 0),
-            y: offset?.screenY ?? shown.y - (offset?.y ?? 0),
+            ...projected,
+            x: slot?.screenX ?? projected.x - (slot?.x ?? 0),
+            y: slot?.screenY ?? projected.y - (slot?.y ?? 0),
           });
+          // A sticky axis was read off the slot itself, so only the window's
+          // scroll stands between it and the page.
           const next: PagePane = {
-            ...toPage(box, page),
+            ...toPage(box, {
+              scrollX: slot?.screenX === undefined ? page.scrollX : (win?.scrollX ?? 0),
+              scrollY: slot?.screenY === undefined ? page.scrollY : (win?.scrollY ?? 0),
+            }),
             ...(placed.collapsed ? { collapsed: true } : {}),
           };
           const previous = childrenWritten.current.get(key);
@@ -478,7 +509,7 @@ export function usePublishGeometry(
       childrenWritten.current = owned;
       if (changed || removed) registry.commit();
       // A second mounted renderer can still supply a rect after this one drops a child.
-      if (removed || previousOwner !== registry.owners.get(nodeId)) {
+      if (removed || contested || previousOwner !== registry.owners.get(nodeId)) {
         queueMicrotask(() => registry.refreshFlowGeometry());
       }
     };

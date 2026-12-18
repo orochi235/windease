@@ -221,6 +221,15 @@
 }
 
 /*
+ * The measurement box inherits this value along with `display`. On a block it
+ * contains child margins and floats; on flex and grid it means the same as
+ * `normal`. `contain: layout` would too, but it re-anchors fixed descendants.
+ */
+:where([data-windease-measured]) {
+  align-content: stretch;
+}
+
+/*
  * Announcements for changes that move no focus. Visually hidden rather than
  * display:none or visibility:hidden, both of which take the region out of the
  * accessibility tree and silence it.

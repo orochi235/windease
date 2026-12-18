@@ -1343,8 +1343,8 @@ it('keeps member placement and exclusions with one visible publisher', async () 
   await act(async () => {
     rerender(tree({}));
   });
-  expect(source.rectOf(leaf)).toBeNull();
-  expect(source.isPlaced?.(leaf)).toBe(false);
+  expect(source.rectOf(leaf)).toMatchObject({ x: 10, y: 10 });
+  expect(source.isPlaced?.(leaf)).toBe(true);
   await act(async () => {
     rerender(tree(undefined));
   });
@@ -1631,4 +1631,455 @@ it('refreshes the placement when a pane moves to a different shadow scroll regio
     slot.slot = 'second';
   });
   expect(source.rectOf(pane)?.y).toBe(15);
+});
+
+it.each(['placed', 'flow'] as const)(
+  'measures a nested %s container from the pane its parent placed, not same-id chrome inside it',
+  (mode) => {
+    const root = asNodeId('root');
+    const member = asNodeId('root-a');
+    const leaf = asNodeId('leaf');
+    const store = makeStore([root]);
+    store.ensureContainer(member, 'strip', {});
+    store.registerNode(createNode({ id: leaf, parentId: member }));
+    store.showNode(leaf);
+    stubRects({
+      root: { x: 0, y: 0, w: 400, h: 400 },
+      [member]: { x: 120, y: 20, w: 60, h: 60 },
+      [leaf]: { x: 125, y: 20, w: 20, h: 20 },
+    });
+    const at = (x: number) => (el: HTMLElement | null) => {
+      if (el) el.getBoundingClientRect = () => new DOMRect(x, 0, 100, 100);
+    };
+    function FlowView() {
+      const element = useRef<HTMLDivElement>(null);
+      useFlowGeometry(member, element, true, undefined, true);
+      return (
+        <div ref={element} data-node-container={member}>
+          <div data-node={leaf} />
+        </div>
+      );
+    }
+    const place = { x: 100, y: 0, z: 0, w: 100, h: 100 };
+    let geometry!: GeometrySource;
+    render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <PublishFixture id={root} child={member} place={place}>
+            <div data-node={member} ref={at(100)}>
+              <div data-node={member} ref={at(120)}>
+                <LayoutScope
+                  value={{
+                    containerId: root,
+                    placements: new Map([[member, place]]),
+                    unplaced: [],
+                    settleMs: 0,
+                    mode: 'placed',
+                  }}
+                >
+                  {mode === 'placed' ? (
+                    <PublishFixture
+                      id={member}
+                      child={leaf}
+                      place={{ x: 5, y: 0, z: 0, w: 20, h: 20 }}
+                    />
+                  ) : (
+                    <FlowView />
+                  )}
+                </LayoutScope>
+              </div>
+            </div>
+          </PublishFixture>
+          <Probe
+            onSource={(source) => {
+              geometry = source;
+            }}
+          />
+        </GeometryProvider>
+      </Provider>,
+    );
+    expect(geometry.rectOf(leaf)?.x).toBe(125);
+  },
+);
+
+it('publishes a sticky pane where it sits while its container is still moving', () => {
+  const root = asNodeId('root');
+  const member = asNodeId('root-a');
+  const leaf = asNodeId('leaf');
+  const store = makeStore([root]);
+  store.ensureContainer(member, 'strip', {});
+  store.registerNode(createNode({ id: leaf, parentId: member }));
+  store.showNode(leaf);
+  stubScroll(0, 7);
+  stubRects({
+    root: { x: 0, y: 0, w: 400, h: 400 },
+    [member]: { x: 0, y: 40, w: 100, h: 100 },
+  });
+  const place = { x: 30, y: 200, z: 0, w: 100, h: 100 };
+  let geometry!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={member} place={place}>
+          <div data-node={member}>
+            <LayoutScope
+              value={{
+                containerId: root,
+                placements: new Map([[member, place]]),
+                unplaced: [],
+                settleMs: 0,
+                mode: 'placed',
+              }}
+            >
+              <PublishFixture id={member} child={leaf} place={{ x: 5, y: 0, z: 0, w: 20, h: 20 }}>
+                <div style={{ position: 'sticky', top: 0 }}>
+                  <div
+                    data-placement-box={leaf}
+                    ref={(el) => {
+                      if (el) el.getBoundingClientRect = () => new DOMRect(5, 60, 20, 20);
+                    }}
+                  />
+                </div>
+              </PublishFixture>
+            </LayoutScope>
+          </div>
+        </PublishFixture>
+        <Probe
+          onSource={(source) => {
+            geometry = source;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  // The projected axis follows the destination; the sticky one follows the DOM.
+  expect(geometry.rectOf(leaf)).toMatchObject({ x: 35, y: 67 });
+});
+
+it('withdraws a pane whose shadow slot is renamed away, and restores it', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({ root: { x: 0, y: 0, w: 100, h: 100 } });
+  const host = document.createElement('div');
+  const slot = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('slot'));
+  slot.name = 'pane';
+  const box = host.appendChild(document.createElement('div'));
+  box.dataset.placementBox = pane;
+  box.slot = 'pane';
+  let source!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={pane} place={{ x: 0, y: 40, z: 0, w: 20, h: 20 }}>
+          <div ref={(el) => el?.append(host)} />
+        </PublishFixture>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(pane)?.y).toBe(40);
+  await inFrame(() => {
+    slot.name = 'other';
+  });
+  expect(source.rectOf(pane)).toBeNull();
+  await inFrame(() => {
+    slot.name = 'pane';
+  });
+  expect(source.rectOf(pane)?.y).toBe(40);
+});
+
+it.each(['transitionend', 'animationend'])(
+  're-measures a root when an ancestor finishes moving (%s)',
+  async (type) => {
+    const store = makeStore(['root']);
+    const root = asNodeId('root');
+    stubRects({ root: { x: 10, y: 0, w: 100, h: 100 } });
+    let source!: GeometrySource;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <div data-testid="wrapper">
+            <PublishFixture id={root} child={asNodeId('root-a')} />
+          </div>
+          <Probe
+            onSource={(value) => {
+              source = value;
+            }}
+          />
+        </GeometryProvider>
+      </Provider>,
+    );
+    // Let the refresh that follows mounting run, so only the event can report the move.
+    await act(async () => {});
+    stubRects({ root: { x: 210, y: 0, w: 100, h: 100 } });
+    await inFrame(() => getByTestId('wrapper').dispatchEvent(new Event(type, { bubbles: true })));
+    expect(source.rectOf(root)?.x).toBe(210);
+  },
+);
+
+it('follows a pane hidden by a data attribute and one whose marker moves to another slot', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({ root: { x: 0, y: 0, w: 100, h: 100 } });
+  let source!: GeometrySource;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <style>{'[data-state="closed"] [data-placement-box] { visibility: hidden }'}</style>
+        <div data-testid="drawer">
+          <PublishFixture id={root} child={pane} place={{ x: 0, y: 40, z: 0, w: 20, h: 20 }}>
+            <div data-testid="regular" data-placement-box={pane} />
+            <div data-testid="scroller">
+              <div data-testid="other" />
+            </div>
+          </PublishFixture>
+        </div>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(pane)?.y).toBe(40);
+  await inFrame(() => getByTestId('drawer').setAttribute('data-state', 'closed'));
+  expect(source.rectOf(pane)).toBeNull();
+  await inFrame(() => getByTestId('drawer').setAttribute('data-state', 'open'));
+  expect(source.rectOf(pane)?.y).toBe(40);
+  getByTestId('scroller').scrollTop = 15;
+  await inFrame(() => {
+    getByTestId('regular').removeAttribute('data-placement-box');
+    getByTestId('other').setAttribute('data-placement-box', pane);
+  });
+  expect(source.rectOf(pane)?.y).toBe(25);
+});
+
+describe('moves that only a resize reveals', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** Reports on observe, as browsers do, and again when `resize` is called. */
+  function stubResizes() {
+    const live = new Set<{ notify: () => void; targets: Set<Element> }>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        readonly targets = new Set<Element>();
+        readonly notify: () => void;
+        constructor(callback: ResizeObserverCallback) {
+          this.notify = () => callback([], this as unknown as ResizeObserver);
+          live.add(this);
+        }
+        observe(el: Element) {
+          this.targets.add(el);
+          queueMicrotask(this.notify);
+        }
+        unobserve(el: Element) {
+          this.targets.delete(el);
+        }
+        disconnect() {
+          this.targets.clear();
+        }
+      },
+    );
+    return (el: Element) => {
+      for (const observer of live) if (observer.targets.has(el)) observer.notify();
+    };
+  }
+
+  it.each(['page', 'shell'])(
+    're-measures a standalone container when its %s resizes',
+    async (at) => {
+      const resize = stubResizes();
+      const root = asNodeId('root');
+      const member = asNodeId('root-a');
+      const leaf = asNodeId('leaf');
+      const store = makeStore([root]);
+      store.ensureContainer(member, 'strip', {});
+      store.registerNode(createNode({ id: leaf, parentId: member }));
+      store.showNode(leaf);
+      const boxes = (y: number) => ({
+        root: { x: 0, y, w: 100, h: 100 },
+        [member]: { x: 200, y, w: 100, h: 100 },
+      });
+      stubRects(boxes(0));
+      let source!: GeometrySource;
+      let view!: ReturnType<typeof render>;
+      await inFrame(() => {
+        view = render(
+          <Provider store={store}>
+            <GeometryProvider>
+              <div data-testid="page">
+                <PublishFixture id={root} child={member} />
+                <PublishFixture
+                  id={member}
+                  child={leaf}
+                  place={{ x: 0, y: 5, z: 0, w: 20, h: 20 }}
+                />
+              </div>
+              <Probe
+                onSource={(value) => {
+                  source = value;
+                }}
+              />
+            </GeometryProvider>
+          </Provider>,
+        );
+      });
+      expect(source.rectOf(leaf)?.y).toBe(5);
+      stubRects(boxes(60));
+      await inFrame(() =>
+        resize(
+          at === 'page'
+            ? view.getByTestId('page')
+            : view.container.querySelector(`[data-node-container="${member}"]`)!,
+        ),
+      );
+      expect(source.rectOf(leaf)?.y).toBe(65);
+      expect(source.rectOf(root)?.y).toBe(60);
+      const settled = measures.root;
+      await inFrame(() => {});
+      expect(measures.root).toBe(settled);
+    },
+  );
+});
+
+describe('which of several renderers speaks for a container', () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const place = { x: 5, y: 0, z: 0, w: 20, h: 20 };
+
+  function show(content: ReactNode) {
+    const store = makeStore([root]);
+    const seen = {} as { source: GeometrySource; registry: GeometryRegistry };
+    function Capture() {
+      seen.source = useGeometrySource();
+      seen.registry = useGeometryRegistry()!;
+      return null;
+    }
+    const tree = (next: ReactNode) => (
+      <Provider store={store}>
+        <GeometryProvider>
+          {next}
+          <Capture />
+        </GeometryProvider>
+      </Provider>
+    );
+    const view = render(tree(content));
+    return { ...view, seen, update: (next: ReactNode) => view.rerender(tree(next)) };
+  }
+
+  it('hands a pane hidden by CSS in the owning view to a view that shows it', async () => {
+    stubRects({
+      root: [
+        { x: 10, y: 0, w: 100, h: 100 },
+        { x: 300, y: 0, w: 100, h: 100 },
+      ],
+    });
+    const { seen, getByTestId } = show(
+      <>
+        <PublishFixture id={root} child={pane} place={place}>
+          <div data-placement-box={pane} data-testid="first" />
+        </PublishFixture>
+        <PublishFixture id={root} child={pane} place={place}>
+          <div data-placement-box={pane} data-testid="second" />
+        </PublishFixture>
+      </>,
+    );
+    await act(async () => {});
+    expect(seen.source.rectOf(pane)?.x).toBe(305);
+    await inFrame(() => {
+      getByTestId('second').style.display = 'none';
+    });
+    expect(seen.source.rectOf(pane)?.x).toBe(15);
+    await inFrame(() => {
+      getByTestId('first').style.display = 'none';
+      getByTestId('second').style.display = '';
+    });
+    expect(seen.source.rectOf(pane)?.x).toBe(305);
+  });
+
+  it('hands flow panes hidden by CSS in the owning view to a view that shows them', async () => {
+    stubRects({});
+    function FlowView({ x, name }: { x: number; name: string }) {
+      const element = useRef<HTMLDivElement>(null);
+      const owner = usePublishGeometry(root, element, {
+        placements: new Map(),
+        visible: { x: 0, y: 0, w: 0, h: 0 },
+        mode: 'flow',
+      });
+      useFlowGeometry(root, element, true, undefined, false, owner);
+      return (
+        <div ref={element} data-node-container={root}>
+          <div
+            data-node={pane}
+            data-testid={name}
+            ref={(el) => {
+              if (el) el.getBoundingClientRect = () => new DOMRect(x, 0, 30, 30);
+            }}
+          />
+        </div>
+      );
+    }
+    const { seen, getByTestId } = show(
+      <>
+        <FlowView x={10} name="first" />
+        <FlowView x={300} name="second" />
+      </>,
+    );
+    await act(async () => {});
+    expect(seen.source.rectOf(pane)?.x).toBe(300);
+    await inFrame(() => {
+      getByTestId('second').style.display = 'none';
+    });
+    expect(seen.source.rectOf(pane)?.x).toBe(10);
+  });
+
+  it('keeps a view that only leaves panes out from displacing one that shows them', async () => {
+    const drawing = <PublishFixture key="drawing" id={root} child={pane} place={place} />;
+    const excluding = <PublishFixture key="excluding" id={root} child={pane} unplaced={[pane]} />;
+    const { seen, update } = show([drawing]);
+    await act(async () => update([drawing, excluding]));
+    expect(seen.source.rectOf(pane)).not.toBeNull();
+    expect(seen.source.isPlaced?.(pane)).toBe(true);
+    await act(async () => update([excluding]));
+    expect(seen.source.rectOf(pane)).toBeNull();
+    expect(seen.source.isPlaced?.(pane)).toBe(false);
+    await act(async () => update([excluding, drawing]));
+    expect(seen.source.isPlaced?.(pane)).toBe(true);
+  });
+
+  it('counts a pane drawn by a nested renderer as placed, whichever mounts last', async () => {
+    const nested = (
+      <PublishFixture id={root} child={pane} place={place}>
+        <div data-placement-box={pane} data-testid="pane" />
+      </PublishFixture>
+    );
+    const outer = (children: ReactNode) => (
+      <PublishFixture id={root} child={pane} unplaced={[pane]}>
+        {children}
+      </PublishFixture>
+    );
+    const { seen, update, getByTestId } = show(outer(nested));
+    await act(async () => {});
+    expect(seen.source.isPlaced?.(pane)).toBe(true);
+    await act(async () => seen.registry.refreshFlowGeometry());
+    expect(seen.source.isPlaced?.(pane)).toBe(true);
+    await inFrame(() => {
+      getByTestId('pane').style.display = 'none';
+    });
+    expect(seen.source.isPlaced?.(pane)).toBe(false);
+    await act(async () => update(outer(null)));
+    expect(seen.source.isPlaced?.(pane)).toBe(false);
+    await act(async () => update(outer(nested)));
+    expect(seen.source.isPlaced?.(pane)).toBe(true);
+  });
 });

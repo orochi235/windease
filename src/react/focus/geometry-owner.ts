@@ -1,0 +1,80 @@
+import type { NodeId } from '../../index.js';
+import type {
+  GeometryOwner,
+  GeometryRank,
+  GeometryRegistry,
+  GeometryShare,
+} from './useGeometrySource.js';
+
+/**
+ * The record every renderer of `nodeId` nested in one view reports to. They
+ * describe the same children, so eligibility is decided from all their shares
+ * at once: a pane one of them draws is placed, whatever another leaves out.
+ */
+export function createGeometryOwner(
+  nodeId: NodeId,
+  registry: GeometryRegistry | null,
+  enclosing: GeometryOwner | null,
+): GeometryOwner {
+  const shares = new Map<object, GeometryShare>();
+  let written: readonly NodeId[] | undefined;
+
+  const rank = (): GeometryRank => {
+    let expectsFlow = false;
+    let measuredFlow = false;
+    let excludes = false;
+    for (const { drawn, unplaced, flow } of shares.values()) {
+      if (drawn.size > 0) return 2;
+      expectsFlow ||= flow === 'expected';
+      measuredFlow ||= flow === 'measured';
+      excludes ||= !!unplaced?.length;
+    }
+    if (expectsFlow && !measuredFlow) return 2;
+    return excludes ? 1 : 0;
+  };
+
+  const exclusions = (): NodeId[] => {
+    const ids = new Set<NodeId>();
+    for (const { unplaced } of shares.values()) for (const id of unplaced ?? []) ids.add(id);
+    if (ids.size === 0) return [];
+    for (const { drawn } of shares.values()) {
+      for (const id of ids) if (drawn.has(id)) ids.delete(id);
+    }
+    return [...ids];
+  };
+
+  const owner: GeometryOwner = {
+    nodeId,
+    owns: () => registry?.owners.get(nodeId) === owner && enclosing?.owns() !== false,
+    rank,
+    share(renderer, share) {
+      const before = rank();
+      if (share) shares.set(renderer, share);
+      else shares.delete(renderer);
+      return rank() !== before;
+    },
+    publishExclusions() {
+      if (!registry) return false;
+      const live = registry.unplaced.get(nodeId);
+      const owns = owner.owns();
+      const next = owns ? exclusions() : [];
+      if (next.length > 0) {
+        if (
+          live &&
+          live === written &&
+          live.length === next.length &&
+          live.every((id, index) => id === next[index])
+        )
+          return false;
+        written = next;
+        registry.unplaced.set(nodeId, next);
+        return true;
+      }
+      const withdraws = live !== undefined && (owns || live === written);
+      written = undefined;
+      if (withdraws) registry.unplaced.delete(nodeId);
+      return withdraws;
+    },
+  };
+  return owner;
+}

@@ -2,11 +2,12 @@ import { type RefObject, useCallback, useContext, useEffect, useMemo, useRef } f
 import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { screenBox } from '../../element-frame.js';
 import { elementScale, type NodeId, type View } from '../../index.js';
-import { type PageRect, toPage, type WindowScroll } from '../../space.js';
+import { type PageRect, type ScreenRect, toPage, type WindowScroll } from '../../space.js';
 import { composedParent } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
 import { useElementBinding } from '../useContainerLayout.js';
-import { closestInComposedTree, isVisibleFocusTarget } from './domFocusAdapter.js';
+import { isVisibleFocusTarget } from './domFocusAdapter.js';
+import { placementSlotBox } from './placement-scroll.js';
 import {
   GeometryConcealed,
   type GeometryOwner,
@@ -70,9 +71,11 @@ export function useFlowGeometry(
   const concealed = useContext(GeometryConcealed);
   const inheritedOwner = useContext(GeometryOwnership);
   const owner = ownGeometry === undefined ? inheritedOwner : ownGeometry;
+  const shared = owner?.nodeId === nodeId ? owner : undefined;
   const publishes = enabled && !concealed;
   const node = useNode(nodeId);
   const isRoot = node !== undefined && node.membership === undefined;
+  const parentId = node?.membership?.parentId;
   const published = useRef(new Map<string, PageRect>());
   const composedAgainst = useRef<PageRect | null>(null);
   const viewX = view?.x ?? 0;
@@ -101,6 +104,17 @@ export function useFlowGeometry(
   const measure = useCallback(() => {
     const el = elementRef.current;
     if (!publishes || !el || !registry) return;
+    const panes: { id: string; box: ScreenRect }[] = [];
+    for (const { id, element } of flowPaneElements(el)) {
+      const box = screenBox(element);
+      if (box.w > 0 && box.h > 0 && isVisibleFocusTarget(element)) panes.push({ id, box });
+    }
+    // Reported before asking who owns the geometry, since what each view
+    // shows is what decides it.
+    const drawn = new Set(panes.map(({ id }) => id));
+    if (shared?.share(published, { drawn, flow: 'measured' })) {
+      queueMicrotask(() => registry.refreshFlowGeometry());
+    }
     if (owner?.owns() === false) {
       clear();
       return;
@@ -112,12 +126,7 @@ export function useFlowGeometry(
     const shiftX = (viewX * ownScale.x) / viewScale;
     const shiftY = (viewY * ownScale.y) / viewScale;
     const window = el.ownerDocument.defaultView;
-    const key = CSS.escape(nodeId);
-    const placementBox = closestInComposedTree(el, `[data-placement-box="${key}"]`);
-    const wrapper = closestInComposedTree(composedParent(el), `[data-node="${key}"]`);
-    const slot = placementBox ? screenBox(placementBox) : undefined;
-    const outer =
-      slot && (slot.w > 0 || slot.h > 0) ? slot : wrapper ? screenBox(wrapper) : undefined;
+    const outer = placementSlotBox(el, nodeId, parentId);
     // The placing parent has already accounted for scrollers around this slot.
     const page: WindowScroll =
       isRoot || !selfOrigin
@@ -127,9 +136,7 @@ export function useFlowGeometry(
             scrollY: selfOrigin.y - (outer?.y ?? self.y - shiftY),
           };
     const current = new Map<string, PageRect>();
-    for (const { id, element } of flowPaneElements(el)) {
-      const box = screenBox(element);
-      if (box.w <= 0 || box.h <= 0 || !isVisibleFocusTarget(element)) continue;
+    for (const { id, box } of panes) {
       const rect = markFlowRect(toPage(box, page));
       current.set(id, rect);
       registry.rects.set(id, rect);
@@ -142,6 +149,7 @@ export function useFlowGeometry(
       }
     }
     published.current = current;
+    shared?.publishExclusions();
     registry.commit();
     if (removed) queueMicrotask(() => registry.refreshFlowGeometry());
   }, [
@@ -149,12 +157,14 @@ export function useFlowGeometry(
     registry,
     nodeId,
     isRoot,
+    parentId,
     parentPlacesShell,
     viewX,
     viewY,
     viewScale,
     publishes,
     owner,
+    shared,
     clear,
   ]);
 
@@ -256,10 +266,12 @@ export function useFlowGeometry(
           tree.removeEventListener('scroll', measure, true);
           tree.removeEventListener('slotchange', measureChildren);
         }
+        shared?.share(published, null);
+        shared?.publishExclusions();
         clear(true);
       };
     };
-  }, [publishes, registry, measure, clear]);
+  }, [publishes, registry, measure, shared, clear]);
   useElementBinding(elementRef, observeFlow);
 
   // Our own rect is written by whoever places us, whose effects run after
