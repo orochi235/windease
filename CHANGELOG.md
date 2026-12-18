@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- A pointer drag on an end-aligned strip seam continues when the row fills or
+  gains slack partway. The press used to end there. Such seams now carry
+  `resizeParticipants`.
 - In an end-aligned `overflowMode: 'overlap'` strip with no panes overlapping, one
   leftward seam drag takes up the free space and then trades widths, as the
   other modes do. Home reaches the same stop.

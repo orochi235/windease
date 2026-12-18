@@ -177,6 +177,12 @@ export function layoutStrip(
     if (!range && (trailing || cfg.overflowMode !== 'overlap')) {
       bounds = reachableSeamBounds(row, i, free, trailing, bounds);
     }
+    // An end-aligned drag changes which panes it resizes when the row fills or
+    // gains slack. Both identify the press, so it survives that switch.
+    const participants =
+      cfg.justify === 'end' && !range && !item.lock?.resize && !next.lock?.resize
+        ? [item.id, next.id]
+        : undefined;
     // The binding floor stays the cause of an endpoint after step rounding.
     const bury = range
       ? buryFor(cfg, reachesFloorA ? item : undefined, reachesFloorB ? next : undefined)
@@ -185,6 +191,7 @@ export function layoutStrip(
       childId: item.id,
       sharedPaint: true as const,
       affects,
+      ...(participants ? { resizeParticipants: participants } : {}),
       bounds,
       ...(bury ? { bury } : {}),
     };
