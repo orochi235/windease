@@ -1,3 +1,4 @@
+import type { Machine } from '../fsm.js';
 import type { LockAxis, LockSet } from '../lock.js';
 import type { Node, NodeId } from '../node.js';
 import type { StoreCore } from './core.js';
@@ -186,7 +187,7 @@ export interface TrialRecords {
   readonly written: ReadonlyMap<NodeId, Node | undefined>;
   /** The written ids that come last in the store's map, in order. */
   readonly fresh: readonly NodeId[];
-  readonly machines: ReadonlyMap<object, string>;
+  readonly machines: ReadonlyMap<object, Machine<string, string>>;
   readonly rootIds: readonly NodeId[];
   readonly focusedId: NodeId | null;
 }
@@ -203,6 +204,7 @@ export class TrialTruth extends View implements TruthView {
   protected readonly lookup: reads.NodeLookup;
   readonly #records: TrialRecords;
   #nodes: ReadonlyMap<NodeId, Node> | undefined;
+  readonly #projected = new Map<NodeId, Node>();
 
   constructor(c: StoreCore, records: TrialRecords) {
     super(c);
@@ -210,7 +212,35 @@ export class TrialTruth extends View implements TruthView {
     this.#records = records;
     this.rootIds = records.rootIds;
     this.focusedId = records.focusedId;
-    this.lookup = { get: (id) => (written.has(id) ? written.get(id) : c.nodes.get(id)) };
+    this.lookup = {
+      get: (id) => {
+        const node = written.has(id) ? written.get(id) : c.nodes.get(id);
+        return node && this.#project(node);
+      },
+    };
+  }
+
+  #project(node: Node): Node {
+    const { machines } = this.#records;
+    if (machines.size === 0) return node;
+    const cached = this.#projected.get(node.id);
+    if (cached) return cached;
+    const snapshot = <T extends object>(machine: T): T =>
+      (machines.get(machine) as T | undefined) ?? machine;
+    const lifecycle = snapshot(node.lifecycle);
+    const focus = node.focus && snapshot(node.focus);
+    const transit = node.membership && snapshot(node.membership.transit);
+    const projected =
+      lifecycle === node.lifecycle && focus === node.focus && transit === node.membership?.transit
+        ? node
+        : {
+            ...node,
+            lifecycle,
+            ...(focus ? { focus } : {}),
+            ...(node.membership && transit ? { membership: { ...node.membership, transit } } : {}),
+          };
+    this.#projected.set(node.id, projected);
+    return projected;
   }
 
   /** Every record, in the order the commit would leave the store's map. Built on first read. */
@@ -222,14 +252,14 @@ export class TrialTruth extends View implements TruthView {
     for (const [id, node] of this.core.nodes) {
       if (last.has(id)) continue;
       const now = written.has(id) ? written.get(id) : node;
-      if (now) nodes.set(id, now);
+      if (now) nodes.set(id, this.#project(now));
     }
-    for (const id of fresh) nodes.set(id, written.get(id)!);
+    for (const id of fresh) nodes.set(id, this.#project(written.get(id)!));
     this.#nodes = nodes;
     return nodes;
   }
 
   override stateOf<S extends string>(machine: { readonly state: S }): S {
-    return (this.#records.machines.get(machine) as S | undefined) ?? machine.state;
+    return (this.#records.machines.get(machine)?.state as S | undefined) ?? machine.state;
   }
 }

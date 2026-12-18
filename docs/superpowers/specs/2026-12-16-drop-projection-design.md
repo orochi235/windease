@@ -214,9 +214,9 @@ Each step lands green on its own and deletes what it replaces.
      trial; accept policies for an insert run while the hover candidate is computed, and their answer is cached;
      `previewLayout`'s split guard keeps its `SPLIT_STRATEGY_ID` test, because a stack lists its inactive tabs as
      unplaced; and `reorder` keeps its public meaning, true only for a move within the container.
-   - Known gaps, not bugs: the source's container doesn't preview the gap a departing pane leaves, since only the
-     destination previews; and a collapse policy reading `lifecycle.state` off a `CollapseInput` record sees the live
-     machine, not the trial's.
+   - The source's container doesn't preview the gap a departing pane leaves, since only the
+     destination previews. Trial records expose machine states from the proposed outcome to collapse
+     policies and child filters.
 5. **Strict split fit from a trial.** `assertSplitIntoFits` runs `splitInto` as a trial and lays out the outcome, so
    collapse policies see the real wrapper. This deletes `proposedPane`.
 6. **Tear, split in two.** Delete `floatPlacementFor`'s accept role and `floatWrapProjection`.

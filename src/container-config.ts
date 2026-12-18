@@ -31,21 +31,24 @@ export type AcceptsConfig =
  *
  * @group Drag and drop
  */
-export interface DropConfig {
+export type DropConfig = {
   /** A drop on the middle of a child stacks the two into a tabbed container. */
   stack?: boolean;
   /** A drop on a child's cross-axis edge splits that child's slot in two. */
   split?: boolean;
-  /** Select a grid cell instead of a child index. `true` selects vacant cells.
-   *  `'displace'` also selects occupied cells in a compact grid. */
-  cell?: boolean | 'displace';
-  /** Require a valid cell and enough room for the pane’s requested span. */
-  fit?: 'refuse';
   /** Under `split`, the pane a split drop places goes in a new container of
    *  this shape, as Golden Layout puts a dropped tab in a stack of its own. A
    *  pane that already has this strategy is placed as it is. */
   wrap?: WrapConfig;
-}
+} & (
+  | {
+      /** Select vacant cells, or also occupied cells in a compact grid with `'displace'`. */
+      cell: true | 'displace';
+      /** Require a valid cell and enough room for the pane’s span. Requires cell mode. */
+      fit?: 'refuse';
+    }
+  | { cell?: false; fit?: never }
+);
 
 /**
  * The container `drop.wrap` puts a split-dropped pane in.

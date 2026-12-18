@@ -74,7 +74,7 @@ export function createNode(input: CreateNodeInput): Node {
   if (input.parentId !== undefined) {
     node.membership = {
       parentId: input.parentId,
-      placement: input.placement ?? {},
+      placement: { ...input.placement },
       transit: createTransitMachine(),
     };
   }
@@ -89,8 +89,8 @@ export function createNode(input: CreateNodeInput): Node {
     if (input.container.autoPrune) node.container.autoPrune = true;
   }
   if (input.focus) node.focus = createFocusMachine();
-  if (input.meta !== undefined) node.meta = input.meta;
-  if (input.hints !== undefined) node.hints = input.hints;
+  if (input.meta !== undefined) node.meta = { ...input.meta };
+  if (input.hints !== undefined) node.hints = { ...input.hints };
   if (input.order !== undefined) node.order = input.order;
   if (input.lock !== undefined) {
     const resolved = resolveLock(node, input.lock);

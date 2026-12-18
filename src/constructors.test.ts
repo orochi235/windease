@@ -13,6 +13,25 @@ describe('createNode', () => {
     expect(node.lock).toBeUndefined();
   });
 
+  it('owns the supplied placement, metadata and hints bags', () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const pane = asNodeId('pane');
+    const placement = { size: { w: 200 } };
+    const meta = { title: 'First' };
+    const hints = { preferredSize: { w: 200, h: 100 } };
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ id: pane, parentId: parent, placement, meta, hints }));
+
+    placement.size = { w: 300 };
+    meta.title = 'Second';
+    hints.preferredSize = { w: 300, h: 100 };
+
+    expect(store.getPlacement(pane)).toEqual({ size: { w: 200 } });
+    expect(store.truth.getMeta(pane)).toEqual({ title: 'First' });
+    expect(store.truth.getNode(pane)?.hints?.preferredSize).toEqual({ w: 200, h: 100 });
+  });
+
   it('resolves lock: true on a leaf to only the axes a leaf supports', () => {
     const node = createNode({ id: asNodeId('leaf-lock'), lock: true });
     expect(node.lock).toEqual({ resize: true, destroy: true, arrange: true });
