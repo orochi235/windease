@@ -97,10 +97,12 @@ export function requestedRowAxis(
     : unhintedAxis(item, axis, cfg);
 }
 
-/** A turned footprint and toolbar defaults still reserve room beside stored pixels. */
+/** A content-sized pane without a measurement still reserves its preferred
+ *  extent beside stored pixels, as does a turned footprint. */
 function unhintedAxis(item: LayoutItem, axis: 'x' | 'y', cfg: StripConfig): number | undefined {
-  const turned = turnedPreferredAxis(item, axis);
-  if (turned !== undefined) return Math.max(turned, effectiveMinAxis(item, axis));
+  const content = item.hints?.sizing?.[axis === 'x' ? 'w' : 'h'] === 'content';
+  const preferred = content ? preferredAxis(item, axis) : turnedPreferredAxis(item, axis);
+  if (preferred !== undefined) return Math.max(preferred, effectiveMinAxis(item, axis));
   return !cfg.fill && cfg.defaultItemSize !== undefined && preferredAxis(item, axis) === undefined
     ? Math.max(cfg.defaultItemSize, effectiveMinAxis(item, axis))
     : undefined;
