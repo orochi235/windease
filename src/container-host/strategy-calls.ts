@@ -1,5 +1,6 @@
 import type { CollapseDrag } from '../collapse.js';
 import { withPlacement } from '../layout/placement-of.js';
+import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { unwarpedPlacement } from '../layout/warp.js';
 import { layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type {
@@ -268,7 +269,7 @@ export function dispatchAffordance(
   if (!container || !viewport || node.hints?.render === 'flow') return false;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy) return false;
-  const event: LayoutEvent = {
+  let event: LayoutEvent = {
     ...input,
     ...(s.pointer ? { layoutPointer: s.pointer } : {}),
     ...(input.kind === 'drag' ? { layoutViewport: visibleRect(s.scroll, s.view, viewport) } : {}),
@@ -318,6 +319,18 @@ export function dispatchAffordance(
   if (affectsResizeLocked(s.store, aff.affects)) {
     trace('layout', `dispatchAffordance ${event.affordanceId}: REJECTED (pane lock.resize)`);
     return false;
+  }
+  const endpoint = (input as EndpointResize)[RESIZE_ENDPOINT];
+  if (endpoint) {
+    const bounds = aff.bounds;
+    if (!bounds) return false;
+    const end = endpoint === 'min' ? bounds.valueMin : bounds.valueMax;
+    const delta = end - bounds.valueNow;
+    if (!Number.isFinite(delta) || delta === 0) return false;
+    event = {
+      ...event,
+      payload: bounds.orientation === 'horizontal' ? { dx: delta, dy: 0 } : { dx: 0, dy: delta },
+    };
   }
   const c = coreOf(s.store);
   const currentWrites = written && new Set<NodeId>();
