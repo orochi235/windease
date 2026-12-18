@@ -1533,7 +1533,7 @@ describe('Store.unsplit', () => {
       restored.push({
         first: store.truth.getContainerView(root)?.childOrder[0],
         cell: store.truth.getNode(survivor)?.membership?.placement.cell,
-        pinned: store.getPinnedIndex(survivor),
+        pinned: store.truth.getPinnedIndex(survivor),
       });
       store.unregisterNode(survivor);
     });
@@ -1548,7 +1548,7 @@ describe('Store.unsplit', () => {
   it('clears the survivor’s inner pin when its inherited slot is unpinned', () => {
     const { store, group, survivor } = slotted(false);
     store.unsplit(group);
-    expect(store.getPinnedIndex(survivor)).toBeNull();
+    expect(store.truth.getPinnedIndex(survivor)).toBeNull();
   });
 
   it('publishes only the completed inherited slot when a move observer flushes', () => {

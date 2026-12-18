@@ -331,13 +331,13 @@ describe('reconcile decisions, with no binding present', () => {
       s.registerNode(createNode({ id: p, parentId: Z }));
       expect(s.getNode(p)).toBeUndefined();
       reconcilePinned(s, p, 0);
-      expect(s.getPinnedIndex(p)).toBe(0);
+      expect(s.truth.getPinnedIndex(p)).toBe(0);
       s.flushNow();
       s.moveNode(p, dest);
       expect(s.getNode(p)?.membership?.parentId).toBe(Z);
       expect(() => reconcilePinned(s, p, false)).not.toThrow();
       expect(s.truth.getNode(p)?.membership?.parentId).toBe(dest);
-      expect(s.getPinnedIndex(p)).toBe(0);
+      expect(s.truth.getPinnedIndex(p)).toBe(0);
     });
 
     it('false unpins', () => {
