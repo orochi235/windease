@@ -419,43 +419,56 @@ describe('DragController', () => {
     },
   );
 
-  it('clips a bounded body scroller when html retains its viewport overflow', () => {
-    const store = buildStore();
-    const controller = new DragController(store);
-    const documentElement = makeFakeElement(0, 0, 400, 400);
-    const body = Object.assign(makeFakeElement(0, 0, 400, 300), {
-      parentElement: documentElement,
-      clientWidth: 400,
-      clientHeight: 300,
-      clientTop: 0,
-      clientLeft: 0,
-    });
-    const document = {
-      documentElement,
-      body,
-      defaultView: {
-        HTMLElement: Object,
-        getComputedStyle: (element: Element) => ({
-          width: 'auto',
-          height: 'auto',
-          overflow: element === documentElement ? 'hidden' : element === body ? 'auto' : 'visible',
-        }),
-      },
-    };
-    Object.assign(body, { ownerDocument: document });
-    const target = Object.assign(makeFakeElement(100, 250, 100, 100), {
-      parentElement: body,
-      ownerDocument: document,
-    });
-    controller.registerDropTarget(asNodeId('z2'), target);
-    controller.tryBegin(asNodeId('p'));
-    controller.drop({ x: 125, y: 325 });
+  it.each(['root overflow', 'contained body', 'contained root'] as const)(
+    'clips a bounded body scroller when viewport propagation is disabled by %s',
+    (reason) => {
+      const store = buildStore();
+      const controller = new DragController(store);
+      const documentElement = makeFakeElement(0, 0, 400, 400);
+      const body = Object.assign(makeFakeElement(0, 0, 400, 300), {
+        parentElement: documentElement,
+        clientWidth: 400,
+        clientHeight: 300,
+        clientTop: 0,
+        clientLeft: 0,
+      });
+      const document = {
+        documentElement,
+        body,
+        defaultView: {
+          HTMLElement: Object,
+          getComputedStyle: (element: Element) => ({
+            width: 'auto',
+            height: 'auto',
+            overflow:
+              element === documentElement && reason === 'root overflow'
+                ? 'hidden'
+                : element === body
+                  ? 'auto'
+                  : 'visible',
+            contain:
+              (element === body && reason === 'contained body') ||
+              (element === documentElement && reason === 'contained root')
+                ? 'layout'
+                : 'none',
+          }),
+        },
+      };
+      Object.assign(body, { ownerDocument: document });
+      const target = Object.assign(makeFakeElement(100, 250, 100, 100), {
+        parentElement: body,
+        ownerDocument: document,
+      });
+      controller.registerDropTarget(asNodeId('z2'), target);
+      controller.tryBegin(asNodeId('p'));
+      controller.drop({ x: 125, y: 325 });
 
-    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
-    controller.tryBegin(asNodeId('p'));
-    controller.drop({ x: 125, y: 275 });
-    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
-  });
+      expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
+      controller.tryBegin(asNodeId('p'));
+      controller.drop({ x: 125, y: 275 });
+      expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
+    },
+  );
 
   it('clips captured releases to the browser viewport even when the root has scrolled', () => {
     const frames: (() => void)[] = [];
@@ -605,6 +618,56 @@ describe('DragController', () => {
     controller.cancel();
   });
 
+  it('does not rebind drag listeners after a hover attribute cancels the drag', () => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (frame: () => void) => frames.push(frame));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const controller = new DragController(buildStore());
+    const view = new EventTarget();
+    const add = vi.spyOn(view, 'addEventListener');
+    const target = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      setAttribute: (key: string) => {
+        if (key === 'data-drop-target') controller.cancel();
+      },
+    });
+    controller.registerDropTarget(asNodeId('z2'), target);
+    controller.tryBegin(asNodeId('p'), { targetWindow: view as unknown as Window });
+    const startedWith = add.mock.calls.length;
+    expect(startedWith).toBeGreaterThan(0);
+
+    controller.updateHoverByPoint(50, 50);
+    frames.shift()?.();
+
+    expect(controller.state()).toBeNull();
+    expect(add).toHaveBeenCalledTimes(startedWith);
+  });
+
+  it('removes every shadow listener even when a shadow observer throws', () => {
+    const controller = new DragController(buildStore());
+    const makeRoot = () =>
+      Object.assign(new EventTarget(), { host: makeFakeElement(0, 0, 100, 100) });
+    const sourceRoot = makeRoot();
+    const targetRoot = makeRoot();
+    const inRoot = (root: ReturnType<typeof makeRoot>) =>
+      Object.assign(makeFakeElement(0, 0, 100, 100), { getRootNode: () => root });
+    const source = inRoot(sourceRoot);
+    controller.registerDropTarget(asNodeId('z2'), inRoot(targetRoot));
+    const removeSource = vi.spyOn(sourceRoot, 'removeEventListener');
+    const removeTarget = vi.spyOn(targetRoot, 'removeEventListener');
+    const addTarget = vi.spyOn(targetRoot, 'addEventListener');
+    controller.watchDragShadows((_root, present) => {
+      if (!present) throw new Error('consumer failed');
+    });
+    controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source });
+    controller.cancel();
+
+    expect(removeSource).toHaveBeenCalledOnce();
+    expect(removeTarget).toHaveBeenCalledOnce();
+    expect(controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source })).toBe(true);
+    expect(addTarget).toHaveBeenCalledTimes(2);
+    controller.cancel();
+  });
+
   it('keeps the painted overflow clip margin available for drops', () => {
     const store = buildStore();
     const controller = new DragController(store);
@@ -739,7 +802,7 @@ describe('DragController', () => {
           },
         },
       });
-      controller.registerDropTarget(asNodeId('z2'), target, { scrollEl: clip });
+      controller.registerDropTarget(asNodeId('z2'), target);
       controller.tryBegin(asNodeId('p'));
       controller.drop({ x: 150, y: 50 });
 
@@ -747,9 +810,13 @@ describe('DragController', () => {
     },
   );
 
-  it.each([false, true])(
-    'clips an absolute target only within its containing block (established=%s)',
-    (contained) => {
+  it.each([
+    { contained: false, explicit: false },
+    { contained: true, explicit: false },
+    { contained: false, explicit: true },
+  ])(
+    'clips an absolute target when the scroller holds it or is explicitly linked ($contained, $explicit)',
+    ({ contained, explicit }) => {
       const store = buildStore();
       const controller = new DragController(store);
       const outer = makeFakeElement(0, 0, 250, 150);
@@ -772,10 +839,14 @@ describe('DragController', () => {
           },
         },
       });
-      controller.registerDropTarget(asNodeId('z2'), target, { scrollEl: clip });
+      controller.registerDropTarget(
+        asNodeId('z2'),
+        target,
+        explicit ? { scrollEl: clip } : undefined,
+      );
       controller.tryBegin(asNodeId('p'));
       controller.drop({ x: 150, y: 50 });
-      expect(store.truth.getParent(asNodeId('p'))?.id).toBe(contained ? 'z1' : 'z2');
+      expect(store.truth.getParent(asNodeId('p'))?.id).toBe(contained || explicit ? 'z1' : 'z2');
     },
   );
 
