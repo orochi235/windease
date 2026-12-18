@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.gesture-binding` (9 files, 1280 lines)
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D217 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.16. `skulkr scour report react.gesture-binding` rewrites this file from the ledger.
+Stopped: D244 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.15. `skulkr scour report react.gesture-binding` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -63,6 +63,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  46 | codex  |        6 |   3 |      230 | 138 |  48 |      424.1 |  194.1 |    34.4% | $0.78 |    $0.12 |     4.4 |
 |  47 | codex  |        8 |   4 |      234 | 142 |  45 |      453.3 |  219.3 |    34.8% | $0.78 |    $0.12 |     4.2 |
 |  48 | codex  |        8 |   3 |      237 | 144 |  45 |      462.6 |  225.6 |    34.6% | $0.61 |    $0.12 |     2.9 |
+|  49 | codex  |        7 |   7 |      244 | 151 |  45 |      492.2 |  248.2 |    35.7% | $0.61 |    $0.12 |     2.6 |
+|  50 | codex  |        6 |   5 |      249 | 155 |  46 |      504.9 |  255.9 |    36.1% | $0.61 |    $0.12 |     2.6 |
+|  51 | codex  |       10 |   6 |      255 | 158 |  48 |      509.9 |  254.9 |    36.0% | $0.80 |    $0.12 |     3.7 |
+|  52 | codex  |        6 |   3 |      258 | 160 |  48 |      519.5 |  261.5 |    35.9% | $0.69 |    $0.12 |     3.5 |
+|  53 | codex  |        8 |   2 |      260 | 159 |  50 |      508.0 |  248.0 |    35.1% | $0.68 |    $0.13 |     3.0 |
 
 ## Estimates
 
@@ -71,8 +76,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       21 |       63.0 |   42.0 |    40.3% |       – |
-| all sources | Chao2     |        48 |      237 |       48.0 |  225.6 |    34.6% |       – |
+| codex       | Chao2     |         5 |       23 |       41.0 |   18.0 |    34.7% |       – |
+| all sources | Chao2     |        53 |      260 |       53.0 |  248.0 |    35.1% |       – |
 
 ## Defects
 
@@ -317,3 +322,26 @@ Each source's column counts the occasions that found the defect.
 | D235 | The default gutter's hit area grabs presses outside its documented hit width                                                                   | src/react/affordance-hit.ts:99 (hitArea)                              |    48 |     1 | low      |
 | D236 | A change to workspace overflow is not remeasured, so a seam stays clickable over content that is now clipped                                   | src/react/Workspace.tsx:554 (Workspace measurement effect)            |    48 |     1 | medium   |
 | D237 | A focused flow pane that shrinks to zero size keeps the only pane tab stop                                                                     | src/react/focus/FocusProvider.tsx:357 (FocusProvider recompute)       |    48 |     1 | medium   |
+| D238 | Revealing a group whose focusable children are all hidden leaves a focus request live                                                          | src/react/RevealHandle.tsx:201 (revealAndFocus)                       |    49 |     4 | medium   |
+| D239 | An explicitly inert ancestor wrongly excludes panes inside a native modal dialog from focus targets                                            | src/react/focus/domFocusAdapter.ts:115 (isVisibleFocusTarget)         |    49 |     2 | medium   |
+| D240 | Scrolling the workspace does not uncover a seam that lies beyond its initial viewport                                                          | src/react/Workspace.tsx:318 (measure)                                 |    49 |     2 | medium   |
+| D241 | A saved custom workspace seam callback can resize a replacement root                                                                           | src/react/Workspace.tsx:114 (workspaceGestureIdentity)                |    49 |     1 | medium   |
+| D242 | A positioned wrapper that escapes an ancestor's scrolling still has that scroll subtracted from its published pane geometry                    | src/react/focus/placement-scroll.ts:14 (placementScroll)              |    49 |     1 | medium   |
+| D243 | Keyboard reveal in a standalone strip can pick a CSS-hidden descendant as its focus target                                                     | src/react/RevealHandle.tsx:192 (revealAndFocus)                       |    49 |     1 | medium   |
+| D244 | Flow geometry keeps its scroll listener on the old scroller after a container is re-slotted, so its geometry goes stale                        | src/react/focus/useFlowGeometry.ts:169 (useFlowGeometry)              |    49 |     5 | medium   |
+| D245 | A pending keyboard reveal focus request stays live after its store binding is replaced                                                         | src/react/RevealHandle.tsx:201 (revealAndFocus)                       |    50 |     1 | medium   |
+| D246 | Keyboard reveal can miss a pane that becomes visible through slot assignment, so it does not receive focus                                     | src/react/RevealHandle.tsx:131 (revealAndFocus)                       |    50 |     1 | low      |
+| D247 | Workspace measurement clips away the seam between roots that a fixed frame leaves visible                                                      | src/react/Workspace.tsx:336 (measure)                                 |    50 |     2 | medium   |
+| D248 | In an open shadow tree a focus event can be handled twice and override the selection a store listener made                                     | src/react/focus/FocusProvider.tsx:214 (FocusProvider onIn)            |    50 |     1 | medium   |
+| D249 | A placement slot that is itself sticky contributes scroll without its sticky correction, so its placement is offset                            | src/react/focus/placement-scroll.ts:17 (placementScroll)              |    50 |     2 | medium   |
+| D250 | A reveal drag can finish on release of the wrong mouse button                                                                                  | src/react/RevealHandle.tsx:396 (RevealHandle)                         |    51 |     2 | medium   |
+| D251 | A held default click control can dispatch to a replacement strategy                                                                            | src/react/affordances.tsx:593 (ClickAffordance)                       |    51 |     1 | medium   |
+| D252 | A held custom handle can resize a replacement pane                                                                                             | src/react/affordances.tsx:297 (AffordanceLayer)                       |    51 |     3 | medium   |
+| D253 | A pending pane focus can steal focus from a toolbar in the same shadow root                                                                    | src/react/focus/FocusProvider.tsx:263 (FocusProvider)                 |    51 |     1 | medium   |
+| D254 | A hidden duplicate flow renderer can override the visible renderer's keyboard reorder policy                                                   | src/react/focus/useGeometrySource.ts:103 (createRegistry)             |    51 |     1 | medium   |
+| D255 | Workspace seam hit areas ignore intermediate clip paths, so a seam stays interactive where a clip-path has clipped it away                     | src/react/Workspace.tsx:333 (measure)                                 |    51 |     1 | low      |
+| D256 | A pending keyboard reveal focus request survives workspace unmount when inside a FocusProvider                                                 | src/react/RevealHandle.tsx:162 (revealAndFocus)                       |    52 |     1 | medium   |
+| D257 | Restoring a snapshot can leave the DOM caret on a pane that lost both model focus and its focus capability                                     | src/react/focus/domFocusAdapter.ts:202 (createDomFocusAdapter)        |    52 |     1 | medium   |
+| D258 | A zoomed workspace can stop shrinking as a flex item                                                                                           | src/react/Workspace.tsx:680 (Workspace)                               |    52 |     1 | medium   |
+| D259 | Redirecting DOM focus during presentation leaves the store's focus on the wrong pane                                                           | src/react/focus/domFocusAdapter.ts:210 (createDomFocusAdapter)        |    53 |     1 | medium   |
+| D260 | Arrow navigation can start from a pane the user has never focused in the DOM                                                                   | src/react/focus/FocusProvider.tsx:451 (onKeyDown)                     |    53 |     1 | medium   |
