@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- `layoutTree()` reports a turned pane, and every pane inside a turned
+  container, at the bounds its rotation draws it in. A pass's `box` keeps the
+  size the strategy laid out at, centered where the container is drawn.
 - A hint that `<Panel hints>` or `<Zone hints>` stops declaring is cleared
   from the node. `reconcileHints` takes the last render's hints as an optional
   fourth argument, and clears each key they named that the new ones drop.

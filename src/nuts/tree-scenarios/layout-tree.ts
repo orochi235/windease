@@ -11,6 +11,7 @@ import type { LayoutResult, LayoutStrategy, Rect, Size } from '../../layout-type
 import { asNodeId, type NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
 import { strategyStateFor } from '../../strategy-state.js';
+import { childFrame, drawnBounds, type TurnedFrame, unturnedBox } from '../turned-frame.js';
 
 /**
  * Every `strategyId` a preset may name. A wrapper's bare id wraps nothing, and
@@ -35,7 +36,11 @@ export const TREE_STRATEGIES: Record<string, LayoutStrategy<unknown, string, unk
 /** One container's pass in {@link layoutTree}: its own box and what its strategy returned. */
 export interface ContainerPass {
   id: string;
-  /** The container's box in root coordinates. */
+  /**
+   * The size the strategy laid out at, placed in root coordinates. Where the
+   * container or an ancestor is turned, `x` and `y` put that size, unrotated,
+   * about the center it is drawn around; `rects` holds the rotated bounds.
+   */
   box: Rect;
   result: LayoutResult<NodeId, unknown>;
 }
@@ -44,7 +49,8 @@ export interface ContainerPass {
  * Lays out every container under `rootId` the way `NodeRenderer` mounts them:
  * each container runs its strategy at the extent its parent gave it. Children
  * a strategy withheld (a background tab) get no pass, and native flow layout
- * is left to the host. Absolute rects are in root coordinates.
+ * is left to the host. `rects` are in root coordinates: a pane that is turned, or
+ * inside a turned container, gets the axis-aligned bounds of its rotated box.
  */
 export function layoutTree(
   store: Store,
@@ -54,7 +60,7 @@ export function layoutTree(
 ): { passes: ContainerPass[]; rects: Map<string, Rect> } {
   const passes: ContainerPass[] = [];
   const rects = new Map<string, Rect>();
-  const visit = (id: string, box: Rect) => {
+  const visit = (id: string, frame: TurnedFrame, { w, h, z }: Size & { z: number }) => {
     const nodeId = asNodeId(id);
     const node = store.published.getNode(nodeId);
     const container = node?.container;
@@ -68,27 +74,17 @@ export function layoutTree(
     const state = strategyStateFor(container, strategy, items, options);
     const result = strategy.layout({
       items,
-      container: { w: box.w, h: box.h },
+      container: { w, h },
       options,
       state,
       ...(hidden.length ? { hidden } : {}),
     }) as LayoutResult<NodeId, unknown>;
-    passes.push({ id, box, result });
+    passes.push({ id, box: unturnedBox(frame, w, h, z), result });
     for (const [cid, r] of result.placements) {
-      const abs = { x: box.x + r.x, y: box.y + r.y, z: r.z, w: r.w, h: r.h };
-      rects.set(cid, abs);
-      const drawn = r.turn
-        ? {
-            ...abs,
-            x: abs.x + (abs.w - r.turn.w) / 2,
-            y: abs.y + (abs.h - r.turn.h) / 2,
-            w: r.turn.w,
-            h: r.turn.h,
-          }
-        : abs;
-      visit(cid, drawn);
+      rects.set(cid, drawnBounds(frame, r));
+      visit(cid, childFrame(frame, r), { w: (r.turn ?? r).w, h: (r.turn ?? r).h, z: r.z });
     }
   };
-  visit(rootId, { x: 0, y: 0, z: 0, w: viewport.w, h: viewport.h });
+  visit(rootId, { x: 0, y: 0 }, { ...viewport, z: 0 });
   return { passes, rects };
 }

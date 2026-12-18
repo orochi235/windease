@@ -456,6 +456,39 @@ describe('tree layout inputs', () => {
     expect(measured).toEqual([{ w: 120, h: 60 }]);
   });
 
+  it('reports the panes of a turned container where its rotation draws them', () => {
+    const row = (hints?: PresetNode['hints']): Preset => ({
+      ...TEST_PRESET,
+      mechanics: {
+        id: 'root',
+        strategy: 'strip',
+        config: { axis: 'x', fill: true },
+        children: [
+          {
+            id: 'turned',
+            strategy: 'strip',
+            config: { axis: 'x', fill: true },
+            hints: { ...hints },
+            children: [{ id: 'left' }, { id: 'right' }],
+          },
+        ],
+      },
+    });
+    const { rects, passes } = laidOut(row({ turn: 90, aspect: 2 }));
+    const [slot, left, right] = ['turned', 'left', 'right'].map((n) => rectOf(rects, n));
+    const { box } = passes.find((pass) => pass.id === 'turned')!;
+    expect(box.w).toBeCloseTo(slot!.h, 6);
+    expect(box.x + box.w / 2).toBeCloseTo(slot!.x + slot!.w / 2, 6);
+    // Turned clockwise, the row's left pane draws above its right one.
+    for (const pane of [left!, right!]) {
+      expect(pane.x).toBeCloseTo(slot!.x, 6);
+      expect(pane.w).toBeCloseTo(slot!.w, 6);
+      expect(pane.h).toBeCloseTo(slot!.h / 2, 6);
+    }
+    expect(left!.y).toBeCloseTo(slot!.y, 6);
+    expect(right!.y).toBeCloseTo(slot!.y + slot!.h / 2, 6);
+  });
+
   it('threads i3 defaults through share calculation and keeps similar titles unique', () => {
     const preset = fromI3Layout(
       {

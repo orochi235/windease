@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { layoutRow, UNHOSTED } from '../../layout-node-adapter.js';
 import type { Rect, Size } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
+import { childFrame, drawnBounds, insetFrame, type TurnedFrame } from '../../nuts/turned-frame.js';
 import { runStrategyForContainer } from '../../run-strategy.js';
 import { strategyOptions } from '../../same-config.js';
 import type { Store } from '../../store/index.js';
@@ -44,7 +45,10 @@ function clipTo(rect: Rect, clip: Rect): Rect | undefined {
   if (w > 0 && h > 0) return { ...rect, x, y, w, h };
 }
 
-/** Every node's rect in root coordinates, laying each container out at the rect its parent gave it. */
+/**
+ * Every node's drawn bounds in root coordinates, laying each container out at
+ * the size its parent gave it. A turned pane shows the bounds of its rotated box.
+ */
 function mapTree(
   store: Store,
   rootId: NodeId,
@@ -53,7 +57,14 @@ function mapTree(
   contentInsets: MapContentInsets | undefined,
 ): Box[] {
   const out: Box[] = [];
-  const visit = (id: NodeId, at: Rect, depth: number, clip?: Rect) => {
+  const visit = (
+    id: NodeId,
+    at: Rect,
+    frame: TurnedFrame,
+    size: Size,
+    depth: number,
+    clip?: Rect,
+  ) => {
     const node = store.getNode(id);
     const visible = clip ? clipTo(at, clip) : at;
     if (!node || !visible) return;
@@ -77,15 +88,14 @@ function mapTree(
     const strategy = registry?.get(c.strategyId);
     if (!strategy) return;
     const inset = contentInsets?.[id];
-    const content = inset
+    const contentFrame = inset ? insetFrame(frame, inset.left, inset.top) : frame;
+    const contentSize = inset
       ? {
-          ...at,
-          x: at.x + inset.left,
-          y: at.y + inset.top,
-          w: Math.max(0, at.w - inset.left - inset.right),
-          h: Math.max(0, at.h - inset.top - inset.bottom),
+          w: Math.max(0, size.w - inset.left - inset.right),
+          h: Math.max(0, size.h - inset.top - inset.bottom),
         }
-      : at;
+      : size;
+    const content = drawnBounds(contentFrame, { x: 0, y: 0, z: at.z, ...contentSize });
     const clipsChildren = config.overflowMode === 'clip';
     const childClip =
       clipsChildren && clip ? clipTo(content, clip) : clipsChildren ? content : clip;
@@ -96,16 +106,24 @@ function mapTree(
         c.state !== undefined
           ? c.state
           : strategy.initialState?.(layoutRow(store.published, id, UNHOSTED).items, config);
-      result = runStrategyForContainer(store, id, { w: content.w, h: content.h }, strategy, state);
+      result = runStrategyForContainer(store, id, contentSize, strategy, state);
     } catch {
       return;
     }
     const children = [...result.placements].sort(([, a], [, b]) => a.z - b.z);
     for (const [childId, r] of children) {
-      visit(childId, { ...r, x: content.x + r.x, y: content.y + r.y }, depth + 1, childClip);
+      const { w, h } = r.turn ?? r;
+      visit(
+        childId,
+        drawnBounds(contentFrame, r),
+        childFrame(contentFrame, r),
+        { w, h },
+        depth + 1,
+        childClip,
+      );
     }
   };
-  visit(rootId, { x: 0, y: 0, z: 0, w: viewport.w, h: viewport.h }, 0);
+  visit(rootId, { x: 0, y: 0, z: 0, ...viewport }, { x: 0, y: 0 }, viewport, 0);
   return out;
 }
 
