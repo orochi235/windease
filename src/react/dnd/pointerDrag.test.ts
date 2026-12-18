@@ -1,7 +1,7 @@
 import { fireEvent } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, DragController, Store } from '../../index.js';
-import { trackPress } from './pointerDrag.js';
+import { currentGripPath, trackPress } from './pointerDrag.js';
 
 const A = asNodeId('a');
 const B = asNodeId('b');
@@ -566,6 +566,21 @@ it('consumes only one allowed later tap before suppressing the delayed drag clic
   expect(document.body.dispatchEvent(tapClick)).toBe(true);
   const delayed = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
   expect(document.body.dispatchEvent(delayed)).toBe(false);
+});
+
+it('drops a press on slot fallback content once the slot is assigned', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const grip = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+  const slot = grip.appendChild(document.createElement('slot'));
+  const fallback = slot.appendChild(document.createElement('span'));
+  try {
+    expect(currentGripPath([fallback, slot], grip)).toBe(true);
+    const assigned = host.appendChild(document.createElement('span'));
+    expect(currentGripPath([fallback, slot], grip)).toBe(false);
+    expect(currentGripPath([assigned, slot], grip)).toBe(true);
+  } finally {
+    host.remove();
+  }
 });
 
 it('drops a pending press on Escape or return without the primary button', () => {

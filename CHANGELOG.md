@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A press on a slot's fallback content no longer starts a drag once the slot
+  is assigned other content.
 - A hint that `<Panel hints>` or `<Zone hints>` stops declaring is cleared
   from the node. `reconcileHints` takes the last render's hints as an optional
   fourth argument, and clears each key they named that the new ones drop.

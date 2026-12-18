@@ -71,10 +71,10 @@ export function currentGripPath(path: readonly Element[], grip: Element): boolea
   return path.every((element, index) => {
     if (!element.isConnected) return false;
     const parent = path[index + 1] ?? grip;
-    return (
-      composedParent(element) === parent ||
-      (parent.localName === 'slot' && (parent as HTMLSlotElement).assignedNodes().includes(element))
-    );
+    if (parent.localName !== 'slot') return composedParent(element) === parent;
+    // A slot renders its own children only while nothing is assigned to it.
+    const assigned = (parent as HTMLSlotElement).assignedNodes();
+    return assigned.length ? assigned.includes(element) : element.parentElement === parent;
   });
 }
 
