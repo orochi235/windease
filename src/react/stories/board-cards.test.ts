@@ -244,5 +244,11 @@ describe('board artwork', () => {
     expect(motifFor('The Unlabeled Bottle', '', false)).toBe(MOTIFS.bottle);
     expect(motifFor('Half A Bottle Of Something', '', false)).toBe(MOTIFS.bottle);
     expect(motifFor('A Bucket Under The Leak', '', false)).toBe(MOTIFS.bucket);
+    expect(motifFor('Boxes In The Hall', '', false)).toBe(MOTIFS.box);
+    expect(motifFor('Wafer Of The Blue Box', '', false)).toBe(MOTIFS.box);
+    expect(motifFor('Keys, Found At Last', '', false)).toBe(MOTIFS.key);
+    expect(motifFor('A Towel From The Boot', '', false)).toBe(MOTIFS.cloth);
+    expect(motifFor('The Door Held Open', '', false)).toBe(MOTIFS.door);
+    expect(motifFor('Hose Down The Patio', '', false)).toBe(MOTIFS.cord);
   });
 });
