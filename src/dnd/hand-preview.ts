@@ -6,7 +6,7 @@ import { runTrial } from '../store/trial.js';
 import { trace } from '../trace.js';
 import { checkIntent } from './DragEngine/accept/intent.js';
 import { DropTrials } from './DragEngine/accept/outcomes.js';
-import { structuralTarget } from './DragEngine/accept/site.js';
+import { sourceFree, structuralTarget, targetOpen } from './DragEngine/accept/site.js';
 import { applyDrop, type DropApplyWorld } from './DragEngine/commit/apply.js';
 import { createIdMaker, planDrop } from './DragEngine/commit/plan.js';
 import type { DropCandidate, DropWorld } from './DragEngine/types.js';
@@ -54,7 +54,7 @@ export function hoverFor(targetId: NodeId, preview: HostPreview): DropCandidate 
  * Try the drop a hand-set `preview` names over `parentId`, as a release there
  * would commit it, and return the tree it leaves for `parentId` to lay out.
  * The consumer is asking to see this drop, so no accept policy is asked; a
- * drop the store refuses previews nothing. A new split takes
+ * drop that visibility, a lock or the store refuses previews nothing. A new split takes
  * `split.wrapperId`, else the first free `split-N`, as the engine's default
  * would. `trials` keeps the trial while the plan and the store's version hold.
  */
@@ -72,17 +72,19 @@ export function tryHandPreview(
   }
   const world = createDropWorld(store, registry, preview.split?.config, trials);
   const hover = hoverFor(parentId, preview);
+  if (!sourceFree(store, draggingId) || !targetOpen(world, parentId)) {
+    trace('layout', `preview: ${parentId} hand-set drop of ${draggingId} is hidden or locked`);
+    return undefined;
+  }
   if (hover.intent?.kind === 'split') {
     const target = structuralTarget(world, hover.intent.ontoId as NodeId, parentId);
-    if (target === undefined || !checkIntent(world, target, draggingId, hover.intent))
+    if (
+      target === undefined ||
+      (target !== parentId && !targetOpen(world, target)) ||
+      !checkIntent(world, target, draggingId, hover.intent)
+    )
       return undefined;
   }
-  if (
-    hover.intent?.kind === 'cell' &&
-    store.truth.getNode(draggingId)?.membership?.parentId === parentId &&
-    store.truth.isLocked(draggingId, 'move')
-  )
-    return undefined;
 
   const wrapperId = preview.split?.wrapperId as NodeId | undefined;
   const makeStackId = createIdMaker(store, 'stack');

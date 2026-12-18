@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- `setPreview` shows no drop into a hidden container, nor a cell move inside a
+  grid with `lock.accept` or `lock.dragOut`.
 - `onChildOrderChange` reports `change.cell` for an insert too, when the
   destination strategy's `land` hook assigns the pane a grid cell.
 - A drop target inside a pane its parent's layout withholds takes no drop, in a

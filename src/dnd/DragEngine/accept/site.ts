@@ -4,13 +4,7 @@ import { strategyOptions } from '../../../same-config.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
 import { dropBranchVisible } from '../branch.js';
-import {
-  dockingFromFor,
-  dropStrategyAt,
-  isWithin,
-  splitDockingFrom,
-  wraps,
-} from '../tree.js';
+import { dockingFromFor, dropStrategyAt, isWithin, splitDockingFrom, wraps } from '../tree.js';
 import type { AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { checkIntent } from './intent.js';
 
@@ -53,6 +47,30 @@ export function structuralTarget(
     : undefined;
 }
 
+/** Whether the source is shown and its locks let it leave its slot. */
+export function sourceFree(store: DropWorld['store'], draggingId: NodeId): boolean {
+  const parentId = store.truth.getNode(draggingId)?.membership?.parentId;
+  return (
+    parentId !== undefined &&
+    dropBranchVisible(store, draggingId) &&
+    !store.truth.isLocked(draggingId, 'move') &&
+    !store.truth.isLocked(parentId, 'dragOut')
+  );
+}
+
+/** Whether `targetId` is drawn and its lock lets it take a drop. */
+export function targetOpen(world: DropWorld, targetId: NodeId): boolean {
+  if (!dropBranchVisible(world.store, targetId, world)) {
+    traceReject(world.rejectTraces, targetId, 'destination is hidden or destroyed');
+    return false;
+  }
+  if (world.store.truth.isLocked(targetId, 'accept')) {
+    traceReject(world.rejectTraces, targetId, `lock.accept`);
+    return false;
+  }
+  return true;
+}
+
 /** The checks that read the tree before the drop. `undefined` refuses it. */
 export function siteFor(
   world: DropWorld,
@@ -65,14 +83,7 @@ export function siteFor(
   const { store, orderControls } = world;
   const source = store.truth.getNode(draggingId);
   const parentId = source?.membership?.parentId;
-  if (
-    parentId === undefined ||
-    !dropBranchVisible(store, draggingId) ||
-    store.truth.isLocked(draggingId, 'move') ||
-    store.truth.isLocked(parentId, 'dragOut')
-  ) {
-    return undefined;
-  }
+  if (parentId === undefined || !sourceFree(store, draggingId)) return undefined;
   const specialized = tear || (intent !== undefined && intent.kind !== 'insert');
   if (specialized && intent?.kind !== 'cell' && orderControls.has(parentId)) return undefined;
   if (intent?.kind === 'stack' || intent?.kind === 'split') {
@@ -105,14 +116,7 @@ export function siteFor(
     traceReject(world.rejectTraces, targetId, `missing container or cyclic drop`);
     return undefined;
   }
-  if (!dropBranchVisible(store, targetId, world)) {
-    traceReject(world.rejectTraces, targetId, 'destination is hidden or destroyed');
-    return undefined;
-  }
-  if (store.truth.isLocked(targetId, 'accept')) {
-    traceReject(world.rejectTraces, targetId, `lock.accept`);
-    return undefined;
-  }
+  if (!targetOpen(world, targetId)) return undefined;
   if (tear && strategyOptions(container.config).accepts === false) {
     traceReject(world.rejectTraces, targetId, 'accepts: false');
     return undefined;
@@ -120,14 +124,7 @@ export function siteFor(
   let originalHover: DropSite['originalHover'];
   if (hoveredId !== targetId) {
     const hovered = store.truth.getNode(hoveredId)?.container;
-    if (
-      !hovered ||
-      !dropBranchVisible(store, hoveredId, world) ||
-      store.truth.isLocked(hoveredId, 'accept')
-    ) {
-      traceReject(world.rejectTraces, hoveredId, 'hovered container missing or locked');
-      return undefined;
-    }
+    if (!hovered || !targetOpen(world, hoveredId)) return undefined;
     originalHover = { container: hovered, policy: world.dropTargets.get(hoveredId)?.acceptPolicy };
   }
   if (!tear && intent?.kind !== 'cell') {
