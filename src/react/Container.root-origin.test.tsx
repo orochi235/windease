@@ -1701,3 +1701,57 @@ it.each(['placed', 'flow'] as const)(
     expect(geometry.rectOf(leaf)?.x).toBe(125);
   },
 );
+
+it('publishes a sticky pane where it sits while its container is still moving', () => {
+  const root = asNodeId('root');
+  const member = asNodeId('root-a');
+  const leaf = asNodeId('leaf');
+  const store = makeStore([root]);
+  store.ensureContainer(member, 'strip', {});
+  store.registerNode(createNode({ id: leaf, parentId: member }));
+  store.showNode(leaf);
+  stubScroll(0, 7);
+  stubRects({
+    root: { x: 0, y: 0, w: 400, h: 400 },
+    [member]: { x: 0, y: 40, w: 100, h: 100 },
+  });
+  const place = { x: 30, y: 200, z: 0, w: 100, h: 100 };
+  let geometry!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={member} place={place}>
+          <div data-node={member}>
+            <LayoutScope
+              value={{
+                containerId: root,
+                placements: new Map([[member, place]]),
+                unplaced: [],
+                settleMs: 0,
+                mode: 'placed',
+              }}
+            >
+              <PublishFixture id={member} child={leaf} place={{ x: 5, y: 0, z: 0, w: 20, h: 20 }}>
+                <div style={{ position: 'sticky', top: 0 }}>
+                  <div
+                    data-placement-box={leaf}
+                    ref={(el) => {
+                      if (el) el.getBoundingClientRect = () => new DOMRect(5, 60, 20, 20);
+                    }}
+                  />
+                </div>
+              </PublishFixture>
+            </LayoutScope>
+          </div>
+        </PublishFixture>
+        <Probe
+          onSource={(source) => {
+            geometry = source;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  // The projected axis follows the destination; the sticky one follows the DOM.
+  expect(geometry.rectOf(leaf)).toMatchObject({ x: 35, y: 67 });
+});

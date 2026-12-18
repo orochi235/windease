@@ -446,8 +446,13 @@ export function usePublishGeometry(
             x: offset?.screenX ?? shown.x - (offset?.x ?? 0),
             y: offset?.screenY ?? shown.y - (offset?.y ?? 0),
           });
+          // A sticky axis was read off the slot itself, so only the window's
+          // scroll stands between it and the page.
           const next: PagePane = {
-            ...toPage(box, page),
+            ...toPage(box, {
+              scrollX: offset?.screenX === undefined ? page.scrollX : (win?.scrollX ?? 0),
+              scrollY: offset?.screenY === undefined ? page.scrollY : (win?.scrollY ?? 0),
+            }),
             ...(placed.collapsed ? { collapsed: true } : {}),
           };
           const previous = childrenWritten.current.get(key);
