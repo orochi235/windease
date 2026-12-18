@@ -28,8 +28,8 @@ export interface MutateOptions {
 export interface MoveOptions extends MutateOptions {
   /** Release a grid cell even when inserting at the existing child-order index. */
   clearCell?: boolean;
-  /** Patch each node before arrival hooks. A cell value puts the entire move batch on one cell. */
-  arrivalPlacement?: Record<string, unknown>;
+  /** Patch each node before arrival hooks. A cell puts the whole batch in it. Use `setPinned` for pins. */
+  arrivalPlacement?: Record<string, unknown> & { pinned?: never };
 }
 
 /** Identifies the destination whose own accept lock cannot block initial filling. */
