@@ -26,9 +26,8 @@ const STRATEGIES = {
   shelf: shelfStrategy as never,
   column: columnStrategy as never,
   skyline: skylineStrategy as never,
+  justified: justifiedStrategy as never,
 };
-
-const POCKET_STRATEGIES = { ...STRATEGIES, justified: justifiedStrategy as never };
 
 const ZONE_ID = asNodeId('pack');
 
@@ -105,12 +104,18 @@ function PackOverlay(layout: OverlayContext, columnNotice: string | undefined) {
   );
 }
 
-function PackViewport({
+function PackDemo({
+  store,
+  storeKey,
   width,
   height,
   chrome,
   overlay,
 }: {
+  store: Store;
+  /** Changes with `store`: a Provider captures its store on first render. The
+   *  scroller sits outside the key, so it keeps its position. */
+  storeKey: string;
   width: number;
   height: number;
   chrome: ChromeMap;
@@ -119,13 +124,17 @@ function PackViewport({
   return (
     <div className="pack-demo">
       <div className="pack-demo__viewport" style={{ width, height }}>
-        <Container
-          parentId={ZONE_ID}
-          chrome={chrome}
-          viewport={{ w: width, h: height }}
-          className="windease-zone windease-zone--unclipped"
-          overlay={overlay}
-        />
+        <Provider key={storeKey} store={store}>
+          <StrategyRegistryProvider strategies={STRATEGIES}>
+            <Container
+              parentId={ZONE_ID}
+              chrome={chrome}
+              viewport={{ w: width, h: height }}
+              className="windease-zone windease-zone--unclipped"
+              overlay={overlay}
+            />
+          </StrategyRegistryProvider>
+        </Provider>
       </div>
     </div>
   );
@@ -201,8 +210,6 @@ export const PackedBoxes: Story<Args> = ({
     columnCount,
     justify,
   ]);
-  // A Provider captures its store on first render, so without this key every control above
-  // builds a store nothing reads and the zone keeps showing the first one.
   const storeKey = [
     strategy,
     gap,
@@ -228,16 +235,14 @@ export const PackedBoxes: Story<Args> = ({
   );
 
   return (
-    <Provider key={storeKey} store={store}>
-      <StrategyRegistryProvider strategies={STRATEGIES}>
-        <PackViewport
-          width={width}
-          height={height}
-          chrome={chrome}
-          overlay={(layout) => PackOverlay(layout, columnNotice)}
-        />
-      </StrategyRegistryProvider>
-    </Provider>
+    <PackDemo
+      store={store}
+      storeKey={storeKey}
+      width={width}
+      height={height}
+      chrome={chrome}
+      overlay={(layout) => PackOverlay(layout, columnNotice)}
+    />
   );
 };
 
@@ -411,11 +416,14 @@ export const Pocket: Story<PocketArgs> = ({
   );
 
   return (
-    <Provider key={storeKey} store={store}>
-      <StrategyRegistryProvider strategies={POCKET_STRATEGIES}>
-        <PackViewport width={width} height={height} chrome={chrome} overlay={PocketOverlay} />
-      </StrategyRegistryProvider>
-    </Provider>
+    <PackDemo
+      store={store}
+      storeKey={storeKey}
+      width={width}
+      height={height}
+      chrome={chrome}
+      overlay={PocketOverlay}
+    />
   );
 };
 

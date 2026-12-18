@@ -227,3 +227,23 @@ test('changing a control repacks the boxes', async ({ page }) => {
     )
     .not.toBe(before.map((b) => `${b.id}@${Math.round(b.x)},${Math.round(b.y)}`).join(' '));
 });
+
+for (const [story, control] of [
+  [`${STORY}&arg-strategy=shelf&arg-width=160&arg-height=900`, 'gap'],
+  ['pack--pocket&arg-width=240&arg-height=900', 'pocketUnder'],
+] as const) {
+  test(`changing ${control} in ${story.split('&')[0]} keeps the preview's scroll position`, async ({
+    page,
+  }) => {
+    await openStory(page, story);
+    const scroller = page.locator('.pack-demo');
+    const scrollTop = () => scroller.evaluate((el) => el.scrollTop);
+    await scroller.evaluate((el) => el.scrollTo(0, 150));
+    expect(await scrollTop()).toBe(150);
+    const before = JSON.stringify(await placed(page));
+    await page.getByRole('button', { name: /Explore different versions/ }).click();
+    await page.locator(`input#${control}`).fill('12');
+    await expect.poll(async () => JSON.stringify(await placed(page))).not.toBe(before);
+    expect(await scrollTop()).toBe(150);
+  });
+}
