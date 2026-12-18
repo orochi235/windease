@@ -55,6 +55,8 @@ function mapTree(
   clipRoot: boolean,
 ): Box[] {
   const out: Box[] = [];
+  const state = store.getNode(rootId)?.lifecycle.state;
+  if (state === 'hidden' || state === 'destroyed') return out;
   const visit = (
     id: NodeId,
     at: Rect,

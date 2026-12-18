@@ -39,3 +39,10 @@ it.each([
   // The outlines' own stroke adds a few pixels.
   expect(Math.abs(extent() - right)).toBeLessThan(10);
 });
+
+it('draws nothing while the root is hidden', async () => {
+  const { store, container } = setup(true);
+  expect(container.querySelector('.strategy-map__pane')).not.toBeNull();
+  await act(async () => store.hideNode(asNodeId(GIMP.mechanics.id)));
+  expect(container.querySelector('.strategy-map__svg rect')).toBeNull();
+});
