@@ -742,11 +742,11 @@ describe('nested strip resize permissions', () => {
     const host = outerHost(store, strategies);
     const seamRect = () => host.layout().affordances.find(({ id }) => id === seam.affordanceId);
     expect(inner.layout().placements.has(locked)).toBe(true);
-    expect(seamRect()).toBeUndefined();
+    expect(seamRect()?.bounds).toMatchObject({ valueMin: 200, valueMax: 200 });
 
     store.patchPlacement(locked, { page: 1 });
     expect(inner.layout().placements.has(locked)).toBe(false);
-    expect(seamRect()).toBeDefined();
+    expect(seamRect()?.bounds?.valueMax).toBeGreaterThan(200);
     inner.destroy();
     host.destroy();
   });
