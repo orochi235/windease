@@ -145,6 +145,39 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     }
   });
 
+  it('keeps a touch press that has not traveled yet when a mouse presses the same grip', () => {
+    const store = new Store();
+    const id = asNodeId('p');
+    store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+    store.showNode(id);
+    let controller!: ReturnType<typeof useDragController>;
+    function Grip() {
+      controller = useDragController();
+      return (
+        <DragHandle nodeId={id}>
+          <span data-testid="label">Grip</span>
+        </DragHandle>
+      );
+    }
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Grip />
+        </DragProvider>
+      </Provider>,
+    );
+    const label = getByTestId('label');
+    const touch = { pointerType: 'touch', pointerId: 2, button: 0, buttons: 1 };
+    fireEvent.pointerDown(label, touch);
+    fireEvent.pointerDown(label, { ...touch, pointerType: 'mouse', pointerId: 1 });
+    act(() => {
+      fireEvent.pointerMove(window, { ...touch, button: -1, clientX: 10 });
+    });
+    expect(controller.state()?.draggingId).toBe(id);
+    act(() => controller.cancel());
+  });
+
   it.each(['replace node', 'replace target'])(
     'abandons a pending explicit press after %s',
     (change) => {

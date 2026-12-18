@@ -20,7 +20,7 @@ import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
 import { preventNativeDrag } from './nativeDrag.js';
 import {
-  blocksPendingTouch,
+  blockedByPendingPress,
   claimPointerDown,
   currentGripPath,
   gripEventPath,
@@ -408,7 +408,7 @@ export function useReorderSources(
         controller.state() ||
         (touchScroll === true && e.pointerType === 'touch') ||
         !canReorder(childId) ||
-        blocksPendingTouch(controller, e)
+        blockedByPendingPress(controller, e)
       )
         return;
       if (isEditable(path, grip)) {

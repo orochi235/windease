@@ -15,7 +15,7 @@ import type { StoreView } from '../../store/index.js';
 import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
 import {
-  blocksPendingTouch,
+  blockedByPendingPress,
   claimPointerDown,
   currentGripPath,
   gripEventPath,
@@ -129,7 +129,7 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
       if (
         ((leavesTouch || !available) && e.pointerType === 'touch') ||
         controller.state() ||
-        blocksPendingTouch(controller, e)
+        blockedByPendingPress(controller, e)
       )
         return;
       const target = path[0] ?? grip;

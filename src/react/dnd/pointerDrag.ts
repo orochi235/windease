@@ -186,13 +186,15 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: Client
 
 export interface TrackedPress {
   dispose(): void;
-  blocksTouch(other: PressStart): boolean;
+  /** Whether this press is still undecided and `other` comes from another pointer. */
+  blocks(other: PressStart): boolean;
 }
 
 const pendingPresses = new WeakMap<DragController, Set<TrackedPress>>();
 
-export function blocksPendingTouch(controller: DragController, start: PressStart): boolean {
-  return [...(pendingPresses.get(controller) ?? [])].some((press) => press.blocksTouch(start));
+/** A press that may yet drag keeps its claim until its own pointer ends it. */
+export function blockedByPendingPress(controller: DragController, start: PressStart): boolean {
+  return [...(pendingPresses.get(controller) ?? [])].some((press) => press.blocks(start));
 }
 
 export function replaceTrackedPress(
@@ -228,7 +230,7 @@ export function trackPress(
   const targetWindow =
     start.currentTarget?.ownerDocument?.defaultView ??
     (typeof window === 'undefined' ? undefined : window);
-  if (!targetWindow) return { dispose() {}, blocksTouch: () => false };
+  if (!targetWindow) return { dispose() {}, blocks: () => false };
   const captureTarget = targetWindow.document.documentElement;
   const grip = start.currentTarget;
   const pressed = start.target;
@@ -251,13 +253,8 @@ export function trackPress(
       // An active drag still belongs to the controller after its grip unmounts.
       if (!startSession) stop('press owner unmounted');
     },
-    blocksTouch(other) {
-      return (
-        !stopped &&
-        !begun &&
-        start.pointerType === 'touch' &&
-        (other.pointerType === 'touch' ? start.pointerId !== other.pointerId : hold !== null)
-      );
+    blocks(other) {
+      return !stopped && !begun && start.pointerId !== other.pointerId;
     },
   };
   pending.add(tracked);

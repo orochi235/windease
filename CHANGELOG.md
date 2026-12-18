@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A pending drag press keeps its claim until its own pointer ends it. A mouse
+  press on the same grip used to replace a finger that had not yet moved.
 - After a touch drag, a later tap that prevents its own click no longer lets
   the drag's delayed click through.
 - A press on a slot's fallback content no longer starts a drag once the slot
