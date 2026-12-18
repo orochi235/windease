@@ -490,6 +490,45 @@ describe('<Workspace>', () => {
     expect(getByRole('separator').style.height).toBe('100px');
   });
 
+  it('keeps a fixed intermediate frame outside a static overflow clip', () => {
+    const store = build();
+    stubRects({ ...FRAME, w: 100, h: 100 });
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS} affordanceHitPad={0}>
+          <div className="nested-frame" style={{ overflow: 'hidden' }}>
+            <div style={{ position: 'fixed' }}>
+              <WorkspaceRoot id={SIDE} />
+              <WorkspaceRoot id={MAIN} />
+            </div>
+          </div>
+        </Workspace>
+      </Provider>,
+    );
+    expect(getByRole('separator').style.height).toBe('400px');
+  });
+
+  it.each([
+    ['inset(0 0 70% 0)', '120px'],
+    ['polygon(0 0, 100% 0, 100% 25%, 0 25%)', '100px'],
+  ])('clips the seam to the ancestor’s %s while retaining its size budget', (clipPath, height) => {
+    const store = build();
+    stubRects(FRAME);
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS} affordanceHitPad={0}>
+          <div className="nested-frame" style={{ clipPath }}>
+            <WorkspaceRoot id={SIDE} />
+            <WorkspaceRoot id={MAIN} />
+          </div>
+        </Workspace>
+      </Provider>,
+    );
+    const seam = getByRole('separator');
+    expect(seam.style.height).toBe(height);
+    expect(seam.getAttribute('aria-valuenow')).toBe('200');
+  });
+
   it('measures a directly nested root to the overflow frame’s padding edge', () => {
     const store = build();
     stubRects(
@@ -650,6 +689,38 @@ describe('<Workspace>', () => {
     fireEvent.keyDown(seam, { key: 'ArrowRight' });
     act(() => store.flushNow());
     expect(store.getNode(SIDE)?.hints?.size).toEqual({ w: 248 });
+  });
+
+  it('reveals a seam beyond the initial workspace viewport when scrolled into view', () => {
+    const store = build();
+    stubRects(
+      undefined,
+      {
+        side: { ...FRAME, w: 400 },
+        main: { ...FRAME, x: FRAME.x + 400, w: 400 },
+      },
+      (el, box) => {
+        if (el.classList.contains('windease-workspace')) return { ...box, w: 300 };
+        if (el.dataset.workspaceRoot)
+          return { ...box, x: box.x - (el.parentElement?.scrollLeft ?? 0) };
+        return box;
+      },
+    );
+    const { container, getByRole, queryByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS} affordanceHitPad={0} style={{ overflowX: 'auto' }}>
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    const wrapper = container.firstElementChild!;
+    expect(queryByRole('separator')).toBeNull();
+    wrapper.scrollLeft = 250;
+    fireEvent.scroll(wrapper);
+    const gutter = getByRole('separator');
+    expect(gutter.style.left).toBe('398px');
+    expect(gutter.getAttribute('aria-valuenow')).toBe('400');
   });
 
   it('draws no seam at a root clipped by a zero-width overflow frame', () => {
@@ -973,6 +1044,58 @@ describe('<Workspace>', () => {
     expect(store.truth.getNode(MAIN)?.hints?.size).toBeUndefined();
   });
 
+  it('refuses a custom seam callback retained across endpoint replacement', () => {
+    const store = build();
+    stubRects();
+    let held: AffordanceRenderArgs | undefined;
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace
+          seams={SEAMS}
+          affordances={(args) => (
+            <button
+              type="button"
+              onClick={() => {
+                held = args;
+              }}
+            >
+              Hold seam
+            </button>
+          )}
+        >
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    const dispatch = () => {
+      held!.dispatch({ affordanceId: held!.affordance.id, kind: 'drag', payload: { dx: 10 } });
+    };
+    fireEvent.click(getByRole('button', { name: 'Hold seam' }));
+    act(() => {
+      store.transact(() => {
+        store.unregisterNode(SIDE);
+        store.registerNode(
+          createNode({
+            id: SIDE,
+            container: { strategyId: 'strip', config: {} },
+            hints: { minSize: { w: 120, h: 0 } },
+          }),
+        );
+        store.showNode(SIDE);
+      });
+      // A sample can be sent before React has retired the first renderer.
+      dispatch();
+      store.flushNow();
+    });
+    act(dispatch);
+    expect(store.truth.getNode(SIDE)?.hints?.size).toBeUndefined();
+
+    fireEvent.click(getByRole('button', { name: 'Hold seam' }));
+    act(dispatch);
+    expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 210 });
+  });
+
   it('gives custom reveal renderers a guarded action', () => {
     const store = build();
     store.hideNode(SIDE);
@@ -1036,7 +1159,7 @@ describe('<Workspace>', () => {
     expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
   });
 
-  it('focuses a revealed pane nested in a workspace without a FocusProvider', () => {
+  it('focuses a revealed pane nested in a workspace without a FocusProvider', async () => {
     const store = build();
     const child = asNodeId('nested-pane');
     const sibling = asNodeId('nested-sibling');
@@ -1073,7 +1196,7 @@ describe('<Workspace>', () => {
     )!;
     fireEvent.keyDown(handle, { key: 'Enter' });
     expect(store.truth.getNode(child)?.lifecycle.state).toBe('visible');
-    expect(store.truth.focusedId).toBe(child);
+    await waitFor(() => expect(store.truth.focusedId).toBe(child));
   });
 
   it('focuses the root revealed into an open shadow tree without a FocusProvider', async () => {

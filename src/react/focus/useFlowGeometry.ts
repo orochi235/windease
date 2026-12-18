@@ -165,16 +165,33 @@ export function useFlowGeometry(
       const win = el.ownerDocument.defaultView;
       win?.addEventListener('resize', measure);
       win?.addEventListener('scroll', measure);
-      const ancestors: Element[] = [];
-      for (let parent = composedParent(el); parent; parent = composedParent(parent)) {
-        ancestors.push(parent);
-      }
-      for (const ancestor of ancestors) ancestor.addEventListener('scroll', measure);
+      const ancestors = new Set<Element>();
       const ro = win?.ResizeObserver ? new win.ResizeObserver(measure) : undefined;
       const observed = new Set<Element>();
       const shadows = new Set<ShadowRoot>();
       const measureChildren = () => {
         const nextShadows = new Set<ShadowRoot>();
+        const nextAncestors = new Set<Element>();
+        for (let parent = composedParent(el); parent; parent = composedParent(parent)) {
+          nextAncestors.add(parent);
+          if (parent.shadowRoot) nextShadows.add(parent.shadowRoot);
+          const tree = parent.getRootNode();
+          if ('host' in tree && (tree as ShadowRoot).mode === 'open')
+            nextShadows.add(tree as ShadowRoot);
+        }
+        const ancestryChanged =
+          ancestors.size !== nextAncestors.size ||
+          [...nextAncestors].some((ancestor) => !ancestors.has(ancestor));
+        if (ancestryChanged) {
+          for (const ancestor of ancestors) {
+            if (!nextAncestors.has(ancestor)) ancestor.removeEventListener('scroll', measure);
+          }
+          for (const ancestor of nextAncestors) {
+            if (!ancestors.has(ancestor)) ancestor.addEventListener('scroll', measure);
+          }
+          ancestors.clear();
+          for (const ancestor of nextAncestors) ancestors.add(ancestor);
+        }
         const children = new Set(flowPaneElements(el, nextShadows).map(({ element }) => element));
         if (ro) {
           for (const child of observed) if (!children.has(child)) ro.unobserve(child);
@@ -182,10 +199,9 @@ export function useFlowGeometry(
           observed.clear();
           for (const child of children) observed.add(child);
         }
-        if (
-          shadows.size !== nextShadows.size ||
-          [...nextShadows].some((tree) => !shadows.has(tree))
-        ) {
+        const shadowsChanged =
+          shadows.size !== nextShadows.size || [...nextShadows].some((tree) => !shadows.has(tree));
+        if (shadowsChanged) {
           for (const tree of shadows) {
             tree.removeEventListener('scroll', measure, true);
             tree.removeEventListener('slotchange', measureChildren);
@@ -196,8 +212,8 @@ export function useFlowGeometry(
             tree.addEventListener('scroll', measure, { capture: true, passive: true });
             tree.addEventListener('slotchange', measureChildren);
           }
-          observeMutations();
         }
+        if (shadowsChanged || ancestryChanged) observeMutations();
         measure();
       };
       ro?.observe(el);
@@ -205,7 +221,9 @@ export function useFlowGeometry(
         ? new win.MutationObserver((records) => {
             if (
               records.some(
-                (record) => record.type === 'childList' || record.attributeName === 'data-node',
+                (record) =>
+                  record.type === 'childList' ||
+                  ['data-node', 'slot', 'name'].includes(record.attributeName ?? ''),
               )
             ) {
               measureChildren();

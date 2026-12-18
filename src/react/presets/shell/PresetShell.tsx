@@ -89,8 +89,14 @@ export function PresetShell({
       (userArranged || !ownChildren.some((child) => hasJSXOwner(store, child))));
   const isFlowContainer = ownContainer !== undefined && !drop?.hostsLayout;
   useLayoutEffect(() => {
-    if (isFlowContainer) return geometryRegistry?.registerSiblingReorder(id, allowsSiblingReorder);
-  }, [id, isFlowContainer, allowsSiblingReorder, geometryRegistry]);
+    if (isFlowContainer) {
+      return geometryRegistry?.registerSiblingReorder(
+        id,
+        allowsSiblingReorder,
+        wrapperRef.current ?? undefined,
+      );
+    }
+  }, [id, isFlowContainer, allowsSiblingReorder, geometryRegistry, wrapperRef]);
   useDropIntentTarget(id, wrapperRef, {
     enabled: acceptsDrops === true && ownContainer !== undefined,
     ...((drop?.hostsLayout || declaresNoStrategy(ownContainer)) &&

@@ -1268,3 +1268,111 @@ it('excludes scroll above a viewport-fixed placement frame', () => {
     shell.remove();
   }
 });
+
+it('adopts an app redirect during model-to-DOM focus presentation', async () => {
+  const store = makeStore();
+  const aId = asNodeId('a');
+  const bId = asNodeId('b');
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <FocusProvider>
+          <button
+            type="button"
+            data-node="a"
+            tabIndex={-1}
+            onFocus={() => getByTestId('redirect').focus()}
+          >
+            Pane
+          </button>
+          <div data-node="b" tabIndex={-1}>
+            <button type="button" data-testid="redirect">
+              Redirect
+            </button>
+          </div>
+        </FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  await act(async () => store.focusNode(aId));
+  expect(document.activeElement).toBe(getByTestId('redirect'));
+  expect(store.truth.focusedId).toBe(bId);
+});
+
+it('resolves reorder permission against the renderer handling the key', () => {
+  const store = makeStore();
+  const zone = asNodeId('z');
+  let registry!: NonNullable<ReturnType<typeof useGeometryRegistry>>;
+  function Capture() {
+    registry = useGeometryRegistry()!;
+    return null;
+  }
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <GeometryProvider>
+          <FocusProvider>
+            <Capture />
+            <div data-testid="visible">
+              <button type="button" data-testid="origin">
+                Move
+              </button>
+            </div>
+            <div data-testid="hidden" style={{ display: 'none' }} />
+          </FocusProvider>
+        </GeometryProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const source = getByTestId('origin');
+  const root = source.closest<HTMLElement>('.windease-focus-root')!;
+  const visible = getByTestId('visible');
+  registry.registerSiblingReorder(zone, true, visible);
+  registry.registerSiblingReorder(zone, false, getByTestId('hidden'));
+  expect(registry.allowsSiblingReorder(zone, source, root)).toBe(true);
+  const outside = document.createElement('button');
+  expect(registry.allowsSiblingReorder(zone, outside, root)).toBe(true);
+});
+
+it('rebinds flow scroll measurement when a mounted container changes slots', async () => {
+  const store = makeStore();
+  const host = document.createElement('div');
+  const shadow = host.attachShadow({ mode: 'open' });
+  const frames = ['old', 'new'].map((name) => {
+    const frame = document.createElement('div');
+    const slot = document.createElement('slot');
+    slot.name = name;
+    frame.append(slot);
+    shadow.append(frame);
+    return frame;
+  });
+  const oldFrame = frames[0]!;
+  const newFrame = frames[1]!;
+  const addNew = vi.spyOn(newFrame, 'addEventListener');
+  const removeOld = vi.spyOn(oldFrame, 'removeEventListener');
+  const slotted = document.createElement('div');
+  slotted.slot = 'old';
+  host.append(slotted);
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <div
+          ref={(node) => {
+            if (node) node.append(host);
+          }}
+        />
+        {createPortal(
+          <FlowGeometryFixture>
+            <div data-node="b" />
+          </FlowGeometryFixture>,
+          slotted,
+        )}
+      </GeometryProvider>
+    </Provider>,
+  );
+  await act(async () => {
+    slotted.slot = 'new';
+  });
+  expect(removeOld).toHaveBeenCalledWith('scroll', expect.any(Function));
+  expect(addNew).toHaveBeenCalledWith('scroll', expect.any(Function));
+});

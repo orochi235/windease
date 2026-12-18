@@ -14,6 +14,7 @@ import {
   stripStrategy,
 } from '../index.js';
 import { hitArea } from './affordance-hit.js';
+import { AffordanceLayer, type AffordanceRenderArgs } from './affordances.js';
 import { type ChromeMap, Container } from './index.js';
 import { LayoutScope } from './LayoutContext.js';
 import { Provider } from './Provider.js';
@@ -636,4 +637,78 @@ describe('placement control registration', () => {
     expect(sizeH(store, A)).toBeUndefined();
     register.mockRestore();
   });
+});
+
+it('refuses a held custom dispatch after a resize participant is replaced before rendering', () => {
+  const store = new Store();
+  store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(createNode({ id: A, parentId: Z }));
+  store.showNode(A);
+  let custom!: AffordanceRenderArgs;
+  const dispatch = vi.fn();
+  render(
+    <AffordanceLayer
+      store={store}
+      parentId={Z}
+      hitPad={0}
+      keyStep={1}
+      tabStop
+      onActiveChange={() => {}}
+      affordances={[
+        {
+          id: 'resize',
+          kind: 'resize-x',
+          rect: { x: 0, y: 0, z: 0, w: 3, h: 10 },
+          resizeParticipants: [A],
+        },
+      ]}
+      render={(args) => {
+        custom = args;
+        return null;
+      }}
+      dispatch={dispatch}
+    />,
+  );
+  const held = custom.dispatch;
+  const drag = { affordanceId: 'resize', kind: 'drag', payload: { dx: 8 } } as const;
+  held(drag);
+  expect(dispatch).toHaveBeenCalledTimes(1);
+  act(() => {
+    store.transact(() => {
+      store.unregisterNode(A);
+      store.registerNode(createNode({ id: A, parentId: Z }));
+      store.showNode(A);
+    });
+    held(drag);
+  });
+  expect(dispatch).toHaveBeenCalledTimes(1);
+});
+
+it('refuses a held childless click after its strategy is replaced', () => {
+  const store = new Store();
+  store.registerNode(createNode({ id: Z, container: { strategyId: 'page-1', config: {} } }));
+  const dispatch = vi.fn();
+  const { getByRole } = render(
+    <AffordanceLayer
+      store={store}
+      parentId={Z}
+      hitPad={0}
+      keyStep={1}
+      tabStop
+      onActiveChange={() => {}}
+      affordances={[
+        { id: 'page:2', kind: 'click', rect: { x: 0, y: 0, z: 0, w: 10, h: 10 }, label: 'Page 2' },
+      ]}
+      render
+      dispatch={dispatch}
+    />,
+  );
+  const button = getByRole('button', { name: 'Page 2' });
+  fireEvent.pointerDown(button, { button: 0 });
+  act(() => store.setStrategy(Z, 'page-2'));
+  fireEvent.click(button, { detail: 1 });
+  expect(dispatch).not.toHaveBeenCalled();
+  fireEvent.pointerDown(button, { button: 0 });
+  fireEvent.click(button, { detail: 1 });
+  expect(dispatch).toHaveBeenCalledOnce();
 });

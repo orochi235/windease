@@ -309,6 +309,27 @@ test.describe('workspace: roots the host lays out', () => {
     await expect.poll(heightOf(page, 'main')).toBe(360);
   });
 
+  test('a zoomed workspace can shrink in a flex row', async ({ page }) => {
+    await openStory(page, STORY);
+    await shell(page).evaluate((el) => {
+      const frame = el.ownerDocument.createElement('div');
+      frame.style.cssText = 'display: flex; width: 800px';
+      frame.dataset.testid = 'zoom-flex-frame';
+      el.before(frame);
+      frame.append(el);
+    });
+    await page.addStyleTag({ content: '.ws-shell { flex: 1 1 auto; width: auto; }' });
+    await expect.poll(async () => Math.round((await boxOf(shell(page))).w)).toBe(800);
+    await page.getByTestId('ws-zoom').click();
+    await expect(root(page, 'main')).toHaveAttribute('data-workspace-state', 'zoomed');
+
+    await page.getByTestId('zoom-flex-frame').evaluate((el) => {
+      el.style.width = '360px';
+    });
+    await expect.poll(async () => Math.round((await boxOf(shell(page))).w)).toBe(360);
+    await expect.poll(widthOf(page, 'main')).toBe(360);
+  });
+
   test('zoom ignores a root CSS zoom and follows padding added by an ancestor class', async ({
     page,
   }) => {
