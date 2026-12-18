@@ -8,6 +8,16 @@ section below.
 
 ## Unreleased
 
+- Assigned pagers switch pages and tabs together. Headless desktops preserve
+  cascade positions when raised. Strict split admission checks the projected
+  tree, and node constructors copy placement, hints, and metadata.
+- Drop targets follow the painted overlap and rendered insertion seams.
+  Stationary drags update when scrolling or target attachment changes. Reorder
+  grips support slotted content and text in display-contents elements.
+- Stack tab strips track parent configuration, custom strategies, and flowed
+  pages. Controlled Panel placement proposals use explicit `undefined` for
+  removals so hosts can edit or refuse proposals safely.
+
 - Store transactions restore their cache version on rollback, and drop
   trials keep distinct cache keys. Wrap, dock, and keyboard operations
   preserve live slots, placement locks, and strategy settings.

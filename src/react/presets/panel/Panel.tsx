@@ -38,7 +38,9 @@ export interface PanelProps extends CommonBindingProps, PresentationalProps, Aff
    * declaring `placement` and letting the store own it.
    *
    * Pass the updated `placement` prop back after each callback to apply the
-   * controlled change. Omit both props to let the store own placement.
+   * controlled change. The proposed bag includes removed keys with value
+   * `undefined`. Preserve those keys to remove them. Omitted keys leave their
+   * current values alone. Omit both props to let the store own placement.
    */
   onPlacementChange?: PlacementCommit;
   /**
@@ -65,10 +67,7 @@ export function Panel(props: PanelProps) {
   const declaredContainer = useRef(props.container !== undefined);
   const declaredKind = useRef(props.kind ?? 'panel');
   const container = props.container;
-  const { reconcile, reconcileLock, rememberPlacement } = usePresetReconciler(
-    props,
-    props.onPlacementChange !== undefined,
-  );
+  const { reconcile, reconcileLock } = usePresetReconciler(props);
   const { id, elementRef } = useNodeBinding({
     ...defined({
       id: props.id,
@@ -166,8 +165,15 @@ export function Panel(props: PanelProps) {
     id,
     onPlacementChange &&
       ((next, change) => {
-        rememberPlacement(store, id, next);
-        onPlacementChange(next, change);
+        const current = store.truth.getNode(id)?.membership?.placement;
+        const { pinned: _pinned, ...proposal } = next;
+        const removed = Object.keys(current ?? {}).filter(
+          (key) => key !== 'pinned' && !Object.hasOwn(proposal, key),
+        );
+        onPlacementChange(
+          { ...proposal, ...Object.fromEntries(removed.map((key) => [key, undefined])) },
+          change,
+        );
       }),
   );
   // Read the parent's scope here, before PanelWithLayout provides its own.

@@ -99,6 +99,62 @@ describe('live drop target registrations', () => {
     },
   );
 
+  it('refreshes stationary bounds for style changes and out-of-branch reinsertion', async () => {
+    const store = fixture();
+    let controller!: ReturnType<typeof useDragController>;
+    function Target() {
+      const ref = useRef<HTMLDivElement>(null);
+      controller = useDragController();
+      useDropTarget(target, ref);
+      return (
+        <>
+          <section data-testid="first-branch" />
+          <section data-testid="second-branch" />
+          <div
+            data-testid="moving-target"
+            ref={(el) => {
+              ref.current = el;
+              if (!el) return;
+              el.getBoundingClientRect = () => new DOMRect(el.className ? 100 : 0, 0, 100, 100);
+            }}
+          />
+        </>
+      );
+    }
+    const view = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Target />
+        </DragProvider>
+      </Provider>,
+    );
+    const element = view.getByTestId('moving-target');
+    const owner = element.parentNode!;
+    view.getByTestId('first-branch').append(element);
+    try {
+      act(() => {
+        expect(controller.tryBegin(source)).toBe(true);
+        controller.updateHoverByPoint(50, 50);
+      });
+      await waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
+      element.className = 'moved';
+      await waitFor(() => expect(controller.state()?.hover).toBeNull());
+      element.className = '';
+      await waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
+      element.style.contentVisibility = 'hidden';
+      await waitFor(() => expect(controller.state()?.hover).toBeNull());
+      element.style.removeProperty('content-visibility');
+      await waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
+      element.remove();
+      await waitFor(() => expect(controller.state()?.hover).toBeNull());
+      view.getByTestId('second-branch').append(element);
+      await waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
+    } finally {
+      owner.appendChild(element);
+      act(() => controller.cancel());
+    }
+  });
+
   it('clears a stationary offer when an ancestor becomes inert', async () => {
     const store = fixture();
     let controller!: ReturnType<typeof useDragController>;

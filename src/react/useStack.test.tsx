@@ -1,12 +1,15 @@
 import { act, cleanup, render } from '@testing-library/react';
+import { memo } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   asNodeId,
   collapse,
   createNode,
+  desktopStrategy,
   floatingStrategy,
   type NodeId,
   pageStrategy,
+  runStrategyForContainer,
   Store,
   stackStrategy,
 } from '../index.js';
@@ -20,6 +23,12 @@ afterEach(cleanup);
 const id = (s: string) => asNodeId(s);
 const floatingStack = floatingStrategy(stackStrategy);
 const pagedStack = pageStrategy(stackStrategy);
+const desktopStack = desktopStrategy(stackStrategy);
+const customStack = {
+  ...stackStrategy,
+  shownChildren: ({ items }: Parameters<NonNullable<typeof stackStrategy.shownChildren>>[0]) =>
+    items.slice(-1).map(({ id }) => id),
+};
 
 function seeded(config: Record<string, unknown> = {}): Store {
   const s = new Store();
@@ -42,10 +51,10 @@ function mount(
   layout?: Pick<LayoutInfo, 'previewSourceId' | 'placements' | 'containerId'>,
 ) {
   const seen: { current: ReturnType<typeof useStack> | null } = { current: null };
-  function Probe() {
+  const Probe = memo(function Probe() {
     seen.current = useStack(id('s1'));
     return null;
-  }
+  });
   render(
     <Provider store={store}>
       <StrategyRegistryProvider
@@ -53,6 +62,8 @@ function mount(
           stack: stackStrategy as never,
           'floating-stack': floatingStack as never,
           'paged-stack': pagedStack as never,
+          'desktop-stack': desktopStack as never,
+          'custom-stack': customStack as never,
         }}
       >
         {channels || layout ? (
@@ -284,6 +295,41 @@ describe('useStack', () => {
     await act(async () => store.setContainerState(stack, { page: 2 }));
     expect(seen.current?.activeId).toBeUndefined();
     expect(seen.current?.tabs).toEqual([]);
+  });
+
+  it('updates a memoized external tab model when the parent changes membership rules', async () => {
+    const store = seeded({ minimize: 'shade', inner: { activeId: 'a' } });
+    store.setStrategy(id('s1'), 'desktop-stack');
+    store.patchPlacement(id('a'), { icon: true });
+    store.patchPlacement(id('b'), { minimized: true });
+    const seen = mount(store);
+    expect(seen.current?.tabs.map(({ id }) => id)).toEqual(['a']);
+    await act(async () => store.updateContainerConfig(id('s1'), { minimize: 'icon' }));
+    expect(seen.current?.activeId).toBe('a');
+    expect(seen.current?.tabs.map(({ id }) => id)).toEqual(['a', 'b']);
+  });
+
+  it('reads the registered stack selection outside its layout scope', () => {
+    const store = seeded();
+    store.setStrategy(id('s1'), 'custom-stack');
+    expect(mount(store).current?.activeId).toBe('b');
+  });
+
+  it('selects the current flowed page inside and outside the layout scope', async () => {
+    const store = seeded({ mode: 'flowed' });
+    const stack = id('s1');
+    store.setStrategy(stack, 'paged-stack');
+    const first = { page: 0, inner: undefined };
+    store.setContainerState(stack, first);
+    const drawn = runStrategyForContainer(store, stack, { w: 300, h: 160 }, pagedStack, first);
+    const scoped = mount(store, new Map(drawn.channels), { placements: drawn.placements });
+    const external = mount(store);
+    expect(scoped.current?.tabs.map(({ id }) => id)).toEqual(['a']);
+    expect(scoped.current?.activeId).toBe('a');
+    expect(external.current?.tabs.map(({ id }) => id)).toEqual(['a']);
+    await act(async () => store.setContainerState(stack, { ...first, page: 1 }));
+    expect(external.current?.tabs.map(({ id }) => id)).toEqual(['b']);
+    expect(external.current?.activeId).toBe('b');
   });
 
   it('reports each tab its own bar under stacked tabs', () => {
