@@ -2,6 +2,7 @@ import { type CollapseDrag, collapseProjection, resolveCollapse } from '../colla
 import { type DepartureReplacement, projectDeparture } from '../drop-departure.js';
 import { machineIdentity } from '../fsm.js';
 import { readCount } from '../layout/capacity.js';
+import { gridUsesViewportForColumns } from '../layout/grid/dims.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { mergeConfigRecord } from '../layout/inner-config.js';
 import { stackStrategy } from '../layout/stack.js';
@@ -159,8 +160,9 @@ export function hasCurrentFocusLayout(
   const container = parent.container;
   if (!container || !strategy?.shownChildren) return false;
   if (notedLayout(store, parent) || supplied?.has(container.strategyId)) return true;
-  if (strategy.arranges === 'stack' || strategy === gridStrategy) return true;
+  if (strategy.arranges === 'stack') return true;
   const options = strategyOptions(container.config);
+  if (strategy === gridStrategy) return !gridUsesViewportForColumns(options);
   return (
     strategy.arranges === 'row' &&
     (typeof options.zoom === 'string' || readCount(options.maxItems) !== undefined)
