@@ -225,3 +225,25 @@ it('holds every sticky pane inside the leading edge under a gap wider than one o
     ]),
   );
 });
+
+it('slices sticky seams that meet only once both are stuck', () => {
+  const items = [tab('a', 100, true), tab('b', 100), tab('c', 0, true), tab('d', 400)];
+  const { affordances } = run({ overflowMode: 'scroll' }, items);
+  for (const scrolled of [0, 100, 150]) {
+    const bands = affordances
+      .map(({ childId, rect, sticky }) => ({
+        childId,
+        ...stuckRect(rect, sticky, { x: scrolled, y: 0, w: 300, h: 30 }),
+      }))
+      .filter(({ childId }) => scrolled === 0 || childId !== 'b')
+      .sort((a, b) => a.x - b.x);
+    for (const [i, band] of bands.slice(1).entries()) {
+      expect(band.x).toBeGreaterThanOrEqual(bands[i]!.x + bands[i]!.w - 1e-9);
+    }
+  }
+  // Each slice still names the pane edge its drag is measured from.
+  const origins = affordances.map(
+    ({ rect, seamSlice }) => rect.x + rect.w * (seamSlice!.count / 2 - seamSlice!.index),
+  );
+  for (const [i, edge] of [100, 200, 200].entries()) expect(origins[i]).toBeCloseTo(edge);
+});

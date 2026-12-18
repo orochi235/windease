@@ -261,7 +261,6 @@ export function layoutStrip(
       ),
     );
   }
-  splitCoincidentSeams(affordances, axis);
   // A negative gap can leave an earlier pane ending past the last one.
   const rowEnd = starts.reduce((max, at, index) => Math.max(max, at + sizes[index]!), padding);
   affordances.push(
@@ -272,6 +271,7 @@ export function layoutStrip(
     const sticky = stickTo(placedItems, sizes, axis, padding, spacing, placements, affordances);
     if (sticky.size > 0) result.sticky = sticky;
   }
+  splitCoincidentSeams(affordances, axis);
   // Children hold their constraints and the row grows past the container
   // rather than crushing them; say so instead of leaving it to be noticed.
   const trailingExcess = rowEnd + padding - main;
@@ -292,23 +292,44 @@ export function layoutStrip(
   return result;
 }
 
-/** Give every coincident seam part of the band, keeping its logical drag origin. */
-function splitCoincidentSeams(seams: Affordance[], axis: 'x' | 'y'): void {
-  const groups = new Map<number, Affordance[]>();
+/**
+ * Give every seam that coincides with another, at rest or once both are stuck,
+ * its own slice of the band, keeping its logical drag origin. Seams linked
+ * through either position share one set of slices, so each has the same slice
+ * in both.
+ */
+function splitCoincidentSeams(affordances: Affordance[], axis: 'x' | 'y'): void {
   const extent = axis === 'x' ? 'w' : 'h';
-  for (const seam of seams) {
-    const at = seam.rect[axis];
-    const group = groups.get(at);
-    if (group) group.push(seam);
-    else groups.set(at, [seam]);
+  const atRest = new Map<number, Affordance[]>();
+  const atStuck = new Map<number, Affordance[]>();
+  const join = (seam: Affordance, group: Affordance[]) => {
+    group.push(seam);
+    atRest.set(seam.rect[axis], group);
+    const inset = seam.sticky?.[axis];
+    if (inset !== undefined) atStuck.set(inset, group);
+  };
+  for (const seam of affordances) {
+    if (seam.reveal) continue;
+    const inset = seam.sticky?.[axis];
+    const rest = atRest.get(seam.rect[axis]);
+    const stuck = inset === undefined ? undefined : atStuck.get(inset);
+    const group = rest ?? stuck ?? [];
+    if (stuck && stuck !== group) for (const other of stuck) join(other, group);
+    join(seam, group);
   }
-  for (const [at, group] of groups) {
+  const taken = new Map<Affordance[], number>();
+  for (const seam of affordances) {
+    if (seam.reveal) continue;
+    const group = atRest.get(seam.rect[axis])!;
     const count = group.length;
     if (count < 2) continue;
+    const index = taken.get(group) ?? 0;
+    taken.set(group, index + 1);
     const width = SEAM_SIZE / count;
-    for (const [index, seam] of group.entries()) {
-      seam.rect = { ...seam.rect, [axis]: at + index * width, [extent]: width };
-      seam.seamSlice = { index, count };
-    }
+    const offset = index * width;
+    seam.rect = { ...seam.rect, [axis]: seam.rect[axis] + offset, [extent]: width };
+    const inset = seam.sticky?.[axis];
+    if (inset !== undefined) seam.sticky = { ...seam.sticky, [axis]: inset + offset };
+    seam.seamSlice = { index, count };
   }
 }
