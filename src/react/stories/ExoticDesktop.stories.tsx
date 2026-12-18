@@ -32,14 +32,20 @@ const parentOf = (store: Store, node: Node) =>
   node.membership ? store.getNode(node.membership.parentId) : undefined;
 const titleOf = (node: Node) => String(node.meta?.title ?? node.id);
 
+/** Whether the desktop draws `node` as an icon: a saved icon, or a window minimized into one. */
+function isIcon(store: Store, node: Node): boolean {
+  const placement = placementOf(node);
+  if (node.kind === 'icon' || placement.icon === true) return true;
+  const config = parentOf(store, node)?.container?.config as { minimize?: string } | undefined;
+  return placement.minimized === true && config?.minimize === 'icon';
+}
+
 /** Draws a window's title bar and minimize glyph; dragging, raising and minimizing are the desktop's config. */
 function DesktopWindow({ node }: { node: Node }) {
   const store = useStore();
   const minimized = placementOf(node).minimized === true;
-  const config = parentOf(store, node)?.container?.config as
-    | { minimize?: string; minimizable?: boolean }
-    | undefined;
-  if (minimized && config?.minimize === 'icon') {
+  const config = parentOf(store, node)?.container?.config as { minimizable?: boolean } | undefined;
+  if (isIcon(store, node)) {
     return <div className={withMetaClass('xd-icon xd-icon--window', node)}>{titleOf(node)}</div>;
   }
   return (
@@ -296,7 +302,7 @@ function ReportTopWindow({
   let paletteDepth = -Infinity;
   for (const [id, rect] of placements) {
     const node = store.getNode(id);
-    if (node?.kind === 'icon' || placementOf(node).icon === true) continue;
+    if (node && isIcon(store, node)) continue;
     if (placementOf(node).layer === 'top') {
       if (rect.z > paletteDepth) {
         palette = id;

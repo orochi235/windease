@@ -168,6 +168,16 @@ test.describe('Windows 3.1 minimized icons', () => {
     const progman = await settledBox(node(page, 'win31-progman'));
     expect(await hitAt(page, overlapCenter(restored, progman))).toBe('win31-app-7');
   });
+
+  test('no top window is reported once every window is an icon', async ({ page }) => {
+    await pick(page, 'win31-minimized-icons', 'win31-desktop');
+    const top = page.getByTestId('xd-top');
+    await expect(top).toHaveText('win31-filemgr');
+    await toggle(page, 'win31-filemgr').click();
+    await expect(top).toHaveText('win31-progman');
+    await toggle(page, 'win31-progman').click();
+    await expect(top).toHaveText('');
+  });
 });
 
 test.describe('GIMP multi-window', () => {
