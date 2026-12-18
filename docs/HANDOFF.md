@@ -20,11 +20,13 @@ It can only be read again after the areas delve the changed code, so it won't mo
 
 - **Done: pointer sessions** (`3281fe17`). `startPointerSession` in `src/gesture-dom.ts`; `scripts/one-pointer-session.grit`
   refuses one assembled by hand. `onto test` passed on that tree. Its entry is now in the "Done, count to re-read" list.
-- **Done: derived pins** ([design](superpowers/specs/2026-12-17-derived-pins-design.md)). `arrange` in
-  `src/store/move/order.ts` is the only writer of `childOrder`; `scripts/one-order-writer.grit` refuses another.
-- **Next, high:** truth versus published readers, then coordinate-space types. Neither is designed. Both reach across
-  much of the code, so write the design first. `LayoutTree` (`src/layout-tree.ts`) is already a typed view over
-  published, live, and trial records; the reader work can grow from it.
+- **Done: derived pins** (`76f2441d`; [design](superpowers/specs/2026-12-17-derived-pins-design.md)). `arrange` in
+  `src/store/move/order.ts` is the only writer of `childOrder`; `scripts/one-order-writer.grit` refuses another. The
+  full `onto test` passed on that tree.
+- **Next, high: store views** (truth versus published). [Design](superpowers/specs/2026-12-17-store-views-design.md)
+  written 2026-12-17, not built, and Mike has not read it. Built under the go-ahead quoted above, it needs no further
+  approval; tell him what it removes (the nine `*Truth` methods, which no app calls). Start at its step 1.
+- **Then, high:** coordinate-space types. Not designed; write the design first.
 - **Then, medium:** `replaceInSlot` (in `store/wrap.ts` and `split.ts`, near the pin code), and strategy wrappers.
 - **Last: the layout-input builder.** Its entry says to check what drop projection leaves, and steps 5-7 are not built.
 
@@ -34,8 +36,8 @@ How to work here, learned this session:
   goes through `onto do --kind test --task <name> --about "..." --expect 4m -- sh -c '...'`, and the suite through `onto test`
   (about six minutes).
 - jsdom has no `setPointerCapture`; a test that loses capture must stub it on the element first.
-- To compare the store before and after a change, bundle both `src/index.ts` with `npx rolldown` and drive the two
-  bundles with the same random operations. 50,000 take six seconds.
+- To compare the store before and after a change, use `scripts/compare-stores.mjs` (its header says how). 50,000
+  operations take about six seconds. It has no throttled store yet, which the store-views check needs.
 - A GritQL filename regex must use `(?:...)`. A plain group makes the plugin error, which the lint reports only as info.
 - `AGENTS.md` at the root is untracked and is not from this work. Leave it.
 - The blits entries belong to another session, in blits.
