@@ -231,6 +231,20 @@ describe('strip step: seam drags', () => {
   });
 });
 
+describe('strip step: an end-aligned seam', () => {
+  it('stops a drag and Home at the same admitted pane width', () => {
+    // b is withheld. It would fit again once a is narrower than 59.
+    const items = [sized('a', 104), sized('b', 245), sized('c', 200)];
+    const options = { justify: 'end', overflowMode: 'unplaced', step: 10 };
+    const { valueMin, valueNow } = seam(items, options, 'a', 304).bounds!;
+    expect(valueMin).toBe(60);
+    for (const dx of [valueMin - valueNow, -300]) {
+      const out = drag(items, options, 'a', { dx }, 304);
+      expect(widths(out, options, 304)).toEqual({ a: 60, c: 244 });
+    }
+  });
+});
+
 describe('strip step remainder', () => {
   it('gives whole spare cells to flexible panes whose extent was rounded down', () => {
     const items = [

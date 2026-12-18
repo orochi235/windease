@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Dragging a stepped, end-aligned strip seam under `overflowMode: 'unplaced'`
+  stops where Home does when the pane before it starts between steps.
 - A pointer drag on an end-aligned strip seam continues when the row fills or
   gains slack partway. The press used to end there. Such seams now carry
   `resizeParticipants`.
