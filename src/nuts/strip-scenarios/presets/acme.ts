@@ -13,8 +13,9 @@ const acmeWindow = (id: string, size: number, extra: Partial<PresetNode> = {}): 
 const ACME_CSS = `
 .xs-zone { background: #fff; }
 [data-affordance] { background: #8888cc; }
-/* Keep the layout box reachable even when a window is only one or two pixels tall. */
-[data-affordance-hit^="resize-y-"] { clip-path: inset(0 0 0 22px); }
+/* A window can be one pixel tall, so two dividers can sit 2px apart. Trim each one's grab
+   area to 3px so that it never covers its neighbor, and keep it off the layout boxes. */
+[data-affordance-hit^="resize-y-"] { clip-path: inset(4.5px 0 4.5px 22px); }
 .xs-pane {
   border: 0;
   background: #ffffea;
@@ -28,6 +29,8 @@ const ACME_CSS = `
   display: inline-block;
   width: 9px;
   height: 9px;
+  /* At the top of the tag, where a window one pixel tall still shows it. */
+  vertical-align: top;
   margin-right: 6px;
   background: #8888cc;
 }

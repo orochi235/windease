@@ -115,8 +115,12 @@ test.describe('blender layout workspace', () => {
     await expectStill(page, () => boxOf(pane(page, 'bl-viewport')), viewport);
   });
 
-  test('merging the Outliner gives Properties the full right column', async ({ page }) => {
+  test('merging the Outliner gives Properties the whole right column, and the main row one header of floor', async ({
+    page,
+  }) => {
     await openPreset(page, 'blender-layout-workspace');
+    expect(await valueAttr(page, 'resize-y-bl-main', 'aria-valuemin')).toBe(54);
+    const column = await settledBox(pane(page, 'bl-right'));
     const id = 'resize-y-bl-outliner';
     const travel =
       (await valueAttr(page, id, 'aria-valuenow')) - (await valueAttr(page, id, 'aria-valuemin'));
@@ -125,10 +129,13 @@ test.describe('blender layout workspace', () => {
     await expect(pane(page, 'bl-outliner')).toHaveAttribute('data-bury-armed', 'true');
     await page.mouse.up();
     await expect(pane(page, 'bl-outliner')).toHaveCount(0);
-    const column = await settledBox(pane(page, 'bl-right'));
+    await expect(pane(page, 'bl-right')).toHaveCount(0);
     const editor = await settledBox(pane(page, 'bl-properties'));
+    expect(editor.x).toBeCloseTo(column.x, 0);
     expect(editor.y).toBeCloseTo(column.y, 0);
+    expect(editor.w).toBeCloseTo(column.w, 0);
     expect(editor.h).toBeCloseTo(column.h, 0);
+    await expect.poll(() => valueAttr(page, 'resize-y-bl-main', 'aria-valuemin')).toBe(26);
   });
 });
 
@@ -617,12 +624,26 @@ test.describe('panes stored below their floor, capped, hinted or squeezed', () =
     await expect.poll(async () => (await boxOf(pane(page, 'dat.h'))).y).toBeGreaterThan(target.y);
   });
 
+  test('acme: every divider can be grabbed at its center, beside slivers too', async ({ page }) => {
+    await openPreset(page, 'acme-column');
+    await settledBox(pane(page, 'mail'));
+    const missed = await page.locator('[data-affordance-hit^="resize-y-"]').evaluateAll((seams) =>
+      seams.flatMap((seam) => {
+        seam.scrollIntoView({ block: 'center' });
+        const box = seam.getBoundingClientRect();
+        const hit = document
+          .elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+          ?.closest('[data-affordance-hit]');
+        return hit === seam ? [] : [seam.getAttribute('data-affordance-hit')];
+      }),
+    );
+    expect(missed).toEqual([]);
+  });
+
   test('acme: dragging down from a tag-line window never shrinks it', async ({ page }) => {
     await openPreset(page, 'acme-column');
     const before = await settledBox(pane(page, 'mkfile'));
-    // dat.h and fns.h are 2px slivers, so their seams' hit areas cover the lower
-    // part of this one; only its top 3px is reachable.
-    await dragSeam(page, 'resize-y-mkfile', 16, 'y', true, -4.5);
+    await dragSeam(page, 'resize-y-mkfile', 16, 'y');
     expect((await settledBox(pane(page, 'mkfile'))).h).toBeGreaterThanOrEqual(before.h - 0.5);
   });
 
@@ -639,15 +660,25 @@ test.describe('panes stored below their floor, capped, hinted or squeezed', () =
     expect((await settledBox(pane(page, 'xc-inspector'))).w).toBeCloseTo(inspector.w, 0);
   });
 
-  test('obsidian: the sidebar narrows while the centered text keeps its 700px cap', async ({
+  test('obsidian: the note keeps a 700px line when wide, and room for text at its floor', async ({
     page,
   }) => {
     await openPreset(page, 'obsidian-readable-line');
-    expect((await settledBox(page.locator('.ob-editor'))).w).toBeCloseTo(700, 0);
+    const line = () =>
+      page.locator('.ob-editor').evaluate((el) => {
+        const style = getComputedStyle(el);
+        return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      });
+    await settledBox(page.locator('.ob-editor'));
+    expect(await line()).toBeCloseTo(700, 0);
     const files = await settledBox(pane(page, 'ob-files'));
     await dragSeam(page, 'resize-x-ob-files', -16, 'x');
     expect((await settledBox(pane(page, 'ob-files'))).w).toBeCloseTo(files.w - 16, 0);
-    expect((await settledBox(page.locator('.ob-editor'))).w).toBeCloseTo(700, 0);
+    expect(await line()).toBeCloseTo(700, 0);
+
+    await seam(page, 'resize-x-ob-files').press('End');
+    await expect.poll(async () => (await boxOf(pane(page, 'ob-note'))).w).toBeCloseTo(64, 0);
+    expect(await line()).toBeGreaterThan(40);
   });
 
   test('photoshop: dragging a minimized group smaller never grows it', async ({ page }) => {

@@ -62,7 +62,8 @@ export const PATHOLOGICAL: Scenario[] = [
     id: 'max-below-preferred',
     source: 'a sidebar asking for 400px under a 300px cap',
     stress: 'preferredSize above maxSize on the preferred-size path',
-    container: { w: 1000, h: 100 },
+    // Narrow enough that an even split would leave the sidebar under its cap.
+    container: { w: 500, h: 100 },
     items: [item('side', { hints: { preferredSize: w(400), maxSize: w(300) } }), item('main')],
     options: { axis: 'x', fill: true },
   },
