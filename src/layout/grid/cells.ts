@@ -190,7 +190,7 @@ export function reserveCells(
 }
 
 /** The explicit reservation order shared by packing and compact admission. */
-function orderedCompactCells(
+export function orderedCompactCells(
   order: LayoutItem[],
   cols: number,
   prioritizePins: boolean,
@@ -234,37 +234,6 @@ export function byCapacityPriority(items: LayoutItem[]): LayoutItem[] {
   const pinned = items.filter(isPinned);
   if (pinned.length === 0) return items;
   return [...pinned, ...items.filter((item) => !isPinned(item))];
-}
-
-/** Check whether the incoming pane has room after the preceding compact residents.
- * The skyline handles explicit spans without enumerating their covered rows. */
-export function fitsCompactArrival(
-  items: LayoutItem[],
-  cols: number,
-  rowCap: number,
-  sourceId: string,
-  displace: boolean,
-): boolean {
-  const skyline = new Map<number, number>();
-  let space = cols * rowCap;
-  for (const { item, col } of orderedCompactCells(items, cols, false, displace)) {
-    const span = clampSpan(item, cols - col, rowCap);
-    let top = 0;
-    for (let x = col; x < col + span.cols; x++) top = Math.max(top, skyline.get(x) ?? 0);
-    const bottom = top + span.rows;
-    if (item.id === sourceId) return bottom <= rowCap;
-    if (bottom > rowCap) continue;
-    for (let x = col; x < col + span.cols; x++) skyline.set(x, bottom);
-    space -= span.cols * span.rows;
-  }
-  for (const item of byCapacityPriority(items)) {
-    if (explicitCell(item)) continue;
-    const { cols: width, rows: height } = clampSpan(item, cols, rowCap);
-    const area = width * height;
-    if (item.id === sourceId) return area <= space;
-    if (area <= space) space -= area;
-  }
-  return false;
 }
 
 /**

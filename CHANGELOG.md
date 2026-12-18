@@ -424,7 +424,8 @@ section below.
 - Tilted layouts preserve floating grab points and keep frozen grid tracks
   spaced at each depth.
 - Grid fit sizes cells using the packed rows. Compact grids can accept a pane
-  beside a span that was already unplaced.
+  beside a span that was already unplaced, whether that span has a cell or flows
+  and fits no hole.
 - Hidden and duplicate renderers no longer replace the active view's focus
   geometry or leave stale placement exclusions. New shadow scrollers refresh
   that geometry.

@@ -117,6 +117,29 @@ describe('grid cell capacity', () => {
     ).toBe(false);
   });
 
+  it('admits a compact arrival past a flowing span that no hole fits', () => {
+    const options = { cols: 3, maxRows: 2, compact: 'up' };
+    const wall = { id: 'wall', placement: { cell: { col: 1, row: 0 }, span: { rows: 2 } } };
+    const square = { id: 'square', placement: { span: { cols: 2, rows: 2 } } };
+    const ctx = { sourceId: 'incoming' };
+    const cases = [
+      { residents: [wall, square], span: {}, fits: true },
+      { residents: [wall, square], span: { rows: 2 }, fits: true },
+      { residents: [wall, square], span: { cols: 2 }, fits: false },
+      {
+        residents: [square, { id: 'tall', placement: { span: { rows: 2 } } }],
+        span: {},
+        fits: false,
+      },
+    ];
+    for (const { residents, span, fits } of cases) {
+      const items = [...residents, { id: 'incoming', placement: { span } }];
+      expect(gridStrategy.canAccept?.(items, options, ctx)).toBe(fits);
+      const out = gridStrategy.layout({ items, container, options, state: undefined });
+      expect(out.placements.has('incoming')).toBe(fits);
+    }
+  });
+
   it('skips a colliding span when only part of its rectangle overlaps', () => {
     const items = [
       { id: 'a', placement: { cell: { col: 0, row: 0 }, span: { cols: 2, rows: 2 } } },

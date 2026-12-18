@@ -5,13 +5,7 @@ import { readCount, selectByCapacity } from '../capacity.js';
 import type { ReservedCell } from '../cell-packer.js';
 import { PACK_EPSILON } from '../pack.js';
 import { placementOf } from '../placement-of.js';
-import {
-  explicitCell,
-  explicitReach,
-  fitsCompactArrival,
-  reserveCells,
-  wholeSpan,
-} from './cells.js';
+import { explicitCell, explicitReach, reserveCells, wholeSpan } from './cells.js';
 import type { GridConfig } from './config.js';
 
 /** The positive, finite axes of `cfg.cell`, which are the ones that are fixed. */
@@ -280,21 +274,4 @@ export function resolveDims(
     cols = Math.max(cols, Math.ceil(area / rowCap));
   }
   return { cols: Math.max(1, Math.min(colLimit, cols)), rowCap, colLimit };
-}
-
-export function fitsCapacity(cfg: GridConfig, items: LayoutItem[], sourceId?: string): boolean {
-  const dims = readDims(cfg);
-  if (dims.maxItems !== undefined && items.length > dims.maxItems) return false;
-  const colLimit = dims.cols ?? dims.maxCols;
-  const rowCap = dims.rows ?? dims.maxRows;
-  if (colLimit === undefined || rowCap === undefined) return true;
-  if (cfg.compact === 'up' && sourceId !== undefined && items.some(({ id }) => id === sourceId)) {
-    return fitsCompactArrival(items, colLimit, rowCap, sourceId, cfg.drop?.cell === 'displace');
-  }
-  // Compare area without running the full packer on every hover.
-  // Flow fragmentation is resolved by layout.
-  return (
-    requestedArea(items, colLimit, rowCap, cfg.compact === 'up' ? 'compact' : true) <=
-    colLimit * rowCap
-  );
 }

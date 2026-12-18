@@ -8,10 +8,10 @@ import type {
 } from '../../layout-types.js';
 import { placementOf } from '../placement-of.js';
 import { withPreviewCell } from '../preview-items.js';
+import { fitsCapacity } from './admission.js';
 import { gridCellHeld, heldTracks, trackAt } from './axis.js';
 import { cellPriority, clampSpan, explicitCell, wholeSpan } from './cells.js';
 import type { GridConfig } from './config.js';
-import { fitsCapacity } from './dims.js';
 import { projectGridDrop } from './drop.js';
 import { gridGeometry } from './geometry.js';
 import { layoutGrid } from './layout.js';
