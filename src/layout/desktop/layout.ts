@@ -69,7 +69,9 @@ export function desktopGeometry<TInner>(
   const insertIndex = preview ? icons.findIndex((icon) => icon.id === preview.insertId) : -1;
   const arriving = preview?.insertItem;
   const insertItem =
-    arriving && icon(arriving) ? layers([arriving], options, hasInner).icons[0] : undefined;
+    arriving && icon(arriving) && !items.some(({ id }) => id === preview.insertId)
+      ? layers([arriving], options, hasInner).icons[0]
+      : undefined;
   const innerPreview =
     preview && (insertIndex !== -1 || insertItem)
       ? {

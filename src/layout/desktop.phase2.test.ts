@@ -123,6 +123,7 @@ describe('desktop icon-layer routing', () => {
       sourceId: 'b',
     });
     expect(cell).toMatchObject({ col: 0, row: 0, priority: expect.any(Number) });
+    if (!cell) throw new Error('no cell for the incoming icon');
     const landed = items.map((item) =>
       item.id === 'b' ? { ...item, placement: { ...item.placement, cell } } : item,
     );
