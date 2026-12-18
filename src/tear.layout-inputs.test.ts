@@ -169,3 +169,19 @@ describe('a container with mounted hosts', () => {
     host.destroy();
   });
 });
+
+describe('the fixed size of a floated pane', () => {
+  it('survives an unsized transfer when it was set after the tear', () => {
+    const s = makeStore('custom');
+    const { strategy } = recorder();
+    const source = { ...strategy, float: { ...strategy.float!, keys: ['size'] } };
+    const other = id('other');
+    s.registerNode(createNode({ id: other, container: { strategyId: 'desktop', config: {} } }));
+    floatNode(s, source, A, ROOT, { at: { x: 0, y: 0 }, size: { w: 300, h: 200 } });
+    s.patchPlacement(A, { size: { w: 180 } });
+
+    floatNode(s, desktop, A, other, { at: { x: 40, y: 50 }, from: source });
+
+    expect(s.getPlacement(A)).toMatchObject({ x: 40, y: 50, size: { w: 180 } });
+  });
+});

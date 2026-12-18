@@ -472,9 +472,11 @@ function evaluateFloatPlacement(
   const oldRecord = saved?.record;
   const prior =
     oldRecord && sameSize(current, oldRecord.wrote) ? oldRecord.prior : (current ?? null);
-  const oldFloatKeys = originalParent !== parentId ? (input.from?.float?.keys ?? []) : [];
-  const currentPlacementSize =
-    !oldRecord && oldFloatKeys.includes('size') ? undefined : placement.size;
+  const oldFloatKeys =
+    originalParent !== parentId
+      ? floatWrittenKeys(input.from?.float?.keys ?? [], placement, oldRecord !== undefined)
+      : [];
+  const currentPlacementSize = oldFloatKeys.includes('size') ? undefined : placement.size;
   const priorPlacementSize = currentPlacementSize ?? oldRecord?.priorPlacementSize;
   const record: FloatSizeRecord | undefined = input.size
     ? {
@@ -502,7 +504,7 @@ function evaluateFloatPlacement(
   }
   const sourceCleanup = Object.fromEntries(
     oldFloatKeys
-      .filter((key) => Object.hasOwn(placement, key) && !Object.hasOwn(placed.placement, key))
+      .filter((key) => !Object.hasOwn(placed.placement, key))
       .map((key) => [key, undefined]),
   );
   const patch = record
@@ -516,6 +518,20 @@ function evaluateFloatPlacement(
   return { patch, state: placed.state };
 }
 
+/** Which of a float hook's `keys` hold what floating wrote. A sized tear cleared the former
+ *  placement size, so a size beside its record was written later and is the pane's own. */
+function floatWrittenKeys(
+  keys: readonly string[],
+  placement: Readonly<Record<string, unknown>>,
+  recorded: boolean,
+): string[] {
+  return keys.filter(
+    (key) =>
+      Object.hasOwn(placement, key) &&
+      !(key === 'size' && recorded && placement.size !== undefined),
+  );
+}
+
 /** The same placement and preferred-size cleanup used by dockNode. */
 export function dockPlacementFor(
   store: Store,
@@ -526,12 +542,8 @@ export function dockPlacementFor(
   const placement = store.truth.getNode(id)?.membership?.placement ?? {};
   const patch: Record<string, unknown> = {};
   const saved = hook ? readFloatSizeRecord(placement) : undefined;
-  for (const key of hook?.keys ?? []) {
-    // A sized tear cleared the former placement size. Any current size was
-    // written later and comes along when docking.
-    if (key in placement && !(key === 'size' && saved && placement.size !== undefined)) {
-      patch[key] = undefined;
-    }
+  for (const key of floatWrittenKeys(hook?.keys ?? [], placement, saved !== undefined)) {
+    patch[key] = undefined;
   }
   if (saved) {
     patch[saved.key] = undefined;

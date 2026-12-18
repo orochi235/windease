@@ -15,6 +15,8 @@ section below.
 - A `float.place` hook reads sibling sizes from the same host as its viewport, or
   from the container's last headless layout. The incoming pane carries the size
   `DragEngineOptions.naturalSizeOf` gives and the collapse extent of the drag.
+- `floatNode` without a `size` keeps a `placement.size` set after the pane was
+  torn, as docking does.
 - Every icon in the Pixel grid presets has a saved cell, so removing one from the
   mixed or fragmented page no longer shifts the rest.
 - `presetGridScenarios` extracts a grid nested under a stack, or under any other
