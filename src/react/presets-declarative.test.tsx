@@ -46,6 +46,23 @@ describe('declarative presets', () => {
     const root = asNodeId('root');
     const owner = asNodeId('owner');
     store.registerNode(createNode({ id: root, container: { strategyId: 'flow', config: {} } }));
+  it('rejects a placement a root Zone declares after it mounts', () => {
+    const store = new Store();
+    const tree = (placement?: Record<string, unknown>) => (
+      <Provider store={store}>
+        <Zone
+          id={asNodeId('late-placement')}
+          strategyId="strip"
+          {...(placement ? { placement } : {})}
+        />
+      </Provider>
+    );
+    const { rerender } = render(tree());
+    expect(() => rerender(tree({ size: { w: 320 } }))).toThrow(
+      'placement on late-placement requires a parentId',
+    );
+  });
+
     store.registerNode(
       createNode({ id: owner, parentId: root, container: { strategyId: 'flow', config: {} } }),
     );
