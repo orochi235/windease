@@ -560,6 +560,72 @@
    "at": "2026-12-17T23:39:58.408Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 50,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/50-codex.md",
+   "costUsd": 0.40357339999999997,
+   "minutes": 1.6855833333333332,
+   "at": "2026-12-18T19:30:41.198Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 51,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/51-codex.md",
+   "costUsd": 0.41925429999999997,
+   "minutes": 1.6305833333333333,
+   "at": "2026-12-18T19:32:19.785Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 52,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/52-codex.md",
+   "costUsd": 0.48121519999999995,
+   "minutes": 2.6760833333333336,
+   "at": "2026-12-18T19:35:01.387Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 53,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/53-codex.md",
+   "costUsd": 0.5114491999999999,
+   "minutes": 2.1546833333333333,
+   "at": "2026-12-18T19:37:11.397Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 54,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/54-codex.md",
+   "costUsd": 0.5245359,
+   "minutes": 2.5039,
+   "at": "2026-12-18T19:39:43.275Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 55,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/55-codex.md",
+   "costUsd": 0.44501369999999996,
+   "minutes": 1.9801333333333333,
+   "at": "2026-12-18T19:41:45.052Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -1499,6 +1565,10 @@
       1
      ]
     }
+   },
+   "movedTo": {
+    "area": "dnd_1",
+    "id": "D294"
    }
   },
   {
@@ -1941,16 +2011,17 @@
    "firstOccasion": 12,
    "sightings": [
     12,
-    13,
-    17
+    13
    ],
    "sources": {
     "codex": [
      12,
-     13,
-     17
+     13
     ]
-   }
+   },
+   "late": [
+    17
+   ]
   },
   {
    "id": "D52",
@@ -4219,18 +4290,259 @@
    "scenario": "A consumer spreads the current cell preview into a request for a split and sets split. HostPreview permits the object, but hoverFor silently discards the cell and any insertion index. The mutually exclusive drop forms should be represented as variants so the consumer must select one.",
    "fix": [
     "src/layout-types.ts",
-    "src/dnd/hand-preview.ts"
+    "src/dnd/hand-preview.ts",
+    "src/react/dnd/useDropPreview.ts"
    ],
    "size": "design",
    "cause": "preview type permits conflicting drop instructions",
    "confidence": "sure",
    "firstOccasion": 49,
    "sightings": [
-    49
+    49,
+    53
    ],
    "sources": {
     "codex": [
-     49
+     49,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D147",
+   "claim": "A nested target on an inactive grid or strip page remains eligible for drops",
+   "where": "src/dnd/DragEngine/tree.ts:48 (branchShown)",
+   "severity": "medium",
+   "scenario": "Register headless screen bounds for a container child on page 0 of an assigned pageStrategy(gridStrategy), then switch the pager to page 1. The registered bounds can still answer while the host is updating or while publication is throttled. A pointer over those bounds still hits the page-0 child, and release can move the source into it. The pager's shownChildren excludes that child, but branchShown returns true before consulting it because the inner grid does not arrange a stack. The same applies to the paged strip used in PagedGrid.stories.tsx.",
+   "size": "function",
+   "cause": "visibility hook gated on a stack arrangement",
+   "confidence": "sure",
+   "recurs": "D135",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    51,
+    52,
+    53,
+    55
+   ],
+   "sources": {
+    "codex": [
+     50,
+     51,
+     52,
+     53,
+     55
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/tree.ts"
+   ]
+  },
+  {
+   "id": "D148",
+   "claim": "The settled insertion seam can count a pane the drop itself hides",
+   "where": "src/dnd/DragEngine/landing.ts:85 (renderedSeam)",
+   "severity": "medium",
+   "scenario": "Drop X before A in a destination whose land hook hides A and moves X after A, giving settled order [A, X, B]. The accepted trial renders [X, B]. Because the source changed slots, landingPreviewFor recomputes the seam, but renderedSeam reads the current published lifecycle of A and reports seam 1. In the trial's visible order X occupies seam 0. A strategy land hook can make both changes using the store in the transaction.",
+   "size": "function",
+   "cause": "settled order paired with pre-drop lifecycle state",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    54
+   ],
+   "sources": {
+    "codex": [
+     50,
+     54
+    ]
+   }
+  },
+  {
+   "id": "D149",
+   "claim": "A hand-set preview can show a drop into a hidden container",
+   "where": "src/dnd/hand-preview.ts:60 (tryHandPreview)",
+   "severity": "low",
+   "scenario": "Keep a ContainerHost for a hidden destination and request an insert preview for a visible registered pane from another parent. The hand-set trial calls moveNode, which accepts hidden destinations, and returns a successful preview outcome. A real release fails siteFor's branch visibility check even with permissive admission. A preview described as the outcome of that release should return no drop outcome here.",
+   "size": "function",
+   "cause": "hand-set trial omits destination visibility validation",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D150",
+   "claim": "A hand-set cell request silently discards its insertion index",
+   "where": "src/dnd/hand-preview.ts:39 (hoverFor)",
+   "severity": "low",
+   "scenario": "A host supplies a grid cell and insertIndex 0 for a registered pane arriving from another parent. The request type accepts both and hoverFor carries both, but planDrop uses only the cell and the move appends to childOrder. The host request should express either a cell drop or a positional insert so callers cannot supply an index this path ignores.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/react/dnd/useDropPreview.ts",
+    "src/dnd/DragEngine/commit/plan.ts",
+    "src/dnd/DragEngine/commit/apply.ts"
+   ],
+   "size": "design",
+   "cause": "independent fields for exclusive drop forms",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    53,
+    55
+   ],
+   "sources": {
+    "codex": [
+     50,
+     53,
+     55
+    ]
+   }
+  },
+  {
+   "id": "D151",
+   "claim": "A hand-set cell preview shows a drop into a locked grid",
+   "where": "src/dnd/hand-preview.ts:81 (tryHandPreview)",
+   "severity": "medium",
+   "scenario": "Set lock.accept on a grid, then call ContainerHost.setPreview with a child already in that grid and a different concrete cell. The hand-set trial patches the cell and shows the child moving there. The same drop through DragEngine is refused by siteFor before placement is patched. The same discrepancy occurs with the grid's lock.dragOut. The hand-set path should honor these locks just as it honors the child's lock.move.",
+   "fix": [
+    "src/dnd/hand-preview.ts"
+   ],
+   "size": "function",
+   "cause": "local cell placement bypasses move permission checks",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D152",
+   "claim": "A host-filtered child can still receive drops through its registered subtree",
+   "where": "src/dnd/DragEngine/tree.ts:48 (branchShown)",
+   "severity": "medium",
+   "scenario": "A ContainerHost uses a strip with includeChild filtering a recursive child out, while a headless DropTarget bound to that child retains its bounds. The child remains lifecycle-visible. Hover and release still accept the target because the function returns before consulting includeChild. The filter should exclude the target as soon as the host stops laying out that branch.",
+   "size": "line",
+   "cause": "host filter checked only after determining the parent is a stack",
+   "confidence": "sure",
+   "recurs": "D145",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D153",
+   "claim": "Testing a stack hover changes which strategy the store uses after the drag is cancelled",
+   "where": "src/dnd/DragEngine/tree.ts:125 (stackArrangementFor)",
+   "severity": "medium",
+   "scenario": "An unhosted container has a custom strategy ID, and a DragEngine's getStrategy supplies stackStrategy for that ID. Hover a stack intent onto one of its children and cancel the drag. The intent check calls wraps before the drop trial and persists the lookup as a headless strategy note. Subsequent store.stackNodes calls can now treat that parent as a stack and add a tab where the same store call before the canceled drag would create a wrapper. The strategy used to plan a gesture should only affect stack classification within that gesture's trial or commit.",
+   "fix": [
+    "src/dnd/DragEngine/accept/intent.ts",
+    "src/dnd/DragEngine/commit/apply.ts"
+   ],
+   "size": "design",
+   "cause": "speculative classification persists an engine-local strategy on the store",
+   "confidence": "sure",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D154",
+   "claim": "A controlled insert omits a cell assigned by the destination's land hook",
+   "where": "src/dnd/controlledOrder.ts:91 (commitControlled)",
+   "severity": "medium",
+   "scenario": "A grid's land hook assigns incoming panes a fixed cell and its canAccept admits an insert only when that cell is present. With a controlled destination, the accepted insert trial sees the assigned cell, but the order callback receives neither the cell nor an indication to write it because the intent was insert. A host applying the proposal gets a different grid placement if its own reconcile path leaves the placement to its controlled data. Report the changed cell from the same trial that supplied the order.",
+   "size": "function",
+   "cause": "settled cell reporting gated by the original intent",
+   "confidence": "sure",
+   "recurs": "D140",
+   "firstOccasion": 52,
+   "sightings": [
+    52,
+    54,
+    55
+   ],
+   "sources": {
+    "codex": [
+     52,
+     54,
+     55
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/commit/apply.ts"
+   ]
+  },
+  {
+   "id": "D155",
+   "claim": "Splitting a flow child into a tear-enabled wrapper skips docking the incoming float",
+   "where": "src/dnd/DragEngine/tree.ts:184 (splitDockingFrom)",
+   "severity": "medium",
+   "scenario": "A flow container has drop.wrap configured to create a stack with tear: 'float'. Register a split intent onto one of its children and drag a floating pane from a floating strategy into that split. The new stack is a placed container, but the node used to classify it inherits render: 'flow' from the split destination. effectiveStack exits early, so the drop skips docking and the float's metadata and source strategy entry can survive its move into the new tab stack.",
+   "size": "function",
+   "cause": "prospective wrapper inherits the destination's render mode",
+   "confidence": "sure",
+   "firstOccasion": 52,
+   "sightings": [
+    52,
+    53,
+    54,
+    55
+   ],
+   "sources": {
+    "codex": [
+     52,
+     53,
+     54,
+     55
+    ]
+   }
+  },
+  {
+   "id": "D156",
+   "claim": "A registered target inside a strip pane withheld by zoom can still receive drops",
+   "where": "src/dnd/DragEngine/tree.ts:48 (branchShown)",
+   "severity": "medium",
+   "scenario": "A headless host registers geometry for two container panes of a strip, then changes the strip's zoom to the first pane while its second target registration still supplies its last bounds. Both node lifecycles remain visible. A drag over the second pane's stale bounds can land inside it even though strip's shownChildren excludes that pane.",
+   "size": "function",
+   "cause": "branch visibility checks strategy withholding only for stacks",
+   "confidence": "sure",
+   "firstOccasion": 54,
+   "sightings": [
+    54,
+    55
+   ],
+   "sources": {
+    "codex": [
+     54,
+     55
     ]
    }
   }
@@ -4404,9 +4716,27 @@
    "from": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
    "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "changed": false
+  },
+  {
+   "id": "D133",
+   "run": null,
+   "verdict": "fixed",
+   "after": 49,
+   "from": "58a6cc765936f929ba8fa68c68e19cf864030f69",
+   "to": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
+   "changed": false
+  },
+  {
+   "id": "D135",
+   "run": null,
+   "verdict": "fixed",
+   "after": 49,
+   "from": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
+   "to": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
+   "changed": false
   }
  ],
- "reviewAt": "37f8bd13562a53fef00a7ef78afbc12899bf6497",
+ "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
  "fixMoves": [
   {
    "run": 39,
@@ -4498,6 +4828,13 @@
    "from": "404178b5626be8a3eb07f84df5c9ca83b12c46be",
    "to": "07bb746f32f6581077493fe2eb451c4d0fa303ee",
    "changed": true
+  },
+  {
+   "run": 299,
+   "after": 49,
+   "from": "37f8bd13562a53fef00a7ef78afbc12899bf6497",
+   "to": "58a6cc765936f929ba8fa68c68e19cf864030f69",
+   "changed": true
   }
  ],
  "drifts": [
@@ -4537,6 +4874,12 @@
    "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "to": "37f8bd13562a53fef00a7ef78afbc12899bf6497",
    "kept": 1
+  },
+  {
+   "after": 49,
+   "from": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
+   "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+   "kept": 0.998
   }
  ]
 }

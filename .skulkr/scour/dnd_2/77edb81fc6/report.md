@@ -4,8 +4,8 @@ Repeated blind reviews of the area `dnd_2` (18 files, 1131 lines) at the frozen 
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.36, or 40 occasions have run.
-Stopped: D133 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.28. `skulkr scour report dnd_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
+Stopped: D147 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr scour report dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -15,55 +15,61 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 
 |   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
 |----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
-|   1 | codex  |       13 |  12 |       13 |  13 |   0 |          – |      – |        – | $0.60 |    $0.05 |     3.3 |
-|   2 | codex  |       10 |   4 |       17 |  11 |   6 |       22.0 |    5.0 |    22.9% | $0.55 |    $0.07 |     2.8 |
-|   3 | codex  |        9 |   2 |       19 |   9 |   7 |       22.9 |    3.9 |    15.8% | $0.52 |    $0.09 |     2.4 |
-|   4 | codex  |        9 |   2 |       22 |  12 |   4 |       35.5 |   13.5 |    23.9% | $0.54 |    $0.10 |     2.6 |
-|   5 | codex  |        8 |   1 |       23 |  12 |   3 |       42.2 |   19.2 |    21.8% | $0.51 |    $0.12 |     2.5 |
-|   6 | codex  |        7 |   2 |       27 |  16 |   3 |       62.6 |   35.6 |    27.6% | $0.54 |    $0.12 |     2.9 |
-|   7 | codex  |        9 |   5 |       32 |  21 |   3 |       95.0 |   63.0 |    33.4% | $0.59 |    $0.12 |     3.7 |
-|   8 | codex  |        6 |   2 |       34 |  22 |   4 |       86.9 |   52.9 |    32.7% | $0.56 |    $0.13 |     3.2 |
-|   9 | codex  |        6 |   2 |       36 |  23 |   4 |       94.8 |   58.8 |    31.9% | $0.64 |    $0.14 |     3.2 |
-|  10 | codex  |        7 |   2 |       38 |  23 |   5 |       85.6 |   47.6 |    29.3% | $0.62 |    $0.15 |     3.1 |
-|  11 | codex  |        7 |   5 |       43 |  28 |   5 |      114.3 |   71.3 |    33.4% | $0.39 |    $0.14 |     2.2 |
-|  12 | codex  |        8 |   1 |       44 |  27 |   7 |       91.7 |   47.7 |    30.3% | $0.47 |    $0.15 |     2.6 |
-|  13 | codex  |        7 |   0 |       44 |  25 |   7 |       85.2 |   41.2 |    26.5% | $0.45 |    $0.16 |     2.8 |
-|  14 | codex  |        5 |   2 |       46 |  27 |   7 |       94.4 |   48.4 |    27.9% | $0.38 |    $0.16 |     1.9 |
-|  15 | codex  |        7 |   1 |       47 |  27 |   8 |       89.5 |   42.5 |    27.0% | $0.43 |    $0.17 |     2.9 |
-|  16 | codex  |        5 |   1 |       48 |  28 |   7 |      100.5 |   52.5 |    27.4% | $0.41 |    $0.17 |     2.3 |
-|  17 | codex  |        7 |   1 |       49 |  29 |   6 |      115.0 |   66.0 |    27.7% | $0.51 |    $0.18 |     2.7 |
-|  18 | codex  |        8 |   1 |       50 |  29 |   7 |      106.7 |   56.7 |    26.9% | $0.48 |    $0.18 |     3.0 |
-|  19 | codex  |        6 |   2 |       52 |  31 |   6 |      127.9 |   75.9 |    27.8% | $0.49 |    $0.19 |     2.6 |
-|  20 | codex  |        6 |   3 |       55 |  34 |   6 |      146.5 |   91.5 |    29.5% | $0.52 |    $0.19 |     2.9 |
-|  21 | codex  |        8 |   4 |       59 |  36 |   8 |      136.1 |   77.1 |    29.3% | $0.50 |    $0.18 |     3.0 |
-|  22 | codex  |        7 |   1 |       60 |  35 |   9 |      125.0 |   65.0 |    27.3% | $0.52 |    $0.19 |     2.9 |
-|  23 | codex  |       10 |   9 |       69 |  44 |   9 |      171.9 |  102.9 |    32.0% | $0.50 |    $0.17 |     2.6 |
-|  24 | codex  |        9 |   4 |       73 |  43 |  14 |      136.3 |   63.3 |    28.8% | $0.58 |    $0.17 |     3.2 |
-|  25 | codex  |        7 |   0 |       73 |  41 |  12 |      140.2 |   67.2 |    26.3% | $0.54 |    $0.18 |     3.4 |
-|  26 | codex  |        6 |   0 |       73 |  39 |  13 |      129.3 |   56.3 |    24.0% | $0.55 |    $0.18 |     3.0 |
-|  27 | codex  |        8 |   0 |       73 |  38 |  12 |      130.9 |   57.9 |    22.3% | $0.40 |    $0.19 |     2.0 |
-|  28 | codex  |        6 |   5 |       78 |  43 |  12 |      152.3 |   74.3 |    24.5% | $0.61 |    $0.18 |     3.2 |
-|  29 | codex  |        7 |   5 |       83 |  47 |  13 |      165.0 |   82.0 |    25.7% | $0.68 |    $0.18 |     3.8 |
-|  30 | codex  |        6 |   2 |       85 |  47 |  14 |      161.3 |   76.3 |    24.9% | $0.58 |    $0.18 |     2.8 |
-|  31 | codex  |        7 |   2 |       87 |  47 |  15 |      158.3 |   71.3 |    24.0% | $0.59 |    $0.19 |     3.4 |
-|  32 | codex  |        8 |   3 |       90 |  47 |  17 |      152.9 |   62.9 |    22.8% | $0.55 |    $0.19 |     2.7 |
-|  33 | codex  |        7 |   2 |       92 |  49 |  14 |      175.2 |   83.2 |    23.1% | $0.70 |    $0.19 |     3.9 |
-|  34 | codex  |        7 |   5 |       97 |  54 |  14 |      198.1 |  101.1 |    24.7% | $0.64 |    $0.19 |     3.2 |
-|  35 | codex  |        9 |   3 |      100 |  52 |  19 |      169.1 |   69.1 |    22.7% | $0.49 |    $0.19 |     2.2 |
-|  36 | codex  |        8 |   1 |      101 |  51 |  18 |      171.2 |   70.2 |    21.5% | $0.62 |    $0.19 |     2.8 |
-|  37 | codex  |        8 |   6 |      107 |  57 |  18 |      194.8 |   87.8 |    23.3% | $0.52 |    $0.18 |     3.1 |
-|  38 | codex  |        8 |   1 |      108 |  53 |  23 |      167.5 |   59.5 |    20.9% | $0.51 |    $0.19 |     2.4 |
-|  39 | codex  |        8 |   6 |      114 |  59 |  23 |      187.7 |   73.7 |    22.6% | $0.74 |    $0.18 |     3.8 |
-|  40 | codex  |        7 |   3 |      117 |  60 |  25 |      187.2 |   70.2 |    22.3% | $0.67 |    $0.19 |     3.5 |
-|  41 | codex  |        7 |   4 |      121 |  64 |  24 |      204.3 |   83.3 |    23.3% | $0.63 |    $0.18 |     3.0 |
-|  42 | codex  |        9 |   2 |      123 |  62 |  28 |      190.0 |   67.0 |    21.7% | $0.65 |    $0.19 |     3.0 |
-|  43 | codex  |        9 |   2 |      125 |  63 |  26 |      199.6 |   74.6 |    21.5% | $0.82 |    $0.19 |     4.0 |
-|  44 | codex  |        7 |   5 |      130 |  68 |  26 |      216.9 |   86.9 |    22.6% | $0.61 |    $0.19 |     3.0 |
-|  45 | codex  |        8 |   3 |      133 |  68 |  29 |      211.0 |   78.0 |    22.0% | $0.61 |    $0.19 |     3.1 |
-|  46 | codex  |        7 |   0 |      133 |  66 |  28 |      209.1 |   76.1 |    20.9% | $0.42 |    $0.19 |     1.8 |
-|  47 | codex  |        9 |   4 |      137 |  69 |  28 |      220.2 |   83.2 |    21.3% | $0.62 |    $0.19 |     2.7 |
-|  48 | codex  |        5 |   0 |      137 |  68 |  28 |      217.9 |   80.9 |    20.6% | $0.66 |    $0.19 |     2.9 |
-|  49 | codex  |        8 |   2 |      139 |  70 |  28 |      224.7 |   85.7 |    20.7% | $0.57 |    $0.20 |     2.3 |
+|   1 | codex  |       13 |  12 |       12 |  12 |   0 |          – |      – |        – | $0.60 |    $0.05 |     3.3 |
+|   2 | codex  |       10 |   4 |       16 |  11 |   5 |       22.1 |    6.0 |    27.4% | $0.55 |    $0.07 |     2.8 |
+|   3 | codex  |        9 |   2 |       18 |   9 |   7 |       21.9 |    3.9 |    17.5% | $0.52 |    $0.09 |     2.4 |
+|   4 | codex  |        9 |   2 |       21 |  12 |   4 |       34.5 |   13.5 |    26.5% | $0.54 |    $0.11 |     2.6 |
+|   5 | codex  |        8 |   1 |       22 |  12 |   3 |       41.2 |   19.2 |    24.2% | $0.51 |    $0.12 |     2.5 |
+|   6 | codex  |        7 |   2 |       26 |  16 |   3 |       61.6 |   35.6 |    31.0% | $0.54 |    $0.13 |     2.9 |
+|   7 | codex  |        9 |   5 |       31 |  21 |   3 |       94.0 |   63.0 |    37.8% | $0.59 |    $0.12 |     3.7 |
+|   8 | codex  |        6 |   2 |       33 |  22 |   4 |       85.9 |   52.9 |    37.3% | $0.56 |    $0.13 |     3.2 |
+|   9 | codex  |        6 |   2 |       35 |  23 |   4 |       93.8 |   58.8 |    36.7% | $0.64 |    $0.14 |     3.2 |
+|  10 | codex  |        7 |   2 |       37 |  23 |   5 |       84.6 |   47.6 |    33.8% | $0.62 |    $0.15 |     3.1 |
+|  11 | codex  |        7 |   5 |       42 |  28 |   5 |      113.3 |   71.3 |    38.6% | $0.39 |    $0.14 |     2.2 |
+|  12 | codex  |        8 |   1 |       43 |  27 |   7 |       90.7 |   47.7 |    35.3% | $0.47 |    $0.15 |     2.6 |
+|  13 | codex  |        7 |   0 |       43 |  25 |   7 |       84.2 |   41.2 |    31.0% | $0.45 |    $0.16 |     2.8 |
+|  14 | codex  |        5 |   2 |       45 |  27 |   7 |       93.4 |   48.4 |    32.9% | $0.38 |    $0.16 |     1.9 |
+|  15 | codex  |        7 |   1 |       46 |  27 |   8 |       88.5 |   42.5 |    32.0% | $0.43 |    $0.17 |     2.9 |
+|  16 | codex  |        5 |   1 |       47 |  28 |   7 |       99.5 |   52.5 |    32.6% | $0.41 |    $0.17 |     2.3 |
+|  17 | codex  |        7 |   1 |       48 |  29 |   7 |      104.5 |   56.5 |    33.5% | $0.51 |    $0.18 |     2.7 |
+|  18 | codex  |        8 |   1 |       49 |  29 |   8 |       98.6 |   49.6 |    32.7% | $0.48 |    $0.19 |     3.0 |
+|  19 | codex  |        6 |   2 |       51 |  31 |   7 |      116.0 |   65.0 |    34.0% | $0.49 |    $0.19 |     2.6 |
+|  20 | codex  |        6 |   3 |       54 |  34 |   7 |      132.4 |   78.4 |    36.2% | $0.52 |    $0.19 |     2.9 |
+|  21 | codex  |        8 |   4 |       58 |  36 |   9 |      126.6 |   68.6 |    35.8% | $0.50 |    $0.18 |     3.0 |
+|  22 | codex  |        7 |   1 |       59 |  35 |  10 |      117.5 |   58.5 |    33.4% | $0.52 |    $0.19 |     2.9 |
+|  23 | codex  |       10 |   9 |       68 |  44 |  10 |      160.6 |   92.6 |    38.8% | $0.50 |    $0.17 |     2.6 |
+|  24 | codex  |        9 |   4 |       72 |  43 |  15 |      131.1 |   59.1 |    34.8% | $0.58 |    $0.17 |     3.2 |
+|  25 | codex  |        7 |   0 |       72 |  41 |  13 |      134.1 |   62.1 |    31.7% | $0.54 |    $0.18 |     3.4 |
+|  26 | codex  |        6 |   0 |       72 |  39 |  14 |      124.2 |   52.2 |    28.9% | $0.55 |    $0.19 |     3.0 |
+|  27 | codex  |        8 |   0 |       72 |  38 |  13 |      125.5 |   53.5 |    26.8% | $0.40 |    $0.19 |     2.0 |
+|  28 | codex  |        6 |   5 |       77 |  43 |  13 |      145.6 |   68.6 |    29.4% | $0.61 |    $0.19 |     3.2 |
+|  29 | codex  |        7 |   5 |       82 |  47 |  14 |      158.2 |   76.2 |    30.9% | $0.68 |    $0.18 |     3.8 |
+|  30 | codex  |        6 |   2 |       84 |  47 |  15 |      155.2 |   71.2 |    29.9% | $0.58 |    $0.19 |     2.8 |
+|  31 | codex  |        7 |   2 |       86 |  47 |  16 |      152.8 |   66.8 |    28.7% | $0.59 |    $0.19 |     3.4 |
+|  32 | codex  |        8 |   3 |       89 |  47 |  18 |      148.4 |   59.4 |    27.3% | $0.55 |    $0.19 |     2.7 |
+|  33 | codex  |        7 |   2 |       91 |  49 |  15 |      168.6 |   77.6 |    27.6% | $0.70 |    $0.19 |     3.9 |
+|  34 | codex  |        7 |   5 |       95 |  53 |  15 |      185.9 |   90.9 |    29.1% | $0.64 |    $0.19 |     3.2 |
+|  35 | codex  |        9 |   3 |       98 |  52 |  19 |      167.1 |   69.1 |    27.4% | $0.49 |    $0.19 |     2.2 |
+|  36 | codex  |        8 |   1 |       99 |  51 |  19 |      165.5 |   66.5 |    26.0% | $0.62 |    $0.19 |     2.8 |
+|  37 | codex  |        8 |   6 |      105 |  57 |  19 |      188.2 |   83.2 |    28.3% | $0.52 |    $0.19 |     3.1 |
+|  38 | codex  |        8 |   1 |      106 |  53 |  24 |      163.0 |   57.0 |    25.4% | $0.51 |    $0.19 |     2.4 |
+|  39 | codex  |        8 |   6 |      112 |  59 |  24 |      182.7 |   70.7 |    27.5% | $0.74 |    $0.19 |     3.8 |
+|  40 | codex  |        7 |   3 |      115 |  60 |  26 |      182.5 |   67.5 |    27.3% | $0.67 |    $0.19 |     3.5 |
+|  41 | codex  |        7 |   4 |      117 |  62 |  25 |      192.0 |   75.0 |    27.9% | $0.63 |    $0.19 |     3.0 |
+|  42 | codex  |        9 |   2 |      119 |  61 |  28 |      183.9 |   64.9 |    26.6% | $0.65 |    $0.19 |     3.0 |
+|  43 | codex  |        9 |   2 |      121 |  63 |  26 |      195.6 |   74.6 |    27.0% | $0.82 |    $0.20 |     4.0 |
+|  44 | codex  |        7 |   5 |      126 |  68 |  26 |      212.9 |   86.9 |    28.6% | $0.61 |    $0.19 |     3.0 |
+|  45 | codex  |        8 |   3 |      129 |  68 |  29 |      207.0 |   78.0 |    27.8% | $0.61 |    $0.19 |     3.1 |
+|  46 | codex  |        7 |   0 |      129 |  66 |  28 |      205.1 |   76.1 |    26.4% | $0.42 |    $0.20 |     1.8 |
+|  47 | codex  |        9 |   4 |      133 |  69 |  28 |      216.2 |   83.2 |    26.9% | $0.62 |    $0.20 |     2.7 |
+|  48 | codex  |        5 |   0 |      133 |  68 |  28 |      213.9 |   80.9 |    26.2% | $0.66 |    $0.20 |     2.9 |
+|  49 | codex  |        8 |   2 |      134 |  69 |  28 |      217.3 |   83.3 |    26.1% | $0.57 |    $0.20 |     2.3 |
+|  50 | codex  |        4 |   4 |      138 |  73 |  28 |      231.3 |   93.3 |    27.2% | $0.40 |    $0.20 |     1.7 |
+|  51 | codex  |        2 |   1 |      139 |  73 |  29 |      229.1 |   90.1 |    27.0% | $0.42 |    $0.20 |     1.6 |
+|  52 | codex  |        5 |   4 |      143 |  77 |  28 |      246.8 |  103.8 |    28.0% | $0.48 |    $0.20 |     2.7 |
+|  53 | codex  |        3 |   0 |      143 |  75 |  30 |      235.0 |   92.0 |    27.0% | $0.51 |    $0.20 |     2.2 |
+|  54 | codex  |        4 |   1 |      144 |  74 |  31 |      230.7 |   86.7 |    26.2% | $0.52 |    $0.21 |     2.5 |
+|  55 | codex  |        4 |   0 |      144 |  73 |  30 |      231.2 |   87.2 |    25.4% | $0.45 |    $0.21 |     2.0 |
 
 ## Estimates
 
@@ -72,8 +78,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       16 |       26.2 |   10.2 |    14.3% |       – |
-| all sources | Chao2     |        52 |      146 |       49.0 |   82.0 |    20.2% |       – |
+| codex       | Chao2     |         6 |       10 |       13.3 |    3.3 |    14.5% |       – |
+| all sources | Chao2     |        58 |      151 |       55.0 |   83.8 |    24.8% |       – |
 
 ## Defects
 
@@ -131,7 +137,7 @@ Each source's column counts the occasions that found the defect.
 | D48  | A one-child horizontal CSS flow is treated as vertical, so insertion uses the vertical midpoint                                                    | src/dnd/insertionIndex.ts:73 (axisFromRects)                          |    11 |     1 | medium   |
 | D49  | Hold-to-drag touchmove claims are installed on the wrong window when the content is inside an iframe                                               | src/dnd/touchHold-dom.ts:21 (retainTouchMoveGuard)                    |    11 |     3 | medium   |
 | D50  | Hover can expose an insertIndex even when the target has no positional resolver                                                                    | src/dnd/DragEngine/types.ts:38 (DragState.hover.insertIndex)          |    11 |     1 | low      |
-| D51  | The controlled order commit callback does not carry a dock's placement and size changes, so they are lost                                          | src/dnd/controlledOrder.ts:23 (ChildOrderCommit)                      |    12 |     3 | medium   |
+| D51  | The controlled order commit callback does not carry a dock's placement and size changes, so they are lost                                          | src/dnd/controlledOrder.ts:23 (ChildOrderCommit)                      |    12 |     2 | medium   |
 | D52  | A resize lock added during a stack drop can leave floating placement stranded on the tab                                                           | src/dnd/structuralDrop.ts:27 (dropStack)                              |    14 |     3 | medium   |
 | D53  | Re-registering a target on a new element keeps the merged target scrolling the previous element                                                    | src/dnd/DragEngine/targets.ts:36 (mergedTarget)                       |    14 |     1 | medium   |
 | D54  | Split-wrapping a floating pane that sits in a tear-enabled stack skips the docking cleanup, so its floating state is left behind                   | src/dnd/structuralDrop.ts:126 (wrapInPlace)                           |    15 |     1 | medium   |
@@ -226,4 +232,14 @@ Each source's column counts the occasions that found the defect.
 | D143 | Flowed pages reject drops into a stack tab on the displayed page                                                                                   | src/dnd/DragEngine/tree.ts:32 (dropBranchVisible)                     |    47 |     1 | medium   |
 | D144 | Hand-set cell previews show moves of a locked pane that the drag engine refuses                                                                    | src/dnd/hand-preview.ts:91 (tryHandPreview)                           |    47 |     1 | low      |
 | D145 | A stack's filtered-out branch can still accept a drop                                                                                              | src/dnd/DragEngine/tree.ts:35 (dropBranchVisible)                     |    49 |     1 | low      |
-| D146 | A hand-set preview can request both a split and a cell                                                                                             | src/dnd/hand-preview.ts:38 (hoverFor)                                 |    49 |     1 | low      |
+| D146 | A hand-set preview can request both a split and a cell                                                                                             | src/dnd/hand-preview.ts:38 (hoverFor)                                 |    49 |     2 | low      |
+| D147 | A nested target on an inactive grid or strip page remains eligible for drops                                                                       | src/dnd/DragEngine/tree.ts:48 (branchShown)                           |    50 |     5 | medium   |
+| D148 | The settled insertion seam can count a pane the drop itself hides                                                                                  | src/dnd/DragEngine/landing.ts:85 (renderedSeam)                       |    50 |     2 | medium   |
+| D149 | A hand-set preview can show a drop into a hidden container                                                                                         | src/dnd/hand-preview.ts:60 (tryHandPreview)                           |    50 |     1 | low      |
+| D150 | A hand-set cell request silently discards its insertion index                                                                                      | src/dnd/hand-preview.ts:39 (hoverFor)                                 |    50 |     3 | low      |
+| D151 | A hand-set cell preview shows a drop into a locked grid                                                                                            | src/dnd/hand-preview.ts:81 (tryHandPreview)                           |    51 |     1 | medium   |
+| D152 | A host-filtered child can still receive drops through its registered subtree                                                                       | src/dnd/DragEngine/tree.ts:48 (branchShown)                           |    52 |     1 | medium   |
+| D153 | Testing a stack hover changes which strategy the store uses after the drag is cancelled                                                            | src/dnd/DragEngine/tree.ts:125 (stackArrangementFor)                  |    52 |     1 | medium   |
+| D154 | A controlled insert omits a cell assigned by the destination's land hook                                                                           | src/dnd/controlledOrder.ts:91 (commitControlled)                      |    52 |     3 | medium   |
+| D155 | Splitting a flow child into a tear-enabled wrapper skips docking the incoming float                                                                | src/dnd/DragEngine/tree.ts:184 (splitDockingFrom)                     |    52 |     4 | medium   |
+| D156 | A registered target inside a strip pane withheld by zoom can still receive drops                                                                   | src/dnd/DragEngine/tree.ts:48 (branchShown)                           |    54 |     2 | medium   |

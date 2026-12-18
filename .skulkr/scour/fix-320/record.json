@@ -1,0 +1,172 @@
+{
+ "run": 320,
+ "areas": [
+  {
+   "area": "dnd_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "947be0817cd2fa917bd8b996e50579e09bdc1fdf",
+     "defects": [
+      {
+       "id": "D147",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D152",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D156",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D155",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D154",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D153",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/intent.ts",
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D150",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts",
+        "src/react/dnd/useDropPreview.ts",
+        "src/dnd/DragEngine/commit/plan.ts",
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D149",
+       "recurrent": false,
+       "files": [
+        "src/dnd/hand-preview.ts"
+       ]
+      },
+      {
+       "id": "D151",
+       "recurrent": false,
+       "files": [
+        "src/dnd/hand-preview.ts"
+       ]
+      },
+      {
+       "id": "D148",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/landing.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D147",
+       "verdict": "fixed",
+       "line": "[D147] Off-page target on an inactive grid or strip page takes drops (scour): fixed 174db15b. Same rule as D125, D135 and D145, so I replaced the stack-only gate with one check for every parent layout, now in `src/dnd/DragEngine/branch.ts`. The answer is cached per parent until the tree, a measurement or a layout input changes. A hover check on a 10- or 40-child row, grid or pager takes about 0.6 µs, up from 0.3–0.4 µs; on a stack it drops from 3–5 µs to 0.5–0.7 µs (local medians on a busy machine). Question: a store with a `collapsePolicy` skips the cache, because the policy can read the live drag. There I measured about 10–85 µs per uncached check on a row or grid and up to 243 µs on a flowed pager. Is that acceptable?",
+       "sha": "174db15b"
+      },
+      {
+       "id": "D152",
+       "verdict": "fixed",
+       "line": "[D152] Host-filtered child takes drops through its registered subtree (scour): fixed 174db15b",
+       "sha": "174db15b"
+      },
+      {
+       "id": "D156",
+       "verdict": "fixed",
+       "line": "[D156] Target in a strip pane withheld by zoom takes drops (scour): fixed 174db15b",
+       "sha": "174db15b"
+      },
+      {
+       "id": "D155",
+       "verdict": "fixed",
+       "line": "[D155] Split of a flow child into a tear-enabled wrapper skips docking the float (scour): fixed 5f3a2224",
+       "sha": "5f3a2224"
+      },
+      {
+       "id": "D154",
+       "verdict": "fixed",
+       "line": "[D154] Controlled insert omits the cell a `land` hook assigned (scour): fixed 52685ea9. `change.cell` now also appears on inserts. The README says so.",
+       "sha": "52685ea9"
+      },
+      {
+       "id": "D153",
+       "verdict": "fixed",
+       "line": "[D153] Canceled stack hover changes the store's strategy (scour): fixed 80f32171. One departure from the ruling: the note is recorded for every stack drop, not only one with no `wrapperId`. Limited to that case, a lookup supplying a row under the ID `stack` planned a new wrapper but the store joined the panes instead; a test pins this.",
+       "sha": "80f32171"
+      },
+      {
+       "id": "D150",
+       "verdict": "fixed",
+       "line": "[D150] Cell request silently discards its insertion index (scour): fixed f898b2e7, docs only, as ruled.",
+       "sha": "f898b2e7"
+      },
+      {
+       "id": "D149",
+       "verdict": "fixed",
+       "line": "[D149] Hand-set preview shows a drop into a hidden container (scour): fixed 739b2c49. The preview now shares the drag's own visibility and lock checks, so it also refuses a hidden source.",
+       "sha": "739b2c49"
+      },
+      {
+       "id": "D151",
+       "verdict": "fixed",
+       "line": "[D151] Hand-set cell preview shows a drop into a locked grid (scour): fixed 739b2c49",
+       "sha": "739b2c49"
+      },
+      {
+       "id": "D148",
+       "verdict": "fixed",
+       "line": "[D148] Settled seam counts a pane the drop itself hides (scour): fixed 8db2fb63. It also covers a drop that hides a pane without changing the order.",
+       "sha": "8db2fb63"
+      }
+     ],
+     "commits": 7,
+     "branch": "scour320-dnd_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 222,
+       "total": 222
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.8583096000000006,
+     "minutes": 12.370016666666666
+    }
+   ]
+  }
+ ],
+ "commit": "947be0817cd2fa917bd8b996e50579e09bdc1fdf",
+ "on": "main",
+ "started": "2026-12-18T19:46:26.899Z"
+}
