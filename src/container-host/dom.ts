@@ -2,6 +2,7 @@ import { elementFrame, scrollOffset } from '../element-frame.js';
 import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
 import { composedParent, pointInElementBox } from '../view-dom.js';
+import { createAncestryWatch } from './ancestry.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, holdNotices, NO_SCROLL, payNotice } from './state.js';
 import type { NaturalOptions } from './types.js';
@@ -214,7 +215,7 @@ export function observeNatural(
     const ContentObserver = el.ownerDocument?.defaultView?.MutationObserver;
     const refresh = () => {
       if (!owns()) return;
-      watchAncestry();
+      ancestry.refresh();
       remeasure();
     };
     const content = ContentObserver ? new ContentObserver(refresh) : undefined;
@@ -230,40 +231,15 @@ export function observeNatural(
         });
       });
     }
-    let parents: Node[] = [];
-    const ancestryOf = () => {
-      const next = new Set<Node>();
-      for (let item: Element | null = el; item; item = composedParent(item)) {
-        if (item !== el) next.add(item);
-        if (item.parentNode) next.add(item.parentNode);
-      }
-      return [...next];
-    };
-    const watchAncestry = () => {
-      const next = ancestryOf();
-      if (parents.length === next.length && parents.every((parent, i) => parent === next[i]))
-        return;
-      content?.disconnect();
-      parents = next;
-      watchContent();
-    };
-    const watchContent = () => {
+    const ancestry = createAncestryWatch(el, content, refresh, () =>
       content?.observe(el, {
         childList: true,
         characterData: true,
         attributes: true,
         subtree: true,
-      });
-      for (const ancestor of parents) {
-        content?.observe(ancestor, {
-          childList: true,
-          attributes: true,
-          attributeFilter: ['class', 'style', 'slot'],
-        });
-      }
-    };
-    parents = ancestryOf();
-    watchContent();
+      }),
+    );
+    ancestry.refresh();
     const fonts = el.ownerDocument?.fonts;
     fonts?.addEventListener('loadingdone', remeasure);
     fonts?.addEventListener('loadingerror', remeasure);
@@ -271,10 +247,8 @@ export function observeNatural(
     el.addEventListener?.('input', remeasure, true);
     el.addEventListener?.('change', remeasure, true);
     owner.disconnectContent = () => {
-      if (content) {
-        maxContentObservers.delete(content);
-        content.disconnect();
-      }
+      if (content) maxContentObservers.delete(content);
+      ancestry.disconnect();
       fonts?.removeEventListener('loadingdone', remeasure);
       fonts?.removeEventListener('loadingerror', remeasure);
       el.removeEventListener?.('load', remeasure, true);

@@ -49,6 +49,8 @@ section below.
 - A `width: 'max-content'` measurement keeps following font and class changes
   above an element after it moves to another parent in the same update as another
   measurement.
+- A `width: 'max-content'` measurement follows slotted content to another shadow
+  slot when slots are renamed, added or moved.
 - A canceled stack drag leaves a container's own wrapping unchanged. The drag's
   strategy lookup reaches the store only when a drop commits.
 

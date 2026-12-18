@@ -89,4 +89,40 @@ describe('an element moved in the composed tree while it is bound', () => {
     await settle();
     expect(h.naturalSize(A)?.w).toBe(200);
   });
+
+  it.each([
+    [
+      'the slots swap names',
+      (narrow: HTMLSlotElement, wide: HTMLSlotElement) => {
+        narrow.name = 'other';
+        wide.name = 'pane';
+      },
+    ],
+    [
+      'an earlier slot takes the name',
+      (_narrow: HTMLSlotElement, wide: HTMLSlotElement) => {
+        wide.name = 'pane';
+      },
+    ],
+  ])('remeasures slotted content when %s', async (_, change) => {
+    fontByAncestor();
+    const outer = element();
+    const root = outer.attachShadow({ mode: 'open' });
+    const slotIn = (className: string, name: string) => {
+      const slot = document.createElement('slot');
+      slot.name = name;
+      element(className, root).append(slot);
+      return slot;
+    };
+    const wide = slotIn('wide', 'other');
+    const narrow = slotIn('', 'pane');
+    const el = element('', outer);
+    el.slot = 'pane';
+    measure(A, el);
+    expect(h.naturalSize(A)?.w).toBe(100);
+    await settle();
+    change(narrow, wide);
+    await settle();
+    expect(h.naturalSize(A)?.w).toBe(200);
+  });
 });
