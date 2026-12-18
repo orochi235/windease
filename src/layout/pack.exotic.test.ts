@@ -548,6 +548,19 @@ describe('real layouts, packer by packer', () => {
     expect(performance.now() - start).toBeLessThan(2000);
   });
 
+  it('skyline stacks every staircase item on the last, so each adds an outline segment', () => {
+    const { scenario, result } = run(preset('staircase-widths'), 'skyline');
+    let bottom = 0;
+    let right = scenario.container.w + 1;
+    for (const { id } of scenario.items) {
+      const r = result.placements.get(id)!;
+      expect([r.x, r.y], id).toEqual([0, bottom]);
+      expect(r.x + r.w, id).toBeLessThan(right);
+      bottom = r.y + r.h;
+      right = r.x + r.w;
+    }
+  });
+
   it('skyline walks the staircase outline inside a 250ms budget', () => {
     const scenario = packScenario(preset('staircase-widths'), 'skyline');
     const start = performance.now();

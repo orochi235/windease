@@ -493,6 +493,8 @@ section below.
   stay and be reported as unknown.
 - `packItemCount` no longer counts an inherited property as children when a pack
   preset's root id is the name of one, such as `constructor`.
+- The `staircase-widths` pack preset steps from 600px down in a 600px atlas, so every
+  item adds a segment to the skyline outline. Growth used to stop at the sixth item.
 
 ## 3.0.0
 
