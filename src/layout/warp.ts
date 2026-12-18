@@ -29,7 +29,7 @@ import type { LayoutPoint } from '../space.js';
 import { trace } from '../trace.js';
 import { mapChannelRects, readChannelRect } from './channel-rects.js';
 import { type ConfigSpec, inheritSharedFlatFields } from './config-check.js';
-import { DESKTOP_RESIZE_PREFIX } from './desktop/config.js';
+import { DESKTOP_DRAG_PREFIX, DESKTOP_RESIZE_PREFIX } from './desktop/config.js';
 import {
   FLOAT_FILL_TARGET,
   FLOATING_DRAG_PREFIX,
@@ -1231,6 +1231,24 @@ function invertFloatPoint(
   return at;
 }
 
+/** Where the pointer would be had a desktop handle kept up with it, which is
+ *  what a drag past a bound is measured from. */
+function desktopGrip(
+  { payload: { grabOffset, grabRatio } }: LayoutEvent,
+  affordance: Affordance | undefined,
+  mapped: WarpFrames | undefined,
+): LayoutPoint | undefined {
+  if (!grabOffset || !affordance || !mapped) return undefined;
+  const moves = unscopedAffordanceId(affordance.id).startsWith(DESKTOP_DRAG_PREFIX);
+  if (!moves && desktopResizeEdge(affordance) === undefined) return undefined;
+  const { x, y, w, h } = affordance.rect;
+  const pane = moves ? mapped.panes?.at(-1) : undefined;
+  return {
+    x: pane && grabRatio ? pane.x + grabRatio.x * pane.w : x + w / 2 + grabOffset.x,
+    y: y + h / 2 + grabOffset.y,
+  };
+}
+
 /**
  * A `LayoutEvent` with its screen-space coordinates carried back into table
  * space. `point` is inverted directly; a delta is inverted as the difference
@@ -1263,10 +1281,12 @@ function invertEvent(
   };
   if (!point) return forwarded;
   const frames = mapped?.frames;
+  const grip = desktopGrip(event, affordance, mapped);
   const previous =
-    dx !== undefined || dy !== undefined
+    grip ??
+    (dx !== undefined || dy !== undefined
       ? { x: point.x - (dx ?? 0), y: point.y - (dy ?? 0) }
-      : undefined;
+      : undefined);
   const panes = mapped?.panes;
   const to = invertPoint(
     passes,
@@ -1303,9 +1323,20 @@ function invertEvent(
     const from = invertPoint(passes, previous, { ...at, pointer: oldPointer }, frames, affordance);
     if (dx !== undefined || Math.abs(to.x - from.x) > 1e-9) payload.dx = to.x - from.x;
     if (dy !== undefined || Math.abs(to.y - from.y) > 1e-9) payload.dy = to.y - from.y;
+    if (grip && mapped) {
+      // `to` follows the pane, so the grip is measured the same way.
+      const at = mapped.original.rect;
+      payload.grabOffset = { x: from.x - at.x - at.w / 2, y: from.y - at.y - at.h / 2 };
+    }
   }
   if (rawPoint) payload.rawPoint = invertPoint(passes, rawPoint, at);
   return { ...forwarded, payload };
+}
+
+/** Where a strip seam sits, wherever its slice of a band shared with others is drawn. */
+function seamCenter({ rect, seamSlice }: Affordance, axis: 'x' | 'y'): number {
+  const at = seamSlice ? seamSlice.count / 2 - seamSlice.index : 0.5;
+  return rect[axis] + rect[axis === 'x' ? 'w' : 'h'] * at;
 }
 
 const WARPED_AFFORDANCE = Symbol('warpedAffordance');
@@ -1626,9 +1657,11 @@ export function warp<TState, TMeta = unknown>(
     )
       return flat;
     const axis = drawn.kind === 'resize-x' ? 'x' : 'y';
-    const extent = axis === 'x' ? 'w' : 'h';
     const deltaKey = axis === 'x' ? 'dx' : 'dy';
-    const change = flat.payload[deltaKey];
+    const { point: flatPoint, grabOffset: flatGrab } = flat.payload;
+    if (!flatPoint) return flat;
+    // The seam may lag the pointer, so measure from the seam and not the last move.
+    const change = flatPoint[axis] - (flatGrab?.[axis] ?? 0) - seamCenter(frames.original, axis);
     if (!change) return flat;
     const child = input.items.find(({ id }) => id === drawn.childId);
     const changingDepth =
@@ -1643,9 +1676,8 @@ export function warp<TState, TMeta = unknown>(
     );
     if (!changingDepth && !crossSwell) return flat;
 
-    const center = (rect: Rect) => rect[axis] + rect[extent] / 2;
     const target = screenPoint[axis] - (screen.payload.grabOffset?.[axis] ?? 0);
-    const start = center(drawn.rect);
+    const start = seamCenter(drawn, axis);
     if ((target - start) * change <= 0) return flat;
 
     const trialAt = (delta: number): LayoutEvent => {
@@ -1661,7 +1693,7 @@ export function warp<TState, TMeta = unknown>(
     };
     const projectAt = (delta: number) => {
       const seam = projectStrip(input, frames.original, drawn.id, trialAt(delta));
-      return seam ? center(seam.rect) : start;
+      return seam ? seamCenter(seam, axis) : start;
     };
 
     // A resize can change the pane's depth and thus the scale of its seam.

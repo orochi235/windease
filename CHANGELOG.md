@@ -8,6 +8,13 @@ section below.
 
 ## Unreleased
 
+- A strip seam or desktop window drag is measured from where it was pressed. Past
+  a bound it waits for the pointer to come back, where it used to turn around at
+  once, and a host that refuses or rounds `onPlacementChange` is handed the whole
+  drag rather than the last move. A drag event you dispatch yourself with
+  `payload.point` now puts an unstepped strip seam there, less
+  `payload.grabOffset`. See the README's
+  [Dispatching a seam drag yourself](README.md#dispatching-a-seam-drag-yourself).
 - A hint that `<Panel hints>` or `<Zone hints>` stops declaring is cleared
   from the node. `reconcileHints` takes the last render's hints as an optional
   fourth argument, and clears each key they named that the new ones drop.

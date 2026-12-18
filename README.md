@@ -2231,9 +2231,22 @@ stepped, so set them to multiples of the step if pane edges should sit on a
 cell grid. A step that is not a positive number is ignored and traced under
 `layout`.
 
-Without React, a stepped seam needs the pointer: a drag event's
-`payload.point` gives the seam's target, since a few pixels of `dx` round to
-nothing. An event with only `dx` still moves by `dx`, rounded to a step.
+Without React, a stepped seam needs the pointer: see
+[Dispatching a seam drag yourself](#dispatching-a-seam-drag-yourself). A few
+pixels of `dx` round to nothing.
+
+### Dispatching a seam drag yourself
+
+A strip seam follows the pointer, not the sum of its moves. Push it past a bound
+and it waits there until the pointer comes back; refuse its writes from
+`onPlacementChange` and each proposal still covers the whole drag. The built-in
+handle does this for you. A host that sends its own drag events gives the seam's
+target as `payload.point` less `payload.grabOffset`, the pointer's distance from
+the seam's center when it was pressed. Leave `grabOffset` out and the seam centers
+on `point`. An event with only `dx` / `dy` moves the seam by that much.
+
+`desktopStrategy` windows drag and resize the same way, but need both `point`
+and `grabOffset`: with either missing, a window moves by `dx` / `dy`.
 
 ### Zooming one pane
 

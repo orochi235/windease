@@ -411,8 +411,6 @@ export function AffordanceHandle({
         y: affordance.rect.y - padYRef.current + within.y,
       };
       const bounds = affordance.bounds;
-      const grabAlong =
-        bounds?.orientation === 'vertical' ? grabOffset.current.y : grabOffset.current.x;
       const along = bounds?.orientation === 'vertical' ? dy : dx;
       try {
         const wrote = dispatch(
@@ -424,9 +422,7 @@ export function AffordanceHandle({
               dy,
               point,
               ...(grab.origin ? { press: grab.origin } : {}),
-              ...(bounds?.step !== undefined || (bounds && grabAlong !== 0)
-                ? { grabOffset: grabOffset.current }
-                : {}),
+              grabOffset: grabOffset.current,
               ...(grabRatio.current ? { grabRatio: grabRatio.current } : {}),
             },
           },

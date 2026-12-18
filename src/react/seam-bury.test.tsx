@@ -75,7 +75,18 @@ function mount(store: Store, viewport = { w: 600, h: 200 }) {
   );
   const seam = container.querySelector('[data-affordance-hit="resize-x-a"]');
   if (!seam) throw new Error('seam resize-x-a not rendered');
+  placeSeam(seam as HTMLElement);
   return { container, seam: seam as HTMLElement };
+}
+
+/** Gives the seam the box its style asks for, which jsdom does not lay out. */
+function placeSeam(seam: HTMLElement): void {
+  seam.getBoundingClientRect = () => {
+    const [x, y, w, h] = (['left', 'top', 'width', 'height'] as const).map((key) =>
+      Number.parseFloat(seam.style[key]),
+    );
+    return new DOMRect(x, y, w, h);
+  };
 }
 
 /** One pointermove of `delta`, the way a fast drag actually arrives. Returns
@@ -222,15 +233,19 @@ describe('seam bury — arming', () => {
     expect(widthOf(locked, 'a')).toBe(320);
   });
 
-  // Backing off returns the pane above its floor; pushing again must re-earn
-  // the overshoot against the clamp, not resume where the first push stopped.
+  // Once the pointer is back inside the bound the pane leaves its floor, and
+  // pushing again must re-earn the overshoot against the clamp.
   it('does not re-arm on a pane the seam has let back off its floor', () => {
     const { container, seam } = mount(store);
     down(seam);
     let x = move(seam, 30, move(seam, TO_CLAMP));
     expect(armedPane(container)).toBe('b');
 
-    x = move(seam, -25, x);
+    x = move(seam, -20, x);
+    expect(armedPane(container)).toBeNull();
+    expect(widthOf(store, 'b')).toBe(80);
+
+    x = move(seam, -35, x);
     expect(armedPane(container)).toBeNull();
     expect(widthOf(store, 'a')).toBe(295);
     expect(widthOf(store, 'b')).toBe(105);
