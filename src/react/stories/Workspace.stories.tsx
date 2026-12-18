@@ -130,7 +130,7 @@ function ResizeLock({ store, id, label }: { store: Store; id: NodeId; label: str
       aria-pressed={locked}
       onClick={() => store.setLock(id, { ...store.getLock(id), resize: !locked })}
     >
-      {locked ? `Unlock ${label} size` : `Lock ${label} size`}
+      Lock {label} size
     </button>
   );
 }
@@ -145,7 +145,7 @@ function ZoomToggle({ store, id, label }: { store: Store; id: NodeId; label: str
       aria-pressed={zoomed}
       onClick={() => store.setHints(id, { zoom: zoomed ? undefined : true })}
     >
-      {zoomed ? `Unzoom ${label}` : `Zoom ${label}`}
+      Zoom {label}
     </button>
   );
 }

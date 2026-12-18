@@ -60,6 +60,9 @@ test.describe('workspace: roots the host lays out', () => {
     await openStory(page, STORY);
     await expect(seam(page, 'side', 'main')).toHaveCount(1);
     await page.getByTestId('ws-lock-ws-side').click();
+    await expect(
+      page.getByRole('button', { name: 'Lock sidebar size', pressed: true, exact: true }),
+    ).toBeVisible();
     await expect(seam(page, 'side', 'main')).toHaveCount(0);
     // The dock's seam names neither locked root.
     await expect(seam(page, 'main', 'dock')).toHaveCount(1);
@@ -179,6 +182,9 @@ test.describe('workspace: roots the host lays out', () => {
     await expect.poll(widthOf(page, 'side')).toBe(260);
 
     await page.getByTestId('ws-zoom').click();
+    await expect(
+      page.getByRole('button', { name: 'Zoom main', pressed: true, exact: true }),
+    ).toBeVisible();
     await expect(root(page, 'main')).toHaveAttribute('data-workspace-state', 'zoomed');
     await expect
       .poll(async () => {
