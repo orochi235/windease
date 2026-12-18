@@ -37,6 +37,31 @@ section below.
   sets a size, so the wrapper around it can scroll to them.
 - Imperative chrome with `hints.sizing` adds no block box in a flow Zone.
 - `<Zone placement>` on a root throws whenever it is declared, not only on mount.
+- Tearing a tab into a tilted floating layout places it by the height it draws at,
+  so it lands on the requested point.
+- Under `snap: 'fill'`, a floating pane in a tilted or swelled layout keeps its grab
+  point under the pointer, whether it was free or leaving a fill.
+- In a tilted grid, the space drawn between two rows belongs to the row above, as a
+  flat grid's gap does.
+- A warped strategy with a `cellAt` hook gets `preview.cursor` at the same point
+  `cellAt` gets.
+- A warp followed by a tilt measures scrollable overflow with the pointer its inner
+  passes ran with, and keeps an `overflow` that a custom pass reports itself.
+- The north corners of a desktop window under `swell` stay under the pointer while
+  resizing, as the south corners do.
+- `swell` transforms registered channel rectangles even when a layout places no
+  children, and a pane that a custom pass withholds has no flat rect for a
+  placement proposal to match.
+- A grid row divider under a magnifying `swell` splits into one handle per
+  column, as it does under a lift, so each handle sits on its cell's drawn edge.
+  Its id is `track-y-0:col-0` rather than `track-y-0` while the swell is active.
+- Dragging a resize handle across the swell axis keeps it under the pointer, where
+  a grid span used to snap to the next row or column early.
+- Dragging a tilted desktop window taller than the desktop moves it steadily with
+  the pointer, where a small title drag could send it far away.
+- Under a warp, a frozen grid cell that spans rows or columns clears the widest
+  frozen neighbor in any of them, and a frozen track with no frozen cell before
+  it in its own row or column closes up by the drawn size of the track before.
 - A hint that `<Panel hints>` or `<Zone hints>` stops declaring is cleared
   from the node. `reconcileHints` takes the last render's hints as an optional
   fourth argument, and clears each key they named that the new ones drop.

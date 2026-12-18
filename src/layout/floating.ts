@@ -1,5 +1,6 @@
 import type {
   Affordance,
+  FloatHook,
   LayoutEvent,
   LayoutItem,
   LayoutResult,
@@ -150,6 +151,14 @@ export function sizeOf(item: LayoutItem): Size {
       h: usable(h) ? h : (preferred?.h ?? 0),
     }
   );
+}
+
+/** The size a float hook's strategy draws a child at, for a deformation that places by it.
+ *  A hook without one draws at `itemSize`. */
+export const FLOAT_DRAWN_SIZE = Symbol('floatDrawnSize');
+
+export interface SizedFloatHook<TState> extends FloatHook<TState> {
+  [FLOAT_DRAWN_SIZE]?: (item: LayoutItem) => Size | null;
 }
 
 function usableSize(size: Size): boolean {
@@ -552,6 +561,22 @@ export function floatingStrategy<TInner>(
     return out;
   };
 
+  const float: SizedFloatHook<FloatingState<TInner | undefined>> = {
+    keys: ['floating'],
+    floats,
+    // Tiles reflow on reorder and floating positions already live in state.
+    hasImplicitPosition: () => false,
+    place: ({ id, at, state: savedState, items, options }) => {
+      const state = savedState ?? initialState(items ?? [], options);
+      return {
+        placement: { floating: true },
+        state: { ...state, at: { ...state.at, [id]: { x: at.x, y: at.y, anchor: null } } },
+      };
+    },
+    release: ({ id, state }) => forgetPosition(id, state),
+    [FLOAT_DRAWN_SIZE]: sizeOf,
+  };
+
   const strategy: LayoutStrategy<FloatingState<TInner | undefined>, string> = {
     name: inner ? `floating(${inner.name})` : 'floating',
 
@@ -705,20 +730,7 @@ export function floatingStrategy<TInner>(
       return { ...state, at: { ...state.at, [id]: placed } };
     },
 
-    float: {
-      keys: ['floating'],
-      floats,
-      // Tiles reflow on reorder and floating positions already live in state.
-      hasImplicitPosition: () => false,
-      place: ({ id, at, state: savedState, items, options }) => {
-        const state = savedState ?? initialState(items ?? [], options);
-        return {
-          placement: { floating: true },
-          state: { ...state, at: { ...state.at, [id]: { x: at.x, y: at.y, anchor: null } } },
-        };
-      },
-      release: ({ id, state }) => forgetPosition(id, state),
-    },
+    float,
   };
   return withInnerStrategy(strategy, inner, 'flat', tiledItems);
 }
