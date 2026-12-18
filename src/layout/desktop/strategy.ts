@@ -28,7 +28,7 @@ import {
 } from './config.js';
 import { dispatchDesktop } from './dispatch.js';
 import { composeDesktop, desktopGeometry } from './layout.js';
-import { flipAffordance, flipEvent, flipPoint, mirrorOf, OPPOSITE } from './mirror.js';
+import { mirrorAxes, mirrorFrame, OPPOSITE } from './mirror.js';
 import { isIcon, layers } from './place.js';
 import { EDGES } from './resize.js';
 
@@ -57,12 +57,10 @@ export function desktopStrategy<TInner>(
     writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
     owns: isOwnAffordance,
     scopedAffordances: true,
-    point: (p, { options, container }) => flipPoint(p, mirrorOf(options), container),
-    event: (e, { options, container }) => flipEvent(e, mirrorOf(options), container),
-    affordance: (a, { options, container }) => flipAffordance(a, mirrorOf(options), container),
+    frame: mirrorFrame,
     direction: (d, o) => {
-      const mirror = mirrorOf(o);
-      const across = d === 'left' || d === 'right' ? mirror?.x : mirror?.y;
+      const mirror = mirrorAxes(o);
+      const across = d === 'left' || d === 'right' ? mirror.x : mirror.y;
       return across ? OPPOSITE[d] : d;
     },
     state: { inner: (s) => s.inner as TInner, wrap: (s, next) => ({ ...s, inner: next }) },

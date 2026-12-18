@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { readRaiseConfig } from '../container-config.js';
 import type { Affordance, NodeId, Rect } from '../index.js';
-import { desktopResizeEdge } from '../layout/desktop/mirror.js';
+import { desktopResizeEdge } from '../layout/desktop/resize-edge.js';
 import { unscopedAffordanceId } from '../layout/forward.js';
 import type { Store } from '../store/index.js';
 

@@ -17,6 +17,8 @@ section below.
   pane is split, stacked onto, or unsplit.
 - A stack keeps showing its default tab when that tab is split beside a pinned
   one.
+- A pager with its bar on top moves every part of a grid's column seams, so a
+  tilted page draws them in the right rows.
 - **Breaking:** `layout.visible`, the part of a container in view in layout
   pixels, replaces `layout.scroll`. `stuckRect`, `frozenPaneRects`, and
   `frozenBands` take it in place of a scroll and a viewport, and

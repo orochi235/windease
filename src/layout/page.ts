@@ -8,15 +8,14 @@ import type {
   LayoutStrategy,
   Rect,
   Size,
-  StickyInset,
   StrategyCommand,
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { readCount } from './capacity.js';
-import { mapChannelRects } from './channel-rects.js';
 import { isPlainObject, optionBagSpec } from './config-check.js';
 import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from './forward.js';
+import { carryPoint, carryResult, type FrameSpec, inward, outward } from './frame-fields.js';
 import {
   innerConfig,
   innerConfigPatch,
@@ -108,6 +107,12 @@ export const innerOptions = (options: unknown, strategy?: object & WrappedOption
 function barSize(cfg: PageConfig): number {
   const bar = cfg.bar;
   return typeof bar === 'number' && Number.isFinite(bar) && bar > 0 ? bar : 0;
+}
+
+/** The pager's frame around its inner strategy: the bar is a margin above or below. */
+function pageFrame(cfg: PageConfig, container: Size): FrameSpec {
+  const { size, dy } = areaOf(container, cfg);
+  return { inner: size, top: dy, bottom: container.h - size.h - dy };
 }
 
 /** The area `inner` lays out in, and how far down it starts. @internal */
@@ -336,12 +341,6 @@ function paginate<TInner>(
   return { pages, shown, result };
 }
 
-const shift = (r: Rect, dy: number): Rect => (dy === 0 ? r : { ...r, y: r.y + dy });
-function shiftInset(inset: StickyInset, leading: number, trailing: number): StickyInset {
-  const dy = inset.trailingY ? trailing : leading;
-  return dy === 0 || inset.y === undefined ? inset : { ...inset, y: inset.y + dy };
-}
-
 function switchers(
   count: number,
   shown: number,
@@ -519,15 +518,7 @@ export function pageStrategy<TInner>(
       options: (options) => innerOptions(options, inner),
       writeOptions: (patch, options) => innerConfigPatch(patch, options, false),
       container: (c, o) => areaOf(c, o).size,
-      point: (p, { container, options }) => ({ x: p.x, y: p.y - areaOf(container, options).dy }),
-      viewport: (viewport, { container, options }) => {
-        const { size } = areaOf(container, options);
-        return { ...viewport, h: Math.max(0, viewport.h - (container.h - size.h)) };
-      },
-      affordance: (a, { container, options }) => ({
-        ...a,
-        rect: shift(a.rect, -areaOf(container, options).dy),
-      }),
+      frame: pageFrame,
       owns: isOwn,
       scopedAffordances: true,
       state: { inner: (s) => s.inner, wrap: (s, next) => ({ ...s, inner: next }) },
@@ -543,19 +534,25 @@ export function pageStrategy<TInner>(
   const compose = (input: LayoutInput<PageState<TInner>>): LayoutResult<string> => {
     const { items, container, state, options, preview, pointer, hidden } = input;
     const cfg = options as PageConfig;
-    const { size, dy } = areaOf(container, cfg);
-    const trailing = container.h - size.h - dy;
+    const { size } = areaOf(container, cfg);
+    const frame = pageFrame(cfg, container);
+    const into = inward(frame);
     const safe = state ?? { page: 0, inner: initialInner(items, options) };
-    const localPoint = (point: { x: number; y: number }) => ({ x: point.x, y: point.y - dy });
-    const localPreview = preview ? { ...preview, cursor: localPoint(preview.cursor) } : undefined;
-    const { pages, shown, result } = paginate(
+    const localPreview = preview
+      ? { ...preview, cursor: carryPoint(preview.cursor, into) }
+      : undefined;
+    const {
+      pages,
+      shown,
+      result: local,
+    } = paginate(
       inner,
       items,
       size,
       safe,
       options,
       localPreview,
-      pointer && localPoint(pointer),
+      pointer && carryPoint(pointer, into),
       hidden,
     );
 
@@ -567,9 +564,9 @@ export function pageStrategy<TInner>(
       preview?.reorder === false &&
       cfg.mode !== 'flowed' &&
       !preview.split &&
-      (result.isPreview === false ||
-        (!result.placements.has(preview.insertId) &&
-          (result.isPreview !== true || result.unplaced?.includes(preview.insertId))))
+      (local.isPreview === false ||
+        (!local.placements.has(preview.insertId) &&
+          (local.isPreview !== true || local.unplaced?.includes(preview.insertId))))
     ) {
       const { preview: _rejected, ...current } = input;
       return {
@@ -578,29 +575,19 @@ export function pageStrategy<TInner>(
       };
     }
 
-    const placements = new Map<string, Rect>();
-    for (const [id, rect] of result.placements) placements.set(id, shift(rect, dy));
-    const affordances: Affordance[] = result.affordances.map((a) => {
-      const sticky = a.sticky && shiftInset(a.sticky, dy, trailing);
-      return scopedAffordance(
-        dy === 0 && sticky === a.sticky
-          ? a
-          : { ...a, rect: shift(a.rect, dy), ...(sticky ? { sticky } : {}) },
-        isOwn,
-      );
-    });
+    const result = carryResult(local, outward(frame));
+    const { placements } = result;
+    const affordances = result.affordances.map((a) => scopedAffordance(a, isOwn));
     affordances.push(
       ...switchers(pages.length, shown, container, cfg, placements.values(), affordances),
     );
 
     const unplaced = new Set(result.unplaced ?? []);
-    const innerChannels =
-      dy === 0 ? result.channels : mapChannelRects(result, (rect) => shift(rect, dy));
     const channels = new Map<string, Record<string, number>>();
     pages.forEach((page, k) => {
       for (const item of page) {
         if (k !== shown) unplaced.add(item.id);
-        channels.set(item.id, { ...(k === shown ? innerChannels?.get(item.id) : {}), page: k });
+        channels.set(item.id, { ...(k === shown ? result.channels?.get(item.id) : {}), page: k });
       }
     });
     for (const id of placements.keys()) unplaced.delete(id);
@@ -610,20 +597,7 @@ export function pageStrategy<TInner>(
       `page: ${cfg.mode ?? 'assigned'} page ${shown + 1}/${pages.length}, ` +
         `${placements.size} placed, ${unplaced.size} withheld`,
     );
-    const out: LayoutResult<string> = { ...result, placements, affordances, channels };
-    if ((dy !== 0 || trailing !== 0) && result.sticky) {
-      out.sticky = new Map(
-        Array.from(result.sticky, ([id, inset]) => [id, shiftInset(inset, dy, trailing)]),
-      );
-    }
-    if (result.overflow && (dy !== 0 || trailing !== 0)) {
-      const { top, ...overflow } = result.overflow;
-      const remainingTop = Math.max(0, (top ?? 0) - dy);
-      overflow.h = Math.max(0, overflow.h - trailing);
-      if (remainingTop > 0) out.overflow = { ...overflow, top: remainingTop };
-      else if (overflow.w || overflow.h || overflow.left) out.overflow = overflow;
-      else delete out.overflow;
-    }
+    const out: LayoutResult<string> = { ...result, affordances, channels };
     delete out.unplaced;
     if (unplaced.size > 0) out.unplaced = [...unplaced];
     return out;

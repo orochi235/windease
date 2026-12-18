@@ -12,6 +12,7 @@ import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { LayoutPoint } from '../space.js';
 import type { Store } from '../store/index.js';
+import { carryAffordance, carryEvent, carryPoint, type FrameSpec, inward } from './frame-fields.js';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
 
@@ -67,6 +68,9 @@ export interface InnerView<TState, TInner> {
   writeOptions?(patch: unknown, options: Record<string, unknown>): unknown;
   /** The area the inner strategy lays out in. */
   container?(container: Size, options: Record<string, unknown>): Size;
+  /** The wrapper's frame around the inner strategy's, for a wrapper that flips or insets it.
+   *  Points, events, and affordances are carried through it, so it stands in for the four below. */
+  frame?(options: Record<string, unknown>, container: Size): FrameSpec;
   /** A point in the wrapper's frame, in the inner strategy's. */
   point?(point: LayoutPoint, ctx: ViewContext<TState> & { container: Size }): LayoutPoint;
   viewport?(
@@ -186,9 +190,15 @@ export function forwardInner<TState, TInner>(
   const items = (ctx: ViewContext<TState>) => view.items?.(ctx) ?? ctx.items;
   const options = (o: Record<string, unknown>) => view.options?.(o) ?? o;
   const container = (c: Size, o: Record<string, unknown>) => view.container?.(c, o) ?? c;
-  const point = (p: LayoutPoint, ctx: ViewContext<TState> & { container: Size }) =>
-    view.point?.(p, ctx) ?? p;
+  const frame = (ctx: ViewContext<TState> & { container: Size }) =>
+    view.frame && inward(view.frame(ctx.options, ctx.container));
+  const point = (p: LayoutPoint, ctx: ViewContext<TState> & { container: Size }) => {
+    const into = frame(ctx);
+    return into ? carryPoint(p, into) : (view.point?.(p, ctx) ?? p);
+  };
   const event = (e: LayoutEvent, ctx: ViewContext<TState> & { container: Size }) => {
+    const into = frame(ctx);
+    if (into) return carryEvent(e, into);
     if (view.event) return view.event(e, ctx);
     const { point: at, rawPoint } = e.payload;
     const pointer = e.layoutPointer;
@@ -228,6 +238,8 @@ export function forwardInner<TState, TInner>(
   ) => {
     const id = originalId(original.id);
     const affordance = id === original.id ? original : { ...original, id };
+    const into = frame(ctx);
+    if (into) return carryAffordance(affordance, into);
     return view.affordance ? view.affordance(affordance, ctx) : affordance;
   };
   const has = (hook: ForwardedHook) => inner[hook] !== undefined && !withhold.includes(hook);

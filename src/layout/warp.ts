@@ -43,6 +43,7 @@ import {
   mapLayoutViewport,
   unscopedAffordanceId,
 } from './forward.js';
+import { AFFORDANCE_FIELDS, carryFields, type Handlers, RESULT_FIELDS } from './frame-fields.js';
 import type { GridConfig } from './grid/config.js';
 import { gridGeometry } from './grid/geometry.js';
 import {
@@ -190,6 +191,50 @@ function invertInFrame(point: LayoutPoint, original: Rect, shown: Rect): LayoutP
   return pointInFrame(point, shown, original);
 }
 
+interface WarpedSeam {
+  rect: PlacedRect;
+  inset: StickyInset | undefined;
+  bands: GridSeamBand[] | undefined;
+  reach: Affordance['buryTravel'];
+}
+
+/** A pass bends a frame without reversing an axis, so what only a reversal changes stays. */
+const kept = <T>(value: T): T => value;
+
+const warpedSeam = {
+  rect: (rect: Rect, _a, to) => ({ ...to.rect, z: to.inset ? rect.z : to.rect.z }),
+  inset: (_inset, _a, to) => to.inset,
+  bands: (_bands, _a, to) => to.bands,
+  reach: (_reach, _a, to) => to.reach,
+  slice: kept,
+  edge: kept,
+  cursor: kept,
+  bounds: kept,
+  ends: kept,
+  direction: kept,
+} satisfies Handlers<typeof AFFORDANCE_FIELDS, GridSeam, WarpedSeam>;
+
+const warpSeam = (seam: GridSeam, to: WarpedSeam): GridSeam =>
+  carryFields(seam, AFFORDANCE_FIELDS, warpedSeam, to);
+
+const warpedResult = {
+  rects: (_rects, _r, to) => to.placements,
+  affordances: (_affordances, _r, to) => to.affordances,
+  insets: (_insets, _r, to) => to.insets,
+  channels: (_channels, _r, to) => to.channels,
+  // Reach past the container is measured once, after the last pass.
+  overflow: kept,
+} satisfies Handlers<
+  typeof RESULT_FIELDS,
+  LayoutResult<string>,
+  {
+    placements: LayoutResult<string>['placements'];
+    affordances: Affordance[];
+    insets: LayoutResult<string>['sticky'];
+    channels: LayoutResult<string>['channels'];
+  }
+>;
+
 /**
  * `result` with every placement and affordance rect run through `map`, and
  * `channels` merged with whatever `map` emitted for that id. Affordance rects
@@ -222,8 +267,7 @@ function mapResult(
     const pane = child === undefined ? undefined : placements.get(child);
     const project: RectMapping = (rect, id) =>
       oldPane && pane ? { rect: paneMap(rect, oldPane, pane) } : map(rect, id);
-    const buryTravel = mapBuryTravel(affordance, project);
-    const mapped = { ...affordance, ...(buryTravel ? { buryTravel } : {}) };
+    const reach = mapBuryTravel(affordance, project) ?? affordance.buryTravel;
     const neighbors = affordance[GRID_SEAM_NEIGHBORS];
     const insetFor = (
       from: Rect,
@@ -272,11 +316,7 @@ function mapResult(
     const split = (affordance as Partial<TrackBand>)[FLAT_TRACK_SEAM] !== undefined;
     if (split) {
       const { sticky: inset, ...rect } = bandAt(at);
-      return {
-        ...mapped,
-        rect: { ...rect, z: inset ? at.z : rect.z },
-        ...(inset ? { sticky: inset } : {}),
-      };
+      return warpSeam(affordance, { rect, inset, bands, reach });
     }
     let rect = project(at, id).rect;
     if (bands?.length) {
@@ -292,15 +332,8 @@ function mapResult(
           : { ...rect, x: span.start, w: span.size };
     }
     const inset = insetFor(at, rect, affordance.sticky, child);
-    return {
-      ...mapped,
-      rect: { ...rect, z: inset ? at.z : rect.z },
-      ...(bands ? { [GRID_SEAM_BANDS]: bands } : {}),
-      ...(inset ? { sticky: inset } : {}),
-    };
+    return warpSeam(affordance, { rect, inset, bands, reach });
   });
-  const next: LayoutResult<string> = { ...result, placements, affordances };
-  if (sticky) next.sticky = sticky.insets;
   const rectKey = ({ x, y, w, h }: Pick<Rect, 'x' | 'y' | 'w' | 'h'>) => `${x},${y},${w},${h}`;
   const channelOwners = new Map<string, string>();
   if (attachChannelsToPanes && result.channelRects) {
@@ -329,9 +362,12 @@ function mapResult(
       z: shown.z,
     };
   });
-  if (emitted.size > 0) next.channels = mergeChannels(channels, emitted);
-  else if (channels) next.channels = channels;
-  return next;
+  return carryFields(result, RESULT_FIELDS, warpedResult, {
+    placements,
+    affordances,
+    insets: sticky?.insets,
+    channels: emitted.size > 0 ? mergeChannels(channels, emitted) : channels,
+  });
 }
 
 /** The pane bordering this band, preferring a frozen cell when the seam sticks. */

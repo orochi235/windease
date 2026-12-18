@@ -11,8 +11,9 @@ import { FakeClock } from '../test-utils/fake-clock.js';
 import { mapChannelRects } from './channel-rects.js';
 import type { DesktopConfig } from './desktop/config.js';
 import { desktopStrategy } from './desktop/index.js';
-import { flipAffordance, flipEvent, mirrorOf } from './desktop/mirror.js';
+import { mirrorFrame } from './desktop/mirror.js';
 import { layers } from './desktop/place.js';
+import { carryAffordance, carryEvent, outward } from './frame-fields.js';
 import { gridStrategy } from './grid/index.js';
 import { GRID_SEAM_BANDS, type GridSeam } from './grid/seams.js';
 import { pageStrategy } from './page.js';
@@ -569,7 +570,9 @@ describe('desktop resize', () => {
   ] as const)('reflects the diagonal cursor for %s', (iconFrom, cursor) => {
     const s = desktop({ resizable: ['se'] }, [{ id: 'a' }]);
     const corner = affordance(s, 'desktop:resize:se:a');
-    expect(flipAffordance(corner, mirrorOf({ iconFrom }), CONTAINER).cursor).toBe(cursor);
+    expect(carryAffordance(corner, outward(mirrorFrame({ iconFrom }, CONTAINER))).cursor).toBe(
+      cursor,
+    );
   });
 
   it('honors edgeSize', () => {
@@ -1116,10 +1119,12 @@ describe('projected desktop icons', () => {
       reveal: { id: 'hidden', direction: 1, threshold: 24 },
     };
     expect(
-      flipAffordance(aff, mirrorOf({ iconFrom: 'top-right' }), CONTAINER).reveal?.direction,
+      carryAffordance(aff, outward(mirrorFrame({ iconFrom: 'top-right' }, CONTAINER))).reveal
+        ?.direction,
     ).toBe(-1);
     expect(
-      flipAffordance(aff, mirrorOf({ iconFrom: 'bottom-left' }), CONTAINER).reveal?.direction,
+      carryAffordance(aff, outward(mirrorFrame({ iconFrom: 'bottom-left' }, CONTAINER))).reveal
+        ?.direction,
     ).toBe(1);
   });
 
@@ -1656,9 +1661,9 @@ describe('desktop resize and icon frame regressions', () => {
   });
 
   it('mirrors a seam grab as a vector and the hover pointer as a position', () => {
-    const mirror = mirrorOf({ iconFrom: 'bottom-right' });
+    const mirror = outward(mirrorFrame({ iconFrom: 'bottom-right' }, CONTAINER));
     expect(
-      flipEvent(
+      carryEvent(
         {
           affordanceId: 'resize-x-a',
           kind: 'drag',
@@ -1666,7 +1671,6 @@ describe('desktop resize and icon frame regressions', () => {
           payload: { dx: 2, dy: 3, point: { x: 196, y: 72 }, grabOffset: { x: 5, y: -2 } },
         },
         mirror,
-        CONTAINER,
       ),
     ).toMatchObject({
       layoutPointer: { x: 367, y: 244 },
@@ -1689,7 +1693,10 @@ describe('desktop resize and icon frame regressions', () => {
       },
       bury: { atMin: 'left', atMax: 'right', threshold: 8 },
     };
-    const mirrored = flipAffordance(seam, mirrorOf({ iconFrom: 'top-right' }), CONTAINER);
+    const mirrored = carryAffordance(
+      seam,
+      outward(mirrorFrame({ iconFrom: 'top-right' }, CONTAINER)),
+    );
     expect(mirrored.bury).toEqual({ atMin: 'right', atMax: 'left', threshold: 8 });
   });
 
@@ -1808,15 +1815,15 @@ describe('desktop icon and resize projections', () => {
         { x: 32, y: 55, z: 2, w: 5, h: 20 },
       ],
     };
-    const mirror = mirrorOf({ iconFrom: 'bottom-right' });
-    const shown: GridSeam = flipAffordance(seam, mirror, CONTAINER);
+    const mirror = outward(mirrorFrame({ iconFrom: 'bottom-right' }, CONTAINER));
+    const shown: GridSeam = carryAffordance(seam, mirror);
     expect(shown.seamSlice).toEqual({ index: 1, count: 2 });
     expect(shown.buryTravel).toEqual({ min: 30, max: 10 });
     expect(shown[GRID_SEAM_BANDS]).toEqual([
       { x: 365, y: 255, z: 2, w: 5, h: 35 },
       { x: 363, y: 225, z: 2, w: 5, h: 20 },
     ]);
-    expect(flipAffordance(shown, mirror, CONTAINER)).toEqual(seam);
+    expect(carryAffordance(shown, mirror)).toEqual(seam);
   });
 
   it('mirrors a scoped corner hit edge without changing the dispatch id', () => {
@@ -1825,10 +1832,10 @@ describe('desktop icon and resize projections', () => {
       kind: 'resize-xy',
       rect: { x: 0, y: 0, z: 1, w: 8, h: 8 },
     };
-    const mirror = mirrorOf({ iconFrom: 'top-right' });
-    const shown = flipAffordance(edge, mirror, CONTAINER);
+    const mirror = outward(mirrorFrame({ iconFrom: 'top-right' }, CONTAINER));
+    const shown = carryAffordance(edge, mirror);
     expect(shown).toMatchObject({ id: edge.id, hitEdge: 'ne' });
-    expect(flipAffordance(shown, mirror, CONTAINER)).toEqual(edge);
+    expect(carryAffordance(shown, mirror)).toEqual(edge);
   });
 
   it('carries an empty container collapse extent into the icon layer', () => {

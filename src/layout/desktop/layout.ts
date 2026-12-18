@@ -12,6 +12,7 @@ import {
   scopedAffordance,
   unscopedAffordanceId,
 } from '../forward.js';
+import { carryPoint, carryResult, inward, outward } from '../frame-fields.js';
 import { innerConfig } from '../inner-config.js';
 import { placementOf, withPlacement } from '../placement-of.js';
 import {
@@ -22,7 +23,7 @@ import {
   type DesktopState,
   isOwnAffordance,
 } from './config.js';
-import { flipPoint, flipResult, mirrorOf } from './mirror.js';
+import { mirrorFrame } from './mirror.js';
 import { isIcon, layers, placeWindows } from './place.js';
 import { type Edge, resizeAffordances, resizeEdges } from './resize.js';
 
@@ -53,7 +54,8 @@ export function desktopGeometry<TInner>(
   const cfg = options as DesktopConfig;
   const { icons, windows } = layers(items, options, hasInner);
 
-  const mirror = mirrorOf(cfg);
+  const frame = mirrorFrame(cfg, container);
+  const into = inward(frame);
   const localHidden =
     hidden && innerHidden(hidden, items, icons, (item) => isIcon(item.placement, cfg));
   const innerInput = {
@@ -62,18 +64,17 @@ export function desktopGeometry<TInner>(
     state: state.inner as TInner,
     options: innerConfig(options, true),
     ...(localHidden?.length ? { hidden: localHidden } : {}),
-    ...(pointer ? { pointer: flipPoint(pointer, mirror, container) } : {}),
+    ...(pointer ? { pointer: carryPoint(pointer, into) } : {}),
   };
   const insertIndex = preview ? icons.findIndex((icon) => icon.id === preview.insertId) : -1;
   const innerPreview =
     preview && insertIndex !== -1
-      ? { ...preview, insertIndex, cursor: flipPoint(preview.cursor, mirror, container) }
+      ? { ...preview, insertIndex, cursor: carryPoint(preview.cursor, into) }
       : undefined;
   const result: LayoutResult<string> = inner
-    ? flipResult(
+    ? carryResult(
         inner.layout(innerPreview ? { ...innerInput, preview: innerPreview } : innerInput),
-        mirror,
-        container,
+        outward(frame),
       )
     : { placements: new Map(), affordances: [] };
 
