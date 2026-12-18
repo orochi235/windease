@@ -1,4 +1,3 @@
-import { prng } from '../invariants.js';
 import type { Preset } from '../preset.js';
 import { type Box, packPreset, repeat } from './helpers.js';
 import { PINTEREST_CSS } from './presets/feeds.js';
@@ -214,12 +213,13 @@ export const PATHOLOGY_PRESETS: Preset[] = [
     source:
       'Skyline worst case from Jylänki, “A Thousand Ways to Pack the Bin” (2010): widths stepping down by 1px',
     stress:
-      'every item leaves a new outline segment: skyline’s segment list grows toward the width',
+      'every item leaves a new outline segment: skyline’s segment list grows by one per item, to 300',
     description:
-      'A texture atlas whose images arrive widest first, each one pixel narrower than the one before, with short heights that repeat in a cycle. It is a constructed worst case for rectangle packing rather than a real asset set.',
-    viewport: { w: 1000, h: 1000 },
+      'A texture atlas whose images arrive widest first, the first as wide as the atlas and each one pixel narrower than the one before, with short heights that repeat in a cycle. It is a constructed worst case for rectangle packing rather than a real asset set.',
+    viewport: { w: 600, h: 1000 },
     strategy: 'skyline',
-    boxes: Array.from({ length: 300 }, (_, i): Box => [300 - i, 1 + (i % 7)]),
+    // Every width stays over half the atlas, so no item fits beside the stack and bridges its steps.
+    boxes: Array.from({ length: 300 }, (_, i): Box => [600 - i, 1 + (i % 7)]),
   }),
   packPreset({
     id: 'narrower-than-a-pin',
@@ -234,21 +234,3 @@ export const PATHOLOGY_PRESETS: Preset[] = [
     boxes: repeat(12, [236, 300]),
   }),
 ];
-
-function tenThousand(): Preset {
-  const rand = prng(10_000);
-  return packPreset({
-    id: 'ten-thousand-thumbnails',
-    source: 'A 10,000-image library grid (Lightroom, Photos) with thumbnails 40–200px on each side',
-    stress: 'scale: every packer must finish 10k items well inside a frame budget’s worst case',
-    description:
-      'A photo library of 10,000 images, as in Adobe Lightroom or Apple Photos, shown as a grid of thumbnails of mixed sizes between 40 and 200 pixels on a side. Users scroll through the whole library as one continuous grid.',
-    viewport: { w: 1920, h: 1080 },
-    strategy: 'skyline',
-    config: { gap: 4 },
-    boxes: Array.from({ length: 10_000 }, (): Box => [rand(40, 200), rand(40, 200)]),
-  });
-}
-
-/** Too big to render node-by-node in a story; tests only. */
-export const HEAVY_PRESETS: Preset[] = [tenThousand()];

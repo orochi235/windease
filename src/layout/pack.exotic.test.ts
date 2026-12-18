@@ -36,9 +36,12 @@ it('counts mechanically declared root items and rejects non-packing strategy nam
 });
 
 it('keeps justified pallet rows within the bounded floor', () => {
-  const { scenario, result } = run(preset('iso-20ft-eur-pallets'), 'justified');
-  expect(result.unplaced?.length).toBeGreaterThan(0);
-  expect(extent(result.placements).bottom).toBeLessThanOrEqual(scenario.container.h);
+  const pallets = preset('iso-20ft-eur-pallets');
+  const { scenario, result } = run(pallets, 'justified');
+  const floor = scenario.container.h;
+  expect(extent(run(pallets, 'justified', plain).result.placements).bottom).toBeGreaterThan(floor);
+  expect(extent(result.placements).bottom).toBeLessThanOrEqual(floor);
+  expect(dropped(scenario.items, result)).toEqual([]);
 });
 
 const preset = (id: string): Preset => {
@@ -546,6 +549,19 @@ describe('real layouts, packer by packer', () => {
     const start = performance.now();
     runScenario(STRATEGIES[packer], scenario);
     expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it('skyline stacks every staircase item on the last, so each adds an outline segment', () => {
+    const { scenario, result } = run(preset('staircase-widths'), 'skyline');
+    let bottom = 0;
+    let right = scenario.container.w + 1;
+    for (const { id } of scenario.items) {
+      const r = result.placements.get(id)!;
+      expect([r.x, r.y], id).toEqual([0, bottom]);
+      expect(r.x + r.w, id).toBeLessThan(right);
+      bottom = r.y + r.h;
+      right = r.x + r.w;
+    }
   });
 
   it('skyline walks the staircase outline inside a 250ms budget', () => {

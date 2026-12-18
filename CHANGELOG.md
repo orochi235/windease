@@ -534,6 +534,15 @@ section below.
 - Config diagnostics check an inner strategy's conflicting options by that strategy's
   own schema when they are given flat. `desktopStrategy` used to miss a conflict over
   a key it declares too, and to report one over a value only it accepts.
+- `withStrategy` in `windease/nuts` drops the config keys the new strategy does not
+  read, such as `columnWidth` on a switch from `column` to `shelf`. They used to
+  stay and be reported as unknown.
+- `packItemCount` no longer counts an inherited property as children when a pack
+  preset's root id is the name of one, such as `constructor`.
+- The `staircase-widths` pack preset steps from 600px down in a 600px atlas, so every
+  item adds a segment to the skyline outline. Growth used to stop at the sixth item.
+- The MSDF, CJK, power-of-two, stb, Google Keep and phone newspaper pack presets
+  describe the fixtures they ship.
 
 ## 3.0.0
 

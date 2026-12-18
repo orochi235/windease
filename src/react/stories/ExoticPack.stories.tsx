@@ -4,14 +4,14 @@ import type { Story } from '@ladle/react';
 import { useMemo, useRef, useSyncExternalStore } from 'react';
 import { asNodeId, nodeToLayoutItem } from '../../index.js';
 import { runScenario } from '../../nuts/invariants.js';
+import { STORY_PRESETS } from '../../nuts/pack-scenarios/catalog.js';
 import {
   ownStrategy,
   PACK_STRATEGIES,
   PACKERS,
   type PackStrategyId,
-  STORY_PRESETS,
   withStrategy,
-} from '../../nuts/pack-scenarios/index.js';
+} from '../../nuts/pack-scenarios/strategies.js';
 import { presetToStore } from '../../nuts/preset.js';
 import {
   type ChromeMap,
