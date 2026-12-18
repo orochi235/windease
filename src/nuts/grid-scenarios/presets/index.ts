@@ -1,5 +1,5 @@
 import { gridStrategy } from '../../../layout/grid/index.js';
-import { areaOf, innerOptions, type PageState, pageStrategy } from '../../../layout/page.js';
+import { type PageState, pageStrategy, shownPageInput } from '../../../layout/page.js';
 import { stripStrategy } from '../../../layout/strip/index.js';
 import type { LayoutStrategy } from '../../../layout-types.js';
 import { asNodeId } from '../../../node.js';
@@ -57,23 +57,12 @@ export function presetGridScenarios(presets: readonly Preset[] = PRESETS): Scena
         const scenario = presetScenario(preset, id, { w: box.w, h: box.h });
         if (store.published.getNode(asNodeId(id))?.container?.strategyId !== 'page-grid')
           return scenario;
-        const saved = scenario.state as PageState<unknown> | undefined;
-        const page = GRID_STRATEGIES['page-grid']!.layout({ ...scenario, state: saved });
-        // Page channels include members the inner grid could not place.
-        let lastPage = 0;
-        for (const entry of page.channels?.values() ?? []) {
-          lastPage = Math.max(lastPage, entry.page ?? 0);
-        }
-        const savedPage = saved?.page ?? 0;
-        const shown = Number.isInteger(savedPage) ? Math.max(0, Math.min(lastPage, savedPage)) : 0;
-        const { state: _state, ...base } = scenario;
-        return {
-          ...base,
-          container: areaOf(scenario.container, scenario.options).size,
-          options: innerOptions(scenario.options),
-          items: scenario.items.filter(({ id }) => page.channels?.get(id)?.page === shown),
-          ...(saved?.inner === undefined ? {} : { state: saved.inner }),
-        };
+        const { state, hidden: _hidden, ...base } = scenario;
+        const { state: inner, ...shown } = shownPageInput(gridStrategy, {
+          ...scenario,
+          state: state as PageState<void> | undefined,
+        });
+        return { ...base, ...shown, ...(inner === undefined ? {} : { state: inner }) };
       });
   });
 }

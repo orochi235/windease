@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- `presetGridScenarios` hands a paged grid exactly what its pager does: an empty
+  assigned page stays empty, and a flowed page leaves an item that cannot fit
+  unplaced instead of squeezing it.
 - A strict `split` or `splitInto` is judged by the tree it leaves, then taken
   back if a pane does not fit, so a collapse policy is asked about the real
   wrapper, row, or column. A flatten or a root split used to ask about the tree

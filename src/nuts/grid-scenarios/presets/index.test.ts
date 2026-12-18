@@ -27,11 +27,19 @@ describe('grid preset extraction', () => {
     const { preset, page } = launchpad();
     const inner = page.config!.inner as Record<string, unknown>;
     delete inner.cell;
-    inner.overflowMode = 'unplaced';
     preset.data!.children!['lp-page']![0]!.hints = { minSize: { w: 0, h: 10_000 } };
     const scenario = scenarioOf(preset);
     expect(scenario.items.map(({ id }) => id)).toEqual(['lp-app-1']);
     expect(gridStrategy.layout({ ...scenario, state: undefined }).unplaced).toEqual(['lp-app-1']);
+  });
+
+  it('keeps an empty assigned page the pager shows', () => {
+    const { preset, page } = launchpad();
+    page.config = { ...page.config, mode: 'assigned', pages: 3 };
+    page.state = { page: 2 };
+    expect(scenarioOf(preset).items).toEqual([]);
+    page.state = { page: 0 };
+    expect(scenarioOf(preset).items).toHaveLength(40);
   });
 
   it('spreads spare Launchpad height between occupied rows and at both edges', () => {
