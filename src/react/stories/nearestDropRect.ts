@@ -18,3 +18,15 @@ export function nearestDropRect(
   }
   return nearest;
 }
+
+/** Insert before or after the nearest tile, by which half of it along `axis` the point is in. */
+export function nearestInsertIntent(
+  { rects, point, visibleIndex }: DropIntentContext,
+  axis: 'x' | 'y',
+) {
+  const index = nearestDropRect(rects, point);
+  const target = rects[index]?.rect;
+  const middle = target && (axis === 'x' ? target.x + target.w / 2 : target.y + target.h / 2);
+  const seam = middle === undefined ? 0 : index + Number(point[axis] >= middle);
+  return { kind: 'insert' as const, index: visibleIndex(seam) };
+}

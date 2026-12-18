@@ -24,7 +24,7 @@ import {
 } from '../index.js';
 import './exotic-pack.css';
 import './windease.css';
-import { nearestDropRect } from './nearestDropRect.js';
+import { nearestInsertIntent } from './nearestDropRect.js';
 import { PresetInfo } from './PresetInfo.js';
 import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
@@ -69,12 +69,9 @@ function TurnedOverlay({ placements, channels }: OverlayContext) {
   });
 }
 
-function keepDropIntent({ rects, point, visibleIndex }: DropIntentContext) {
-  const index = nearestDropRect(rects, point);
-  const target = rects[index]?.rect;
-  const seam = target ? index + Number(point.y >= target.y + target.h / 2) : 0;
-  return { kind: 'insert' as const, index: visibleIndex(seam) };
-}
+/** Columns read down; every other packer lays boxes along rows. */
+const columnDropIntent = (context: DropIntentContext) => nearestInsertIntent(context, 'y');
+const rowDropIntent = (context: DropIntentContext) => nearestInsertIntent(context, 'x');
 
 export const Scenarios: Story<Args> = ({ scenario, strategy: pick, width }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -144,7 +141,7 @@ export const Scenarios: Story<Args> = ({ scenario, strategy: pick, width }) => {
                 settleMs={0}
                 className="windease-zone windease-zone--unclipped"
                 overlay={TurnedOverlay}
-                {...(preset.id === 'google-keep-notes' ? { dropIntent: keepDropIntent } : {})}
+                dropIntent={strategy === 'column' ? columnDropIntent : rowDropIntent}
               />
             </DragProvider>
           </div>
