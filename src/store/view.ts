@@ -32,8 +32,8 @@ export interface StoreView {
   getContainerState(id: NodeId): unknown;
   getPlacement(id: NodeId): Readonly<Record<string, unknown>>;
   getPinnedIndex(id: NodeId): number | null;
-  getMeta(id: NodeId): Record<string, unknown>;
-  getActivity(id: NodeId): Record<string, unknown>;
+  getMeta(id: NodeId): Readonly<Record<string, unknown>>;
+  getActivity(id: NodeId): Readonly<Record<string, unknown>>;
   getLock(id: NodeId): Readonly<LockSet>;
   /** False for every lock while `withLocksSuspended` runs. */
   isLocked(id: NodeId, axis: LockAxis): boolean;
@@ -106,11 +106,11 @@ abstract class View {
     return reads.getPinnedIndex(this.lookup, id);
   }
 
-  getMeta(id: NodeId): Record<string, unknown> {
+  getMeta(id: NodeId): Readonly<Record<string, unknown>> {
     return this.lookup.get(id)?.meta ?? {};
   }
 
-  getActivity(id: NodeId): Record<string, unknown> {
+  getActivity(id: NodeId): Readonly<Record<string, unknown>> {
     return this.lookup.get(id)?.activity ?? {};
   }
 

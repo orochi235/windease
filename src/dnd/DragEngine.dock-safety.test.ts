@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   createNode,
   desktopStrategy,
+  floatingStrategy,
   type NodeId,
   Store,
   stackStrategy,
+  stripStrategy,
 } from '../index.js';
+import { runStrategyForContainer } from '../run-strategy.js';
 import { effectiveStackActive } from '../store/fallback.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { DragEngine } from './DragEngine/index.js';
@@ -53,6 +57,81 @@ function startDock(engine: DragEngine) {
 }
 
 describe('DragEngine — dock and controlled release', () => {
+  it.each(['store', 'drag'] as const)(
+    'docks a floating child in its current stack by %s',
+    (entry) => {
+      const store = new Store();
+      const strategy = floatingStrategy(stackStrategy);
+      store.registerNode(
+        createNode({
+          id: stackId,
+          container: { strategyId: 'float-stack', config: { tear: 'float' } },
+        }),
+      );
+      store.registerNode(createNode({ id: first, parentId: stackId }));
+      store.registerNode(
+        createNode({ id: pane, parentId: stackId, placement: { floating: true } }),
+      );
+      for (const id of [stackId, first, pane]) store.showNode(id);
+      runStrategyForContainer(store, stackId, bounds, strategy, undefined);
+
+      if (entry === 'store') store.stackNodes(pane, first, { id: asNodeId('unused') });
+      else {
+        const engine = new DragEngine(store, { getStrategy: () => strategy as never });
+        engine.addDropTarget(stackId, {
+          bounds: () => bounds,
+          getDropIntent: () => ({ kind: 'stack', ontoId: first }),
+        });
+        startDock(engine);
+        engine.drop();
+      }
+      expect(store.truth.getParent(pane)?.id).toBe(stackId);
+      expect(store.getPlacement(pane).floating).toBeUndefined();
+      expect(store.getContainerView(stackId)?.childOrder).toEqual([first, pane]);
+    },
+  );
+
+  it('refreshes a wrap trial when its floating incumbent is measured at a new size', () => {
+    const store = new Store();
+    const desktop = desktopStrategy();
+    const registry = new Map([
+      ['desktop', desktop as never],
+      ['strip', stripStrategy as never],
+    ]);
+    store.registerNode(
+      createNode({ id: desktopId, container: { strategyId: 'desktop', config: {} } }),
+    );
+    store.registerNode(createNode({ id: stackId, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ id: pane, parentId: stackId }));
+    store.registerNode(
+      createNode({
+        id: first,
+        parentId: desktopId,
+        placement: { x: 10, y: 20 },
+        hints: { sizing: { w: 'content', h: 'content' } },
+      }),
+    );
+    for (const id of [desktopId, stackId, pane, first]) store.showNode(id);
+    const host = new ContainerHost(store, desktopId, registry);
+    host.setViewport(bounds);
+    host.setNaturalSize(first, { w: 90, h: 50 });
+    const engine = new DragEngine(store, { getStrategy: (id) => registry.get(id) });
+    engine.addDropTarget(desktopId, {
+      bounds: () => bounds,
+      getDropIntent: () => ({ kind: 'split', ontoId: first, axis: 'x', edge: 'start' }),
+    });
+    expect(engine.tryBegin(pane)).toBe(true);
+    engine.updateHoverByPoint(100, 100);
+    const wrapper = engine.splitWrapperId;
+    expect(wrapper).toBeDefined();
+    const read = () => engine.previewOutcome?.reader.getNode(wrapper!)?.hints?.preferredSize;
+    expect(read()).toEqual({ w: 90, h: 50 });
+    host.setNaturalSize(first, { w: 120, h: 65 });
+    expect(read()).toEqual({ w: 120, h: 65 });
+    engine.cancel();
+    host.destroy();
+  });
+
   it('keeps the selection a move observer made while a pane docked', () => {
     const { engine, store } = setup('stack');
     store.events.on('node.moved', ({ id, toParentId }) => {

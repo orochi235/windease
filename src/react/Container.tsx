@@ -772,7 +772,7 @@ function StoreContainer({
   const shadeId = splitPreviewPane(layout.placements, dropPreview, layout.isPreview);
   const paint =
     (raises ? presetPlacedPaint(layout.placements, children) : undefined) ??
-    placedPaint(layout.placements);
+    placedPaint(layout.placements, layout.affordances);
   const paintDepth = paint?.depths;
 
   return box(

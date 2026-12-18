@@ -4,11 +4,12 @@ import {
   eligibleAt,
   emitPending,
   emitPublished,
+  focusGate,
   forcedAt,
   isEligible,
   publishedRecord,
 } from './gate.js';
-import { linkedEntries, pendingParentsOf, publishGlobals, withheldOrders } from './globals.js';
+import { linkedEntries, pendingGroupParents, publishGlobals, withheldOrders } from './globals.js';
 import type { DirtyEntry, PublisherState, ScheduledFlush } from './state.js';
 
 function projectPublishedOrder(published: Map<NodeId, Node>, id: NodeId): void {
@@ -64,17 +65,6 @@ export function projectPublishedOrders(
   affectedOrders: ReadonlySet<NodeId>,
 ): void {
   for (const id of affectedOrders) projectPublishedOrder(published, id);
-}
-
-function pendingParents(s: PublisherState, group: [NodeId, DirtyEntry][]): NodeId[] {
-  const members = new Set(group.map(([id]) => id));
-  const parents = new Set<NodeId>();
-  for (const [id] of group) {
-    for (const parent of pendingParentsOf(s, id)) {
-      if (!members.has(parent)) parents.add(parent);
-    }
-  }
-  return [...parents];
 }
 
 /**
@@ -161,7 +151,9 @@ function publishWave(
   const snapshot = new Map(dirty);
   const rank = (id: NodeId) => s.registrationOrder?.get(id) ?? Infinity;
   const compare = (a: DirtyEntry, b: DirtyEntry) => a.since - b.since || rank(a.id) - rank(b.id);
-  const entries = [...snapshot.values()].sort(compare);
+  let revision = s.revision;
+  let entries = [...snapshot.values()].sort(compare);
+  let focus = focusGate(s);
   const retries: DirtyEntry[] = [];
   let cursor = 0;
   const peek = (): DirtyEntry | undefined => {
@@ -177,7 +169,9 @@ function publishWave(
   const readyAtStart = Number.isFinite(batch)
     ? new Set(
         [...snapshot.values()].filter(
-          (entry) => Math.max(eligibleAt(s, entry), entry.notifyAt) <= now,
+          (entry) =>
+            Math.max(eligibleAt(s, entry, focus), entry.notifyAt, entry.staggerAt ?? -Infinity) <=
+            now,
         ),
       )
     : undefined;
@@ -186,10 +180,25 @@ function publishWave(
   const waiting = new Map<NodeId, Set<DirtyEntry>>();
 
   const ready = (member: DirtyEntry) =>
-    snapshot.get(member.id) === member && now >= member.notifyAt && isEligible(s, member, now);
+    now >= member.notifyAt &&
+    now >= (member.staggerAt ?? -Infinity) &&
+    isEligible(s, member, now, focus);
 
   try {
     entriesLoop: while (publishedCount < batch) {
+      if (revision !== s.revision) {
+        revision = s.revision;
+        // Event callbacks can change the rank, deadline or links of a
+        // previously visited entry. New episodes still wait for their wave.
+        entries = [...snapshot.values()]
+          .filter((entry) => dirty.get(entry.id) === entry)
+          .sort(compare);
+        cursor = 0;
+        retries.length = 0;
+        waiting.clear();
+        checked.clear();
+        focus = focusGate(s);
+      }
       const entry = peek();
       if (!entry) break;
       shift(entry);
@@ -204,7 +213,7 @@ function publishWave(
           for (const [, member] of group) checked.add(member);
           continue entriesLoop;
         }
-        const parents = full ? [] : pendingParents(s, group);
+        const parents = full ? [] : pendingGroupParents(s, group);
         if (parents.length) {
           for (const parent of parents) {
             const waiters = waiting.get(parent) ?? new Set<DirtyEntry>();
@@ -217,13 +226,15 @@ function publishWave(
         if (!unannounced) break;
         // A pending listener can alter or drain this whole group.
         emitPending(s, unannounced[1]);
+        if (revision !== s.revision) continue entriesLoop;
       }
 
       // New siblings and roots share one projection. Keep wave priority:
       // a ready independent group ahead of the next registration still goes first.
-      const node = s.truth.get(id);
-      if (group.length === 1 && node && !published.has(id)) {
-        const parent = node.membership?.parentId;
+      const registration = group.find(([key]) => s.truth.has(key) && !published.has(key));
+      if (registration && (group.length === 1 || full)) {
+        const parent = s.truth.get(registration[0])?.membership?.parentId;
+        const grouped = new Set(group.map(([key]) => key));
         while (publishedCount + group.length < batch) {
           const sibling = peek();
           if (!sibling) break;
@@ -236,14 +247,19 @@ function publishWave(
             !related ||
             published.has(sibling.id) ||
             related.membership?.parentId !== parent ||
-            !ready(sibling) ||
+            (!full && !ready(sibling)) ||
             !sibling.pendingAnnounced ||
-            linkedEntries(s, sibling.id, sibling, dirty).length !== 1 ||
-            pendingParentsOf(s, sibling.id).length !== 0
+            linkedEntries(s, sibling.id, sibling, dirty).some(
+              ([key]) => key !== sibling.id && !grouped.has(key),
+            ) ||
+            pendingGroupParents(s, [[sibling.id, sibling]]).some((key) => !grouped.has(key))
           )
             break;
           shift(sibling);
-          group.push([sibling.id, sibling]);
+          if (!grouped.has(sibling.id)) {
+            grouped.add(sibling.id);
+            group.push([sibling.id, sibling]);
+          }
         }
       }
 
@@ -265,13 +281,13 @@ function publishWave(
     try {
       // A nested drain may have already notified subscribers. An explicitly
       // empty flush still notifies.
-      if (publishedCount > 0 || (entries.length === 0 && dirty.size === 0)) {
+      if (publishedCount > 0 || (snapshot.size === 0 && dirty.size === 0)) {
         trace('throttle', `flush: published ${publishedCount}, still held ${dirty.size}`);
         notify(s);
       }
     } finally {
       if (dirty.size > 0) {
-        scheduleNextWave(s, snapshot, publishedCount >= batch ? readyAtStart : undefined, now);
+        scheduleNextWave(s, publishedCount >= batch ? readyAtStart : undefined);
       }
     }
   }
@@ -285,11 +301,12 @@ export function publishGroup(
   group: [NodeId, DirtyEntry][],
 ): void {
   const publishedAt = s.clock.now();
+  const focus = focusGate(s);
   const affectedOrders = new Set<NodeId>();
   const notices = group.map(([id, entry]) => ({
     id,
     entry,
-    forced: forcedAt(s, entry, publishedAt),
+    forced: forcedAt(s, entry, publishedAt, focus),
     removed: !s.truth.has(id),
   }));
   for (const [id] of group) {
@@ -323,18 +340,19 @@ function readyGroup(
   dirty: ReadonlyMap<NodeId, DirtyEntry>,
 ): [NodeId, DirtyEntry][] {
   const initial = linkedEntries(s, id, entry, dirty);
-  if (pendingParents(s, initial).length === 0) return initial;
+  if (pendingGroupParents(s, initial).length === 0) return initial;
   const closure = linkedEntries(s, id, entry, dirty, true);
   const components = new Map<NodeId, NodeId>();
+  const groups = new Map<NodeId, [NodeId, DirtyEntry][]>();
   for (const [key, member] of closure) {
     if (components.has(key)) continue;
-    for (const [related] of linkedEntries(s, key, member, dirty)) components.set(related, key);
+    const group = linkedEntries(s, key, member, dirty);
+    groups.set(key, group);
+    for (const [related] of group) components.set(related, key);
   }
   const dependents = new Map<NodeId, NodeId[]>();
-  for (const [key] of closure) {
-    const childGroup = components.get(key);
-    if (childGroup === undefined) continue;
-    for (const parent of pendingParentsOf(s, key)) {
+  for (const [childGroup, members] of groups) {
+    for (const parent of pendingGroupParents(s, members)) {
       const parentGroup = components.get(parent);
       if (parentGroup === undefined || parentGroup === childGroup) continue;
       const children = dependents.get(parentGroup) ?? [];
@@ -351,46 +369,48 @@ function readyGroup(
   return closure.filter(([key]) => cyclic.has(components.get(key)!));
 }
 
-function scheduleNextWave(
-  s: PublisherState,
-  snapshot: ReadonlyMap<NodeId, DirtyEntry>,
-  overflow: ReadonlySet<DirtyEntry> | undefined,
-  waveStarted: number,
-): void {
+function scheduleNextWave(s: PublisherState, overflow: ReadonlySet<DirtyEntry> | undefined): void {
   const dirty = s.dirty;
   if (!dirty) return;
+  const now = s.clock.now();
+  const waveMs = s.policy?.stagger?.ms;
+  if (overflow && waveMs !== undefined) {
+    for (const entry of overflow) {
+      if (dirty.get(entry.id) === entry) entry.staggerAt = now + waveMs;
+    }
+  }
+  const focus = focusGate(s);
   let earliest = Infinity;
-  let hasOverflow = false;
+  let staggerBoundary = Infinity;
   const checked = new Set<NodeId>();
   for (const [id, entry] of dirty) {
     if (checked.has(id)) continue;
     const group = readyGroup(s, id, entry, dirty);
     let due = -Infinity;
+    let stagger = -Infinity;
     for (const [memberId, member] of group) {
       checked.add(memberId);
-      due = Math.max(due, eligibleAt(s, member), member.notifyAt);
+      due = Math.max(due, eligibleAt(s, member, focus), member.notifyAt);
+      stagger = Math.max(stagger, member.staggerAt ?? -Infinity);
     }
-    if (pendingParents(s, group).length > 0) continue;
-    earliest = Math.min(earliest, due);
-    if (
-      overflow &&
-      group.some(([, member]) => overflow.has(member)) &&
-      (due <= waveStarted || group.some(([id, member]) => snapshot.get(id) !== member))
-    ) {
-      hasOverflow = true;
-    }
+    if (pendingGroupParents(s, group).length > 0) continue;
+    earliest = Math.min(earliest, Math.max(due, stagger));
+    // A real overflow wave keeps its spacing. A nominal stagger floor
+    // buried under a later dwell cannot delay unrelated notify windows.
+    if (stagger >= due && stagger > now) staggerBoundary = Math.min(staggerBoundary, stagger);
   }
-  if (!Number.isFinite(earliest)) return;
-  const now = s.clock.now();
-  const waveMs = s.policy?.stagger?.ms;
-  const staggered = hasOverflow && waveMs !== undefined;
-  const deadline = staggered ? Math.max(earliest, now + waveMs) : earliest;
-  if (s.scheduled && (s.scheduled.kind === 'stagger' || s.scheduled.at <= deadline)) return;
+  const staggered = Number.isFinite(staggerBoundary);
+  if (staggered) earliest = Math.max(earliest, staggerBoundary);
+  if (
+    !Number.isFinite(earliest) ||
+    (s.scheduled && (s.scheduled.kind === 'stagger' || s.scheduled.at <= earliest))
+  )
+    return;
   cancelScheduled(s);
   arm(
     s,
     staggered ? 'stagger' : 'dwell',
-    deadline,
-    deadline <= now && s.policy?.notifyMs === undefined,
+    earliest,
+    earliest <= now && s.policy?.notifyMs === undefined,
   );
 }

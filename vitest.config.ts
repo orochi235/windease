@@ -27,6 +27,19 @@ export default defineConfig({
             },
           ]
         : []),
+      ...(process.env.WINDEASE_TRIAL_BENCH === '1'
+        ? [
+            {
+              extends: true as const,
+              test: {
+                name: 'trial-bench',
+                environment: 'node' as const,
+                include: ['src/store/trial.bench.ts'],
+                testTimeout: 120_000,
+              },
+            },
+          ]
+        : []),
       {
         extends: true,
         test: {

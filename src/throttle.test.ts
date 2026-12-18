@@ -1731,3 +1731,60 @@ describe('Publisher — reset drains pending', () => {
     expectPublishedFrom(pub.nodes.get(nid('a')), first);
   });
 });
+
+it('keeps a committed standalone episode scheduled after its pending callback throws', () => {
+  const clock = new FakeClock();
+  const id = nid('pending');
+  const truth = new Map([[id, makeNode(id)]]);
+  const problem = new Error('pending observer');
+  const published = vi.fn();
+  const pub = new Publisher({
+    truth,
+    policy: { notifyMs: 32 },
+    clock,
+    readGlobals: () => ({ rootIds: [], focusedId: null }),
+    notify: () => {},
+    onPending: () => {
+      throw problem;
+    },
+    onPublished: published,
+  });
+  expect(() => pub.markDirty(id)).toThrow(problem);
+  clock.advance(32);
+  expect(pub.nodes.has(id)).toBe(true);
+  expect(published).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id }));
+});
+
+it('finishes standalone linked episode delivery before rethrowing an observer error', () => {
+  const clock = new FakeClock();
+  const a = nid('a');
+  const b = nid('b');
+  const truth = new Map([
+    [a, makeNode(a)],
+    [b, makeNode(b)],
+  ]);
+  const problem = new Error('published observer');
+  const observed: NodeId[] = [];
+  const notify = vi.fn();
+  const pub = new Publisher({
+    truth,
+    policy: { notifyMs: 32 },
+    clock,
+    readGlobals: () => ({ rootIds: [], focusedId: null }),
+    notify,
+    onPublished: ({ id }) => {
+      observed.push(id);
+      if (id === a) throw problem;
+    },
+  });
+  pub.commitChanges(
+    [a, b].map((id) => ({ id, machines: [], bypass: false })),
+    [{ ids: [a, b] }],
+    false,
+  );
+  expect(() => pub.flushNow()).toThrow(problem);
+  expect(observed).toEqual([a, b]);
+  expect(notify).toHaveBeenCalledOnce();
+  expect(pub.getPending(a)).toBeNull();
+  expect(pub.getPending(b)).toBeNull();
+});

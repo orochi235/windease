@@ -118,7 +118,8 @@ export interface PointerSession {
    * Stop following the press without calling `release` or `cancel`. The button
    * may still be down: `afterRelease` hears the release that follows, once,
    * unless something shows it is not coming. It may also be passed from inside
-   * `cancel`; inside `release` there is none left to hear.
+   * `cancel`; inside `release` there is none left to hear. Calling `end()` during
+   * a pending release wait drops the callback and the listeners.
    */
   end(afterRelease?: (e: PointerRelease) => void): void;
 }
@@ -200,6 +201,7 @@ export function startPointerSession(
       : options.targetWindow;
   let active = true;
   let released = false;
+  let waiting = true;
   let captured: Element | null = null;
   let afterRelease: ((e: PointerRelease) => void) | null = null;
   let expiry: number | undefined;
@@ -208,7 +210,6 @@ export function startPointerSession(
 
   const detach = () => {
     active = false;
-    targetWindow?.removeEventListener('pointermove', onMove, true);
     targetWindow?.removeEventListener('lostpointercapture', onLostCapture, true);
     stopEscape();
     const held = captured;
@@ -223,7 +224,10 @@ export function startPointerSession(
   };
   // Outlives `detach`, since an ended session can still owe its late release.
   const stopWaiting = () => {
+    if (!waiting) return;
+    waiting = false;
     afterRelease = null;
+    targetWindow?.removeEventListener('pointermove', onMove, true);
     if (expiry !== undefined) targetWindow?.clearTimeout(expiry);
     expiry = undefined;
     stopRelease();
@@ -269,17 +273,17 @@ export function startPointerSession(
       else cancel('primary button lost', e);
       return;
     }
-    options.move?.(e);
+    if (active) options.move?.(e);
   };
   const onUp = (e: PointerEvent) => {
     const buttoned = e.pointerType === 'mouse' || e.pointerType === 'pen';
-    if (active && buttoned && e.button > 0) cancel('primary button lost', e);
+    if (buttoned && e.button > 0) cancel('primary button lost', e);
     else release(e);
   };
   const onLostCapture = (e: PointerEvent) => {
     if (!captured || !same(e) || options.onLostCapture === 'continue') return;
     // A removed element's loss is reported on its document.
-    if (e.target !== captured && captured.isConnected) return;
+    if ((e.composedPath()[0] ?? e.target) !== captured && captured.isConnected) return;
     cancel('lost pointer capture', e);
   };
   const onPress = (e: PointerEvent) => {
@@ -321,12 +325,12 @@ export function startPointerSession(
       return true;
     },
     end(after) {
-      const wasActive = active;
-      if (wasActive) detach();
+      if (!waiting) return;
+      if (active) detach();
       if (after && targetWindow && !released) {
         afterRelease = after;
         expiry ??= targetWindow.setTimeout(stopWaiting, LATE_RELEASE_TIMEOUT_MS);
-      } else if (wasActive) stopWaiting();
+      } else stopWaiting();
     },
   };
 }

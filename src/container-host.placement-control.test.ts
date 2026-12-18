@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { pageStrategy } from './layout/page.js';
 import { captureSeam, commitBury, coordinatedSeamWriter } from './layout/seam-bury.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { bow, tilt, warp } from './layout/warp.js';
@@ -764,6 +765,25 @@ describe('nested strip resize permissions', () => {
       inner.destroy();
     },
   );
+
+  it('refreshes the outer seam when a locked leaf leaves the active page', () => {
+    const store = nested(new Store(), { mode: 'assigned', inner: { axis: 'y', fill: true } });
+    store.setLock(locked, { resize: true });
+    const strategies = new Map(registry);
+    strategies.set('inner-strip', pageStrategy(stripStrategy) as never);
+    const inner = new ContainerHost(store, group, strategies);
+    inner.setViewport(viewport);
+    const host = outerHost(store, strategies);
+    const seamRect = () => host.layout().affordances.find(({ id }) => id === seam.affordanceId);
+    expect(inner.layout().placements.has(locked)).toBe(true);
+    expect(seamRect()?.bounds).toMatchObject({ valueMin: 200, valueMax: 200 });
+
+    store.patchPlacement(locked, { page: 1 });
+    expect(inner.layout().placements.has(locked)).toBe(false);
+    expect(seamRect()?.bounds?.valueMax).toBeGreaterThan(200);
+    inner.destroy();
+    host.destroy();
+  });
 
   it('uses the new truth lock before the descendant publishes', () => {
     const clock = new FakeClock();

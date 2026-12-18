@@ -84,7 +84,10 @@ export function landOn(
   ids: readonly NodeId[],
   promotedId?: NodeId,
 ): void {
-  const residents = ids.filter((id) => c.nodes.get(id)?.membership?.parentId === parentId);
+  const residents = ids.filter((id) => {
+    const child = c.nodes.get(id);
+    return child?.membership?.parentId === parentId && child.lifecycle.state !== 'destroyed';
+  });
   if (residents.length === 0) return;
   const views = hostsOf(c, parentId);
   const includes = (child: Node) =>

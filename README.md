@@ -2657,9 +2657,10 @@ the same resolution backs both gestures, `navigate?` overrides included.
 Focus rides along with the pane, and the move announces itself through the
 live region below. A move that cannot happen does nothing at all: the key is
 inert at the edge of the tree, on a `move`-locked pane, into an
-`accept`-locked container, out of a `dragOut`-locked one, inside an
-`arrange`-locked parent, between siblings of a flow preset that takes its order
-from JSX, or anywhere that would put a node inside itself.
+`accept`-locked container, out of a `dragOut`-locked one, between siblings of
+a flow preset that takes its order from JSX, or anywhere that would put a
+node inside itself. A same-parent keyboard reorder follows the saved-reorder
+rule and can still run under `lock.arrange`.
 
 `resolveMove` and `applyMove` are exported for a host that would rather bind
 its own keys or offer a menu command:
@@ -2779,8 +2780,8 @@ if (pending) {
 
 `eligibleAt` is the latest dwell or `maxWaitMs` deadline among the node
 and its linked pending records. Notify windows and stagger waves can
-defer publication past that time. `coalesced` counts dirty marks joined
-after the episode's first mark.
+defer publication past that time. `coalesced` counts later transactions
+that changed that node while it was pending, once per transaction.
 
 Two paired events on `store.events` mark the same episode's edges:
 
@@ -2789,8 +2790,7 @@ store.events.on('throttle.pending', ({ id, since }) => { ... });
 store.events.on('throttle.published', ({ id, heldMs, coalesced, forced }) => { ... });
 ```
 
-Here too, `coalesced` is the number of internal dirty-marks folded into
-this publish, not a count of store operations.
+The publication event reports the same count for the episode that ended.
 
 `throttle.pending` fires when a node first goes dirty. Read `getPending`
 for `dwellMs` and `eligibleAt`, which can already be set when the event
@@ -3076,7 +3076,14 @@ generic over `TState` that builds a strategy can type it as
 
 `Store.getPlacement` and a node's membership expose read-only placement
 records in TypeScript. Use `store.patchPlacement(id, patch)` for placement
-edits and `store.setPinned` or `store.unpin` to manage pins.
+edits and `store.setPinned` or `store.unpin` to manage pins. A move's
+`arrivalPlacement` cannot include the reserved `pinned` field.
+
+Node metadata and activity records are also read-only. Use `store.setMeta`,
+`store.setActivity`, or `store.patchActivity` to update them. Subscribers
+can read `store.getPinnedIndex(id)` alongside the published child order.
+Use `store.truth.getPinnedIndex(id)` or `store.getPinnedIndexTruth(id)` for
+the current slot before pending changes publish.
 
 ### 3.0.0 — placement proposals, root nodes, and synchronous transactions
 

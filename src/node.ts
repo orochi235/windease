@@ -60,8 +60,9 @@ export interface NodeHints {
    * Per-axis request to be sized by measured content rather than by a hint or
    * a share. The core never measures: an adapter reports the measurement as
    * `LayoutItem.natural` and a strategy that understands it obliges. An axis
-   * the strategy does not size is ignored, so `{ h: 'content' }` is inert in a
-   * horizontal strip.
+   * the strategy does not size is ignored. In a horizontal strip an unturned
+   * pane uses the width, while a turned pane can also use content height to
+   * determine how wide its rotated footprint is.
    */
   sizing?: { w?: 'content'; h?: 'content' };
   /**
@@ -202,9 +203,9 @@ export interface Node {
   /** Free-form label for what the node is; see `NodeKind` JSDoc. Optional. */
   kind?: NodeKind;
   /** Use JSON-safe metadata when persisting snapshots as JSON. */
-  meta?: Record<string, unknown>;
+  meta?: Readonly<Record<string, unknown>>;
   /** Use JSON-safe activity values when persisting snapshots as JSON. */
-  activity?: Record<string, unknown>;
+  activity?: Readonly<Record<string, unknown>>;
   hints?: NodeHints;
   /** Optional numeric sort key used by container presets when reconciling
    *  sibling order. Lower values come first; ties preserve input order. */

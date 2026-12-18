@@ -69,6 +69,29 @@ describe('Container z-index', () => {
     }
   });
 
+  it('paints a fractional seam between panes whose depths are integers', () => {
+    const fractional: LayoutStrategy<void> = {
+      name: 'fractional',
+      layout: () => ({
+        placements: new Map([
+          ['a', { x: 0, y: 0, z: 1, w: 100, h: 100 }],
+          ['b', { x: 40, y: 0, z: 2, w: 100, h: 100 }],
+        ]),
+        affordances: [
+          {
+            id: 'seam',
+            kind: 'drag-xy',
+            rect: { x: 50, y: 0, z: 1.75, w: 4, h: 100 },
+          },
+        ],
+      }),
+    };
+    const { zIndexOf, container } = renderZone('fractional', { fractional });
+    const seam = container.querySelector<HTMLElement>('[data-affordance-hit="seam"]')!;
+    expect(Number(seam.style.zIndex)).toBeGreaterThanOrEqual(Number(zIndexOf('a')));
+    expect(Number(seam.style.zIndex)).toBeLessThan(Number(zIndexOf('b')));
+  });
+
   it('raises matching placed depths in store order while retaining DOM slots', () => {
     const tied: LayoutStrategy<void, string> = {
       name: 'tied',

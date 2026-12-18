@@ -33,7 +33,7 @@ describe('captureStoreState', () => {
     expect(captureStoreState(build())).toEqual(before);
   });
 
-  it('distinguishes a changed cache version after a rollback restores the records', () => {
+  it('restores the cache version as well as the records after a rollback', () => {
     const store = build();
     const core = coreOf(store);
     const contents = captureStoreContents(store);
@@ -42,11 +42,12 @@ describe('captureStoreState', () => {
     expect(() =>
       store.transact(() => {
         store.setMeta(A, { title: 'temporary' });
+        expect(captureStoreState(store).version).toBeGreaterThan(before.version);
         throw new Error('roll back');
       }),
     ).toThrow('roll back');
     expect(captureStoreContents(store)).toEqual(contents);
-    expect(captureStoreState(store).version).toBeGreaterThan(before.version);
+    expect(captureStoreState(store)).toEqual(before);
   });
 
   it('captures the open tab population window before its microtask runs', async () => {

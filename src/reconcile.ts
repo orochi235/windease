@@ -74,7 +74,7 @@ export function reconcilePinned(store: Store, id: NodeId, pinned: number | boole
     const parent = store.truth.getNode(parentId)?.container;
     if (parent?.allowsPinning) {
       const at = pinned === true ? undefined : Math.min(pinned, parent.childOrder.length - 1);
-      store.setPinned(id, at);
+      store.setPinned(id, at, { preserveCell: true });
     }
   }
 }
@@ -88,7 +88,12 @@ export function reconcileHints(store: Store, id: NodeId, hints: NodeHints): void
 
 /** How a wrapping strategy receives live options when a declaration changes shape. */
 export type ReconcileInnerOptions = (
-  | { mode: 'flat'; keys: ReadonlySet<string>; own?: ReadonlySet<string> }
+  | {
+      mode: 'flat';
+      keys: ReadonlySet<string>;
+      shared?: ReadonlySet<string>;
+      own?: ReadonlySet<string>;
+    }
   | { mode: 'nested' | 'shared' }
 ) & { inner?: ReconcileInnerOptions | undefined };
 
@@ -194,6 +199,37 @@ function reconcileOptions(
   return scopedConfigPatch(declared, before, current, innerOptions);
 }
 
+function forwardedOptions(
+  bag: Record<string, unknown>,
+  scope: ReconcileInnerOptions | undefined,
+  includeShared = false,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(bag).filter(
+      ([key]) =>
+        key !== 'inner' &&
+        !CONTAINER_CONFIG_KEYS.has(key) &&
+        (scope?.mode !== 'flat' ||
+          scope.keys.has(key) ||
+          (includeShared && scope.shared?.has(key)) ||
+          (scope.own !== undefined && !scope.own.has(key))),
+    ),
+  );
+}
+
+/** Unwrap the live option scopes of composites that can read flat settings. */
+function flattenActiveOptions(
+  bag: Record<string, unknown>,
+  scope: ReconcileInnerOptions | undefined,
+): Record<string, unknown> {
+  if (scope?.mode !== 'flat' || !isRecord(bag.inner)) return bag;
+  const { inner, ...outer } = bag;
+  const active = forwardedOptions(flattenActiveOptions(inner, scope.inner), scope, true);
+  const dormant = forwardedOptions(outer, scope);
+  for (const key of Object.keys(dormant)) delete outer[key];
+  return { ...outer, ...active };
+}
+
 function scopedConfigPatch(
   declared: Record<string, unknown>,
   before: Record<string, unknown>,
@@ -202,27 +238,37 @@ function scopedConfigPatch(
 ): Record<string, unknown> {
   const nextInner = isRecord(declared.inner) ? declared.inner : undefined;
   const beforeInner = isRecord(before.inner) ? before.inner : undefined;
-  const currentInner = isRecord(current.inner) ? current.inner : {};
-  const flatKey = (key: string) =>
-    key !== 'inner' &&
-    !CONTAINER_CONFIG_KEYS.has(key) &&
-    (innerOptions?.mode !== 'flat' ||
-      innerOptions.keys.has(key) ||
-      (innerOptions.own !== undefined && !innerOptions.own.has(key)));
-  const forwarded = (bag: Record<string, unknown>) =>
-    Object.fromEntries(Object.entries(bag).filter(([key]) => flatKey(key)));
+  const currentInner = isRecord(current.inner) ? current.inner : undefined;
+  const forwarded = (bag: Record<string, unknown>, includeShared = false) =>
+    forwardedOptions(bag, innerOptions, includeShared);
 
   if (nextInner && innerOptions) {
     const { inner: _next, ...nextOuter } = declared;
     const { inner: _before, ...beforeOuter } = before;
     const entering = !beforeInner && innerOptions.mode === 'flat';
-    const moved = entering ? forwarded(current) : {};
-    const live = { ...currentInner, ...preserveOptions(moved, currentInner) };
-    const prior = beforeInner ?? (entering ? forwarded(beforeOuter) : {});
+    const moved = innerOptions.mode === 'flat' && !currentInner ? forwarded(current, true) : {};
+    const live = { ...currentInner, ...moved };
+    const prior =
+      beforeInner ??
+      (entering
+        ? Object.fromEntries(
+            Object.entries(forwarded(beforeOuter, true)).filter(
+              ([key]) =>
+                innerOptions.mode !== 'flat' ||
+                !innerOptions.shared?.has(key) ||
+                Object.hasOwn(nextInner, key) ||
+                !Object.hasOwn(nextOuter, key),
+            ),
+          )
+        : {});
     const updated = scopedConfigPatch(nextInner, prior, live, innerOptions.inner);
     const removed = Object.fromEntries(
       Object.keys(moved)
-        .filter((key) => !Object.hasOwn(nextOuter, key))
+        .filter(
+          (key) =>
+            !Object.hasOwn(nextOuter, key) &&
+            (innerOptions.mode !== 'flat' || !innerOptions.shared?.has(key)),
+        )
         .map((key) => [key, undefined]),
     );
     return {
@@ -235,18 +281,15 @@ function scopedConfigPatch(
   if (beforeInner && !nextInner) {
     if (innerOptions?.mode === 'flat') {
       const { inner: _before, ...beforeOuter } = before;
-      const moved = forwarded(currentInner);
+      const moved = forwarded(flattenActiveOptions(currentInner ?? {}, innerOptions.inner), true);
+      const prior = forwarded(flattenActiveOptions(beforeInner, innerOptions.inner), true);
       return {
         ...moved,
-        ...configPatch(
-          declared,
-          { ...beforeOuter, ...forwarded(beforeInner) },
-          { ...current, ...moved },
-        ),
+        ...configPatch(declared, { ...beforeOuter, ...prior }, { ...current, ...moved }),
         inner: undefined,
       };
     }
-    const remaining = unownedOptions(currentInner, beforeInner);
+    const remaining = unownedOptions(currentInner ?? {}, beforeInner);
     if (innerOptions?.mode === 'nested' || innerOptions?.mode === 'shared') {
       return {
         ...configPatch(declared, before, current),

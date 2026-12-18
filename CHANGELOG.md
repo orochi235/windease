@@ -8,6 +8,16 @@ section below.
 
 ## Unreleased
 
+- Store transactions restore their cache version on rollback, and drop
+  trials keep distinct cache keys. Wrap, dock, and keyboard operations
+  preserve live slots, placement locks, and strategy settings.
+- Declarative configuration keeps live changes when wrappers switch between
+  flat and nested options, and recognizes replacement option instances.
+- Throttled publication keeps focus and ancestry coherent, preserves wave
+  spacing through listener changes, and continues after callback errors.
+- Late pointer release follows the button that started the gesture. Undo
+  retains the restored position after a committed listener loop.
+
 - Grid seams follow the rows and tracks that the resize will draw, with
   consistent pointer and keyboard movement. Span bounds and cell drops
   follow the fitted grid capacity.
@@ -265,8 +275,18 @@ section below.
   `threw` on `transaction.end` is gone, and policies may
   not change the store. See the
   [migration table](README.md#300--operations-commit-whole).
-- Store placement records are read-only in TypeScript. Use `patchPlacement`,
-  `setPinned`, or `unpin` to change them.
+- Store placement, metadata, and activity records are read-only in TypeScript.
+  Use `patchPlacement` for placement, `setMeta` for metadata, and
+  `setActivity` or `patchActivity` for activity. Use `setPinned` or `unpin`
+  to change pins. `arrivalPlacement` reserves the `pinned` field.
+- `Store.getPinnedIndex` follows the published child order under a throttle.
+  `Store.getPinnedIndexTruth` reads the current slot.
+- A rehome can send a pane to a tray rescued by another nested binding.
+  Cascades preserve destroy locks and reject new children arriving during
+  teardown. A departure hook can replace a pane without losing its new slot.
+- Batch moves clean up the original source when a departure hook reroutes a
+  pane. Landing skips destroyed panes, and moving into a hidden branch hands
+  off focus. Reordering within a parent preserves unrelated lifecycle dwell.
 - Navigation policies receive `from: NodeId | null` so they can accept or refuse
   F6 and Shift+F6 before a pane has model focus.
 - An `acceptPolicy` and `strategy.canAccept` are asked about the tree the drop

@@ -87,12 +87,14 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
     reset: false,
   };
   c.transaction = tx;
+  const version = c.version;
   c.journal.mark();
   let result: T;
   try {
     result = fn();
   } catch (error) {
     c.journal.undoTo(0);
+    c.version = version;
     c.journal.clear();
     c.transaction = null;
     if (tx.queue.length > 0 && !c.trial) c.changes.undone();
@@ -106,6 +108,7 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
 
 function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: TransactionPair): T {
   const mark = c.journal.savepoint();
+  const version = c.version;
   const { pair: outerPair, touched, globals, flush, reset } = tx;
   const queued = tx.queue.length;
   const linked = tx.links?.length ?? 0;
@@ -115,6 +118,7 @@ function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: Transac
     result = fn();
   } catch (error) {
     c.journal.undoTo(mark.at);
+    c.version = version;
     c.journal.release(mark);
     const reported = tx.queue.length > queued;
     tx.queue.length = queued;
@@ -307,8 +311,18 @@ function abandon(c: StoreCore, session: DeliverySession, next: Delivery): Invari
 
 /** Tell subscribers, after any events still being delivered. */
 export function notifyAfterDelivery(c: StoreCore, notify: () => void): void {
-  if (c.delivery) c.delivery.notify = notify;
-  else notify();
+  if (c.delivery) {
+    c.delivery.notify = notify;
+    return;
+  }
+  // An explicit flush can notify without an event delivery in progress.
+  const { locksSuspended } = c;
+  c.locksSuspended = 0;
+  try {
+    notify();
+  } finally {
+    c.locksSuspended = locksSuspended;
+  }
 }
 
 export interface DirtyOptions {

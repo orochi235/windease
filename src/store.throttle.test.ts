@@ -1198,9 +1198,6 @@ describe('Store publication invariants', () => {
     incoming.focus?.send('focus');
     store.registerNode(incoming);
     clock.advance(10);
-    expect(store.focusedId).toBe(former);
-    expect(store.getNode(next)).toBeUndefined();
-    clock.advance(90);
     expect(store.focusedId).toBe(next);
     expect(store.getNode(former)?.focus?.state).toBe('blurred');
     expect(store.getNode(next)?.focus?.state).toBe('focused');
@@ -1284,10 +1281,34 @@ describe('Store publication invariants', () => {
     clock.advance(10);
     expect(store.getNode(root)?.container?.childOrder).toEqual([pinned]);
     expect(store.getNode(pinned)?.membership?.placement.pinned).toBe(true);
-    expect(store.getPinnedIndex(pinned)).toBe(1);
+    expect(store.getPinnedIndex(pinned)).toBe(0);
+    expect(store.getPinnedIndexTruth(pinned)).toBe(1);
     clock.advance(40);
     expect(store.getNode(root)?.container?.childOrder).toEqual([first, pinned]);
     expect(store.getNode(pinned)?.membership?.placement.pinned).toBe(true);
+    expect(store.getPinnedIndex(pinned)).toBe(1);
+  });
+
+  it('reorders a batch inside its parent without releasing a child’s lifecycle dwell', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10, dwell: { lifecycle: 100 } }, clock });
+    const root = nid('root');
+    const a = nid('a');
+    const b = nid('b');
+    store.registerNode(zone(root));
+    for (const id of [a, b]) {
+      store.registerNode(panel(id, root));
+      store.showNode(id);
+    }
+    store.flushNow();
+
+    store.hideNode(a);
+    store.moveNodes([a], root, 1);
+    clock.advance(10);
+    expect(store.getNode(root)?.container?.childOrder).toEqual([b, a]);
+    expect(store.getNode(a)?.lifecycle.state).toBe('visible');
+    clock.advance(90);
+    expect(store.getNode(a)?.lifecycle.state).toBe('hidden');
   });
 
   it('publishes unrelated writes within their own notify window during a dwell', () => {
@@ -2033,4 +2054,347 @@ describe('publication after listener failure and focus dwell', () => {
     clock.advance(1);
     expect(store.getNode(root)?.lifecycle.state).toBe('visible');
   });
+});
+
+describe('publication wave revalidation', () => {
+  it('uses a replacement root’s new registration rank within the active wave', () => {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle: { notifyMs: 10, stagger: { batch: 2, ms: 40 } } });
+    const a = nid('a');
+    const b = nid('b');
+    const c = nid('c');
+    for (const id of [a, b, c]) store.registerNode(zone(id));
+    store.flushNow();
+    const original = store.published.getNode(b);
+    store.events.on('throttle.published', ({ id }) => {
+      if (id !== a) return;
+      store.unregisterNode(b);
+      store.registerNode(zone(b));
+    });
+    for (const id of [a, b, c]) store.setMeta(id, { edited: true });
+
+    clock.advance(10);
+    expect(store.published.getNode(b)).toBe(original);
+    expect(store.published.getMeta(c)).toEqual({ edited: true });
+    clock.advance(40);
+    expect(store.published.getNode(b)).not.toBe(original);
+    expect(store.published.rootIds).toEqual([a, c, b]);
+  });
+
+  it('revisits older dwell entries when a listener makes their structural group ready', async () => {
+    const clock = new FakeClock();
+    const store = new Store({
+      clock,
+      throttle: { dwell: { lifecycle: 300 }, stagger: { batch: 2, ms: 40 } },
+    });
+    for (const id of ['source', 'target']) store.registerNode(zone(id));
+    store.registerNode(panel('a', 'source'));
+    for (const id of ['b', 'c']) store.registerNode(zone(id));
+    store.showNode(nid('a'));
+    store.flushNow();
+    store.events.on('throttle.published', ({ id }) => {
+      if (id === nid('b')) store.moveNode(nid('a'), nid('target'));
+    });
+
+    store.hideNode(nid('a'));
+    store.setMeta(nid('b'), { updated: true });
+    store.setMeta(nid('c'), { updated: true });
+    await tick();
+
+    expect(store.published.getParent(nid('a'))?.id).toBe('target');
+    expect(store.published.getMeta(nid('c'))).toEqual({});
+    clock.advance(40);
+    expect(store.published.getMeta(nid('c'))).toEqual({ updated: true });
+  });
+
+  it.each(['roots', 'siblings'])(
+    'batches %s before publishing edges in a full notify-window drain',
+    (kind) => {
+      const clock = new FakeClock();
+      const store = new Store({ clock, throttle: { notifyMs: 32, stagger: { batch: 1, ms: 40 } } });
+      const parent = nid('parent');
+      if (kind === 'siblings') {
+        store.registerNode(zone(parent));
+        store.flushNow();
+      }
+      const ids = ['a', 'b', 'c', 'd'].map(nid);
+      const observed: NodeId[][] = [];
+      store.events.on('throttle.published', ({ id }) => {
+        if (!ids.includes(id)) return;
+        const order =
+          kind === 'roots'
+            ? store.published.rootIds
+            : store.published.getChildren(parent).map(({ id }) => id);
+        observed.push([...order]);
+      });
+      for (const id of ids) store.registerNode(kind === 'roots' ? zone(id) : panel(id, parent));
+
+      store.flushNow();
+
+      expect(observed).toEqual(ids.map(() => ids));
+    },
+  );
+
+  it('lets a fresh update wake before a focus dwell that holds stagger overflow', () => {
+    const clock = new FakeClock();
+    const store = new Store({
+      clock,
+      throttle: { notifyMs: 10, dwell: { focus: 500 }, stagger: { batch: 1, ms: 40 } },
+    });
+    const root = nid('root');
+    store.registerNode(zone(root));
+    store.showNode(root);
+    for (const id of ['b', 'a', 'c', 'd']) {
+      store.registerNode(panel(id, root));
+      store.showNode(nid(id));
+    }
+    store.focusNode(nid('a'));
+    store.flushNow();
+    const off = store.subscribe(() => {
+      off();
+      store.focusNode(nid('c'));
+    });
+
+    store.setMeta(nid('b'), { edited: true });
+    store.setMeta(nid('a'), { edited: true });
+    clock.advance(20);
+    store.setMeta(nid('d'), { edited: true });
+    clock.advance(10);
+
+    expect(store.published.getMeta(nid('d'))).toEqual({ edited: true });
+    expect(store.published.focusedId).toBe('a');
+    clock.advance(480);
+    expect(store.published.focusedId).toBe('c');
+  });
+
+  it('retains the stagger deadline when eligible overflow joins existing entries', () => {
+    const clock = new FakeClock();
+    const store = new Store({
+      clock,
+      throttle: { notifyMs: 10, dwell: { lifecycle: 100 }, stagger: { batch: 1, ms: 40 } },
+    });
+    for (const id of ['source', 'target']) store.registerNode(zone(id));
+    for (const id of ['first', 'second']) {
+      store.registerNode(panel(id, 'source'));
+      store.showNode(nid(id));
+    }
+    store.flushNow();
+    store.events.on('throttle.published', ({ id }) => {
+      if (id === nid('first')) store.moveNode(nid('second'), nid('target'));
+    });
+    store.hideNode(nid('first'));
+    store.hideNode(nid('second'));
+    clock.advance(95);
+    store.setMeta(nid('source'), { edited: true });
+    store.setMeta(nid('target'), { edited: true });
+    clock.advance(10);
+    expect(store.published.getParent(nid('second'))?.id).toBe('source');
+    clock.advance(35);
+    expect(store.published.getParent(nid('second'))?.id).toBe('target');
+  });
+
+  it('publishes the cycle-breaking move before two moves linked through their common parent', () => {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } } });
+    for (const id of ['r', 't']) store.registerNode(zone(id));
+    for (const [id, parent] of [
+      ['a', 'r'],
+      ['a-inner', 'a'],
+      ['x', 'a-inner'],
+      ['u', 'x'],
+      ['b', 'r'],
+      ['b-inner', 'b'],
+      ['v', 'b-inner'],
+    ] as const)
+      store.registerNode(
+        createNode({
+          id: nid(id),
+          parentId: nid(parent),
+          container: { strategyId: 'grid', config: {} },
+        }),
+      );
+    store.flushNow();
+    store.setMeta(nid('a'), { edited: true });
+    clock.advance(1);
+    store.moveNode(nid('x'), nid('t'));
+    store.moveNode(nid('a'), nid('v'));
+    store.moveNode(nid('b'), nid('u'));
+
+    clock.advance(9);
+    expect(store.published.getParent(nid('x'))?.id).toBe('t');
+    expect(store.published.getParent(nid('a'))?.id).toBe('r');
+    expect(store.published.getParent(nid('b'))?.id).toBe('r');
+    clock.advance(40);
+    expect(store.published.getAncestors(nid('a')).map(({ id }) => id)).toEqual([
+      't',
+      'x',
+      'u',
+      'b',
+      'b-inner',
+      'v',
+      'a',
+    ]);
+  });
+});
+
+describe('focus publication follows the published ancestry', () => {
+  it('publishes a moved ancestor with the descendant that takes focus', () => {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } } });
+    store.registerNode(zone('from'));
+    store.showNode(nid('from'));
+    store.registerNode(panel('old', 'from'));
+    store.showNode(nid('old'));
+    for (const id of ['hidden', 'target']) {
+      store.registerNode(zone(id));
+      store.showNode(nid(id));
+    }
+    store.registerNode(
+      createNode({
+        id: nid('group'),
+        parentId: nid('hidden'),
+        container: { strategyId: 'grid', config: {} },
+      }),
+    );
+    store.showNode(nid('group'));
+    store.registerNode(panel('next', 'group'));
+    store.showNode(nid('next'));
+    store.hideNode(nid('hidden'));
+    store.focusNode(nid('old'));
+    store.flushNow();
+    const snapshots: [NodeId | null, NodeId | undefined][] = [];
+    store.events.on('throttle.published', () => {
+      snapshots.push([store.published.focusedId, store.published.getRoot(nid('next'))?.id]);
+    });
+
+    store.moveNode(nid('group'), nid('target'));
+    store.focusNode(nid('next'));
+    clock.advance(10);
+
+    expect(snapshots.length).toBeGreaterThan(0);
+    expect(snapshots.every(([focus, root]) => focus !== 'next' || root === 'target')).toBe(true);
+    expect(store.published.focusedId).toBe('next');
+  });
+
+  it('holds unchanged focus’s reparenting until its new ancestor is visible', () => {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle: { notifyMs: 10, dwell: { lifecycle: 300 } } });
+    for (const id of ['source', 'target']) {
+      store.registerNode(zone(id));
+      store.showNode(nid(id));
+    }
+    store.registerNode(
+      createNode({
+        id: nid('group'),
+        parentId: nid('target'),
+        container: { strategyId: 'grid', config: {} },
+      }),
+    );
+    store.showNode(nid('group'));
+    store.registerNode(panel('focused', 'source'));
+    store.showNode(nid('focused'));
+    store.focusNode(nid('focused'));
+    store.hideNode(nid('target'));
+    store.flushNow();
+
+    store.showNode(nid('target'));
+    store.moveNode(nid('focused'), nid('group'));
+    clock.advance(10);
+    expect(store.published.focusedId).toBe('focused');
+    expect(store.published.getRoot(nid('focused'))?.id).toBe('source');
+    clock.advance(290);
+    expect(store.published.getRoot(nid('focused'))?.id).toBe('target');
+    expect(store.published.getNode(nid('target'))?.lifecycle.state).toBe('visible');
+  });
+
+  it('holds a mounted ancestor’s destruction until the affected focus blurs', () => {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle: { notifyMs: 10, dwell: { focus: 100 } } });
+    const root = zone('root');
+    store.registerNode(root);
+    store.registerNode(panel('focused', 'root'));
+    store.showNode(nid('focused'));
+    store.focusNode(nid('focused'));
+    store.flushNow();
+    expect(store.published.focusedId).toBe('focused');
+    root.lifecycle.send('destroy');
+
+    clock.advance(10);
+    expect(store.published.getNode(root.id)?.lifecycle.state).toBe('mounted');
+    expect(store.published.focusedId).toBe('focused');
+    clock.advance(90);
+    expect(store.published.getNode(root.id)?.lifecycle.state).toBe('destroyed');
+    expect(store.published.focusedId).toBeNull();
+  });
+
+  it.each(['register', 'unregister'])('bypasses the focus handoff dwell on %s', (action) => {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle: { notifyMs: 10, dwell: { focus: 150 } } });
+    const root = nid('root');
+    store.registerNode(zone(root));
+    store.showNode(root);
+    store.registerNode(panel('a', root));
+    store.showNode(nid('a'));
+    if (action === 'unregister') {
+      store.registerNode(panel('b', root));
+      store.showNode(nid('b'));
+    }
+    store.focusNode(nid('a'));
+    store.flushNow();
+
+    if (action === 'unregister') store.unregisterNode(nid('a'));
+    else {
+      store.registerNode(panel('b', root));
+      store.showNode(nid('b'));
+      store.focusNode(nid('b'));
+    }
+    expect(store.getPending(nid('b'))?.eligibleAt).toBe(0);
+    clock.advance(10);
+    expect(store.published.focusedId).toBe('b');
+    expect(store.published.getChildren(root).map(({ id }) => id)).toEqual(
+      action === 'register' ? ['a', 'b'] : ['b'],
+    );
+  });
+
+  it('caps an unfinished handoff while focus keeps moving to fresh targets', () => {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle: { notifyMs: 10, dwell: { focus: 100 } } });
+    const root = nid('root');
+    store.registerNode(zone(root));
+    store.showNode(root);
+    for (let i = 0; i < 8; i++) {
+      const id = nid(`focus-${i}`);
+      store.registerNode(panel(id, root));
+      store.showNode(id);
+    }
+    store.focusNode(nid('focus-0'));
+    store.flushNow();
+    for (let i = 1; i < 8; i++) {
+      store.focusNode(nid(`focus-${i}`));
+      if (i < 7) clock.advance(60);
+    }
+
+    expect(store.published.focusedId).toBe('focus-0');
+    expect(store.getPending(nid('focus-0'))?.eligibleAt).toBe(400);
+    clock.advance(40);
+    expect(store.published.focusedId).toBe('focus-7');
+  });
+});
+
+it('flushes a pending passthrough notification synchronously inside a subscriber', async () => {
+  const store = new Store();
+  const id = nid('root');
+  store.registerNode(zone(id));
+  store.flushNow();
+  const order: string[] = [];
+  const stop = store.subscribe(() => {
+    stop();
+    store.setMeta(id, { edited: true });
+    store.flushNow();
+    order.push('returned');
+  });
+  store.subscribe(() => order.push('notified'));
+  store.setMeta(id, { edited: false });
+  await tick();
+  expect(order).toEqual(['notified', 'returned', 'notified']);
 });

@@ -181,6 +181,51 @@ describe('a trial', () => {
     expect(queued).toBe(0);
   });
 
+  it('never reuses a speculative version, including versions from rolled back transactions', () => {
+    const store = build();
+    const base = coreOf(store).version;
+    const speculative = [1, 2].map((marker) =>
+      runTrial(store, () => {
+        store.setMeta(A, { marker });
+        return coreOf(store).version;
+      }),
+    );
+    expect(speculative.every(({ ok }) => ok)).toBe(true);
+    const versions = speculative.map((trial) => trial.ok && trial.result);
+    expect(new Set(versions).size).toBe(2);
+    expect(coreOf(store).version).toBe(base);
+    const rolledBack = () => {
+      store.setMeta(A, { marker: 3 });
+      throw new Error('veto');
+    };
+    expect(() => store.transact(rolledBack)).toThrow('veto');
+    expect(coreOf(store).version).toBe(base);
+    store.transact(() => {
+      store.setMeta(A, { marker: 4 });
+      const outer = coreOf(store).version;
+      expect(() => store.transact(rolledBack)).toThrow('veto');
+      expect(coreOf(store).version).toBe(outer);
+    });
+  });
+
+  it('keeps its live keys iterator moving when each attempted removal is vetoed', () => {
+    const store = build();
+    const before = [...store.truth.nodes.keys()];
+    const visited = [];
+    for (const id of store.truth.nodes.keys()) {
+      visited.push(id);
+      expect(visited.length).toBeLessThanOrEqual(before.length);
+      expect(() =>
+        store.transact(() => {
+          store.unregisterNode(id);
+          throw new Error('veto');
+        }),
+      ).toThrow('veto');
+    }
+    expect(visited).toEqual(before);
+    expect([...store.truth.nodes.keys()]).toEqual(before);
+  });
+
   it('leaves the version as it was, which a commit moves on', () => {
     const store = build();
     const { version } = coreOf(store);

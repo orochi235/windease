@@ -28,8 +28,8 @@ export interface MutateOptions {
 export interface MoveOptions extends MutateOptions {
   /** Release a grid cell even when inserting at the existing child-order index. */
   clearCell?: boolean;
-  /** Patch each node before arrival hooks. A cell value puts the entire move batch on one cell. */
-  arrivalPlacement?: Record<string, unknown>;
+  /** Patch each node before arrival hooks. A cell puts the whole batch in it. Use `setPinned` for pins. */
+  arrivalPlacement?: Record<string, unknown> & { pinned?: never };
 }
 
 /** Identifies the destination whose own accept lock cannot block initial filling. */
@@ -70,10 +70,11 @@ export const DESTROY_BEFORE_REHOME = Symbol('destroyBeforeRehome');
 export const DEFER_PARENT_COALESCENCE = Symbol('deferParentCoalescence');
 /** Local child transfers that precede the removal of an enclosing binding. */
 export const REHOME_NESTED_BINDINGS = Symbol('rehomeNestedBindings');
+export type NestedRehomes = ReadonlyMap<NodeId, { to: NodeId; owned: ReadonlySet<NodeId> }>;
 export type BindingRehomeOptions = UnregisterOptions & {
   [DESTROY_BEFORE_REHOME]?: readonly NodeId[];
   [DEFER_PARENT_COALESCENCE]?: (coalesce: () => void) => void;
-  [REHOME_NESTED_BINDINGS]?: ReadonlyMap<NodeId, { to: NodeId; owned: ReadonlySet<NodeId> }>;
+  [REHOME_NESTED_BINDINGS]?: NestedRehomes;
 };
 
 /** How a turn is eased. `t` and the return are both 0…1. */

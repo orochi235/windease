@@ -15,6 +15,12 @@ export function isRecord(v: unknown): v is Record<string, unknown> {
   );
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (!isRecord(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
 const EMPTY_OPTIONS: Record<string, unknown> = Object.freeze({});
 
 /** Pass a valid option bag to a strategy without changing the stored config. */
@@ -32,13 +38,8 @@ export function snapshotConfig(config: Record<string, unknown>): Record<string, 
     if (value instanceof URL) return new URL(value.href);
     if (value instanceof Date) return new Date(value);
     if (value instanceof RegExp) return new RegExp(value);
-    if (isRecord(value)) {
-      const prototype = Object.getPrototypeOf(value);
-      if (prototype === Object.prototype || prototype === null) {
-        return Object.fromEntries(
-          Object.entries(value).map(([key, item]) => [key, snapshot(item)]),
-        );
-      }
+    if (isPlainRecord(value)) {
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, snapshot(item)]));
     }
     return value;
   };
@@ -81,7 +82,7 @@ export function sameConfig(a: unknown, b: unknown): boolean {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
     return a.every((v, i) => sameConfig(v, b[i]));
   }
-  if (!isRecord(a) || !isRecord(b)) return false;
+  if (!isPlainRecord(a) || !isPlainRecord(b)) return false;
   const keys = Object.keys(a);
   if (keys.length !== Object.keys(b).length) return false;
   return keys.every((k) => Object.hasOwn(b, k) && sameConfig(a[k], b[k]));

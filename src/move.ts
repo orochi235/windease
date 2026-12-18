@@ -4,7 +4,7 @@ import { applyDrop } from './dnd/DragEngine/commit/apply.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
 import { projectDeparture } from './drop-departure.js';
 import { resolveNavigation } from './focus/resolve.js';
-import { focusHost } from './focus/strategy-visibility.js';
+import { focusHost, layoutStrategyFor } from './focus/strategy-visibility.js';
 import { isFocusable, isShownInAncestors, isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
 import type { LayoutStrategy } from './layout-types.js';
@@ -120,10 +120,13 @@ function policyWorld(
   parentId: NodeId,
   { strategies, naturalSizeOf }: MoveAcceptance,
 ) {
+  const parent = store.truth.getNode(parentId);
   return {
     store,
     getStrategy: (strategyId: string) =>
-      strategies?.get(strategyId) ?? focusHost(store, parentId)?.registry.get(strategyId),
+      strategies?.get(strategyId) ??
+      focusHost(store, parentId)?.registry.get(strategyId) ??
+      (parent?.container?.strategyId === strategyId ? layoutStrategyFor(store, parent) : undefined),
     naturalSizeOf: (container: NodeId, child: NodeId) =>
       naturalSizeOf?.(container, child) ?? focusHost(store, container)?.natural().get(child),
   };

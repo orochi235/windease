@@ -1,4 +1,4 @@
-import { LockedError, NodeNotFoundError } from '../errors.js';
+import { InvariantViolationError, LockedError, NodeNotFoundError } from '../errors.js';
 import type { FocusDeparture } from '../focus/strategy-visibility.js';
 import type { SuccessorPolicy } from '../focus/successor.js';
 import type { MachineOwner } from '../fsm.js';
@@ -43,13 +43,15 @@ export interface StoreCore {
   trial: boolean;
   /** Counts writes to truth, so a cache of what truth implies can tell it is stale. */
   version: number;
+  /** Last allocated tree version, including discarded speculative versions. */
+  nextVersion: number;
   readonly changes: ChangeChannel;
   emitter: StoreEmitter;
   /** Makes a raw `send` to a registered node's machine a mutation like any other. */
   readonly machineOwner: MachineOwner;
   /** Subtrees currently being removed, which cannot regain focus. */
   readonly focusDepartures: FocusDeparture[];
-  coalescing: boolean;
+  readonly coalescing: Set<NodeId>;
   readonly subscribers: Set<() => void>;
   readonly publisher: Publisher;
   locksSuspended: number;
@@ -130,6 +132,22 @@ export function isDescendantOf(c: StoreCore, maybeDescendant: NodeId, ancestor: 
     current = c.nodes.get(current.membership.parentId);
   }
   return false;
+}
+
+/** A removal has already committed to deleting every descendant in this branch. */
+export function assertParentStays(c: StoreCore, parentId: NodeId, childId?: NodeId): void {
+  if (
+    c.focusDepartures.some(
+      ({ departing, removeSlot }) =>
+        removeSlot && (departing === parentId || isDescendantOf(c, parentId, departing)),
+    )
+  ) {
+    throw new InvariantViolationError(
+      'removing-parent',
+      `cannot add a child under parent ${parentId} during removal`,
+      { parentId, ...(childId === undefined ? {} : { childId }) },
+    );
+  }
 }
 
 export function assertUnlocked(

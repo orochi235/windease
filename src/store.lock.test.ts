@@ -106,6 +106,21 @@ describe('Store — setLock / getLock', () => {
     expect(s.isLocked(p, 'move')).toBe(true);
   });
 
+  it('enforces locks in subscribers called by a direct flush', () => {
+    const { s, p } = seeded();
+    s.showNode(p);
+    s.setLock(p, { hide: true });
+    const off = s.subscribe(() => {
+      expect(() => s.hideNode(p)).toThrow(LockedError);
+    });
+    s.withLocksSuspended(() => {
+      s.flushNow();
+      expect(s.isLocked(p, 'hide')).toBe(false);
+    });
+    off();
+    expect(s.getNode(p)?.lifecycle.state).toBe('visible');
+  });
+
   it('returns an empty set for a nonexistent node instead of throwing', () => {
     const { s } = seeded();
     expect(s.getLock(asNodeId('does-not-exist'))).toEqual({});

@@ -7,7 +7,7 @@ import { type DirtyEntry, nodesOf, type PublisherState } from './state.js';
 
 /** Publish everything pending right now, bypassing every gate. */
 export function flushNow(s: PublisherState): void {
-  if (s.notifying && !s.dirty?.size && !s.globalsDirty) return;
+  if (s.notifying && !(s.passthrough ? s.scheduled : s.dirty?.size || s.globalsDirty)) return;
   cancelScheduled(s);
   s.notifyAt = undefined;
   trace('throttle', `flushNow: bypassing gates for ${s.dirty?.size ?? 0} dirty node(s)`);
@@ -60,6 +60,7 @@ export function reset(s: PublisherState): void {
     const g = s.readGlobals();
     s.publishedRootIds = [...g.rootIds];
     s.publishedFocusedId = g.focusedId;
+    s.focusPendingSince = undefined;
   }
 
   const dirty = s.dirty;

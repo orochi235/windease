@@ -32,7 +32,15 @@ export function arrange(c: StoreCore, parentId: NodeId, change: Arrangement): Ar
   markDirty(c, parentId, { bypass: true });
   if ('remove' in change) {
     const left = before.filter((id) => !change.remove.has(id));
-    emitOrderChanges(c, parentId, left, after);
+    // Compaction alone is implicit for unpinned children. A pin reports its
+    // actual slot, even if its position in the compacted order stayed put.
+    emitOrderChanges(
+      c,
+      parentId,
+      before,
+      after,
+      (id, index) => left[index] !== id || isPinned(c.nodes, id),
+    );
   } else if ('exact' in change || 'replacement' in change) {
     emitOrderChanges(c, parentId, before, after);
   }
@@ -45,11 +53,12 @@ function emitOrderChanges(
   parentId: NodeId,
   before: readonly NodeId[],
   after: readonly NodeId[],
+  reports: (id: NodeId, index: number) => boolean = () => true,
 ): void {
   const previous = new Map(before.map((id, index) => [id, index]));
   for (const [toIndex, id] of after.entries()) {
     const fromIndex = previous.get(id);
-    if (fromIndex !== undefined && fromIndex !== toIndex) {
+    if (fromIndex !== undefined && fromIndex !== toIndex && reports(id, toIndex)) {
       emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, before, {
         focusedId: c.focusedId,
       });

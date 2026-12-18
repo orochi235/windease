@@ -621,6 +621,40 @@ it('rehomes nested panes into a tray that moves out with the outer rehome', asyn
   expect(store.truth.getNode(pane)?.membership?.parentId).toBe(tray);
 });
 
+it.each([false, true])(
+  'rehomes into a tray rescued by a sibling binding (rescuer first = %s)',
+  async (rescuerFirst) => {
+    const store = setupStore();
+    const outer = asNodeId('outer');
+    const first = asNodeId('first');
+    const rescuer = asNodeId('rescuer');
+    const tray = asNodeId('tray');
+    const archive = asNodeId('archive');
+    const pane = asNodeId('pane');
+    const strip = { strategyId: 'strip', config: {} };
+    store.registerNode(createNode({ id: archive, container: strip }));
+    const a = <Zone key="first" id={first} strategyId="strip" rehome={tray} />;
+    const b = <Zone key="rescuer" id={rescuer} strategyId="strip" rehome={archive} />;
+    const tree = (show: boolean) => (
+      <Provider store={store}>
+        {show && (
+          <Zone id={outer} parentId={asNodeId('root')} strategyId="strip">
+            {rescuerFirst ? [b, a] : [a, b]}
+          </Zone>
+        )}
+      </Provider>
+    );
+    const { rerender } = render(tree(true));
+    store.registerNode(createNode({ id: tray, parentId: rescuer, container: strip }));
+    store.registerNode(createNode({ id: pane, parentId: first }));
+    await act(async () => rerender(tree(false)));
+
+    expect(store.truth.getNode(outer)).toBeUndefined();
+    expect(store.truth.getParent(tray)?.id).toBe(archive);
+    expect(store.truth.getParent(pane)?.id).toBe(tray);
+  },
+);
+
 it.each([true, false])(
   'recovers an explicit child pointed elsewhere during parent teardown (child first = %s)',
   async (childFirst) => {
