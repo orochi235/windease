@@ -340,9 +340,11 @@ function useOverlayMount(
             } else {
               for (const { target: dialog, oldValue } of changed) {
                 if (!(dialog instanceof view.HTMLDialogElement)) continue;
+                const opened = isModal(dialog);
+                if (opened && oldValue !== null) continue;
                 const at = openedModals.indexOf(dialog);
                 if (at >= 0) openedModals.splice(at, 1);
-                if (oldValue === null && isModal(dialog)) openedModals.push(dialog);
+                if (opened) openedModals.push(dialog);
               }
               fallback();
             }
