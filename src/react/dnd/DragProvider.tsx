@@ -7,7 +7,6 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
   useSyncExternalStore,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -170,7 +169,7 @@ function DragOverlayPortal({
       for (const element of styles.values()) element.remove();
     };
   }, [controller, render, rejected, pointerType, target]);
-  const mount = useOverlayMount(target, controller, cursor);
+  const mount = useOverlayMount(target, controller);
   const overlay = render({
     draggingId: state.draggingId,
     cursor,

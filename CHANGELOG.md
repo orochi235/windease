@@ -8,6 +8,11 @@ section below.
 
 ## Unreleased
 
+- The drag ghost rises above a modal opened in a shadow root before its drop
+  target registered, or just before a shadow target left. Without popover
+  support it also follows the order modals and fullscreen elements opened in,
+  mounts in a nested shadow root's fullscreen element, and stays at the pointer
+  while the modal holding it animates.
 - The default drag ghost stays inside the viewport at its edges.
 - A locked grip inside a closed shadow root no longer lets its press drag the
   pane around it.

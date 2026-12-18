@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
-import type { DragController, DragState } from '../../dnd/DragController.js';
+import type { DragController } from '../../dnd/DragController.js';
 import { elementFrame, holdingAncestors } from '../../element-frame.js';
 import { composedContains, composedParent } from '../../view-dom.js';
 
@@ -12,6 +12,31 @@ function isModal(element: Element): boolean {
   } catch {
     return false;
   }
+}
+
+/** The fullscreen element itself. Every root around a nested one reports its own
+ *  shadow host in its place, so the deepest report is the real one. */
+function fullscreenIn(document: Document, shadows: Iterable<ShadowRoot>): Element | null {
+  let deepest: Element | null = document.fullscreenElement ?? null;
+  for (const { fullscreenElement } of shadows) {
+    if (fullscreenElement && (!deepest || composedContains(deepest, fullscreenElement)))
+      deepest = fullscreenElement;
+  }
+  while (deepest?.shadowRoot?.fullscreenElement) deepest = deepest.shadowRoot.fullscreenElement;
+  return deepest;
+}
+
+function isFullscreen(element: Element): boolean {
+  try {
+    return element.matches(':fullscreen');
+  } catch {
+    return false;
+  }
+}
+
+function closestModal(element: Element | null | undefined): Element | undefined {
+  for (let at = element; at; at = composedParent(at)) if (isModal(at)) return at;
+  return undefined;
 }
 
 /** Keep the fallback portal's fixed coordinate system aligned to the viewport. */
@@ -37,13 +62,8 @@ function alignFallback(host: HTMLElement, view: Window): void {
 export function useOverlayMount(
   target: Document | null,
   controller: DragController,
-  cursor: DragState['cursor'],
 ): HTMLElement | null {
-  const [layer, setLayer] = useState<{
-    document: Document;
-    host: HTMLElement;
-    align: () => void;
-  } | null>(null);
+  const [layer, setLayer] = useState<{ document: Document; host: HTMLElement } | null>(null);
   useLayoutEffect(() => {
     const body = target?.body;
     if (!target || !body) return;
@@ -64,56 +84,63 @@ export function useOverlayMount(
     });
     const view = target.defaultView;
     const shadows = new Set<ShadowRoot>();
-    const openedModals: Element[] = [];
-    let popover = typeof host.showPopover === 'function';
-    const align = () => {
-      if (!popover && view) alignFallback(host, view);
+    // Kept once seen: a root still hides its fullscreen element and modals after its target leaves.
+    const seen = new Set<ShadowRoot>();
+    // Modals and fullscreen elements in the order they entered the top layer, oldest first.
+    const topLayer: Element[] = [];
+    const enter = (element: Element) => {
+      const at = topLayer.indexOf(element);
+      if (at >= 0) topLayer.splice(at, 1);
+      topLayer.push(element);
     };
-    const fallback = () => {
-      const fullscreen =
-        [...shadows].map((root) => root.fullscreenElement).find(Boolean) ??
-        target.fullscreenElement;
-      const usable = (element: Element) =>
-        isModal(element) && (!fullscreen || composedContains(fullscreen, element));
-      for (let i = openedModals.length - 1; i >= 0; i--) {
-        const dialog = openedModals[i];
-        if (dialog && !isModal(dialog)) openedModals.splice(i, 1);
-      }
-      let modal = [...openedModals].reverse().find(usable);
+    let popover = typeof host.showPopover === 'function';
+    const modalAtCursor = () => {
       const at = controller.state()?.cursor;
-      if (!modal && at) {
-        let hit = target.elementFromPoint?.(at.x, at.y) ?? null;
-        while (hit) {
-          const shadow = hit.shadowRoot ?? [...shadows].find((scope) => scope.host === hit);
-          const inside = shadow?.elementFromPoint?.(at.x, at.y);
-          if (!inside || inside === hit) break;
-          hit = inside;
-        }
-        for (let element = hit; element; element = composedParent(element)) {
-          if (usable(element)) {
-            modal = element;
-            break;
-          }
-        }
+      if (!at) return undefined;
+      let hit = target.elementFromPoint?.(at.x, at.y) ?? null;
+      while (hit) {
+        const shadow = hit.shadowRoot ?? [...seen].find((scope) => scope.host === hit);
+        const inside = shadow?.elementFromPoint?.(at.x, at.y);
+        if (!inside || inside === hit) break;
+        hit = inside;
       }
-      if (!modal && host.parentElement && usable(host.parentElement)) modal = host.parentElement;
-      for (
-        let node = controller.dragSourceElement;
-        !modal && node;
-        node = composedParent(node) ?? undefined
-      ) {
-        if (usable(node)) modal = node;
+      return closestModal(hit);
+    };
+    /** Place the modals that opened unseen: the one under the cursor is on top, and
+     *  any other is above the fullscreen element only when inside it. */
+    const enterUnseen = (root: Document | ShadowRoot, fullscreen: Element | null) => {
+      const hit = modalAtCursor();
+      if (hit && !topLayer.includes(hit)) topLayer.push(hit);
+      for (const dialog of [...root.querySelectorAll('dialog[open]')].reverse()) {
+        if (!isModal(dialog) || topLayer.includes(dialog)) continue;
+        const above = fullscreen !== null && composedContains(fullscreen, dialog);
+        topLayer.splice(above ? topLayer.indexOf(fullscreen) + 1 : 0, 0, dialog);
       }
-      if (!modal) {
-        for (const root of [target, ...shadows]) {
-          for (const dialog of root.querySelectorAll('dialog[open]')) {
-            if (usable(dialog)) modal = dialog;
-          }
+    };
+    const fallback = (joined: Iterable<Document | ShadowRoot> = []) => {
+      const fullscreen = fullscreenIn(target, seen);
+      for (let i = topLayer.length - 1; i >= 0; i--) {
+        const element = topLayer[i];
+        if (element && element !== fullscreen && !isModal(element) && !isFullscreen(element))
+          topLayer.splice(i, 1);
+      }
+      if (fullscreen && !topLayer.includes(fullscreen)) topLayer.push(fullscreen);
+      for (const root of joined) {
+        if (root === target) {
+          const source = closestModal(controller.dragSourceElement);
+          if (source) enter(source);
         }
+        enterUnseen(root, fullscreen);
       }
-      const mount = modal ?? fullscreen ?? target.body;
+      let top = topLayer.at(-1);
+      if (!top || !isModal(top)) {
+        const hit = modalAtCursor();
+        if (hit && !topLayer.includes(hit)) topLayer.push(hit);
+        top = topLayer.at(-1);
+      }
+      const mount = top ?? target.body;
       if (mount && host.parentNode !== mount) mount.append(host);
-      align();
+      if (view) alignFallback(host, view);
     };
     if (popover) {
       host.setAttribute('popover', 'manual');
@@ -149,27 +176,20 @@ export function useOverlayMount(
       )
         raise();
     };
+    const onMutations = (changes: MutationRecord[]) => {
+      if (!view) return;
+      let opened = false;
+      for (const { type, target: dialog, oldValue } of changes) {
+        if (type !== 'attributes' || !(dialog instanceof view.HTMLDialogElement)) continue;
+        if (popover) opened ||= dialog.open;
+        else if (oldValue === null && isModal(dialog)) enter(dialog);
+      }
+      if (!popover) fallback();
+      else if (opened) raise();
+    };
     const observer =
       view && typeof view.MutationObserver === 'function'
-        ? new view.MutationObserver((changes) => {
-            const changed = changes.filter(
-              ({ type, target }) =>
-                type === 'attributes' && target instanceof view.HTMLDialogElement,
-            );
-            if (popover) {
-              if (changed.some(({ target }) => (target as HTMLDialogElement).open)) raise();
-            } else {
-              for (const { target: dialog, oldValue } of changed) {
-                if (!(dialog instanceof view.HTMLDialogElement)) continue;
-                const opened = isModal(dialog);
-                if (opened && oldValue !== null) continue;
-                const at = openedModals.indexOf(dialog);
-                if (at >= 0) openedModals.splice(at, 1);
-                if (opened) openedModals.push(dialog);
-              }
-              fallback();
-            }
-          })
+        ? new view.MutationObserver(onMutations)
         : null;
     const options = {
       subtree: true,
@@ -180,44 +200,49 @@ export function useOverlayMount(
     };
     observer?.observe(target, options);
     target.addEventListener('toggle', onToggle, true);
+    let started = false;
     const unwatch = controller.watchDragShadows((root, present) => {
       if (present) {
         shadows.add(root);
+        seen.add(root);
         observer?.observe(root, options);
         root.addEventListener('toggle', onToggle, true);
-        root.addEventListener('scroll', align, true);
+        // What opened in this root before it was watched went unseen.
+        if (!started) return;
+        if (popover) raise();
+        else fallback([root]);
       } else {
         shadows.delete(root);
         root.removeEventListener('toggle', onToggle, true);
-        root.removeEventListener('scroll', align, true);
+        // Disconnecting drops the queued records of every root, not only this one.
+        const queued = observer?.takeRecords() ?? [];
         observer?.disconnect();
         observer?.observe(target, options);
         for (const shadow of shadows) observer?.observe(shadow, options);
+        onMutations(queued);
       }
-      if (!popover) fallback();
     });
-    if (!popover) fallback();
-    setLayer({ document: target, host, align });
+    started = true;
+    if (!popover) fallback([target, ...shadows]);
+    setLayer({ document: target, host });
     target.addEventListener('fullscreenchange', onFullscreen);
-    view?.addEventListener('scroll', align, true);
-    view?.addEventListener('resize', align);
+    // A containing block can move with no event to say so: a transition, an animation, a script.
+    let frame = 0;
+    const follow = () => {
+      if (!view) return;
+      alignFallback(host, view);
+      frame = view.requestAnimationFrame(follow);
+    };
+    if (!popover && view) frame = view.requestAnimationFrame(follow);
     return () => {
       unwatch();
       observer?.disconnect();
       target.removeEventListener('toggle', onToggle, true);
       target.removeEventListener('fullscreenchange', onFullscreen);
-      view?.removeEventListener('scroll', align, true);
-      view?.removeEventListener('resize', align);
-      for (const shadow of shadows) {
-        shadow.removeEventListener('toggle', onToggle, true);
-        shadow.removeEventListener('scroll', align, true);
-      }
+      view?.cancelAnimationFrame(frame);
+      for (const shadow of shadows) shadow.removeEventListener('toggle', onToggle, true);
       host.remove();
     };
   }, [controller, target]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The fallback containing block can move between cursor samples.
-  useLayoutEffect(() => {
-    if (layer?.document === target) layer?.align();
-  }, [layer, target, cursor]);
   return layer?.document === target ? layer.host : null;
 }
