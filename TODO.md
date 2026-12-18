@@ -351,6 +351,9 @@ differs — which children, which config, which state, and how a point moves.
   not enough: a className percentage is already pixels by the time
   `getComputedStyle` reads it. Needs a design pass on which element owns the
   authored box under zoom, done together with the frame's clipping (next entry).
+  Same cause: `margin: auto` centering set by a CSS class is lost, because the box is
+  already absolute when its style is read, so the margin comes back as pixels, not
+  `auto` (scour react.workspace-focus D142, 2026-12-18).
 - **The zoomed scroll frame clips shadows the host would leave visible.**
   `zoomedScrollFrame` gives its frame `overflow: clip` at the scaled extent of the
   placements, so a pane's box-shadow past the container's edge disappears when
