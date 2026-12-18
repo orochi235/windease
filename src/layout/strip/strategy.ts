@@ -1,7 +1,7 @@
 import { MIN_NAVIGABLE_PX } from '../../focus/minimum-extent.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import { readCount, selectByCapacity } from '../capacity.js';
-import { zoomedOf } from '../zoom.js';
+import { renamedZoom, zoomedOf } from '../zoom.js';
 import type { StripConfig } from './config.js';
 import { dispatchStrip } from './drag/dispatch.js';
 import { collapseOf, effectiveMaxAxis, requestedAxis } from './extent.js';
@@ -89,6 +89,10 @@ export const stripStrategy: LayoutStrategy<void, string> = {
         );
       })
       .map(({ id }) => id);
+  },
+  renameChild({ from, to, options }) {
+    const patch = renamedZoom(options, from, to);
+    return patch.zoom === undefined ? {} : { options: patch };
   },
   layout: layoutStrip,
   dispatchAffordance: dispatchStrip,

@@ -363,6 +363,26 @@ function savedPlacement(
   return (Object.hasOwn(at, id) ? at[id] : undefined) ?? seed(options);
 }
 
+/** `at` with `from` renamed to `to`, as the resting child and as the pane others rest on. */
+function renamePositions(
+  at: Record<string, FloatingPlacement>,
+  from: string,
+  to: string,
+): Record<string, FloatingPlacement> {
+  return Object.fromEntries(
+    Object.entries(at).map(([id, place]) => [
+      id === from ? to : id,
+      place.anchorTo === from || place.fill === from
+        ? {
+            ...place,
+            ...(place.anchorTo === from ? { anchorTo: to } : {}),
+            ...(place.fill === from ? { fill: to } : {}),
+          }
+        : place,
+    ]),
+  );
+}
+
 /**
  * Wraps another strategy so items marked `placement.floating` are dragged freely
  * and corner-snapped, while the rest are tiled by `inner` as usual. Called
@@ -566,6 +586,18 @@ export function floatingStrategy<TInner>(
 
     depart(id, state) {
       return forgetPosition(id, fwd.depart?.(id, state) ?? state);
+    },
+
+    renameChild(input) {
+      const { from, to, items, options } = input;
+      const renamed = fwd.renameChild?.(input) ?? {};
+      const state = renamed.state ?? input.state ?? initialState(items, options);
+      const at = renamePositions(state.at, from, to);
+      const self = items.find((item) => item.id === from);
+      // A child resting at its default corner has nothing stored to rename.
+      if (self && floats(self)) at[to] ??= seed(options);
+      const changed = Object.keys(at).some((id) => at[id] !== state.at[id]);
+      return changed ? { ...renamed, state: { ...state, at } } : renamed;
     },
 
     reduce(savedState, event, context) {

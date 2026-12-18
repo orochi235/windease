@@ -692,6 +692,21 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * Visibility changes keep its state. Runs synchronously while a host is attached. */
   depart?(id: TId, state: TState): TState;
   /**
+   * Child `from` is being replaced by `to` in the same slot, as a split, a
+   * stack, or an unsplit does. Return what this strategy keeps with every
+   * mention of `from` renamed: its next state, and a patch for its config.
+   * Omit either when nothing there changes. `items` is the row before the
+   * replacement, with `from` in its slot. Pure. A strategy that keeps child
+   * ids in its state or config needs this; without it they go stale.
+   */
+  renameChild?(input: {
+    from: TId;
+    to: TId;
+    items: LayoutItem[];
+    state: TState;
+    options: Record<string, unknown>;
+  }): { state?: TState; options?: Record<string, unknown> };
+  /**
    * Optional hook used by DnD to reject drops the strategy can't lay out.
    * Receives the prospective post-drop items list. Return false to reject.
    * Strategies that don't implement it are treated as accept-all. `context`

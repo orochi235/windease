@@ -94,6 +94,7 @@ export const FORWARDED_HOOKS = [
   'command',
   'land',
   'depart',
+  'renameChild',
   'canAccept',
   'navigate',
   'cellAt',
@@ -232,7 +233,8 @@ export function forwardInner<TState, TInner>(
   const has = (hook: ForwardedHook) => inner[hook] !== undefined && !withhold.includes(hook);
 
   const out: Hooks<TState> = {};
-  const { reduce, dispatchAffordance, command, land, depart, canAccept, navigate, cellAt } = inner;
+  const { reduce, dispatchAffordance, command, land, depart, renameChild } = inner;
+  const { canAccept, navigate, cellAt } = inner;
 
   if (reduce && has('reduce')) {
     out.reduce = (state, e, context) => {
@@ -316,6 +318,22 @@ export function forwardInner<TState, TInner>(
   }
   if (depart && has('depart')) {
     out.depart = (id, state) => rewrap(state, depart.call(inner, id, unwrap(state)));
+  }
+  if (renameChild && has('renameChild')) {
+    out.renameChild = (input) => {
+      const { state, options: patch } = renameChild.call(inner, {
+        ...input,
+        items: items(input),
+        options: options(input.options),
+        state: unwrap(input.state),
+      });
+      return {
+        ...(state === undefined ? {} : { state: rewrap(input.state, state) }),
+        ...(patch && {
+          options: (view.writeOptions?.(patch, input.options) ?? patch) as Record<string, unknown>,
+        }),
+      };
+    };
   }
   if (canAccept && has('canAccept')) {
     out.canAccept = (all, o, context) => {

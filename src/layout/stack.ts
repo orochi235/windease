@@ -2,7 +2,7 @@ import { MIN_NAVIGABLE_PX } from '../focus/minimum-extent.js';
 import type { LayoutItem, LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
 import { STACK_FALLBACK, STACK_SHOW, STACK_TEAR } from '../policies.js';
 import { trace } from '../trace.js';
-import { zoomedOf, zoomLayout } from './zoom.js';
+import { renamedZoom, zoomedOf, zoomLayout } from './zoom.js';
 
 /** The values a stack's `config.tabs` accepts. `'strip'` is one band of tabs;
  *  `'stacked'` is i3's stacked layout, one title bar per child. */
@@ -137,6 +137,13 @@ export const stackStrategy: LayoutStrategy<void, string> = {
       if (!body || body.w < MIN_NAVIGABLE_PX || body.h < MIN_NAVIGABLE_PX) return [];
     }
     return [active.id];
+  },
+  renameChild({ from, to, items, options }) {
+    const cfg = options as StackConfig;
+    const patch: Record<string, unknown> = renamedZoom(options, from, to);
+    // A default tab is named too, so no step of the replacement picks another.
+    if (cfg.activeId === from || activeItem(items, cfg)?.id === from) patch.activeId = to;
+    return Object.keys(patch).length > 0 ? { options: patch } : {};
   },
   layout({
     items,

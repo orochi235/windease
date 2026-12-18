@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
+import { desktopStrategy } from './desktop/index.js';
+import { floatingStrategy } from './floating.js';
+import { pageStrategy } from './page.js';
+import { stackStrategy } from './stack.js';
+import { stripStrategy } from './strip/index.js';
+import { type Pass, warp } from './warp.js';
+
+type Any = LayoutStrategy<unknown, string, unknown>;
+type Bag = Record<string, unknown>;
+
+const still: Pass = { name: 'still', moves: true, apply: (r) => r, invert: (p) => p };
+const nested = (inner: Bag): Bag => ({ inner });
+
+/** Each wrapper, how its config holds the inner strategy's, and what makes a child the inner's. */
+const WRAPPERS: [string, (inner: Any) => Any, (inner: Bag) => Bag, Bag][] = [
+  ['bare', (i) => i, (o) => o, {}],
+  ['floating, flat', (i) => floatingStrategy(i) as Any, (o) => o, {}],
+  ['floating, nested', (i) => floatingStrategy(i) as Any, nested, {}],
+  ['desktop', (i) => desktopStrategy(i) as Any, nested, { icon: true }],
+  ['page', (i) => pageStrategy(i) as Any, nested, {}],
+  ['warp', (i) => warp(i, [still]) as Any, (o) => o, {}],
+  [
+    'page over floating',
+    (i) => pageStrategy(floatingStrategy(i)) as Any,
+    (o) => nested(nested(o)),
+    {},
+  ],
+];
+
+const row = (placement: Bag): LayoutItem[] => ['a', 'b', 'c'].map((id) => ({ id, placement }));
+
+function rename(strategy: Any, items: LayoutItem[], options: Bag, from: string, state?: unknown) {
+  return strategy.renameChild?.({
+    from,
+    to: 'w',
+    items,
+    options,
+    state: state ?? strategy.initialState?.(items, options),
+  });
+}
+
+describe.each(WRAPPERS)('renameChild, %s', (_name, wrap, config, placement) => {
+  const items = row(placement);
+  it.each([
+    ['strip zoom', stripStrategy as Any, { zoom: 'b', gap: 4 }, { zoom: 'w', gap: 4 }],
+    [
+      'stack zoom',
+      stackStrategy as Any,
+      { zoom: 'b', activeId: 'a' },
+      { zoom: 'w', activeId: 'a' },
+    ],
+    ['stack activeId', stackStrategy as Any, { activeId: 'b' }, { activeId: 'w' }],
+  ])('%s', (_what, inner, before, after) => {
+    const options = config(before);
+    const patch = rename(wrap(inner), items, options, 'b')?.options;
+    expect({ ...options, ...patch }).toEqual(config(after));
+  });
+
+  it('leaves config that names another child alone', () => {
+    const options = config({ zoom: 'a', activeId: 'a' });
+    expect(rename(wrap(stackStrategy as Any), items, options, 'b')?.options).toBeUndefined();
+  });
+
+  it('names the tab a stack shows by default', () => {
+    const strategy = wrap(stackStrategy as Any);
+    for (const before of [{}, { activeId: 'gone' }]) {
+      const options = config(before);
+      const patch = rename(strategy, items, options, 'a')?.options;
+      expect({ ...options, ...patch }).toEqual(config({ activeId: 'w' }));
+      expect(rename(strategy, items, options, 'b')?.options).toBeUndefined();
+    }
+  });
+});
+
+describe('renameChild, floating positions', () => {
+  const floating = { floating: true };
+  const items: LayoutItem[] = [
+    { id: 'a' },
+    { id: 'b' },
+    { id: 'f', placement: floating },
+    { id: 'g', placement: floating },
+  ];
+  const at = {
+    f: { x: 0, y: 0, anchor: 'top-left', anchorTo: 'b' },
+    g: { x: 5, y: 6, anchor: null, fill: 'b' },
+  };
+  const strategy = floatingStrategy(stripStrategy) as Any;
+
+  it('renames the pane other children are anchored to, or fill', () => {
+    expect(rename(strategy, items, {}, 'b', { at })?.state).toMatchObject({
+      at: { f: { anchorTo: 'w' }, g: { fill: 'w' } },
+    });
+  });
+
+  it('moves a floating child’s own position, anchor and all', () => {
+    const state = rename(strategy, items, {}, 'f', { at })?.state as { at: Bag };
+    expect(state.at).toEqual({ w: at.f, g: at.g });
+  });
+
+  it('gives an unstored floating child its default corner under the new id', () => {
+    const options = { defaultAnchor: 'bottom-right' };
+    const state = rename(strategy, items, options, 'f', { at: {} })?.state as { at: Bag };
+    expect(state.at).toEqual({ w: expect.objectContaining({ anchor: 'bottom-right' }) });
+  });
+
+  it('keeps the same state when nothing names the child', () => {
+    const state = { at };
+    const next = rename(strategy, items, {}, 'a', state)?.state;
+    expect(next === undefined || next === state).toBe(true);
+  });
+
+  it('reaches a floating strategy inside a page and a warp', () => {
+    const paged = pageStrategy(floatingStrategy(stripStrategy)) as Any;
+    expect(rename(paged, items, {}, 'b', { page: 0, inner: { at } })?.state).toMatchObject({
+      page: 0,
+      inner: { at: { f: { anchorTo: 'w' }, g: { fill: 'w' } } },
+    });
+    expect(rename(warp(strategy, [still]) as Any, items, {}, 'b', { at })?.state).toMatchObject({
+      at: { f: { anchorTo: 'w' }, g: { fill: 'w' } },
+    });
+  });
+
+  it('renames in the inner strategy and in its own positions at once', () => {
+    const r = rename(strategy, items, { zoom: 'b' }, 'b', { at });
+    expect(r?.options).toEqual({ zoom: 'w' });
+    expect(r?.state).toMatchObject({ at: { g: { fill: 'w' } } });
+  });
+});

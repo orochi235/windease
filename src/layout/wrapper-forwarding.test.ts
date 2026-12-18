@@ -273,6 +273,7 @@ function probe() {
     command: log('command', 'commanded'),
     land: log('land', 'landed'),
     depart: log('depart', 'departed'),
+    renameChild: log('renameChild', { state: 'renamed' }),
     canAccept: log('canAccept', false),
     navigate: log('navigate', 'n1'),
     cellAt: log('cellAt', { col: 7, row: 7 }),
