@@ -61,7 +61,6 @@ export function applyDrop(world: DropApplyWorld, plan: DropPlan, checks: DropChe
             plan.targetId,
             tried.reader,
             plan.kind === 'insert' ? plan.index : undefined,
-            plan.kind === 'cell',
           )
         )
           throw REFUSED;

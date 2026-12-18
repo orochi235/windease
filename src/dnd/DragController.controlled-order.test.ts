@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, Store } from '../index.js';
+import {
+  asNodeId,
+  ContainerHost,
+  createNode,
+  gridStrategy,
+  type LayoutStrategy,
+  Store,
+} from '../index.js';
 import { DragController } from './DragController.js';
 import { applyDrop } from './DragEngine/commit/apply.js';
+import { DragEngine } from './DragEngine/index.js';
 
 function makeFakeElement(x: number, y: number, w: number, h: number): Element {
   return {
@@ -275,4 +283,35 @@ it('routes a release to an order owner installed by its readiness check', () => 
     expect.objectContaining({ movedId: moved }),
   );
   expect(store.truth.getParent(moved)?.id).toBe(Z1);
+});
+
+it('hands an insert’s order owner the cell the destination strategy assigned on landing', () => {
+  const store = new Store();
+  store.registerNode(createNode({ id: Z1, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(createNode({ id: Z2, container: { strategyId: 'cells', config: {} } }));
+  const moved = asNodeId('a');
+  store.registerNode(createNode({ id: moved, parentId: Z1 }));
+  store.showNode(moved);
+  const cell = { col: 1, row: 2 };
+  const cells: LayoutStrategy<unknown, string, unknown> = {
+    ...(gridStrategy as LayoutStrategy<unknown, string, unknown>),
+    canAccept: (items) => items.every(({ placement }) => placement?.cell !== undefined),
+    land: ({ ids, state, store: landing }) => {
+      for (const id of ids) landing.patchPlacement(id, { cell });
+      return state;
+    },
+  };
+  const host = new ContainerHost(store, Z2, new Map([['cells', cells]]));
+  const owner = vi.fn();
+  const engine = new DragEngine(store);
+  engine.addDropTarget(Z2, {
+    bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
+    getInsertionIndex: () => 0,
+  });
+  engine.registerOrderControl(Z2, owner);
+  engine.tryBegin(moved);
+  engine.drop({ x: 50, y: 50 });
+  expect(owner).toHaveBeenCalledExactlyOnceWith([moved], expect.objectContaining({ cell }));
+  expect(store.truth.getParent(moved)?.id).toBe(Z1);
+  host.destroy();
 });

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- `onChildOrderChange` reports `change.cell` for an insert too, when the
+  destination strategy's `land` hook assigns the pane a grid cell.
 - A drop target inside a pane its parent's layout withholds takes no drop, in a
   row or grid as in a stack: one on another page, past a zoom, or filtered out
   by the host.

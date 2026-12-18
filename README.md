@@ -257,6 +257,8 @@ it *would* have produced and writes nothing:
 
 Commit the order and any grid cell change, then re-render. `clearsCell` asks
 you to remove `placement.cell` so the pane follows the new order.
+`change.cell` is a grid cell to write instead: the one a cell drop chose, or one
+the destination strategy's `land` hook assigned.
 Two things to know:
 
 - **Controlled means the store is not written at all.** If either side of a
