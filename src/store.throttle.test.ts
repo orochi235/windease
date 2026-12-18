@@ -1284,10 +1284,12 @@ describe('Store publication invariants', () => {
     clock.advance(10);
     expect(store.getNode(root)?.container?.childOrder).toEqual([pinned]);
     expect(store.getNode(pinned)?.membership?.placement.pinned).toBe(true);
-    expect(store.getPinnedIndex(pinned)).toBe(1);
+    expect(store.getPinnedIndex(pinned)).toBe(0);
+    expect(store.getPinnedIndexTruth(pinned)).toBe(1);
     clock.advance(40);
     expect(store.getNode(root)?.container?.childOrder).toEqual([first, pinned]);
     expect(store.getNode(pinned)?.membership?.placement.pinned).toBe(true);
+    expect(store.getPinnedIndex(pinned)).toBe(1);
   });
 
   it('publishes unrelated writes within their own notify window during a dwell', () => {

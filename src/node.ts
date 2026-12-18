@@ -202,9 +202,9 @@ export interface Node {
   /** Free-form label for what the node is; see `NodeKind` JSDoc. Optional. */
   kind?: NodeKind;
   /** Use JSON-safe metadata when persisting snapshots as JSON. */
-  meta?: Record<string, unknown>;
+  meta?: Readonly<Record<string, unknown>>;
   /** Use JSON-safe activity values when persisting snapshots as JSON. */
-  activity?: Record<string, unknown>;
+  activity?: Readonly<Record<string, unknown>>;
   hints?: NodeHints;
   /** Optional numeric sort key used by container presets when reconciling
    *  sibling order. Lower values come first; ties preserve input order. */

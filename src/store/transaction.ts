@@ -402,11 +402,11 @@ export function markGlobalsDirty(c: StoreCore): void {
 export function flushNow(c: StoreCore): void {
   assertMayChange(c);
   if (c.transaction) c.transaction.flush = true;
-  else c.publisher.flushNow();
+  else holdDelivery(c, () => c.publisher.flushNow());
 }
 
 export function resetPublished(c: StoreCore): void {
   assertMayChange(c);
   if (c.transaction) c.transaction.reset = true;
-  else c.publisher.reset();
+  else holdDelivery(c, () => c.publisher.reset());
 }

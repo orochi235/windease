@@ -366,7 +366,7 @@ export class Store {
     mutate(this.#c, () => patches.setMeta(this.#c, id, patch));
   }
 
-  getMeta(id: NodeId): Record<string, unknown> {
+  getMeta(id: NodeId): Readonly<Record<string, unknown>> {
     return this.truth.getMeta(id);
   }
 
@@ -380,7 +380,7 @@ export class Store {
     mutate(this.#c, () => patches.patchActivity(this.#c, id, patch));
   }
 
-  getActivity(id: NodeId): Record<string, unknown> {
+  getActivity(id: NodeId): Readonly<Record<string, unknown>> {
     return this.truth.getActivity(id);
   }
 
@@ -493,7 +493,13 @@ export class Store {
     mutate(this.#c, () => pins.unpin(this.#c, id, opts));
   }
 
+  /** The slot the pinned child holds in the published order. */
   getPinnedIndex(id: NodeId): number | null {
+    return this.published.getPinnedIndex(id);
+  }
+
+  /** The slot the pinned child holds in the current truth order. */
+  getPinnedIndexTruth(id: NodeId): number | null {
     return this.truth.getPinnedIndex(id);
   }
 
@@ -524,11 +530,12 @@ export class Store {
   }
 
   /**
-   * Move `id` last in its parent's `childOrder`, where a strategy that stacks
-   * by order (desktop, floating) draws it on top. A pinned child keeps its
-   * slot, and other pins are routed around. Gated by the parent's `arrange`.
-   * Container config `raise` does this on focus; call it to raise without
-   * focusing.
+   * Bring `id` to the front, subject to the parent's `arrange` lock.
+   * Flow containers and desktops raise through the child's placement while
+   * keeping child order. A pinned flow child can still be raised, while a
+   * pinned desktop child keeps its depth. Other containers raise by moving an
+   * unpinned child to the last available slot. Container config `raise`
+   * applies this on focus.
    */
   raise(id: NodeId, opts?: MutateOptions): void {
     mutate(this.#c, () => focus.raise(this.#c, id, opts));

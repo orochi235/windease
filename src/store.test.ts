@@ -21,6 +21,21 @@ function checkReadonlyPlacement(store: Store, id: NodeId): void {
 }
 void checkReadonlyPlacement;
 
+function checkReadonlyRecords(store: Store, id: NodeId): void {
+  // @ts-expect-error Metadata writes go through Store.setMeta.
+  store.getMeta(id).title = 'Draft';
+  // @ts-expect-error Activity writes go through Store.setActivity or Store.patchActivity.
+  store.getActivity(id).open = true;
+  const publishedMeta = store.published.getNode(id)?.meta;
+  if (publishedMeta) {
+    // @ts-expect-error Published view records are also read-only.
+    publishedMeta.title = 'Draft';
+  }
+  // @ts-expect-error A placement proposal cannot set a reserved pin.
+  store.moveNode(id, id, undefined, { arrivalPlacement: { pinned: true } });
+}
+void checkReadonlyRecords;
+
 function fresh(): Store {
   return new Store();
 }
