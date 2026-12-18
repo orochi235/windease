@@ -102,7 +102,7 @@ function GroupFrame({ node }: { node: Node }) {
           chrome={chrome}
           affordances
           {...(scrolls ? { scrollRef } : {})}
-          {...(node.meta?.fixedPixelIconSlots === true ? { onChildOrderChange } : {})}
+          {...(node.meta?.savedPixelCells === true ? { onChildOrderChange } : {})}
           {...(dropIntent ? { dropIntent } : {})}
           {...(paged(node)
             ? { overlay: (layout: OverlayContext) => <PageDots layout={layout} /> }

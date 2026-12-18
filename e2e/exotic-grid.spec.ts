@@ -139,6 +139,14 @@ test.describe('Android home screen (Pixel Launcher 4×5)', () => {
     await expect(unplaced(page, 'page')).toHaveText('(none)');
   });
 
+  test('an app removed from the mixed page leaves its cell empty', async ({ page }) => {
+    await pick(page, 'android-full-by-cells', 'app-1');
+    const following = await settledBox(node(page, 'app-2'));
+    await dragOnto(page, 'app-1', { frame: 'picker' }, 'picker', 'accept');
+    await expect.poll(() => order(page, 'picker')).toContain('app-1');
+    await expectStill(page, () => boxOf(node(page, 'app-2')), following);
+  });
+
   test('dropping a Pixel icon onto an empty cell preserves its chosen position', async ({
     page,
   }) => {
