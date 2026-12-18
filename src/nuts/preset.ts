@@ -296,7 +296,7 @@ export function presetNodes(preset: Preset, tree = presetTree(preset)): PresetEn
 export function presetToStore(preset: Preset, store: Store = new Store()): Store {
   const entries = presetNodes(preset);
   const declared = new Map(entries.map((entry) => [entry.node.id, entry]));
-  assertPresetInitialFocus(preset, declared);
+  assertPresetInitialFocus(preset, declared, 'forced');
   const focus = preset.data?.initialFocus;
   const explicitPins: { id: NodeId; at: number }[] = [];
   const implicitPins: NodeId[] = [];
@@ -487,7 +487,7 @@ export function presetProperties(preset: Preset): PresetProperty[] {
 /** `node`'s config with the active tab loading leaves it, whether declared or chosen by a fallback. */
 function loadedConfig(node: PresetNode): Record<string, unknown> {
   if (node.strategy !== 'stack') return node.config ?? {};
-  const { config, ...selection } = initialPresetStack(node);
+  const { config, ...selection } = initialPresetStack(node, 'forced');
   const selects = node.config?.activeId !== undefined || config.activeId !== undefined;
   return 'active' in selection && selects ? { ...config, activeId: selection.active } : config;
 }

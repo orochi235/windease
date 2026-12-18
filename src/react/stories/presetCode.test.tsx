@@ -155,6 +155,25 @@ it.each(['missing', 'hidden'] as const)(
   },
 );
 
+it('focuses the first tab of an arrange-locked stack, whose declared pins do not apply', () => {
+  const { data: _data, ...base } = STRIP[0]!;
+  const preset: Preset = {
+    ...base,
+    mechanics: {
+      id: 'root',
+      strategy: 'stack',
+      lock: { arrange: true },
+      children: [{ id: 'a' }, { id: 'b', placement: { pinned: 0 } }],
+    },
+    data: { initialFocus: 'a' },
+  };
+  const store = new Store();
+  render(<Provider store={store}>{presetElement(preset)}</Provider>);
+  expect(store.getContainerView(asNodeId('root'))?.childOrder).toEqual(['a', 'b']);
+  expect(store.focusedId).toBe('a');
+  expect(() => presetToStore(preset)).toThrow("behind root's active tab b");
+});
+
 it('displays small positive shares without rounding them to zero', () => {
   expect(shareLabel({ w: 0, h: 1 / 2144 })).toBe('w 0.000, h <0.001');
 });

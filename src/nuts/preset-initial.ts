@@ -68,12 +68,26 @@ export function assertPresetPins(presetId: string, node: PresetNode): void {
   }
 }
 
+/**
+ * How a preset reaches its store. `'forced'` is `presetToStore`, which pins
+ * children past their container's arrange lock. `'declared'` is JSX, whose
+ * pins that lock holds off.
+ */
+export type PresetLoad = 'forced' | 'declared';
+
+/** Whether loading pins `node`'s children. @internal */
+export function presetAppliesPins(node: PresetNode, load: PresetLoad): boolean {
+  if (node.allowsPinning === false) return false;
+  const { lock } = node;
+  return load === 'forced' || !(typeof lock === 'object' ? lock.arrange === true : lock);
+}
+
 /** Child order after explicit pins reserve their slots. @internal */
-export function presetPinnedOrder(node: PresetNode): NodeId[] {
+export function presetPinnedOrder(node: PresetNode, load: PresetLoad): NodeId[] {
   const children = node.children ?? [];
   let order = children.map(({ id }) => asNodeId(id));
   const pins = new Map<NodeId, number>();
-  if (node.allowsPinning !== false) {
+  if (presetAppliesPins(node, load)) {
     for (const child of children) {
       const pin = child.placement?.pinned;
       if (typeof pin !== 'number') continue;
@@ -96,13 +110,16 @@ function isFlow(node: PresetNode): boolean {
  * pane it then displays. Under flow rendering every tab is on screen, so there
  * is no `active` or `shown`. @internal
  */
-export function initialPresetStack(node: PresetNode): {
+export function initialPresetStack(
+  node: PresetNode,
+  load: PresetLoad,
+): {
   config: Record<string, unknown>;
   active?: NodeId | undefined;
   shown?: NodeId | undefined;
 } {
   const children = node.children ?? [];
-  const order = presetPinnedOrder(node);
+  const order = presetPinnedOrder(node, load);
   const visible = new Set(order);
   const flow = isFlow(node);
   let config = node.config ?? {};
@@ -132,6 +149,7 @@ export function initialPresetStack(node: PresetNode): {
 export function assertPresetInitialFocus(
   preset: Preset,
   declared: ReadonlyMap<string, PresetEntry>,
+  load: PresetLoad,
 ): void {
   const focus = preset.data?.initialFocus;
   if (focus !== undefined) {
@@ -150,7 +168,7 @@ export function assertPresetInitialFocus(
     while (current?.parentId !== undefined) {
       const parent: PresetEntry = declared.get(current.parentId)!;
       if (parent.node.strategy === 'stack') {
-        const { shown } = initialPresetStack(parent.node);
+        const { shown } = initialPresetStack(parent.node, load);
         if (shown !== undefined && shown !== current.node.id) {
           throw new Error(
             `preset ${preset.id}: initialFocus ${focus} is behind ${parent.node.id}'s active tab ${shown}`,

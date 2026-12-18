@@ -12,6 +12,7 @@ import {
 import {
   assertPresetInitialFocus,
   initialPresetStack,
+  presetAppliesPins,
   presetPinnedOrder,
 } from '../../nuts/preset-initial.js';
 import { Panel, useStore, Zone } from '../index.js';
@@ -68,11 +69,11 @@ function presetAffordances(node: PresetNode): boolean {
 
 function pinnedSlots(node: PresetNode): Map<string, number> | undefined {
   if (
-    node.allowsPinning === false ||
+    !presetAppliesPins(node, 'declared') ||
     !node.children?.some((child) => typeof child.placement?.pinned === 'number')
   )
     return undefined;
-  return new Map(presetPinnedOrder(node).map((id, index) => [id, index]));
+  return new Map(presetPinnedOrder(node, 'declared').map((id, index) => [id, index]));
 }
 
 /**
@@ -84,7 +85,7 @@ export function presetElement(preset: Preset): ReactElement {
   const focus = preset.data?.initialFocus;
   if (focus !== undefined) {
     const declared = new Map(presetNodes(preset, root).map((entry) => [entry.node.id, entry]));
-    assertPresetInitialFocus(preset, declared);
+    assertPresetInitialFocus(preset, declared, 'declared');
   }
   const build = (node: PresetNode, parentId?: string, pinSlot?: number): ReactElement => {
     const props = nodeProps(node, parentId, preset.viewport, pinSlot);
@@ -157,7 +158,8 @@ export function presetJsx(
         : children;
       const last = ordered.length - 1;
       const included = new Set([...ordered.slice(0, limit - 1).keys(), last]);
-      const selection = node.strategy === 'stack' ? initialPresetStack(node) : undefined;
+      const selection =
+        node.strategy === 'stack' ? initialPresetStack(node, 'declared') : undefined;
       const zoom =
         node.strategy === 'strip' || node.strategy === 'stack' ? node.config?.zoom : undefined;
       const required = new Set(
