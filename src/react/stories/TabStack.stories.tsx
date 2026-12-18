@@ -429,6 +429,15 @@ const SIDE_BAND = 110;
 type Tabs = 'strip' | 'stacked';
 type Side = 'top' | 'bottom' | 'left' | 'right';
 
+function bandConfig(tabs: Tabs, side: Side) {
+  return {
+    tabs,
+    side,
+    headerSize: side === 'left' || side === 'right' ? SIDE_BAND : HEADER,
+    tabSize: TAB_SIZE,
+  };
+}
+
 function makeSidedStore(tabs: Tabs, side: Side): Store {
   const s = new Store();
   s.registerNode(
@@ -445,12 +454,7 @@ function makeSidedStore(tabs: Tabs, side: Side): Store {
       parentId: ROOT,
       container: {
         strategyId: 'stack',
-        config: {
-          tabs,
-          side,
-          headerSize: side === 'left' || side === 'right' ? SIDE_BAND : HEADER,
-          tabSize: TAB_SIZE,
-        },
+        config: bandConfig(tabs, side),
       },
     }),
   );
@@ -533,16 +537,23 @@ function BandTabs({ id }: { id: NodeId }) {
  * strategy's channels say the band is.
  */
 export const TabsAndSide: Story<{ tabs: Tabs; side: Side }> = ({ tabs, side }) => {
-  const store = useMemo(() => makeSidedStore(tabs, side), [tabs, side]);
+  const [store] = useState(() => makeSidedStore(tabs, side));
+  useLayoutEffect(
+    () => store.updateContainerConfig(SIDED, bandConfig(tabs, side)),
+    [store, tabs, side],
+  );
   const added = useRef(0);
   const count = () => store.getNode(SIDED)?.container?.childOrder.length ?? 0;
   const paneCount = useSyncExternalStore((notify) => store.subscribe(notify), count, count);
-  const bandSpace =
-    (side === 'left' || side === 'right'
-      ? VIEWPORT.w - PANEL_MIN_WIDTH
-      : VIEWPORT.h - PANEL_MIN_HEIGHT) -
-    2 * SIDED_PADDING;
-  const full = tabs === 'stacked' && (paneCount + 1) * TAB_SIZE > bandSpace;
+  const extent = side === 'left' || side === 'right' ? 'w' : 'h';
+  const panelMin = extent === 'w' ? PANEL_MIN_WIDTH : PANEL_MIN_HEIGHT;
+  const stackedExtent = (panes: number) => panes * TAB_SIZE + panelMin + 2 * SIDED_PADDING;
+  const full = tabs === 'stacked' && stackedExtent(paneCount + 1) > VIEWPORT[extent];
+  // Another style or edge may have let in more panes than this band has room to stack.
+  const viewport =
+    tabs === 'stacked'
+      ? { ...VIEWPORT, [extent]: Math.max(VIEWPORT[extent], stackedExtent(paneCount)) }
+      : VIEWPORT;
   const addPane = () => {
     if (full) return;
     added.current += 1;
@@ -577,13 +588,13 @@ export const TabsAndSide: Story<{ tabs: Tabs; side: Side }> = ({ tabs, side }) =
   );
 
   return (
-    <Provider key={`${tabs}:${side}`} store={store}>
+    <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <div className="ts-frame">
           <Container
             parentId={ROOT}
             chrome={chrome}
-            viewport={VIEWPORT}
+            viewport={viewport}
             className="windease-zone ts-zone"
           />
         </div>
