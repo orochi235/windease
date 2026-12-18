@@ -132,7 +132,9 @@ export class HistoryController<TSnapshot> {
     try {
       runSynchronous('HistoryController restore', () => restore(snapshot));
     } catch (error) {
-      if (this.stack === stack) this.cursor = previous;
+      // Event delivery can fail after the restore and its listener writes committed.
+      const restored = error instanceof WindeaseError && error.code === 'event-loop';
+      if (this.stack === stack && !restored) this.cursor = previous;
       throw error;
     } finally {
       this.applying = priorRestore;
