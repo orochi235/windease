@@ -1,6 +1,6 @@
 import type { CollapseDrag } from '../collapse.js';
-import { layoutRow } from '../layout-node-adapter.js';
 import { sameCell } from '../layout/same-cell.js';
+import { layoutRow } from '../layout-node-adapter.js';
 import type { HostPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';

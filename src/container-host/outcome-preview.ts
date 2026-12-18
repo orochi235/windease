@@ -273,7 +273,7 @@ export function previewLayout(
   const sticky = new Map<NodeId, StickyInset>();
   const overflow: Overflow = { w: 0, h: 0, ...result.overflow };
   // Only the layout of the container the source lands in has a verdict, placed or not.
-  let isPreview = result.isPreview;
+  let isPreview: boolean | undefined = result.isPreview;
   /** Grow `overflow` to content whose edges are at these host coordinates. */
   const reach = (edges: { left: number; top: number; right: number; bottom: number }) => {
     const grow = (edge: keyof Overflow, excess: number) => {
