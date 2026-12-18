@@ -116,6 +116,8 @@ function makeStore(size: TearSizeMode): Store {
 
 const isFloating = (node: Node | undefined) => node?.membership?.placement.floating === true;
 const titleOf = (node: Node) => String(node.meta?.title ?? node.id);
+const isRtl = (el: HTMLElement) =>
+  el.ownerDocument.defaultView?.getComputedStyle(el).direction === 'rtl';
 
 function Tab({
   id,
@@ -186,7 +188,7 @@ function PanelStack({ node, moveFocus }: { node: Node; moveFocus: MoveFocus }) {
   const dropIntent = useCallback(({ point, sourceId }: DropIntentContext): DropIntent => {
     const strip = stripRef.current;
     if (!strip) return { kind: 'insert', index: 0 };
-    const rtl = strip.ownerDocument.defaultView?.getComputedStyle(strip).direction === 'rtl';
+    const rtl = isRtl(strip);
     const labels = [...strip.querySelectorAll<HTMLElement>('[data-tab]')];
     const others = labels.filter((el) => el.dataset.tab !== sourceId);
     const index = others.filter((el) => {
@@ -293,11 +295,10 @@ function PanelStackTabs({
     let index: number;
     switch (event.key) {
       case 'ArrowLeft':
-        index = (at + tabs.length - 1) % tabs.length;
-        break;
       case 'ArrowRight':
-        index = (at + 1) % tabs.length;
+        index = (at + (event.key === forward ? 1 : tabs.length - 1)) % tabs.length;
         break;
+    const forward = isRtl(event.currentTarget) ? 'ArrowLeft' : 'ArrowRight';
       case 'Home':
         index = 0;
         break;

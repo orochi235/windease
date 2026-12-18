@@ -210,6 +210,17 @@ test.describe('tear-out', () => {
 
     await expect(floating(page)).toHaveText('channels');
     await expect(docked(page)).toHaveText('layers paths');
+  test('arrow keys follow the visual order of an RTL strip', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByTestId('stack').evaluate((stack) => stack.setAttribute('dir', 'rtl'));
+    await page.getByTestId('tab-channels').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('tab-layers')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByTestId('tab-paths')).toBeFocused();
+  });
+
     // The tab body's size: the stack's box less its 30px strip.
     const want = { x: to.x, y: to.y, w: stack.w, h: stack.h - 30 * scale };
     await expect.poll(() => drift(page, 'palette-channels', want)).toBeLessThan(0.5);
