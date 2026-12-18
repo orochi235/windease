@@ -3,7 +3,7 @@ import { PACK_EPSILON } from '../../pack.js';
 import type { StripConfig } from '../config.js';
 import { effectiveMaxAxis, effectiveMinAxis } from '../extent.js';
 import { paneStart } from '../row.js';
-import { resizeTarget, stepDown, stepOf, stepUp } from '../step.js';
+import { resizeTarget, stepDown, stepOf, stepped, stepUp } from '../step.js';
 
 /**
  * New sizes for every pane but `index` that together give up `delta` — take it
@@ -13,6 +13,8 @@ import { resizeTarget, stepDown, stepOf, stepUp } from '../step.js';
  * Each pane moves in proportion to its
  * rendered `sizes`, none past its own floor or cap, or past where it already was.
  * Empty recipients split the remainder evenly when no nonzero weight can take it.
+ * Under a `step` the recipients land on whole steps among themselves: rounded
+ * one by one at layout, what they leave could go back to the dragged pane.
  */
 export function shareOut(
   items: LayoutItem[],
@@ -21,6 +23,7 @@ export function shareOut(
   delta: number,
   axis: 'x' | 'y',
   useLeading: boolean,
+  step: number | undefined,
 ): Map<string, number> {
   const out = new Map<string, number>();
   items.forEach((it, i) => {
@@ -47,6 +50,14 @@ export function shareOut(
       }
       remaining -= moved;
       open = still;
+    }
+    if (step !== undefined && remaining !== amount) {
+      const group = indices.map((i) => items[i]!);
+      const planned = group.map((item) => out.get(item.id) ?? 0);
+      const requests = planned.map((explicit) => ({ explicit }));
+      stepped(group, planned, axis, step, requests).forEach((size, i) => {
+        out.set(group[i]!.id, size);
+      });
     }
     return remaining;
   };

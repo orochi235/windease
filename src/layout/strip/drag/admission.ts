@@ -170,7 +170,7 @@ export function endLeftResize(row: StripRow, index: number, free: number) {
   else full[index] = aSize - first;
   const trade =
     first + PACK_EPSILON >= Math.abs(free) && !a.lock?.resize
-      ? full[index]! - fullEndFloor(placed, full, index, axis)
+      ? full[index]! - fullEndFloor(placed, full, index, axis, stepOf(cfg))
       : 0;
   const limit = first + trade;
   const { step: _step, ...continuous } = cfg;
@@ -182,7 +182,7 @@ export function endLeftResize(row: StripRow, index: number, free: number) {
     const aNext = aSize - (roomy ? 0 : initial) - exchanged;
     if (aNext !== aSize) writes.set(a.id, aNext);
     if (exchanged > 0) {
-      const recipients = shareOut(placed, full, index, -exchanged, axis, false);
+      const recipients = shareOut(placed, full, index, -exchanged, axis, false, stepOf(options));
       for (let i = index + 1; i < placed.length; i++) {
         const item = placed[i]!;
         const next = recipients.get(item.id)!;
@@ -250,7 +250,7 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
   const roomy = free > PACK_EPSILON;
   const floor =
     !roomy && trailing
-      ? fullEndFloor(placed, sizes, index, axis)
+      ? fullEndFloor(placed, sizes, index, axis, stepOf(cfg))
       : Math.min(base, effectiveMinAxis(pane, axis));
   const cap = resizeCeiling(pane, base, placed, sizes, axis, usableMain, cfg);
   const nominalAt = (extent: number) =>
@@ -284,7 +284,15 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
           share > 0 &&
           sizes.slice(0, index).some((size, i) => landed[i]! > size + 1e-6));
     if (distribute) {
-      const out = shareOut(placed, sizes, index, roomy ? delta - free : delta, axis, delta > 0);
+      const out = shareOut(
+        placed,
+        sizes,
+        index,
+        roomy ? delta - free : delta,
+        axis,
+        delta > 0,
+        stepOf(options),
+      );
       placed.forEach((item, i) => {
         const size = out.get(item.id);
         if (size !== undefined && Math.abs(size - sizes[i]!) > PACK_EPSILON) {

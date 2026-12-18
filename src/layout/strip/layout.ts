@@ -164,7 +164,7 @@ export function layoutStrip(
     // A full end-aligned row opens leftward by trading size with panes after
     // the seam. Its rightward endpoint still comes from the next pane's floor.
     if (trailing && full) {
-      const floor = item.lock?.resize ? size : fullEndFloor(placedItems, sizes, i, axis);
+      const floor = item.lock?.resize ? size : fullEndFloor(placedItems, sizes, i, axis, step);
       const min = step === undefined ? floor : Math.min(size, stepUp(floor, step));
       bounds.valueMin = bounds.valueNow - (size - min);
       bounds.atMin = size <= min + EPS;

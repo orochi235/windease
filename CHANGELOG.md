@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- A stepped strip seam no longer advertises travel that rounding gives back: when
+  the limits of the panes after it fall between steps, Home and End stop where
+  the seam does. A step too large for one of those panes is spread over them.
 - Dragging a stepped, end-aligned strip seam under `overflowMode: 'unplaced'`
   stops where Home does when the pane before it starts between steps.
 - A pointer drag on an end-aligned strip seam continues when the row fills or

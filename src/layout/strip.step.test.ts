@@ -245,6 +245,43 @@ describe('strip step: an end-aligned seam', () => {
   });
 });
 
+describe('strip step: limits that fall between steps', () => {
+  const capped = (id: string): LayoutItem => ({
+    id,
+    placement: { size: { w: 100 } },
+    hints: { maxSize: { w: 105, h: 50 } },
+  });
+
+  it('advertises no travel the panes after the seam would round away', () => {
+    const caps = [sized('a', 100), capped('b'), capped('c')];
+    const end = { justify: 'end', step: 10 };
+    expect(seam(caps, end, 'a', 300).bounds).toMatchObject({ valueMin: 100, atMin: true });
+    expect(drag(caps, end, 'a', { dx: -10 }, 300)).toEqual(caps);
+
+    const floors = [sized('a', 100), sized('b', 100, 95), sized('c', 100, 95)];
+    expect(seam(floors, { step: 10 }, 'a', 300).bounds).toMatchObject({
+      valueMax: 100,
+      atMax: true,
+    });
+  });
+
+  it('spreads a step over panes too small to take it alone', () => {
+    const items = [
+      sized('a', 100),
+      ...['b', 'c', 'd'].map((id) => ({
+        ...capped(id),
+        placement: { size: { w: 30 } },
+        hints: { maxSize: { w: 40, h: 50 } },
+      })),
+    ];
+    const options = { justify: 'end', step: 10 };
+    const out = drag(items, options, 'a', { dx: -20 }, 190);
+    const after = widths(out, options, 190);
+    expect(after.a).toBe(80);
+    expect(after.b! + after.c! + after.d!).toBe(110);
+  });
+});
+
 describe('strip step remainder', () => {
   it('gives whole spare cells to flexible panes whose extent was rounded down', () => {
     const items = [

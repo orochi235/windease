@@ -1,7 +1,43 @@
 import type { Affordance, LayoutItem } from '../../layout-types.js';
 import type { StripConfig } from './config.js';
 import { effectiveMaxAxis, effectiveMinAxis } from './extent.js';
-import { EPS, stepBounds } from './step.js';
+import { EPS, stepBounds, stepDown, stepOf, stepUp } from './step.js';
+
+/**
+ * How far the panes after `index` can grow (`direction` 1) or shrink (-1)
+ * together before each meets its limit. Under a `step` every pane stops on a
+ * whole step but one, which holds the fraction the row leaves, so what the
+ * limits have past a step counts for one pane only.
+ */
+function roomAfter(
+  items: LayoutItem[],
+  sizes: number[],
+  index: number,
+  axis: 'x' | 'y',
+  step: number | undefined,
+  direction: 1 | -1,
+): number {
+  let room = 0;
+  let spare = 0;
+  for (let i = index + 1; i < items.length; i++) {
+    const item = items[i]!;
+    if (item.lock?.resize === true) continue;
+    const size = sizes[i]!;
+    const limit =
+      direction > 0
+        ? (effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY)
+        : effectiveMinAxis(item, axis);
+    if ((limit - size) * direction < 0) continue;
+    if (step === undefined || limit === Number.POSITIVE_INFINITY) {
+      room += (limit - size) * direction;
+      continue;
+    }
+    const whole = direction > 0 ? stepDown(limit, step) : stepUp(limit, step);
+    room += (whole - size) * direction;
+    spare = Math.max(spare, (limit - whole) * direction);
+  }
+  return Math.max(0, room + spare);
+}
 
 export function resizeCeiling(
   item: LayoutItem,
@@ -19,15 +55,8 @@ export function resizeCeiling(
   }
   if (cfg.overflowMode === 'scroll') return ownMax;
   const index = items.indexOf(item);
-  const otherMin = items.reduce((sum, other, i) => {
-    if (other === item) return sum;
-    if (i < index) return sum + sizes[i]!;
-    return (
-      sum +
-      (other.lock?.resize === true ? sizes[i]! : Math.min(sizes[i]!, effectiveMinAxis(other, axis)))
-    );
-  }, 0);
-  const available = usableMain - otherMin;
+  const others = items.reduce((sum, other, i) => (other === item ? sum : sum + sizes[i]!), 0);
+  const available = usableMain - others + roomAfter(items, sizes, index, axis, stepOf(cfg), -1);
   return Math.min(ownMax, Math.max(base, available));
 }
 
@@ -120,13 +149,9 @@ export function fullEndFloor(
   sizes: number[],
   index: number,
   axis: 'x' | 'y',
+  step: number | undefined,
 ): number {
-  let capacity = 0;
-  for (let i = index + 1; i < items.length; i++) {
-    const item = items[i]!;
-    if (item.lock?.resize === true) continue;
-    capacity += Math.max(0, (effectiveMaxAxis(item, axis) ?? Infinity) - sizes[i]!);
-  }
+  const capacity = roomAfter(items, sizes, index, axis, step, 1);
   const size = sizes[index]!;
   return Math.max(Math.min(effectiveMinAxis(items[index]!, axis), size), size - capacity);
 }
