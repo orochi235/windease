@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- `presetTree`, `presetNodes` and `presetProperties` (`windease/nuts`) throw when
+  two children pin the same slot, or one pins a slot its container does not have.
+  Only `presetToStore` and `presetScenario` did.
 - `withReorder` (`windease/nuts`) also sets its mode on containers created by
   split drops inside a `drop.wrap` container, however deep the wraps nest.
 - A pointer session cancels when an element inside a closed shadow root loses the

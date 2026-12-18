@@ -1,4 +1,4 @@
-import { DuplicateNodeError, InvariantViolationError, PinIndexError } from '../errors.js';
+import { DuplicateNodeError } from '../errors.js';
 import { layoutRow, UNHOSTED } from '../layout-node-adapter.js';
 import type { Size } from '../layout-types.js';
 import { type LockSet, mergeLockSet } from '../lock.js';
@@ -8,6 +8,7 @@ import { Store } from '../store/index.js';
 import type { Scenario } from './invariants.js';
 import {
   assertPresetInitialFocus,
+  assertPresetPins,
   createPresetNode,
   initialPresetStack,
   type PresetEntry,
@@ -219,7 +220,8 @@ export function withReorder(preset: Preset, mode: true | 'handle'): Preset {
 /**
  * The preset's full node tree: its mechanics with `data.nodes` merged onto the
  * matching nodes and `data.children` appended to the matching containers.
- * Throws when a data key names no node, or `data.children` names a non-container.
+ * Throws when a data key names no node, `data.children` names a non-container, or
+ * children pin a slot their container lacks or another child has pinned.
  */
 export function presetTree(preset: Preset): PresetNode {
   if (preset.mechanics.placement !== undefined) {
@@ -263,6 +265,7 @@ export function presetTree(preset: Preset): PresetNode {
       const fromData = template ? (added ?? []).map((c) => withTemplate(template, c)) : added;
       out.children = [...(node.children ?? []), ...(fromData ?? [])].map(build);
     }
+    assertPresetPins(preset.id, out);
     return out;
   };
   const tree = build(preset.mechanics);
@@ -297,7 +300,6 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
   const focus = preset.data?.initialFocus;
   const explicitPins: { id: NodeId; at: number }[] = [];
   const implicitPins: NodeId[] = [];
-  const reservedSlots = new Map<string, Map<number, NodeId>>();
   const built = entries.map(({ node, parentId }) => {
     const id = asNodeId(node.id);
     if (store.truth.getNode(id)) throw new DuplicateNodeError(id);
@@ -305,24 +307,7 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
     const owner = parentId === undefined ? undefined : declared.get(parentId)?.node;
     if (owner && owner.allowsPinning !== false) {
       if (pinned === true) implicitPins.push(id);
-      else if (typeof pinned === 'number') {
-        const count = owner.children?.length ?? 0;
-        if (!Number.isInteger(pinned) || pinned < 0 || pinned >= count) {
-          throw new PinIndexError(id, pinned, count);
-        }
-        const slots = reservedSlots.get(owner.id) ?? new Map<number, NodeId>();
-        const previous = slots.get(pinned);
-        if (previous !== undefined) {
-          throw new InvariantViolationError(
-            'pin-slot-conflict',
-            `preset ${preset.id}: ${previous} and ${id} both pin slot ${pinned} in ${owner.id}`,
-            { id, previous, parentId: owner.id, at: pinned },
-          );
-        }
-        slots.set(pinned, id);
-        reservedSlots.set(owner.id, slots);
-        explicitPins.push({ id, at: pinned });
-      }
+      else if (typeof pinned === 'number') explicitPins.push({ id, at: pinned });
     }
     return {
       node: createPresetNode(node, parentId, placement),

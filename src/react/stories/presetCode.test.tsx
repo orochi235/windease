@@ -80,6 +80,27 @@ it('reserves numeric slots before assigning implicit preset pins', () => {
   expect(presetJsx(preset)).toContain("id={asNodeId('editor')} pinned={0}");
 });
 
+it.each([
+  ['a slot two children claim', 0, /both pin slot 0/],
+  ['a slot past the last child', 2, /2/],
+])('rejects a numeric pin on %s, as the store loader does', (_, pinned, message) => {
+  const { data: _data, ...base } = GRID[0]!;
+  const preset: Preset = {
+    ...base,
+    mechanics: {
+      id: 'root',
+      strategy: 'grid',
+      children: [
+        { id: 'a', placement: { pinned: 0 } },
+        { id: 'b', placement: { pinned } },
+      ],
+    },
+  };
+  expect(() => presetToStore(preset)).toThrow(message);
+  expect(() => presetElement(preset)).toThrow(message);
+  expect(() => presetJsx(preset)).toThrow(message);
+});
+
 it('initializes a hidden active tab after its visible siblings finish mounting', () => {
   const { data: _data, ...base } = STRIP[0]!;
   const preset: Preset = {

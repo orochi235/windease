@@ -4,6 +4,7 @@
  * whether the pane to focus first is on screen.
  */
 import { createNode } from '../constructors.js';
+import { InvariantViolationError, PinIndexError } from '../errors.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { placeRespectingPins } from '../pinning.js';
 import { effectiveStackActive, stackFallback } from '../store/fallback.js';
@@ -43,6 +44,30 @@ export function createPresetNode(
   });
 }
 
+/** Reject numeric pins `node`'s children cannot all hold. */
+export function assertPresetPins(presetId: string, node: PresetNode): void {
+  const children = node.children ?? [];
+  if (node.allowsPinning === false) return;
+  const slots = new Map<number, NodeId>();
+  for (const child of children) {
+    const at = child.placement?.pinned;
+    if (typeof at !== 'number') continue;
+    const id = asNodeId(child.id);
+    if (!Number.isInteger(at) || at < 0 || at >= children.length) {
+      throw new PinIndexError(id, at, children.length);
+    }
+    const previous = slots.get(at);
+    if (previous !== undefined) {
+      throw new InvariantViolationError(
+        'pin-slot-conflict',
+        `preset ${presetId}: ${previous} and ${id} both pin slot ${at} in ${node.id}`,
+        { id, previous, parentId: asNodeId(node.id), at },
+      );
+    }
+    slots.set(at, id);
+  }
+}
+
 /** Child order after explicit pins reserve their slots. @internal */
 export function presetPinnedOrder(node: PresetNode): NodeId[] {
   const children = node.children ?? [];
@@ -51,8 +76,7 @@ export function presetPinnedOrder(node: PresetNode): NodeId[] {
   if (node.allowsPinning !== false) {
     for (const child of children) {
       const pin = child.placement?.pinned;
-      if (typeof pin !== 'number' || !Number.isInteger(pin) || pin < 0 || pin >= order.length)
-        continue;
+      if (typeof pin !== 'number') continue;
       const id = asNodeId(child.id);
       if (order[pin] !== id)
         order = placeRespectingPins(order, id, pin, (id) => pins.get(id) ?? null);
