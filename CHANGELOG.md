@@ -8,6 +8,13 @@ section below.
 
 ## Unreleased
 
+- Column pockets validate both dimensions. Warp strategies can declare
+  channel-rectangle attachments explicitly. Zoomed desktop panes stay fitted
+  when the viewport changes, and compact title controls leave room to resize.
+- Grid track fitting preserves wider spans and fractional fixed columns.
+  Resize uses the pressed row's pitch. Compact grid drops can insert before
+  panes already placed by flow.
+
 - Assigned pagers switch pages and tabs together. Headless desktops preserve
   cascade positions when raised. Strict split admission checks the projected
   tree, and node constructors copy placement, hints, and metadata.

@@ -3,6 +3,7 @@ import type { LayoutItem, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import { readCount, selectByCapacity } from '../capacity.js';
 import type { ReservedCell } from '../cell-packer.js';
+import { PACK_EPSILON } from '../pack.js';
 import { placementOf } from '../placement-of.js';
 import {
   explicitCell,
@@ -57,7 +58,7 @@ export function fitCols(
   const usableW = container.w - 2 * (cfg.padding ?? 0);
   const stride = w + gap;
   // With full overlap, fitting to width cannot determine a column count.
-  const fit = stride > 0 ? Math.max(1, Math.floor((usableW + gap) / stride)) : 1;
+  const fit = stride > 0 ? Math.max(1, Math.floor((usableW + gap + PACK_EPSILON) / stride)) : 1;
   return dims.maxCols !== undefined ? Math.min(fit, dims.maxCols) : fit;
 }
 
@@ -109,7 +110,7 @@ export function requestedArea(
   const capacity =
     clipCells && colLimit !== undefined && rowCap !== undefined ? colLimit * rowCap : Infinity;
   const claimed =
-    clipCells === true && colLimit !== undefined && rowCap !== undefined
+    clipCells === true
       ? { spans: [] as ReservedCell[], units: new Map<number, Set<number>>() }
       : undefined;
   for (const item of items) {
@@ -184,10 +185,21 @@ function fittedCols(
   const explicitWidth = explicitReach(items, undefined);
   const hasSpans = items.some((item) => placementOf(item).span !== undefined);
   const first = Math.max(1, Math.min(explicitWidth, colLimit));
-  const last = Math.max(first, Math.min(items.length, colLimit));
+  const flowWidth = items.reduce(
+    (width, item) =>
+      width +
+      (explicitCell(item)
+        ? 0
+        : wholeSpan(placementOf(item).span?.cols, undefined, item.id, 'cols')),
+    0,
+  );
+  const last = Math.max(first, Math.min(explicitWidth + flowWidth, colLimit));
   let best = first;
   let bestSide = -Infinity;
   for (let cols = first; cols <= last; cols++) {
+    const width = (usableW - gap * (cols - 1)) / cols;
+    // When width per column only decreases, no later candidate can improve this score.
+    if (usableW + gap >= 0 && width <= bestSide) break;
     let rows = Math.ceil(items.length / cols);
     if (hasSpans || explicitWidth > 0 || cfg.flow === 'column') {
       const cells = reserveCells(
@@ -203,7 +215,7 @@ function fittedCols(
       rows = 1;
       for (const cell of cells.values()) rows = Math.max(rows, cell.row + cell.rows);
     }
-    const side = Math.min((usableW - gap * (cols - 1)) / cols, (usableH - gap * (rows - 1)) / rows);
+    const side = Math.min(width, (usableH - gap * (rows - 1)) / rows);
     if (side > bestSide) {
       bestSide = side;
       best = cols;

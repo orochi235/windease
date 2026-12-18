@@ -94,13 +94,22 @@ export function listedAxis(
   extra: number,
   shut?: readonly boolean[],
   fixedGaps?: ReadonlySet<number>,
+  occupied = sizes.length,
 ): Axis {
   const between = gap + extra;
   const starts = new Array<number>(sizes.length + 1);
   const lastOpen = shut ? shut.lastIndexOf(false) : sizes.length - 1;
+  let lastOccupied = Math.min(occupied - 1, lastOpen);
+  while (lastOccupied >= 0 && shut?.[lastOccupied]) lastOccupied--;
   starts[0] = origin;
   for (let i = 0; i < sizes.length; i++) {
-    const nextGap = shut?.[i] || i >= lastOpen ? 0 : fixedGaps?.has(i) ? gap : between;
+    const trailingShut = i >= lastOccupied && i < occupied - 1;
+    const nextGap =
+      shut?.[i] || i >= lastOpen || trailingShut
+        ? 0
+        : fixedGaps?.has(i) || i >= lastOccupied
+          ? gap
+          : between;
     starts[i + 1] = starts[i]! + sizes[i]! + nextGap;
   }
   const start = (i: number) => starts[Math.min(i, sizes.length)]!;
@@ -249,6 +258,7 @@ export function heldAxis(
   origin: number,
   extra: number,
   fixedGaps?: ReadonlySet<number>,
+  occupied?: number,
 ): Axis {
   const { sizes, shut } = held;
   const sized = sizes.map((v, i) =>
@@ -262,6 +272,7 @@ export function heldAxis(
     extra,
     shut,
     fixedGaps,
+    occupied,
   );
 }
 

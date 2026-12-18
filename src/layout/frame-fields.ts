@@ -82,12 +82,13 @@ const PAYLOAD_FIELDS = {
   dx: 'travel-x',
   dy: 'travel-y',
   point: 'point',
+  press: 'press',
   rawPoint: 'point',
   grabOffset: 'offset',
   grabRatio: 'ratio',
 } as const satisfies Table<
   LayoutEvent['payload'],
-  'travel-x' | 'travel-y' | 'point' | 'offset' | 'ratio'
+  'travel-x' | 'travel-y' | 'point' | 'press' | 'offset' | 'ratio'
 >;
 
 const EVENT_FIELDS = {
@@ -320,6 +321,8 @@ const payloadHandlers = {
   'travel-x': (dx: number | undefined, _p, { x }) => (dx !== undefined ? turn(x, dx) : undefined),
   'travel-y': (dy: number | undefined, _p, { y }) => (dy !== undefined ? turn(y, dy) : undefined),
   point: (point: LayoutPoint | undefined, _p, frame) => point && carryPoint(point, frame),
+  press: (press: LayoutEvent['payload']['press'], _p, frame) =>
+    press && { ...press, point: carryPoint(press.point, frame) },
   offset: (offset: LayoutPoint | undefined, _p, { x, y }) =>
     offset && { x: turn(x, offset.x), y: turn(y, offset.y) },
   ratio: (ratio: LayoutPoint | undefined, _p, { x, y }) =>

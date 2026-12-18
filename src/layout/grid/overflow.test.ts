@@ -147,6 +147,25 @@ describe('gridStrategy — overflowMode', () => {
     ]);
   });
 
+  it('retains overlapping rows when their centered interval fits the viewport', () => {
+    const out = run(
+      items(2),
+      {
+        cols: 1,
+        tracks: { rows: [30, 100] },
+        gap: -60,
+        align: 'center',
+        overflowMode: 'unplaced',
+      },
+      100,
+      120,
+    );
+    expect(out.placements.get('p0')).toMatchObject({ y: 40, h: 30 });
+    expect(out.placements.get('p1')).toMatchObject({ y: 10, h: 100 });
+    expect(out.unplaced).toBeUndefined();
+    expect(out.overflow).toBeUndefined();
+  });
+
   it('reports leading overflow from a track that starts before the viewport', () => {
     const out = run(items(2), { tracks: { cols: [30, 100] }, gap: -60 });
     expect(out.placements.get('p1')?.x).toBe(-30);

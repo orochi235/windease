@@ -80,6 +80,7 @@ const event: Required<Omit<LayoutEvent, 'payload'>> & {
     dx: 3,
     dy: 4,
     point: { x: 50, y: 60 },
+    press: { point: { x: 47, y: 56 }, snap: { value: 1, pixels: 32 } },
     rawPoint: { x: 51, y: 61 },
     grabOffset: { x: 2, y: -2 },
     grabRatio: { x: 0.25, y: 0.75 },

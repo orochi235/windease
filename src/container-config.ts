@@ -42,7 +42,8 @@ export type DropConfig = {
   wrap?: WrapConfig;
 } & (
   | {
-      /** Select vacant cells, or also occupied cells in a compact grid with `'displace'`. */
+      /** Select vacant cells, or also occupied cells in a compact grid with `'displace'`.
+       * Dropping on a flowed pane inserts before it. With `fit: 'refuse'`, the span must fit. */
       cell: true | 'displace';
       /** Require a valid cell and enough room for the pane’s span. Requires cell mode. */
       fit?: 'refuse';

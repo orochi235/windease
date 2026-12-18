@@ -506,7 +506,7 @@ it('keeps the current span when nudging to the right of the overlapping track un
 });
 
 it.each([
-  [{ w: 400, h: 100 }, 3],
+  [{ w: 400, h: 100 }, 4],
   [{ w: 400, h: 300 }, 3],
 ] as const)('advertises only a fitted span dispatch can reach in %j', (container, maximum) => {
   const panes = items(4);
@@ -540,7 +540,11 @@ it('shrinks a full-height span when each fitted candidate shares the far edge', 
       event: {
         affordanceId: affordance.id,
         kind: 'drag',
-        payload: { point: { x: 0, y: 140 }, dy: -60 },
+        payload: {
+          point: { x: 0, y: 140 },
+          dy: -60,
+          press: { point: { x: 0, y: 200 }, snap: { value: 2, pixels: 100 } },
+        },
       },
       affordance,
       store: new Store(),
@@ -550,4 +554,36 @@ it('shrinks a full-height span when each fitted candidate shares the far edge', 
       parentId: asNodeId('z'),
     }),
   ).toEqual([{ id: 'a', patch: { span: { rows: 1 } } }]);
+});
+
+it('grows the last fitted row from the press even though its far edge stays fixed', () => {
+  const options = { cols: 1, resizable: true };
+  const container = { w: 150, h: 200 };
+  const request = (rows: number, y: number) => {
+    const panes = [{ id: 'a' }, { id: 'b', placement: { span: { rows } } }];
+    const affordance = gridStrategy
+      .layout({ items: panes, container, options, state: undefined })
+      .affordances.find(({ id }) => id === 'resize-y-b')!;
+    if (rows === 1) expect(affordance.bounds?.pointerStep).toBe(100);
+    return gridStrategy.dispatchAffordance?.({
+      event: {
+        affordanceId: affordance.id,
+        kind: 'drag',
+        payload: {
+          point: { x: 75, y },
+          press: { point: { x: 75, y: 200 }, snap: { value: 1, pixels: 100 } },
+        },
+      },
+      affordance,
+      items: panes,
+      container,
+      options,
+      store: new Store(),
+      parentId: asNodeId('z'),
+    });
+  };
+  expect(request(1, 240)).toBeUndefined();
+  expect(request(1, 260)).toEqual([{ id: 'b', patch: { span: { rows: 2 } } }]);
+  expect(request(2, 260)).toBeUndefined();
+  expect(request(2, 240)).toEqual([{ id: 'b', patch: { span: { rows: 1 } } }]);
 });

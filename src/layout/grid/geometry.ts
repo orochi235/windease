@@ -61,7 +61,10 @@ function alignment(
   const leftover = usable - (right - left);
   if (count > 0 && (justify === 'center' || justify === 'end')) {
     return {
-      offset: leftover > 0 ? (justify === 'center' ? leftover / 2 : leftover) - left : 0,
+      offset:
+        leftover >= -PACK_EPSILON
+          ? Math.max(0, leftover) / (justify === 'center' ? 2 : 1) - left
+          : 0,
       extra: 0,
     };
   }
@@ -106,7 +109,7 @@ function alignment(
       const edge = plain.start(i) + plain.size(i) - padding;
       extra = Math.min(extra, (usable - edge) / before);
     }
-    if (!plain.shut?.[i] && !fixedGaps?.has(i)) before++;
+    if (before < gaps && !plain.shut?.[i] && !fixedGaps?.has(i)) before++;
   }
   return { offset: 0, extra: Math.max(0, extra) };
 }
@@ -186,7 +189,14 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
               extra,
             );
     };
-    return { tracks, held, colHolds, minimum, draw, axis: draw(padding, 0) };
+    const plain = draw(padding, 0);
+    const fixedRowGaps = heldSpanGaps(items, included, 'rows', held?.sizes);
+    const rise = alignment(cfg.align, plain, usableH, count, padding, fixedRowGaps);
+    const axis =
+      rise.offset === 0 && rise.extra === 0
+        ? plain
+        : draw(padding + rise.offset, rise.extra, fixedRowGaps);
+    return { tracks, held, colHolds, minimum, axis };
   };
   const rowsEnd = (axis: Axis) => axis.bounds(0, axis.count).end - padding;
   const rowsFit = (axis: Axis) => {
@@ -196,7 +206,7 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
   function fitRows(declared?: Track[]) {
     const measurePrefix = (count: number) => {
       const included = new Map([...tiled].filter(([, cell]) => cell.row + cell.rows <= count));
-      return { ...measureRows(count, included, declared), included };
+      return measureRows(count, included, declared);
     };
     const lastFittingPrefix = (from: number, to: number): number => {
       let best = from;
@@ -209,7 +219,7 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
       }
       return best;
     };
-    const full = { ...measureRows(rows, tiled, declared), included: tiled };
+    const full = measureRows(rows, tiled, declared);
     if (mode !== 'unplaced' || rowsFit(full.axis)) return full;
     if (gap < 0) {
       // With overlapping tracks a longer prefix can take less space.
@@ -239,18 +249,9 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
   const measuredRows = fitRows();
   const rowsUsed = measuredRows.axis.count;
   dropRowsFrom(rowsUsed);
-  const { held: rowHolds, colHolds, minimum: floorH, tracks: rowTracks } = measuredRows;
+  const { held: rowHolds, colHolds, minimum: floorH, tracks: rowTracks, axis: y } = measuredRows;
   const heldRows = rowHolds?.sizes;
   const heldCols = colHolds?.sizes;
-  const alignRows = (measured: ReturnType<typeof fitRows>) => {
-    const plain = measured.axis;
-    const fixedRowGaps = heldSpanGaps(items, measured.included, 'rows', measured.held?.sizes);
-    const rise = alignment(cfg.align, plain, usableH, plain.count, padding, fixedRowGaps);
-    return rise.offset === 0 && rise.extra === 0
-      ? plain
-      : measured.draw(padding + rise.offset, rise.extra, fixedRowGaps);
-  };
-  const y = alignRows(measuredRows);
   const minH = fixed.h ?? floorH;
   const pixelRowCap =
     mode === 'unplaced' && (rowsUsed < rows || (y.uniform && minH + gap > 0))
@@ -281,6 +282,7 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
             origin,
             extra,
             fixedColGaps,
+            used,
           )
         : sizes
           ? listedAxis(sizes, gap, origin, extra)
@@ -321,6 +323,6 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     projectTracks: (axis, tracks) =>
       axis === 'cols'
         ? alignColumns(tracks).axis
-        : alignRows(fitRows([...tracks, ...(declaredRows?.slice(tracks.length) ?? [])])),
+        : fitRows([...tracks, ...(declaredRows?.slice(tracks.length) ?? [])]).axis,
   };
 }

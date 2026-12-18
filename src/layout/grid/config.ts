@@ -46,8 +46,8 @@ export interface GridConfig {
   /**
    * Which direction auto-placed items search for space. Row flow (default)
    * fills left to right. Column flow fills top to bottom, then moves right
-   * when the row cap leaves no room. Set `rows` or `maxRows` to wrap into
-   * more columns; without a row cap, column flow keeps growing down.
+   * when the row cap leaves no room. Set `maxRows` to wrap into more columns,
+   * or use `rows` when `cols` is unset. Without a row cap, column flow keeps growing down.
    * Explicit cells still reserve their positions before either flow runs.
    */
   flow?: 'row' | 'column';

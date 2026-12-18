@@ -1246,7 +1246,7 @@ function invertEvent(
   mapped?: WarpFrames,
   affordance?: Affordance,
 ): LayoutEvent {
-  const { point, rawPoint, dx, dy, grabOffset, grabRatio } = event.payload;
+  const { point, rawPoint, dx, dy, grabOffset, grabRatio, press } = event.payload;
   const at: PassArgs = { ...args, pointer: args.pointer ?? event.layoutPointer };
   const innerPointer = pointersFor(passes, at.pointer, at)[0];
   if (!point && !innerPointer && !event.layoutViewport) return event;
@@ -1279,6 +1279,9 @@ function invertEvent(
       : undefined,
   );
   const payload: LayoutEvent['payload'] = { ...event.payload, point: to };
+  if (press) {
+    payload.press = { ...press, point: invertPoint(passes, press.point, at, frames, affordance) };
+  }
   if (grabOffset) {
     const center = invertPoint(
       passes,
