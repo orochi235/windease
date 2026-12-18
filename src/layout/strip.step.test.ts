@@ -282,6 +282,18 @@ describe('strip step: limits that fall between steps', () => {
   });
 });
 
+describe("strip step: 'unplaced' panes stored between steps", () => {
+  it.each([
+    ['a full row', 200, [104, 96], {}, { a: 110, b: 90 }],
+    ['a row with room', 210, [96, 104], {}, { a: 110, b: 100 }],
+    ['a neighbor drag', 300, [96, 96, 108], { resizeMode: 'neighbor' }, { a: 110, b: 90, c: 100 }],
+  ])('%s resizes without withholding a pane', (_, w, stored, extra, expected) => {
+    const items = stored.map((size, i) => sized('abc'[i]!, size));
+    const options = { overflowMode: 'unplaced', step: 10, ...extra };
+    expect(widths(drag(items, options, 'a', { dx: 10 }, w), options, w)).toEqual(expected);
+  });
+});
+
 describe('strip step remainder', () => {
   it('gives whole spare cells to flexible panes whose extent was rounded down', () => {
     const items = [

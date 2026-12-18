@@ -5,7 +5,7 @@ import { fullEndFloor, neighborRange, resizeCeiling } from '../bounds.js';
 import type { StripConfig } from '../config.js';
 import { effectiveMaxAxis, effectiveMinAxis, explicitAxis, requestedAxis } from '../extent.js';
 import { placedOf } from '../placed.js';
-import { leadShare, mainSizes, paneStart } from '../row.js';
+import { leadShare, mainSizes, overAsks, paneStart } from '../row.js';
 import { EPS, resizeTarget, stepDown, stepOf, stepUp } from '../step.js';
 import { pinRest, placementWrites, withNominalWrites } from './stored.js';
 import { shareOut } from './travel.js';
@@ -254,12 +254,7 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
       : Math.min(base, effectiveMinAxis(pane, axis));
   const cap = resizeCeiling(pane, base, placed, sizes, axis, usableMain, cfg);
   const nominalAt = (extent: number) =>
-    mainSizes(
-      withNominalWrites(placed, new Map([[pane.id, extent]]), cfg, axis, usableMain),
-      cfg,
-      axis,
-      usableMain,
-    );
+    withNominalWrites(placed, new Map([[pane.id, extent]]), cfg, axis, usableMain);
   const seamAt = (extents: number[]) =>
     paneStart(cfg, extents, index, usableMain) + extents[index]!;
   const share = leadShare(cfg, index, placed.length);
@@ -269,7 +264,8 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
       pinRest(placed, sizes, writes, options, axis, usableMain);
       return placementWrites(placed, writes, options, axis, usableMain);
     }
-    const landed = nominalAt(extent);
+    const nominal = nominalAt(extent);
+    const landed = mainSizes(nominal, cfg, axis, usableMain);
     const delta = extent - base;
     // A squeezed row or leading fill pane can move the seam the wrong amount.
     // Give the delta to other panes, using those after the seam first.
@@ -279,6 +275,7 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
           (item, i) => item.lock?.resize === true && Math.abs((landed[i] ?? 0) - sizes[i]!) > 1e-6,
         ) ||
         Math.abs((landed[index] ?? 0) - extent) > 1e-6 ||
+        (delta > 0 && overAsks(nominal, cfg, axis, usableMain)) ||
         (!spreads && Math.abs(seamAt(landed) - seamAt(sizes) - delta) > 1e-6) ||
         (delta < 0 &&
           share > 0 &&

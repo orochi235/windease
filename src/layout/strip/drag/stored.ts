@@ -4,7 +4,7 @@ import { placementOf, withPlacement } from '../../placement-of.js';
 import { shareLeftover } from '../../resize.js';
 import type { StripConfig } from '../config.js';
 import { collapseOf, requestedAxis, shareAxis, withShare } from '../extent.js';
-import { mainSizes, resolveRow } from '../row.js';
+import { intrinsicAxis, mainSizes, overAsks, resolveRow } from '../row.js';
 
 /** What a drag stores for one pane: a pixel size, or a share of the row. */
 type Stored = { size: number } | { share: number };
@@ -149,7 +149,9 @@ export function withNominalWrites(
 
 /** `writes`, plus every other pane that would move once they land, held where
  *  it renders. A new size can rescale a squeezed row, and takes a row sized by
- *  preferredSize off that path, so its untouched panes would fill the rest. */
+ *  preferredSize off that path, so its untouched panes would fill the rest. A
+ *  pane a step rounds down is held there too when the row has no room for what
+ *  it stores. */
 export function pinRest(
   items: LayoutItem[],
   sizes: number[],
@@ -159,16 +161,17 @@ export function pinRest(
   usableMain: number,
 ): void {
   for (let pass = 0; pass < items.length; pass++) {
-    const after = mainSizes(
-      applyStored(items, toStored(items, writes, cfg, axis, usableMain, true), axis),
-      cfg,
-      axis,
-      usableMain,
-    );
+    const draft = applyStored(items, toStored(items, writes, cfg, axis, usableMain, true), axis);
+    const after = mainSizes(draft, cfg, axis, usableMain);
+    const over = overAsks(draft, cfg, axis, usableMain);
     const pinned = writes.size;
     items.forEach((it, i) => {
       const now = sizes[i] ?? 0;
-      if (!writes.has(it.id) && Math.abs((after[i] ?? 0) - now) > 1e-6) writes.set(it.id, now);
+      if (writes.has(it.id)) return;
+      const moves = Math.abs((after[i] ?? 0) - now) > 1e-6;
+      if (moves || (over && intrinsicAxis(draft[i]!, axis, cfg, true) - now > 1e-6)) {
+        writes.set(it.id, now);
+      }
     });
     if (writes.size === pinned) break;
   }
