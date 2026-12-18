@@ -627,6 +627,35 @@ describe('bindAnnouncer', () => {
     },
   );
 
+  it('uses the earliest cell placement across a batch of distinct grid reorders', () => {
+    const store = row('z', ['overflow', 'editor', 'notes']);
+    const root = id('z');
+    const overflow = id('overflow');
+    const editor = id('editor');
+    store.setStrategy(root, 'grid');
+    store.updateContainerConfig(root, { cols: 3, maxRows: 1 });
+    store.patchPlacement(overflow, { cell: { col: 3, row: 0 } });
+    store.setMeta(editor, { title: 'Editor' });
+    const host = new ContainerHost(store, root, new Map([['grid', gridStrategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    const adapter = spyAdapter();
+    const off = bindAnnouncer(store, adapter);
+    try {
+      expect([...host.layout().placements.keys()]).toEqual([editor, id('notes')]);
+      store.focusNode(editor);
+      store.transact(() => {
+        store.reorderInParent(id('notes'), 1);
+        store.reorderInParent(overflow, 2);
+      });
+
+      expect([...host.layout().placements.keys()]).toEqual([id('notes'), editor, overflow]);
+      expect(adapter.spoken).toEqual(['Editor moved to position 2 of 3']);
+    } finally {
+      off();
+      host.destroy();
+    }
+  });
+
   it('announces a focused pane’s new ordinal when its sibling moves across it', () => {
     const store = row('z', ['a', 'b', 'c']);
     store.setMeta(id('b'), { title: 'Editor' });

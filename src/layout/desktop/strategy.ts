@@ -9,12 +9,7 @@ import {
   withControlConflicts,
 } from '../desktop-controls.js';
 import { forwardInner, innerHidden } from '../forward.js';
-import {
-  compositeSpec,
-  innerConfig,
-  innerConfigPatch,
-  withInnerStrategy,
-} from '../inner-config.js';
+import { compositeSpec, innerConfigPatch, withInnerStrategy } from '../inner-config.js';
 import { placementOf, withPlacement } from '../placement-of.js';
 import {
   DESKTOP_CLAMP,
@@ -22,11 +17,11 @@ import {
   DESKTOP_ICON_FROM,
   DESKTOP_MINIMIZE,
   DESKTOP_OVERFLOW,
-  type DesktopConfig,
   type DesktopState,
+  desktopInnerOptions,
   isOwnAffordance,
 } from './config.js';
-import { dispatchDesktop } from './dispatch.js';
+import { type DesktopGeometry, dispatchDesktop, holdMinimizedWindows } from './dispatch.js';
 import { composeDesktop, desktopGeometry } from './layout.js';
 import { mirrorAxes, mirrorFrame, OPPOSITE } from './mirror.js';
 import { isIcon, layers } from './place.js';
@@ -61,8 +56,8 @@ export function desktopStrategy<TInner>(
   const fwd = forwardInner<DesktopState<TInner | undefined>, TInner>(inner, {
     items: ({ items, options }) => iconsOf(items, options),
     hidden: (hidden, { items, options }, shown) =>
-      innerHidden(hidden, items, shown, (item) => isIcon(item.placement, options)),
-    options: (o) => innerConfig(o, true),
+      innerHidden(hidden, items, shown, (item) => isIcon(item.placement, options, hasInner)),
+    options: desktopInnerOptions,
     writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
     owns: isOwnAffordance,
     scopedAffordances: true,
@@ -79,7 +74,7 @@ export function desktopStrategy<TInner>(
     options?: Record<string, unknown>,
   ): DesktopState<TInner | undefined> => {
     const icons = layers(items, options, hasInner).icons;
-    return { inner: inner?.initialState?.(icons, innerConfig(options, true)) };
+    return { inner: inner?.initialState?.(icons, desktopInnerOptions(options)) };
   };
 
   const name = inner ? `desktop(${inner.name})` : 'desktop';
@@ -121,14 +116,18 @@ export function desktopStrategy<TInner>(
     ...fwd,
 
     dispatchAffordance(ctx) {
-      if (!isOwnAffordance(ctx.event.affordanceId)) {
-        return fwd.dispatchAffordance?.(ctx);
-      }
-      return dispatchDesktop(ctx, (change, held) => {
+      const geometry: DesktopGeometry = (changes, held) => {
         const { options, container, hidden } = ctx;
         const control = parseControl(ctx.event.affordanceId)?.control;
         const needsTruth =
-          control === 'depth' || control === 'minimize' || ctx.event.kind === 'drag';
+          changes !== undefined ||
+          control === 'depth' ||
+          control === 'minimize' ||
+          ctx.event.kind === 'drag' ||
+          !isOwnAffordance(ctx.event.affordanceId);
+        const patches = new Map<string, Record<string, unknown>>();
+        for (const { id, patch } of changes ?? [])
+          patches.set(id, { ...patches.get(id), ...patch });
         const truthOrder = needsTruth
           ? ctx.store.truth.getNode(ctx.parentId)?.container?.childOrder
           : undefined;
@@ -142,12 +141,10 @@ export function desktopStrategy<TInner>(
               if (membership?.parentId !== ctx.parentId) return item;
               const placement = membership.placement;
               const current = { ...item, placement };
+              const patch = patches.get(id);
               const position = held?.get(id);
-              return change?.id === id || position
-                ? withPlacement(current, {
-                    ...(change?.id === id ? change.patch : {}),
-                    ...position,
-                  })
+              return patch || position
+                ? withPlacement(current, { ...patch, ...position })
                 : current;
             })
           : ordered;
@@ -161,29 +158,45 @@ export function desktopStrategy<TInner>(
           ...(hidden ? { hidden } : {}),
           ...(pointer ? { pointer } : {}),
         });
-      });
+      };
+      if (!isOwnAffordance(ctx.event.affordanceId)) {
+        return holdMinimizedWindows(ctx, geometry, fwd.dispatchAffordance?.(ctx));
+      }
+      return dispatchDesktop(ctx, geometry);
     },
 
     float: {
       keys: ['x', 'y'],
-      floats: (item, options) => !isIcon(placementOf(item), options as DesktopConfig),
+      floats: (item, options) => !isIcon(item.placement, options, hasInner),
       hasImplicitPosition(item, options) {
         const placement = placementOf(item);
         return (
-          !isIcon(placement, options as DesktopConfig) &&
+          !isIcon(placement, options, hasInner) &&
           (!Number.isFinite(placement.x) || !Number.isFinite(placement.y))
         );
       },
-      place: ({ at }) => ({ placement: { x: at.x, y: at.y } }),
+      place: ({ at, incoming, incumbent, options }) => {
+        const current = (incoming ?? incumbent)?.placement;
+        return {
+          placement: {
+            x: at.x,
+            y: at.y,
+            ...(current?.icon === true ? { icon: undefined } : {}),
+            ...(current?.minimized === true && (incoming || isIcon(current, options, hasInner))
+              ? { minimized: undefined }
+              : {}),
+          },
+        };
+      },
     },
   };
 
-  const { land, canAccept, cellAt } = fwd;
+  const { land, canAccept, cellAt, navigate } = fwd;
   if (land) {
     strategy.land = (ctx) => {
       const ids = ctx.ids.filter((id) => {
         const placement = ctx.store.truth.getNode(id)?.membership?.placement;
-        return isIcon(placement, ctx.options as DesktopConfig);
+        return isIcon(placement, ctx.options, hasInner);
       });
       return ids.length > 0 ? land({ ...ctx, ids }) : ctx.state;
     };
@@ -191,18 +204,26 @@ export function desktopStrategy<TInner>(
   if (canAccept) {
     strategy.canAccept = (items, options, context) => {
       const source = items.find((item) => item.id === context?.sourceId);
-      if (source && !isIcon(placementOf(source), options as DesktopConfig)) return true;
+      if (source && !isIcon(source.placement, options, hasInner)) return true;
       return canAccept(items, options, context);
     };
   }
   if (cellAt) {
     strategy.cellAt = (input) => {
       const source = input.insertItem ?? input.items.find((item) => item.id === input.sourceId);
-      if (source && !isIcon(placementOf(source), input.options as DesktopConfig)) return undefined;
+      if (source && !isIcon(source.placement, input.options, hasInner)) return null;
       const insertItem =
         input.insertItem && layers([input.insertItem], input.options, hasInner).icons[0];
       return cellAt(insertItem ? { ...input, insertItem } : input);
     };
+  }
+  if (navigate) {
+    strategy.navigate = (input) =>
+      input.items.some(
+        (item) => item.id === input.from && isIcon(item.placement, input.options, hasInner),
+      )
+        ? navigate(input)
+        : undefined;
   }
   return withInnerStrategy(strategy, inner, 'flat', iconsOf);
 }

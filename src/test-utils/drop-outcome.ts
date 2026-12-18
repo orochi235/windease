@@ -1,4 +1,4 @@
-import { siteFor } from '../dnd/DragEngine/accept/site.js';
+import { acceptChecks } from '../dnd/DragEngine/accept/check.js';
 import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
 import { createIdMaker, type DropPlan, planDrop } from '../dnd/DragEngine/commit/plan.js';
 import { createDropWorld, hoverFor } from '../dnd/hand-preview.js';
@@ -44,10 +44,7 @@ export function commitDrop(
   const world = createDropWorld(store, registry, preview.split?.config);
   const plan = planOf(store, targetId, preview, registry, sourceWrapperId);
   const hover = hoverFor(targetId, preview);
-  const applied = applyDrop(world, plan, {
-    ready: () => siteFor(world, plan.draggingId, hover) !== undefined,
-    admits: () => true,
-  });
+  const applied = applyDrop(world, plan, acceptChecks(world, plan.draggingId, hover));
   if (!applied) throw new Error(`the drop of ${plan.draggingId} is refused`);
 }
 
@@ -65,7 +62,10 @@ export function withDropOutcome(
 ): HostPreview {
   const plan = planOf(store, targetId, preview, registry, sourceWrapperId);
   const world = createDropWorld(store, registry, preview.split?.config);
-  const trial = runTrial(store, () => applyDrop(world, plan, { admits: () => true }));
+  const hover = hoverFor(targetId, preview);
+  const trial = runTrial(store, () =>
+    applyDrop(world, plan, acceptChecks(world, plan.draggingId, hover)),
+  );
   if (!trial.ok) throw trial.refusal;
   if (!trial.result) throw new Error(`the drop of ${plan.draggingId} is refused`);
   const { reader, touched, version } = trial;

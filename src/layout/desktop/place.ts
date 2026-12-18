@@ -2,6 +2,7 @@ import type { LayoutItem, LayoutPlacement, Rect, Size } from '../../layout-types
 import { paintRank } from '../../paint-rank.js';
 import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
+import { zoomOf, zoomSize } from '../desktop-controls.js';
 import { itemSize, itemWant } from '../item-place.js';
 import { onTopLayer } from '../layer.js';
 import { placementOf } from '../placement-of.js';
@@ -33,8 +34,15 @@ interface Layers {
   windows: LayoutItem[];
 }
 
-export function isIcon(placement: LayoutPlacement | undefined, config: DesktopConfig): boolean {
-  return placement?.icon === true || (config.minimize === 'icon' && placement?.minimized === true);
+export function isIcon(
+  placement: LayoutPlacement | undefined,
+  config: DesktopConfig,
+  hasInner = true,
+): boolean {
+  return (
+    placement?.icon === true ||
+    (hasInner && config.minimize === 'icon' && placement?.minimized === true)
+  );
 }
 
 export function layers(
@@ -43,15 +51,15 @@ export function layers(
   hasInner: boolean,
 ): Layers {
   const cfg = (options ?? {}) as DesktopConfig;
-  const iconify = cfg.minimize === 'icon' && hasInner;
   const icon: Size = {
     w: cfg.iconWidth ?? DEFAULT_ICON_SIZE,
     h: cfg.iconHeight ?? DEFAULT_ICON_SIZE,
   };
   const out: Layers = { icons: [], windows: [] };
   for (const item of items) {
-    if (placementOf(item).icon === true) out.icons.push(item);
-    else if (iconify && placementOf(item).minimized === true) {
+    if (!isIcon(item.placement, cfg, hasInner)) out.windows.push(item);
+    else if (placementOf(item).icon === true) out.icons.push(item);
+    else {
       // Its own size is the window's; only the icon size applies down there.
       const asIcon: LayoutItem = {
         id: item.id,
@@ -66,7 +74,7 @@ export function layers(
         asIcon.placement = flags;
       }
       out.icons.push(asIcon);
-    } else out.windows.push(item);
+    }
   }
   return out;
 }
@@ -91,13 +99,14 @@ export function placeWindows(
   const unplaced: string[] = [];
   let slot = 0;
   for (const item of windows) {
-    const size = itemSize(item);
+    const placement = placementOf(item);
+    const size = zoomOf(placement) ? zoomSize(container, item.hints?.maxSize) : itemSize(item);
     if (!size) {
       trace('layout', `desktop: ${item.id} has no size, unplaced`);
       unplaced.push(item.id);
       continue;
     }
-    const minimized = placementOf(item).minimized === true;
+    const minimized = placement.minimized === true;
     const h = minimized ? shadeHeight : size.h;
     const wanted = itemWant(item);
     let at: LayoutPoint;

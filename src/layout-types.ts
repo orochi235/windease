@@ -75,6 +75,8 @@ export interface LayoutCell {
   priority?: number;
   /** In a compact grid, place this drop immediately before the named child in the same row. */
   before?: string;
+  /** Insert into child order immediately before this flowed pane, without reserving a cell. */
+  flowBefore?: string;
 }
 
 /** A child's placement in one parent, as {@link LayoutItem.placement} carries it. */
@@ -332,6 +334,8 @@ export interface Affordance<TMeta = unknown> {
      * one press is one meaningful increment rather than 8 of something.
      */
     step?: number;
+    /** Layout pixels per increment for a pointer drag measured from its press. */
+    pointerStep?: number;
   };
   /**
    * Present on an affordance that moves freely, with no range to report: the
@@ -383,6 +387,8 @@ export interface LayoutPreview {
   cell?: LayoutCell;
   /** @internal The source's previous cell for a rejected local cell preview. */
   originalCell?: LayoutCell | null;
+  /** @internal The row already holds an admitted drop and needs no further admission. */
+  landed?: true;
   /**
    * Present when the drop splits `ontoId`'s slot instead of inserting a
    * sibling. `insertIndex` and `cell` are ignored because the group takes
@@ -445,6 +451,8 @@ export interface RectChannelKeys {
   y: string;
   w: string;
   h: string;
+  /** An enclosing rectangle’s x channel key, or `{ pane: true }` for the associated placement. */
+  enclosing?: string | { readonly pane: true };
 }
 
 export interface LayoutResult<TId extends string = string, TMeta = unknown> {
@@ -513,6 +521,8 @@ export interface LayoutEvent {
     dx?: number;
     dy?: number;
     point?: LayoutPoint;
+    /** Initial pointer and the fixed snap interval captured with the pressed affordance. */
+    press?: { point: LayoutPoint; snap?: { value: number; pixels: number } };
     /** Pointer before translating it to a displaced sticky affordance’s track. */
     rawPoint?: LayoutPoint;
     /** Offset from the affordance's center at the initial grab. */

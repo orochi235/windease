@@ -102,6 +102,7 @@ describe('a throw', () => {
     const run = (attempt: boolean) => {
       const store = build();
       const names = heard(store);
+      const before = captureStoreContents(store).populating;
       store.transact(() => {
         store.setMeta(A, { title: 'kept' });
         if (attempt) {
@@ -114,7 +115,9 @@ describe('a throw', () => {
         }
         store.setMeta(C, { title: 'later' });
       });
-      return { state: captureStoreContents(store), names };
+      const { populating, ...state } = captureStoreContents(store);
+      expect(populating).toEqual(before);
+      return { state, names };
     };
     expect(run(true)).toEqual(run(false));
   });

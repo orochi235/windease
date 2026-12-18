@@ -5,13 +5,14 @@ import { ContainerHost } from '../container-host/index.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
 import { stripStrategy } from '../layout/strip/index.js';
+import type { LayoutStrategy } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { navigableLeaves } from './navigable.js';
 import { resolveNavigation } from './resolve.js';
-import { noteHeadlessStrategy } from './strategy-visibility.js';
+import { hasCurrentFocusLayout, noteHeadlessStrategy } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
 function id(s: string): NodeId {
@@ -195,6 +196,32 @@ describe('navigableLeaves', () => {
     host.destroy();
   });
 
+  it('omits a stale grid rectangle after an unhosted grid loses a row', () => {
+    const store = row(['a', 'b']);
+    const root = id('z');
+    const geometry = rects({ a: [0, 0, 100, 60], b: [0, 65, 100, 60] });
+    store.setStrategy(root, 'grid');
+    store.updateContainerConfig(root, { cols: 1 });
+
+    expect(navigableLeaves(store, geometry)).toEqual([id('a'), id('b')]);
+    store.updateContainerConfig(root, { maxRows: 1 });
+    expect(navigableLeaves(store, geometry)).toEqual([id('a')]);
+  });
+
+  it.each([{ cell: { w: 80 } }, { orientation: 'fit' }])(
+    'leaves viewport-dependent unhosted grid visibility to geometry: %j',
+    (config) => {
+      const store = row(['a', 'b']);
+      const root = id('z');
+      store.setStrategy(root, 'grid');
+      store.updateContainerConfig(root, config);
+      expect(hasCurrentFocusLayout(store, store.truth.getNode(root)!)).toBe(false);
+
+      store.updateContainerConfig(root, { cols: 1 });
+      expect(hasCurrentFocusLayout(store, store.truth.getNode(root)!)).toBe(true);
+    },
+  );
+
   it('omits a positive-size collapsed grid rail from rect-only headless geometry', () => {
     const store = row(['rail', 'pane'], new Store({ collapsePolicy: collapse({ to: 24 }) }));
     const root = id('z');
@@ -369,6 +396,19 @@ describe('navigableLeaves', () => {
       store.updateContainerConfig(root, { maxItems: 1 });
       expect(navigableLeaves(store, geometry)).toEqual([id('a')]);
       host.destroy();
+    });
+
+    it('keeps a measured drag target navigable with a viewport-free strip registry', () => {
+      const store = withSide(collapse({ dragTo: 32 }));
+      const geometry = {
+        ...stale,
+        activeDrag: () => ({ ids: [id('a')], accepts: (target: NodeId) => target === id('side') }),
+      };
+      const strategies = new Map([['strip', stripStrategy as never]]);
+
+      expect(
+        resolveNavigation({ store, from: id('a'), intent: 'next', geometry, strategies }),
+      ).toBe(id('side'));
     });
 
     it('navigates into a rail opened by the attached host without a geometry drag override', () => {
@@ -572,6 +612,29 @@ it('excludes stale rectangles beyond an unhosted strip’s current capacity', ()
   expect(navigableLeaves(store, geometry)).toEqual([id('a'), id('b')]);
   store.updateContainerConfig(id('z'), { maxItems: 1 });
   expect(navigableLeaves(store, geometry)).toEqual([id('a')]);
+});
+
+it('preserves explicitly undefined state from the headless renderer', () => {
+  const store = row(['seeded', 'automatic']);
+  const root = id('z');
+  const strategy: LayoutStrategy<'seeded' | undefined> = {
+    name: 'automatic selection',
+    initialState: () => 'seeded',
+    shownChildren: ({ state }) => [state ?? 'automatic'],
+    layout: ({ items, state }) => ({
+      placements: new Map(
+        items
+          .filter(({ id }) => id === (state ?? 'automatic'))
+          .map(({ id }) => [id, { x: 0, y: 0, w: 100, h: 60, z: 0 }]),
+      ),
+      affordances: [],
+    }),
+  };
+  store.setStrategy(root, strategy.name);
+  const rendered = runStrategyForContainer(store, root, { w: 100, h: 60 }, strategy, undefined);
+  const geometry = { rectOf: (id: NodeId) => rendered.placements.get(id) ?? null };
+
+  expect(navigableLeaves(store, geometry)).toEqual([id('automatic')]);
 });
 
 it('excludes stale panes withheld by headless strip zoom', () => {

@@ -13,7 +13,6 @@ import {
   unscopedAffordanceId,
 } from '../forward.js';
 import { carryPoint, carryResult, inward, outward } from '../frame-fields.js';
-import { innerConfig } from '../inner-config.js';
 import { placementOf, withPlacement } from '../placement-of.js';
 import {
   DEFAULT_HANDLE_SIZE,
@@ -21,6 +20,7 @@ import {
   DESKTOP_RESIZE_PREFIX,
   type DesktopConfig,
   type DesktopState,
+  desktopInnerOptions,
   isOwnAffordance,
 } from './config.js';
 import { mirrorFrame } from './mirror.js';
@@ -56,20 +56,33 @@ export function desktopGeometry<TInner>(
 
   const frame = mirrorFrame(cfg, container);
   const into = inward(frame);
-  const localHidden =
-    hidden && innerHidden(hidden, items, icons, (item) => isIcon(item.placement, cfg));
+  const icon = (item: LayoutItem) => isIcon(item.placement, cfg, hasInner);
+  const localHidden = hidden && innerHidden(hidden, items, icons, icon);
   const innerInput = {
     items: icons,
     container,
     state: state.inner as TInner,
-    options: innerConfig(options, true),
+    options: desktopInnerOptions(options),
     ...(localHidden?.length ? { hidden: localHidden } : {}),
     ...(pointer ? { pointer: carryPoint(pointer, into) } : {}),
   };
   const insertIndex = preview ? icons.findIndex((icon) => icon.id === preview.insertId) : -1;
+  const arriving = preview?.insertItem;
+  const insertItem =
+    arriving && icon(arriving) && !items.some(({ id }) => id === preview.insertId)
+      ? layers([arriving], options, hasInner).icons[0]
+      : undefined;
   const innerPreview =
-    preview && insertIndex !== -1
-      ? { ...preview, insertIndex, cursor: carryPoint(preview.cursor, into) }
+    preview && (insertIndex !== -1 || insertItem)
+      ? {
+          ...preview,
+          insertIndex:
+            insertIndex >= 0
+              ? insertIndex
+              : items.slice(0, preview.insertIndex ?? items.length).filter(icon).length,
+          ...(insertItem ? { insertItem } : {}),
+          cursor: carryPoint(preview.cursor, into),
+        }
       : undefined;
   const result: LayoutResult<string> = inner
     ? carryResult(
@@ -139,7 +152,8 @@ export function composeDesktop<TInner>(
   // Icon controls can occupy the first hit layer even at rect.z = 0.
   let windowLayer = affordances.length > 0 ? 1 : 0;
   for (const rect of placements.values()) windowLayer = Math.max(windowLayer, Math.ceil(rect.z));
-  for (const { rect } of affordances) windowLayer = Math.max(windowLayer, Math.ceil(rect.z));
+  for (const { rect, paintDepth } of affordances)
+    windowLayer = Math.max(windowLayer, Math.ceil(paintDepth ?? rect.z));
   const unplaced = (result.unplaced ?? []).filter((id) => !shaded.has(id));
   if (!inner) for (const icon of icons) unplaced.push(icon.id);
 

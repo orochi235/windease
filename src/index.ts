@@ -124,6 +124,8 @@ export {
   ListSpec,
   listOf,
   oneOrList,
+  RequiredFieldSpec,
+  requiredField,
 } from './layout/config-check.js';
 export {
   DEFAULT_CASCADE,

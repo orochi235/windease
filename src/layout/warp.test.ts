@@ -295,6 +295,39 @@ describe('bow', () => {
 });
 
 describe('channels', () => {
+  it('tilts a marker at its own depth even when another channel rectangle contains it', () => {
+    const lens = tilt({ tilt: 1 });
+    const region = rect(30, 20, 130, 110);
+    const marker = rect(50, 40, 20, 10);
+    const original = resultOf({ a: region });
+    original.channelRects = [
+      { x: 'regionX', y: 'regionY', w: 'regionW', h: 'regionH' },
+      { x: 'markX', y: 'markY', w: 'markW', h: 'markH' },
+    ];
+    original.channels = new Map([
+      [
+        'a',
+        {
+          regionX: region.x,
+          regionY: region.y,
+          regionW: region.w,
+          regionH: region.h,
+          markX: marker.x,
+          markY: marker.y,
+          markW: marker.w,
+          markH: marker.h,
+        },
+      ],
+    ]);
+    const expected = lens.apply(resultOf({ a: marker }), args()).placements.get('a')!;
+    expect(lens.apply(original, args()).channels?.get('a')).toMatchObject({
+      markX: expected.x,
+      markY: expected.y,
+      markW: expected.w,
+      markH: expected.h,
+    });
+  });
+
   it('merges rather than clobbers when two passes write for the same id', () => {
     const run = resultOf({ a: rect(0, 80, 40, 40), b: rect(60, 80, 40, 40) });
     const bowed = bow(0.4).apply(run, args());
@@ -1036,6 +1069,29 @@ describe('warp preserves strategy geometry', () => {
       checkStrategyConfig(base.name, options, base.configSpec!),
     );
     expect(checkStrategyConfig(warped.name, options, warped.configSpec!)).not.toEqual([]);
+  });
+
+  it('keeps flat options for an untyped desktop icon strategy through warp', () => {
+    const { configSpec: _configSpec, ...icons } = fixedStrategy({});
+    const strategy = warp(desktopStrategy(icons), [bow(0.4)]);
+    expect(checkStrategyConfig(strategy.name, { iconSpacing: 16 }, strategy.configSpec!)).toEqual(
+      [],
+    );
+  });
+
+  it('keeps a fractional last tab in its swelled band', () => {
+    const strategy = warp(stackStrategy, [swell({ axis: 'y', gain: 2, lift: 0 })]);
+    const items = Array.from({ length: 7 }, (_, i) => item(String(i)));
+    const result = strategy.layout({
+      container: { w: 200, h: 240 },
+      items,
+      pointer: { x: 100, y: 70 },
+      state: undefined,
+      options: { tabs: 'stacked', headerSize: 100, tabSize: 100 / 7 },
+    });
+    const last = result.channels!.get('6')!;
+    expect(last.tabW).toBeCloseTo(last.bandW!);
+    expect(last.tabY! + last.tabH!).toBeCloseTo(last.bandY! + last.bandH!);
   });
 
   it('keeps the window overflow added around a warped icon grid', () => {

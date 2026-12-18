@@ -163,26 +163,24 @@ export function dispatchGrid({
 
   const limits = spanLimits(live, container, cfg, geom);
   const ceiling = limits.max(item, axis, cell);
-  const { point, grabOffset } = event.payload;
+  const { point, grabOffset, press } = event.payload;
   let next = current;
   if (point) {
     const coord = axis === 'cols' ? 'x' : 'y';
-    const target = point[coord] - (grabOffset?.[coord] ?? 0);
+    const snap = press?.snap;
+    const fromPress =
+      press && snap && snap.pixels > 0
+        ? snap.value + (point[coord] - press.point[coord]) / snap.pixels
+        : undefined;
+    const target = fromPress ?? point[coord] - (grabOffset?.[coord] ?? 0);
     const from = axis === 'cols' ? cell.col : cell.row;
     const currentEdge = along.bounds(from, current).end;
-    const delta = coord === 'x' ? event.payload.dx : event.payload.dy;
-    const travel = delta ?? target - currentEdge;
-    let distance = Math.abs(target - currentEdge);
+    let distance = Math.abs(target - (fromPress === undefined ? currentEdge : current));
     for (let span = 1; span <= ceiling; span++) {
       if (span === current) continue;
       const edge = limits.settled(item, axis, span);
       if (edge === undefined) continue;
-      // A fit can redistribute its rows so different spans share an edge.
-      // Give those spans a direction using the current track pitch.
-      const tied = Math.abs(edge - currentEdge) <= 1e-9;
-      const virtual =
-        tied && travel !== 0 ? edge + Math.abs(along.uniform.stride) * (span - current) : edge;
-      const near = Math.abs(target - virtual);
+      const near = Math.abs(target - (fromPress === undefined ? edge : span));
       if (near < distance || (near === distance && next !== current && span < next)) {
         next = span;
         distance = near;

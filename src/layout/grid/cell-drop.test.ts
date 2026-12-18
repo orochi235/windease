@@ -4,7 +4,7 @@ import { layoutOutcome } from '../../container-host/outcome-preview.js';
 import type { LayoutItem } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import { Store } from '../../store/index.js';
-import { withDropOutcome } from '../../test-utils/drop-outcome.js';
+import { commitDrop, withDropOutcome } from '../../test-utils/drop-outcome.js';
 import { gridStrategy } from './index.js';
 
 /** A grid of 100x50 cells, 3 across, with a 10px gap and no padding. A grid
@@ -17,6 +17,54 @@ const cellAt = (items: LayoutItem[], point: { x: number; y: number }, options = 
   gridStrategy.cellAt?.({ items, container: CONTAINER, options, point, sourceId: 'drag' });
 
 describe('gridStrategy.cellAt', () => {
+  it('previews and commits strict displacement ahead of a flowed occupant', () => {
+    const store = new Store();
+    const z = asNodeId('z');
+    const source = asNodeId('source');
+    const incoming = asNodeId('incoming');
+    const options = { cols: 1, compact: 'up', drop: { cell: 'displace', fit: 'refuse' } };
+    const container = { w: 100, h: 200 };
+    const cursor = { x: 50, y: 150 };
+    const items: LayoutItem[] = [{ id: 'a' }, { id: 'b' }];
+    store.registerNode(createNode({ id: z, container: { strategyId: 'grid', config: options } }));
+    store.registerNode(createNode({ id: source, container: { strategyId: 'grid', config: {} } }));
+    for (const { id } of items) {
+      store.registerNode(createNode({ id: asNodeId(id), parentId: z }));
+      store.showNode(asNodeId(id));
+    }
+    store.registerNode(createNode({ id: incoming, parentId: source }));
+    store.showNode(incoming);
+    const registry = new Map([['grid', gridStrategy as never]]);
+    const cell = gridStrategy.cellAt?.({
+      items,
+      container,
+      options,
+      point: cursor,
+      sourceId: incoming,
+    });
+    expect(cell).toEqual({ col: 0, row: 1, flowBefore: 'b' });
+    if (!cell) throw new Error('flowed cell hit was refused');
+    const request = { insertId: incoming, cursor, cell };
+    const { outcome } = withDropOutcome(store, z, request, registry);
+    const preview = layoutOutcome(outcome!.reader, z, { viewport: container, registry });
+    expect([...preview.placements.keys()]).toEqual(['a', incoming, 'b']);
+
+    commitDrop(store, z, request, registry);
+
+    expect(store.truth.getContainerView(z)?.childOrder).toEqual(['a', incoming, 'b']);
+    expect(store.getPlacement(incoming).cell).toBeUndefined();
+    expect(
+      gridStrategy.cellAt?.({
+        items,
+        container,
+        options,
+        point: cursor,
+        sourceId: 'too-wide',
+        insertItem: { id: 'too-wide', placement: { span: { cols: 2 } } },
+      }),
+    ).toBeUndefined();
+  });
+
   it('names the empty cell under the point', () => {
     expect(cellAt([low], { x: 230, y: 80 })).toEqual({ col: 2, row: 1 });
     expect(cellAt([low], { x: 120, y: 20 })).toEqual({ col: 1, row: 0 });

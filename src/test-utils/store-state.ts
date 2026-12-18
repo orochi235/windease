@@ -13,6 +13,19 @@ function plainNode(node: Node): Record<string, unknown> {
   };
 }
 
+// Deep comparisons must distinguish two pending microtasks with the same
+// store key. Weak keys avoid keeping completed population windows alive.
+const populationTokens = new WeakMap<object, number>();
+let nextPopulationToken = 0;
+function populationToken(window: object): number {
+  let id = populationTokens.get(window);
+  if (id === undefined) {
+    id = nextPopulationToken++;
+    populationTokens.set(window, id);
+  }
+  return id;
+}
+
 /**
  * Everything a store holds, as a value two reads can be compared by. A
  * rolled-back operation must leave it as it was; unlike `serialize`, it includes
@@ -25,7 +38,9 @@ export function captureStoreState(store: Store) {
   return {
     order: ids,
     version,
-    populating: [...populating.keys()].sort(),
+    populating: [...populating.keys()]
+      .sort()
+      .map((id) => [id, populationToken(populating.get(id)!)]),
     nodes: [...store.truth.nodes.values()].map(plainNode),
     // Copied: a turn with nothing to undo is edited in place.
     turns: [...turning].map(([id, turn]) => [id, { ...turn }]),

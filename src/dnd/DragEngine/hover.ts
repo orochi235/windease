@@ -14,7 +14,8 @@ function sameIntent(a: DropIntent | undefined, b: DropIntent | undefined): boole
       a.cell.col === b.cell.col &&
       a.cell.row === b.cell.row &&
       a.cell.priority === b.cell.priority &&
-      a.cell.before === b.cell.before
+      a.cell.before === b.cell.before &&
+      a.cell.flowBefore === b.cell.flowBefore
     );
   }
   if (a.kind === 'stack' && b.kind === 'stack') return a.ontoId === b.ontoId;

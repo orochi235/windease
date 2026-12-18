@@ -31,6 +31,28 @@ it('fills the available width when distributing space between overlapping column
 });
 
 describe('gridStrategy — justify', () => {
+  it('spreads the open occupied columns once even with a trailing shut rail', () => {
+    const out = run(
+      [{ id: 'a' }, { id: 'b' }, { id: 'rail', collapse: { extent: 0 } }],
+      { tracks: { cols: [50, 50, 50, 50] }, gap: 10, justify: 'between' },
+      300,
+    );
+    expect(out.placements.get('a')).toMatchObject({ x: 0, w: 50 });
+    expect(out.placements.get('b')).toMatchObject({ x: 250, w: 50 });
+    expect(out.placements.get('rail')).toMatchObject({ x: 300, w: 0 });
+    expect(out.overflow).toBeUndefined();
+  });
+
+  it.each(['center', 'end'])(
+    'corrects an exact-fit overlapping column origin under %s',
+    (justify) => {
+      const out = run(ids(2), { tracks: { cols: [30, 100] }, gap: -60, justify }, 100);
+      expect(out.placements.get('i0')).toMatchObject({ x: 30, w: 30 });
+      expect(out.placements.get('i1')).toMatchObject({ x: 0, w: 100 });
+      expect(out.overflow).toBeUndefined();
+    },
+  );
+
   it('start (the default) keeps the columns at the left', () => {
     expect(xs(ids(4), DOCK)).toEqual([0, 72, 144, 216]);
     expect(xs(ids(4), { ...DOCK, justify: 'start' })).toEqual([0, 72, 144, 216]);

@@ -13,6 +13,7 @@ import { strategyOptions } from '../same-config.js';
 import type { LayoutPoint } from '../space.js';
 import type { Store } from '../store/index.js';
 import { carryAffordance, carryEvent, carryPoint, type FrameSpec, inward } from './frame-fields.js';
+import { forwardDropConfig } from './inner-config.js';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
 
@@ -372,15 +373,10 @@ export function forwardInner<TState, TInner>(
     out.cellAt = (input) => {
       const pointer =
         input.pointer && (view.pointer?.(input.pointer, input) ?? point(input.pointer, input));
-      const innerOptions = options(input.options);
-      const drop = input.options.drop;
       return cellAt.call(inner, {
         ...input,
         items: items(input),
-        options:
-          drop === undefined || innerOptions === input.options
-            ? innerOptions
-            : { ...innerOptions, drop },
+        options: forwardDropConfig(input.options, options(input.options)),
         container: container(input.container, input.options),
         point: point(input.point, input),
         ...(pointer ? { pointer } : {}),

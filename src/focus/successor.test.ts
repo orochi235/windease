@@ -297,6 +297,8 @@ describe('focus successor', () => {
     s.updateContainerConfig(root, { activeId: group, fallback: 'prev' });
     s.focusNode(editor);
 
+    expect(chooseSuccessor(s.truth, editor, true)).toBe(id('b'));
+
     s.unregisterNode(editor);
 
     expect(s.getContainerView(root)?.config).toMatchObject({ activeId: id('b') });
@@ -882,6 +884,7 @@ describe('focus successor', () => {
     try {
       expect(host.layout().placements.has(logs)).toBe(false);
       store.focusNode(editor);
+      expect(chooseSuccessor(store.truth, editor, true)).toBe(locked ? null : logs);
       store.unregisterNode(editor);
       expect(store.truth.getNode(group) !== undefined).toBe(locked);
       expect(store.truth.focusedId).toBe(locked ? null : logs);

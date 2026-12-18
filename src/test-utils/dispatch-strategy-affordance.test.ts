@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { LockedError } from '../errors.js';
 import { APPLY_ATOMIC_PLACEMENT, REQUIRES_UNLOCKED_MOVE } from '../layout/placement-proposal.js';
+import { type Pass, warp } from '../layout/warp.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
@@ -18,6 +19,7 @@ function fixture() {
   }
   const dispatch = (
     dispatchAffordance: NonNullable<LayoutStrategy<void>['dispatchAffordance']>,
+    { affects, pass }: { affects?: string[]; pass?: Pass } = {},
   ) => {
     const strategy: LayoutStrategy<void> = {
       name: 'fixture',
@@ -26,13 +28,20 @@ function fixture() {
           [left, { x: 0, y: 0, z: 0, w: 100, h: 50 }],
           [right, { x: 100, y: 0, z: 0, w: 100, h: 50 }],
         ]),
-        affordances: [],
+        affordances: [affordance],
       }),
       dispatchAffordance,
     };
-    dispatchStrategyAffordance(strategy, {
+    const affordance = {
+      id: 'resize',
+      kind: 'resize-x',
+      rect: { x: 100, y: 0, z: 0, w: 4, h: 50 },
+      ...(affects ? { affects } : {}),
+    } as const;
+    const rendered = pass ? warp(strategy, [pass]) : strategy;
+    dispatchStrategyAffordance(rendered, {
       event: { affordanceId: 'resize', kind: 'drag', payload: { dx: 20, dy: 0 } },
-      affordance: { id: 'resize', kind: 'resize-x', rect: { x: 100, y: 0, z: 0, w: 4, h: 50 } },
+      affordance,
       parentId: root,
       store,
       container: { w: 200, h: 50 },
@@ -188,5 +197,48 @@ it('applies a size hold to a locked pane when it preserves rendered geometry', (
     { id: right, patch: { size: { w: 100 } } },
   ]);
   expect(store.getPlacement(left).size).toEqual({ w: 120 });
+  expect(store.getPlacement(right).size).toEqual({ w: 100 });
+});
+
+it('blocks the seam before a hook can change tracks affecting a resize-locked pane', () => {
+  const { store, right, root, dispatch } = fixture();
+  store.setLock(right, { resize: true });
+  const hook = vi.fn(() => store.updateContainerConfig(root, { gap: 10 }));
+  dispatch(hook, { affects: [right] });
+  expect(hook).not.toHaveBeenCalled();
+  expect(store.getContainerView(root)?.config).toEqual({});
+});
+
+it('checks the parent arrange lock again after the hook returns', () => {
+  const { store, root, dispatch, seam, left, right } = fixture();
+  dispatch(() => {
+    store.setLock(root, { arrange: true });
+    return seam();
+  });
+  expect(store.isLocked(root, 'arrange')).toBe(true);
+  expect(store.getPlacement(left).size).toEqual({ w: 100 });
+  expect(store.getPlacement(right).size).toEqual({ w: 100 });
+});
+
+it('checks a locked size hold against the strategy geometry before warp', () => {
+  const { store, right, dispatch } = fixture();
+  store.patchPlacement(right, { size: undefined });
+  store.setLock(right, { resize: true });
+  dispatch(() => [{ id: right, patch: { size: { w: 100 } } }], {
+    pass: {
+      name: 'widen',
+      moves: true,
+      invert: ({ x, y }) => ({ x: x / 2, y }),
+      apply: (result) => ({
+        ...result,
+        placements: new Map(
+          [...result.placements].map(([id, rect]) => [
+            id,
+            { ...rect, x: rect.x * 2, w: rect.w * 2 },
+          ]),
+        ),
+      }),
+    },
+  });
   expect(store.getPlacement(right).size).toEqual({ w: 100 });
 });

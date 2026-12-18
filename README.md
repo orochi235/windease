@@ -1246,8 +1246,11 @@ The channel keys are `scale` and `keystone` from `tilt`, `focus` and `lift` from
 host. A strategy can also declare groups of four rectangle keys in
 `LayoutResult.channelRects`. Each entry needs four distinct keys that no
 other entry reuses. Desktop mirroring and warp transform those
-coordinates into the same space as the placements. Stack declares its band
-and tab coordinates this way.
+coordinates into the same space as the placements. For a rectangle that
+should move with an enclosing rectangle, set `enclosing` to the enclosing
+entry's `x` channel key. Use `enclosing: { pane: true }` to attach to the
+associated placement. Stack attaches its tabs to their band and the band
+to the active pane.
 
 ```tsx
 const channels = useChannelsForSelf(node.id);
@@ -2870,6 +2873,12 @@ all, and listeners run only after it commits.
 
 Calling `undo` or `redo` from a store listener needs `HistoryController`'s
 `equals` option, because the restore's events arrive after it returns.
+
+### 3.0.0 — tab selection takes two arguments
+
+Call `store.setActiveChild(containerId, childId)` with two arguments. Remove any
+third options argument from existing calls. Tab selection still works under an
+`arrange` lock.
 
 ### 3.0.0 — a pin is a flag
 

@@ -14,6 +14,7 @@ export function projectGridDrop(
   preview: Pick<LayoutPreview, 'insertId' | 'insertIndex' | 'cell' | 'insertItem' | 'split'>,
 ): LayoutItem[] {
   if (preview.split) return [...items];
+  if (preview.cell?.flowBefore !== undefined) return withPreviewItem(items, preview);
   const at = items.findIndex((it) => it.id === preview.insertId);
   const ghost = at >= 0 ? items[at] : undefined;
   if (preview.cell) {

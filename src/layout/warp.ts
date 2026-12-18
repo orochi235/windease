@@ -27,7 +27,7 @@ import type {
 } from '../layout-types.js';
 import type { LayoutPoint } from '../space.js';
 import { trace } from '../trace.js';
-import { mapChannelRects } from './channel-rects.js';
+import { mapChannelRects, readChannelRect } from './channel-rects.js';
 import { type ConfigSpec, inheritSharedFlatFields } from './config-check.js';
 import { DESKTOP_RESIZE_PREFIX } from './desktop/config.js';
 import {
@@ -337,21 +337,27 @@ function mapResult(
     return warpSeam(affordance, { rect, inset, bands, reach });
   });
   const rectKey = ({ x, y, w, h }: Pick<Rect, 'x' | 'y' | 'w' | 'h'>) => `${x},${y},${w},${h}`;
+  const enclosingKeys = new Set(
+    result.channelRects?.flatMap(({ x, enclosing }) =>
+      enclosing === undefined ? [] : [typeof enclosing === 'string' ? enclosing : x],
+    ),
+  );
   const channelOwners = new Map<string, string>();
   if (attachChannelsToPanes && result.channelRects) {
     for (const id of result.placements.keys()) {
       const values = result.channels?.get(id);
       if (!values) continue;
       for (const keys of result.channelRects) {
-        const { [keys.x]: x, [keys.y]: y, [keys.w]: w, [keys.h]: h } = values;
-        if (x !== undefined && y !== undefined && w !== undefined && h !== undefined) {
-          channelOwners.set(rectKey({ x, y, w, h }), id);
-        }
+        if (!enclosingKeys.has(keys.x)) continue;
+        const frame = readChannelRect(values, keys);
+        if (frame) channelOwners.set(rectKey(frame), id);
       }
     }
   }
-  const channels = mapChannelRects(result, (rect, id, frame) => {
-    const paneId = result.placements.has(id) ? id : channelOwners.get(rectKey(frame ?? rect));
+  const channels = mapChannelRects(result, (rect, id, frame, keys) => {
+    const attached = frame ?? (enclosingKeys.has(keys.x) ? rect : undefined);
+    const paneId =
+      attached && (result.placements.has(id) ? id : channelOwners.get(rectKey(attached)));
     const pane =
       attachChannelsToPanes && paneId !== undefined ? result.placements.get(paneId) : undefined;
     const basis = pane ?? frame;
@@ -1240,7 +1246,7 @@ function invertEvent(
   mapped?: WarpFrames,
   affordance?: Affordance,
 ): LayoutEvent {
-  const { point, rawPoint, dx, dy, grabOffset, grabRatio } = event.payload;
+  const { point, rawPoint, dx, dy, grabOffset, grabRatio, press } = event.payload;
   const at: PassArgs = { ...args, pointer: args.pointer ?? event.layoutPointer };
   const innerPointer = pointersFor(passes, at.pointer, at)[0];
   if (!point && !innerPointer && !event.layoutViewport) return event;
@@ -1273,6 +1279,9 @@ function invertEvent(
       : undefined,
   );
   const payload: LayoutEvent['payload'] = { ...event.payload, point: to };
+  if (press) {
+    payload.press = { ...press, point: invertPoint(passes, press.point, at, frames, affordance) };
+  }
   if (grabOffset) {
     const center = invertPoint(
       passes,

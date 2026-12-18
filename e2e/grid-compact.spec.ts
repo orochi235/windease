@@ -8,6 +8,25 @@ const ROW = 38;
 const panel = (page: Page, id: string) => page.locator(`[data-node="${id}"]`);
 const seam = (page: Page, id: string) => page.locator(`[data-affordance-hit="${id}"]`);
 
+test('a last-row span follows distance from the initial press in a fitted grid', async ({
+  page,
+}) => {
+  await openStory(page, 'grid--resizable-grid');
+  const handle = seam(page, 'resize-y-tile-6');
+  await expect(handle).toHaveAttribute('aria-valuenow', '1');
+  const edge = centerOf(await settledBox(handle));
+
+  await page.mouse.move(edge.x, edge.y);
+  await page.mouse.down();
+  await page.mouse.move(edge.x, edge.y + 118, { steps: 5 });
+  await expect(handle).toHaveAttribute('aria-valuenow', '2');
+  await page.mouse.move(edge.x, edge.y + 122);
+  await expect(handle).toHaveAttribute('aria-valuenow', '2');
+  await page.mouse.move(edge.x, edge.y + 30, { steps: 4 });
+  await expect(handle).toHaveAttribute('aria-valuenow', '1');
+  await page.mouse.up();
+});
+
 test.describe("grid compact: 'up' — dashboard", () => {
   test('panels stated lower float up under the panels above them', async ({ page }) => {
     await openStory(page, BOARD);

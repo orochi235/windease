@@ -67,20 +67,16 @@ export interface DesktopControlsConfig {
 
 /** Adds what `controls` makes of the older shorthand to a composite's spec. */
 export function withControlConflicts<T extends { configConflicts: ConfigConflict[] }>(spec: T): T {
-  if (
-    spec.configConflicts.some(
-      (conflict) =>
-        conflict.kind === 'ignored' &&
-        conflict.key === 'minimizable' &&
-        conflict.when.length === 1 &&
-        conflict.when[0] === 'controls',
-    )
-  )
-    return spec;
   return {
     ...spec,
     configConflicts: [
-      ...spec.configConflicts,
+      ...spec.configConflicts.filter(
+        (conflict) =>
+          conflict.kind !== 'ignored' ||
+          conflict.key !== 'minimizable' ||
+          conflict.when.length !== 1 ||
+          conflict.when[0] !== 'controls',
+      ),
       { kind: 'ignored', key: 'minimizable', when: ['controls'] },
     ],
   };
@@ -109,11 +105,11 @@ function validList(value: unknown): DesktopControl[] | null {
 
 /** The controls `item`'s title band carries, in order. */
 export function windowControls(item: LayoutItem, cfg: DesktopControlsConfig): DesktopControl[] {
-  const own = validList(placementOf(item).controls);
-  if (own) return own;
-  const shared = validList(cfg.controls);
-  if (shared) return shared;
-  return cfg.minimizable ? ['minimize'] : [];
+  const list =
+    validList(placementOf(item).controls) ??
+    validList(cfg.controls) ??
+    (cfg.minimizable ? ['minimize'] : []);
+  return item.lock?.move || item.lock?.resize ? list.filter((control) => control !== 'zoom') : list;
 }
 
 function sameSize(a: unknown, b: Size): boolean {
@@ -158,6 +154,14 @@ export function zoomOf(placement: Record<string, unknown> | undefined): ZoomReco
   if (placement?.x !== x || placement?.y !== y || !sameSize(placement?.size, size))
     return undefined;
   return rec;
+}
+
+export function zoomSize(container: Size, max?: Partial<Size>): Size | undefined {
+  const size = {
+    w: Math.min(container.w, max?.w ?? Number.POSITIVE_INFINITY),
+    h: Math.min(container.h, max?.h ?? Number.POSITIVE_INFINITY),
+  };
+  if (Number.isFinite(size.w) && Number.isFinite(size.h) && size.w > 0 && size.h > 0) return size;
 }
 
 function controlBox(
@@ -227,7 +231,7 @@ export function controlAffordances(
     if (corner) bottomEdges.push(Math.min(band, corner.y - rect.y));
   }
   let best = { top: resize.north, start: resize.start, end: resize.end, side: 0 };
-  const consider = (top: number, bottom: number) => {
+  const consider = (top: number, bottom: number, reserve = slots) => {
     if (bottom <= top) return;
     const inset = (corner: Rect | undefined) =>
       corner && corner.y < rect.y + bottom && corner.y + corner.h > rect.y + top ? corner.w : 0;
@@ -237,15 +241,24 @@ export function controlAffordances(
       inset(resize.bottomStartCorner),
     );
     const end = Math.max(resize.end, inset(resize.endCorner), inset(resize.bottomEndCorner));
-    const side = Math.min(bottom - top, (rect.w - start - end) / slots);
+    const side = Math.min(handleSize, bottom - top, (rect.w - start - end) / reserve);
     if (side > best.side) best = { top, start, end, side };
   };
   for (const top of topEdges) {
     for (const bottom of bottomEdges) consider(top, bottom);
   }
-  // Controls may sit over the north edge if no clear title area remains.
-  if (best.side <= 0) {
+  if (best.side <= 0 && resize.north > 0) {
     for (const bottom of bottomEdges) consider(0, bottom);
+    const grip = rect.w - best.start - best.end - list.length * best.side;
+    if (grip < Math.min(handleSize, rect.w / (list.length + 1))) best.side = 0;
+  }
+  if (best.side <= 0) {
+    const bottom = rect.h - resize.south;
+    for (const top of topEdges) consider(top, bottom);
+  }
+  // A window with no clear body space still leaves a grip along its north edge.
+  if (best.side <= 0) {
+    for (const bottom of bottomEdges) consider(0, bottom, Math.max(slots, list.length + 1));
   }
   const { top, side, start: startInset, end: endInset } = best;
   if (side <= 0) return [];
@@ -308,12 +321,8 @@ export function dispatchControl(
   }
   const rect = shown(id);
   if (!rect) return;
-  const max = store.truth.getNode(id)?.hints?.maxSize as Size | undefined;
-  const size = {
-    w: Math.min(container.w, max?.w ?? Number.POSITIVE_INFINITY),
-    h: Math.min(container.h, max?.h ?? Number.POSITIVE_INFINITY),
-  };
-  if (!Number.isFinite(size.w) || !Number.isFinite(size.h) || size.w <= 0 || size.h <= 0) return;
+  const size = zoomSize(container, store.truth.getNode(id)?.hints?.maxSize);
+  if (!size) return;
   const prior = (placement.size as ZoomRecord['prior']['size'] | undefined) ?? null;
   const { x, y } = placement;
   const storedX = typeof x === 'number' && Number.isFinite(x) ? x : undefined;

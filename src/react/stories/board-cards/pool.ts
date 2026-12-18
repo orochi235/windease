@@ -1,7 +1,8 @@
-import { MANA, type Mana, type PoolCard, rulesFor } from './card.js';
+import { type CardKind, MANA, type Mana, type PoolCard, rulesFor } from './card.js';
 import { EXPANSIONS, UNMARKED_EXPANSION } from './expansions.js';
 import {
   KIND_LABEL,
+  KIND_WEIGHTS,
   kindOfNonLand,
   nameFor,
   pick,
@@ -75,10 +76,43 @@ function themePlan(count: number, r: () => number): Slot[] {
   return slots;
 }
 
+function namesByKind(theme: Theme): Map<CardKind, string[]> {
+  const names = [...new Set(theme.names)];
+  const landShare = KIND_WEIGHTS[0]![1];
+  const weights = KIND_WEIGHTS.slice(1);
+  if (names.length < weights.length) {
+    throw new RangeError(`Theme '${theme.id}' needs a distinct name for each nonland kind`);
+  }
+  const remaining = names.length - weights.length;
+  const quotas = weights.map(([kind, upper], index) => {
+    const lower = KIND_WEIGHTS[index]![1];
+    const quota = ((upper - lower) / (1 - landShare)) * remaining;
+    const whole = Math.floor(quota);
+    return { kind, seats: whole + 1, remainder: quota - whole };
+  });
+  const spare = names.length - quotas.reduce((allocated, quota) => allocated + quota.seats, 0);
+  for (const quota of [...quotas].sort((a, b) => b.remainder - a.remainder).slice(0, spare)) {
+    quota.seats++;
+  }
+  let from = 0;
+  return new Map(
+    quotas.map(({ kind, seats }) => {
+      const share = names.slice(from, from + seats);
+      from += seats;
+      return [kind, share];
+    }),
+  );
+}
+
 /** `count` cards, the same ones every time for a given `seed`. */
 export function cardPool(count = 320, seed = 20260921): PoolCard[] {
   const r = rng(seed);
+  const redraw = rng(seed ^ 0x9e3779b9);
   const slots = themePlan(count, r);
+  const themedNames = new Map(THEMES.map((theme) => [theme, namesByKind(theme)]));
+  const reserved = new Set(
+    THEMES.flatMap((theme) => theme.names.map((name) => `${theme.expansion}:${name}`)),
+  );
   const themedExpansions = new Set(THEMES.map(({ expansion }) => expansion));
   const openExpansions = LAND_EXPANSIONS.filter((id) => !themedExpansions.has(id));
   if (openExpansions.length === 0) {
@@ -99,18 +133,12 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
     const rarity = land ? 'common' : pick(r, RARITIES);
     const p = 1 + Math.floor(r() * 6);
     const t = 1 + Math.floor(r() * 6);
-    const compatibleNames = theme?.names.filter((name) => {
-      const first = printings.get(`${theme.expansion}:${name}`);
-      return first === undefined || first.kind === kind;
-    });
     const card: PoolCard = {
       id: `c${i}`,
       kind,
       land,
       mana: pick(r, DEAL_MANA),
-      name: theme
-        ? pick(r, compatibleNames?.length ? compatibleNames : theme.names)
-        : nameFor(r, kind),
+      name: theme ? pick(r, themedNames.get(theme)!.get(kind)!) : nameFor(r, kind),
       power: kind === 'unit' ? `${p}/${t}` : '',
       cost: land ? 0 : 1 + Math.floor(r() * 6),
       type: theme ? `${KIND_LABEL[kind]} — ${pick(r, theme.types)}` : typeLineFor(r, kind),
@@ -121,7 +149,25 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
       hue: Math.floor(r() * 360),
     };
     // Keep the seeded draw stream stable while reusing the first printing.
-    const key = `${card.expansion}:${card.name}`;
+    const keyOf = (name: string) => `${card.expansion}:${name}`;
+    if (!theme) {
+      const compatible = (name: string) => {
+        const key = keyOf(name);
+        const first = printings.get(key);
+        return !reserved.has(key) && (first === undefined || first.kind === kind);
+      };
+      for (let attempts = 0; attempts < 32 && !compatible(card.name); attempts++) {
+        card.name = nameFor(redraw, kind);
+      }
+      if (!compatible(card.name)) {
+        const name = card.name;
+        let suffix = 2;
+        do {
+          card.name = `${name} ${suffix++}`;
+        } while (!compatible(card.name));
+      }
+    }
+    const key = keyOf(card.name);
     const first = printings.get(key);
     if (!first) printings.set(key, card);
     out.push(first ? { ...first, id: card.id, foil: card.foil } : card);

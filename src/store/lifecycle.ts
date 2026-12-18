@@ -1,4 +1,3 @@
-import { projectDeparture } from '../drop-departure.js';
 import {
   CycleError,
   DuplicateNodeError,
@@ -6,6 +5,7 @@ import {
   LockedError,
   NodeNotFoundError,
 } from '../errors.js';
+import { focusDepartureScope } from '../focus/strategy-visibility.js';
 import { assertMachineOwner, observeTransitions, ownMachine } from '../fsm.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { LifecycleCap, Node, NodeId } from '../node.js';
@@ -90,9 +90,9 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
   }
   const { id, lifecycle, focus } = node;
   const transit = node.membership?.transit;
-  assertMachineOwner(lifecycle, c.machineOwner);
-  if (focus) assertMachineOwner(focus, c.machineOwner);
-  if (transit) assertMachineOwner(transit, c.machineOwner);
+  assertMachineOwner(lifecycle, c.machineOwner, id);
+  if (focus) assertMachineOwner(focus, c.machineOwner, id);
+  if (transit) assertMachineOwner(transit, c.machineOwner, id);
   if (node.membership) {
     const parent = c.nodes.get(node.membership.parentId);
     if (!parent) throw new NodeNotFoundError(node.membership.parentId);
@@ -125,9 +125,13 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
   }
   if (node.container) markPopulating(c, node.id);
   writeSubscription(c, id, () => {
-    const attached = [observeLifecycle(c, id, lifecycle), ownMachine(lifecycle, c.machineOwner)];
-    if (focus) attached.push(observeFocus(c, id, focus), ownMachine(focus, c.machineOwner));
-    if (transit) attached.push(observeTransit(c, id, transit), ownMachine(transit, c.machineOwner));
+    const attached = [
+      observeLifecycle(c, id, lifecycle),
+      ownMachine(lifecycle, c.machineOwner, id),
+    ];
+    if (focus) attached.push(observeFocus(c, id, focus), ownMachine(focus, c.machineOwner, id));
+    if (transit)
+      attached.push(observeTransit(c, id, transit), ownMachine(transit, c.machineOwner, id));
     return () => {
       for (const off of attached) off();
     };
@@ -362,14 +366,8 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
     fallback(c, parentId, id, siblings, 'unregistered', node.lifecycle.state === 'visible');
   }
   // Empty ancestors can still occupy visible slots until the removal coalesces.
-  let scope = id;
-  if (!c.coalescing.has(id) && (parentId === undefined || !c.coalescing.has(parentId))) {
-    const { removed } = projectDeparture(c.store.truth, id);
-    for (const ancestor of removed) {
-      if (ancestor !== id && c.nodes.get(ancestor)?.lock?.destroy) break;
-      scope = ancestor;
-    }
-  }
+  const coalescing = c.coalescing.has(id) || (parentId !== undefined && c.coalescing.has(parentId));
+  const scope = coalescing ? id : focusDepartureScope(c.store.truth, id);
   succeedFocusLeaving(c, scope, 'destroyed', true);
   const live = c.nodes.get(id);
   if (live?.lifecycle !== node.lifecycle) return;

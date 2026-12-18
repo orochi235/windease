@@ -222,8 +222,10 @@ test.describe('duel board', () => {
   // The test the CSS approach fails: under a transformed parent the drop
   // resolves against an inflated bounding box and lands in the wrong band.
   test('a card dropped on a band lands in the band under the cursor', async ({ page }) => {
-    await dragOnto(page, 'your-hand-0', 'your-field');
-    await expect.poll(() => bandUnder(page, 'your-hand-0')).toBe('your-field');
+    const mana = await tapAllLands(page);
+    const { id } = await affordableInHand(page, mana);
+    await dragOnto(page, id, 'your-field');
+    await expect.poll(() => bandUnder(page, id)).toBe('your-field');
   });
 
   test('a card can be dragged back to the hand', async ({ page }) => {

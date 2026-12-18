@@ -1,5 +1,5 @@
 import type { LayoutCell, LayoutStrategy } from '../../../layout-types.js';
-import type { NodeId } from '../../../node.js';
+import { asNodeId, type NodeId } from '../../../node.js';
 import type { Store } from '../../../store/index.js';
 import type { FloatInput } from '../../../tear.js';
 import { trace } from '../../../trace.js';
@@ -148,7 +148,16 @@ export function planDrop(
       ...(config ? { config } : {}),
     };
   }
-  if (intent?.kind === 'cell') return { kind: 'cell', draggingId, targetId, cell: intent.cell };
+  let index: number | undefined;
+  if (intent?.kind === 'cell') {
+    const { cell } = intent;
+    if (cell.flowBefore === undefined) return { kind: 'cell', draggingId, targetId, cell };
+    const order = store.truth.getNode(targetId)?.container?.childOrder;
+    const target = order?.indexOf(asNodeId(cell.flowBefore)) ?? -1;
+    if (target < 0) return undefined;
+    const from = order?.indexOf(draggingId) ?? -1;
+    index = from >= 0 && from < target ? target - 1 : target;
+  } else index = orderIndexFor(world, draggingId, targetId, hover.asked);
   const source = store.truth.getNode(draggingId)?.membership?.parentId;
   const controlled = Boolean(
     world.orderControls.get(targetId) || (source !== undefined && world.orderControls.get(source)),
@@ -160,7 +169,7 @@ export function planDrop(
     kind: 'insert',
     draggingId,
     targetId,
-    index: orderIndexFor(world, draggingId, targetId, hover.asked),
+    index,
     clearCell: true,
     ...(dock ? { dock } : {}),
   };

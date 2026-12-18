@@ -8,6 +8,13 @@ section below.
 
 ## Unreleased
 
+- Column pockets validate both dimensions. Warp strategies can declare
+  channel-rectangle attachments explicitly. Zoomed desktop panes stay fitted
+  when the viewport changes, and compact title controls leave room to resize.
+- Grid track fitting preserves wider spans and fractional fixed columns.
+  Resize uses the pressed row's pitch. Compact grid drops can insert before
+  panes already placed by flow.
+
 - Assigned pagers switch pages and tabs together. Headless desktops preserve
   cascade positions when raised. Strict split admission checks the projected
   tree, and node constructors copy placement, hints, and metadata.
@@ -17,6 +24,11 @@ section below.
 - Stack tab strips track parent configuration, custom strategies, and flowed
   pages. Controlled Panel placement proposals use explicit `undefined` for
   removals so hosts can edit or refuse proposals safely.
+- Outer strip seams can resize when an inner strip's item limit withholds a
+  locked pane. Admitted grid drop previews show the resulting layout, and tear
+  admission uses the floated pane's size.
+- Drag release stays committed when a Store listener tries to cancel it after
+  admission.
 
 - Store transactions restore their cache version on rollback, and drop
   trials keep distinct cache keys. Wrap, dock, and keyboard operations
@@ -59,6 +71,10 @@ section below.
   actual pane through shadow roots, slot changes, and focus redirects.
 - Cross-zone split previews shade the incoming slot in the drawn layer.
 
+- **Breaking:** `store.setActiveChild(containerId, childId)` now takes exactly
+  two arguments. [Tab selection still works under an arrangement lock.](README.md#300--tab-selection-takes-two-arguments)
+- **Breaking:** registering a node with a machine owned by a different node ID
+  now throws `machine-already-owned`. Create each node's machines independently.
 - **Breaking:** a strategy says how it arranges its children with `arranges`
   (`'row'`, `'stack'`, or `'grid'`), and the library no longer goes by its id or
   name. Splitting a pane of a row inside a pager or a floating layer now adds to
@@ -119,6 +135,11 @@ section below.
 - Keyboard focus follows the renderer's current strategy, filters, state,
   and viewport. Screen readers announce the final position of a reorder
   and leave collapsed panes out of the total.
+- Nested pagers keep their tabs and same-axis splits on the rendered page.
+  Keyboard navigation respects current grid capacity and drag-open panes, and
+  focus succession considers the groups removed with a closing pane.
+  Reorder announcements compare the visible positions before and after the
+  full transaction.
 - Drop seams follow grid spans, track alignment, wrapped flex lines, and
   rotated strips. Stationary offers refresh when target visibility or order
   changes.
@@ -159,6 +180,11 @@ section below.
 
 - Desktop raises and Depth controls keep cascade positions and child order.
   Raises update the pane's paint rank and emit `node.placementChanged`.
+  Shading keeps the title at its displayed position, and restoring an icon
+  keeps move-locked neighbors in place.
+- Desktop icon previews and drops use the same cell rules. Floating a tab
+  clears carried icon state, and the foreground windows paint above icon
+  controls.
 - Drag grips retain their initiating pointer across shadow roots and frames.
   Drag ghosts stay aligned through modal and fullscreen changes. Offscreen
   strip and shelf panes retain wrapping widths while awaiting placement.

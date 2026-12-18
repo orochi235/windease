@@ -1047,8 +1047,8 @@ describe('a drop preview laid out from its outcome', () => {
       for (const id of ['first', 'second']) add(id, sourceParent);
       const source = add('source', sourceParent);
       store.setPinned(source, 2);
-      const root = add('root', undefined, { ...strip, allowsPinning, config: { maxItems: 1 } });
-      const incumbent = allowsPinning ? undefined : add('incumbent', root);
+      const root = add('root', undefined, { ...strip, allowsPinning });
+      const incumbent = add('incumbent', root);
       const seen: unknown[] = [];
       const strategy: LayoutStrategy<void> = {
         ...stripStrategy,
@@ -1066,7 +1066,7 @@ describe('a drop preview laid out from its outcome', () => {
       const actual = runStrategyForContainer(store, root, viewport, strategy, undefined);
       expect(new Set(seen)).toEqual(new Set([allowsPinning ? true : undefined]));
       expect(proposed.placements).toEqual(actual.placements);
-      expect([...proposed.placements.keys()]).toEqual([incumbent ?? source]);
+      expect([...proposed.placements.keys()]).toEqual([incumbent, source]);
     },
   );
 

@@ -1,4 +1,5 @@
 import { InvariantViolationError } from './errors.js';
+import type { NodeId } from './node.js';
 import { trace } from './trace.js';
 
 function catchRejection(result: unknown, report: (error: unknown) => void): void {
@@ -45,20 +46,22 @@ export interface MachineOwner {
   defer(deliver: () => void): void;
 }
 
-/** Refuse to register a machine another store already owns. */
+/** Refuse to register a machine a different node or store already owns. */
 export function assertMachineOwner<S extends string, E extends string>(
   machine: Machine<S, E>,
   owner: MachineOwner,
+  id: NodeId,
 ): void {
-  machine[ASSERT_OWNER](owner);
+  machine[ASSERT_OWNER](owner, id);
 }
 
 /** Make a store the one that runs a machine's transitions, so a raw `send` is a mutation of it. */
 export function ownMachine<S extends string, E extends string>(
   machine: Machine<S, E>,
   owner: MachineOwner,
+  id: NodeId,
 ): () => void {
-  return machine[OWN](owner);
+  return machine[OWN](owner, id);
 }
 
 /** Put a machine back in a state it was in, telling nobody. */
@@ -100,8 +103,8 @@ export class Machine<S extends string, E extends string = string> {
   private delivering = false;
   private ownedPending: Transition<S, E>[] | undefined;
   private latest: symbol | undefined;
-  private owners: Set<{ owner: MachineOwner }> | undefined;
-  private owner: MachineOwner | undefined;
+  private owners: Set<{ owner: MachineOwner; id: NodeId }> | undefined;
+  private ownership: { owner: MachineOwner; id: NodeId } | undefined;
 
   constructor(def: MachineDef<S, E>) {
     this.def = def;
@@ -119,7 +122,7 @@ export class Machine<S extends string, E extends string = string> {
   send(event: E): boolean {
     const next = this.next(event);
     if (next === undefined) return false;
-    const { owner } = this;
+    const owner = this.ownership?.owner;
     if (owner) {
       owner.around(this, () => this.advance(owner, next, event));
       return true;
@@ -210,26 +213,29 @@ export class Machine<S extends string, E extends string = string> {
     }
   }
 
-  [ASSERT_OWNER](owner: MachineOwner): void {
-    if (this.owner !== undefined && this.owner !== owner) {
+  [ASSERT_OWNER](owner: MachineOwner, id: NodeId): void {
+    const binding = this.ownership;
+    if (binding && (binding.owner !== owner || binding.id !== id)) {
       throw new InvariantViolationError(
         'machine-already-owned',
-        'The node machine already belongs to another store',
-        {},
+        binding.owner !== owner
+          ? 'The node machine already belongs to another store'
+          : `The node machine already belongs to node "${binding.id}"`,
+        { id, ownerId: binding.id },
       );
     }
   }
 
-  [OWN](owner: MachineOwner): () => void {
-    this[ASSERT_OWNER](owner);
+  [OWN](owner: MachineOwner, id: NodeId): () => void {
+    this[ASSERT_OWNER](owner, id);
     this.owners ??= new Set();
     const owners = this.owners;
-    const binding = { owner };
+    const binding = { owner, id };
     owners.add(binding);
-    this.owner = owner;
+    this.ownership = binding;
     return () => {
       if (!owners.delete(binding)) return;
-      this.owner = [...owners].at(-1)?.owner;
+      this.ownership = [...owners].at(-1);
       if (owners.size === 0) this.owners = undefined;
     };
   }
@@ -302,12 +308,12 @@ class MachineView<S extends string, E extends string> extends Machine<S, E> {
     return this.#live.send(event);
   }
 
-  override [ASSERT_OWNER](owner: MachineOwner): void {
-    this.#live[ASSERT_OWNER](owner);
+  override [ASSERT_OWNER](owner: MachineOwner, id: NodeId): void {
+    this.#live[ASSERT_OWNER](owner, id);
   }
 
-  override [OWN](owner: MachineOwner): () => void {
-    return this.#live[OWN](owner);
+  override [OWN](owner: MachineOwner, id: NodeId): () => void {
+    return this.#live[OWN](owner, id);
   }
 
   override [CAPTURE_STATE](): () => void {

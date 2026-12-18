@@ -3,6 +3,7 @@ import { type DepartureReplacement, projectDeparture } from '../drop-departure.j
 import { machineIdentity } from '../fsm.js';
 import { readCount } from '../layout/capacity.js';
 import { desktopStrategy } from '../layout/desktop/strategy.js';
+import { gridUsesViewportForColumns } from '../layout/grid/dims.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { mergeConfigRecord } from '../layout/inner-config.js';
 import { stackStrategy } from '../layout/stack.js';
@@ -121,6 +122,13 @@ function notedLayout(store: Store, node: Node) {
   return noted?.isCurrent() ? noted : undefined;
 }
 
+/** The outermost slot removed when this subtree and its empty ancestors leave. */
+export function focusDepartureScope(view: StoreView, departing: NodeId): NodeId {
+  let scope = departing;
+  for (const id of projectDeparture(view, departing).removed) scope = id;
+  return scope;
+}
+
 /** Inputs from whichever renderer owns this pane's parent layout. */
 export function focusLayoutInputs(store: Store, parent: Node, supplied?: StrategyRegistry) {
   const host = focusHost(store, parent.id);
@@ -155,6 +163,7 @@ export function hasCurrentFocusLayout(
   if (notedLayout(store, parent) || supplied?.has(container.strategyId)) return true;
   if (strategy.arranges === 'stack') return true;
   const options = strategyOptions(container.config);
+  if (strategy === gridStrategy) return !gridUsesViewportForColumns(options);
   return (
     strategy.arranges === 'row' &&
     (typeof options.zoom === 'string' || readCount(options.maxItems) !== undefined)
@@ -351,8 +360,8 @@ export function shownChildren(
     }
 
     const stored = view.getContainerState(parent.id);
-    let state =
-      noted?.state !== undefined && Object.is(stored, noted.storedState) ? noted.state : stored;
+    const notedState = noted && Object.is(stored, noted.storedState) ? noted : undefined;
+    let state = notedState ? notedState.state : stored;
     const depart = (id: NodeId) => {
       if (state === undefined || !host || !strategy.depart) return;
       try {
@@ -370,7 +379,7 @@ export function shownChildren(
       depart(departing);
     }
     if (replacement) depart(replacement.group.id);
-    if (state === undefined) state = strategy.initialState?.(items, options);
+    if (!notedState && state === undefined) state = strategy.initialState?.(items, options);
 
     const eligible = strategy.shownChildren?.({
       items,
@@ -380,8 +389,10 @@ export function shownChildren(
       ...(pointer ? { pointer } : {}),
     });
     const shown = eligible && new Set(eligible as readonly NodeId[]);
-    if (!viewport)
+    if (!viewport) {
+      if (shown) for (const id of openedByDrag) shown.add(id);
       return shown ?? (includeChild ? new Set(items.map(({ id }) => id as NodeId)) : undefined);
+    }
     const result = strategy.layout(
       layoutInput(row, { pointer }, { state, options, container: viewport }),
     );

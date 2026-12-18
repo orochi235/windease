@@ -23,6 +23,14 @@ export function withPreviewItem(
 ): LayoutItem[] {
   const out = [...items];
   const from = out.findIndex((it) => it.id === preview.insertId);
+  const flowBefore = preview.cell?.flowBefore;
+  if (flowBefore !== undefined) {
+    const [picked] = from === -1 ? [] : out.splice(from, 1);
+    const anchor = out.findIndex((item) => item.id === flowBefore);
+    const item = picked ?? { ...preview.insertItem, id: preview.insertId };
+    out.splice(anchor === -1 ? out.length : anchor, 0, withPreviewCell(item, null));
+    return out;
+  }
   if (preview.cell && from !== -1) {
     out[from] = withPreviewCell(out[from]!, preview.cell);
     return out;
