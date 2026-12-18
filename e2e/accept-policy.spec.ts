@@ -65,6 +65,25 @@ test.describe('acceptPolicy', () => {
     await expect(page.getByTestId('withheld-zone-lenient')).not.toContainText('Drop preview');
   });
 
+  test('the banner names an incoming pane that would itself be withheld', async ({ page }) => {
+    await openStory(page, STORY);
+    await dragInto(page, 'strict-1', 'zone-lenient', 'accept');
+    await expect.poll(() => childIds(page, 'zone-lenient')).toHaveLength(2);
+
+    const from = centerOf(await settledBox(handle(page, 'strict-2')));
+    const zone = await settledBox(page.getByTestId('zone-lenient'));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(zone.x + zone.w / 2, zone.y + zone.h - 4, { steps: 14 });
+    await expect(page.getByTestId('withheld-zone-lenient')).toHaveText(
+      'Drop preview: withheld by maxItems: Bravo',
+    );
+    await page.mouse.up();
+    await expect(page.getByTestId('withheld-zone-lenient')).toHaveText(
+      'withheld by maxItems: Bravo',
+    );
+  });
+
   test('keeps the cross-zone targets on screen at phone width', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 740 });
     await openStory(page, `${STORY}&mode=preview`);
