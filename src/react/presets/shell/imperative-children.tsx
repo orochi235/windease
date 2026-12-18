@@ -93,7 +93,7 @@ export function useImperativeChildren(
             markContainer={sizing !== undefined}
             widthByContent={sizing?.w === 'content'}
             heightByContent={sizing?.h === 'content'}
-            observe={sizing ? layout.observeNatural : undefined}
+            observe={sizing ? flowLayout.observeNatural : undefined}
           >
             {renderImperative(node)}
           </MeasuredContent>
@@ -108,7 +108,6 @@ export function useImperativeChildren(
     mayPlaceImperative,
     imperativeChildren,
     layout.placements,
-    layout.observeNatural,
     layoutInfo.previewSourceId,
     id,
     rovingId,
