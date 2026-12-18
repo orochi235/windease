@@ -122,8 +122,8 @@ export const DestroyOnOvershoot: Story = () => {
           <p>
             From the keyboard: <kbd>Tab</kbd> to the seam between <b>Editor</b> and <b>Preview</b>,
             then press <kbd>→</kbd> past Preview's floor until the seam arms. <kbd>Enter</kbd>{' '}
-            closes Preview. Press <kbd>Escape</kbd> or <kbd>←</kbd> to back out, or <kbd>End</kbd>{' '}
-            to go to the far edge without arming.
+            closes Preview. Press <kbd>Escape</kbd> or <kbd>←</kbd> to back out. <kbd>End</kbd> goes
+            to the far edge without arming, but leaves a seam that is already armed as it is.
           </p>
           <p>
             <b>Console</b> is destroy-locked, so pushing the seam on its left toward Console stops
