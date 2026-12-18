@@ -184,4 +184,15 @@ describe('the fixed size of a floated pane', () => {
 
     expect(s.getPlacement(A)).toMatchObject({ x: 40, y: 50, size: { w: 180 } });
   });
+
+  it('comes back when the stack made around it docks', () => {
+    const s = makeStore('floating');
+    s.patchPlacement(A, { size: { w: 180 } });
+    floatNode(s, floating, A, ROOT, { at: { x: 0, y: 0 }, size: { w: 300, h: 200 } });
+    s.stackNodes(B, A, { id: WRAPPER });
+
+    dockNode(s, WRAPPER, STACK, { from: floating });
+
+    expect(s.getPlacement(WRAPPER)).toEqual({ size: { w: 180 } });
+  });
 });

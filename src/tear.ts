@@ -578,7 +578,14 @@ function replacementFloatRecord(
   const explicit = tearSizeOf(incumbent);
   if (!explicit) return undefined;
   const restored = { ...pane, hints: dockedWrapperHints(store, pane.id, strategy) ?? {} };
-  return { wrote: explicit, prior: replacementSizingHints(store, restored)?.preferredSize ?? null };
+  const held = readFloatSizeRecord(pane.membership?.placement ?? {})?.record;
+  return {
+    wrote: explicit,
+    prior: replacementSizingHints(store, restored)?.preferredSize ?? null,
+    ...(held?.priorPlacementSize !== undefined
+      ? { priorPlacementSize: held.priorPlacementSize }
+      : {}),
+  };
 }
 
 /** Replace the original pane's size record with the wrapper's own metadata. */
