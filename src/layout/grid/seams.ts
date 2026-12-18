@@ -361,7 +361,15 @@ function extentAt(
 
   const candidate = near + (far - near) / 2;
   const sizes = wholePixels
-    ? [Math.round(candidate), Math.floor(candidate), Math.ceil(candidate), limit, seam.now]
+    ? [
+        Math.round(candidate),
+        Math.floor(near),
+        Math.ceil(near),
+        Math.floor(far),
+        Math.ceil(far),
+        limit,
+        seam.now,
+      ]
     : [candidate, near, far, limit, seam.now];
   let best = seam.now;
   let rendered = seam.center;

@@ -353,9 +353,8 @@ describe('grid seams use the committed track geometry', () => {
     expect(seamOf(items, cfg, viewport, 'track-y-0')?.rect.y).toBe(123);
     const rows = drawTrack(items, cfg, 'rows', { x: 0, y: 100 }, viewport);
     expect(rows).toBeDefined();
-    expect(
-      seamOf(items, { ...cfg, tracks: { rows: rows! } }, viewport, 'track-y-0')?.rect.y,
-    ).toBeCloseTo(98, 0);
+    const redrawn = seamOf(items, { ...cfg, tracks: { rows: rows! } }, viewport, 'track-y-0');
+    expect(redrawn?.rect.y).toBe(98.5);
   });
 
   it('names a locked span that changes when a culled row returns', () => {
