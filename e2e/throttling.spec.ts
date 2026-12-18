@@ -33,7 +33,11 @@ for (const [label, args] of [
   });
 }
 
-test('the first withheld countdown has a future deadline', async ({ page }) => {
+test('the first withheld countdown ignores a corrected wall clock', async ({ page }) => {
+  await page.addInitScript(() => {
+    const now = Date.now;
+    Date.now = () => now() - 3_600_000;
+  });
   await page.goto(`/?story=${BOUNCE}&arg-dwellMs=400`);
   const demo = page.locator('.throttling-demo');
   await demo.evaluate((el) => {
@@ -46,7 +50,7 @@ test('the first withheld countdown has a future deadline', async ({ page }) => {
     observer.observe(el, { childList: true, subtree: true });
   });
   await page.getByRole('button', { name: /^Bounce/ }).click();
-  await expect(demo).toHaveAttribute('data-first-deadline', /^[1-9]\d*ms$/);
+  await expect(demo).toHaveAttribute('data-first-deadline', /^[1-9]\d{0,2}ms$/);
 });
 
 test('Bounce reports the dwell of the published transition', async ({ page }) => {

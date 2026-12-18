@@ -9,6 +9,7 @@ import {
   type NodeId,
   Store,
   stripStrategy,
+  systemClock,
 } from '../../index.js';
 import {
   type ChromeMap,
@@ -143,7 +144,7 @@ function BounceDemo({ store, throttled, dwellMs }: BounceArgs & { store: Store }
   const withheld = opensIn !== null;
   const updateCountdown = useCallback(() => {
     const pending = store.getPending(BOUNCE_PANEL);
-    setOpensIn(pending ? Math.max(0, Math.round(pending.eligibleAt - Date.now())) : null);
+    setOpensIn(pending ? Math.max(0, Math.round(pending.eligibleAt - systemClock.now())) : null);
   }, [store]);
 
   useEffect(() => {
