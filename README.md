@@ -2780,8 +2780,8 @@ if (pending) {
 
 `eligibleAt` is the latest dwell or `maxWaitMs` deadline among the node
 and its linked pending records. Notify windows and stagger waves can
-defer publication past that time. `coalesced` counts dirty marks joined
-after the episode's first mark.
+defer publication past that time. `coalesced` counts later transactions
+that changed that node while it was pending, once per transaction.
 
 Two paired events on `store.events` mark the same episode's edges:
 
@@ -2790,8 +2790,7 @@ store.events.on('throttle.pending', ({ id, since }) => { ... });
 store.events.on('throttle.published', ({ id, heldMs, coalesced, forced }) => { ... });
 ```
 
-Here too, `coalesced` is the number of internal dirty-marks folded into
-this publish, not a count of store operations.
+The publication event reports the same count for the episode that ended.
 
 `throttle.pending` fires when a node first goes dirty. Read `getPending`
 for `dwellMs` and `eligibleAt`, which can already be set when the event

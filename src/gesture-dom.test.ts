@@ -174,6 +174,54 @@ describe('startPointerSession', () => {
     expect(on.release).not.toHaveBeenCalled();
   });
 
+  it('hands over a late pen tip release while the barrel button remains held', () => {
+    const after = vi.fn();
+    const pen = { ...mouse, pointerType: 'pen' };
+    const on = session({}, pen);
+    on.held.end(after);
+    send('pointermove', { ...pen, button: -1, buttons: 3 });
+    expect(on.move).not.toHaveBeenCalled();
+    send('pointermove', { ...pen, button: 0, buttons: 2 });
+    send('pointerup', { ...pen, button: 2, buttons: 0 });
+    expect(after).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: 'pointermove', button: 0 }),
+    );
+  });
+
+  it('detects capture loss retargeted to a shadow host', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => host.remove());
+    const shadow = host.attachShadow({ mode: 'open' });
+    const el = shadow.appendChild(document.createElement('div'));
+    el.setPointerCapture = vi.fn();
+    const on = session();
+    expect(on.held.capture(el)).toBe(true);
+    el.dispatchEvent(
+      new PointerEvent('lostpointercapture', { ...mouse, bubbles: true, composed: true }),
+    );
+    expect(on.cancel).toHaveBeenCalledWith('lost pointer capture', expect.any(Event));
+    expect(on.held.active).toBe(false);
+  });
+
+  it('cancels a late release wait when the host tears down', () => {
+    const on = session();
+    const after = vi.fn();
+    on.held.end(after);
+    on.held.end();
+    send('pointerup', { button: 0 });
+    expect(after).not.toHaveBeenCalled();
+  });
+
+  it('ignores a release wait registered after the cancellation already settled', () => {
+    const timer = vi.spyOn(window, 'setTimeout');
+    const on = session();
+    send('pointercancel');
+    const before = timer.mock.calls.length;
+    on.held.end(vi.fn());
+    expect(timer).toHaveBeenCalledTimes(before);
+    timer.mockRestore();
+  });
+
   it.each(['blur', 'pagehide', 'pointerdown', 'pointercancel'])(
     'stops waiting for that release on %s',
     (type) => {
