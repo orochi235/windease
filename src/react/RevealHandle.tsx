@@ -6,7 +6,6 @@ import {
   useRef,
 } from 'react';
 import { type ElementFrame, elementFrame } from '../element-frame.js';
-import { shownChildren } from '../focus/strategy-visibility.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
   type Affordance,
@@ -22,16 +21,7 @@ import { type ScreenPoint, screenDelta, screenPoint } from '../space.js';
 import type { Store } from '../store/index.js';
 import { CLICK_RESET, hitArea } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
-import {
-  activeElementFor,
-  closestInComposedTree,
-  findInDomScope,
-  findInFocusScope,
-  isVisibleFocusTarget,
-  openShadowAncestry,
-  visibleFocusWrapper,
-  watchFocusRoot,
-} from './focus/domFocusAdapter.js';
+import { revealAndFocus } from './reveal-focus.js';
 import { useGesture } from './useGesture.js';
 
 export interface RevealHandleProps {
@@ -43,185 +33,8 @@ export interface RevealHandleProps {
   tabStop: boolean;
   label: string | undefined;
   onActiveChange: (active: boolean) => void;
-}
-
-function revealedFocusTarget(
-  store: Store,
-  id: NodeId,
-  canPresent: (id: NodeId) => boolean,
-): NodeId | undefined {
-  const node = store.truth.getNode(id);
-  if (node?.lifecycle.state !== 'visible') return undefined;
-  if (store.truth.canFocus(id) && canPresent(id)) return id;
-  const shown = shownChildren(store.truth, node);
-  for (const child of store.truth.getChildren(id)) {
-    if (shown !== undefined && !shown.has(child.id)) continue;
-    const target = revealedFocusTarget(store, child.id, canPresent);
-    if (target !== undefined) return target;
-  }
-  return undefined;
-}
-
-function hasVisibleFocusCapability(store: Store, id: NodeId): boolean {
-  const node = store.truth.getNode(id);
-  return (
-    node?.lifecycle.state === 'visible' &&
-    (node.focus !== undefined ||
-      store.truth.getChildren(id).some((child) => hasVisibleFocusCapability(store, child.id)))
-  );
-}
-
-function revealAndFocus(
-  store: Store,
-  id: NodeId,
-  button: HTMLButtonElement,
-  show: () => void,
-): void {
-  const doc = button.ownerDocument;
-  const view = doc.defaultView;
-  const binding = closestInComposedTree(button, '.windease-focus-root') as HTMLElement | null;
-  const workspaceScope = closestInComposedTree(button, '.windease-workspace') as HTMLElement | null;
-  const workspace = store.truth.getNode(id)?.membership === undefined ? workspaceScope : null;
-  const scope = binding ?? workspaceScope ?? button.parentElement;
-  const trees = new Set<Document | ShadowRoot>([doc, ...openShadowAncestry(button)]);
-  // Capture ownership before showing the pane, whose listeners can move focus.
-  const selected = store.truth.focusedId;
-  const caret = activeElementFor(button);
-  const lifecycle = store.truth.getNode(id)?.lifecycle;
-  const shown = () => {
-    const node = store.truth.getNode(id);
-    return node?.lifecycle === lifecycle && node?.lifecycle.state === 'visible';
-  };
-  show();
-  if (!shown() || store.truth.focusedId !== selected) return;
-  const after = activeElementFor(button);
-  if (
-    after &&
-    after !== doc.body &&
-    after !== button &&
-    after !== caret &&
-    ![...trees].some((tree) => 'host' in tree && tree.host === after)
-  )
-    return;
-
-  const rootSelector = `[data-workspace-root="${CSS.escape(id)}"]`;
-  let fallback: HTMLElement | null = null;
-  let cancelled = false;
-  let offStore: (() => void) | undefined;
-  let offBinding: (() => void) | undefined;
-  let observer: MutationObserver | undefined;
-  const cancel = () => {
-    if (cancelled) return;
-    cancelled = true;
-    offStore?.();
-    offBinding?.();
-    observer?.disconnect();
-    for (const tree of trees) {
-      tree.removeEventListener('focusin', onFocus, true);
-      tree.removeEventListener('pointerdown', cancel, true);
-      tree.removeEventListener('keydown', onKey, true);
-      tree.removeEventListener('slotchange', retry, true);
-    }
-  };
-  const onFocus = (event: Event) => {
-    const target = event.composedPath()[0];
-    if (target !== button && target !== fallback && target !== doc.body) cancel();
-  };
-  const onKey = (event: Event) => {
-    if ((event as KeyboardEvent).key === 'Tab' || (event as KeyboardEvent).key === 'Escape')
-      cancel();
-  };
-  const mutations = {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: [
-      'class',
-      'style',
-      'hidden',
-      'inert',
-      'data-node',
-      'data-workspace-state',
-      'open',
-      'slot',
-      'name',
-    ],
-  };
-  const listen = (tree: Document | ShadowRoot) => {
-    tree.addEventListener('focusin', onFocus, true);
-    tree.addEventListener('pointerdown', cancel, true);
-    tree.addEventListener('keydown', onKey, true);
-    tree.addEventListener('slotchange', retry, true);
-    observer?.observe(tree, tree === doc ? { childList: true, subtree: true } : mutations);
-  };
-  const discoverShadows = (root: Element | ShadowRoot) => {
-    for (const host of [...('shadowRoot' in root ? [root] : []), ...root.querySelectorAll('*')]) {
-      const shadow = host.shadowRoot;
-      if (!shadow || trees.has(shadow)) continue;
-      trees.add(shadow);
-      listen(shadow);
-      discoverShadows(shadow);
-    }
-  };
-  const retry = () => {
-    if (cancelled) return;
-    if (
-      scope?.isConnected === false ||
-      workspaceScope?.isConnected === false ||
-      store.truth.focusedId !== selected ||
-      !shown()
-    ) {
-      cancel();
-      return;
-    }
-    // Truth changes immediately, but the pane cannot mount before publication.
-    if (store.published.getNode(id)?.lifecycle.state !== 'visible') return;
-    if (!fallback && workspace) {
-      fallback = binding
-        ? (findInFocusScope(binding, rootSelector, isVisibleFocusTarget) ??
-          visibleFocusWrapper(binding, id))
-        : findInDomScope(
-            workspace,
-            rootSelector,
-            (candidate) =>
-              isVisibleFocusTarget(candidate) &&
-              closestInComposedTree(candidate, '.windease-workspace') === workspace,
-          );
-      if (fallback) {
-        if (!fallback.hasAttribute('tabindex')) fallback.tabIndex = -1;
-        fallback.focus({ preventScroll: true });
-      }
-    }
-    if (store.truth.focusedId !== selected || cancelled) {
-      cancel();
-      return;
-    }
-    const root = fallback;
-    if (root ?? scope) discoverShadows((root ?? scope)!);
-    const target = revealedFocusTarget(store, id, (candidate) => {
-      if (binding) return visibleFocusWrapper(binding, candidate) !== null;
-      const search = workspace ? root : scope;
-      return Boolean(
-        search &&
-          findInDomScope(search, `[data-node="${CSS.escape(candidate)}"]`, isVisibleFocusTarget),
-      );
-    });
-    if (target !== undefined) {
-      cancel();
-      store.focusNode(target);
-    } else if ((!workspace || fallback) && !hasVisibleFocusCapability(store, id)) {
-      cancel();
-    }
-  };
-  if (binding) offBinding = watchFocusRoot(binding, store, cancel);
-  if (cancelled) return;
-  if (scope && view?.MutationObserver) {
-    observer = new view.MutationObserver(retry);
-    observer.observe(scope, mutations);
-  }
-  for (const tree of trees) listen(tree);
-  offStore = store.subscribe(() => queueMicrotask(retry));
-  retry();
+  /** Cancels a pending focus handoff when the handle's owner leaves this store. */
+  holdHandoff?: ((cancel: () => void) => () => void) | undefined;
 }
 
 /**
@@ -240,6 +53,7 @@ export function RevealHandle({
   tabStop,
   label,
   onActiveChange,
+  holdHandoff,
 }: RevealHandleProps) {
   const reveal = affordance.reveal;
   const last = useRef<ScreenPoint | null>(null);
@@ -261,9 +75,9 @@ export function RevealHandle({
     (button: HTMLButtonElement) => {
       const id = reveal?.id as NodeId | undefined;
       if (id === undefined || store.truth.getNode(id)?.lifecycle.state !== 'hidden') return;
-      revealAndFocus(store, id, button, show);
+      revealAndFocus(store, id, button, show, holdHandoff);
     },
-    [store, reveal, show],
+    [store, reveal, show, holdHandoff],
   );
   const isPane = (lifecycle: LifecycleCap) =>
     reveal !== undefined && store.truth.getNode(reveal.id as NodeId)?.lifecycle === lifecycle;

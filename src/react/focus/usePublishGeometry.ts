@@ -13,6 +13,7 @@ import {
   type PlacedRect,
   type Size,
   type StickyInset,
+  type Store,
   stuckRect,
   trace,
   type View,
@@ -30,7 +31,8 @@ import { useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
-import { isVisibleFocusTarget } from './domFocusAdapter.js';
+import { watchAncestry } from './ancestry-watch.js';
+import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { createGeometryOwner } from './geometry-owner.js';
 import { placementScroll, placementSlotBox } from './placement-scroll.js';
 import {
@@ -117,6 +119,7 @@ type SlotGeometry = { hidden: true } | VisibleSlot;
 
 /** An intervening scroller can move a slot without changing its strategy rect. */
 function scrolledSlots(
+  store: Store,
   shell: Element,
   childIds: ReadonlySet<string>,
   layoutScroller: Element | null | undefined,
@@ -144,6 +147,7 @@ function scrolledSlots(
         visit(el);
         continue;
       }
+      if (!isRenderedFor(store, el)) continue;
       const previous = offsets.get(id);
       if (previous && !('hidden' in previous)) continue;
       if (!isVisibleFocusTarget(el, true)) {
@@ -253,10 +257,15 @@ export function usePublishGeometry(
           frame.schedule();
         }
       };
+      const ancestry = watchAncestry(el, frame.schedule);
+      const onDomChange = () => {
+        ancestry.sync();
+        frame.schedule();
+      };
       const resizes = win.ResizeObserver ? new win.ResizeObserver(frame.schedule) : undefined;
       resizes?.observe(el);
       const ancestors = new Set<Element>();
-      const mutations = win.MutationObserver ? new win.MutationObserver(frame.schedule) : undefined;
+      const mutations = win.MutationObserver ? new win.MutationObserver(onDomChange) : undefined;
       // Unfiltered: a host's CSS can hide or move a pane from any attribute.
       const contents = { attributes: true, childList: true, subtree: true };
       const update = (shadows: ReadonlySet<Node>) => {
@@ -268,14 +277,14 @@ export function usePublishGeometry(
         for (const boundary of boundaries) {
           if (active.has(boundary)) continue;
           ignoreMoves(boundary, onMove);
-          boundary.removeEventListener('slotchange', frame.schedule);
+          boundary.removeEventListener('slotchange', onDomChange);
           boundaries.delete(boundary);
         }
         for (const boundary of active) {
           if (boundaries.has(boundary)) continue;
           boundaries.add(boundary);
           listenForMoves(boundary, onMove);
-          boundary.addEventListener('slotchange', frame.schedule);
+          boundary.addEventListener('slotchange', onDomChange);
         }
         mutations?.disconnect();
         mutations?.observe(el, contents);
@@ -307,6 +316,7 @@ export function usePublishGeometry(
       return () => {
         unregister();
         frame.release();
+        ancestry.stop();
         mutations?.disconnect();
         resizes?.disconnect();
         if (observeShadowRoots.current === update) observeShadowRoots.current = NO_PUBLICATION;
@@ -314,7 +324,7 @@ export function usePublishGeometry(
         ignoreMoves(win, onMove);
         for (const boundary of boundaries) {
           ignoreMoves(boundary, onMove);
-          boundary.removeEventListener('slotchange', frame.schedule);
+          boundary.removeEventListener('slotchange', onDomChange);
         }
       };
     };
@@ -375,6 +385,7 @@ export function usePublishGeometry(
       const slots =
         rendered && el
           ? scrolledSlots(
+              store,
               el,
               new Set(placedChildren.map(([id]) => String(id))),
               scroller,

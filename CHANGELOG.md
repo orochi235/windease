@@ -42,6 +42,27 @@ section below.
   incoming float, clearing its float placement.
 - A canceled stack drag leaves a container's own wrapping unchanged. The drag's
   strategy lookup reaches the store only when a drop commits.
+- Keyboard focus follows panes that move between open shadow trees, by slot or
+  by DOM reparenting, without waiting for a React render.
+- An arrow key on a separator moves the caret to the pane a `navigationPolicy`
+  returns even when that pane is already selected.
+- A stylesheet added, edited or loaded after mount moves the tab stop off a pane
+  it hides.
+- A pane from another store rendered inside a layout no longer moves the layout’s
+  own pane of the same id for directional navigation.
+- Directional navigation keeps current pane positions after a mounted layout is
+  moved to another scroll frame.
+- A keyboard reveal moves the DOM caret into the pane when no `FocusProvider`
+  does. It notices panes exposed by outer ancestors or nested shadow roots. The
+  request ends when the host blurs the handle, the store is replaced, or the
+  pane stays unmounted for two seconds.
+- Click controls paint at the same depth as other handles, and a key held
+  across a window's replacement no longer activates the new one. Page buttons
+  leave the resize area beside them reachable.
+- Workspace seams follow a root's own `clip-path` and stylesheet edits inside
+  shadow trees. A held reveal or hide stops when either root is replaced.
+  Zoom covers the workspace through a tilted or skewed frame, and keeps the
+  height of a root shown straight into it.
 
 - Column pockets validate both dimensions. Warp strategies can declare
   channel-rectangle attachments explicitly. Zoomed desktop panes stay fitted

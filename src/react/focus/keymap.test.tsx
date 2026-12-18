@@ -104,6 +104,19 @@ describe('keymap', () => {
     expect(document.activeElement).toBe(wrapper);
   });
 
+  it('moves the caret from a separator to the selected pane a policy answers with', () => {
+    const selected = asNodeId('a');
+    const store = makeStore(new Store({ navigationPolicy: () => selected }));
+    store.focusNode(selected);
+    const { container, getByRole } = render(tree(store));
+    const separator = getByRole('button', { name: 'Workspace toolbar' });
+    separator.setAttribute('data-affordance-hit', 'gutter');
+    separator.setAttribute('aria-orientation', 'horizontal');
+    act(() => separator.focus());
+    fireEvent.keyDown(separator, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(container.querySelector('[data-node="a"]'));
+  });
+
   it('ArrowRight on a wrapper moves focus', async () => {
     const store = makeStore();
     store.focusNode(asNodeId('a'));

@@ -1,12 +1,14 @@
 import { type RefObject, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { screenBox } from '../../element-frame.js';
-import { elementScale, type NodeId, type View } from '../../index.js';
+import { elementScale, type NodeId, type Store, type View } from '../../index.js';
 import { type PageRect, type ScreenRect, toPage, type WindowScroll } from '../../space.js';
 import { composedParent } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
+import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
-import { isVisibleFocusTarget } from './domFocusAdapter.js';
+import { watchAncestry } from './ancestry-watch.js';
+import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { placementSlotBox } from './placement-scroll.js';
 import {
   GeometryConcealed,
@@ -18,7 +20,7 @@ import {
 } from './useGeometrySource.js';
 
 /** Include flow panes that are rendered through a host's composed children. */
-function flowPaneElements(container: Element, shadows = new Set<ShadowRoot>()) {
+function flowPaneElements(store: Store, container: Element, shadows = new Set<ShadowRoot>()) {
   const panes = childElementsForContainer(container);
   const seen = new Set(panes.map(({ element }) => element));
   const walk = (element: Element, projected: boolean) => {
@@ -43,7 +45,7 @@ function flowPaneElements(container: Element, shadows = new Set<ShadowRoot>()) {
     for (const child of children) walk(child, projected || Boolean(shadow) || assigned.length > 0);
   };
   walk(container, false);
-  return panes;
+  return panes.filter(({ element }) => isRenderedFor(store, element));
 }
 
 /**
@@ -68,6 +70,7 @@ export function useFlowGeometry(
   ownGeometry?: GeometryOwner | null,
 ): void {
   const registry = useGeometryRegistry();
+  const store = useStore();
   const concealed = useContext(GeometryConcealed);
   const inheritedOwner = useContext(GeometryOwnership);
   const owner = ownGeometry === undefined ? inheritedOwner : ownGeometry;
@@ -105,7 +108,7 @@ export function useFlowGeometry(
     const el = elementRef.current;
     if (!publishes || !el || !registry) return;
     const panes: { id: string; box: ScreenRect }[] = [];
-    for (const { id, element } of flowPaneElements(el)) {
+    for (const { id, element } of flowPaneElements(store, el)) {
       const box = screenBox(element);
       if (box.w > 0 && box.h > 0 && isVisibleFocusTarget(element)) panes.push({ id, box });
     }
@@ -155,6 +158,7 @@ export function useFlowGeometry(
   }, [
     elementRef,
     registry,
+    store,
     nodeId,
     isRoot,
     parentId,
@@ -193,6 +197,7 @@ export function useFlowGeometry(
           ancestors.size !== nextAncestors.size ||
           [...nextAncestors].some((ancestor) => !ancestors.has(ancestor));
         if (ancestryChanged) {
+          ancestry.sync();
           for (const ancestor of ancestors) {
             if (!nextAncestors.has(ancestor)) ancestor.removeEventListener('scroll', measure);
           }
@@ -202,7 +207,9 @@ export function useFlowGeometry(
           ancestors.clear();
           for (const ancestor of nextAncestors) ancestors.add(ancestor);
         }
-        const children = new Set(flowPaneElements(el, nextShadows).map(({ element }) => element));
+        const children = new Set(
+          flowPaneElements(store, el, nextShadows).map(({ element }) => element),
+        );
         if (ro) {
           for (const child of observed) if (!children.has(child)) ro.unobserve(child);
           for (const child of children) if (!observed.has(child)) ro.observe(child);
@@ -251,11 +258,13 @@ export function useFlowGeometry(
         for (const tree of shadows) mutations?.observe(tree, options);
         for (const ancestor of ancestors) mutations?.observe(ancestor, visibilityAttributes);
       };
+      const ancestry = watchAncestry(el, () => measureChildren());
       observeMutations();
       measureChildren();
       const unregister = registerElementMeasurement(registry, el, measure);
       return () => {
         unregister();
+        ancestry.stop();
         ro?.disconnect();
         mutations?.disconnect();
         el.removeEventListener('scroll', measure, true);
@@ -271,7 +280,7 @@ export function useFlowGeometry(
         clear(true);
       };
     };
-  }, [publishes, registry, measure, shared, clear]);
+  }, [publishes, registry, store, measure, shared, clear]);
   useElementBinding(elementRef, observeFlow);
 
   // Our own rect is written by whoever places us, whose effects run after

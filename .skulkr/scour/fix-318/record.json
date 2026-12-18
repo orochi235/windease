@@ -1,0 +1,335 @@
+{
+ "run": 318,
+ "areas": [
+  {
+   "area": "react.gesture-binding",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "947be0817cd2fa917bd8b996e50579e09bdc1fdf",
+     "defects": [
+      {
+       "id": "D269",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D267",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D261",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D264",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D275",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D265",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D271",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D282",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D279",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D281",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D280",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D262",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D272",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D268",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D274",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D263",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx",
+        "src/react/affordance-hit.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D269",
+       "verdict": "fixed",
+       "line": "- `[D269]` pending reveal retakes focus after an explicit blur (scour): `fixed bce65295`",
+       "sha": "bce65295"
+      },
+      {
+       "id": "D267",
+       "verdict": "fixed",
+       "line": "- `[D267]` reveal misses a pane exposed by an ancestor outside the focus scope (scour): `fixed bce65295`",
+       "sha": "bce65295"
+      },
+      {
+       "id": "D261",
+       "verdict": "fixed",
+       "line": "- `[D261]` pending reveal retains removed shadow trees (scour): `fixed bce65295`. Each retry now walks the searched subtree in full, where it used to stop at known shadow roots; this happens only while a keyboard reveal is pending.",
+       "sha": "bce65295"
+      },
+      {
+       "id": "D264",
+       "verdict": "fixed",
+       "line": "- `[D264]` reveal misses shadow roots nested in an observed one (scour): `fixed bce65295`",
+       "sha": "bce65295"
+      },
+      {
+       "id": "D275",
+       "verdict": "fixed",
+       "line": "- `[D275]` request stays live when the visible target never mounts (scour): `fixed bce65295`. Requests now expire two seconds after the pane is published as visible. The two seconds is my choice, because nothing else separates a slow mount from one that never comes; it is `HANDOFF_MS` in `src/react/reveal-focus.ts`.",
+       "sha": "bce65295"
+      },
+      {
+       "id": "D265",
+       "verdict": "fixed",
+       "line": "- `[D265]` nested reveal without a focus binding leaves the DOM caret behind (scour): `fixed bce65295`",
+       "sha": "bce65295"
+      },
+      {
+       "id": "D271",
+       "verdict": "fixed",
+       "line": "- `[D271]` retry stays attached after a group renders without a focus wrapper (scour): `fixed bce65295`, by the same two-second expiry as D275",
+       "sha": "bce65295"
+      },
+      {
+       "id": "D282",
+       "verdict": "fixed",
+       "line": "- `[D282]` pending reveal focuses the previous store after a swap (scour): `fixed bce65295`",
+       "sha": "bce65295"
+      },
+      {
+       "id": "D279",
+       "verdict": "fixed",
+       "line": "- `[D279]` zoom overshoots through a rotated containing block (scour): `fixed 993ab64f`, following the ruling, with an e2e case at 30 degrees",
+       "sha": "993ab64f"
+      },
+      {
+       "id": "D281",
+       "verdict": "fixed",
+       "line": "- `[D281]` seams ignore the root's own clip-path (scour): `fixed 32490118`. Costs one extra computed-style read per root per measurement.",
+       "sha": "32490118"
+      },
+      {
+       "id": "D280",
+       "verdict": "fixed",
+       "line": "- `[D280]` stylesheet edits inside a shadow root do not remeasure (scour): `fixed 32490118`. Shadow stylesheet loads and `media`, `href`, `rel` and `disabled` changes now remeasure too, while ordinary text changes do not.",
+       "sha": "32490118"
+      },
+      {
+       "id": "D262",
+       "verdict": "fixed",
+       "line": "- `[D262]` workspace reveal acts on a replaced endpoint (scour): `fixed 91d7daae`",
+       "sha": "91d7daae"
+      },
+      {
+       "id": "D272",
+       "verdict": "fixed",
+       "line": "- `[D272]` root shown straight into zoom leaves zero height (scour): `fixed 8ac489bc`. Zooming a root that was not in the last unzoomed measurement costs one extra synchronous commit.",
+       "sha": "8ac489bc"
+      },
+      {
+       "id": "D268",
+       "verdict": "fixed",
+       "line": "- `[D268]` page button clipping removes resize area beside it (scour): `fixed 917e4058`",
+       "sha": "917e4058"
+      },
+      {
+       "id": "D274",
+       "verdict": "fixed",
+       "line": "- `[D274]` held Space activates a replacement click control (scour): `fixed b13b771e`, which also covers a held Enter",
+       "sha": "b13b771e"
+      },
+      {
+       "id": "D263",
+       "verdict": "fixed",
+       "line": "- `[D263]` click controls ignore their paint depth (scour): `fixed 917e4058`. Click controls now share the other handles' depth rule, so one with no owning pane and a depth of 0 paints at layer 1 instead of 0.",
+       "sha": "917e4058"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour318-react.gesture-binding-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 63,
+       "total": 63
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.8794581999999997,
+     "minutes": 21.3539
+    },
+    {
+     "n": 2,
+     "on": "afd08fbb8bed2b935104a70c28430ec272c0a23c",
+     "defects": [
+      {
+       "id": "D278",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D273",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D277",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D266",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D270",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D278",
+       "verdict": "fixed",
+       "line": "[D278] Stylesheet changes can leave the focus provider without a working tab entry (scour): fixed 63b31912. The provider now recomputes the tab stop when a `<style>` or `<link>` is added, removed, edited or loaded in the document head, its own subtree, or the shadow trees around its panes. `Workspace` had its own copy of this logic and now uses the same watcher. Question: text edits inside the provider's light DOM now reach a filter that drops anything outside a stylesheet. That is one small callback per batch of edits, and it is what catches an edited in-pane `<style>`. Is that cost acceptable? Still missed: `adoptedStyleSheets` and CSSOM rule writes, which the DOM never announces, and stylesheets in `<body>` outside the provider.",
+       "sha": "63b31912"
+      },
+      {
+       "id": "D273",
+       "verdict": "fixed",
+       "line": "[D273] Keyboard navigation can leave the DOM caret on a handle after selecting that handle's pane (scour): fixed f144c0f7. Whenever the resolved pane is already the selected one, the caret now moves to it, for every key and not only F6.",
+       "sha": "f144c0f7"
+      },
+      {
+       "id": "D277",
+       "verdict": "fixed",
+       "line": "[D277] Flow measurement can overwrite a pane's geometry with that of a different store's pane (scour): fixed e530a19f. The D137 fix gave each store its own rect table, but DOM discovery still matched on `data-node` alone. Each rendered pane or container now records its store, and one check decides ownership. The same gap existed in `usePublishGeometry`'s scan for scrolled slots, so that uses the check too. It adds a short ancestor walk, usually one lookup, per matched pane on each publish.",
+       "sha": "e530a19f"
+      },
+      {
+       "id": "D266",
+       "verdict": "fixed",
+       "line": "[D266] Moving a mounted flow shell to another scroller leaves its scroll listeners on the old ancestors (scour): fixed 5ecf1eda. The D244 fix covered slot changes only. A shared watcher now follows DOM moves of any ancestor, including a detach followed by a later reattach. It also serves `usePublishGeometry` and `FocusProvider`.",
+       "sha": "5ecf1eda"
+      },
+      {
+       "id": "D270",
+       "verdict": "fixed",
+       "line": "[D270] Focus observation can stay attached to the old shadow tree after slot reassignment (scour): fixed 3f5a1368. Pane scopes are re-read on slot changes and DOM moves, not only on React commits. From reading the event path, I believe a pure slot change keeps focus events working, because the panes stay in the same tree. The breaks I reproduced were lost focus tracking after the mount moves to another shadow root, and missed visibility changes after a slot change. Both have tests.",
+       "sha": "3f5a1368"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour318-react.gesture-binding-b2",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 62,
+       "total": 62
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.7851358000000004,
+     "minutes": 23.065333333333335
+    }
+   ]
+  }
+ ],
+ "commit": "947be0817cd2fa917bd8b996e50579e09bdc1fdf",
+ "on": "main",
+ "started": "2026-12-18T19:46:19.036Z"
+}

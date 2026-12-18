@@ -24,6 +24,22 @@ export function bindFocusRoot(root: Element, store: Store): () => void {
   };
 }
 
+const renderers = new WeakMap<Element, Store>();
+
+/** Record which store's renderer drew a pane or container element. */
+export function markRenderer(element: Element, store: Store): void {
+  if (renderers.get(element) !== store) renderers.set(element, store);
+}
+
+/** Two stores can use one node id, so `data-node` alone does not say whose pane it is. */
+export function isRenderedFor(store: Store, element: Element): boolean {
+  for (let item: Element | null = element; item; item = composedParent(item)) {
+    const owner = renderers.get(item) ?? focusRoots.get(item)?.store;
+    if (owner) return owner === store;
+  }
+  return true;
+}
+
 export function watchFocusRoot(root: Element, store: Store, cancel: () => void): () => void {
   const binding = focusRoots.get(root);
   if (binding?.store !== store) {

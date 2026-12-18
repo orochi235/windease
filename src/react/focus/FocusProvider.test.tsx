@@ -8,6 +8,7 @@ import { FakeClock } from '../../test-utils/fake-clock.js';
 import { Container } from '../Container.js';
 import { DragProvider } from '../dnd/DragProvider.js';
 import { Context, Provider } from '../Provider.js';
+import { Panel } from '../presets/index.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { activeElementFor, visibleFocusWrapper } from './domFocusAdapter.js';
 import { FocusProvider, useFocusBinding } from './FocusProvider.js';
@@ -762,6 +763,27 @@ describe('FocusProvider', () => {
     expect(a.tabIndex).toBe(-1);
   });
 
+  it('moves the tab stop when a stylesheet hides the selected pane', async () => {
+    const store = makeStore();
+    store.focusNode(asNodeId('a'));
+    const { container } = render(tree(store));
+    const a = container.querySelector<HTMLElement>('[data-node="a"]')!;
+    const b = container.querySelector<HTMLElement>('[data-node="b"]')!;
+    expect(a.tabIndex).toBe(0);
+    const sheet = document.createElement('style');
+    sheet.textContent = '[data-node="a"] { display: none }';
+    try {
+      await act(async () => document.head.append(sheet));
+      expect([a.tabIndex, b.tabIndex]).toEqual([-1, 0]);
+      await act(async () => {
+        sheet.firstChild!.nodeValue = '[data-node="b"] { display: none }';
+      });
+      expect([a.tabIndex, b.tabIndex]).toEqual([0, -1]);
+    } finally {
+      sheet.remove();
+    }
+  });
+
   it('leaves an external caret alone after it moves while selected chrome is withheld', async () => {
     const store = makeStore();
     const strategies = { strip: stripStrategy as never };
@@ -888,6 +910,94 @@ describe('FocusProvider', () => {
     await act(async () => b.focus());
     expect(store.truth.focusedId).toBe(asNodeId('b'));
     expect(shadow.activeElement).toBe(b);
+  });
+
+  it('tracks focus between panes whose mount moves to another shadow root', async () => {
+    const store = makeStore();
+    const hosts = [document.createElement('div'), document.createElement('div')];
+    const [before, after] = hosts.map((host) => host.attachShadow({ mode: 'open' }));
+    const mount = document.createElement('div');
+    before!.append(mount);
+    render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <FocusProvider>
+              <div
+                ref={(element) => {
+                  element?.append(...hosts);
+                }}
+              />
+              {createPortal(
+                <Container
+                  parentId={asNodeId('z')}
+                  chrome={() => null}
+                  viewport={{ w: 200, h: 100 }}
+                />,
+                mount,
+              )}
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await act(async () => after!.append(mount));
+    await act(async () => mount.querySelector<HTMLElement>('[data-node="a"]')!.focus());
+    await act(async () => mount.querySelector<HTMLElement>('[data-node="b"]')!.focus());
+    expect(store.truth.focusedId).toBe(asNodeId('b'));
+  });
+
+  it('follows visibility in the nested shadow root panes are re-slotted into', async () => {
+    const store = makeStore();
+    store.focusNode(asNodeId('a'));
+    const host = document.createElement('div');
+    const outer = host.attachShadow({ mode: 'open' });
+    const frames = ['old', 'new'].map((name) => {
+      const inner = document.createElement('div');
+      const frame = document.createElement('div');
+      frame.append(document.createElement('slot'));
+      inner.attachShadow({ mode: 'open' }).append(frame);
+      const slot = document.createElement('slot');
+      slot.name = name;
+      inner.append(slot);
+      outer.append(inner);
+      return frame;
+    });
+    const mount = document.createElement('div');
+    mount.slot = 'old';
+    host.append(mount);
+    render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <FocusProvider>
+              <div
+                ref={(element) => {
+                  element?.append(host);
+                }}
+              />
+              {createPortal(
+                <Container
+                  parentId={asNodeId('z')}
+                  chrome={() => null}
+                  viewport={{ w: 200, h: 100 }}
+                />,
+                mount,
+              )}
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const a = mount.querySelector<HTMLElement>('[data-node="a"]')!;
+    await act(async () => {
+      mount.slot = 'new';
+    });
+    expect(a.tabIndex).toBe(0);
+    await act(async () => {
+      frames[1]!.style.display = 'none';
+    });
+    expect(a.tabIndex).toBe(-1);
   });
 
   it('presents a selected pane when its wrapper mounts late into a shadow root', async () => {
@@ -1376,3 +1486,102 @@ it('rebinds flow scroll measurement when a mounted container changes slots', asy
   expect(removeOld).toHaveBeenCalledWith('scroll', expect.any(Function));
   expect(addNew).toHaveBeenCalledWith('scroll', expect.any(Function));
 });
+
+it.each(['together', 'apart'])(
+  'follows a mounted flow shell reparented into another scroller (%s)',
+  async (timing) => {
+    const store = makeStore();
+    let registry!: ReturnType<typeof useGeometryRegistry>;
+    let position = 60;
+    function Capture() {
+      registry = useGeometryRegistry();
+      return null;
+    }
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(
+      () => new DOMRect(position, 20, 40, 20),
+    );
+    const mount = document.createElement('div');
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <Capture />
+          <div
+            ref={(element) => {
+              element?.append(mount);
+            }}
+          />
+          <div data-testid="next" />
+          {createPortal(
+            <FlowGeometryFixture>
+              <div data-node="b" />
+            </FlowGeometryFixture>,
+            mount,
+          )}
+        </GeometryProvider>
+      </Provider>,
+    );
+    const next = getByTestId('next');
+    if (timing === 'apart') await act(async () => mount.remove());
+    await act(async () => next.append(mount));
+    position = 110;
+    act(() => {
+      next.dispatchEvent(new Event('scroll'));
+    });
+    expect(registry?.rects.get('b')?.x).toBe(110);
+  },
+);
+
+it.each([false, true])(
+  'keeps another store’s pane out of flow geometry (own FocusProvider %s)',
+  async (provided) => {
+    const store = makeStore();
+    const other = new Store();
+    other.registerNode(
+      createNode({ id: asNodeId('home'), container: { strategyId: 'strip', config: {} } }),
+    );
+    other.showNode(asNodeId('home'));
+    let registry!: ReturnType<typeof useGeometryRegistry>;
+    function Capture() {
+      registry = useGeometryRegistry();
+      return null;
+    }
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return new DOMRect(this.closest('[data-foreign]') ? 500 : 60, 20, 40, 20);
+    });
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const pane = <Panel id={asNodeId('b')} parentId={asNodeId('home')} />;
+    render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <Capture />
+          <FlowGeometryFixture>
+            <div
+              ref={(element) => {
+                element?.append(host);
+              }}
+            />
+            {createPortal(
+              <>
+                <div data-node="b" />
+                <div data-foreign="">
+                  <Provider store={other}>
+                    <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+                      {provided ? <FocusProvider>{pane}</FocusProvider> : pane}
+                    </StrategyRegistryProvider>
+                  </Provider>
+                </div>
+              </>,
+              shadow,
+            )}
+          </FlowGeometryFixture>
+        </GeometryProvider>
+      </Provider>,
+    );
+    expect(shadow.querySelectorAll('[data-node="b"]')).toHaveLength(2);
+    await act(async () => registry?.refreshFlowGeometry());
+    expect(registry?.rects.get('b')?.x).toBe(60);
+  },
+);

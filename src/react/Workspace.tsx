@@ -7,11 +7,11 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
-import { elementFrame, holdingAncestors } from '../element-frame.js';
 import { machineIdentity } from '../fsm.js';
 import {
   arrangeWorkspace,
@@ -25,9 +25,7 @@ import {
   type WorkspaceLayout,
   type WorkspaceSeam,
 } from '../index.js';
-import { onScreen } from '../space.js';
-import { isTraceEnabled, trace } from '../trace.js';
-import { borderBoxSize, composedParent, elementScale } from '../view-dom.js';
+import { borderBoxSize, composedParent } from '../view-dom.js';
 import {
   canCommitWorkspaceBury,
   canCommitWorkspaceReveal,
@@ -39,14 +37,20 @@ import { GeometryConcealed } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
 import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
+import { watchStylesheets } from './stylesheet-watch.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 import { useResizePaintPending } from './useSettle.js';
-import { clipPathBounds } from './workspace-clip-path.js';
+import {
+  clipBox,
+  type MeasuredRoot,
+  measure,
+  measureZoomFrame,
+  sameRects,
+  sameZoomFrame,
+  type ZoomFrame,
+} from './workspace-measure.js';
 
 type Register = (id: NodeId, el: HTMLElement | null) => void;
-type ZoomFrame = { id: NodeId; x: number; y: number; w: number; h: number };
-type Box = Omit<Rect, 'z'>;
-type MeasuredRoot = Rect & { scaleX: number; scaleY: number; clip: Box };
 
 const RegisterContext = createContext<Register | null>(null);
 const LayoutContext = createContext<{
@@ -136,65 +140,6 @@ function workspaceGestureIdentity(
   ]);
 }
 
-function containsPaint(style: CSSStyleDeclaration | undefined): boolean {
-  return (
-    /\b(?:paint|strict|content)\b/.test(style?.contain ?? '') ||
-    style?.contentVisibility === 'auto' ||
-    style?.contentVisibility === 'hidden'
-  );
-}
-
-function clippedOverflow(value: string | undefined): boolean {
-  return Boolean(value && value !== 'visible');
-}
-
-/** Resolve the workspace's padding box in the zoomed root's containing block. */
-function measureZoomFrame(
-  wrapper: HTMLElement,
-  root: HTMLElement,
-  id: NodeId,
-): ZoomFrame | undefined {
-  if (isTraceEnabled('workspace')) {
-    const view = root.ownerDocument.defaultView;
-    for (
-      let frame = root.parentElement;
-      view && frame && frame !== wrapper;
-      frame = frame.parentElement
-    ) {
-      const style = view.getComputedStyle(frame);
-      if (
-        style.display !== 'contents' &&
-        (containsPaint(style) ||
-          clippedOverflow(style.overflowX || style.overflow) ||
-          clippedOverflow(style.overflowY || style.overflow) ||
-          (style.clipPath && style.clipPath !== 'none'))
-      ) {
-        trace('workspace', 'Ancestor can clip the zoomed root', { id, frame });
-        break;
-      }
-    }
-  }
-  const containing = root.offsetParent;
-  if (!containing) return undefined;
-  const w = wrapper.clientWidth;
-  const h = wrapper.clientHeight;
-  const from = elementFrame(wrapper);
-  const { x: left, y: top } = from.scroll;
-  if (containing === wrapper) return { id, x: left, y: top, w, h };
-  const to = elementFrame(containing);
-  const corners = [
-    [left, top],
-    [left + w, top],
-    [left, top + h],
-    [left + w, top + h],
-  ].map(([x = 0, y = 0]) => to.toLayout(from.toScreen({ x, y, z: 0, w: 0, h: 0 })));
-  const xs = corners.map((point) => point.x);
-  const ys = corners.map((point) => point.y);
-  const x = Math.min(...xs);
-  const y = Math.min(...ys);
-  return { id, x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
-}
-
 /** Props for {@link Workspace}. */
 export interface WorkspaceProps {
   /** The seams between roots. Each names two `<WorkspaceRoot>`s below. */
@@ -219,204 +164,6 @@ export interface WorkspaceProps {
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
-}
-
-function clipBox<T extends Box>(box: T, bounds: Box, clipX = true, clipY = true): T {
-  const x = clipX ? Math.max(bounds.x, box.x) : box.x;
-  const y = clipY ? Math.max(bounds.y, box.y) : box.y;
-  return {
-    ...box,
-    x,
-    y,
-    w: clipX ? Math.max(0, Math.min(box.x + box.w, bounds.x + bounds.w) - x) : box.w,
-    h: clipY ? Math.max(0, Math.min(box.y + box.h, bounds.y + bounds.h) - y) : box.h,
-  };
-}
-
-/** Each root's box relative to the workspace's padding box, in its own pixels. */
-function measure(
-  wrapper: HTMLElement,
-  els: ReadonlyMap<NodeId, HTMLElement>,
-): ReadonlyMap<NodeId, MeasuredRoot> {
-  const { rectOf, scale: workspaceScale, scroll, toLayout } = elementFrame(wrapper);
-  const relativeScale = (pixelsPerCssPixel: number, workspacePixelsPerCssPixel: number): number => {
-    const scale = Math.abs(pixelsPerCssPixel / workspacePixelsPerCssPixel);
-    // Computed CSS and client boxes have slightly different decimal precision.
-    // Preserve ordinary unscaled sizes rather than feeding that noise back.
-    return Math.abs(scale - 1) < 1e-4 ? 1 : scale;
-  };
-  const parents = new Map<
-    HTMLElement,
-    { content: Box; padding: Box; paint: boolean; clipX: boolean; clipY: boolean; shape?: Box }
-  >();
-  const contentOf = (parent: HTMLElement) => {
-    const cached = parents.get(parent);
-    if (cached) return cached;
-    const frame = rectOf(parent);
-    const style = parent.ownerDocument.defaultView?.getComputedStyle(parent);
-    const left = Number.parseFloat(style?.paddingLeft ?? '') || 0;
-    const right = Number.parseFloat(style?.paddingRight ?? '') || 0;
-    const top = Number.parseFloat(style?.paddingTop ?? '') || 0;
-    const bottom = Number.parseFloat(style?.paddingBottom ?? '') || 0;
-    const sx = parent.offsetWidth > 0 ? frame.w / parent.offsetWidth : 1;
-    const sy = parent.offsetHeight > 0 ? frame.h / parent.offsetHeight : 1;
-    const parentScale = elementScale(parent);
-    const reflectedX = parentScale.x * workspaceScale.x < 0;
-    const reflectedY = parentScale.y * workspaceScale.y < 0;
-    const insetX = parent.clientLeft * sx;
-    const insetY = parent.clientTop * sy;
-    const borderRight = Number.parseFloat(style?.borderRightWidth ?? '') || 0;
-    const borderBottom = Number.parseFloat(style?.borderBottomWidth ?? '') || 0;
-    const w =
-      parent.clientWidth > 0
-        ? parent.clientWidth * sx
-        : Math.max(0, frame.w - insetX - borderRight * sx);
-    const h =
-      parent.clientHeight > 0
-        ? parent.clientHeight * sy
-        : Math.max(0, frame.h - insetY - borderBottom * sy);
-    const hasBox = style?.display !== 'contents';
-    const paint = hasBox && containsPaint(style);
-    const padding = {
-      x: frame.x + (reflectedX ? frame.w - insetX - w : insetX),
-      y: frame.y + (reflectedY ? frame.h - insetY - h : insetY),
-      w,
-      h,
-    };
-    const clipPath = style?.clipPath;
-    let shape: Box | undefined;
-    if (hasBox && style && clipPath && clipPath !== 'none') {
-      const border = borderBoxSize(parent);
-      const reference = (name: string): Box => {
-        const px = (value: string) => Number.parseFloat(value) || 0;
-        const borderWidth = border.w || frame.w / sx;
-        const borderHeight = border.h || frame.h / sy;
-        if (name === 'margin-box') {
-          const x = -px(style.marginLeft);
-          const y = -px(style.marginTop);
-          return {
-            x,
-            y,
-            w: Math.max(0, borderWidth - x + px(style.marginRight)),
-            h: Math.max(0, borderHeight - y + px(style.marginBottom)),
-          };
-        }
-        const content = name === 'content-box' || name === 'fill-box';
-        if (!content && name !== 'padding-box') {
-          return { x: 0, y: 0, w: borderWidth, h: borderHeight };
-        }
-        const x = px(style.borderLeftWidth) + (content ? left : 0);
-        const y = px(style.borderTopWidth) + (content ? top : 0);
-        return {
-          x,
-          y,
-          w: Math.max(0, borderWidth - x - borderRight - (content ? right : 0)),
-          h: Math.max(0, borderHeight - y - borderBottom - (content ? bottom : 0)),
-        };
-      };
-      const box = clipPathBounds(clipPath, reference);
-      if (box) {
-        const {
-          origin,
-          matrix: { a, b, c, d },
-        } = elementFrame(parent);
-        const points = [box.x, box.x + box.w].flatMap((x) =>
-          [box.y, box.y + box.h].map((y) =>
-            toLayout(onScreen({ x: origin.x + a * x + c * y, y: origin.y + b * x + d * y })),
-          ),
-        );
-        const x = points.map((point) => point.x);
-        const y = points.map((point) => point.y);
-        shape = {
-          x: Math.min(...x),
-          y: Math.min(...y),
-          w: Math.max(...x) - Math.min(...x),
-          h: Math.max(...y) - Math.min(...y),
-        };
-      } else trace('workspace', 'Cannot resolve a workspace clip-path', { parent, clipPath });
-    }
-    const bounds = {
-      content: {
-        x: padding.x + (reflectedX ? right : left) * sx,
-        y: padding.y + (reflectedY ? bottom : top) * sy,
-        w: Math.max(0, w - (left + right) * sx),
-        h: Math.max(0, h - (top + bottom) * sy),
-      },
-      padding,
-      paint,
-      clipX: hasBox && clippedOverflow(style?.overflowX || style?.overflow),
-      clipY: hasBox && clippedOverflow(style?.overflowY || style?.overflow),
-      ...(shape ? { shape } : {}),
-    };
-    parents.set(parent, bounds);
-    return bounds;
-  };
-  const workspace = contentOf(wrapper);
-  const budget = workspace.content;
-  const wrapperStyle = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper);
-  const scrollable = (overflow: string | undefined) =>
-    overflow === 'auto' || overflow === 'scroll' || overflow === 'hidden' || overflow === 'overlay';
-  const scrollsX =
-    scrollable(wrapperStyle?.overflowX || wrapperStyle?.overflow) &&
-    (scroll.x !== 0 || wrapper.scrollWidth > wrapper.clientWidth);
-  const scrollsY =
-    scrollable(wrapperStyle?.overflowY || wrapperStyle?.overflow) &&
-    (scroll.y !== 0 || wrapper.scrollHeight > wrapper.clientHeight);
-  const out = new Map<NodeId, MeasuredRoot>();
-  for (const [id, el] of els) {
-    const bounds = rectOf(el);
-    // A root out of view has no box; a seam must not be drawn against one.
-    if (bounds.w === 0 && bounds.h === 0) continue;
-    const rect = clipBox(bounds, budget, !scrollsX, !scrollsY);
-    // Compare the uncut border boxes at CSS precision. Rounded offsets make
-    // the same unscaled pane report different scales during a subpixel drag.
-    const scale = elementScale(el);
-    const scaleX = relativeScale(scale.x, workspaceScale.x);
-    const scaleY = relativeScale(scale.y, workspaceScale.y);
-    // Overflow frames constrain the handle, while the full pane extent within
-    // the workspace still determines the resize budget and starting size.
-    let clip = workspace.shape ? clipBox(budget, workspace.shape) : budget;
-    const view = el.ownerDocument.defaultView;
-    for (const { element: parent, holds } of holdingAncestors(el)) {
-      if (parent === wrapper) break;
-      if (!view || !(parent instanceof view.HTMLElement)) continue;
-      const bounds = contentOf(parent);
-      clip = clipBox(
-        clip,
-        bounds.padding,
-        bounds.paint || (holds && bounds.clipX),
-        bounds.paint || (holds && bounds.clipY),
-      );
-      if (bounds.shape) clip = clipBox(clip, bounds.shape);
-    }
-    out.set(id, { ...rect, z: 0, scaleX, scaleY, clip });
-  }
-  return out;
-}
-
-function sameRects(
-  a: ReadonlyMap<NodeId, MeasuredRoot>,
-  b: ReadonlyMap<NodeId, MeasuredRoot>,
-): boolean {
-  if (a.size !== b.size) return false;
-  for (const [id, r] of a) {
-    const o = b.get(id);
-    if (
-      !o ||
-      o.x !== r.x ||
-      o.y !== r.y ||
-      o.w !== r.w ||
-      o.h !== r.h ||
-      o.scaleX !== r.scaleX ||
-      o.scaleY !== r.scaleY ||
-      o.clip.x !== r.clip.x ||
-      o.clip.y !== r.clip.y ||
-      o.clip.w !== r.clip.w ||
-      o.clip.h !== r.clip.h
-    )
-      return false;
-  }
-  return true;
 }
 
 /** Everything `arrangeWorkspace` reads off the store for `ids`, as a string a
@@ -488,8 +235,16 @@ export function Workspace({
   const [arm, setArm] = useState<{ owner: number; id: NodeId } | null>(null);
   const armedId = arm?.owner === owner.key ? arm.id : null;
   const unzoomedSize = useRef<
-    (Size & { contain: string | undefined; autoMinWidth: boolean; autoMinHeight: boolean }) | null
+    | (Size & {
+        contain: string | undefined;
+        autoMinWidth: boolean;
+        autoMinHeight: boolean;
+        /** The roots that were in the flow, and so shaped this size. */
+        placed: ReadonlySet<NodeId>;
+      })
+    | null
   >(null);
+  const [, settleMeasuring] = useReducer((passes: number) => passes + 1, 0);
 
   const register = useCallback<Register>((id, el) => {
     setEls((prev) => {
@@ -530,24 +285,30 @@ export function Workspace({
   );
   const gestureIdentity = (affordance: WorkspaceLayout['affordances'][number]) =>
     workspaceGestureIdentity(affordance, (id) => endpoints.get(id));
-  // Events use the last committed options while a transition renders.
-  const latest = useRef({ input, owner, endpoints });
-  useLayoutEffect(() => {
-    latest.current = { input, owner, endpoints };
-  });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `input`'s fields are listed individually; `key` tracks the store fields the arrangement reads.
-  const layout = useMemo(
+  const arranged = useMemo(
     () => arrangeWorkspace(input),
     [store, roots, seams, rects, clips, zoom, seamSize, buryThreshold, key],
   );
+  const zoomTarget = [...arranged.roots].find(([, root]) => root.state === 'zoomed')?.[0];
+  // A root shown straight into zoom has no measured footprint yet, so one commit
+  // lays it out in the flow before it leaves.
+  const measuring =
+    zoomTarget !== undefined && unzoomedSize.current?.placed.has(zoomTarget) !== true;
+  const layout = measuring ? arrangeWorkspace({ ...input, zoom: null }) : arranged;
+  // Events use the last committed options while a transition renders.
+  const latest = useRef({ input, owner, endpoints, layout });
+  useLayoutEffect(() => {
+    latest.current = { input, owner, endpoints, layout };
+  });
   const clipHitArea = (affordance: WorkspaceLayout['affordances'][number], hit: Rect): Rect => {
     const seam = affordance.meta as WorkspaceSeam | undefined;
     const clip =
       seam && workspaceAffordanceClip(input, seam, affordance.reveal?.id as NodeId | undefined);
     return clip ? clipBox(hit, clip) : hit;
   };
-  const zoomId = [...layout.roots].find(([, root]) => root.state === 'zoomed')?.[0];
+  const zoomId = measuring ? undefined : zoomTarget;
   const zoomed = zoomId !== undefined;
   const remeasure = useCallback(() => {
     const wrapper = wrapperRef.current;
@@ -560,6 +321,11 @@ export function Workspace({
         contain: sizing?.contain,
         autoMinWidth: sizing?.minWidth === 'auto',
         autoMinHeight: sizing?.minHeight === 'auto',
+        placed: new Set(
+          [...latest.current.layout.roots]
+            .filter(([, root]) => root.state === 'placed')
+            .map(([id]) => id),
+        ),
         w: Math.max(
           0,
           w -
@@ -592,15 +358,7 @@ export function Workspace({
     const root = zoomId === undefined ? undefined : els.get(zoomId);
     const frame =
       root && zoomId !== undefined ? measureZoomFrame(wrapper, root, zoomId) : undefined;
-    setZoomFrame((prev) =>
-      frame?.id === prev?.id &&
-      frame?.x === prev?.x &&
-      frame?.y === prev?.y &&
-      frame?.w === prev?.w &&
-      frame?.h === prev?.h
-        ? prev
-        : frame,
-    );
+    setZoomFrame((prev) => (sameZoomFrame(frame, prev) ? prev : frame));
     setRects((prev) => {
       const next = measure(wrapper, els);
       return sameRects(prev, next) ? prev : next;
@@ -610,6 +368,9 @@ export function Workspace({
   // Every commit: a root moved by a sibling's new size reports no resize of
   // its own. The equality check is what stops this from looping.
   useLayoutEffect(remeasure);
+  useLayoutEffect(() => {
+    if (measuring) settleMeasuring();
+  });
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -624,6 +385,7 @@ export function Workspace({
     };
     const ro = view?.ResizeObserver && new view.ResizeObserver(refresh);
     const changes = view?.MutationObserver && new view.MutationObserver(refresh);
+    const sheets = watchStylesheets(doc, refresh);
     const borderBoxes = new Set<Element>([wrapper, ...els.values()]);
     const options = {
       attributes: true,
@@ -664,27 +426,28 @@ export function Workspace({
       changes?.disconnect();
       for (const frame of next) changes?.observe(frame, options);
       for (const tree of scopes) changes?.observe(tree, { childList: true, subtree: true });
-      if (doc.head)
-        changes?.observe(doc.head, {
-          childList: true,
-          subtree: true,
-          characterData: true,
-          attributes: true,
-        });
+      sheets.follow(scopes);
     };
     observeAncestry();
     view?.addEventListener('resize', refresh);
-    doc.head?.addEventListener('load', refresh, true);
     return () => {
       for (const frame of frames) frame.removeEventListener('scroll', refresh);
       for (const tree of shadows) tree.removeEventListener('slotchange', refresh);
       ro?.disconnect();
       changes?.disconnect();
       view?.removeEventListener('resize', refresh);
-      doc.head?.removeEventListener('load', refresh, true);
+      sheets.stop();
     };
   }, [els, remeasure, zoomId]);
 
+  const endpointsHeld = useCallback(
+    (seam: WorkspaceSeam) =>
+      [seam.before, seam.after].every(
+        (id) =>
+          latest.current.endpoints.get(id) === rootIdentity(store.truth.getNode(id)?.lifecycle),
+      ),
+    [store],
+  );
   const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
     (event, written, _held, permits, onDispatched) => {
       const live = latest.current;
@@ -695,19 +458,13 @@ export function Workspace({
         written,
         (affordance) => {
           const seam = affordance?.meta as WorkspaceSeam | undefined;
-          if (
-            seam &&
-            [seam.before, seam.after].some(
-              (id) => live.endpoints.get(id) !== rootIdentity(store.truth.getNode(id)?.lifecycle),
-            )
-          )
-            return false;
+          if (seam && !endpointsHeld(seam)) return false;
           return permits?.(affordance) ?? true;
         },
         onDispatched,
       );
     },
-    [owner, store],
+    [owner, endpointsHeld],
   );
   const onActiveChange = useCallback(
     (id: string | null, wroteFinalResize?: boolean, affected: readonly NodeId[] = []) => {
@@ -734,18 +491,23 @@ export function Workspace({
   );
   const permitsBury = useCallback(
     (affordance: WorkspaceLayout['affordances'][number], victim: NodeId) =>
+      endpointsHeld(affordance.meta as WorkspaceSeam) &&
       canCommitWorkspaceBury(latest.current.input, affordance.id, victim),
-    [],
+    [endpointsHeld],
   );
-  const permitsReveal = useCallback((affordance: WorkspaceLayout['affordances'][number]) => {
-    const held = affordance.meta as WorkspaceSeam | undefined;
-    const id = affordance.reveal?.id as NodeId | undefined;
-    return (
-      held !== undefined &&
-      id !== undefined &&
-      canCommitWorkspaceReveal(latest.current.input, held, id)
-    );
-  }, []);
+  const permitsReveal = useCallback(
+    (affordance: WorkspaceLayout['affordances'][number]) => {
+      const held = affordance.meta as WorkspaceSeam | undefined;
+      const id = affordance.reveal?.id as NodeId | undefined;
+      return (
+        held !== undefined &&
+        id !== undefined &&
+        endpointsHeld(held) &&
+        canCommitWorkspaceReveal(latest.current.input, held, id)
+      );
+    },
+    [endpointsHeld],
+  );
   const shared = useMemo(
     () => ({ layout, armedId, zoomHeight, zoomFrame, rects }),
     [layout, armedId, zoomHeight, zoomFrame, rects],
@@ -872,6 +634,7 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
                 bottom: 'auto',
                 width: frame.w,
                 height: frame.h,
+                ...(frame.transform ? { transform: frame.transform, transformOrigin: '0 0' } : {}),
               }
             : {}),
           boxSizing: 'border-box',
