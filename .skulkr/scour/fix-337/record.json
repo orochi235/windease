@@ -1,0 +1,92 @@
+{
+ "run": 337,
+ "areas": [
+  {
+   "area": "core.events-history",
+   "ledgerCommit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
+     "defects": [
+      {
+       "id": "D187",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts",
+        "src/store/write.ts",
+        "src/fsm.ts"
+       ]
+      },
+      {
+       "id": "D201",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D198",
+       "recurrent": false,
+       "files": [
+        "src/store/transaction.ts"
+       ]
+      },
+      {
+       "id": "D197",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/layout.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D187",
+       "verdict": "not a defect",
+       "line": "[D187] One focus machine registrable under two node IDs (scour): not a defect (no longer applies). 8bda4819 on `main` already throws `machine-already-owned` before any write. `src/store.structural-observers.test.ts` covers it and passes, and the CHANGELOG has the breaking note.",
+       "sha": null
+      },
+      {
+       "id": "D201",
+       "verdict": "fixed",
+       "line": "[D201] Capture loss missed inside closed shadow roots (scour): fixed 7a0da592. The captured element now listens for its own loss, whatever root it sits in. The window listener stays for removed elements. This is the same rule as D195, so the listener on the element replaces guessing from the event path and no extra case was added.",
+       "sha": "7a0da592"
+      },
+      {
+       "id": "D198",
+       "verdict": "fixed",
+       "line": "[D198] Gesture reports cancel after its change committed and delivery looped (scour): fixed fd268883. `onEnd` gets `'commit'`, with or without an undo step, and `release()` still throws the `event-loop` error. `HistoryController` already made this check, so both now use one `changeStands` helper in `src/errors.ts`.",
+       "sha": "fd268883"
+      },
+      {
+       "id": "D197",
+       "verdict": "fixed",
+       "line": "[D197] Nested strip lock check applies capacity before zoom (scour): fixed a50fb5b7. An open zoomed child is chosen first, and `maxItems` applies only when there is none, matching `layoutStrip`. No cost is added on the layout path.",
+       "sha": "a50fb5b7"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour337-core.events-history-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 246,
+       "total": 246
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.1092077999999999,
+     "minutes": 6.016283333333333
+    }
+   ]
+  }
+ ],
+ "commit": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
+ "on": "main",
+ "started": "2026-12-18T22:13:26.841Z"
+}
