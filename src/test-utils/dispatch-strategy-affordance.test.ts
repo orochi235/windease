@@ -227,7 +227,8 @@ it('checks a locked size hold against the strategy geometry before warp', () => 
   dispatch(() => [{ id: right, patch: { size: { w: 100 } } }], {
     pass: {
       name: 'widen',
-      moves: false,
+      moves: true,
+      invert: ({ x, y }) => ({ x: x / 2, y }),
       apply: (result) => ({
         ...result,
         placements: new Map(
