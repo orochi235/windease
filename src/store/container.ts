@@ -184,12 +184,7 @@ export function selectArrival(
   return true;
 }
 
-export function setActiveChild(
-  c: StoreCore,
-  id: NodeId,
-  childId: NodeId,
-  opts?: MutateOptions,
-): void {
+export function setActiveChild(c: StoreCore, id: NodeId, childId: NodeId): void {
   const node = requireNode(c, id);
   if (!node.container) throw new CapabilityMissingError(id, 'container', 'setActiveChild');
   if (!node.container.childOrder.includes(childId)) {
@@ -204,7 +199,7 @@ export function setActiveChild(
   if (stack && (!child || !stack.includesTab(child))) return;
   const selection = { activeId: childId };
   const patch = stack?.patch(selection) ?? selection;
-  c.store.updateContainerConfig(id, patch, { ...opts, force: true });
+  c.store.updateContainerConfig(id, patch, { force: true });
 }
 
 export function setContainerState(

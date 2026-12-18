@@ -397,8 +397,8 @@ export class Store {
    * which one a stack shows is not an arrangement — a stack locked against
    * rearrangement still switches tabs.
    */
-  setActiveChild(id: NodeId, childId: NodeId, opts?: MutateOptions): void {
-    mutate(this.#c, () => container.setActiveChild(this.#c, id, childId, opts));
+  setActiveChild(id: NodeId, childId: NodeId): void {
+    mutate(this.#c, () => container.setActiveChild(this.#c, id, childId));
   }
 
   /**
