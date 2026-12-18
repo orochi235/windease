@@ -6,6 +6,9 @@
 import { collapseProjection } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { InvariantViolationError, PinIndexError } from '../errors.js';
+import { readCount, selectByCapacity } from '../layout/capacity.js';
+import { zoomedOf } from '../layout/zoom.js';
+import type { LayoutItem } from '../layout-types.js';
 import { asNodeId, type Node, type NodeId } from '../node.js';
 import { placeRespectingPins } from '../pinning.js';
 import { effectiveStackActive, stackFallback } from '../store/fallback.js';
@@ -192,6 +195,28 @@ function createCollapseCheck(
   };
 }
 
+/** The children a strip has room for: the zoomed one, or as many as `maxItems` admits. */
+function initialPresetStrip(
+  node: PresetNode,
+  load: PresetLoad,
+  isCollapsed: CollapseCheck,
+): ReadonlySet<string> {
+  const children = new Map((node.children ?? []).map((child) => [child.id, child]));
+  const { zoom, maxItems } = node.config ?? {};
+  const pins = presetAppliesPins(node, load);
+  const items = presetPinnedOrder(node, load).flatMap((id): LayoutItem[] => {
+    const child = children.get(id)!;
+    if (child.hidden) return [];
+    const placement = { pinned: pins && isPresetPin(child.placement?.pinned) };
+    const collapsed = id === zoom && isCollapsed(id, true);
+    return [{ id, placement, ...(collapsed ? { collapse: { extent: 0 } } : {}) }];
+  });
+  const zoomed = zoomedOf(items, zoom);
+  if (zoomed) return new Set([zoomed.id]);
+  const { placed } = selectByCapacity(items, readCount(maxItems) ?? items.length);
+  return new Set(placed.map(({ id }) => id));
+}
+
 /** Validate initial focus before either a declarative or imperative preset registers nodes. */
 export function assertPresetInitialFocus(
   preset: Preset,
@@ -223,6 +248,15 @@ export function assertPresetInitialFocus(
             `preset ${preset.id}: initialFocus ${focus} is behind ${parent.node.id}'s active tab ${shown}`,
           );
         }
+      }
+      if (
+        parent.node.strategy === 'strip' &&
+        !isFlow(parent.node) &&
+        !initialPresetStrip(parent.node, load, isCollapsed).has(current.node.id)
+      ) {
+        throw new Error(
+          `preset ${preset.id}: initialFocus ${focus} is withheld by ${parent.node.id}'s zoom or maxItems`,
+        );
       }
       current = parent;
     }

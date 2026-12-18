@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- `presetToStore` throws when `data.initialFocus` names a pane inside a strip
+  child that the strip's `zoom` or `maxItems` leaves out, as it does for a pane
+  behind a stack's active tab.
 - `presetToStore` asks the store's `collapsePolicy` before it rejects
   `data.initialFocus` as behind a stack's zoomed pane. A collapsed pane is not
   zoomed, so the active tab can take focus.

@@ -202,6 +202,32 @@ describe('presets', () => {
     },
   );
 
+  it.each([
+    ['zoom', { zoom: 'editor' }, 'editor'],
+    ['maxItems', { maxItems: 1 }, 'output'],
+  ])('rejects initial focus on a strip pane that %s withholds', (_, config, shown) => {
+    const focusing = (initialFocus: string): Preset => ({
+      ...PRESET,
+      mechanics: {
+        id: 'work',
+        strategy: 'strip',
+        config,
+        children: [
+          { id: 'editor' },
+          { id: 'side', strategy: 'strip', children: [{ id: 'preview' }] },
+          { id: 'output', placement: { pinned: true } },
+        ],
+      },
+      data: { initialFocus },
+    });
+    const store = new Store();
+    expect(() => presetToStore(focusing('preview'), store)).toThrow(
+      "initialFocus preview is withheld by work's zoom or maxItems",
+    );
+    expect(store.truth.nodes.size).toBe(0);
+    expect(presetToStore(focusing(shown)).focusedId).toBe(shown);
+  });
+
   it('focuses any visible child of a stack rendered in flow', () => {
     const store = presetToStore({
       ...PRESET,
