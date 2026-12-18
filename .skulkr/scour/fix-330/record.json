@@ -1,0 +1,103 @@
+{
+ "run": 330,
+ "areas": [
+  {
+   "area": "stories.helpers",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "93feb0c8fe66c970eaec3330e773e0140b7363db",
+     "defects": [
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SeamBury.stories.tsx"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": true,
+       "files": [
+        "src/react/stories/SeamBury.stories.tsx"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SeamBury.stories.tsx"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SplitOperation.stories.tsx"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SplitOperation.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] The instructions omit that End preserves an armed destroy gesture (scour): fixed 1b75c6d2. Text only, so no test.",
+       "sha": "1b75c6d2"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] Restoring Outline focuses the Sidebar seam instead of Outline's own (scour): fixed eb903445. This is the same focus lookup that D33's fix added. One function now picks the seam on either side of the restored pane for all panes. When the pane has no seam, focus stays on the \"Hidden:\" readout instead of going to an unrelated separator. The new e2e test fails on the old code.",
+       "sha": "eb903445"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] Restoring a pane in the turned frame can move focus offscreen (scour): fixed b57c6fae. The new e2e test fails on the old code (viewport ratio 0).",
+       "sha": "b57c6fae"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] Strict split counts room that the new group's border consumes (scour): fixed 8d1702f6. The story's nested groups no longer draw a border, so every wrapping split (y, both, grid) gets the whole slot that was checked. The new e2e test fails on the old code (118px, not 120px).",
+       "sha": "8d1702f6"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] Split x can add a pane with zero width after resizing (scour): fixed 1d7b8284. With the box unchecked, the story now refuses a split that would leave a pane under 24px, in any direction, and shows the existing \"No space for new pane\" message. The checkbox now reads \"refuse panes under 120px, not 24px\". The new e2e test fails on the old code. Question: this means the story no longer demonstrates a split without `strict`; is refusing right here, or should the row be shared out again to make room?",
+       "sha": "1d7b8284"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour330-stories.helpers-b1",
+     "verify": {
+      "ok": true,
+      "files": 6,
+      "testFiles": {
+       "failed": 0,
+       "passed": 2,
+       "total": 2
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.9970365999999999,
+     "minutes": 6.568833333333333
+    }
+   ]
+  }
+ ],
+ "commit": "93feb0c8fe66c970eaec3330e773e0140b7363db",
+ "on": "main",
+ "started": "2026-12-18T21:30:35.872Z"
+}

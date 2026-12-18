@@ -163,6 +163,61 @@
    "at": "2026-12-16T14:11:10.806Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.6009846,
+   "minutes": 3.0056,
+   "at": "2026-12-18T18:35:04.315Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.5198860000000001,
+   "minutes": 2.4668166666666664,
+   "at": "2026-12-18T18:37:32.745Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.42835219999999996,
+   "minutes": 2.1909666666666667,
+   "at": "2026-12-18T18:39:44.605Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5018609,
+   "minutes": 2.486416666666667,
+   "at": "2026-12-18T18:42:14.490Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.43505840000000007,
+   "minutes": 2.0163166666666665,
+   "at": "2026-12-18T18:44:16.638Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
   }
  ],
  "defects": [
@@ -1176,12 +1231,119 @@
      14
     ]
    }
+  },
+  {
+   "id": "D43",
+   "claim": "Restoring a pane in the turned frame can move keyboard focus offscreen",
+   "where": "src/react/stories/SeamBury.stories.tsx:210 (HiddenPanes)",
+   "severity": "low",
+   "scenario": "Turn the frame, hide Sidebar, then Tab to Show Sidebar and press Enter in a viewport shorter than the turned frame. The restore button sits below the roughly 800px-tall frame while the Sidebar seam sits near its top. The callback focuses the seam with preventScroll, so the button vanishes and keyboard focus lands above the viewport. The restored control should be brought into view.",
+   "size": "line",
+   "cause": "suppressing scroll on the final focus transfer",
+   "confidence": "sure",
+   "recurs": "D33",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    18
+   ],
+   "sources": {
+    "codex": [
+     15,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "Restoring Outline moves keyboard focus to the Sidebar seam instead of Outline's own",
+   "where": "src/react/stories/SeamBury.stories.tsx:208 (HiddenPanes)",
+   "severity": "medium",
+   "scenario": "Push the seam between Editor and Outline right to bury Outline, then keyboard-activate Show Outline. Strip names seams after the leading pane, so no resize-x-hide-outline seam exists. The first-separator fallback focuses the seam between Sidebar and Editor even though the restored Outline is beside resize-x-hide-editor.",
+   "size": "function",
+   "cause": "looking up only a restored pane's trailing seam",
+   "confidence": "sure",
+   "recurs": "D33",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Split x can add a pane with zero width after resizing",
+   "where": "src/react/stories/SplitOperation.stories.tsx:104 (splitX)",
+   "severity": "medium",
+   "scenario": "Click split x once, then drag the gutter almost to the right edge, leaving the last pane about 4px wide. With strict unchecked, click split x again. The matching-axis split inserts into the root and retains the first pane's fixed width. The new 6px gap consumes more than the 4px left over, so squeeze assigns the remainder to the fixed pane and both trailing panes receive zero width. A split reported as successful should leave a visible new pane.",
+   "size": "function",
+   "cause": "reusing fixed-width budgets for a flat split",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Strict split measures space that the replacement group's border consumes, so the fit check counts room the new panes do not get",
+   "where": "src/react/stories/SplitOperation.stories.tsx:29 (strictFor)",
+   "severity": "low",
+   "scenario": "Split x, resize the right pane to 120px wide, enable strict, and split y → the strict check sees a 120px-wide pane and allows the split, but the two resulting panes are 118px wide. The new nested Container uses the same outer width and its 1px border on each side takes 2px out of the measured layout width. The story promises to refuse a split that produces panes under 120px.",
+   "size": "function",
+   "cause": "strict checks the leaf's outer box while wrapped layout runs in the bordered group's content box",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "The keyboard instructions omit that End preserves an already armed destroy gesture",
+   "where": "src/react/stories/SeamBury.stories.tsx:126 (DestroyOnOvershoot)",
+   "severity": "low",
+   "scenario": "Follow the instructions to arm Preview with Right Arrow, then press End to go to the far edge without arming. End dispatches an endpoint resize and skips the code that updates the armed victim, so the seam remains armed and Enter still destroys Preview. The instructions should make clear that reaching the endpoint this way does not disarm an existing gesture.",
+   "size": "line",
+   "cause": "instructions describe endpoint travel without accounting for the armed state",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1246,
- "reviewAt": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+ "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
  "drifts": [
   {
    "after": 4,
@@ -1196,6 +1358,12 @@
    "from": "188568873668a371634d42716363ca360ca95314",
    "to": "fc2986100c35a03127a0f344c8557a9683cc3d95",
    "kept": 1
+  },
+  {
+   "after": 14,
+   "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "kept": 0.987
   }
  ],
  "fixMoves": [
@@ -1205,6 +1373,24 @@
    "from": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
    "to": "188568873668a371634d42716363ca360ca95314",
    "changed": true
+  },
+  {
+   "run": 273,
+   "after": 14,
+   "from": "fc2986100c35a03127a0f344c8557a9683cc3d95",
+   "to": "e2fd4a63eff1edea5027bd12c3fe7b0fbb287cdc",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D26",
+   "run": null,
+   "verdict": "fixed",
+   "after": 14,
+   "from": "e2fd4a63eff1edea5027bd12c3fe7b0fbb287cdc",
+   "to": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "changed": false
   }
  ]
 }
